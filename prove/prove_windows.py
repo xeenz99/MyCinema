@@ -461,10 +461,7 @@ def _():
     return seg
 
 
-@prova("cancellazione automatica: un episodio va via quando hai visto anche i 2 dopo")
-def _():
-    from core import pulizia_visti, visti
-    os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
+def _cancellazione_automatica(pulizia_visti, visti):
     d = tempfile.mkdtemp()
     for st, ep in ((1, 9), (1, 10), (2, 1), (2, 2), (2, 3)):
         p = os.path.join(d, "Serie TV", "Dark", f"Stagione {st:02d}", f"Dark - S{st:02d}E{ep:02d}.mkv")
@@ -493,6 +490,17 @@ def _():
     film = [v["titolo"] for v in pulizia_visti.da_cancellare_in_automatico(d) if v["serie"] == "Film"]
     assert film == ["Inception (2010)"], film
     return titoli + film
+
+
+@prova("cancellazione automatica: un episodio va via quando hai visto anche i 2 dopo")
+def _():
+    from core import pulizia_visti, visti
+    prima = os.environ.get("LOCALAPPDATA")
+    os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
+    try:
+        return _cancellazione_automatica(pulizia_visti, visti)
+    finally:
+        os.environ["LOCALAPPDATA"] = prima   # le prove dopo usano ancora Jellyfin configurato
 
 
 @prova("visto ai titoli di coda (con i segmenti del plugin)")

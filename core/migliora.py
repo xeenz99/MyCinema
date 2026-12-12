@@ -133,6 +133,52 @@ def pulisci_temporanei():
     return byte
 
 
+def lavori_salvati():
+    """Il lavoro salvato di ogni file: [{"percorso", "cartella", "fatti", "totale", "pct", "byte", "in_coda"}].
+    I file la cui cartella non ha ancora la firma (versioni vecchie) compaiono con il nome sconosciuto."""
+    s = stato()
+    base = os.path.join(android.cartella_dati(), "migliora_lavoro")
+    out = []
+    if not os.path.isdir(base):
+        return out
+    for n in sorted(os.listdir(base)):
+        cart = os.path.join(base, n)
+        try:
+            with open(os.path.join(cart, "fonte.json"), encoding="utf-8") as f:
+                firma = json.load(f)
+        except (OSError, ValueError):
+            firma = {}
+        pezzi = os.path.join(cart, "pezzi")
+        fatti = len([x for x in os.listdir(pezzi) if x.endswith(".mkv") and ".tmp" not in x]) \
+            if os.path.isdir(pezzi) else 0
+        totale = firma.get("totale") or 0
+        p = firma.get("percorso")
+        out.append({"percorso": p, "cartella": cart, "fatti": fatti, "totale": totale,
+                    "pct": (fatti / totale) if totale else None, "byte": _dimensione(cart),
+                    "in_coda": bool(p and p in s["coda"])})
+    return out
+
+
+def percentuale(percorso):
+    """Quanto è già migliorato questo file (0-1), o None se non c'è lavoro salvato."""
+    cart = _cartella_lavoro_se_c_e(percorso)
+    for v in lavori_salvati():
+        if v["cartella"] == cart:
+            return v["pct"]
+    return None
+
+
+def pulisci_lavoro(cartella):
+    """Toglie il lavoro salvato di UN file (la sua cartella dei temporanei). Restituisce i byte liberati."""
+    base = os.path.realpath(os.path.join(android.cartella_dati(), "migliora_lavoro"))
+    cartella = os.path.realpath(cartella)
+    if os.path.dirname(cartella) != base:   # solo dentro la cartella dei temporanei
+        return 0
+    byte = _dimensione(cartella)
+    shutil.rmtree(cartella, ignore_errors=True)
+    return byte
+
+
 def sposta(p, verso):
     """Cambia l'ordine della coda: verso = "su", "giu" o "primo". Se diventa primo un altro file, quello in
     lavorazione si ferma (il suo lavoro resta) e parte subito quello nuovo."""
@@ -415,19 +461,21 @@ def migliora_file(percorso, puo_lavorare=lambda: True, log=print, avanzamento=No
     lavoro = _cartella_lavoro(percorso)
     st = os.stat(percorso)
     firma = {"dimensione": st.st_size, "modificato": int(st.st_mtime), "pezzo_s": PEZZO_S}
+    per_pezzo = max(1, round(PEZZO_S * info["fps"]))
+    totale = max(1, -(-info["fotogrammi"] // per_pezzo))
     f_firma = os.path.join(lavoro, "fonte.json")
     try:
         with open(f_firma, encoding="utf-8") as f:
             vecchia = json.load(f)
     except (OSError, ValueError):
         vecchia = None
+    if isinstance(vecchia, dict):
+        vecchia = {k: vecchia.get(k) for k in firma}
     if vecchia != firma:   # il file è cambiato (o lavoro di prima senza firma): ricomincio da capo
         shutil.rmtree(lavoro, ignore_errors=True)
         lavoro = _cartella_lavoro(percorso)
-        with open(f_firma, "w", encoding="utf-8") as f:
-            json.dump(firma, f)
-    per_pezzo = max(1, round(PEZZO_S * info["fps"]))
-    totale = max(1, -(-info["fotogrammi"] // per_pezzo))
+    with open(f_firma, "w", encoding="utf-8") as f:   # serve anche per mostrare la percentuale di ogni file
+        json.dump(dict(firma, percorso=percorso, totale=totale), f)
     pezzi, i = [], 0
     _ferma_file.clear()
     while True:

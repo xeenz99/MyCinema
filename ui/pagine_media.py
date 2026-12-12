@@ -2730,8 +2730,9 @@ class PaginaMigliora(ctk.CTkFrame):
         s = migliora.stato()
         ic = s.get("in_corso")
         lav = getattr(self.app, "migliora", None)
-        firma = json.dumps([ic, s["coda"], s["quando"], bool(lav and lav.attivo), s.get("in_pausa")], sort_keys=True,
-                           default=str)
+        salvati = migliora.lavori_salvati()
+        firma = json.dumps([ic, s["coda"], s["quando"], bool(lav and lav.attivo), s.get("in_pausa"),
+                            [(v["cartella"], v["fatti"]) for v in salvati]], sort_keys=True, default=str)
         if getattr(f, "_firma", None) == firma:
             return   # niente di cambiato: non ridisegno (niente lampeggi)
         f._firma = firma
@@ -2770,14 +2771,37 @@ class PaginaMigliora(ctk.CTkFrame):
                       justify="left").pack(anchor="w", padx=14)
         else:
             etichetta(f, "Niente in coda.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
+        fuori = [v for v in salvati if not v["in_coda"]]
+        if fuori:
+            etichetta(f, "Lavoro salvato di video non in coda (rimettendoli in coda ripartono da qui)", TXT, 13, True,
+                      anchor="w").pack(anchor="w", padx=14, pady=(10, 2))
+            for v in fuori:
+                riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
+                riga.pack(fill="x", padx=10, pady=2)
+                nome = os.path.basename(v["percorso"]) if v["percorso"] else "video sconosciuto (versione precedente)"
+                etichetta(riga, nome, TXT, 12, anchor="w").pack(side="left", padx=10, pady=5)
+                if v["pct"] is not None:
+                    pillola(riga, f"{v['pct']:.0%}", CINEMA).pack(side="left", padx=4)
+                etichetta(riga, f"{v['byte'] / 1024**3:.1f} GB", DIM, 11).pack(side="left", padx=4)
+                ctk.CTkButton(riga, text="🗑 Togli temporanei", width=140, height=26, fg_color=CARD,
+                              hover_color=CINEMA_SEL, text_color=TXT, font=font(12, True),
+                              command=lambda v=v: self._togli_lavoro(v)).pack(side="right", padx=4)
+                if v["percorso"] and os.path.exists(v["percorso"]):
+                    ctk.CTkButton(riga, text="↺ Rimetti in coda", width=130, height=26, fg_color=CARD,
+                                  hover_color=CINEMA_SEL, text_color=TXT, font=font(12, True),
+                                  command=lambda p=v["percorso"]: self._in_coda([p])).pack(side="right", padx=2)
         if s["coda"]:
             etichetta(f, "Coda (in ordine: il primo è quello che migliora adesso o per primo)", TXT, 13, True,
                       anchor="w").pack(anchor="w", padx=14, pady=(10, 2))
+            salvati = {v["percorso"]: v for v in migliora.lavori_salvati() if v["percorso"]}
             for n, p in enumerate(s["coda"]):
                 riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
                 riga.pack(fill="x", padx=10, pady=2)
                 etichetta(riga, f"{n + 1}.  {os.path.basename(p)}", CINEMA if n == 0 else TXT, 12, n == 0,
                           anchor="w").pack(side="left", padx=10, pady=5)
+                v = salvati.get(p)
+                pct = v["pct"] if v and v["pct"] is not None else 0
+                pillola(riga, f"{pct:.0%}", ACC if pct >= 1 else (CINEMA if pct else DIM)).pack(side="left", padx=4)
                 for testo, verso, attivo in (("✕", None, True), ("↓", "giu", n < len(s["coda"]) - 1),
                                              ("↑", "su", n > 0), ("⤒ Per primo", "primo", n > 0)):
                     if not attivo:
@@ -2800,6 +2824,16 @@ class PaginaMigliora(ctk.CTkFrame):
             return
         liberati = migliora.pulisci_temporanei()
         self._stato(f"Liberati {liberati / 1024**3:.1f} GB.")
+
+    def _togli_lavoro(self, v):
+        from core import migliora
+        nome = os.path.basename(v["percorso"]) if v["percorso"] else "questo video"
+        if not messagebox.askyesno(APP, f"Tolgo il lavoro salvato di «{nome}» ({v['byte'] / 1024**3:.1f} GB)?\n\n"
+                                        "L'originale resta intatto; se poi lo rimetti in coda ricomincia da capo."):
+            return
+        liberati = migliora.pulisci_lavoro(v["cartella"])
+        self._stato(f"Liberati {liberati / 1024**3:.1f} GB.")
+        self._disegna_lavoro()
 
     def _sposta(self, p, verso):
         from core import migliora

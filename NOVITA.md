@@ -1,3 +1,2 @@
 **Migliora qualità**
-- Percentuale di completamento di ogni video nella coda.
-- Lavoro salvato dei video non in coda: per ognuno percentuale e spazio occupato, con «Togli temporanei» (solo per quel video) e «Rimetti in coda» (riparte da dove era).
+- Continua a lavorare anche mentre guardi, se la TV o il telefono leggono il file così com'è (il PC fa solo da disco). Si ferma da solo, entro pochi secondi, appena Jellyfin deve convertire il video per qualcuno. Si può spegnere dalla pagina.

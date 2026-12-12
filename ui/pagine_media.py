@@ -2668,8 +2668,18 @@ class PaginaMigliora(ctk.CTkFrame):
                                         command=lambda v: migliora.imposta_quando(self.QUANDO[v]))
         scelta.set(next((k for k, v in self.QUANDO.items() if v == s["quando"]), "Di notte (1-8)"))
         scelta.pack(side="right")
-        etichetta(f, "Mai mentre stai guardando qualcosa. Mentre lavora il PC non va a riposo; di notte lascialo "
-                     "acceso. Su una RTX 2070 un film di 2 ore richiede alcune ore (è una stima).", DIM, 11,
+        mentre = ctk.BooleanVar(value=s.get("mentre_guardi", True))
+
+        def cambia_mentre():
+            s2 = migliora.stato()
+            s2["mentre_guardi"] = bool(mentre.get())
+            migliora.salva(s2)
+        ctk.CTkCheckBox(f, text="Continua anche mentre guardi, se la TV o il telefono leggono il file così com'è "
+                                "(si ferma da solo appena Jellyfin deve convertire il video)", variable=mentre,
+                        command=cambia_mentre, fg_color=CINEMA, hover_color=CINEMA_H, text_color=TXT,
+                        font=font(12)).pack(anchor="w", padx=14, pady=(0, 4))
+        etichetta(f, "Mentre lavora il PC non va a riposo; di notte lascialo acceso. Su una RTX 2070 un film di 2 "
+                     "ore richiede alcune ore (è una stima).", DIM, 11,
                   anchor="w", justify="left", wraplength=900).pack(anchor="w", padx=14, pady=(0, 12))
         # lavoro in corso e coda
         self.f_lavoro = card(self.area, corner_radius=12)
@@ -2949,7 +2959,14 @@ def avvia_migliora(app):
             inattivo = streaming.secondi_inattivo()
         except Exception:
             inattivo = 0
-        return migliora.puo_lavorare_adesso(getattr(app, "guardando", False), inattivo)
+        guardando = getattr(app, "guardando", False)
+        if guardando and migliora.stato().get("mentre_guardi", True):
+            # mentre guardi continua, ma solo se Jellyfin non sta convertendo il video (riproduzione diretta)
+            try:
+                guardando = streaming.conversione_video_in_corso()
+            except Exception:
+                pass
+        return migliora.puo_lavorare_adesso(guardando, inattivo)
 
     lav = migliora.Lavoratore(permesso, lambda t, x: app.after(0, lambda: app.notifica(t, x)))
     app.migliora = lav

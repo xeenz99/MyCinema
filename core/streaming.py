@@ -350,6 +350,26 @@ def in_visione():
     return {s["NowPlayingItem"].get("Id") for s in sessioni if s.get("NowPlayingItem")}
 
 
+def conversione_video_in_corso():
+    """True se Jellyfin sta CONVERTENDO il video per qualcuno (usa la scheda video). Se invece la TV o il telefono
+    leggono il file così com'è (riproduzione diretta), il PC fa solo da disco e non serve fermare niente."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token:
+        return False
+    try:
+        sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5) or []
+    except Exception:
+        return True   # nel dubbio, mi comporto come se stesse convertendo
+    for x in sessioni:
+        if not x.get("NowPlayingItem"):
+            continue
+        metodo = (x.get("PlayState") or {}).get("PlayMethod") or ""
+        ti = x.get("TranscodingInfo") or {}
+        if metodo == "Transcode" and not ti.get("IsVideoDirect", False):
+            return True
+    return False
+
+
 def sta_guardando():
     """True se qualcuno sta guardando qualcosa da Jellyfin (anche in pausa)."""
     return bool(in_visione())

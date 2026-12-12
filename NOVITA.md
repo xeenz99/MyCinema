@@ -8,3 +8,4 @@
 **Mentre guardi si ferma tutto**
 - Anteprime delle scene (ogni 2 ore) e scansione completa di Jellyfin (ogni 6 ore) ora si fanno anche di giorno: appena inizi a guardare qualcosa MyCinema le ferma, e le fa ripartire 5 minuti dopo che hai finito (riprendono da dove erano).
 - La pagina «Cosa sta facendo» non lampeggia più: aggiorna solo le scritte che cambiano.
+- Titoli di coda: Intro Skipper li riconosce e non li salta da solo; nell'app Jellyfin compare il pulsante del prossimo episodio già selezionato, basta premere OK.

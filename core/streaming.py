@@ -6,6 +6,7 @@ Jellyfin è gratuito e open source (jellyfin.org). Sulla TV Samsung (dal 2021) c
 
 import ctypes
 import json
+import logging
 import os
 import secrets
 import socket
@@ -660,6 +661,24 @@ def salta_sigla_attivo():
     return NOME_PLUGIN_SIGLA in plugin_installati()
 
 
+def titoli_di_coda_con_pulsante(log=print):
+    """Intro Skipper: riconosce anche i titoli di coda e NON li salta da solo. Così nell'app Jellyfin, quando
+    arrivano i titoli di coda, compare il pulsante per il prossimo episodio già selezionato (basta premere OK).
+    Restituisce True se la configurazione è a posto."""
+    tok = _token()
+    plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
+    if not plug or not plug.get("Id"):
+        return False
+    conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    voglio = {"ScanCredits": True, "AutoSkipCredits": False, "ScanIntroduction": True, "AutoDetectIntros": True}
+    cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
+    if cambia:
+        conf.update(cambia)
+        _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
+        log("Intro Skipper: riconosce i titoli di coda e mostra il pulsante per il prossimo episodio")
+    return True
+
+
 def installa_salta_sigla(log=print):
     """Installa in Jellyfin il plugin «Intro Skipper» (riconosce sigla e titoli di coda ascoltando l'audio degli
     episodi), riavvia il server e fa partire la prima analisi. Sulla TV compare «Salta intro»."""
@@ -696,6 +715,10 @@ def installa_salta_sigla(log=print):
                 break
             time.sleep(3)
         time.sleep(5)
+    try:
+        titoli_di_coda_con_pulsante(log)
+    except Exception:
+        logging.exception("titoli di coda")
     # prima analisi degli episodi (poi la fa da solo per quelli nuovi)
     try:
         for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:

@@ -571,6 +571,12 @@ class App(ctk.CTk):
                     _st.sistema_anteprime_vecchie(lambda *_: None)
             except Exception:
                 pass
+            try:   # titoli di coda: pulsante «prossimo episodio» invece di saltarli da soli
+                from core import streaming as _st2
+                if _st2.salta_sigla_attivo():
+                    _st2.titoli_di_coda_con_pulsante(logging.info)
+            except Exception:
+                logging.exception("titoli di coda")
             try:   # scansione completa di Jellyfin ogni 6 ore (in pausa mentre guardi)
                 from core import impostazioni as _imp, pc_leggero as _pl
                 if _imp.carica().get("pc_leggero", True) and _pl.da_sistemare():

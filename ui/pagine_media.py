@@ -2247,8 +2247,10 @@ class PaginaStreaming(ctk.CTkFrame):
             sigla = st.get("sigla")
             self._passo(6, "⏭", "Salta la sigla", "attivo" if sigla else "consigliato", ACC if sigla else CINEMA,
                         "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare "
-                        "«Salta intro». (Se non lo vedi: nell'app Jellyfin della TV › Impostazioni › Riproduzione › "
-                        "Segmenti, scegli «Chiedi di saltare».)" + ("" if sigla else
+                        "«Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già "
+                        "selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › "
+                        "Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi "
+                        "«Mostra le informazioni del prossimo video».)" + ("" if sigla else
                                                                    " Lo installo io in Jellyfin (plugin Intro Skipper)."),
                         [("Rianalizza gli episodi" if sigla else "Attiva «Salta intro»", self.salta_sigla, not sigla)])
             self._passo(7, "🎬", "Saghe sulla TV", "con TMDB" if tmdb.attivo() else "serve TMDB", CINEMA,

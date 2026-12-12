@@ -2160,6 +2160,8 @@ class PaginaStreaming(ctk.CTkFrame):
             impostazioni.imposta("streaming_scheda", nome)
         if nome == "Ora":
             self._firma_ora = None
+            if not self.aree["Ora"].winfo_children():
+                vuoto(self.aree["Ora"], "📺", "Guardo cosa si sta guardando…", "").grid(row=0, column=0, pady=40)
             self._aggiorna_ora(una_volta=True)
 
     def _passo(self, r, numero, titolo, stato, colore, testo, pulsanti=(), compatto=False):
@@ -2536,7 +2538,7 @@ class PaginaStreaming(ctk.CTkFrame):
     def _aggiorna_ora(self, una_volta=False):
         if not self.winfo_exists():
             return
-        if self.tab.get() == "Ora" and self.winfo_ismapped():
+        if self.tab.get() == "Ora" and (una_volta or self.winfo_ismapped()):
             from core import streaming
 
             def lavora():

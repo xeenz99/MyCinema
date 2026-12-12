@@ -606,6 +606,8 @@ class App(ctk.CTk):
     # ---------------------------------------------------------------- sottofondo e notifiche
     def notifica(self, titolo, testo):
         self.stato(f"{titolo}: {testo}")
+        from core import notifiche_tel
+        notifiche_tel.invia(titolo, testo)   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 

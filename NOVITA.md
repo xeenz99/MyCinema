@@ -1,10 +1,10 @@
 **Novità**
-- **Controllo file** (nuovo): per ogni file ti dico se la TV lo legge senza conversioni, se manca l'audio italiano e se mancano i sottotitoli italiani.
-  - L'audio DTS/TrueHD (che le TV Samsung non leggono) si sistema con un clic: converto solo l'audio, il video resta identico.
-  - Sottotitoli italiani scaricati da OpenSubtitles (account gratuito), già sincronizzati quando c'è quello giusto per il file.
-- **Scheda video per lo streaming**: un clic in «TV e streaming» e Jellyfin usa la scheda NVIDIA per le conversioni al volo (niente scatti, PC più fresco).
-- **Dove guardarlo**: nei Consigliati, nella lista «Da recuperare» e nelle schede, su quali servizi trovi il titolo in Italia (dati JustWatch).
-- **Statistiche** (nuovo): ore guardate, serie più viste, ultimi 6 mesi, spazio occupato e disco libero.
+- **📺 Guarda su…**: dalla scheda di un film o di una serie (o con il tasto destro su un episodio) scegli se farlo partire sulla TV o sul telefono, sull'app Jellyfin già aperta.
+- **⏭ Salta la sigla**: un clic in «TV e streaming» e Jellyfin riconosce sigle e titoli di coda; sulla TV compare «Salta intro».
+- **▶ Trailer** nelle schede, nei Consigliati e nella lista «Da recuperare» (in italiano quando c'è).
+- **🎬 Saghe sulla TV**: i film di una stessa saga diventano una «Collezione» in Jellyfin, in ordine.
+- **Sottotitoli sincronizzati**: quelli scaricati vengono riallineati al parlato; «Sincronizza sottotitoli» sistema anche quelli che hai già.
+- **🔔 Notifiche sul telefono** con l'app gratuita ntfy (Impostazioni).
 
 **Correzioni**
-- «Al telefono» non trovava il telefono (errore «telefoni»).
+- Spuntare gli episodi visti non fa più lampeggiare la Libreria.

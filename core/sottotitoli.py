@@ -178,8 +178,18 @@ def scarica(percorso, file_id):
 
 
 def scarica_migliore(percorso, **dove):
-    """Cerca e scarica il migliore. Restituisce (percorso del .srt, se era fatto per questo file) o (None, False)."""
+    """Cerca e scarica il migliore. Se non era fatto per questo identico file, lo riallinea al parlato.
+    Restituisce (percorso del .srt, se era fatto per questo file) o (None, False)."""
     trovati = cerca(percorso, **dove)
     if not trovati:
         return None, False
-    return scarica(percorso, trovati[0]["file_id"]), trovati[0]["uguale"]
+    srt = scarica(percorso, trovati[0]["file_id"])
+    if not trovati[0]["uguale"]:
+        try:
+            from core import controllo_file, sincronia_sub
+            ffmpeg = controllo_file._strumento("ffmpeg")
+            if ffmpeg:
+                sincronia_sub.sincronizza(percorso, srt, ffmpeg)
+        except Exception:
+            pass
+    return srt, trovati[0]["uguale"]

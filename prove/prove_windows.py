@@ -352,6 +352,64 @@ def _():
     return {k: st[k] for k in ("minuti", "minuti_30", "per_serie", "episodi_visti")}
 
 
+@prova("sottotitoli: riallineati al parlato (sincronia)")
+def _():
+    import subprocess
+    import wave
+    import numpy as np
+    from core import controllo_file, sincronia_sub
+    ffmpeg = controllo_file._strumento("ffmpeg")
+    d = tempfile.mkdtemp()
+    rng = np.random.default_rng(2)
+    blocchi, t = [], 3.0
+    while t < 300:
+        durata = rng.uniform(1, 4)
+        blocchi.append([t, t + durata, "ciao"])
+        t += durata + rng.uniform(0.5, 5)
+    sr = 16000
+    a = rng.normal(0, 300, int(310 * sr)).astype(np.float32)
+    for x, y, _ in blocchi:
+        i, j = int(x * sr), int(y * sr)
+        a[i:j] += 8000 * np.sin(2 * np.pi * 600 * np.arange(j - i) / sr)
+    wav = os.path.join(d, "a.wav")
+    with wave.open(wav, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(np.clip(a, -32000, 32000).astype(np.int16).tobytes())
+    video = os.path.join(d, "v.mkv")
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=5", "-i", wav,
+                    "-shortest", "-c:v", "libx264", "-c:a", "aac", video], check=True)
+    srt = os.path.join(d, "v.it.srt")
+    sincronia_sub.scrivi_srt(srt, [[x - 4.3, y - 4.3, z] for x, y, z in blocchi if x > 5])
+    esito = sincronia_sub.sincronizza(video, srt, ffmpeg)
+    primo = sincronia_sub.leggi_srt(srt)[0][0]
+    atteso = [b for b in blocchi if b[0] > 5][0][0]
+    assert esito.startswith("spostato") and abs(primo - atteso) < 0.4, (esito, primo, atteso)
+    assert os.path.exists(srt + ".bak")
+    return {"esito": esito, "errore_s": round(primo - atteso, 2)}
+
+
+@prova("Jellyfin: app da comandare, salta sigla, collezioni")
+def _():
+    from core import streaming
+    disp = streaming.dispositivi_jellyfin()
+    assert isinstance(disp, list)
+    assert streaming.crea_collezioni({}) == 0
+    ok = streaming.installa_salta_sigla(print)
+    assert ok, "plugin Intro Skipper non installato"
+    return {"dispositivi": disp, "salta_sigla": ok, "plugin": sorted(streaming.plugin_installati())}
+
+
+@prova("notifiche sul telefono (ntfy)")
+def _():
+    from core import notifiche_tel
+    t = notifiche_tel.argomento()
+    assert t.startswith("mycinema-") and notifiche_tel.argomento() == t
+    assert notifiche_tel.invia("Prova MyCinema", "Prova automatica", sempre=True, attendi=True)
+    return t
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

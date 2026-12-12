@@ -64,19 +64,40 @@ class PaginaImpostazioni(ctk.CTkFrame):
             etichetta(area, "ℹ  L'icona vicino all'orologio non è disponibile in questa installazione: le notifiche "
                             "compaiono come messaggi nell'app.", tema.WARN, 12, anchor="w").grid(row=7, column=0, sticky="w")
 
-        sezione(area, "Aggiornamenti").grid(row=8, column=0, sticky="w", pady=(14, 4))
-        dx = riquadro(9, f"Versione {VERSIONE}", f"Gli aggiornamenti arrivano da github.com/{aggiornamenti.repo() or '…'} "
+        # notifiche sul telefono (ntfy)
+        from core import notifiche_tel
+        dx = riquadro(8, "Notifiche anche sul telefono", "Installa l'app gratuita «ntfy» (Play Store o App Store), "
+                                                         "premi + e iscriviti a questo nome:  "
+                                                         f"{notifiche_tel.argomento()}\nTienilo per te: chi lo "
+                                                         "conosce può leggere gli avvisi.")
+        self.ntfy = ctk.BooleanVar(value=imp.get("ntfy_attivo", False))
+        interruttore(dx, "", self.ntfy, command=lambda: impostazioni.imposta("ntfy_attivo", self.ntfy.get())).pack()
+        bottone(dx, "Copia il nome", lambda: (self.clipboard_clear(), self.clipboard_append(notifiche_tel.argomento()),
+                                              app.stato("Nome copiato: incollalo nell'app ntfy.")),
+                primario=False, width=130, height=28).pack(pady=(6, 0))
+        bottone(dx, "Invia una prova", self._prova_ntfy, primario=False, width=130, height=28).pack(pady=(4, 0))
+
+        sezione(area, "Aggiornamenti").grid(row=9, column=0, sticky="w", pady=(14, 4))
+        dx = riquadro(10, f"Versione {VERSIONE}", f"Gli aggiornamenti arrivano da github.com/{aggiornamenti.repo() or '…'} "
                                                  "e si installano da soli dopo la tua conferma.")
         bottone(dx, "⟳  Controlla ora", lambda: app.controlla_aggiornamenti(manuale=True), width=150).pack()
 
-        sezione(area, "Dati").grid(row=10, column=0, sticky="w", pady=(14, 4))
-        dx = riquadro(11, "Cartella dei dati di MyCinema", android.cartella_dati() + "\nImpostazioni, visti, lista, registro, "
+        sezione(area, "Dati").grid(row=11, column=0, sticky="w", pady=(14, 4))
+        dx = riquadro(12, "Cartella dei dati di MyCinema", android.cartella_dati() + "\nImpostazioni, visti, lista, registro, "
                                                                                      "ADB e cache delle locandine.")
         bottone(dx, "📂  Apri", lambda: os.startfile(android.cartella_dati()) if os.name == "nt" else None,
                 primario=False, width=100).pack()
-        dx = riquadro(12, "Progetto su GitHub", "Codice, novità e segnalazioni.")
+        dx = riquadro(13, "Progetto su GitHub", "Codice, novità e segnalazioni.")
         bottone(dx, "Apri pagina", lambda: webbrowser.open(f"https://github.com/{aggiornamenti.repo()}"),
                 primario=False, width=120).pack()
+
+    def _prova_ntfy(self):
+        from core import notifiche_tel
+        try:
+            ok = notifiche_tel.invia("MyCinema", "Prova: le notifiche arrivano anche qui 🎬", sempre=True, attendi=True)
+            self.app.stato("Notifica di prova inviata: controlla il telefono." if ok else "Invio non riuscito.")
+        except Exception as exc:
+            self.app.stato(f"Invio non riuscito: {exc}")
 
     def _tema(self, v):
         impostazioni.imposta("tema", v)

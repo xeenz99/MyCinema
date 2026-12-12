@@ -182,6 +182,62 @@ def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):
     threading.Thread(target=lavora, daemon=True).start()
 
 
+def guarda_su(app, percorso, widget=None):
+    """Chiede su quale app Jellyfin aperta (TV, telefono…) far partire il file e lo avvia lì."""
+    from core import streaming
+    if not percorso:
+        return app.stato("Non hai questo file nella libreria.")
+    app.stato("Cerco le app Jellyfin aperte…")
+
+    def lavora():
+        try:
+            disp = streaming.dispositivi_jellyfin()
+        except Exception as exc:
+            return app.after(0, lambda: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
+        app.after(0, lambda: _menu_dispositivi(app, disp, percorso, widget))
+    threading.Thread(target=lavora, daemon=True).start()
+
+
+def _menu_dispositivi(app, disp, percorso, widget):
+    import tkinter as tk
+    from core import streaming
+    if not disp:
+        return messagebox.showinfo(APP, "Nessuna app Jellyfin aperta.\n\nApri Jellyfin sulla TV o sul telefono "
+                                        "(con il PC acceso) e riprova: comparirà qui.")
+
+    def avvia(d):
+        def lavora():
+            try:
+                streaming.riproduci_su(d["sessione"], percorso)
+                app.stato(f"▶ Parte su {d['nome']}: {os.path.basename(percorso)}")
+            except Exception as exc:
+                app.after(0, lambda: messagebox.showerror(APP, f"Non sono riuscito ad avviarlo: {exc}"))
+        threading.Thread(target=lavora, daemon=True).start()
+    menu = tk.Menu(app, tearoff=0)
+    for d in disp:
+        icona = "📺" if any(k in (d["nome"] + d["app"]).lower() for k in ("tv", "tizen", "samsung tv")) else "📱"
+        extra = f"  (sta guardando: {d['sta_guardando'][:30]})" if d.get("sta_guardando") else ""
+        menu.add_command(label=f"{icona}  {d['nome']}  ·  {d['app']}{extra}", command=lambda d=d: avvia(d))
+    x = widget.winfo_rootx() if widget else app.winfo_pointerx()
+    y = (widget.winfo_rooty() + widget.winfo_height()) if widget else app.winfo_pointery()
+    menu.tk_popup(x, y)
+
+
+def apri_trailer(tipo, id_tmdb, app=None):
+    """Cerca il trailer (prima in italiano) e lo apre nel browser."""
+    def lavora():
+        try:
+            url = tmdb.trailer(tipo, id_tmdb)
+            tmdb.salva_cache()
+        except Exception:
+            url = None
+        if url:
+            webbrowser.open(url)
+        elif app:
+            app.stato("Trailer non trovato per questo titolo.")
+    threading.Thread(target=lavora, daemon=True).start()
+
+
 def cartella_vuota(master, app, poi):
     f = vuoto(master, "🎬", "Scegli la cartella dei tuoi film e serie",
               "La stessa che passi al telefono va benissimo. MyCinema riconosce serie, stagioni ed episodi "
@@ -547,6 +603,9 @@ class PaginaLibreria(ctk.CTkFrame):
         basso.grid(row=3, column=1, sticky="sw", pady=(6, 14))
         bottone_c(basso, "▶  Apri", lambda: os.startfile(percorso) if hasattr(os, "startfile") else None, width=100,
                   height=28).pack(side="left")
+        b_su = bottone_c(basso, "📺 Guarda su…", None, primario=False, width=120, height=28)
+        b_su.configure(command=lambda: guarda_su(self.app, percorso, b_su))
+        b_su.pack(side="left", padx=(8, 0))
         visto = visti.film_visto(visti.carica(), titolo)
         bottone_c(basso, "✓ Visto (togli)" if visto else "Segna come visto",
                   lambda: (visti.segna_film(titolo, not visto, anno), self.scegli_film(film)), primario=False,
@@ -555,6 +614,8 @@ class PaginaLibreria(ctk.CTkFrame):
             bottone_c(basso, "Scheda TMDB", lambda: webbrowser.open(fi["url"]), stile="fantasma", width=110,
                       height=28).pack(side="left")
         if fi.get("id"):
+            bottone_c(basso, "▶ Trailer", lambda: apri_trailer("movie", fi["id"], self.app), stile="fantasma",
+                      width=90, height=28).pack(side="left")
             dove = etichetta(basso, "", CINEMA, 11)
             dove.pack(side="left", padx=8)
             mostra_dove(dove, "movie", fi["id"], "📺  ")
@@ -638,6 +699,12 @@ class PaginaLibreria(ctk.CTkFrame):
                 row=2, column=1, sticky="nw", pady=(6, 0))
         basso = ctk.CTkFrame(testa, fg_color="transparent")
         basso.grid(row=3, column=1, sticky="sw", pady=(6, 14))
+        da_vedere_ora = self._prossimo_da_vedere(s)
+        if da_vedere_ora:
+            st_p, ep_p, perc = da_vedere_ora
+            b_su = bottone_c(basso, f"📺 Guarda S{st_p:02d}E{ep_p:02d} su…", None, width=190, height=26)
+            b_su.configure(command=lambda: guarda_su(self.app, perc, b_su))
+            b_su.pack(side="left", padx=(0, 8))
         p = i.get("prossimo")
         if p:
             pillola(basso, f"Prossimo: S{p[0]:02d}E{p[1]:02d} · {data_it(p[3])} ({fra_giorni(p[3])})", CINEMA).pack(
@@ -646,6 +713,8 @@ class PaginaLibreria(ctk.CTkFrame):
             bottone_c(basso, "Scheda online", lambda: webbrowser.open(i["url"]), stile="fantasma", width=130,
                     height=26).pack(side="left", padx=8)
         if i.get("fonte") == "tmdb" and i.get("id"):
+            bottone_c(basso, "▶ Trailer", lambda: apri_trailer("tv", i["id"], self.app), stile="fantasma", width=90,
+                      height=26).pack(side="left")
             dove = etichetta(basso, "", CINEMA, 11)
             dove.pack(side="left", padx=8)
             mostra_dove(dove, "tv", i["id"], "📺  ")
@@ -688,9 +757,13 @@ class PaginaLibreria(ctk.CTkFrame):
                 if n not in {a[0] for a in v["arrivo"]}:
                     pa.configure(cursor="hand2")
                     pa.bind("<Button-1>", lambda e, s=s, st=st, n=n: self._clic_episodio(s, st, n))
+                    if n in s["locale"].get(st, {}):   # tasto destro: guardalo sulla TV o sul telefono
+                        pa.bind("<Button-3>", lambda e, s=s, st=st, n=n, pa=pa: guarda_su(
+                            self.app, s["locale"][st][n], pa))
                     tema.suggerimento(pa, lambda s=s, st=st, n=n: f"Episodio {n}: " + (
                         "visto — clic per togliere" if n in s["stagioni"][st].get("visti", [])
-                        else "clic per segnarlo come visto"))
+                        else "clic per segnarlo come visto") + (
+                        " · tasto destro: guardalo sulla TV o sul telefono" if n in s["locale"].get(st, {}) else ""))
             self._aggiorna_stagione(s, st)
             dettagli = [f"✕ E{n:02d}  {t}  ·  {data_it(d)}" for n, t, d in v["mancano"]] + \
                        [f"⏳ E{n:02d}  {t}  ·  {data_it(d)} ({fra_giorni(d)})" for n, t, d in v["arrivo"]]
@@ -709,6 +782,16 @@ class PaginaLibreria(ctk.CTkFrame):
                                   "tmdb_id": tid} for e in episodi])
         self.app.stato(f"Aggiunti {n} episodi di {s['nome']} alla lista «Da recuperare»" if n else
                        "Erano già tutti nella lista «Da recuperare»")
+
+    @staticmethod
+    def _prossimo_da_vedere(s):
+        """(stagione, episodio, percorso) del primo episodio che hai e non hai ancora visto."""
+        for st in sorted(s["locale"]):
+            visti_st = set(s["stagioni"].get(st, {}).get("visti", []))
+            for ep in sorted(s["locale"][st]):
+                if ep not in visti_st:
+                    return st, ep, s["locale"][st][ep]
+        return None
 
     def _aggiorna_stagione(self, s, st):
         """Ridisegna solo le caselle degli episodi e l'intestazione di una stagione (niente sfarfallio)."""
@@ -829,7 +912,11 @@ class PaginaDaRecuperare(ctk.CTkFrame):
                 mostra_dove(dove, "movie" if tipo == "film" else "tv", lista[0]["tmdb_id"], "📺  Dove guardarlo: ")
             dx = ctk.CTkFrame(f, fg_color="transparent")
             dx.pack(side="right", padx=10)
-            if lista[0].get("url"):
+            if lista[0].get("tmdb_id"):
+                bottone_c(dx, "▶ Trailer", lambda v=lista[0], t=tipo: apri_trailer("movie" if t == "film" else "tv",
+                                                                                    v["tmdb_id"], self.app),
+                          stile="fantasma", width=80, height=26).pack(pady=2)
+            elif lista[0].get("url"):
                 bottone_c(dx, "Scheda", lambda u=lista[0]["url"]: webbrowser.open(u), stile="fantasma", width=80,
                           height=26).pack(pady=2)
             bottone_c(dx, "Togli", lambda ids=[v["id"] for v in lista]: (da_vedere.togli(*ids), self.mostra()),
@@ -1003,7 +1090,11 @@ class PaginaConsigliati(ctk.CTkFrame):
             b = bottone_c(az, "✓ In lista" if gia else "+ Da vedere", None, primario=not gia, width=100, height=26)
             b.configure(command=lambda v=voce, b=b: (da_vedere.aggiungi(v), b.configure(text="✓ In lista")))
             b.pack(side="left", padx=3)
-            if i.get("url"):
+            if i.get("id") and i.get("tipo") in ("serie", "film"):
+                bottone_c(az, "▶ Trailer", lambda i=i: apri_trailer("movie" if i["tipo"] == "film" else "tv", i["id"],
+                                                                     self.app), stile="fantasma", width=80,
+                          height=26).pack(side="left", padx=3)
+            elif i.get("url"):
                 bottone_c(az, "Scheda", lambda u=i["url"]: webbrowser.open(u), stile="fantasma", width=80, height=26
                           ).pack(side="left", padx=3)
 
@@ -1361,8 +1452,33 @@ def dopo_raccolta(app, fatti, avvisa=True):
     from core import streaming
     threading.Thread(target=streaming.aggiorna_librerie, daemon=True).start()
     archivio(app).carica()
+    if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
+        app.after(5 * 60_000, lambda: crea_saghe(app))
     if avvisa:
         app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
+
+
+def crea_saghe(app, avvisa=False):
+    """Saghe della libreria → Collezioni in Jellyfin (in sottofondo)."""
+    from core import streaming
+    arc = archivio(app)
+    if not arc.film or not tmdb.attivo() or not impostazioni.carica().get("jellyfin_token"):
+        if avvisa:
+            app.stato("Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin.")
+        return
+
+    def lavora():
+        try:
+            n = streaming.crea_collezioni(media.saghe_libreria(arc.film), logging.info)
+            testo = f"Saghe sulla TV: {n} collezioni pronte in Jellyfin." if n else \
+                "Nessuna saga con almeno due film nella libreria (o Jellyfin non ha ancora letto i film)."
+        except Exception as exc:
+            logging.exception("saghe")
+            testo = f"Saghe non create: {exc}"
+        if avvisa:
+            app.after(0, lambda: messagebox.showinfo(APP, testo))
+        app.stato(testo)
+    threading.Thread(target=lavora, daemon=True).start()
 
 
 def avvia_raccolta_automatica(app, primo=90_000, ogni=10 * 60 * 1000):
@@ -1409,6 +1525,8 @@ class PaginaControllo(ctk.CTkFrame):
         self.b_via.pack(side="right")
         bottone_c(testa.azioni, "Account sottotitoli…", self.account, primario=False, width=170).pack(side="right",
                                                                                                     padx=8)
+        bottone_c(testa.azioni, "Sincronizza sottotitoli", self.sincronizza, primario=False, width=180).pack(
+            side="right")
         self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
         self.area.grid(row=1, column=0, sticky="nsew")
         self.area.grid_columnconfigure(0, weight=1)
@@ -1555,6 +1673,45 @@ class PaginaControllo(ctk.CTkFrame):
             self._ricontrolla(voci)
             streaming.aggiorna_librerie()
             return f"Audio sistemato in {fatti} file." + (f" Non riusciti: {len(errori)} ({errori[0]})" if errori else "")
+        self._in_sottofondo(fn, "")
+
+    def sincronizza(self):
+        """Riallinea al parlato tutti i sottotitoli italiani esterni (.it.srt) della libreria."""
+        from core import controllo_file, sincronia_sub
+        ffmpeg = controllo_file._strumento("ffmpeg")
+        if not ffmpeg:
+            return messagebox.showinfo(APP, "Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming».")
+        coppie = []
+        for radice, _, nomi in os.walk(cartella_media()):
+            for n in nomi:
+                if os.path.splitext(n)[1].lower() in catalogo.VIDEO:
+                    v = os.path.join(radice, n)
+                    for e in controllo_file.sottotitoli_esterni(v):
+                        if e["lingua"] in controllo_file.LINGUA_ITA and e["percorso"].lower().endswith(".srt"):
+                            coppie.append((v, e["percorso"]))
+        if not coppie:
+            return messagebox.showinfo(APP, "Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.")
+        if not messagebox.askyesno(APP, f"Controllo e riallineo {len(coppie)} sottotitoli italiani al parlato dei "
+                                        "video (circa 20 secondi l'uno). Quelli già giusti restano come sono; degli "
+                                        "altri tengo una copia .srt.bak. Procedo?"):
+            return
+
+        def fn():
+            spostati, giusti, dubbi = 0, 0, 0
+            for i, (v, srt) in enumerate(coppie, 1):
+                self._stato(f"Sottotitoli {i} di {len(coppie)}: {os.path.basename(v)}")
+                try:
+                    esito = sincronia_sub.sincronizza(v, srt, ffmpeg)
+                except Exception:
+                    dubbi += 1
+                    continue
+                if esito.startswith("spostato"):
+                    spostati += 1
+                elif esito.startswith("già"):
+                    giusti += 1
+                else:
+                    dubbi += 1
+            return f"Sottotitoli: {spostati} riallineati, {giusti} già giusti, {dubbi} lasciati com'erano."
         self._in_sottofondo(fn, "")
 
     def _dove(self, x):
@@ -1800,7 +1957,8 @@ class PaginaStreaming(ctk.CTkFrame):
             stato = {"installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
                      "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
-                     "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva()}
+                     "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
+                     "sigla": streaming.salta_sigla_attivo() if impostazioni.carica().get("jellyfin_token") else False}
             self.after(0, lambda: self._mostra(stato))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -1858,6 +2016,19 @@ class PaginaStreaming(ctk.CTkFrame):
             self._passo(2, 3, "Risveglio dal riposo", "attivo" if attivo else "da attivare", ACC if attivo else WARN, testo,
                         [("Il PC non si sospende?", self.sblocca_sospensione, False)] if attivo else
                         [("Attiva il risveglio", self.prepara, True)])
+        # extra sulla TV: salta la sigla, saghe come collezioni
+        if info and imp.get("jellyfin_token"):
+            sigla = st.get("sigla")
+            self._passo(6, "⏭", "Salta la sigla", "attivo" if sigla else "consigliato", ACC if sigla else CINEMA,
+                        "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare "
+                        "«Salta intro». (Se non lo vedi: nell'app Jellyfin della TV › Impostazioni › Riproduzione › "
+                        "Segmenti, scegli «Chiedi di saltare».)" + ("" if sigla else
+                                                                   " Lo installo io in Jellyfin (plugin Intro Skipper)."),
+                        [("Rianalizza gli episodi" if sigla else "Attiva «Salta intro»", self.salta_sigla, not sigla)])
+            self._passo(7, "🎬", "Saghe sulla TV", "con TMDB" if tmdb.attivo() else "serve TMDB", CINEMA,
+                        "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
+                        "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.",
+                        [("Crea le saghe ora", self.saghe, True)] if tmdb.attivo() else [])
         # scheda video: conversioni al volo veloci
         if st.get("nvidia") and info:
             attiva = st.get("accelerazione") == "nvenc"
@@ -1905,6 +2076,24 @@ class PaginaStreaming(ctk.CTkFrame):
         self._passo(4, 5, "Se il PC non si sveglia", "riserva", DIM,
                     "Le serie sono anche sul S24 Ultra (sezione «Al telefono» o con l'app Findroid): le guardi lì "
                     "e, se vuoi, le mandi sulla TV con Smart View.")
+
+    def salta_sigla(self):
+        from core import streaming
+        self.app.stato("Installo «Salta intro» in Jellyfin (Jellyfin si riavvia, un minuto)…")
+
+        def lavora():
+            try:
+                ok = streaming.installa_salta_sigla(self.app.stato)
+                testo = ("Fatto: Jellyfin sta analizzando gli episodi. Quando ha finito (anche qualche ora per una "
+                         "libreria grande) sulla TV compare «Salta intro»." if ok else
+                         "Il plugin non risulta installato: riprova tra poco.")
+            except Exception as exc:
+                testo = f"Non sono riuscito a installarlo: {exc}"
+            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def saghe(self):
+        crea_saghe(self.app, avvisa=True)
 
     def attiva_nvidia(self):
         from core import streaming

@@ -270,3 +270,17 @@ def testo_dove(d):
     if not parti and (d["noleggio"] or d["acquisto"]):
         parti.append("noleggio/acquisto: " + ", ".join((d["noleggio"] or d["acquisto"])[:3]))
     return "  ·  ".join(parti) if parti else "non disponibile in streaming in Italia"
+
+
+def trailer(tipo, id_tmdb):
+    """Indirizzo YouTube del trailer: prima in italiano, poi in inglese. None se non c'è."""
+    if not id_tmdb:
+        return None
+    percorso = f"/{'tv' if tipo in ('tv', 'serie', 'anime', 'episodio') else 'movie'}/{id_tmdb}/videos"
+    for lingua in ("it-IT", "en-US"):
+        d = chiama(percorso, durata=7 * 24 * 3600, language=lingua) or {}
+        video = [v for v in d.get("results") or [] if v.get("site") == "YouTube" and v.get("key")]
+        video.sort(key=lambda v: (v.get("type") != "Trailer", not v.get("official"), v.get("type") != "Teaser"))
+        if video:
+            return f"https://www.youtube.com/watch?v={video[0]['key']}"
+    return None

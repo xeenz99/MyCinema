@@ -704,3 +704,52 @@ def crea_collezioni(saghe, log=print):
             log(f"Collezione creata: {nome}")
         fatte += 1
     return fatte
+
+
+# --------------------------------------------------------------------------- Jellyfin: guarda su un'altra app
+def dispositivi_jellyfin():
+    """Le app Jellyfin aperte adesso che si possono comandare (TV, telefoni, browser).
+    [{"sessione", "nome", "app", "sta_guardando"}]"""
+    tok = _token()
+    uid = _id_utente(tok)
+    sessioni = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=900", token=tok,
+                          timeout=10) or []
+    out = []
+    for s in sessioni:
+        if not s.get("SupportsRemoteControl") or s.get("Client") == "MyCinema":
+            continue
+        out.append({"sessione": s["Id"], "nome": s.get("DeviceName") or s.get("Client") or "Dispositivo",
+                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name")})
+    return out
+
+
+def id_elemento(percorso):
+    """Id in Jellyfin del file (episodio o film) con questo percorso."""
+    tok = _token()
+    uid = _id_utente(tok)
+    nome = os.path.splitext(os.path.basename(percorso))[0]
+    cerca = urllib.parse.quote(nome[:60])
+    candidati = _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
+                           f"&SearchTerm={cerca}",
+                           f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
+                           f"&SearchTerm={cerca}"], tok)
+    giusto = os.path.normcase(os.path.abspath(percorso))
+    for c in candidati:
+        if os.path.normcase(c.get("Path") or "") == giusto:
+            return c["Id"]
+    # ricerca per nome non riuscita (titoli diversi): scorro tutti
+    for c in _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path",
+                        f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"], tok):
+        if os.path.normcase(c.get("Path") or "") == giusto:
+            return c["Id"]
+    return None
+
+
+def riproduci_su(sessione, percorso):
+    """Fa partire il file sull'app Jellyfin scelta (dal punto in cui eri arrivato, se l'avevi iniziato)."""
+    tok = _token()
+    item = id_elemento(percorso)
+    if not item:
+        raise RuntimeError("Jellyfin non conosce ancora questo file: premi «Aggiorna librerie» e riprova tra poco")
+    _richiesta("POST", f"/Sessions/{sessione}/Playing?playCommand=PlayNow&itemIds={item}", token=tok, timeout=15)
+    return item

@@ -2196,11 +2196,12 @@ class PaginaStreaming(ctk.CTkFrame):
             attiva = st.get("accelerazione") == "nvenc"
             self._passo(5, "★", "Scheda video per lo streaming", "attiva" if attiva else "consigliato",
                         ACC if attiva else WARN,
-                        (f"{st['nvidia']}: " + ("Jellyfin la usa per convertire al volo i file che la TV non legge "
-                                                "(audio DTS, Dolby Vision, sottotitoli grafici…). Lo streaming resta "
-                                                "fluido e il PC fatica poco." if attiva else
-                         "attivala in Jellyfin: quando la TV non legge un file, la conversione al volo la fa la "
-                         "scheda video invece del processore, senza scatti.")),
+                        (f"{st['nvidia']}: " + ("Jellyfin la usa per convertire al volo i file che un dispositivo non "
+                                                "legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, "
+                                                "sottotitoli grafici…). Lo streaming resta fluido e il PC fatica poco."
+                                                if attiva else
+                         "attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione "
+                         "al volo la fa la scheda video invece del processore, senza scatti.")),
                         [] if attiva else [("Attiva la scheda video", self.attiva_nvidia, True)])
         # 4. riposo e sveglio durante la visione
         f = self._passo(3, 4, "Riposo automatico", "consigliato", CINEMA,

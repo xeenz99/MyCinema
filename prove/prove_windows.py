@@ -394,7 +394,7 @@ def _():
 def _():
     from core import streaming
     disp = streaming.dispositivi_jellyfin()
-    assert isinstance(disp, list)
+    assert isinstance(disp, list) and isinstance(streaming.in_riproduzione(), list)
     assert streaming.crea_collezioni({}) == 0
     ok = streaming.installa_salta_sigla(print)
     assert ok, "plugin Intro Skipper non installato"

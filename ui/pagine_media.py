@@ -376,9 +376,60 @@ class PaginaLibreria(ctk.CTkFrame):
             self.after(0, metti)
         threading.Thread(target=lavora, daemon=True).start()
 
+    def _in_onda(self):
+        """«Ora in riproduzione su TV: …  [Sposta su…]» — il passaggio al volo tra TV e telefono."""
+        from core import streaming
+        if not impostazioni.carica().get("jellyfin_token"):
+            return
+
+        def lavora():
+            try:
+                ora = streaming.in_riproduzione()
+            except Exception:
+                return
+
+            def metti():
+                if not self.winfo_exists():
+                    return
+                for x in ora:
+                    f = ctk.CTkFrame(self.continua, fg_color=tema.tinta(CINEMA, .12), corner_radius=12)
+                    f.pack(fill="x", pady=(0, 8))
+                    etichetta(f, f"▶  In riproduzione su {x['nome']}:  {x['titolo']}", TXT, 13, True).pack(
+                        side="left", padx=14, pady=8)
+                    b = bottone_c(f, "Sposta su…", None, width=130, height=28)
+                    b.configure(command=lambda x=x, b=b: self._sposta(x, b))
+                    b.pack(side="right", padx=10)
+            self.after(0, metti)
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _sposta(self, x, widget):
+        import tkinter as tk
+        from core import streaming
+
+        def lavora():
+            try:
+                disp = [d for d in streaming.dispositivi_jellyfin() if d["sessione"] != x["sessione"]]
+            except Exception as exc:
+                return self.after(0, lambda: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
+
+            def menu():
+                if not disp:
+                    return messagebox.showinfo(APP, "Apri Jellyfin sull'altro dispositivo (TV o telefono) e riprova: "
+                                                    "riparte dallo stesso punto.")
+                m = tk.Menu(self, tearoff=0)
+                for d in disp:
+                    m.add_command(label=f"{d['nome']}  ·  {d['app']}", command=lambda d=d: threading.Thread(
+                        target=lambda: (streaming.sposta(x, d["sessione"]),
+                                        self.app.stato(f"Passato su {d['nome']}: {x['titolo']}")),
+                        daemon=True).start())
+                m.tk_popup(widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height())
+            self.after(0, menu)
+        threading.Thread(target=lavora, daemon=True).start()
+
     def _continua(self):
         """In cima: gli episodi lasciati a metà e i prossimi da guardare (da Jellyfin)."""
         svuota(self.continua)
+        self._in_onda()
         self._banner_pulizia()
         att = self.arch.attivita or {}
         voci, visti_k = [], set()

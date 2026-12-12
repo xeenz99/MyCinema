@@ -651,11 +651,7 @@ def installa_salta_sigla(log=print):
                                     "repositoryUrl": v.get("repositoryUrl") or MANIFESTO_SIGLA})
         log(f"Installo {NOME_PLUGIN_SIGLA} {v.get('version', '')}…")
         _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
-        for _ in range(60):   # aspetto che lo scarichi
-            time.sleep(2)
-            lavori = _richiesta("GET", "/Packages/Installing", token=tok) or []
-            if not lavori:
-                break
+        time.sleep(20)   # il tempo di scaricarlo (si attiva al riavvio)
         log("Riavvio Jellyfin per attivarlo…")
         try:
             _richiesta("POST", "/System/Restart", token=tok)
@@ -753,3 +749,34 @@ def riproduci_su(sessione, percorso):
         raise RuntimeError("Jellyfin non conosce ancora questo file: premi «Aggiorna librerie» e riprova tra poco")
     _richiesta("POST", f"/Sessions/{sessione}/Playing?playCommand=PlayNow&itemIds={item}", token=tok, timeout=15)
     return item
+
+
+def in_riproduzione():
+    """Cosa si sta guardando adesso e dove: [{"sessione", "nome", "titolo", "item", "posizione"}]."""
+    tok = _token()
+    uid = _id_utente(tok)
+    out = []
+    for x in _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
+                        timeout=10) or []:
+        np_ = x.get("NowPlayingItem")
+        if not np_ or x.get("Client") == "MyCinema":
+            continue
+        titolo = np_.get("Name") or ""
+        if np_.get("SeriesName"):
+            titolo = f"{np_['SeriesName']} S{np_.get('ParentIndexNumber') or 0:02d}E{np_.get('IndexNumber') or 0:02d}"
+        out.append({"sessione": x["Id"], "nome": x.get("DeviceName") or x.get("Client") or "", "titolo": titolo,
+                    "item": np_["Id"], "posizione": (x.get("PlayState") or {}).get("PositionTicks") or 0})
+    return out
+
+
+def sposta(da, a):
+    """Passa quello che si sta guardando dal dispositivo «da» al dispositivo «a», dallo stesso punto.
+    da: voce di in_riproduzione(); a: sessione di destinazione."""
+    tok = _token()
+    q = urllib.parse.urlencode({"playCommand": "PlayNow", "itemIds": da["item"],
+                                "startPositionTicks": max(int(da["posizione"]) - 30_000_000, 0)})  # 3 s prima
+    _richiesta("POST", f"/Sessions/{a}/Playing?{q}", token=tok, timeout=15)
+    try:
+        _richiesta("POST", f"/Sessions/{da['sessione']}/Playing/Stop", token=tok, timeout=10)
+    except Exception:
+        pass

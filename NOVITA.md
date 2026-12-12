@@ -1,5 +1,6 @@
 **Novità**
 - **📺 Guarda su…**: dalla scheda di un film o di una serie (o con il tasto destro su un episodio) scegli se farlo partire sulla TV o sul telefono, sull'app Jellyfin già aperta.
+- **Passa da un dispositivo all'altro**: se stai guardando qualcosa sulla TV, in cima alla Libreria compare «In riproduzione su…» con «Sposta su…»: riparte sul telefono (o viceversa) dallo stesso punto.
 - **⏭ Salta la sigla**: un clic in «TV e streaming» e Jellyfin riconosce sigle e titoli di coda; sulla TV compare «Salta intro».
 - **▶ Trailer** nelle schede, nei Consigliati e nella lista «Da recuperare» (in italiano quando c'è).
 - **🎬 Saghe sulla TV**: i film di una stessa saga diventano una «Collezione» in Jellyfin, in ordine.

@@ -649,7 +649,7 @@ def _():
     return {"backup": os.listdir(cart), "jellyfin": j, "tailscale": fc}
 
 
-@prova("Al telefono: solo i prossimi 3 episodi, via i già visti (episodi con i 2 dopo, film subito)")
+@prova("Al telefono: solo i prossimi 3 episodi, via i già visti (episodi con quello dopo, film subito)")
 def _():
     from core import telefono_scelta, visti
     S = "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E0%d - T%d.mkv"
@@ -660,7 +660,7 @@ def _():
     tenere, ordine = telefono_scelta.scegli(rels, 3)
     assert {S % (5, 5), S % (6, 6), S % (7, 7), "Film/Nuovo Prova (2021).mkv"} == set(tenere), sorted(tenere)
     via = telefono_scelta.da_togliere([S % (i, i) for i in (1, 2, 3, 4, 5)] + ["Film/Visto Prova (2020).mkv"], rels)
-    assert via == sorted(["Film/Visto Prova (2020).mkv", S % (1, 1), S % (2, 2)]), via
+    assert via == sorted(["Film/Visto Prova (2020).mkv", S % (1, 1), S % (2, 2), S % (3, 3)]), via
     return {"tenere": sorted(tenere), "togliere": via}
 
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:

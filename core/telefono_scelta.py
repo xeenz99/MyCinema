@@ -3,14 +3,14 @@
 - scegli(): dai file del PC tiene, per ogni serie, solo i prossimi N episodi non visti (con i loro sottotitoli)
   e i film non visti. Gli altri file (non riconosciuti) restano come sono.
 - da_togliere(): tra i file copiati da MyCinema sul telefono, quelli già visti: un episodio quando hai visto anche
-  i 2 dopo (come la pulizia del PC), un film appena visto. Mai gli episodi andati avanti mentre dormivi.
+  quello dopo, un film appena visto. Mai gli episodi andati avanti mentre dormivi.
 - priorita(): l'ordine in cui copiarli se lo spazio non basta (prima i prossimi episodi da vedere).
 """
 import posixpath
 
 from core import catalogo, visti
 
-AVANTI = 2
+AVANTI = 1   # sul telefono un episodio va via quando hai visto anche quello dopo
 
 
 def _video_base(rel):

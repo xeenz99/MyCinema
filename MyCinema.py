@@ -99,8 +99,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                                   "(arrivano da soli i successivi man mano che guardi)",
                         variable=self.prossimi, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
-        ctk.CTkCheckBox(opz, text="Togli dal telefono quello che hai già visto: un episodio quando hai visto anche i 2 "
-                                  "dopo, un film appena visto (solo i file copiati da MyCinema)",
+        ctk.CTkCheckBox(opz, text="Togli dal telefono quello che hai già visto: un episodio quando hai visto anche "
+                                  "quello dopo, un film appena visto (solo i file copiati da MyCinema)",
                         variable=self.togli_visti, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da MyCinema)",

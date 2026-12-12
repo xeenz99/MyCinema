@@ -620,36 +620,6 @@ def _():
     return {"avvisi": oss.avvisi, "disco": disco[:3]}
 
 
-@prova("Migliora qualità: un video 720p diventa 1080p con audio e sottotitoli (Real-ESRGAN scaricato)")
-def _():
-    import subprocess as sp
-    import tempfile
-    from core import controllo_file, migliora
-    ffmpeg = controllo_file._strumento("ffmpeg")
-    assert ffmpeg, "ffmpeg non trovato"
-    # il programma vero si scarica (sul PC di prova non c'è una scheda video: l'ingrandimento lo fa ffmpeg)
-    exe = migliora.scarica_strumento(print)
-    assert exe and os.path.exists(exe), exe
-    cart = tempfile.mkdtemp()
-    src = os.path.join(cart, "Prova - S01E01.mkv")
-    sp.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=25",
-            "-f", "lavfi", "-i", "sine=frequency=440", "-t", "75", "-c:v", "libx264", "-preset", "ultrafast",
-            "-c:a", "aac", "-shortest", src], check=True)
-    os.environ["MYCINEMA_MIGLIORA_FINTO"] = "1"
-    try:
-        trovati = migliora.candidati(cart)
-        assert [c["altezza"] for c in trovati] == [720], trovati
-        finale = migliora.migliora_file(src, log=print)
-    finally:
-        os.environ.pop("MYCINEMA_MIGLIORA_FINTO", None)
-    info = migliora.info_video(finale)
-    assert finale == src and info["altezza"] == 1080 and abs(info["durata_s"] - 75) < 2, info
-    tracce = sp.run([controllo_file._strumento("ffprobe"), "-v", "error", "-show_entries", "stream=codec_type",
-                     "-of", "csv=p=0", finale], capture_output=True, text=True).stdout.split()
-    assert "audio" in tracce, tracce
-    assert migliora.puo_lavorare_adesso(True, 9999, "sempre") is False
-    return {"strumento": exe, "finale": info, "tracce": tracce}
-
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

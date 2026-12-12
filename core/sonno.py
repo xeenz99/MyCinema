@@ -1,4 +1,5 @@
-"""«Sei sveglio?»: ogni volta che un episodio parte da solo, sulla TV chiedo «Sei sveglio?» (basta mettere in
+"""«Sei sveglio?»: nei film, a ogni quarto (25%, 50%, 75%) metto in pausa e chiedo se sei sveglio: basta Play
+per continuare. Ogni volta che un episodio parte da solo, sulla TV chiedo «Sei sveglio?» (basta mettere in
 pausa qualche secondo e poi Play). Se rispondi, si va avanti. Se non rispondi entro poco più di un minuto metto
 in pausa subito e torno dov'eri l'ultima volta che hai fatto qualcosa (risposta, pausa, salto, scelta di un
 episodio): quel punto torna da riprendere e gli episodi andati avanti mentre dormivi non risultano visti
@@ -94,6 +95,17 @@ class Guardiano:
                     st["chiesto_t"] = adesso
                     azioni.append(("chiedi", sid, {"titolo": st["titolo"]}))
             else:
+                # film: a ogni quarto (25%, 50%, 75%) metto in pausa e chiedo se sei sveglio
+                if imp.get("sonno_film", True) and it.get("Type") == "Movie" and durata > 1800:
+                    fatti = st.setdefault("quarti", set())
+                    naturale = 0 <= pos - st["pos"] <= (adesso - st["t"]) + 30   # ci è arrivato guardando, non saltando
+                    for n, frazione in ((1, .25), (2, .5), (3, .75)):
+                        if n not in fatti and st["pos"] < durata * frazione <= pos and naturale:
+                            fatti.add(n)
+                            if not pausa:
+                                azioni.append(("film", sid, {"titolo": self._titolo(it), "quarto": n}))
+                        elif n not in fatti and pos >= durata * frazione + 120:
+                            fatti.add(n)   # già oltre (ripreso più avanti o saltato): non lo chiedo
                 trascorsi = adesso - st["t"]
                 atteso = st["pos"] + (0 if st["pausa"] else trascorsi)
                 if pausa != st["pausa"] or abs(pos - atteso) > 25:   # pausa/ripresa o salto: sei sveglio

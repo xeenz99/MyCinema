@@ -350,26 +350,6 @@ def in_visione():
     return {s["NowPlayingItem"].get("Id") for s in sessioni if s.get("NowPlayingItem")}
 
 
-def conversione_video_in_corso():
-    """True se Jellyfin sta CONVERTENDO il video per qualcuno (usa la scheda video). Se invece la TV o il telefono
-    leggono il file così com'è (riproduzione diretta), il PC fa solo da disco e non serve fermare niente."""
-    token = impostazioni.carica().get("jellyfin_token")
-    if not token:
-        return False
-    try:
-        sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5) or []
-    except Exception:
-        return True   # nel dubbio, mi comporto come se stesse convertendo
-    for x in sessioni:
-        if not x.get("NowPlayingItem"):
-            continue
-        metodo = (x.get("PlayState") or {}).get("PlayMethod") or ""
-        ti = x.get("TranscodingInfo") or {}
-        if metodo == "Transcode" and not ti.get("IsVideoDirect", False):
-            return True
-    return False
-
-
 def sta_guardando():
     """True se qualcuno sta guardando qualcosa da Jellyfin (anche in pausa)."""
     return bool(in_visione())
@@ -954,6 +934,18 @@ def chiedi_se_sveglio(sessione, titolo):
     _richiesta("POST", f"/Sessions/{sessione}/Message",
                {"Header": "Sei sveglio? 👀", "Text": f"È partito da solo {titolo}. Se ci sei, metti in Pausa qualche "
                 "secondo e poi Play: così so dove sei arrivato.", "TimeoutMs": 60000}, token=_token(), timeout=10)
+
+
+def pausa_film(sessione, quarto):
+    """Film: pausa a ogni quarto con la domanda sulla TV. Premendo Play si continua da lì."""
+    tok = _token()
+    _richiesta("POST", f"/Sessions/{sessione}/Playing/Pause", token=tok, timeout=10)
+    try:
+        _richiesta("POST", f"/Sessions/{sessione}/Message",
+                   {"Header": "Sei sveglio? 👀", "Text": f"Sei a {quarto}/4 del film: l'ho messo in pausa. "
+                    "Premi Play per continuare.", "TimeoutMs": 60000}, token=tok, timeout=10)
+    except Exception:
+        pass
 
 
 def pausa_sonno(sessione):

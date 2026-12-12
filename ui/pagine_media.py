@@ -2080,11 +2080,10 @@ class PaginaStreaming(ctk.CTkFrame):
 
     def pc_leggero(self):
         from core import pc_leggero
-        self.app.stato("Sistemo le scansioni di Syncthing e Jellyfin…")
+        self.app.stato("Sposto di notte la scansione di Jellyfin…")
 
         def lavora():
-            dest = cartella_media()
-            pc_leggero.sistema([dest] if dest else [], self.app.stato)
+            pc_leggero.sistema(self.app.stato)
             impostazioni.imposta("pc_leggero", True)
             self.after(0, self.controlla)
         threading.Thread(target=lavora, daemon=True).start()
@@ -2209,10 +2208,8 @@ class PaginaStreaming(ctk.CTkFrame):
         leg = st.get("leggero") or {}
         if any(v is not None for v in leg.values()):
             righe, mancano = [], 0
-            for chiave, nome, cosa in (("syncthing", "Syncthing", "ricontrolla i film una volta al giorno, ignora i file "
-                                        "a metà, va piano e si mette in pausa mentre guardi"),
-                                       ("jellyfin", "Jellyfin", "rilegge tutta la libreria di notte (i file nuovi li "
-                                        "vede subito)")):
+            for chiave, nome, cosa in (("jellyfin", "Jellyfin", "rilegge tutta la libreria di notte (i file nuovi li "
+                                        "vede subito)"),):
                 v = leg.get(chiave)
                 if v is None:
                     continue
@@ -2376,9 +2373,8 @@ class PaginaStreaming(ctk.CTkFrame):
 
 def _stato_leggero():
     from core import pc_leggero
-    dest = cartella_media()
     try:
-        return pc_leggero.stato([dest] if dest else [])
+        return pc_leggero.stato()
     except Exception:
         return {}
 
@@ -2473,15 +2469,6 @@ def avvia_guardiano_streaming(app):
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
             app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
-            if impostazioni.carica().get("pc_leggero", True) and app.guardando != stato.get("syncthing_fermo"):
-                try:
-                    from core import pc_leggero
-                    dest = cartella_media()
-                    if dest:
-                        pc_leggero.pausa_syncthing([dest], app.guardando)
-                    stato["syncthing_fermo"] = app.guardando
-                except Exception:
-                    logging.exception("pausa syncthing")
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
             if (stato["sveglio"] and not guardando) or stato["giri"] % 10 == 0:

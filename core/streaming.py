@@ -908,3 +908,141 @@ def visti_ai_titoli_di_coda(attivita, log=print):
                 fatti += 1
                 log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}")
     return fatti
+
+
+# --------------------------------------------------------------------------- Jellyfin: plugin utili e anteprime
+PLUGIN_EXTRA = {   # nome nel catalogo: (a cosa serve, catalogo; None = quello ufficiale di Jellyfin)
+    "Subtitle Extract": ("estrae i sottotitoli interni: niente ritardi quando la TV deve convertire", None),
+    "AniList": ("trame, locandine e titoli degli anime da AniList", None),
+    "Playback Reporting": ("statistiche dettagliate: cosa guardi, quanto, su quale dispositivo", None),
+}
+
+
+def installa_plugin(nomi, log=print, riavvia=True):
+    """Installa dal catalogo i plugin mancanti (tra quelli in nomi) e riavvia Jellyfin una volta sola.
+    Restituisce {nome: True/False}."""
+    tok = _token()
+    gia = plugin_installati()
+    pacchetti = None
+    esito, nuovi = {}, False
+    for nome in nomi:
+        if nome in gia:
+            esito[nome] = True
+            continue
+        if pacchetti is None:
+            pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+        p = next((x for x in pacchetti if (x.get("name") or "").lower() == nome.lower()), None)
+        if not p or not p.get("versions"):
+            log(f"{nome}: non disponibile per questa versione di Jellyfin")
+            esito[nome] = False
+            continue
+        v = p["versions"][0]
+        q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
+                                    "repositoryUrl": v.get("repositoryUrl") or ""})
+        log(f"Installo {nome} {v.get('version', '')}…")
+        try:
+            _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
+            esito[nome], nuovi = True, True
+        except RuntimeError as exc:
+            log(f"{nome}: {exc}")
+            esito[nome] = False
+    if nuovi and riavvia:
+        time.sleep(20)
+        log("Riavvio Jellyfin per attivare i plugin…")
+        try:
+            _richiesta("POST", "/System/Restart", token=tok)
+        except Exception:
+            pass
+        time.sleep(8)
+        for _ in range(60):
+            if in_esecuzione():
+                break
+            time.sleep(3)
+        time.sleep(5)
+    return esito
+
+
+def attiva_anteprime(log=print):
+    """Anteprime mentre scorri (Trickplay): le miniature delle scene quando vai avanti o indietro.
+    Le crea per le librerie Serie TV, Anime e Film (la prima volta ci vuole una notte); con la scheda NVIDIA è
+    molto più veloce."""
+    tok = _token()
+    fatte = 0
+    for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if lib.get("CollectionType") not in ("tvshows", "movies"):
+            continue
+        opz = dict(lib.get("LibraryOptions") or {})
+        opz.update({"EnableTrickplayImageExtraction": True, "ExtractTrickplayImagesDuringLibraryScan": True})
+        _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
+                   token=tok)
+        fatte += 1
+    try:
+        conf = _richiesta("GET", "/System/Configuration", token=tok) or {}
+        t = dict(conf.get("TrickplayOptions") or {})
+        hw = accelerazione_attiva() == "nvenc"
+        t.update({"EnableHwAcceleration": hw, "EnableHwEncoding": hw})
+        conf["TrickplayOptions"] = t
+        _richiesta("POST", "/System/Configuration", conf, token=tok)
+    except Exception:
+        pass
+    try:   # prima creazione subito, senza aspettare la notte
+        for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+            if "trickplay" in (t.get("Key") or t.get("Name") or "").lower():
+                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+    except Exception:
+        pass
+    log(f"Anteprime attivate in {fatte} librerie")
+    return fatte
+
+
+def anteprime_attive():
+    try:
+        libs = _richiesta("GET", "/Library/VirtualFolders", token=_token(), timeout=10) or []
+    except Exception:
+        return False
+    video = [x for x in libs if x.get("CollectionType") in ("tvshows", "movies")]
+    return bool(video) and all((x.get("LibraryOptions") or {}).get("EnableTrickplayImageExtraction") for x in video)
+
+
+def anime_con_anilist(log=print):
+    """Nella libreria «Anime» mette AniList come prima fonte di trame e immagini (dopo l'installazione del plugin)."""
+    tok = _token()
+    for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if (lib.get("Name") or "").lower() != "anime":
+            continue
+        opz = dict(lib.get("LibraryOptions") or {})
+        tipi = [t for t in opz.get("TypeOptions") or [] if t.get("Type") not in ("Series", "Season", "Episode")]
+        for tipo in ("Series", "Season", "Episode"):
+            tipi.append({"Type": tipo, "MetadataFetchers": ["AniList", "TheMovieDb"],
+                         "MetadataFetcherOrder": ["AniList", "TheMovieDb"],
+                         "ImageFetchers": ["AniList", "TheMovieDb"], "ImageFetcherOrder": ["AniList", "TheMovieDb"]})
+        opz["TypeOptions"] = tipi
+        _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
+                   token=tok)
+        log("AniList impostato per la libreria Anime")
+        try:
+            _richiesta("POST", f"/Items/{lib.get('ItemId')}/Refresh?metadataRefreshMode=FullRefresh"
+                               "&imageRefreshMode=FullRefresh&replaceAllMetadata=false", token=tok)
+        except Exception:
+            pass
+        return True
+    return False
+
+
+def statistiche_riproduzione():
+    """Dal plugin Playback Reporting: ore per dispositivo e quante volte la TV ha dovuto convertire.
+    {"dispositivi": [(nome, ore)], "metodi": {"DirectPlay": n, "Transcode": n, ...}} o None."""
+    tok = _token()
+
+    def query(sql):
+        r = _richiesta("POST", "/user_usage_stats/submit_custom_query",
+                       {"CustomQueryString": sql, "ReplaceUserId": True}, token=tok, timeout=20) or {}
+        return r.get("results") or []
+    try:
+        disp = query("SELECT DeviceName, SUM(PlayDuration) FROM PlaybackActivity GROUP BY DeviceName "
+                     "ORDER BY 2 DESC LIMIT 8")
+        metodi = query("SELECT PlaybackMethod, COUNT(*) FROM PlaybackActivity GROUP BY PlaybackMethod")
+    except RuntimeError:
+        return None
+    return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
+            "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi}}

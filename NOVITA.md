@@ -12,5 +12,7 @@
 
 - **Visto ai titoli di coda**: dove il plugin riconosce i titoli di coda, arrivarci basta per segnare l'episodio o il film come visto (anche se mancano più del 10% dei minuti).
 
+- **Extra di Jellyfin** (un clic in «TV e streaming»): anteprime delle scene mentre scorri, sottotitoli interni estratti (niente ritardi), AniList per gli anime, statistiche dettagliate con «Dove guardi» e «quante volte la TV ha dovuto convertire».
+
 **Correzioni**
 - Spuntare gli episodi visti non fa più lampeggiare la Libreria.

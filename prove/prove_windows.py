@@ -513,6 +513,20 @@ def _():
     return segnati
 
 
+@prova("Jellyfin: extra (Subtitle Extract, AniList, Playback Reporting) e anteprime")
+def _():
+    from core import streaming
+    esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), print)
+    assert all(esito.values()), esito
+    installati = streaming.plugin_installati()
+    assert all(n in installati for n in streaming.PLUGIN_EXTRA), sorted(installati)
+    streaming.anime_con_anilist(print)
+    assert streaming.attiva_anteprime(print) >= 2 and streaming.anteprime_attive()
+    rip = streaming.statistiche_riproduzione()
+    assert rip is not None and "dispositivi" in rip, rip
+    return {"plugin": sorted(installati), "riproduzione": rip}
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

@@ -1965,6 +1965,11 @@ class PaginaStatistiche(ctk.CTkFrame):
             except Exception:
                 att = None
             dati = statistiche.calcola(cartella_media(), att)
+            try:
+                dati["riproduzione"] = streaming.statistiche_riproduzione() \
+                    if "Playback Reporting" in streaming.plugin_installati() else None
+            except Exception:
+                dati["riproduzione"] = None
             self.after(0, lambda: self._mostra(dati))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -2012,6 +2017,15 @@ class PaginaStatistiche(ctk.CTkFrame):
                     max([b for _, b in spazio] or [0]), pulizia_visti.gb)
         ep = d.get("episodi_per_serie") or []
         self._barre(2, 2, "Episodi visti per serie", ep, max([n for _, n in ep] or [0]), str)
+        rip = d.get("riproduzione")
+        if rip:
+            disp = rip.get("dispositivi") or []
+            self._barre(4, 0, "Dove guardi", disp, max([m for _, m in disp] or [0]), statistiche.ore)
+            metodi = rip.get("metodi") or {}
+            diretti = metodi.get("DirectPlay", 0) + metodi.get("DirectStream", 0)
+            convertiti = metodi.get("Transcode", 0)
+            self._barre(4, 2, "Come arrivano i video", [("letti direttamente", diretti), ("convertiti al volo", convertiti)],
+                        max(diretti, convertiti, 1), lambda n: f"{n} volte")
         if d.get("disco"):
             f = card(self.area, corner_radius=12)
             f.grid(row=3, column=0, columnspan=4, sticky="ew", padx=4, pady=4)
@@ -2085,7 +2099,11 @@ class PaginaStreaming(ctk.CTkFrame):
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
                      "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
                      "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
-                     "sigla": streaming.salta_sigla_attivo() if impostazioni.carica().get("jellyfin_token") else False}
+                     "sigla": streaming.salta_sigla_attivo() if impostazioni.carica().get("jellyfin_token") else False,
+                     "plugin": set(streaming.plugin_installati()) if impostazioni.carica().get("jellyfin_token")
+                     else set(),
+                     "anteprime": streaming.anteprime_attive() if impostazioni.carica().get("jellyfin_token")
+                     else False}
             self.after(0, lambda: self._mostra(stato))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -2156,6 +2174,19 @@ class PaginaStreaming(ctk.CTkFrame):
                         "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
                         "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.",
                         [("Crea le saghe ora", self.saghe, True)] if tmdb.attivo() else [])
+        if info and imp.get("jellyfin_token"):
+            righe, mancano = [], 0
+            for nome, (cosa, _) in streaming.PLUGIN_EXTRA.items():
+                ok = nome in st.get("plugin", set())
+                mancano += not ok
+                righe.append(("✓ " if ok else "• ") + f"{nome}: {cosa}")
+            ok = st.get("anteprime")
+            mancano += not ok
+            righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai "
+                                                  "avanti o indietro (la prima volta ci vuole una notte)")
+            self._passo(8, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
+                        ACC if not mancano else CINEMA, "\n".join(righe),
+                        [] if not mancano else [("Attiva tutto", self.extra, True)])
         # scheda video: conversioni al volo veloci
         if st.get("nvidia") and info:
             attiva = st.get("accelerazione") == "nvenc"
@@ -2223,6 +2254,25 @@ class PaginaStreaming(ctk.CTkFrame):
                          "Il plugin non risulta installato: riprova tra poco.")
             except Exception as exc:
                 testo = f"Non sono riuscito a installarlo: {exc}"
+            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def extra(self):
+        from core import streaming
+        self.app.stato("Installo gli extra in Jellyfin (si riavvia, un paio di minuti)…")
+
+        def lavora():
+            note = []
+            try:
+                esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), self.app.stato)
+                note += [f"{n}: {'ok' if v else 'non disponibile'}" for n, v in esito.items()]
+                if esito.get("AniList"):
+                    streaming.anime_con_anilist(self.app.stato)
+                streaming.attiva_anteprime(self.app.stato)
+                note.append("Anteprime: attivate (si creano stanotte, o adesso in sottofondo)")
+                testo = "Fatto.\n\n" + "\n".join(note)
+            except Exception as exc:
+                testo = f"Non sono riuscito a finire: {exc}\n\n" + "\n".join(note)
             self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
         threading.Thread(target=lavora, daemon=True).start()
 

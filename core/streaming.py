@@ -527,6 +527,7 @@ def _voce(it):
             "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
             "data": (ud.get("LastPlayedDate") or "")[:10],
             "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
+            "durata_min": round(durata / 600_000_000) if durata else None, "volte": ud.get("PlayCount") or 0,
             "minuti_restanti": round((durata - posizione) / 600_000_000) if durata else None}
 
 
@@ -553,3 +554,56 @@ def attivita_jellyfin():
         prossimi = []
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi]}
+
+
+# --------------------------------------------------------------------------- Jellyfin: scheda video NVIDIA
+def scheda_nvidia():
+    """Nome della scheda NVIDIA (es. «NVIDIA GeForce RTX 2070») o None."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
+                             text=True, timeout=10, creationflags=NO_WINDOW).stdout.strip()
+        return out.splitlines()[0].strip() if out else None
+    except Exception:
+        return None
+
+
+# codec che le schede NVIDIA (da Turing/RTX 20 in poi) decodificano da sole
+DECODIFICA_NVIDIA = ["h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9"]
+
+
+def accelerazione_attiva():
+    """Il tipo di accelerazione impostato in Jellyfin («nvenc», «none»…) o None se non si sa."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token or not in_esecuzione():
+        return None
+    try:
+        conf = _richiesta("GET", "/System/Configuration/encoding", token=token, timeout=10) or {}
+    except RuntimeError:
+        return None
+    return str(conf.get("HardwareAccelerationType") or "none").lower()
+
+
+def attiva_nvidia():
+    """Dice a Jellyfin di usare la scheda NVIDIA per convertire al volo i video che la TV non legge
+    (decodifica e codifica, anche HEVC 10 bit e HDR→SDR). Restituisce la configurazione nuova."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token:
+        raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
+    conf = _richiesta("GET", "/System/Configuration/encoding", token=token, timeout=15) or {}
+    nome = scheda_nvidia() or ""
+    codec = list(DECODIFICA_NVIDIA)
+    if any(x in nome.upper() for x in ("RTX 30", "RTX 40", "RTX 50", "RTX A")):
+        codec.append("av1")   # le RTX dalla serie 30 decodificano anche AV1
+    conf.update({
+        "HardwareAccelerationType": "nvenc",
+        "EnableHardwareEncoding": True,
+        "HardwareDecodingCodecs": codec,
+        "EnableDecodingColorDepth10Hevc": True,
+        "EnableDecodingColorDepth10Vp9": True,
+        "EnableEnhancedNvdecDecoder": True,
+        "AllowHevcEncoding": True,
+        "EnableTonemapping": True,        # film HDR: colori giusti anche quando va convertito
+        "TonemappingAlgorithm": conf.get("TonemappingAlgorithm") or "bt2390",
+    })
+    _richiesta("POST", "/System/Configuration/encoding", conf, token=token, timeout=15)
+    return conf

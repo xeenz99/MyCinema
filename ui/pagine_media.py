@@ -159,6 +159,24 @@ def mostra_locandina(widget, url, lato=(120, 170)):
     threading.Thread(target=lavora, daemon=True).start()
 
 
+def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):
+    """Scrive in sottofondo su quali servizi si trova il titolo in Italia (dati JustWatch via TMDB)."""
+    if not id_tmdb or not tmdb.attivo():
+        return
+
+    def lavora():
+        try:
+            d = tmdb.dove_guardarlo(tipo, id_tmdb)
+            tmdb.salva_cache()
+        except Exception:
+            return
+        testo = tmdb.testo_dove(d)
+        if testo and etichetta_w.winfo_exists():
+            etichetta_w.after(0, lambda: etichetta_w.configure(text=prefisso + testo) if etichetta_w.winfo_exists()
+                              else None)
+    threading.Thread(target=lavora, daemon=True).start()
+
+
 def cartella_vuota(master, app, poi):
     f = vuoto(master, "🎬", "Scegli la cartella dei tuoi film e serie",
               "La stessa che passi al telefono va benissimo. MyCinema riconosce serie, stagioni ed episodi "
@@ -531,6 +549,10 @@ class PaginaLibreria(ctk.CTkFrame):
         if fi.get("url"):
             bottone_c(basso, "Scheda TMDB", lambda: webbrowser.open(fi["url"]), stile="fantasma", width=110,
                       height=28).pack(side="left")
+        if fi.get("id"):
+            dove = etichetta(basso, "", CINEMA, 11)
+            dove.pack(side="left", padx=8)
+            mostra_dove(dove, "movie", fi["id"], "📺  ")
         if not fi.get("id"):
             return
         area_saga = ctk.CTkFrame(self.dx, fg_color="transparent")
@@ -566,7 +588,7 @@ class PaginaLibreria(ctk.CTkFrame):
                 if manca:
                     bottone_c(riga, "+ Mancanti in lista", lambda: (da_vedere.aggiungi(*[
                         {"tipo": "film", "nome": p["titolo"], "anno": p["anno"], "immagine": p["immagine"],
-                         "trama": p["trama"], "url": p["url"]} for p in manca]), self.app.stato(
+                         "trama": p["trama"], "url": p["url"], "tmdb_id": p["id"]} for p in manca]), self.app.stato(
                         f"Aggiunti {len(manca)} film alla lista «Da recuperare»")), stile="fantasma", width=150,
                         height=24).pack(side="right")
                 g = ctk.CTkFrame(f, fg_color="transparent")
@@ -615,8 +637,12 @@ class PaginaLibreria(ctk.CTkFrame):
             pillola(basso, f"Prossimo: S{p[0]:02d}E{p[1]:02d} · {data_it(p[3])} ({fra_giorni(p[3])})", CINEMA).pack(
                 side="left")
         if i.get("url"):
-            bottone_c(basso, "Apri su TVmaze", lambda: webbrowser.open(i["url"]), stile="fantasma", width=130,
+            bottone_c(basso, "Scheda online", lambda: webbrowser.open(i["url"]), stile="fantasma", width=130,
                     height=26).pack(side="left", padx=8)
+        if i.get("fonte") == "tmdb" and i.get("id"):
+            dove = etichetta(basso, "", CINEMA, 11)
+            dove.pack(side="left", padx=8)
+            mostra_dove(dove, "tv", i["id"], "📺  ")
 
         r = 2
         for st, v in s["stagioni"].items():
@@ -680,9 +706,10 @@ class PaginaLibreria(ctk.CTkFrame):
 
     def _in_lista(self, s, st, episodi):
         from core import da_vedere
+        tid = s["info"].get("id") if s["info"].get("fonte") == "tmdb" else None
         n = da_vedere.aggiungi(*[{"tipo": "episodio", "nome": s["nome"], "stagione": st, "episodio": e[0],
-                                  "titolo": e[1], "uscita": e[2], "immagine": s["info"].get("immagine")}
-                                 for e in episodi])
+                                  "titolo": e[1], "uscita": e[2], "immagine": s["info"].get("immagine"),
+                                  "tmdb_id": tid} for e in episodi])
         self.app.stato(f"Aggiunti {n} episodi di {s['nome']} alla lista «Da recuperare»" if n else
                        "Erano già tutti nella lista «Da recuperare»")
 
@@ -707,7 +734,8 @@ class PaginaDaRecuperare(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
         testa = intestazione(self, "Da recuperare", "La tua lista: aggiungi dalla Libreria (episodi mancanti, film di "
-                                                    "una saga) o dai Consigliati. Quando arrivano li tolgo e ti avviso.")
+                                                    "una saga) o dai Consigliati. Quando arrivano li tolgo e ti avviso. "
+                                                    "«Dove guardarlo»: dati JustWatch.")
         testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
         self.area.grid(row=1, column=0, sticky="nsew")
@@ -759,6 +787,10 @@ class PaginaDaRecuperare(ctk.CTkFrame):
             elif lista[0].get("trama"):
                 etichetta(centro, lista[0]["trama"][:220], DIM, 11, anchor="w", wraplength=760, justify="left").pack(
                     anchor="w", pady=(2, 0))
+            if lista[0].get("tmdb_id"):
+                dove = etichetta(centro, "", CINEMA, 11, anchor="w")
+                dove.pack(anchor="w", pady=(2, 0))
+                mostra_dove(dove, "movie" if tipo == "film" else "tv", lista[0]["tmdb_id"], "📺  Dove guardarlo: ")
             dx = ctk.CTkFrame(f, fg_color="transparent")
             dx.pack(side="right", padx=10)
             if lista[0].get("url"):
@@ -839,7 +871,7 @@ class PaginaConsigliati(ctk.CTkFrame):
         self.consigli = None
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)
-        testa = intestazione(self, "Consigliati", "Scelti in base a quello che hai nella libreria.")
+        testa = intestazione(self, "Consigliati", "Scelti in base a quello che guardi. In arancione dove trovarli in Italia (dati JustWatch).")
         testa.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         bottone_c(testa.azioni, "⟳  Altri consigli", lambda: self.calcola(forza=True), width=150).pack(side="right")
         etichetta_lingua(testa.azioni, app).pack(side="right", padx=8)
@@ -921,11 +953,15 @@ class PaginaConsigliati(ctk.CTkFrame):
             if i.get("trama"):
                 etichetta(f, i["trama"][:200] + ("…" if len(i["trama"]) > 200 else ""), DIM, 11, wraplength=230,
                           justify="left").pack(padx=10, pady=(4, 4))
+            dove = etichetta(f, "", CINEMA, 11, wraplength=230, justify="center")
+            dove.pack(padx=8)
+            if i.get("id") and i.get("tipo") in ("serie", "film"):
+                mostra_dove(dove, "movie" if i.get("tipo") == "film" else "tv", i["id"])
             az = ctk.CTkFrame(f, fg_color="transparent")
             az.pack(pady=(0, 10))
             voce = {"tipo": "film" if scelta == "Film" else "serie", "nome": i.get("nome") or i.get("titolo", ""),
                     "anno": i.get("anno"), "immagine": i.get("immagine"), "trama": i.get("trama", ""),
-                    "url": i.get("url")}
+                    "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             from core import da_vedere
             gia = da_vedere.contiene(voce)
             b = bottone_c(az, "✓ In lista" if gia else "+ Da vedere", None, primario=not gia, width=100, height=26)
@@ -1319,6 +1355,358 @@ def avvia_raccolta_automatica(app, primo=90_000, ogni=10 * 60 * 1000):
     app.after(primo, controlla)
 
 
+# =========================================================================== controllo file
+class PaginaControllo(ctk.CTkFrame):
+    """Per ogni file: la TV lo legge? c'è l'audio italiano? ci sono i sottotitoli italiani? E come sistemarlo."""
+
+    def __init__(self, master, app):
+        super().__init__(master, fg_color="transparent")
+        self.app = app
+        self.risultati = None
+        self.lavorando = False
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        testa = intestazione(self, "Controllo file", "La TV li legge senza conversioni? C'è l'audio italiano? Ci sono "
+                                                     "i sottotitoli italiani? E un clic per sistemarli.")
+        testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.b_via = bottone_c(testa.azioni, "🔎  Controlla la libreria", self.controlla, width=200)
+        self.b_via.pack(side="right")
+        bottone_c(testa.azioni, "Account sottotitoli…", self.account, primario=False, width=170).pack(side="right",
+                                                                                                    padx=8)
+        self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
+        self.area.grid(row=1, column=0, sticky="nsew")
+        self.area.grid_columnconfigure(0, weight=1)
+        self.l_stato = etichetta(self, "", DIM, 12, anchor="w")
+        self.l_stato.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        self.mostra()
+
+    # ------------------------------------------------------------------ disegno
+    def mostra(self):
+        from core import controllo_file
+        if not self.winfo_exists():
+            return
+        svuota(self.area)
+        if not cartella_media() or not os.path.isdir(cartella_media()):
+            return cartella_vuota(self.area, self.app, None).grid(row=0, column=0, pady=60)
+        if not controllo_file.disponibile():
+            return vuoto(self.area, "🧰", "Serve Jellyfin per leggere le tracce dei file",
+                         "Installalo dalla pagina «TV e streaming»: porta con sé gli strumenti (ffprobe/ffmpeg) che "
+                         "uso per il controllo.").grid(row=0, column=0, pady=60)
+        if self.risultati is None:
+            return vuoto(self.area, "🔎", "Premi «Controlla la libreria»",
+                         "Leggo le tracce audio, video e sottotitoli di ogni file (la prima volta ci vuole qualche "
+                         "minuto, poi solo per i file nuovi).").grid(row=0, column=0, pady=60)
+        gruppi = [
+            ("La TV non li legge direttamente", BAD, lambda p: p["tipo"] in ("tv_audio", "tv_video") and p["grave"],
+             "Jellyfin li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
+             "sistemarli una volta per tutte: converto solo l'audio, il video resta identico."),
+            ("Senza audio italiano", WARN, lambda p: p["tipo"] == "no_ita", ""),
+            ("Senza sottotitoli italiani", WARN, lambda p: p["tipo"] == "no_sub_ita",
+             "Solo i file senza audio italiano. Li scarico da OpenSubtitles (account gratuito)."),
+            ("Da tenere d'occhio", DIM, lambda p: not p["grave"] and p["tipo"] != "no_sub_ita", ""),
+        ]
+        ok = sum(1 for r in self.risultati if not r["problemi"] and not r["info"].get("errore"))
+        f = card(self.area, corner_radius=12)
+        f.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        etichetta(f, f"{len(self.risultati)} file controllati  ·  {ok} perfetti", TXT, 14, True).pack(
+            side="left", padx=14, pady=10)
+        r = 1
+        for titolo, colore, filtro, spiega in gruppi:
+            voci = [(x, [p for p in x["problemi"] if filtro(p)]) for x in self.risultati]
+            voci = [(x, ps) for x, ps in voci if ps]
+            if not voci:
+                continue
+            f = card(self.area, corner_radius=12)
+            f.grid(row=r, column=0, sticky="ew", pady=4)
+            r += 1
+            t = ctk.CTkFrame(f, fg_color="transparent")
+            t.pack(fill="x", padx=14, pady=(10, 2))
+            etichetta(t, titolo, TXT, 15, True).pack(side="left")
+            pillola(t, str(len(voci)), colore).pack(side="left", padx=8)
+            if titolo.startswith("La TV"):
+                audio = [x for x, ps in voci if any(p["tipo"] == "tv_audio" for p in ps)]
+                if audio:
+                    bottone_c(t, f"Sistema l'audio di tutti ({len(audio)})", lambda a=audio: self.sistema(a),
+                              width=220, height=26).pack(side="right")
+            if titolo.startswith("Senza sottotitoli"):
+                bottone_c(t, f"Scarica per tutti ({len(voci)})", lambda v=[x for x, _ in voci]: self.sottotitoli(v),
+                          width=180, height=26).pack(side="right")
+            if spiega:
+                etichetta(f, spiega, DIM, 11, anchor="w", justify="left", wraplength=900).pack(anchor="w", padx=14)
+            for x, ps in voci[:80]:
+                riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
+                riga.pack(fill="x", padx=10, pady=2)
+                sx = ctk.CTkFrame(riga, fg_color="transparent")
+                sx.pack(side="left", fill="x", expand=True, padx=10, pady=5)
+                etichetta(sx, x["rel"], TXT, 12, True, anchor="w").pack(anchor="w")
+                etichetta(sx, "  ·  ".join(p["testo"] for p in ps), colore if colore != DIM else DIM, 11,
+                          anchor="w", wraplength=760, justify="left").pack(anchor="w")
+                if any(p["tipo"] == "tv_audio" for p in ps) and titolo.startswith("La TV"):
+                    bottone_c(riga, "Sistema audio", lambda x=x: self.sistema([x]), primario=False, width=120,
+                              height=26).pack(side="right", padx=8)
+                if any(p["tipo"] == "no_sub_ita" for p in ps):
+                    bottone_c(riga, "Scarica sottotitoli", lambda x=x: self.sottotitoli([x]), primario=False,
+                              width=140, height=26).pack(side="right", padx=8)
+            if len(voci) > 80:
+                etichetta(f, f"… e altri {len(voci) - 80}", DIM, 11).pack(anchor="w", padx=14)
+            ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    # ------------------------------------------------------------------ azioni
+    def _stato(self, testo):
+        self.after(0, lambda: self.l_stato.configure(text=testo) if self.winfo_exists() else None)
+
+    def _in_sottofondo(self, fn, fine_testo):
+        if self.lavorando:
+            return
+        self.lavorando = True
+        self.b_via.configure(state="disabled")
+
+        def lavora():
+            try:
+                testo = fn() or fine_testo
+            except Exception as exc:
+                logging.exception("controllo file")
+                testo = f"Errore: {exc}"
+
+            def fine():
+                self.lavorando = False
+                if self.winfo_exists():
+                    self.b_via.configure(state="normal")
+                    self.l_stato.configure(text=testo)
+                    self.mostra()
+            self.after(0, fine)
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def controlla(self):
+        from core import controllo_file
+
+        def fn():
+            self.risultati = controllo_file.controlla_cartella(
+                cartella_media(), lambda i, n, nome: self._stato(f"Controllo {i} di {n}: {nome}"))
+            gravi = sum(1 for r in self.risultati if any(p["grave"] for p in r["problemi"]))
+            return f"Controllati {len(self.risultati)} file: {gravi} da sistemare."
+        self._in_sottofondo(fn, "")
+
+    def _ricontrolla(self, voci):
+        from core import controllo_file
+        for x in voci:
+            try:
+                x["info"] = controllo_file.leggi(x["percorso"])
+                x["problemi"] = controllo_file.valuta(x["info"], controllo_file.sottotitoli_esterni(x["percorso"]))
+            except Exception:
+                pass
+
+    def sistema(self, voci):
+        from core import controllo_file, streaming
+        if not messagebox.askyesno(APP, f"Converto l'audio DTS/TrueHD di {len(voci)} file in Dolby Digital Plus "
+                                        "(la TV lo legge). Il video resta identico; l'originale va nel Cestino.\n\n"
+                                        "Ci vuole circa un minuto per file. Procedo?"):
+            return
+
+        def fn():
+            fatti, errori = 0, []
+            for i, x in enumerate(voci, 1):
+                try:
+                    nuovo = controllo_file.sistema_audio(
+                        x["percorso"], self._stato,
+                        lambda f, i=i: self._stato(f"Audio {i} di {len(voci)}: {os.path.basename(x['percorso'])} "
+                                                   f"({f:.0%})"))
+                    if nuovo:
+                        x["percorso"] = nuovo
+                        fatti += 1
+                except Exception as exc:
+                    errori.append(f"{os.path.basename(x['percorso'])}: {exc}")
+            self._ricontrolla(voci)
+            streaming.aggiorna_librerie()
+            return f"Audio sistemato in {fatti} file." + (f" Non riusciti: {len(errori)} ({errori[0]})" if errori else "")
+        self._in_sottofondo(fn, "")
+
+    def _dove(self, x):
+        """Serie/stagione/episodio (o film) del file, con l'id TMDB se c'è: servono per cercare i sottotitoli."""
+        a = catalogo.analizza(x["rel"])
+        dove = {}
+        if a.get("tipo") == "episodio":
+            dove = {"serie": a["serie"], "stagione": a["stagione"], "episodio": a["episodio"]}
+            try:
+                sc = media.scheda_serie(a["serie"], media._carica_cache())
+                if sc and sc.get("stato_it") is not None:
+                    dove["tmdb_id"] = sc.get("id")
+            except Exception:
+                pass
+        elif a.get("tipo") == "film":
+            dove = {"titolo": a.get("titolo"), "anno": a.get("anno")}
+            if tmdb.attivo():
+                try:
+                    f = tmdb.cerca_film(a.get("titolo", ""), a.get("anno"))
+                    if f:
+                        dove["tmdb_id"] = f["id"]
+                except RuntimeError:
+                    pass
+        return dove
+
+    def sottotitoli(self, voci):
+        from core import sottotitoli
+        if not sottotitoli.configurato():
+            self.account(poi=lambda: self.sottotitoli(voci))
+            return
+
+        def fn():
+            fatti, non_trovati, errore = 0, 0, None
+            for i, x in enumerate(voci, 1):
+                self._stato(f"Sottotitoli {i} di {len(voci)}: {os.path.basename(x['percorso'])}")
+                try:
+                    srt, _ = sottotitoli.scarica_migliore(x["percorso"], **self._dove(x))
+                except RuntimeError as exc:
+                    errore = str(exc)
+                    if "download" in errore or "non validi" in errore:
+                        break
+                    continue
+                if srt:
+                    fatti += 1
+                else:
+                    non_trovati += 1
+            self._ricontrolla(voci)
+            testo = f"Sottotitoli italiani scaricati: {fatti}."
+            if non_trovati:
+                testo += f" Non trovati: {non_trovati}."
+            if errore:
+                testo += f" {errore}"
+            return testo
+        self._in_sottofondo(fn, "")
+
+    def account(self, poi=None):
+        from core import sottotitoli
+        imp = impostazioni.carica()
+        fin = ctk.CTkToplevel(self.app)
+        fin.title("Sottotitoli da OpenSubtitles")
+        fin.geometry("620x430")
+        fin.configure(fg_color=tema.BG)
+        fin.transient(self.app)
+        etichetta(fin, "Account OpenSubtitles (gratuito)", TXT, 16, True).pack(anchor="w", padx=20, pady=(16, 4))
+        etichetta(fin, "1. Registrati su opensubtitles.com.\n2. Dal tuo profilo apri «API consumers» › «New consumer» "
+                       "e copia la chiave API.\n3. Scrivi qui chiave, nome utente e password. La password resta "
+                       "cifrata con il tuo account di Windows.\nCon l'account gratuito puoi scaricare circa 20 "
+                       "sottotitoli al giorno.", DIM, 12, anchor="w", justify="left", wraplength=570).pack(
+            anchor="w", padx=20)
+        bottone_c(fin, "Apri opensubtitles.com", lambda: webbrowser.open("https://www.opensubtitles.com/it/users/sign_up"),
+                  stile="fantasma", width=190).pack(anchor="w", padx=14, pady=4)
+        campi = {}
+        for chiave, testo, nascosto in (("os_chiave", "Chiave API", False), ("os_utente", "Nome utente", False),
+                                        ("os_password", "Password", True)):
+            etichetta(fin, testo, TXT, 12).pack(anchor="w", padx=20, pady=(6, 0))
+            c = campo(fin, show="•" if nascosto else None, height=32)
+            c.pack(fill="x", padx=20)
+            if not nascosto and imp.get(chiave):
+                c.insert(0, imp[chiave])
+            campi[chiave] = c
+
+        def salva():
+            pw = campi["os_password"].get().strip()
+            if not pw and imp.get("os_password"):
+                pw = sottotitoli._password()
+            sottotitoli.salva_account(campi["os_chiave"].get(), campi["os_utente"].get(), pw)
+            try:
+                sottotitoli.accedi(forza=True)
+            except Exception as exc:
+                messagebox.showerror(APP, str(exc), parent=fin)
+                return
+            fin.destroy()
+            self.app.stato("Account OpenSubtitles collegato.")
+            if poi:
+                poi()
+        bottone_c(fin, "Salva e prova", salva, width=160).pack(anchor="e", padx=20, pady=14)
+
+
+# =========================================================================== statistiche
+class PaginaStatistiche(ctk.CTkFrame):
+    """Quanto guardi, cosa guardi di più, quanto spazio occupa la libreria."""
+
+    def __init__(self, master, app):
+        super().__init__(master, fg_color="transparent")
+        self.app = app
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        testa = intestazione(self, "Statistiche", "Ore guardate (da Jellyfin), le serie più viste e lo spazio occupato.")
+        testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        bottone_c(testa.azioni, "⟳  Aggiorna", self.calcola, width=130).pack(side="right")
+        self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
+        self.area.grid(row=1, column=0, sticky="nsew")
+        self.area.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        self.calcola()
+
+    def calcola(self):
+        from core import statistiche, streaming
+        svuota(self.area)
+        vuoto(self.area, "📊", "Calcolo…", "").grid(row=0, column=0, columnspan=4, pady=60)
+
+        def lavora():
+            try:
+                att = streaming.attivita_jellyfin()
+            except Exception:
+                att = None
+            dati = statistiche.calcola(cartella_media(), att)
+            self.after(0, lambda: self._mostra(dati))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _riquadro(self, col, valore, titolo, colore=None):
+        f = card(self.area, corner_radius=12)
+        f.grid(row=0, column=col, sticky="nsew", padx=4, pady=4)
+        etichetta(f, valore, colore or CINEMA, 24, True).pack(anchor="w", padx=16, pady=(14, 0))
+        etichetta(f, titolo, DIM, 12).pack(anchor="w", padx=16, pady=(0, 14))
+
+    def _barre(self, riga, col, titolo, voci, massimo, testo_valore, colonne=2):
+        f = card(self.area, corner_radius=12)
+        f.grid(row=riga, column=col, columnspan=colonne, sticky="nsew", padx=4, pady=4)
+        etichetta(f, titolo, TXT, 14, True).pack(anchor="w", padx=16, pady=(12, 6))
+        if not voci:
+            etichetta(f, "Ancora niente da mostrare.", DIM, 12).pack(anchor="w", padx=16, pady=(0, 12))
+        for nome, valore in voci:
+            r = ctk.CTkFrame(f, fg_color="transparent")
+            r.pack(fill="x", padx=16, pady=2)
+            etichetta(r, nome, TXT, 12, width=170, anchor="w").pack(side="left")
+            b = ctk.CTkProgressBar(r, height=10, progress_color=CINEMA, fg_color=CARD2)
+            b.set(valore / massimo if massimo else 0)
+            b.pack(side="left", fill="x", expand=True, padx=8)
+            etichetta(r, testo_valore(valore), DIM, 11, width=90, anchor="e").pack(side="right")
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def _mostra(self, d):
+        from core import pulizia_visti, statistiche
+        if not self.winfo_exists():
+            return
+        svuota(self.area)
+        if d["jellyfin"]:
+            self._riquadro(0, statistiche.ore(d["minuti"]), "guardate in tutto (Jellyfin)")
+            self._riquadro(1, statistiche.ore(d["minuti_30"]), "negli ultimi 30 giorni")
+        else:
+            self._riquadro(0, "—", "ore guardate: serve Jellyfin acceso", DIM)
+            self._riquadro(1, "—", "", DIM)
+        self._riquadro(2, str(d["episodi_visti"]), "episodi visti")
+        self._riquadro(3, str(d["film_visti"]), "film visti")
+        ore_max = max([m for _, m in d["per_serie"]] or [0])
+        self._barre(1, 0, "Le serie che guardi di più", d["per_serie"], ore_max, statistiche.ore)
+        mesi = [(statistiche.nome_mese(k), m) for k, m in d["per_mese"]]
+        self._barre(1, 2, "Ultimi 6 mesi", mesi, max([m for _, m in mesi] or [0]), statistiche.ore)
+        spazio = [(f"{nome}" + (" (film)" if tipo == "Film" else ""), b) for nome, tipo, b in d["spazio"]]
+        self._barre(2, 0, f"Spazio occupato  ·  {pulizia_visti.gb(d['spazio_tot'])} in tutto", spazio,
+                    max([b for _, b in spazio] or [0]), pulizia_visti.gb)
+        ep = d.get("episodi_per_serie") or []
+        self._barre(2, 2, "Episodi visti per serie", ep, max([n for _, n in ep] or [0]), str)
+        if d.get("disco"):
+            f = card(self.area, corner_radius=12)
+            f.grid(row=3, column=0, columnspan=4, sticky="ew", padx=4, pady=4)
+            libero, totale = d["disco"]["libero"], d["disco"]["totale"]
+            usato = 1 - libero / totale if totale else 0
+            r = ctk.CTkFrame(f, fg_color="transparent")
+            r.pack(fill="x", padx=16, pady=12)
+            etichetta(r, f"Disco della libreria: {pulizia_visti.gb(libero)} liberi su {pulizia_visti.gb(totale)}",
+                      TXT, 13, True).pack(side="left")
+            b = ctk.CTkProgressBar(r, height=12, progress_color=BAD if usato > .9 else WARN if usato > .8 else ACC,
+                                   fg_color=CARD2)
+            b.set(usato)
+            b.pack(side="left", fill="x", expand=True, padx=12)
+
+
 # =========================================================================== TV e streaming
 class PaginaStreaming(ctk.CTkFrame):
     """Jellyfin sul PC, app sulla TV, risveglio dal riposo e PC sveglio mentre si guarda."""
@@ -1375,7 +1763,8 @@ class PaginaStreaming(ctk.CTkFrame):
         def lavora():
             stato = {"installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
-                     "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete()}
+                     "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
+                     "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva()}
             self.after(0, lambda: self._mostra(stato))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -1433,6 +1822,17 @@ class PaginaStreaming(ctk.CTkFrame):
             self._passo(2, 3, "Risveglio dal riposo", "attivo" if attivo else "da attivare", ACC if attivo else WARN, testo,
                         [("Il PC non si sospende?", self.sblocca_sospensione, False)] if attivo else
                         [("Attiva il risveglio", self.prepara, True)])
+        # scheda video: conversioni al volo veloci
+        if st.get("nvidia") and info:
+            attiva = st.get("accelerazione") == "nvenc"
+            self._passo(5, "★", "Scheda video per lo streaming", "attiva" if attiva else "consigliato",
+                        ACC if attiva else WARN,
+                        (f"{st['nvidia']}: " + ("Jellyfin la usa per convertire al volo i file che la TV non legge "
+                                                "(audio DTS, Dolby Vision, sottotitoli grafici…). Lo streaming resta "
+                                                "fluido e il PC fatica poco." if attiva else
+                         "attivala in Jellyfin: quando la TV non legge un file, la conversione al volo la fa la "
+                         "scheda video invece del processore, senza scatti.")),
+                        [] if attiva else [("Attiva la scheda video", self.attiva_nvidia, True)])
         # 4. riposo e sveglio durante la visione
         f = self._passo(3, 4, "Riposo automatico", "consigliato", CINEMA,
                         "Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai "
@@ -1469,6 +1869,18 @@ class PaginaStreaming(ctk.CTkFrame):
         self._passo(4, 5, "Se il PC non si sveglia", "riserva", DIM,
                     "Le serie sono anche sul S24 Ultra (sezione «Al telefono» o con l'app Findroid): le guardi lì "
                     "e, se vuoi, le mandi sulla TV con Smart View.")
+
+    def attiva_nvidia(self):
+        from core import streaming
+
+        def lavora():
+            try:
+                streaming.attiva_nvidia()
+                testo = "Fatto: Jellyfin ora usa la scheda video NVIDIA per le conversioni al volo."
+            except Exception as exc:
+                testo = f"Non sono riuscito ad attivarla: {exc}"
+            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+        threading.Thread(target=lavora, daemon=True).start()
 
     def sblocca_sospensione(self):
         """Se «Sospendi» spegne solo lo schermo: trovo il programma che la blocca e dico a Windows di ignorarlo."""

@@ -296,6 +296,62 @@ def _():
             "versione": streaming.in_esecuzione().get("Version")}
 
 
+@prova("controllo file: audio DTS, lingua, sottotitoli e conversione dell'audio (ffmpeg di Jellyfin)")
+def _():
+    import subprocess
+    from core import controllo_file
+    ffmpeg = controllo_file._strumento("ffmpeg")
+    assert ffmpeg and controllo_file.disponibile(), "ffmpeg/ffprobe di Jellyfin non trovati"
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "Serie TV", "Prova", "Stagione 01", "Prova - S01E01.mkv")
+    os.makedirs(os.path.dirname(p))
+    r = subprocess.run([ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=25",
+                        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "4", "-c:v", "libx264",
+                        "-c:a", "dca", "-strict", "-2", "-ac", "2", "-metadata:s:a:0", "language=eng", p],
+                       capture_output=True, text=True)
+    assert os.path.exists(p), r.stderr[-800:]
+    ris = controllo_file.controlla_cartella(d)
+    tipi = {x["tipo"] for x in ris[0]["problemi"]}
+    assert {"tv_audio", "no_ita", "no_sub_ita"} <= tipi, ris[0]["problemi"]
+    nuovo = controllo_file.sistema_audio(p, print)
+    info = controllo_file.leggi(nuovo)
+    assert [a["codec"] for a in info["audio"]] == ["eac3"] and info["video"]["codec"] == "h264", info
+    assert info["audio"][0]["lingua"] == "eng", "la lingua della traccia deve restare"
+    # un sottotitolo italiano accanto: non deve più risultare «senza sottotitoli»
+    open(os.path.splitext(nuovo)[0] + ".it.srt", "w", encoding="utf-8").write("1\n00:00:01,000 --> 00:00:02,000\nCiao\n")
+    tipi = {x["tipo"] for x in controllo_file.valuta(info, controllo_file.sottotitoli_esterni(nuovo))}
+    assert "no_sub_ita" not in tipi and "tv_audio" not in tipi, tipi
+    return {"prima": sorted({x["tipo"] for x in ris[0]["problemi"]}), "dopo": sorted(tipi)}
+
+
+@prova("Jellyfin: scheda video NVIDIA nelle impostazioni di conversione")
+def _():
+    from core import impostazioni, streaming
+    conf = streaming.attiva_nvidia()
+    assert streaming.accelerazione_attiva() == "nvenc", conf.get("HardwareAccelerationType")
+    # sul PC delle prove non c'è una NVIDIA: rimetto com'era
+    tok = impostazioni.carica()["jellyfin_token"]
+    conf["HardwareAccelerationType"] = "none"
+    streaming._richiesta("POST", "/System/Configuration/encoding", conf, token=tok)
+    return {"nvidia": streaming.scheda_nvidia(), "codec": conf.get("HardwareDecodingCodecs")}
+
+
+@prova("statistiche: ore, serie più viste, spazio")
+def _():
+    from core import statistiche, visti
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "Serie TV", "Dark", "Stagione 01"))
+    with open(os.path.join(d, "Serie TV", "Dark", "Stagione 01", "a.mkv"), "wb") as f:
+        f.write(b"x" * 5000)
+    visti.segna("Dark", 1, 1, True)
+    att = {"visti": [{"tipo": "episodio", "serie": "Dark", "percorso": "E:\\FILM\\Serie TV\\Dark\\Stagione 01\\a.mkv",
+                      "durata_min": 50, "volte": 2, "data": time.strftime("%Y-%m-%d")}]}
+    st = statistiche.calcola(d, att)
+    assert st["minuti"] == 100 and st["per_serie"][0] == ("Dark", 100) and st["spazio"][0][2] == 5000, st
+    assert st["disco"] and st["disco"]["libero"] > 0
+    return {k: st[k] for k in ("minuti", "minuti_30", "per_serie", "episodi_visti")}
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

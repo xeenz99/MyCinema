@@ -237,3 +237,36 @@ def saga(id_saga):
     d = chiama(f"/collection/{id_saga}") or {}
     parti = [_film(p) for p in d.get("parts") or [] if p.get("release_date")]
     return sorted(parti, key=lambda f: f["anno"] or "9999")
+
+
+def dove_guardarlo(tipo, id_tmdb, paese="IT"):
+    """Su quali servizi si trova in Italia. tipo: "tv" o "movie".
+    {"abbonamento": [...], "gratis": [...], "noleggio": [...], "acquisto": [...], "link": url} o None.
+    (I dati sono di JustWatch, tramite TMDB.)"""
+    if not id_tmdb:
+        return None
+    d = chiama(f"/{'tv' if tipo in ('tv', 'serie', 'anime', 'episodio') else 'movie'}/{id_tmdb}/watch/providers",
+               durata=24 * 3600) or {}
+    r = (d.get("results") or {}).get(paese)
+    if not r:
+        return {"abbonamento": [], "gratis": [], "noleggio": [], "acquisto": [], "link": None}
+
+    def nomi(chiave):
+        voci = sorted(r.get(chiave) or [], key=lambda x: x.get("display_priority", 99))
+        return [v.get("provider_name", "") for v in voci if v.get("provider_name")]
+    return {"abbonamento": nomi("flatrate"), "gratis": nomi("free") + nomi("ads"), "noleggio": nomi("rent"),
+            "acquisto": nomi("buy"), "link": r.get("link")}
+
+
+def testo_dove(d):
+    """Riga breve: «Netflix, Prime Video · noleggio: Apple TV» (o "" se non si sa)."""
+    if d is None:
+        return ""
+    parti = []
+    if d["abbonamento"]:
+        parti.append(", ".join(d["abbonamento"][:4]))
+    if d["gratis"]:
+        parti.append("gratis: " + ", ".join(d["gratis"][:3]))
+    if not parti and (d["noleggio"] or d["acquisto"]):
+        parti.append("noleggio/acquisto: " + ", ".join((d["noleggio"] or d["acquisto"])[:3]))
+    return "  ·  ".join(parti) if parti else "non disponibile in streaming in Italia"

@@ -2728,13 +2728,28 @@ class PaginaMigliora(ctk.CTkFrame):
         s = migliora.stato()
         ic = s.get("in_corso")
         lav = getattr(self.app, "migliora", None)
-        firma = json.dumps([ic, s["coda"], s["quando"], bool(lav and lav.attivo)], sort_keys=True, default=str)
+        firma = json.dumps([ic, s["coda"], s["quando"], bool(lav and lav.attivo), s.get("in_pausa")], sort_keys=True,
+                           default=str)
         if getattr(f, "_firma", None) == firma:
             return   # niente di cambiato: non ridisegno (niente lampeggi)
         f._firma = firma
         for w in f.winfo_children():
             w.destroy()
-        etichetta(f, "Adesso", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 2))
+        testa = ctk.CTkFrame(f, fg_color="transparent")
+        testa.pack(fill="x", padx=14, pady=(10, 2))
+        etichetta(testa, "Adesso", TXT, 15, True).pack(side="left")
+        if s.get("in_pausa"):
+            pillola(testa, "in pausa", WARN).pack(side="left", padx=8)
+            bottone_c(testa, "▶  Riprendi", lambda: self._pausa(False), width=120, height=28).pack(side="right")
+        elif s["coda"]:
+            bottone_c(testa, "⏸  Pausa", lambda: self._pausa(True), primario=False, width=110,
+                      height=28).pack(side="right")
+        if ic and ic.get("percorso") in s["coda"]:
+            bottone_c(testa, "⏹  Stop", lambda p=ic["percorso"]: self._stop(p), primario=False, width=100,
+                      height=28).pack(side="right", padx=6)
+        if s.get("in_pausa"):
+            etichetta(f, "In pausa: non lavora finché non premi «Riprendi». Il lavoro fatto è al sicuro.", WARN, 12,
+                      anchor="w").pack(anchor="w", padx=14)
         if ic and lav and lav.attivo:
             frazione = ic["pezzo"] / max(ic["pezzi"], 1)
             etichetta(f, f"✨ {os.path.basename(ic['percorso'])}: minuto {ic['pezzo']} di {ic['pezzi']}", CINEMA, 12,
@@ -2754,6 +2769,25 @@ class PaginaMigliora(ctk.CTkFrame):
         else:
             etichetta(f, "Niente in coda.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def _pausa(self, si):
+        from core import migliora
+        threading.Thread(target=lambda: migliora.pausa(si), daemon=True).start()
+        self._stato("In pausa: Real-ESRGAN si ferma subito. Il lavoro fatto resta." if si else
+                    "Riprendo dal punto dove ero rimasto (entro mezzo minuto).")
+        self.after(500, self._disegna_lavoro)
+
+    def _stop(self, p):
+        from core import migliora
+        if not messagebox.askyesno(APP, f"Fermo il miglioramento di «{os.path.basename(p)}»?\n\nIl lavoro fatto su "
+                                        "questo file si butta. L'originale resta intatto, come prima."):
+            return
+        threading.Thread(target=lambda: migliora.stop(p), daemon=True).start()
+        for c in self.candidati or []:
+            if c["percorso"] == p:
+                c["in_coda"] = False
+        self._stato("Fermato: l'originale è intatto.")
+        self.after(800, self.mostra)
 
     def _aggiorna_lavoro(self):
         if not self.winfo_exists():
@@ -2813,11 +2847,17 @@ class PaginaMigliora(ctk.CTkFrame):
                 if not migliora.strumento() and not os.environ.get("MYCINEMA_MIGLIORA_FINTO"):
                     migliora.scarica_strumento(self._stato)
                 self._stato("Miglioro 20 secondi… (qualche minuto)")
-                orig, nuovo = migliora.anteprima(percorso)
-                self._stato("Pronta: apro i due pezzi, «originale» (ingrandito normalmente) e «migliorato».")
-                if os.name == "nt":
-                    os.startfile(orig)
-                    os.startfile(nuovo)
+                orig, nuovo, confronto = migliora.anteprima(percorso)
+                if confronto:
+                    self._stato("Pronta: a SINISTRA com'era (ingrandito normalmente), a DESTRA migliorato. "
+                                "Guardala a schermo intero.")
+                    if os.name == "nt":
+                        os.startfile(confronto)
+                else:
+                    self._stato("Pronta: apro i due pezzi, «originale» (ingrandito normalmente) e «migliorato».")
+                    if os.name == "nt":
+                        os.startfile(orig)
+                        os.startfile(nuovo)
             except Exception as exc:
                 logging.exception("migliora prova")
                 self._stato(f"Prova non riuscita: {exc}")

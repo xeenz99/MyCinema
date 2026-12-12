@@ -83,9 +83,32 @@ def togli_dalla_coda(p):
     s = stato()
     if p in s["coda"]:
         s["coda"].remove(p)
+    in_lavorazione = (s.get("in_corso") or {}).get("percorso") == p
+    if in_lavorazione:
+        s["in_corso"] = None
     salva(s)
-    if (s.get("in_corso") or {}).get("percorso") == p:
+    if in_lavorazione:
         _ferma_file.set()
+        interrompi()
+    shutil.rmtree(_cartella_lavoro_se_c_e(p), ignore_errors=True)   # il lavoro fatto si butta, l'originale resta
+
+
+def stop(p):
+    """Stop sul file in lavorazione: lo toglie dalla coda e butta il lavoro fatto. L'originale resta intatto."""
+    togli_dalla_coda(p)
+
+
+def in_pausa():
+    return bool(stato().get("in_pausa"))
+
+
+def pausa(si=True):
+    """Pausa a mano (resta finché non premi Riprendi). Il pezzo a metà si rifà alla ripresa."""
+    s = stato()
+    s["in_pausa"] = bool(si)
+    salva(s)
+    if si:
+        interrompi()
 
 
 def imposta_quando(valore):
@@ -170,13 +193,47 @@ def candidati(cartella, avanzamento=None):
 _ferma_file = threading.Event()   # togli dalla coda il file in lavorazione
 
 
+class Interrotto(Exception):
+    """Il lavoro è stato fermato apposta (stai guardando, pausa o stop): non è un errore."""
+
+
+_processo = None                   # il programma esterno che sta lavorando adesso (ffmpeg o Real-ESRGAN)
+_interrotto = threading.Event()
+
+
+def interrompi():
+    """Ferma SUBITO il programma esterno in corso. Il pezzo a metà si rifà da capo dopo; l'originale non si tocca."""
+    _interrotto.set()
+    p = _processo
+    if p and p.poll() is None:
+        try:
+            p.kill()
+        except Exception:
+            pass
+
+
 def _esegui(cmd, timeout=None):
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                       creationflags=NO_WINDOW)
-    if r.returncode != 0:
-        righe = (r.stderr or r.stdout or "").strip().splitlines()
-        raise RuntimeError(righe[-1] if righe else f"errore {r.returncode}")
-    return r
+    global _processo
+    if _interrotto.is_set():
+        raise Interrotto()
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                         errors="replace", creationflags=NO_WINDOW)
+    _processo = p
+    try:
+        out, err = p.communicate(timeout=timeout)
+    finally:
+        _processo = None
+    if _interrotto.is_set():
+        raise Interrotto()
+    if p.returncode != 0:
+        righe = (err or out or "").strip().splitlines()
+        raise RuntimeError(righe[-1] if righe else f"errore {p.returncode}")
+    return p
+
+
+def _cartella_lavoro_se_c_e(percorso):
+    h = hashlib.sha1(percorso.encode("utf-8")).hexdigest()[:12]
+    return os.path.join(android.cartella_dati(), "migliora_lavoro", h)
 
 
 def _cartella_lavoro(percorso):
@@ -259,7 +316,7 @@ def _unisci(percorso, info, lavoro, pezzi, log):
             f.write("file '" + p.replace("\\", "/").replace("'", "'\\''") + "'\n")
     base, est = os.path.splitext(percorso)
     mp4 = est.lower() in (".mp4", ".m4v")
-    tmp = base + ".mycinema_migliorato" + (".mp4" if mp4 else ".mkv")
+    tmp = base + ".mycinema_in_lavorazione.tmp"   # nome che Jellyfin non prende per un video
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lista,
            "-i", percorso, "-map", "0:v:0", "-map", "1:a?", "-map", "1:s?", "-map_metadata", "1",
            "-map_chapters", "1", "-c", "copy"]
@@ -267,7 +324,14 @@ def _unisci(percorso, info, lavoro, pezzi, log):
         cmd += ["-c:s", "mov_text", "-tag:v", "hvc1", "-movflags", "+faststart"]
     else:
         cmd += ["-map", "1:t?"]
-    _esegui(cmd + [tmp])
+    try:
+        _esegui(cmd + ["-f", "mp4" if mp4 else "matroska", tmp])
+    except BaseException:
+        try:   # fermato o non riuscito: niente file a metà accanto all'originale
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     nuova = info_video(tmp)
     if abs(nuova["durata_s"] - info["durata_s"]) > 5 or nuova["altezza"] < ALTEZZA_FINALE - 100:
         os.remove(tmp)
@@ -311,7 +375,10 @@ def migliora_file(percorso, puo_lavorare=lambda: True, log=print, avanzamento=No
             return None
         if avanzamento:
             avanzamento(i, totale)
-        p = _pezzo(percorso, info, i, lavoro)
+        try:
+            p = _pezzo(percorso, info, i, lavoro)
+        except Interrotto:
+            return None   # fermato apposta: riprende da questo pezzo
         if p is None:
             break
         pezzi.append(p)
@@ -320,13 +387,17 @@ def migliora_file(percorso, puo_lavorare=lambda: True, log=print, avanzamento=No
         raise RuntimeError("nessun fotogramma estratto")
     if avanzamento:
         avanzamento(totale, totale)
-    finale = _unisci(percorso, info, lavoro, pezzi, log)
+    try:
+        finale = _unisci(percorso, info, lavoro, pezzi, log)
+    except Interrotto:
+        return None
     shutil.rmtree(lavoro, ignore_errors=True)
     return finale
 
 
 def anteprima(percorso, secondi=20, inizio_pct=0.3):
     """Un pezzetto migliorato da confrontare: (originale.mkv, migliorato.mkv) nella cartella delle anteprime."""
+    _interrotto.clear()
     info = info_video(percorso)
     cart = _cartella("migliora_anteprima")
     _svuota(cart)
@@ -347,7 +418,19 @@ def anteprima(percorso, secondi=20, inizio_pct=0.3):
              "-preset", "veryfast", originale])
     shutil.rmtree(entrata, ignore_errors=True)
     shutil.rmtree(uscita, ignore_errors=True)
-    return originale, migliorato
+    # confronto nello stesso video: a sinistra com'era (ingrandito normalmente), a destra migliorato
+    confronto = os.path.join(cart, "confronto - sinistra prima, destra dopo.mkv")
+    try:
+        _esegui([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", originale, "-i", migliorato,
+                 "-filter_complex",
+                 "[0:v]scale=-2:" + str(ALTEZZA_FINALE) + ",crop=iw/2:ih:0:0[a];"
+                 "[1:v]scale=-2:" + str(ALTEZZA_FINALE) + ",crop=iw/2:ih:iw/2:0[b];"
+                 "[a][b]hstack=inputs=2,drawbox=x=iw/2-2:y=0:w=4:h=ih:color=white@0.8:t=fill[v]",
+                 "-map", "[v]", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", confronto])
+    except RuntimeError:
+        logging.exception("confronto")
+        confronto = None
+    return originale, migliorato, confronto
 
 
 # --------------------------------------------------------------------------- in sottofondo
@@ -394,10 +477,21 @@ class Lavoratore(threading.Thread):
                     self.attivo = False
                     self._sveglio(False)
 
+    def _puo(self):
+        return not self.ferma.is_set() and not in_pausa() and self.permesso()
+
+    def _sorveglia(self, finito):
+        """Mentre lavoro, ogni 5 secondi: se inizi a guardare qualcosa o premi Pausa, fermo subito tutto."""
+        while not finito.wait(5):
+            if not self._puo():
+                interrompi()
+                return
+
     def _giro(self):
         s = stato()
-        if not s["coda"] or not self.permesso():
+        if not s["coda"] or not self._puo():
             return
+        _interrotto.clear()
         p = s["coda"][0]
         if not os.path.exists(p):
             s["coda"].pop(0)
@@ -412,11 +506,13 @@ class Lavoratore(threading.Thread):
             s2["in_corso"] = {"percorso": p, "pezzo": i, "pezzi": tot, "da": time.time()}
             salva(s2)
             attivita.dettaglio(lav, f"minuto {i} di {tot} ({i / max(tot, 1):.0%})")
+        finito = threading.Event()
+        threading.Thread(target=self._sorveglia, args=(finito,), daemon=True).start()
         try:
-            finale = migliora_file(p, lambda: not self.ferma.is_set() and self.permesso(), logging.info, av)
+            finale = migliora_file(p, self._puo, logging.info, av)
             s = stato()
-            s["in_corso"] = None
             if finale:
+                s["in_corso"] = None
                 if p in s["coda"]:
                     s["coda"].remove(p)
                 s["fatti"][p] = {"quando": time.strftime("%Y-%m-%d %H:%M"), "file": finale}
@@ -424,7 +520,11 @@ class Lavoratore(threading.Thread):
                 self.avvisa("Qualità migliorata ✨", f"{os.path.basename(p)} ora è in 1080p")
             else:
                 salva(s)
+        except Interrotto:
+            pass
         except Exception as exc:
+            if p not in stato()["coda"]:   # fermato con Stop mentre lavorava: non è un errore
+                return
             logging.exception("migliora %s", p)
             s = stato()
             s["in_corso"] = None
@@ -434,6 +534,7 @@ class Lavoratore(threading.Thread):
             salva(s)
             self.avvisa("Migliora qualità: non riuscito", f"{os.path.basename(p)}: {exc}")
         finally:
+            finito.set()
             attivita.finisci(lav)
 
 

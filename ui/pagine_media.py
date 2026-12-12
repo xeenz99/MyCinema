@@ -1206,6 +1206,7 @@ def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
                     a = archivio(app)
                     if not a.in_corso:
                         a.analisi, a.film, a.quando = analisi, film, dt.datetime.now()
+                    cancella_in_automatico(app)   # anche i film visti ieri
                     nuove = media.nuove_da_avvisare(analisi)
                     if nuove:
                         testo = "; ".join(f"{s} S{st:02d}E{n:02d}" for _, s, st, n, _ in nuove[:3]) + \

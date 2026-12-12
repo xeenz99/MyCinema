@@ -480,7 +480,19 @@ def _():
     assert not falliti and liberati == 2000, (liberati, falliti)
     rimasti = sorted(os.listdir(os.path.join(d, "Serie TV", "Dark")))
     assert rimasti == ["Stagione 02"], rimasti   # la cartella vuota della stagione 1 sparisce
-    return titoli
+    # film: visto ieri → va via; visto oggi → resta fino a domani
+    import datetime as dt
+    os.makedirs(os.path.join(d, "Film"))
+    for nome in ("Inception (2010).mkv", "Dune (2021).mkv"):
+        with open(os.path.join(d, "Film", nome), "wb") as f:
+            f.write(b"x" * 100)
+    dati = visti.carica()
+    dati["film"]["inception"] = {"nome": "Inception", "data": (dt.date.today() - dt.timedelta(days=1)).isoformat()}
+    dati["film"]["dune"] = {"nome": "Dune", "data": dt.date.today().isoformat()}
+    visti.salva(dati)
+    film = [v["titolo"] for v in pulizia_visti.da_cancellare_in_automatico(d) if v["serie"] == "Film"]
+    assert film == ["Inception (2010)"], film
+    return titoli + film
 
 
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:

@@ -78,9 +78,9 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "Invia una prova", self._prova_ntfy, primario=False, width=130, height=28).pack(pady=(4, 0))
 
         sezione(area, "Pulizia automatica").grid(row=14, column=0, sticky="w", pady=(14, 4))
-        dx = riquadro(15, "Cancella da solo gli episodi già visti", "Quando hai visto un episodio e anche i 2 dopo, "
-                                                                     "lo cancello senza chiedere (mai i film, mai "
-                                                                     "quelli andati avanti mentre dormivi).")
+        dx = riquadro(15, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. "
+                                                                       "Film: il giorno dopo averli finiti. Mai gli "
+                                                                       "episodi andati avanti mentre dormivi.")
         self.auto_canc = ctk.BooleanVar(value=imp.get("auto_cancella", True))
         interruttore(dx, "", self.auto_canc, command=lambda: impostazioni.imposta("auto_cancella",
                                                                                self.auto_canc.get())).pack()

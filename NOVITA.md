@@ -8,7 +8,7 @@
 - **Sottotitoli sincronizzati**: quelli scaricati vengono riallineati al parlato; «Sincronizza sottotitoli» sistema anche quelli che hai già.
 - **🔔 Notifiche sul telefono** con l'app gratuita ntfy (Impostazioni).
 
-- **🧹 Pulizia automatica**: quando hai visto un episodio e anche i 2 dopo, lo cancello da solo (di base nel Cestino; si cambia in Impostazioni). Mai i film, mai quelli andati avanti mentre dormivi.
+- **🧹 Pulizia automatica**: gli episodi si cancellano da soli quando hai visto anche i 2 dopo, i film il giorno dopo averli finiti (di base nel Cestino; si cambia in Impostazioni). Mai gli episodi andati avanti mentre dormivi.
 
 **Correzioni**
 - Spuntare gli episodi visti non fa più lampeggiare la Libreria.

@@ -277,9 +277,9 @@ def gb(byte):
 
 # --------------------------------------------------------------------------- cancellazione automatica
 def da_cancellare_in_automatico(cartella, avanti=2):
-    """Episodi da cancellare da soli: li hai visti e hai visto anche i `avanti` episodi che vengono dopo
-    (nella stessa serie, anche a cavallo tra stagioni). Mai film, mai quelli che hai scelto di tenere,
-    mai quelli andati avanti mentre dormivi."""
+    """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
+    (nella stessa serie, anche a cavallo tra stagioni) e i film visti fino alla fine, dal giorno dopo.
+    Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
     from core import sonno
     if not cartella or not os.path.isdir(cartella):
         return []
@@ -307,6 +307,22 @@ def da_cancellare_in_automatico(cartella, avanti=2):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche i 2 dopo"})
+    # film: quando l'hai visto fino alla fine, dal giorno dopo (se vuoi rivedere una scena hai tempo)
+    import datetime as dt
+    oggi = dt.date.today()
+    _, film = media.libreria(cartella)
+    for titolo, anno, p in film:
+        v = d["film"].get(catalogo.chiave(titolo))
+        if not v or os.path.normcase(os.path.abspath(p)) in tieni or not os.path.exists(p):
+            continue
+        try:
+            giorno = dt.date.fromisoformat(v.get("data") or "")
+        except ValueError:
+            giorno = None   # segnato a mano: vale subito
+        if giorno and giorno >= oggi:
+            continue
+        out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
+                    "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": True, "fonte": "film visto"})
     unici = {}
     for c in out:
         unici.setdefault(c["percorso"], c)

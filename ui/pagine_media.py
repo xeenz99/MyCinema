@@ -115,6 +115,8 @@ class Archivio:
         def lavora():
             prima = (self.attivita or {}).get("continua")
             nuovi = self._leggi_jellyfin()
+            if nuovi:
+                cancella_in_automatico(self.app)
             if nuovi or sempre or prima != (self.attivita or {}).get("continua"):
                 media.applica_visti(self.analisi)
                 for fn in list(self.ascoltatori):
@@ -1307,6 +1309,34 @@ class FinestraPulizia(ctk.CTkToplevel):
                 archivio(self.app).carica()
             self.app.after(0, fine)
         threading.Thread(target=lavora, daemon=True).start()
+
+
+def cancella_in_automatico(app):
+    """Se attivo: cancella da solo gli episodi visti quando hai visto anche i 2 dopo (di base nel Cestino)."""
+    from core import pulizia_visti, streaming
+    imp = impostazioni.carica()
+    if not imp.get("auto_cancella", True):
+        return
+    try:
+        voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), int(imp.get("auto_cancella_dopo", 2)))
+    except Exception:
+        logging.exception("cancellazione automatica")
+        return
+    if not voci:
+        return
+    liberati, falliti = pulizia_visti.cancella(voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info)
+    fatti = [v for v in voci if v not in [f[0] for f in falliti]]
+    if fatti:
+        streaming.aggiorna_librerie()
+        nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
+        dove = "nel Cestino" if imp.get("pulizia_cestino", True) else "eliminati"
+        app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
+                              archivio(app).carica()))
+
+
+def nome_libero(byte):
+    from core import pulizia_visti
+    return pulizia_visti.gb(byte)
 
 
 def controlla_pulizia(app):

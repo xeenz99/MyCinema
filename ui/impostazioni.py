@@ -77,6 +77,19 @@ class PaginaImpostazioni(ctk.CTkFrame):
                 primario=False, width=130, height=28).pack(pady=(6, 0))
         bottone(dx, "Invia una prova", self._prova_ntfy, primario=False, width=130, height=28).pack(pady=(4, 0))
 
+        sezione(area, "Pulizia automatica").grid(row=14, column=0, sticky="w", pady=(14, 4))
+        dx = riquadro(15, "Cancella da solo gli episodi già visti", "Quando hai visto un episodio e anche i 2 dopo, "
+                                                                     "lo cancello senza chiedere (mai i film, mai "
+                                                                     "quelli andati avanti mentre dormivi).")
+        self.auto_canc = ctk.BooleanVar(value=imp.get("auto_cancella", True))
+        interruttore(dx, "", self.auto_canc, command=lambda: impostazioni.imposta("auto_cancella",
+                                                                               self.auto_canc.get())).pack()
+        dx = riquadro(16, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando "
+                                         "svuoti il Cestino. Spento: eliminati subito, spazio libero subito.")
+        self.cestino = ctk.BooleanVar(value=imp.get("pulizia_cestino", True))
+        interruttore(dx, "", self.cestino, command=lambda: impostazioni.imposta("pulizia_cestino",
+                                                                             self.cestino.get())).pack()
+
         sezione(area, "Aggiornamenti").grid(row=9, column=0, sticky="w", pady=(14, 4))
         dx = riquadro(10, f"Versione {VERSIONE}", f"Gli aggiornamenti arrivano da github.com/{aggiornamenti.repo() or '…'} "
                                                  "e si installano da soli dopo la tua conferma.")

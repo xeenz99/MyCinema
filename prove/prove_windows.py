@@ -461,6 +461,28 @@ def _():
     return seg
 
 
+@prova("cancellazione automatica: un episodio va via quando hai visto anche i 2 dopo")
+def _():
+    from core import pulizia_visti, visti
+    os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
+    d = tempfile.mkdtemp()
+    for st, ep in ((1, 9), (1, 10), (2, 1), (2, 2), (2, 3)):
+        p = os.path.join(d, "Serie TV", "Dark", f"Stagione {st:02d}", f"Dark - S{st:02d}E{ep:02d}.mkv")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(b"x" * 1000)
+    for st, ep in ((1, 9), (1, 10), (2, 1), (2, 2)):
+        visti.segna("Dark", st, ep, True)
+    voci = pulizia_visti.da_cancellare_in_automatico(d)
+    titoli = sorted(v["titolo"] for v in voci)
+    assert titoli == ["Dark S01E09", "Dark S01E10"], titoli   # a cavallo tra le stagioni; S02E01 aspetta S02E03
+    liberati, falliti = pulizia_visti.cancella(voci, cestino=True, cartella=d, log=print)
+    assert not falliti and liberati == 2000, (liberati, falliti)
+    rimasti = sorted(os.listdir(os.path.join(d, "Serie TV", "Dark")))
+    assert rimasti == ["Stagione 02"], rimasti   # la cartella vuota della stagione 1 sparisce
+    return titoli
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

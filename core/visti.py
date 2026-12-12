@@ -121,3 +121,14 @@ def segna_film(titolo, visto=True, anno=None):
     else:
         d["film"].pop(k, None)
     salva(d)
+
+
+def togli_da_jellyfin(percorso, serie, st, ep):
+    """Toglie un episodio dai visti (era stato segnato da Jellyfin per sbaglio, per esempio mentre dormivi).
+    A differenza del «togli» a mano, non impedisce di risegnarlo quando lo guarderai davvero."""
+    d = carica()
+    for nome in {nome_serie({"percorso": percorso, "serie": serie}), serie}:
+        voce = d["serie"].get(catalogo.chiave(nome))
+        if voce:
+            voce.get("episodi", {}).pop(_ep(st, ep), None)
+    salva(d)

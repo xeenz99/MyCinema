@@ -426,9 +426,45 @@ class PaginaLibreria(ctk.CTkFrame):
             self.after(0, menu)
         threading.Thread(target=lavora, daemon=True).start()
 
+    def _sonno(self):
+        """«Ti sei addormentato?» con «Torna dove eri», per le ultime 18 ore."""
+        from core import sonno
+        for seg in sonno.segnalibri():
+            if time.time() - seg["quando"] > 18 * 3600:
+                continue
+            f = ctk.CTkFrame(self.continua, fg_color=tema.tinta(WARN, .14), corner_radius=12)
+            f.pack(fill="x", pady=(0, 8))
+            m, sec = divmod(int(seg["posizione"]), 60)
+            h, m = divmod(m, 60)
+            punto = f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+            avanti = [t for t in seg.get("titoli_avanti", []) if t != seg["titolo"]]
+            testo = (f"😴  Ti sei addormentato su {seg['dispositivo']}? Eri a {seg['titolo']} ({punto})"
+                     + (f"  ·  poi sono andati avanti da soli: {', '.join(avanti)}" if avanti else ""))
+            etichetta(f, testo, TXT, 12, True, wraplength=820, justify="left").pack(side="left", padx=14, pady=8)
+            bottone_c(f, "Ignora", lambda q=seg["quando"]: (sonno.togli_segnalibro(q), self.mostra()),
+                      stile="fantasma", width=80, height=28).pack(side="right", padx=(0, 10))
+            bottone_c(f, "Torna dove eri", lambda seg=seg: self._torna_segnalibro(seg), width=150,
+                      height=28).pack(side="right", padx=4)
+
+    def _torna_segnalibro(self, seg):
+        from core import sonno, streaming, visti
+
+        def lavora():
+            try:
+                tolti = streaming.torna_al_segnalibro(seg)
+                for percorso, serie, st, ep in tolti:
+                    visti.togli_da_jellyfin(percorso, serie, st, ep)
+                sonno.togli_segnalibro(seg["quando"])
+                testo = f"Fatto: riprendi da {seg['titolo']}, i {len(tolti)} episodi andati avanti non sono più visti."
+            except Exception as exc:
+                testo = f"Non sono riuscito: {exc}"
+            self.after(0, lambda: (self.app.stato(testo), self.arch.aggiorna_visti(sempre=True)))
+        threading.Thread(target=lavora, daemon=True).start()
+
     def _continua(self):
         """In cima: gli episodi lasciati a metà e i prossimi da guardare (da Jellyfin)."""
         svuota(self.continua)
+        self._sonno()
         self._in_onda()
         self._banner_pulizia()
         att = self.arch.attivita or {}
@@ -2122,6 +2158,20 @@ class PaginaStreaming(ctk.CTkFrame):
                                         command=lambda v: impostazioni.imposta("torna_a_dormire_min", v))
         attesa.pack(side="left", padx=8)
         attesa.set(imp.get("torna_a_dormire_min", "5 min"))
+        riga3 = ctk.CTkFrame(f, fg_color="transparent")
+        riga3.grid(row=4, column=1, sticky="w", pady=(0, 12))
+        sonno_v = ctk.BooleanVar(value=imp.get("sonno_attivo", True))
+        ctk.CTkCheckBox(riga3, text="Ti sei addormentato? Metti in pausa dopo", variable=sonno_v, fg_color=CINEMA,
+                        hover_color=CINEMA_H, border_color=LINE2, text_color=TXT, font=font(12),
+                        command=lambda: impostazioni.imposta("sonno_attivo", sonno_v.get())).pack(side="left")
+        n_ep = ctk.CTkSegmentedButton(riga3, values=["2", "3", "4"], height=28, font=font(12, True),
+                                      selected_color=CINEMA, selected_hover_color=CINEMA_H, fg_color=CARD2,
+                                      unselected_color=CARD2, text_color=TXT,
+                                      command=lambda v: impostazioni.imposta("sonno_episodi", int(v)))
+        n_ep.pack(side="left", padx=8)
+        n_ep.set(str(imp.get("sonno_episodi", 2)))
+        etichetta(riga3, "episodi partiti da soli senza che tocchi niente (e segna dov'eri)", DIM, 12).pack(
+            side="left")
         # 5. riserva
         mac = (sc or {}).get("mac", "")
         self._passo(4, 5, "Se il PC non si sveglia", "riserva", DIM,
@@ -2235,8 +2285,28 @@ def avvia_guardiano_streaming(app):
             logging.info("risvegliato e non usato: torno in sospensione")
             app.after(0, streaming.sospendi)
 
+    from core import sonno
+    sorvegliante = sonno.Guardiano()
+
+    def controlla_sonno():
+        if not impostazioni.carica().get("jellyfin_token"):
+            return
+        try:
+            azioni = sorvegliante.controlla(streaming.sessioni_complete())
+        except Exception:
+            return
+        for _, sid, seg in azioni:
+            try:
+                streaming.pausa_sonno(sid)
+            except Exception:
+                logging.exception("pausa sonno")
+            app.after(0, lambda seg=seg: (app.notifica(
+                "Ti sei addormentato? 😴", f"Ho messo in pausa su {seg['dispositivo']}. Eri a {seg['titolo']}: "
+                                          "in MyCinema «Torna dove eri»."), archivio(app).aggiorna_visti(sempre=True)))
+
     def controlla():
         def lavora():
+            controlla_sonno()
             if impostazioni.carica().get("torna_a_dormire", True):
                 try:
                     torna_a_dormire()

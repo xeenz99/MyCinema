@@ -780,3 +780,59 @@ def sposta(da, a):
         _richiesta("POST", f"/Sessions/{da['sessione']}/Playing/Stop", token=tok, timeout=10)
     except Exception:
         pass
+
+
+# --------------------------------------------------------------------------- «ti sei addormentato?»
+def sessioni_complete():
+    tok = _token()
+    uid = _id_utente(tok)
+    return _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
+                      timeout=10) or []
+
+
+def pausa_sonno(sessione):
+    """Mette in pausa e scrive sulla TV perché."""
+    tok = _token()
+    try:
+        _richiesta("POST", f"/Sessions/{sessione}/Message",
+                   {"Header": "Ti sei addormentato? 😴", "Text": "Ho messo in pausa e segnato dov'eri arrivato. "
+                    "Premi Play per continuare.", "TimeoutMs": 60000}, token=tok, timeout=10)
+    except Exception:
+        pass
+    _richiesta("POST", f"/Sessions/{sessione}/Playing/Pause", token=tok, timeout=10)
+
+
+def _dati_utente(item, dati, tok, uid):
+    for metodo, percorso in (("POST", f"/UserItems/{item}/UserData?userId={uid}"),
+                             ("POST", f"/Users/{uid}/Items/{item}/UserData")):
+        try:
+            return _richiesta(metodo, percorso, dati, token=tok, timeout=10)
+        except RuntimeError:
+            continue
+    raise RuntimeError("Jellyfin non accetta la modifica del punto di visione")
+
+
+def torna_al_segnalibro(seg):
+    """Rimette il punto dov'eri e toglie il «visto» agli episodi andati avanti mentre dormivi.
+    Restituisce gli episodi tolti come [(serie, stagione, episodio)] per aggiornare anche MyCinema."""
+    tok = _token()
+    uid = _id_utente(tok)
+    tolti = []
+    for item in seg["andati_avanti"]:
+        for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+            try:
+                _richiesta("DELETE", percorso, token=tok, timeout=10)
+                break
+            except RuntimeError:
+                continue
+        try:
+            it = _elementi([f"/Users/{uid}/Items?Ids={item}&Fields=Path", f"/Items?userId={uid}&Ids={item}&Fields=Path"],
+                           tok)
+            if it and it[0].get("Type") == "Episode":
+                v = _voce(it[0])
+                tolti.append((v["percorso"], v["serie"], v["stagione"], v["episodio"]))
+        except Exception:
+            pass
+    _dati_utente(seg["item"], {"PlaybackPositionTicks": int(seg["posizione"] * 10_000_000), "Played": False},
+                 tok, uid)
+    return tolti

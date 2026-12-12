@@ -410,6 +410,41 @@ def _():
     return t
 
 
+@prova("ti sei addormentato: pausa dopo episodi partiti da soli e segnalibro")
+def _():
+    from core import sonno
+    g = sonno.Guardiano()
+
+    def sess(item, ep, pos, pausa=False):
+        return [{"Id": "tv", "DeviceName": "TV", "Client": "Samsung",
+                 "NowPlayingItem": {"Id": item, "SeriesName": "Dark", "ParentIndexNumber": 1, "IndexNumber": ep,
+                                    "RunTimeTicks": 3000 * 10_000_000},
+                 "PlayState": {"PositionTicks": int(pos * 1e7), "IsPaused": pausa}}]
+    t = 0
+    g.controlla(sess("e1", 1, 100), t)
+    t += 60
+    g.controlla(sess("e1", 1, 160, True), t)          # pausa: sei sveglio
+    t += 60
+    g.controlla(sess("e1", 1, 160, False), t)
+    pos = 160
+    while pos < 2950:
+        t += 60
+        pos += 60
+        assert not g.controlla(sess("e1", 1, pos), t)
+    t += 60
+    assert not g.controlla(sess("e2", 2, 20), t)       # il primo partito da solo: ancora niente
+    pos = 20
+    while pos < 2950:
+        t += 60
+        pos += 60
+        g.controlla(sess("e2", 2, pos), t)
+    t += 60
+    azioni = g.controlla(sess("e3", 3, 20), t)        # il secondo: pausa
+    assert len(azioni) == 1 and azioni[0][2]["titolo"] == "Dark S01E01" and azioni[0][2]["posizione"] == 160, azioni
+    assert sonno.segnalibri()[-1]["andati_avanti"] == ["e1", "e2", "e3"]
+    return azioni[0][2]
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

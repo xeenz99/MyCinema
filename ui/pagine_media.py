@@ -2567,9 +2567,8 @@ class PaginaMigliora(ctk.CTkFrame):
         self.lavorando = False
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
-        testa = intestazione(self, "Migliora qualità", "I video in 720p (o meno) portati a 1080p con l'intelligenza "
-                                                       "artificiale (Real-ESRGAN, sulla scheda video). Un minuto alla "
-                                                       "volta: si ferma e riprende senza perdere il lavoro.")
+        testa = intestazione(self, "Migliora qualità", "I video in 720p portati a 1080p con l'intelligenza "
+                                                       "artificiale, sulla scheda video.")
         testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         self.b_cerca = bottone_c(testa.azioni, "🔎  Cerca i video in 720p", self.cerca, width=200)
         self.b_cerca.pack(side="right")

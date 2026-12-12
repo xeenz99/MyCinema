@@ -17,17 +17,36 @@ def _attivita_scansione(tok):
     return None
 
 
+OGNI_ORE_SIGLE = 3   # analisi di sigle e titoli di coda (Intro Skipper) ogni 3 ore: di notte il PC dorme
+
+
+def _attivita_sigle(tok):
+    """Le attività di Intro Skipper che analizzano gli episodi (sigla e titoli di coda)."""
+    from core import streaming
+    out = []
+    for t in streaming._richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        testo = f"{t.get('Category') or ''} {t.get('Name') or ''} {t.get('Key') or ''}".lower()
+        if ("intro" in testo or "segment" in testo) and ("detect" in testo or "analy" in testo or "rilev" in testo):
+            out.append(t)
+    return out
+
+
+def _intervallo(t, ore):
+    trig = (t or {}).get("Triggers") or []
+    return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" and trig[0].get("IntervalTicks") == ore * _ORA
+
+
 def jellyfin_leggero():
     from core import streaming
     try:
-        t = _attivita_scansione(streaming._token())
+        tok = streaming._token()
+        t = _attivita_scansione(tok)
+        sigle = _attivita_sigle(tok)
     except Exception:
         return None
     if not t:
         return None
-    trig = t.get("Triggers") or []
-    return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" \
-        and trig[0].get("IntervalTicks") == OGNI_ORE_SCANSIONE * _ORA
+    return _intervallo(t, OGNI_ORE_SCANSIONE) and all(_intervallo(x, OGNI_ORE_SIGLE) for x in sigle)
 
 
 def sistema_jellyfin(log=print):
@@ -45,8 +64,18 @@ def sistema_jellyfin(log=print):
         streaming._richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
                              [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_SCANSIONE * _ORA}], token=tok)
         log("Jellyfin: scansione completa della libreria ogni 6 ore (i file nuovi li vede subito)")
-        return True
-    return False
+    for x in _attivita_sigle(tok):
+        # di base Intro Skipper analizza a mezzanotte, quando il PC di solito dorme: ogni 3 ore invece
+        # (rifà solo gli episodi non ancora analizzati; mentre guardi MyCinema la ferma)
+        streaming._richiesta("POST", f"/ScheduledTasks/{x['Id']}/Triggers",
+                             [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_SIGLE * _ORA}], token=tok)
+        if (x.get("State") or "") != "Running":
+            try:
+                streaming._richiesta("POST", f"/ScheduledTasks/Running/{x['Id']}", token=tok)
+            except Exception:
+                pass
+        log(f"Jellyfin: «{x.get('Name')}» ogni 3 ore")
+    return bool(t)
 
 
 # --------------------------------------------------------------------------- tutto insieme

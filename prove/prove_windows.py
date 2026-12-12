@@ -620,6 +620,34 @@ def _():
     return {"avvisi": oss.avvisi, "disco": disco[:3]}
 
 
+
+@prova("Backup di MyCinema e Jellyfin, ripristino; Fuori casa (Tailscale); film in pausa a ogni quarto")
+def _():
+    import tempfile
+    from core import backup, fuori_casa, impostazioni, sonno, streaming
+    dest = tempfile.mkdtemp()
+    impostazioni.imposta("backup_cartella", dest)
+    cart = backup.fai(print)
+    assert os.path.isfile(os.path.join(cart, "MyCinema", "impostazioni.json")), os.listdir(cart)
+    j = backup.cartella_jellyfin()
+    if j:
+        assert os.path.isdir(os.path.join(cart, "Jellyfin", "config")), os.listdir(os.path.join(cart, "Jellyfin"))
+    assert backup.elenco() and not backup.da_fare()
+    assert backup.ripristina_mycinema(backup.elenco()[0])
+    fc = fuori_casa.stato()
+    assert isinstance(fc, dict) and "installato" in fc
+    assert streaming.schermo_intero_attivo() in (True, False)
+    g = sonno.Guardiano()
+
+    def sess(pos):
+        return [{"Id": "s", "Client": "TV", "NowPlayingItem": {"Id": "m", "Type": "Movie", "Name": "Film",
+                                                              "RunTimeTicks": 7200 * 10**7},
+                 "PlayState": {"PositionTicks": pos * 10**7, "IsPaused": False}}]
+    g.controlla(sess(1700), 1000)
+    azioni = g.controlla(sess(1820), 1120)
+    assert azioni and azioni[0][0] == "film" and azioni[0][2]["quarto"] == 1, azioni
+    return {"backup": os.listdir(cart), "jellyfin": j, "tailscale": fc}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

@@ -1,5 +1,8 @@
-**Novità**
-- «Sei sveglio?» anche nei film: a ogni quarto (25%, 50%, 75%) il film va in pausa e sulla TV compare «Sei sveglio?». Premi Play per continuare. Se salti avanti oltre un quarto non lo chiede. Solo per i film più lunghi di 30 minuti.
+**TV e streaming rifatta**
+- In alto un riepilogo sempre visibile (Jellyfin, risveglio, scheda video, Salta intro, fuori casa). Se qualcosa non va diventa arancione, con il pulsante che porta dove sistemarlo.
+- Quattro schede: «Ora» (cosa si guarda e dove, con «Sposta su…»), «Configurazione» (i passi già fatti diventano una riga con ✓), «Comodità» (riposo, Sei sveglio?, Salta intro, saghe, extra) e «Fuori casa».
 
-**Tolto**
-- «Migliora qualità»: tolta la pagina e tutto il lavoro in sottofondo. Al primo avvio MyCinema cancella da solo quello che aveva lasciato (Real-ESRGAN, pezzi temporanei, coda). I video non vengono toccati.
+**Nuovo**
+- Fuori casa con Tailscale (gratuito): installazione, accesso e l'indirizzo da mettere nell'app Jellyfin del telefono, con «Copia».
+- Sospendi da solo: se nessuno usa il PC, nessuno guarda, non c'è un lavoro in corso né un gioco a schermo intero, MyCinema mette il PC in sospensione dopo il tempo scelto, anche se un altro programma tiene sveglio Windows. Dopo l'accensione o il risveglio aspetta almeno 10 minuti.
+- Backup automatico ogni giorno di MyCinema e Jellyfin (impostazioni, visti, configurazione) su un altro disco, con ripristino (Impostazioni › Backup).

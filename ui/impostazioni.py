@@ -100,9 +100,80 @@ class PaginaImpostazioni(ctk.CTkFrame):
                                                                                      "ADB e cache delle locandine.")
         bottone(dx, "📂  Apri", lambda: os.startfile(android.cartella_dati()) if os.name == "nt" else None,
                 primario=False, width=100).pack()
+        self._backup_sezione(area, riquadro, imp)
         dx = riquadro(13, "Progetto su GitHub", "Codice, novità e segnalazioni.")
         bottone(dx, "Apri pagina", lambda: webbrowser.open(f"https://github.com/{aggiornamenti.repo()}"),
                 primario=False, width=120).pack()
+
+    def _backup_sezione(self, area, riquadro, imp):
+        from core import backup
+        sezione(area, "Backup").grid(row=17, column=0, sticky="w", pady=(14, 4))
+        dest = backup.destinazione() or "non scelta"
+        ultimo = imp.get("backup_ultimo") or "mai"
+        dx = riquadro(18, "Backup automatico (ogni giorno)", f"Impostazioni, visti, coda e dati di MyCinema, più "
+                                                             f"configurazione, utenti e visti di Jellyfin. Pochi MB, "
+                                                             f"tiene gli ultimi 7.\nCartella: {dest}\nUltimo: {ultimo}")
+        self.bk_auto = ctk.BooleanVar(value=imp.get("backup_auto", True))
+        interruttore(dx, "", self.bk_auto, command=lambda: impostazioni.imposta("backup_auto", self.bk_auto.get())
+                     ).pack()
+        bottone(dx, "Fai ora", self._backup_ora, width=130, height=28).pack(pady=(6, 0))
+        bottone(dx, "Scegli cartella…", self._backup_cartella, primario=False, width=130, height=28).pack(pady=(4, 0))
+        bottone(dx, "📂  Apri", lambda: os.startfile(backup.destinazione()) if os.name == "nt" and
+                os.path.isdir(backup.destinazione() or "") else None, primario=False, width=130, height=28).pack(
+            pady=(4, 0))
+        dx = riquadro(19, "Ripristina MyCinema da un backup", "Rimette impostazioni, visti e dati di MyCinema com'erano "
+                                                               "nel giorno scelto (poi MyCinema va riaperto). Per "
+                                                               "Jellyfin c'è un file LEGGIMI dentro ogni backup.")
+        bottone(dx, "Ripristina…", self._backup_ripristina, primario=False, width=130, height=28).pack()
+
+    def _backup_ora(self):
+        import threading
+        from core import backup
+        self.app.stato("Faccio il backup…")
+
+        def lavora():
+            try:
+                cart = backup.fai(self.app.stato)
+                self.app.stato(f"Backup fatto: {cart}")
+            except Exception as exc:
+                self.app.stato(f"Backup non riuscito: {exc}")
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _backup_cartella(self):
+        from tkinter import filedialog
+        c = filedialog.askdirectory(title="Dove salvo il backup? (meglio un disco diverso da C:)")
+        if c:
+            impostazioni.imposta("backup_cartella", c.replace("/", os.sep))
+            self.app.stato(f"Backup in: {c}")
+
+    def _backup_ripristina(self):
+        from tkinter import messagebox
+        from core import backup
+        voci = backup.elenco()
+        if not voci:
+            return messagebox.showinfo("MyCinema", "Non trovo backup nella cartella scelta.")
+        w = ctk.CTkToplevel(self.app)
+        w.title("Ripristina da un backup")
+        w.geometry("420x420")
+        w.configure(fg_color=tema.BG)
+        w.transient(self.app)
+        etichetta(w, "Scegli il giorno da ripristinare", TXT, 15, True).pack(anchor="w", padx=18, pady=(16, 8))
+        area = ctk.CTkScrollableFrame(w, fg_color="transparent")
+        area.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+        def scegli(nome):
+            if not messagebox.askyesno("MyCinema", f"Ripristino i dati di MyCinema del {nome}?\n\nQuelli di adesso "
+                                                   "vengono sostituiti. Poi MyCinema si chiude: riaprilo."):
+                return
+            try:
+                backup.ripristina_mycinema(nome)
+            except Exception as exc:
+                return messagebox.showerror("MyCinema", f"Ripristino non riuscito: {exc}")
+            w.destroy()
+            messagebox.showinfo("MyCinema", "Fatto. Ora MyCinema si chiude: riaprilo.")
+            self.app.esci()
+        for nome in voci:
+            bottone(area, nome, lambda n=nome: scegli(n), primario=False, width=360, height=32).pack(pady=2)
 
     def _prova_ntfy(self):
         from core import notifiche_tel

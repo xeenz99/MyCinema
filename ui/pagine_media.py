@@ -2118,15 +2118,82 @@ class PaginaStreaming(ctk.CTkFrame):
                                                     "quando apri Jellyfin sulla TV si sveglia da solo.")
         testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         bottone_c(testa.azioni, "⟳  Ricontrolla", self.controlla, primario=False, width=130).pack(side="right")
-        self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
-        self.area.grid(row=1, column=0, sticky="nsew")
-        self.area.grid_columnconfigure(0, weight=1)
+        # riepilogo sempre visibile
+        self.riep = ctk.CTkFrame(self, fg_color=CARD, corner_radius=12)
+        self.riep.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        self.l_riep = etichetta(self.riep, "Controllo…", DIM, 13, anchor="w", justify="left", wraplength=1000)
+        self.l_riep.pack(side="left", padx=14, pady=10)
+        self.b_riep = None
+        # quattro schede
+        self.SCHEDE = ["Ora", "Configurazione", "Comodità", "Fuori casa"]
+        self.tab = ctk.CTkSegmentedButton(self, values=self.SCHEDE, command=lambda v: self._scheda(v), height=32,
+                                          font=font(13, True), selected_color=CINEMA, selected_hover_color=CINEMA_H,
+                                          fg_color=CARD, unselected_color=CARD, text_color=TXT)
+        self.tab.grid(row=2, column=0, sticky="w", pady=(0, 8))
+        self.contenitore = ctk.CTkFrame(self, fg_color="transparent")
+        self.contenitore.grid(row=3, column=0, sticky="nsew")
+        self.contenitore.grid_columnconfigure(0, weight=1)
+        self.contenitore.grid_rowconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=0)
+        self.grid_rowconfigure(3, weight=1)
+        self.aree = {}
+        for nome in self.SCHEDE:
+            a = ctk.CTkScrollableFrame(self.contenitore, fg_color="transparent", scrollbar_button_color=LINE2)
+            a.grid_columnconfigure(0, weight=1)
+            self.aree[nome] = a
+        self.area = self.aree["Configurazione"]
+        self._dove = self.area
+        scelta = impostazioni.carica().get("streaming_scheda", "Ora")
+        self.tab.set(scelta if scelta in self.SCHEDE else "Ora")
+        self._scheda(self.tab.get(), salva=False)
+        self._firma_ora = None
         self.controlla()
+        self.after(10_000, self._aggiorna_ora)
 
-    def _passo(self, r, numero, titolo, stato, colore, testo, pulsanti=()):
-        f = card(self.area, corner_radius=12)
+    def _scheda(self, nome, salva=True):
+        for n, a in self.aree.items():
+            if n == nome:
+                a.grid(row=0, column=0, sticky="nsew")
+            else:
+                a.grid_forget()
+        if salva:
+            impostazioni.imposta("streaming_scheda", nome)
+        if nome == "Ora":
+            self._firma_ora = None
+            self._aggiorna_ora(una_volta=True)
+
+    def _passo(self, r, numero, titolo, stato, colore, testo, pulsanti=(), compatto=False):
+        f = card(self._dove, corner_radius=12)
         f.grid(row=r, column=0, sticky="ew", pady=4)
         f.grid_columnconfigure(1, weight=1)
+        if compatto:   # passo già fatto: una riga sola, i dettagli si aprono solo se servono
+            ctk.CTkLabel(f, text="✓" if colore == ACC else str(numero), width=28, height=28, corner_radius=14,
+                         fg_color=tema.tinta(colore, .2),
+                         text_color=colore, font=font(13, True)).grid(row=0, column=0, padx=14, pady=8)
+            riga = ctk.CTkFrame(f, fg_color="transparent")
+            riga.grid(row=0, column=1, sticky="ew", pady=8)
+            etichetta(riga, titolo, TXT, 14, True).pack(side="left")
+            pillola(riga, stato, colore).pack(side="left", padx=10)
+            dettagli = ctk.CTkFrame(f, fg_color="transparent")
+            etichetta(dettagli, testo, DIM, 12, anchor="w", justify="left", wraplength=880).pack(anchor="w")
+            if pulsanti:
+                az = ctk.CTkFrame(dettagli, fg_color="transparent")
+                az.pack(anchor="w", pady=(6, 0))
+                for testo_b, cmd, primario in pulsanti:
+                    bottone_c(az, testo_b, cmd, primario=primario, width=200).pack(side="left", padx=(0, 6))
+            aperto = {"si": False}
+
+            def apri(b=None):
+                aperto["si"] = not aperto["si"]
+                if aperto["si"]:
+                    dettagli.grid(row=1, column=1, columnspan=2, sticky="w", pady=(0, 10))
+                else:
+                    dettagli.grid_forget()
+                b_det.configure(text="Chiudi ▴" if aperto["si"] else "Dettagli ▾")
+            b_det = ctk.CTkButton(f, text="Dettagli ▾", width=100, height=26, fg_color="transparent",
+                                  hover_color=CARD2, text_color=DIM, font=font(12), command=apri)
+            b_det.grid(row=0, column=2, padx=12)
+            return f
         ctk.CTkLabel(f, text=str(numero), width=34, height=34, corner_radius=17, fg_color=tema.tinta(colore, .2),
                      text_color=colore, font=font(15, True)).grid(row=0, column=0, rowspan=2, padx=14, pady=12, sticky="n")
         riga = ctk.CTkFrame(f, fg_color="transparent")
@@ -2164,12 +2231,17 @@ class PaginaStreaming(ctk.CTkFrame):
         threading.Thread(target=lavora, daemon=True).start()
 
     def controlla(self):
-        svuota(self.area)
-        vuoto(self.area, "📺", "Controllo PC, Jellyfin e scheda di rete…", "").grid(row=0, column=0, pady=60)
-        from core import streaming
+        for nome in ("Configurazione", "Comodità", "Fuori casa"):
+            svuota(self.aree[nome])
+            vuoto(self.aree[nome], "📺", "Controllo PC, Jellyfin e scheda di rete…", "").grid(row=0, column=0, pady=60)
+        from core import fuori_casa, streaming
 
         def lavora():
-            stato = {"installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
+            try:
+                fc = fuori_casa.stato()
+            except Exception:
+                fc = {"installato": False}
+            stato = {"tailscale": fc, "installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
                      "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
                      "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
@@ -2187,18 +2259,24 @@ class PaginaStreaming(ctk.CTkFrame):
         from core import streaming
         if not self.winfo_exists():
             return
-        svuota(self.area)
+        for nome in ("Configurazione", "Comodità", "Fuori casa"):
+            svuota(self.aree[nome])
+        self._st = st
         imp = impostazioni.carica()
         info = st["info"]
         indirizzo = f"http://{st['ip']}:{streaming.PORTA}"
+        self._riepilogo(st)
+        self._mostra_fuori(st)
+        # ----- Configurazione: i passi da fare una volta (quelli fatti restano su una riga)
+        self._dove = self.aree["Configurazione"]
         # 1. server
         if info and info.get("StartupWizardCompleted") and imp.get("jellyfin_token"):
-            self._passo(0, 1, "Jellyfin sul PC", "pronto", ACC,
+            self._passo(0, 1, "Jellyfin sul PC", "pronto", ACC, compatto=True, testo=
                         f"Server attivo all'indirizzo {indirizzo}  ·  utente «{imp.get('jellyfin_utente')}»  ·  password "
                         f"«{imp.get('jellyfin_password', '—')}»\nLibrerie: Serie TV, Anime e Film dalla cartella "
                         f"{cartella_media()}. Le aggiorno da solo quando aggiungi file.",
-                        [("Apri Jellyfin", lambda: webbrowser.open(indirizzo), False),
-                         ("Aggiorna librerie", streaming.aggiorna_librerie, False)])
+                        pulsanti=[("Apri Jellyfin", lambda: webbrowser.open(indirizzo), False),
+                                  ("Aggiorna librerie", streaming.aggiorna_librerie, False)])
         else:
             testo = ("Jellyfin è installato ma non configurato." if st["installato"] else
                      "Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime e Film. "
@@ -2214,7 +2292,7 @@ class PaginaStreaming(ctk.CTkFrame):
                         "Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n" + testo_tv,
                         [("Rendi privata la rete", self.rete_privata, True)])
         else:
-            self._passo(1, 2, "App sulla TV Samsung", "sulla TV", CINEMA, testo_tv)
+            self._passo(1, 2, "App sulla TV Samsung", "sulla TV", CINEMA, testo_tv, compatto=True)
         # 3. risveglio
         sc = st["scheda"]
         if not sc:
@@ -2241,11 +2319,13 @@ class PaginaStreaming(ctk.CTkFrame):
                         [("Il PC non si sospende?", self.sblocca_sospensione, False)] if attivo else
                         [("Attiva il risveglio", self.prepara, True),
                          ("Funziona già ✓", lambda: (impostazioni.imposta("risveglio_confermato", True),
-                                                     self.controlla()), False)])
+                                                     self.controlla()), False)], compatto=attivo)
+        # ----- Comodità
+        self._dove = self.aree["Comodità"]
         # extra sulla TV: salta la sigla, saghe come collezioni
         if info and imp.get("jellyfin_token"):
             sigla = st.get("sigla")
-            self._passo(6, "⏭", "Salta la sigla", "attivo" if sigla else "consigliato", ACC if sigla else CINEMA,
+            self._passo(1, "⏭", "Salta la sigla", "attivo" if sigla else "consigliato", ACC if sigla else CINEMA,
                         "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare "
                         "«Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già "
                         "selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › "
@@ -2255,7 +2335,7 @@ class PaginaStreaming(ctk.CTkFrame):
                         ([("Controlla la precisione", self.precisione, True), ("Rianalizza gli episodi", self.salta_sigla,
                                                                                     False)]
                          if sigla else [("Attiva «Salta intro»", self.salta_sigla, True)]))
-            self._passo(7, "🎬", "Saghe sulla TV", "con TMDB" if tmdb.attivo() else "serve TMDB", CINEMA,
+            self._passo(2, "🎬", "Saghe sulla TV", "con TMDB" if tmdb.attivo() else "serve TMDB", CINEMA,
                         "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
                         "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.",
                         [("Crea le saghe ora", self.saghe, True)] if tmdb.attivo() else [])
@@ -2269,7 +2349,7 @@ class PaginaStreaming(ctk.CTkFrame):
             mancano += not ok
             righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai "
                                                   "avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)")
-            self._passo(8, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
+            self._passo(3, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
                         ACC if not mancano else CINEMA, "\n".join(righe),
                         [] if not mancano else [("Attiva tutto", self.extra, True)])
         # scansioni che non intasano il disco dei film
@@ -2285,13 +2365,14 @@ class PaginaStreaming(ctk.CTkFrame):
                 righe.append(("✓ " if v else "• ") + f"{nome}: {cosa}")
             righe.append("Mentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e "
                          "le analisi. Riparte da solo 5 minuti dopo che hai finito.")
-            self._passo(9, "⚡", "PC leggero", "a posto" if not mancano else "da sistemare",
+            self._passo(4, "⚡", "PC leggero", "a posto" if not mancano else "da sistemare",
                         ACC if not mancano else WARN, "\n".join(righe),
                         [] if not mancano else [("Sistema", self.pc_leggero, True)])
-        # scheda video: conversioni al volo veloci
+        # scheda video: conversioni al volo veloci (Configurazione)
         if st.get("nvidia") and info:
             attiva = st.get("accelerazione") == "nvenc"
-            self._passo(5, "★", "Scheda video per lo streaming", "attiva" if attiva else "consigliato",
+            self._dove = self.aree["Configurazione"]
+            self._passo(3, 4, "Scheda video per lo streaming", "attiva" if attiva else "consigliato",
                         ACC if attiva else WARN,
                         (f"{st['nvidia']}: " + ("Jellyfin la usa per convertire al volo i file che un dispositivo non "
                                                 "legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, "
@@ -2299,9 +2380,10 @@ class PaginaStreaming(ctk.CTkFrame):
                                                 if attiva else
                          "attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione "
                          "al volo la fa la scheda video invece del processore, senza scatti.")),
-                        [] if attiva else [("Attiva la scheda video", self.attiva_nvidia, True)])
-        # 4. riposo e sveglio durante la visione
-        f = self._passo(3, 4, "Riposo automatico", "consigliato", CINEMA,
+                        [] if attiva else [("Attiva la scheda video", self.attiva_nvidia, True)], compatto=attiva)
+        # riposo e sveglio durante la visione (Comodità, in cima)
+        self._dove = self.aree["Comodità"]
+        f = self._passo(0, "💤", "Riposo automatico", "consigliato", CINEMA,
                         "Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai "
                         "guardando qualcosa sulla TV.")
         riga = ctk.CTkFrame(f, fg_color="transparent")
@@ -2338,11 +2420,181 @@ class PaginaStreaming(ctk.CTkFrame):
                                     "metto in pausa e torno dov'eri", variable=sonno_v, fg_color=CINEMA,
                         hover_color=CINEMA_H, border_color=LINE2, text_color=TXT, font=font(12),
                         command=lambda: impostazioni.imposta("sonno_attivo", sonno_v.get())).pack(side="left")
-        # 5. riserva
-        mac = (sc or {}).get("mac", "")
+        riga4 = ctk.CTkFrame(f, fg_color="transparent")
+        riga4.grid(row=5, column=1, sticky="w", pady=(0, 12))
+        film_v = ctk.BooleanVar(value=imp.get("sonno_film", True))
+        ctk.CTkCheckBox(riga4, text="«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare",
+                        variable=film_v, fg_color=CINEMA, hover_color=CINEMA_H, border_color=LINE2, text_color=TXT,
+                        font=font(12), command=lambda: impostazioni.imposta("sonno_film", film_v.get())).pack(side="left")
+        riga5 = ctk.CTkFrame(f, fg_color="transparent")
+        riga5.grid(row=6, column=1, sticky="w", pady=(0, 12))
+        da_solo = ctk.BooleanVar(value=imp.get("sospendi_da_solo", True))
+        ctk.CTkCheckBox(riga5, text="Sospendi da solo quando il PC non lavora (anche se un programma tiene sveglio "
+                                    "Windows): nessuno lo usa, nessuno guarda, nessun lavoro in corso, nessun gioco "
+                                    "a schermo intero", variable=da_solo, fg_color=CINEMA, hover_color=CINEMA_H,
+                        border_color=LINE2, text_color=TXT, font=font(12),
+                        command=lambda: impostazioni.imposta("sospendi_da_solo", da_solo.get())).pack(side="left")
+        # riserva (Configurazione)
+        self._dove = self.aree["Configurazione"]
         self._passo(4, 5, "Se il PC non si sveglia", "riserva", DIM,
-                    "Le serie sono anche sul S24 Ultra (sezione «Al telefono» o con l'app Findroid): le guardi lì "
-                    "e, se vuoi, le mandi sulla TV con Smart View.")
+                    "Le serie sono anche sul S24 Ultra (sezione «Al telefono»): le guardi lì e, se vuoi, le mandi "
+                    "sulla TV con Smart View.", compatto=True)
+
+    # ------------------------------------------------------------------ riepilogo in alto
+    def _riepilogo(self, st):
+        imp = impostazioni.carica()
+        pezzi, problema = [], None
+        if st.get("info") and imp.get("jellyfin_token"):
+            pezzi.append("✓ Jellyfin acceso")
+        else:
+            pezzi.append("✗ Jellyfin non pronto")
+            problema = ("Configurazione", "Sistema Jellyfin")
+        if st.get("profilo") == "Public":
+            pezzi.append("✗ rete pubblica: la TV non vede il PC")
+            problema = problema or ("Configurazione", "Rendi privata la rete")
+        sc = st.get("scheda")
+        if sc and (sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled" or imp.get("risveglio_confermato")):
+            pezzi.append("✓ risveglio")
+        elif sc:
+            pezzi.append("• risveglio da attivare")
+            problema = problema or ("Configurazione", "Attiva il risveglio")
+        if st.get("nvidia"):
+            pezzi.append("✓ scheda video" if st.get("accelerazione") == "nvenc" else "• scheda video spenta")
+        pezzi.append("✓ Salta intro" if st.get("sigla") else "• Salta intro spento")
+        fc = st.get("tailscale") or {}
+        pezzi.append("✓ fuori casa" if fc.get("collegato") else "• fuori casa non attivo")
+        self.l_riep.configure(text="   ".join(pezzi), text_color=WARN if problema else TXT)
+        self.riep.configure(fg_color=tema.tinta(WARN, .12) if problema else CARD)
+        if self.b_riep is not None:
+            self.b_riep.destroy()
+            self.b_riep = None
+        if problema:
+            self.b_riep = bottone_c(self.riep, problema[1] + " ›", lambda: (self.tab.set(problema[0]),
+                                                                           self._scheda(problema[0])), width=180,
+                                    height=28)
+            self.b_riep.pack(side="right", padx=10)
+
+    # ------------------------------------------------------------------ Fuori casa (Tailscale)
+    def _mostra_fuori(self, st):
+        from core import fuori_casa, streaming
+        self._dove = self.aree["Fuori casa"]
+        fc = st.get("tailscale") or {}
+        etichetta(self._dove, "Guarda i tuoi film dal telefono anche fuori casa, come se fossi nel Wi-Fi di casa. Si usa "
+                              "Tailscale (gratuito): niente porte da aprire sul router, solo i tuoi dispositivi "
+                              "possono entrare.", DIM, 12, anchor="w", justify="left", wraplength=900).grid(
+            row=0, column=0, sticky="w", pady=(0, 6))
+        self._passo(1, 1, "Tailscale sul PC", "installato" if fc.get("installato") else "da installare",
+                    ACC if fc.get("installato") else WARN,
+                    "Lo installo io (Windows chiede una conferma)." if not fc.get("installato") else
+                    "Installato.", [] if fc.get("installato") else [("Installa Tailscale", self._installa_ts, True)],
+                    compatto=bool(fc.get("installato")))
+        if fc.get("installato"):
+            self._passo(2, 2, "Accedi", "fatto" if fc.get("collegato") else "da fare",
+                        ACC if fc.get("collegato") else WARN,
+                        ("Collegato" + (f" come «{fc.get('nome')}»" if fc.get("nome") else "") + "."
+                         if fc.get("collegato") else
+                         "Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO account "
+                         "anche sul telefono."),
+                        [] if fc.get("collegato") else [("Accedi a Tailscale", self._accedi_ts, True)],
+                        compatto=bool(fc.get("collegato")))
+        tel = [n for n, _ in fc.get("altri") or []]
+        self._passo(3, 3, "Tailscale sul telefono", "collegato" if tel else "sul telefono", ACC if tel else CINEMA,
+                    ("Dispositivi collegati: " + ", ".join(tel) + "." if tel else
+                     "Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. "
+                     "Quando sei fuori casa lascia Tailscale acceso sul telefono."), compatto=bool(tel))
+        ind = f"http://{fc['ip']}:{streaming.PORTA}" if fc.get("ip") else None
+        self._passo(4, 4, "Nell'app Jellyfin del telefono", "indirizzo pronto" if ind else "dopo l'accesso",
+                    CINEMA if ind else DIM,
+                    (f"Aggiungi un server con questo indirizzo: {ind}\nEntra con lo stesso utente di casa. A casa "
+                     "funziona anche questo indirizzo, quindi puoi usare sempre lui." if ind else
+                     "Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app."),
+                    [("Copia l'indirizzo", lambda: (self.clipboard_clear(), self.clipboard_append(ind),
+                                                    self.app.stato("Indirizzo copiato")), True)] if ind else [])
+        self._passo(5, "!", "Da sapere", "importante", WARN,
+                    "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, "
+                    "in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri "
+                    "Tailscale sul PC e controlla che risulti «Connected».")
+
+    def _installa_ts(self):
+        from core import fuori_casa
+        winget = fuori_casa.installa()
+        self.app.stato("Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla»." if winget else
+                       "Ho aperto la pagina di Tailscale: scarica e installa, poi premi «Ricontrolla».")
+
+    def _accedi_ts(self):
+        from core import fuori_casa
+        self.app.stato("Apro l'accesso a Tailscale nel browser…")
+
+        def lavora():
+            ok = fuori_casa.accedi()
+            self.after(0, lambda: self.app.stato("Entra nel browser, poi premi «Ricontrolla»." if ok else
+                                                 "Usa l'icona di Tailscale vicino all'orologio › Log in, poi "
+                                                 "«Ricontrolla»."))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    # ------------------------------------------------------------------ Ora: cosa si guarda e dove
+    def _aggiorna_ora(self, una_volta=False):
+        if not self.winfo_exists():
+            return
+        if self.tab.get() == "Ora" and self.winfo_ismapped():
+            from core import streaming
+
+            def lavora():
+                try:
+                    visione = streaming.in_riproduzione()
+                    disp = streaming.dispositivi_jellyfin()
+                except Exception as exc:
+                    visione, disp = None, str(exc)
+                self.after(0, lambda: self._mostra_ora(visione, disp))
+            threading.Thread(target=lavora, daemon=True).start()
+        if not una_volta:
+            self.after(10_000, self._aggiorna_ora)
+
+    def _mostra_ora(self, visione, disp):
+        from core import streaming
+        if not self.winfo_exists():
+            return
+        firma = json.dumps([visione, disp], sort_keys=True, default=str)
+        if firma == self._firma_ora:
+            return   # niente di cambiato: non ridisegno
+        self._firma_ora = firma
+        a = self.aree["Ora"]
+        svuota(a)
+        if visione is None:
+            return vuoto(a, "📺", "Jellyfin non risponde", "Controlla la scheda «Configurazione».").grid(
+                row=0, column=0, pady=40)
+        f = card(a, corner_radius=12)
+        f.grid(row=0, column=0, sticky="ew", pady=4)
+        etichetta(f, "In riproduzione", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 4))
+        if not visione:
+            etichetta(f, "Nessuno sta guardando niente adesso.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
+        for x in visione:
+            riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
+            riga.pack(fill="x", padx=10, pady=2)
+            minuti = int((x.get("posizione") or 0) / 10_000_000 // 60)
+            etichetta(riga, f"▶ {x['titolo']}  ·  su {x['nome']}  ·  al minuto {minuti}", TXT, 12, True,
+                      anchor="w").pack(side="left", padx=10, pady=6)
+            for d in disp if isinstance(disp, list) else []:
+                if d["sessione"] == x["sessione"]:
+                    continue
+                bottone_c(riga, f"Sposta su {d['nome']}", lambda x=x, d=d: threading.Thread(
+                    target=lambda: (streaming.sposta(x, d["sessione"]),
+                                    self.app.stato(f"Spostato su {d['nome']}")), daemon=True).start(),
+                          primario=False, width=170, height=26).pack(side="right", padx=4)
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+        f = card(a, corner_radius=12)
+        f.grid(row=1, column=0, sticky="ew", pady=4)
+        etichetta(f, "App Jellyfin aperte", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 4))
+        if not isinstance(disp, list) or not disp:
+            etichetta(f, "Nessuna app Jellyfin aperta (TV, telefono o browser).", DIM, 12, anchor="w").pack(
+                anchor="w", padx=14)
+        for d in disp if isinstance(disp, list) else []:
+            etichetta(f, f"• {d['nome']}  ({d.get('app') or ''})" + ("  ·  sta guardando" if d.get("sta_guardando")
+                                                                     else ""), DIM, 12, anchor="w").pack(
+                anchor="w", padx=14)
+        etichetta(f, "Per far partire un film o un episodio su un dispositivo: in Libreria, «Guarda su…».", DIM, 11,
+                  anchor="w").pack(anchor="w", padx=14, pady=(6, 0))
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
 
     def salta_sigla(self):
         from core import streaming
@@ -2695,6 +2947,39 @@ def avvia_guardiano_streaming(app, primo=30_000):
                     threading.Timer(5, lambda: giro(n - 1)).start()
             threading.Timer(5, lambda: giro(18)).start()
 
+    def sospendi_se_fermo():
+        """Il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro, niente a schermo intero) da quanto
+        scelto in «Riposo dopo»: lo sospendo io, anche se un programma tiene sveglio Windows."""
+        adesso = time.time()
+        if adesso - stato.get("giro_sosp", adesso) > 150:   # il controllo è saltato: il PC dormiva
+            stato["svegliato"] = adesso
+        stato["giro_sosp"] = adesso
+        imp = impostazioni.carica()
+        scelta = str(imp.get("riposo_min", "30 min"))
+        if not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit():
+            return
+        minuti = int(scelta.split()[0])
+        # appena acceso o appena svegliato (dalla TV): do il tempo di aprire Jellyfin; dopo il risveglio decide
+        # «torna a dormire»
+        if adesso - stato.setdefault("avvio", adesso) < 10 * 60:
+            return
+        r = max(stato.get("risveglio") or 0, stato.get("svegliato") or 0)
+        if r and adesso - r < max(minuti * 60, 10 * 60):
+            return
+        if streaming.secondi_inattivo() < minuti * 60:
+            return
+        from core import attivita as reg, raccolta as rac
+        if reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False):
+            return
+        if streaming.qualcuno_su_jellyfin(600) or streaming.schermo_intero_attivo():
+            return
+        tel = app.pagine.get("sincronizza") if hasattr(app.pagine, "get") else None
+        if tel is not None and getattr(tel, "in_corso", False):
+            return
+        logging.info("PC fermo da %d minuti: lo sospendo", minuti)
+        stato["ultimo"] = time.time()
+        app.after(0, streaming.sospendi)
+
     def controlla():
         def lavora():
             controlla_sonno()
@@ -2703,6 +2988,10 @@ def avvia_guardiano_streaming(app, primo=30_000):
                     torna_a_dormire()
                 except Exception:
                     logging.exception("torna a dormire")
+            try:
+                sospendi_se_fermo()
+            except Exception:
+                logging.exception("sospendi da solo")
             try:
                 elementi = streaming.in_visione()
             except Exception:

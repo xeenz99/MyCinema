@@ -610,6 +610,22 @@ class App(ctk.CTk):
         avvia_guardiano_streaming(self, primo=t(60, 30))
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
         self.after(t(60, 10), lambda: threading.Thread(target=_togli_migliora, daemon=True).start())
+        self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
+
+    def _backup_del_giorno(self):
+        """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""
+        from core import backup
+
+        def lavora():
+            try:
+                if backup.da_fare():
+                    from core import attivita
+                    with attivita.lavoro("Backup di MyCinema e Jellyfin"):
+                        backup.fai(logging.info)
+            except Exception:
+                logging.exception("backup automatico")
+        threading.Thread(target=lavora, daemon=True).start()
+        self.after(3 * 3600 * 1000, self._backup_del_giorno)   # ricontrollo ogni 3 ore (se il PC resta acceso)
 
     # ---------------------------------------------------------------- se la finestra si blocca
     def _avvia_sentinella(self):

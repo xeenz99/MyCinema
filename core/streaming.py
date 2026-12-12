@@ -497,6 +497,16 @@ def sospendi():
         return False
 
 
+def schermo_intero_attivo():
+    """True se c'è un gioco o un video a schermo intero (o una presentazione): allora non sospendo."""
+    try:
+        stato = ctypes.c_int(0)
+        ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato))
+        return stato.value in (2, 3, 4)   # occupato a schermo intero, Direct3D a schermo intero, presentazione
+    except Exception:
+        return False
+
+
 def pacchetto_risveglio(mac, broadcast="255.255.255.255"):
     """Manda il «pacchetto magico» che accende/sveglia un PC (per provare da un altro PC)."""
     m = bytes.fromhex(mac.replace("-", "").replace(":", ""))

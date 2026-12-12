@@ -687,6 +687,27 @@ def _():
     impostazioni.imposta("ntfy_attivo", False)
     return {"segnati": fatti}
 
+
+@prova("Notifiche raggruppate (3 pulsanti) e riepilogo della settimana")
+def _():
+    import datetime as dt
+    from core import impostazioni, notifiche_tel, riepilogo, visti, visti_telefono
+    impostazioni.imposta("ntfy_attivo", True)
+    inviate = []
+    vecchia = notifiche_tel.invia_con_pulsanti
+    notifiche_tel.invia_con_pulsanti = lambda *a: inviate.append(a) or True
+    try:
+        S = "Serie TV/Gruppo/Stagione 01/Gruppo - S01E0%d - T.mkv"
+        assert visti_telefono.chiedi([(S % i, "x") for i in (1, 2, 3, 4)]) == 4
+    finally:
+        notifiche_tel.invia_con_pulsanti = vecchia
+        impostazioni.imposta("ntfy_attivo", False)
+    assert [len(x[2]) for x in inviate] == [3, 1], inviate
+    visti.segna("Riepilogo Prova", 1, 1, data=dt.date.today().isoformat())
+    titolo, testo = riepilogo.componi([])
+    assert "Riepilogo Prova" in testo, testo
+    return {"notifiche": [x[1] for x in inviate], "riepilogo": testo}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

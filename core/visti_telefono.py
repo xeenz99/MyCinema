@@ -9,11 +9,12 @@ from core import catalogo, impostazioni, notifiche_tel, visti
 
 
 def chiedi(copiati):
-    """copiati: [(rel sul telefono, percorso sul PC)] appena copiati. Una notifica per ogni video."""
+    """copiati: [(rel sul telefono, percorso sul PC)] appena copiati. Una notifica ogni 3 video al massimo,
+    con un pulsante «✓» per ognuno."""
     if not notifiche_tel.attive() or not impostazioni.carica().get("tel_chiedi_visto", True):
         return 0
     attesa = impostazioni.carica().get("tel_da_confermare") or {}
-    n = 0
+    voci = []
     for rel, percorso in copiati:
         a = catalogo.analizza(rel)
         if a.get("sottotitolo") or a.get("tipo") not in ("episodio", "film"):
@@ -24,19 +25,27 @@ def chiedi(copiati):
             voce = {"tipo": "episodio", "serie": a.get("serie"), "stagione": a.get("stagione"), "episodio": eps[0],
                     "percorso": percorso}
             nome = f"{a.get('serie')} S{a.get('stagione'):02d}E{eps[0]:02d}"
+            breve = f"S{a.get('stagione'):02d}E{eps[0]:02d}"
         else:
             voce = {"tipo": "film", "titolo": a.get("titolo"), "anno": a.get("anno"), "percorso": percorso}
-            nome = a.get("titolo") or rel
+            nome = breve = a.get("titolo") or rel
         attesa[token] = voce
-        notifiche_tel.invia_con_pulsante("Pronto sul telefono 📲", f"{nome}\nQuando l'hai finito, tocca «L'ho "
-                                         "visto»: lo tolgo dal telefono e ti copio il successivo.", "✓ L'ho visto",
-                                         f"visto:{token}")
-        n += 1
-    # tengo solo le ultime 200 richieste
-    if len(attesa) > 200:
+        voci.append((nome, breve, token))
+    for i in range(0, len(voci), 3):
+        gruppo = voci[i:i + 3]
+        if len(gruppo) == 1:
+            testo = f"{gruppo[0][0]}\nQuando l'hai finito, tocca «L'ho visto»: lo tolgo dal telefono e ti copio il " \
+                    "successivo."
+            pulsanti = [("✓ L'ho visto", f"visto:{gruppo[0][2]}")]
+        else:
+            testo = "\n".join(n for n, _, _ in gruppo) + "\nQuando ne finisci uno, tocca il suo «✓»."
+            pulsanti = [(f"✓ {b[:20]}", f"visto:{t}") for _, b, t in gruppo]
+        notifiche_tel.invia_con_pulsanti("Pronti sul telefono 📲" if len(gruppo) > 1 else "Pronto sul telefono 📲",
+                                         testo, pulsanti)
+    if len(attesa) > 200:   # tengo solo le ultime 200 richieste
         attesa = dict(list(attesa.items())[-200:])
     impostazioni.imposta("tel_da_confermare", attesa)
-    return n
+    return len(voci)
 
 
 def gestisci_risposte():

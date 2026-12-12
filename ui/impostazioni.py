@@ -76,6 +76,9 @@ class PaginaImpostazioni(ctk.CTkFrame):
                                               app.stato("Nome copiato: incollalo nell'app ntfy.")),
                 primario=False, width=130, height=28).pack(pady=(6, 0))
         bottone(dx, "Invia una prova", self._prova_ntfy, primario=False, width=130, height=28).pack(pady=(4, 0))
+        self.riep = ctk.BooleanVar(value=imp.get("riepilogo_settimana", True))
+        ctk.CTkCheckBox(dx, text="Riepilogo della domenica", variable=self.riep, font=tema.font(11),
+                        command=lambda: impostazioni.imposta("riepilogo_settimana", self.riep.get())).pack(pady=(6, 0))
 
         sezione(area, "Pulizia automatica").grid(row=14, column=0, sticky="w", pady=(14, 4))
         dx = riquadro(15, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. "

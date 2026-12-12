@@ -573,6 +573,17 @@ class PaginaLibreria(ctk.CTkFrame):
             if s:
                 for w in [b] + list(b.winfo_children()):
                     w.bind("<Button-1>", lambda e, s=s: self.scegli(s))
+            # un clic: parte sulla TV (o sul telefono) dal punto in cui eri arrivato
+            percorso = None
+            if v["tipo"] == "episodio" and s:
+                percorso = (s.get("locale", {}).get(v["stagione"]) or {}).get(v["episodio"])
+            elif v["tipo"] != "episodio":
+                percorso = next((p for t, _, p in self.arch.film or []
+                                 if catalogo.chiave(t) == catalogo.chiave(v["titolo"])), None)
+            if percorso:
+                b_tv = bottone_c(b, "📺 Guarda su…", None, width=120, height=24)
+                b_tv.configure(command=lambda p=percorso, w=b_tv: guarda_su(self.app, p, w))
+                b_tv.pack(anchor="w", padx=10, pady=(0, 8))
 
     def mostra(self):
         if not self.winfo_exists():
@@ -2993,6 +3004,13 @@ def avvia_guardiano_streaming(app, primo=30_000):
                 sospendi_se_fermo()
             except Exception:
                 logging.exception("sospendi da solo")
+            if stato.get("giri", 0) % 15 == 0:   # riepilogo della settimana sul telefono (domenica sera)
+                try:
+                    from core import riepilogo
+                    if riepilogo.da_mandare():
+                        riepilogo.manda(archivio(app).analisi)
+                except Exception:
+                    logging.exception("riepilogo settimana")
             if stato.get("giri", 0) % 2 == 0:   # ogni 2 minuti: «✓ L'ho visto» toccati sul telefono
                 try:
                     from core import visti_telefono

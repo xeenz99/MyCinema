@@ -59,16 +59,19 @@ def argomento_risposte():
     return argomento() + "-r"
 
 
-def invia_con_pulsante(titolo, testo, etichetta, risposta):
-    """Notifica con un pulsante: toccandolo il telefono manda «risposta» a MyCinema (anche fuori casa)."""
+def invia_con_pulsanti(titolo, testo, pulsanti):
+    """Notifica con fino a 3 pulsanti [(etichetta, risposta)]: toccandone uno il telefono manda la risposta a
+    MyCinema (anche fuori casa). Con un solo pulsante, toccarlo toglie anche la notifica."""
     if not attive():
         return False
+    pulsanti = list(pulsanti)[:3]
 
     def lavora():
         dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["tv"], "priority": 3,
                            "actions": [{"action": "http", "label": etichetta,
                                         "url": f"{SERVER}/{argomento_risposte()}", "method": "POST",
-                                        "body": risposta, "clear": True}]}).encode("utf-8")
+                                        "body": risposta, "clear": len(pulsanti) == 1}
+                                       for etichetta, risposta in pulsanti]}).encode("utf-8")
         req = urllib.request.Request(SERVER, data=dati, method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
         with urllib.request.urlopen(req, timeout=15) as r:

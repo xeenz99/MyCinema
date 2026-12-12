@@ -156,9 +156,6 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.app.stato(msg)
 
     def _telefono(self, avvisa=True):
-        d = self.app.pagine["telefoni"].dispositivo
-        if d and d["tipo"] == "android" and d["stato"] == "device":
-            return d["seriale"]
         try:
             if not android.percorso_adb():
                 android.scarica_adb(self.scrivi)

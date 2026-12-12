@@ -547,6 +547,10 @@ def _():
     assert all(n in installati for n in streaming.PLUGIN_EXTRA), sorted(installati)
     streaming.anime_con_anilist(print)
     assert streaming.titoli_di_coda_con_pulsante(print) == streaming.salta_sigla_attivo()
+    if streaming.salta_sigla_attivo():
+        assert streaming.migliora_precisione_sigle(print)
+        prec = streaming.precisione_sigle()
+        assert isinstance(prec, list), prec
     assert streaming.attiva_anteprime(print) >= 2 and streaming.anteprime_attive()
     t = streaming._attivita_anteprime(streaming._token())
     assert t and streaming._a_intervalli(t), (t or {}).get("Triggers")

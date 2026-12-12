@@ -661,6 +661,88 @@ def salta_sigla_attivo():
     return NOME_PLUGIN_SIGLA in plugin_installati()
 
 
+# Impostazioni di Intro Skipper per una sigla e un «prossimo episodio» più precisi
+PRECISIONE_SIGLE = {
+    "AnalysisPercent": 40,                  # cerca la sigla nel primo 40% dell'episodio (prima 25%)...
+    "AnalysisLengthLimit": 20,              # ...fino a 20 minuti (prima 10): le scene iniziali lunghe la nascondevano
+    "UseEmbeddedChaptersForAnalysis": True,  # capitoli «Opening/Ending» del file: precisi al secondo
+    "AnimePreviewFromCreditsEnd": True,     # anime: l'anteprima dopo la sigla finale è un pezzo a parte
+    "ScanPreview": True,
+}
+VERSIONE_PRECISIONE = 1   # cambiandola, le serie vengono rianalizzate una volta con le regole nuove
+
+
+def migliora_precisione_sigle(log=print):
+    """Rende più precisi «Salta intro» e il pulsante del prossimo episodio. La prima volta cancella le analisi
+    automatiche fatte con le regole vecchie (quelle corrette a mano restano) e fa ripartire l'analisi."""
+    tok = _token()
+    plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
+    if not plug or not plug.get("Id"):
+        return False
+    conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    voglio = dict(PRECISIONE_SIGLE)
+    if accelerazione_attiva() == "nvenc":
+        voglio["UseHardwareDecoding"] = True   # analisi con la scheda video: molto più veloce
+    cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
+    if cambia:
+        conf.update(cambia)
+        _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
+        log("Intro Skipper: regole più precise per sigla e titoli di coda")
+    if (impostazioni.carica().get("precisione_sigle") or 0) < VERSIONE_PRECISIONE:
+        for modo in ("Introduction", "Credits", "Preview"):
+            try:
+                _richiesta("POST", f"/Intros/EraseTimestamps?mode={modo}&eraseCache=false", token=tok, timeout=60)
+            except Exception:
+                logging.exception("cancella analisi %s", modo)
+        impostazioni.imposta("precisione_sigle", VERSIONE_PRECISIONE)
+        log("Intro Skipper: rianalizzo tutte le serie con le regole nuove")
+        analizza_sigle_ora(tok)
+    return True
+
+
+def analizza_sigle_ora(tok=None):
+    """Fa partire subito l'analisi di sigle e titoli di coda (solo per gli episodi che mancano)."""
+    tok = tok or _token()
+    partite = 0
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        testo = f"{t.get('Category', '')} {t.get('Name', '')} {t.get('Key', '')}".lower()
+        if ("intro" in testo or "segment" in testo) and ("detect" in testo or "analy" in testo or "rilev" in testo):
+            if (t.get("State") or "") != "Running":
+                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+                partite += 1
+    return partite
+
+
+def precisione_sigle(avanzamento=None):
+    """Per ogni stagione: quanti episodi hanno la sigla e i titoli di coda riconosciuti.
+    [{"serie", "stagione", "episodi", "sigla", "coda"}], le stagioni con più buchi prima."""
+    tok = _token()
+    uid = _id_utente(tok)
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Episode", "Recursive": "true", "Fields": "ParentId",
+                                "LocationTypes": "FileSystem"})
+    episodi = (_richiesta("GET", f"/Users/{uid}/Items?{q}", token=tok, timeout=60) or {}).get("Items") or []
+    stagioni = {}
+    for i, e in enumerate(episodi, 1):
+        if avanzamento:
+            avanzamento(i, len(episodi))
+        chiave = (e.get("SeriesName") or "?", e.get("ParentIndexNumber") or 0)
+        v = stagioni.setdefault(chiave, {"serie": chiave[0], "stagione": chiave[1], "episodi": 0, "sigla": 0,
+                                         "coda": 0})
+        v["episodi"] += 1
+        try:
+            r = _richiesta("GET", f"/MediaSegments/{e['Id']}?includeSegmentTypes=Intro&includeSegmentTypes=Outro",
+                           token=tok, timeout=10) or {}
+        except Exception:
+            continue
+        tipi = {str(x.get("Type", "")).lower() for x in r.get("Items") or []}
+        v["sigla"] += "intro" in tipi
+        v["coda"] += "outro" in tipi
+    out = list(stagioni.values())
+    out.sort(key=lambda v: (-(2 * v["episodi"] - v["sigla"] - v["coda"]) / max(v["episodi"], 1),
+                            v["serie"].lower(), v["stagione"]))
+    return out
+
+
 def titoli_di_coda_con_pulsante(log=print):
     """Intro Skipper: riconosce anche i titoli di coda e NON li salta da solo. Così nell'app Jellyfin, quando
     arrivano i titoli di coda, compare il pulsante per il prossimo episodio già selezionato (basta premere OK).
@@ -717,6 +799,7 @@ def installa_salta_sigla(log=print):
         time.sleep(5)
     try:
         titoli_di_coda_con_pulsante(log)
+        migliora_precisione_sigle(log)
     except Exception:
         logging.exception("titoli di coda")
     # prima analisi degli episodi (poi la fa da solo per quelli nuovi)

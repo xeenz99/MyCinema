@@ -2252,7 +2252,9 @@ class PaginaStreaming(ctk.CTkFrame):
                         "Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi "
                         "«Mostra le informazioni del prossimo video».)" + ("" if sigla else
                                                                    " Lo installo io in Jellyfin (plugin Intro Skipper)."),
-                        [("Rianalizza gli episodi" if sigla else "Attiva «Salta intro»", self.salta_sigla, not sigla)])
+                        ([("Controlla la precisione", self.precisione, True), ("Rianalizza gli episodi", self.salta_sigla,
+                                                                                    False)]
+                         if sigla else [("Attiva «Salta intro»", self.salta_sigla, True)]))
             self._passo(7, "🎬", "Saghe sulla TV", "con TMDB" if tmdb.attivo() else "serve TMDB", CINEMA,
                         "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
                         "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.",
@@ -2355,6 +2357,64 @@ class PaginaStreaming(ctk.CTkFrame):
             except Exception as exc:
                 testo = f"Non sono riuscito a installarlo: {exc}"
             self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def precisione(self):
+        """Finestra: per ogni serie e stagione, quanti episodi hanno sigla e titoli di coda riconosciuti."""
+        from core import streaming
+        fin = ctk.CTkToplevel(self.app)
+        fin.title("Salta intro e prossimo episodio: precisione")
+        fin.geometry("760x560")
+        fin.configure(fg_color=tema.BG)
+        fin.transient(self.app)
+        etichetta(fin, "Sigla e titoli di coda riconosciuti", TXT, 16, True).pack(anchor="w", padx=20, pady=(16, 2))
+        etichetta(fin, "Per ogni stagione: su quanti episodi Jellyfin sa dove sono la sigla («Salta intro») e i titoli "
+                       "di coda (pulsante del prossimo episodio). Le stagioni con dei buchi sono in cima.", DIM, 12,
+                  anchor="w", justify="left", wraplength=700).pack(anchor="w", padx=20)
+        stato = etichetta(fin, "Leggo gli episodi…", DIM, 12, anchor="w")
+        stato.pack(anchor="w", padx=20, pady=(8, 2))
+        area = ctk.CTkScrollableFrame(fin, fg_color="transparent", scrollbar_button_color=LINE2)
+        area.pack(fill="both", expand=True, padx=14, pady=6)
+        sotto = ctk.CTkFrame(fin, fg_color="transparent")
+        sotto.pack(fill="x", padx=14, pady=(0, 12))
+
+        def rianalizza():
+            def lavora():
+                try:
+                    n = streaming.analizza_sigle_ora()
+                    testo = "Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione." \
+                        if n else "L'analisi è già in corso."
+                except Exception as exc:
+                    testo = f"Non sono riuscito a farla partire: {exc}"
+                fin.after(0, lambda: stato.configure(text=testo) if fin.winfo_exists() else None)
+            threading.Thread(target=lavora, daemon=True).start()
+        bottone_c(sotto, "Analizza adesso gli episodi che mancano", rianalizza, width=300).pack(side="left")
+
+        def mostra(righe):
+            if not fin.winfo_exists():
+                return
+            tot = sum(r["episodi"] for r in righe)
+            con_sigla = sum(r["sigla"] for r in righe)
+            con_coda = sum(r["coda"] for r in righe)
+            stato.configure(text=f"{tot} episodi: sigla riconosciuta in {con_sigla}, titoli di coda in {con_coda}. "
+                                 "(Alcune serie non hanno una sigla vera: lì è normale che manchi.)")
+            for r in righe:
+                riga = ctk.CTkFrame(area, fg_color=CARD2, corner_radius=8)
+                riga.pack(fill="x", pady=2)
+                etichetta(riga, f"{r['serie']}  ·  stagione {r['stagione']}", TXT, 12, True, anchor="w").pack(
+                    side="left", padx=10, pady=6)
+                for testo, n in (("titoli", r["coda"]), ("sigla", r["sigla"])):
+                    colore = ACC if n == r["episodi"] else (WARN if n else BAD)
+                    pillola(riga, f"{testo} {n}/{r['episodi']}", colore).pack(side="right", padx=4)
+
+        def lavora():
+            try:
+                righe = streaming.precisione_sigle(lambda i, n: fin.after(0, lambda: stato.configure(
+                    text=f"Leggo gli episodi… {i} di {n}") if fin.winfo_exists() and i % 20 == 0 else None))
+                fin.after(0, lambda: mostra(righe))
+            except Exception as exc:
+                fin.after(0, lambda: stato.configure(text=f"Non riesco a leggerlo: {exc}") if fin.winfo_exists()
+                          else None)
         threading.Thread(target=lavora, daemon=True).start()
 
     def extra(self):

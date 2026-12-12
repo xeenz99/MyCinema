@@ -575,6 +575,7 @@ class App(ctk.CTk):
                 from core import streaming as _st2
                 if _st2.salta_sigla_attivo():
                     _st2.titoli_di_coda_con_pulsante(logging.info)
+                    _st2.migliora_precisione_sigle(logging.info)
             except Exception:
                 logging.exception("titoli di coda")
             try:   # scansione completa di Jellyfin ogni 6 ore (in pausa mentre guardi)

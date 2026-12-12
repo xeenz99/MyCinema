@@ -2770,6 +2770,23 @@ class PaginaMigliora(ctk.CTkFrame):
                       justify="left").pack(anchor="w", padx=14)
         else:
             etichetta(f, "Niente in coda.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
+        if s["coda"]:
+            etichetta(f, "Coda (in ordine: il primo è quello che migliora adesso o per primo)", TXT, 13, True,
+                      anchor="w").pack(anchor="w", padx=14, pady=(10, 2))
+            for n, p in enumerate(s["coda"]):
+                riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
+                riga.pack(fill="x", padx=10, pady=2)
+                etichetta(riga, f"{n + 1}.  {os.path.basename(p)}", CINEMA if n == 0 else TXT, 12, n == 0,
+                          anchor="w").pack(side="left", padx=10, pady=5)
+                for testo, verso, attivo in (("✕", None, True), ("↓", "giu", n < len(s["coda"]) - 1),
+                                             ("↑", "su", n > 0), ("⤒ Per primo", "primo", n > 0)):
+                    if not attivo:
+                        continue
+                    cmd = (lambda p=p: self._togli(p)) if verso is None else \
+                        (lambda p=p, v=verso: self._sposta(p, v))
+                    ctk.CTkButton(riga, text=testo, width=90 if verso == "primo" else 30, height=26, fg_color=CARD,
+                                  hover_color=CINEMA_SEL, text_color=TXT, font=font(12, True),
+                                  command=cmd).pack(side="right", padx=2)
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
 
     def pulisci(self):
@@ -2784,6 +2801,14 @@ class PaginaMigliora(ctk.CTkFrame):
         liberati = migliora.pulisci_temporanei()
         self._stato(f"Liberati {liberati / 1024**3:.1f} GB.")
 
+    def _sposta(self, p, verso):
+        from core import migliora
+        migliora.sposta(p, verso)
+        if verso == "primo":
+            self._stato("Messo per primo: se ne stava migliorando un altro, si ferma (il suo lavoro resta) e parte "
+                        "questo.")
+        self._disegna_lavoro()
+
     def _pausa(self, si):
         from core import migliora
         threading.Thread(target=lambda: migliora.pausa(si), daemon=True).start()
@@ -2793,14 +2818,15 @@ class PaginaMigliora(ctk.CTkFrame):
 
     def _stop(self, p):
         from core import migliora
-        if not messagebox.askyesno(APP, f"Fermo il miglioramento di «{os.path.basename(p)}»?\n\nIl lavoro fatto su "
-                                        "questo file si butta. L'originale resta intatto, come prima."):
+        if not messagebox.askyesno(APP, f"Fermo il miglioramento di «{os.path.basename(p)}»?\n\nL'originale resta "
+                                        "intatto. Il lavoro fatto resta nei temporanei: se lo rimetti in coda riparte "
+                                        "da lì, altrimenti lo togli tu con «Pulisci temporanei»."):
             return
         threading.Thread(target=lambda: migliora.stop(p), daemon=True).start()
         for c in self.candidati or []:
             if c["percorso"] == p:
                 c["in_coda"] = False
-        self._stato("Fermato: l'originale è intatto.")
+        self._stato("Fermato: l'originale è intatto, il lavoro fatto è nei temporanei.")
         self.after(800, self.mostra)
 
     def _aggiorna_lavoro(self):

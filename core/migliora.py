@@ -90,11 +90,12 @@ def togli_dalla_coda(p):
     if in_lavorazione:
         _ferma_file.set()
         interrompi()
-    shutil.rmtree(_cartella_lavoro_se_c_e(p), ignore_errors=True)   # il lavoro fatto si butta, l'originale resta
+    # il lavoro fatto resta nei temporanei: se lo rimetti in coda riparte da lì; lo togli tu con «Pulisci temporanei»
 
 
 def stop(p):
-    """Stop sul file in lavorazione: lo toglie dalla coda e butta il lavoro fatto. L'originale resta intatto."""
+    """Stop sul file in lavorazione: lo toglie dalla coda. Il lavoro fatto resta nei temporanei (rimettendolo in
+    coda riparte da lì); l'originale resta intatto."""
     togli_dalla_coda(p)
 
 
@@ -130,6 +131,20 @@ def pulisci_temporanei():
     for c in cartelle:
         shutil.rmtree(c, ignore_errors=True)
     return byte
+
+
+def sposta(p, verso):
+    """Cambia l'ordine della coda: verso = "su", "giu" o "primo". Se diventa primo un altro file, quello in
+    lavorazione si ferma (il suo lavoro resta) e parte subito quello nuovo."""
+    s = stato()
+    c = s["coda"]
+    if p not in c:
+        return
+    i = c.index(p)
+    j = {"su": i - 1, "giu": i + 1, "primo": 0}.get(verso, i)
+    j = max(0, min(len(c) - 1, j))
+    c.insert(j, c.pop(i))
+    salva(s)
 
 
 def in_pausa():
@@ -398,6 +413,19 @@ def migliora_file(percorso, puo_lavorare=lambda: True, log=print, avanzamento=No
     if shutil.disk_usage(android.cartella_dati()).free < 4 * 1024**3:
         raise RuntimeError("serve qualche GB libero sul disco C: per i fotogrammi")
     lavoro = _cartella_lavoro(percorso)
+    st = os.stat(percorso)
+    firma = {"dimensione": st.st_size, "modificato": int(st.st_mtime), "pezzo_s": PEZZO_S}
+    f_firma = os.path.join(lavoro, "fonte.json")
+    try:
+        with open(f_firma, encoding="utf-8") as f:
+            vecchia = json.load(f)
+    except (OSError, ValueError):
+        vecchia = None
+    if vecchia != firma:   # il file è cambiato (o lavoro di prima senza firma): ricomincio da capo
+        shutil.rmtree(lavoro, ignore_errors=True)
+        lavoro = _cartella_lavoro(percorso)
+        with open(f_firma, "w", encoding="utf-8") as f:
+            json.dump(firma, f)
     per_pezzo = max(1, round(PEZZO_S * info["fps"]))
     totale = max(1, -(-info["fotogrammi"] // per_pezzo))
     pezzi, i = [], 0
@@ -491,6 +519,7 @@ class Lavoratore(threading.Thread):
         self.avvisa = avvisa or (lambda titolo, testo: None)
         self.ferma = threading.Event()
         self.attivo = False               # sta lavorando in questo momento (tiene sveglio il PC)
+        self.file = None                  # il file che sta migliorando adesso
 
     def _sveglio(self, si):
         """Il PC non va a riposo mentre lavoro (vale solo per questo thread)."""
@@ -501,12 +530,6 @@ class Lavoratore(threading.Thread):
             pass
 
     def run(self):
-        try:   # all'avvio: via il lavoro rimasto di file non più in coda (tolti o spariti dalla libreria)
-            liberati = pulisci_temporanei()
-            if liberati:
-                logging.info("migliora: tolti %.1f GB di file temporanei", liberati / 1024**3)
-        except Exception:
-            logging.exception("pulizia temporanei")
         while not self.ferma.wait(30):
             try:
                 self._giro()
@@ -518,7 +541,10 @@ class Lavoratore(threading.Thread):
                     self._sveglio(False)
 
     def _puo(self):
-        return not self.ferma.is_set() and not in_pausa() and self.permesso()
+        if self.ferma.is_set() or in_pausa() or not self.permesso():
+            return False
+        # se nel frattempo hai messo per primo un altro file, questo si ferma (il lavoro resta) e passa a quello
+        return not self.file or stato()["coda"][:1] == [self.file]
 
     def _sorveglia(self, finito):
         """Mentre lavoro, ogni 5 secondi: se inizi a guardare qualcosa o premi Pausa, fermo subito tutto."""
@@ -529,14 +555,15 @@ class Lavoratore(threading.Thread):
 
     def _giro(self):
         s = stato()
+        self.file = None
         if not s["coda"] or not self._puo():
             return
         _interrotto.clear()
         p = s["coda"][0]
+        self.file = p
         if not os.path.exists(p):
             s["coda"].pop(0)
             salva(s)
-            shutil.rmtree(_cartella_lavoro_se_c_e(p), ignore_errors=True)
             return
         self.attivo = True
         self._sveglio(True)

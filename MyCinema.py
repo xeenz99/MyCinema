@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
@@ -60,6 +61,9 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.stop = threading.Event()
         self.in_corso = False
         self.ultima_firma, self.ultimo_tel = None, None
+        self.ultimo_giro = 0.0                 # quando è finita l'ultima sincronizzazione automatica
+        self.firma_vista, self.firma_da = None, 0.0   # per capire se nella cartella stanno ancora arrivando file
+        self._id_tel = {}                      # seriale -> id del telefono (cavo e Wi-Fi sono lo stesso telefono)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(4, weight=1)
 
@@ -81,13 +85,13 @@ class PaginaSincronizza(ctk.CTkFrame):
         bottone(box, "Sfoglia…", self.sfoglia_telefono, primario=False, width=90).grid(row=1, column=2, padx=16)
         opz = ctk.CTkFrame(box, fg_color="transparent")
         opz.grid(row=2, column=0, columnspan=3, sticky="w", padx=16, pady=(4, 14))
-        ctk.CTkCheckBox(opz, text="Sincronizza da solo quando colleghi il telefono o aggiungi file", variable=self.auto,
+        ctk.CTkCheckBox(opz, text="Sincronizza da solo quando ci sono file nuovi (al massimo ogni 3 ore, quando hanno finito di arrivare)", variable=self.auto,
                         fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff", border_color=LINE2, text_color=TXT, font=font(12),
                         command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Non copiare i file già presenti altrove sul telefono (stesso nome e dimensione)",
                         variable=self.altrove, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
-        ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da DeviceDesk)",
+        ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da MyCinema)",
                         variable=self.specchio, fg_color=WARN, hover_color=WARN, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Più veloce: se il telefono è collegato sia col cavo sia in Wi-Fi, usa tutti e due insieme",
@@ -339,7 +343,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                                             titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
                                             seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get() else None)
                     self.ultima_firma = sincronizza.firma_cartella(self.pc.get())
-                    self.ultimo_tel = ser
+                    self.ultimo_tel = self._telefono_id(ser)
+                    self.ultimo_giro = time.time()
                     self.after(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
                     if automatico:
                         self.app.notifica("Telefono sincronizzato", f"La cartella {os.path.basename(self.pc.get())} "
@@ -353,8 +358,24 @@ class PaginaSincronizza(ctk.CTkFrame):
                                        self.b_stop.configure(state="disabled")))
         threading.Thread(target=lavora, daemon=True).start()
 
+    # sincronizzazione automatica: non troppo spesso
+    CONTROLLO_S = 60          # ogni quanto guardo se c'è il telefono e se ci sono novità
+    FERMA_S = 10 * 60         # la cartella deve restare ferma 10 minuti (file finiti di arrivare)
+    PAUSA_S = 3 * 3600        # al massimo una sincronizzazione automatica ogni 3 ore...
+    RICOLLEGATO_S = 3600      # ...o dopo 1 ora se il telefono si è appena ricollegato
+
+    def _telefono_id(self, ser):
+        if ser not in self._id_tel:
+            try:
+                self._id_tel[ser] = android.id_stabile(ser) or ser
+            except Exception:
+                return ser
+        return self._id_tel[ser]
+
     def _ciclo_auto(self):
-        """Ogni 15 secondi: se è attiva la modalità automatica e c'è qualcosa di nuovo, sincronizza."""
+        """Ogni minuto: se è attiva la modalità automatica e c'è qualcosa di nuovo, sincronizza. Ma solo quando
+        i file hanno finito di arrivare e non più di una volta ogni qualche ora, per non tenere occupato il
+        telefono e il disco."""
         def controlla():
             try:
                 if not (self.auto.get() and self.pc.get() and os.path.isdir(self.pc.get())) or self.in_corso:
@@ -365,16 +386,23 @@ class PaginaSincronizza(ctk.CTkFrame):
                 if not pronti and self.wifi and android.riconnetti(reversed(self.wifi)):
                     pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
                 if not pronti:
-                    self.ultimo_tel = None
                     return
                 pronti.sort(key=android.e_wifi)
+                ora = time.time()
                 firma = sincronizza.firma_cartella(self.pc.get())
-                if pronti[0] != self.ultimo_tel or firma != self.ultima_firma:
+                if firma != self.firma_vista:
+                    self.firma_vista, self.firma_da = firma, ora
+                if ora - self.firma_da < self.FERMA_S:
+                    return                                    # stanno ancora arrivando file: aspetto
+                nuovo_tel = self._telefono_id(pronti[0]) != self.ultimo_tel
+                passato = ora - self.ultimo_giro
+                if (firma != self.ultima_firma and passato >= self.PAUSA_S) or \
+                        (nuovo_tel and passato >= self.RICOLLEGATO_S):
                     self.after(0, lambda: self.avvia(automatico=True))
             except Exception:
                 logging.exception("ciclo auto")
             finally:
-                self.after(15000, self._ciclo_auto)
+                self.after(self.CONTROLLO_S * 1000, self._ciclo_auto)
         threading.Thread(target=controlla, daemon=True).start()
 
 

@@ -26,12 +26,15 @@ def q(percorso):
 
 
 # --------------------------------------------------------------------------- elenchi
+IN_ARRIVO = (".part", ".dd_parziale", ".!qb", ".crdownload", ".tmp", ".partial", ".download")
+
+
 def elenco_locale(cartella):
     """{percorso_relativo_con_/: (dimensione, percorso_completo)}"""
     out = {}
     for radice, _, nomi in os.walk(cartella):
         for n in nomi:
-            if n.lower() in IGNORA or n.endswith(".part"):
+            if n.lower() in IGNORA or n.lower().endswith(IN_ARRIVO):   # file ancora in scaricamento o in copia
                 continue
             p = os.path.join(radice, n)
             rel = os.path.relpath(p, cartella).replace(os.sep, "/")

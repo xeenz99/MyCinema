@@ -362,7 +362,8 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     tolti += len(visti_via)
     log(f"Sincronizzazione completata: {copiati} copiati, {tolti} tolti.")
     return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte, "non_ci_stanno": non_ci_stanno,
-            "copiati_rel": [r for r in da_copiare if r in nostri]}
+            "copiati_rel": [r for r in da_copiare if r in nostri],
+            "copiati_info": [(r, locali[r][1]) for r in da_copiare if r in nostri]}
 
 
 def spazio_libero(seriale, cartella_tel):

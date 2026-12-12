@@ -51,3 +51,50 @@ def _prova(fn):
         fn()
     except Exception:
         pass
+
+
+# --------------------------------------------------------------------------- risposte dal telefono («✓ L'ho visto»)
+def argomento_risposte():
+    """Secondo argomento, solo per le risposte dei pulsanti (le pubblica il telefono, le legge MyCinema)."""
+    return argomento() + "-r"
+
+
+def invia_con_pulsante(titolo, testo, etichetta, risposta):
+    """Notifica con un pulsante: toccandolo il telefono manda «risposta» a MyCinema (anche fuori casa)."""
+    if not attive():
+        return False
+
+    def lavora():
+        dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["tv"], "priority": 3,
+                           "actions": [{"action": "http", "label": etichetta,
+                                        "url": f"{SERVER}/{argomento_risposte()}", "method": "POST",
+                                        "body": risposta, "clear": True}]}).encode("utf-8")
+        req = urllib.request.Request(SERVER, data=dati, method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status
+    threading.Thread(target=lambda: _prova(lavora), daemon=True).start()
+    return True
+
+
+def risposte():
+    """Le risposte arrivate dall'ultima volta: [testo]. Legge solo quelle nuove (ricorda l'ultima)."""
+    if not impostazioni.carica().get("ntfy_argomento"):
+        return []
+    da = impostazioni.carica().get("ntfy_ultima_risposta") or "12h"
+    url = f"{SERVER}/{argomento_risposte()}/json?poll=1&since={da}"
+    req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        righe = r.read().decode("utf-8", "replace").splitlines()
+    out, ultima = [], None
+    for riga in righe:
+        try:
+            m = json.loads(riga)
+        except ValueError:
+            continue
+        if m.get("event") == "message":
+            out.append(m.get("message") or "")
+            ultima = m.get("id")
+    if ultima:
+        impostazioni.imposta("ntfy_ultima_risposta", ultima)
+    return out

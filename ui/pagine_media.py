@@ -2993,6 +2993,16 @@ def avvia_guardiano_streaming(app, primo=30_000):
                 sospendi_se_fermo()
             except Exception:
                 logging.exception("sospendi da solo")
+            if stato.get("giri", 0) % 2 == 0:   # ogni 2 minuti: «✓ L'ho visto» toccati sul telefono
+                try:
+                    from core import visti_telefono
+                    fatti = visti_telefono.gestisci_risposte()
+                    if fatti:
+                        logging.info("visti dal telefono: %s", ", ".join(fatti))
+                        app.after(0, lambda: app.notifica("Visto dal telefono ✓", ", ".join(fatti)))
+                        archivio(app).aggiorna_visti(sempre=True)
+                except Exception:
+                    logging.exception("visti dal telefono")
             try:
                 elementi = streaming.in_visione()
             except Exception:

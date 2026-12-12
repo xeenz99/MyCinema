@@ -663,6 +663,30 @@ def _():
     assert via == sorted(["Film/Visto Prova (2020).mkv", S % (1, 1), S % (2, 2), S % (3, 3)]), via
     return {"tenere": sorted(tenere), "togliere": via}
 
+
+@prova("Al telefono: notifica «✓ L'ho visto» e risposta tramite ntfy (vero, andata e ritorno)")
+def _():
+    import secrets
+    import urllib.request
+    from core import impostazioni, notifiche_tel, visti, visti_telefono
+    impostazioni.imposta("ntfy_argomento", "mycinema-prova-" + secrets.token_hex(6))
+    impostazioni.imposta("ntfy_attivo", True)
+    impostazioni.imposta("ntfy_ultima_risposta", None)
+    n = visti_telefono.chiedi([("Serie TV/Prova Ntfy/Stagione 01/Prova Ntfy - S01E03 - T.mkv", r"C:\x\t.mkv")])
+    assert n == 1, n
+    token = list(impostazioni.carica()["tel_da_confermare"])[-1]
+    # come se avessi toccato il pulsante sul telefono
+    req = urllib.request.Request(f"{notifiche_tel.SERVER}/{notifiche_tel.argomento_risposte()}",
+                                 data=f"visto:{token}".encode(), method="POST", headers={"User-Agent": "MyCinema"})
+    assert urllib.request.urlopen(req, timeout=20).status == 200
+    time.sleep(3)
+    fatti = visti_telefono.gestisci_risposte()
+    assert fatti == ["Prova Ntfy S01E03"], fatti
+    assert (1, 3) in visti.episodi_visti(visti.carica(), "Prova Ntfy")
+    assert visti_telefono.gestisci_risposte() == []   # la stessa risposta non si conta due volte
+    impostazioni.imposta("ntfy_attivo", False)
+    return {"segnati": fatti}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

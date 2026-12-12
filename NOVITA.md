@@ -3,3 +3,4 @@
 - Sul telefono solo i prossimi 3 episodi da vedere di ogni serie e i film non visti: man mano che guardi arrivano da soli i successivi.
 - Via dal telefono quello che hai già visto: un episodio quando hai visto anche quello dopo, un film appena visto. Solo i file copiati da MyCinema; mai gli episodi andati avanti mentre dormivi.
 - Controllo dello spazio: se sul telefono non c'è posto, copia prima i prossimi da vedere (lasciando sempre 1 GB libero) e ti avvisa di cosa non ci sta.
+- Visti anche quando guardi dal telefono con VLC o il lettore Samsung: per ogni video copiato arriva una notifica ntfy con «✓ L'ho visto». Toccandola, MyCinema lo segna visto (anche in Jellyfin), lo toglie dal telefono quando serve e copia il successivo. Funziona anche fuori casa. Servono le notifiche ntfy (Impostazioni).

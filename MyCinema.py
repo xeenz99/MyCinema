@@ -103,6 +103,13 @@ class PaginaSincronizza(ctk.CTkFrame):
                                   "quello dopo, un film appena visto (solo i file copiati da MyCinema)",
                         variable=self.togli_visti, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        self.chiedi_visto = ctk.BooleanVar(value=impostazioni.carica().get("tel_chiedi_visto", True))
+        ctk.CTkCheckBox(opz, text="Per ogni video copiato, notifica sul telefono con «✓ L'ho visto» (per quando guardi "
+                                  "con VLC o il lettore del telefono; servono le notifiche ntfy in Impostazioni)",
+                        variable=self.chiedi_visto, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12),
+                        command=lambda: impostazioni.imposta("tel_chiedi_visto", self.chiedi_visto.get())
+                        ).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da MyCinema)",
                         variable=self.specchio, fg_color=WARN, hover_color=WARN, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
@@ -359,6 +366,11 @@ class PaginaSincronizza(ctk.CTkFrame):
                                                 seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
                                                 else None, prossimi=3 if self.prossimi.get() else None,
                                                 togli_visti=self.togli_visti.get())
+                    try:   # per ogni video copiato: notifica con «✓ L'ho visto» (per i lettori del telefono)
+                        from core import visti_telefono
+                        visti_telefono.chiedi((esito_sync or {}).get("copiati_info") or [])
+                    except Exception:
+                        logging.exception("chiedi visto")
                     mancano = (esito_sync or {}).get("non_ci_stanno") or []
                     if mancano:
                         self.app.notifica("Telefono pieno", f"{len(mancano)} file non ci stanno sul telefono: ho "

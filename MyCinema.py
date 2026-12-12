@@ -516,6 +516,15 @@ class App(ctk.CTk):
         if sfondo.avviato_in_sfondo() and self.icona.attiva:
             self.withdraw()
         self.after(5000, self.controlla_aggiornamenti)
+        # chi aveva le anteprime «di giorno» (1.2.x) le ha spostate di notte: facevano bloccare i video
+        def _anteprime():
+            try:
+                from core import impostazioni as _imp, streaming as _st
+                if _imp.carica().get("jellyfin_token") and _st.in_esecuzione():
+                    _st.sistema_anteprime_vecchie(lambda *_: None)
+            except Exception:
+                pass
+        self.after(20000, lambda: threading.Thread(target=_anteprime, daemon=True).start())
         if not self.imp.get("avvio_impostato"):
             # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows
             try:

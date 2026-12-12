@@ -547,6 +547,8 @@ def _():
     assert all(n in installati for n in streaming.PLUGIN_EXTRA), sorted(installati)
     streaming.anime_con_anilist(print)
     assert streaming.attiva_anteprime(print) >= 2 and streaming.anteprime_attive()
+    t = streaming._attivita_anteprime(streaming._token())
+    assert t and streaming._solo_di_notte(t), (t or {}).get("Triggers")
     rip = streaming.statistiche_riproduzione()
     assert rip is not None and "dispositivi" in rip, rip
     return {"plugin": sorted(installati), "riproduzione": rip}

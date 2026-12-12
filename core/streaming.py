@@ -971,17 +971,35 @@ def installa_plugin(nomi, log=print, riavvia=True):
     return esito
 
 
+ORA_ANTEPRIME = 3          # le anteprime si creano di notte, alle 3...
+ORE_ANTEPRIME = 4          # ...e si fermano da sole dopo 4 ore, per non rallentare chi guarda di giorno
+_ORA = 36_000_000_000      # un'ora in «tick» di Jellyfin
+
+
+def _attivita_anteprime(tok):
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        if "trickplay" in (t.get("Key") or t.get("Name") or "").lower():
+            return t
+    return None
+
+
+def _solo_di_notte(t):
+    trig = (t or {}).get("Triggers") or []
+    return len(trig) == 1 and trig[0].get("Type") == "DailyTrigger" \
+        and trig[0].get("TimeOfDayTicks") == ORA_ANTEPRIME * _ORA and trig[0].get("MaxRuntimeTicks")
+
+
 def attiva_anteprime(log=print):
     """Anteprime mentre scorri (Trickplay): le miniature delle scene quando vai avanti o indietro.
-    Le crea per le librerie Serie TV, Anime e Film (la prima volta ci vuole una notte); con la scheda NVIDIA è
-    molto più veloce."""
+    Le crea per le librerie Serie TV, Anime e Film SOLO DI NOTTE (dalle 3, per al massimo 4 ore): crearle
+    occupa la scheda video e il disco, e di giorno faceva bloccare i video sul telefono e sulla TV."""
     tok = _token()
     fatte = 0
     for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
         if lib.get("CollectionType") not in ("tvshows", "movies"):
             continue
         opz = dict(lib.get("LibraryOptions") or {})
-        opz.update({"EnableTrickplayImageExtraction": True, "ExtractTrickplayImagesDuringLibraryScan": True})
+        opz.update({"EnableTrickplayImageExtraction": True, "ExtractTrickplayImagesDuringLibraryScan": False})
         _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
                    token=tok)
         fatte += 1
@@ -989,28 +1007,55 @@ def attiva_anteprime(log=print):
         conf = _richiesta("GET", "/System/Configuration", token=tok) or {}
         t = dict(conf.get("TrickplayOptions") or {})
         hw = accelerazione_attiva() == "nvenc"
-        t.update({"EnableHwAcceleration": hw, "EnableHwEncoding": hw})
+        t.update({"EnableHwAcceleration": hw, "EnableHwEncoding": hw, "ProcessThreads": 1})
         conf["TrickplayOptions"] = t
         _richiesta("POST", "/System/Configuration", conf, token=tok)
     except Exception:
         pass
-    try:   # prima creazione subito, senza aspettare la notte
-        for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
-            if "trickplay" in (t.get("Key") or t.get("Name") or "").lower():
-                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+    try:
+        t = _attivita_anteprime(tok)
+        if t:
+            _richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
+                       [{"Type": "DailyTrigger", "TimeOfDayTicks": ORA_ANTEPRIME * _ORA,
+                         "MaxRuntimeTicks": ORE_ANTEPRIME * _ORA}], token=tok)
+            if (t.get("State") or "") == "Running":   # se sta andando adesso, la fermo: riprende stanotte
+                _richiesta("DELETE", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+                log("Creazione delle anteprime fermata: riprende stanotte")
     except Exception:
         pass
-    log(f"Anteprime attivate in {fatte} librerie")
+    log(f"Anteprime attivate in {fatte} librerie (si creano di notte)")
     return fatte
 
 
 def anteprime_attive():
+    """Vere solo se sono attive E impostate per crearsi di notte (le versioni prima le creavano anche di giorno)."""
     try:
-        libs = _richiesta("GET", "/Library/VirtualFolders", token=_token(), timeout=10) or []
+        tok = _token()
+        libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
+        video = [x for x in libs if x.get("CollectionType") in ("tvshows", "movies")]
+        if not video:
+            return False
+        for x in video:
+            o = x.get("LibraryOptions") or {}
+            if not o.get("EnableTrickplayImageExtraction") or o.get("ExtractTrickplayImagesDuringLibraryScan"):
+                return False
+        return bool(_solo_di_notte(_attivita_anteprime(tok)))
     except Exception:
         return False
-    video = [x for x in libs if x.get("CollectionType") in ("tvshows", "movies")]
-    return bool(video) and all((x.get("LibraryOptions") or {}).get("EnableTrickplayImageExtraction") for x in video)
+
+
+def sistema_anteprime_vecchie(log=print):
+    """Chi aveva attivato le anteprime con la 1.2.x le ha «di giorno»: le sposto di notte senza chiedere."""
+    try:
+        tok = _token()
+        libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
+        if any((x.get("LibraryOptions") or {}).get("EnableTrickplayImageExtraction") for x in libs) \
+                and not anteprime_attive():
+            attiva_anteprime(log)
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def anime_con_anilist(log=print):

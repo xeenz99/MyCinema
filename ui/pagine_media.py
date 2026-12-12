@@ -2101,7 +2101,8 @@ class PaginaStreaming(ctk.CTkFrame):
                      "sigla": streaming.salta_sigla_attivo() if impostazioni.carica().get("jellyfin_token") else False,
                      "plugin": set(streaming.plugin_installati()) if impostazioni.carica().get("jellyfin_token")
                      else set(),
-                     "anteprime": streaming.anteprime_attive() if impostazioni.carica().get("jellyfin_token")
+                     "anteprime": (streaming.sistema_anteprime_vecchie(self.app.stato) or
+                                   streaming.anteprime_attive()) if impostazioni.carica().get("jellyfin_token")
                      else False}
             self.after(0, lambda: self._mostra(stato))
         threading.Thread(target=lavora, daemon=True).start()
@@ -2187,7 +2188,7 @@ class PaginaStreaming(ctk.CTkFrame):
             ok = st.get("anteprime")
             mancano += not ok
             righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai "
-                                                  "avanti o indietro (la prima volta ci vuole una notte)")
+                                                  "avanti o indietro (si creano di notte, così non rallentano i video)")
             self._passo(8, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
                         ACC if not mancano else CINEMA, "\n".join(righe),
                         [] if not mancano else [("Attiva tutto", self.extra, True)])
@@ -2274,7 +2275,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 if esito.get("AniList"):
                     streaming.anime_con_anilist(self.app.stato)
                 streaming.attiva_anteprime(self.app.stato)
-                note.append("Anteprime: attivate (si creano stanotte, o adesso in sottofondo)")
+                note.append("Anteprime: attivate (si creano di notte, dalle 3)")
                 testo = "Fatto.\n\n" + "\n".join(note)
             except Exception as exc:
                 testo = f"Non sono riuscito a finire: {exc}\n\n" + "\n".join(note)

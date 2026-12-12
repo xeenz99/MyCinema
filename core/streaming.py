@@ -647,8 +647,13 @@ def installa_salta_sigla(log=print):
         _richiesta("POST", "/Repositories", repos, token=tok)
         log("Aggiunto il catalogo dei plugin di Intro Skipper")
     if not salta_sigla_attivo():
-        pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
-        p = next((x for x in pacchetti if (x.get("name") or "").lower() == NOME_PLUGIN_SIGLA.lower()), None)
+        p = None
+        for _ in range(6):   # appena aggiunto il catalogo, Jellyfin può metterci un po' a leggerlo
+            pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+            p = next((x for x in pacchetti if (x.get("name") or "").lower() == NOME_PLUGIN_SIGLA.lower()), None)
+            if p and p.get("versions"):
+                break
+            time.sleep(10)
         if not p or not p.get("versions"):
             raise RuntimeError("il plugin Intro Skipper non è disponibile per questa versione di Jellyfin")
         v = p["versions"][0]

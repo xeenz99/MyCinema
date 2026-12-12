@@ -2822,10 +2822,9 @@ class PaginaAttivita(ctk.CTkFrame):
         tel = self.app.pagine.get("sincronizza") if hasattr(self.app.pagine, "get") else None
         if tel is not None and getattr(tel, "auto", None) is not None and tel.auto.get():
             if tel.ultimo_giro:
-                prossimo = max(0, tel.PAUSA_S - (ora - tel.ultimo_giro))
-                attese.append((f"📲 Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa; la prossima "
-                               f"non prima di {attivita.durata(prossimo)} (e solo se ci sono file nuovi)", DIM))
-            attese.append((f"📲 Telefono: guardo se è collegato ogni {attivita.durata(tel._attesa)}", DIM))
+                attese.append((f"📲 Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa", DIM))
+            attese.append(("📲 Telefono: copio solo quando nella cartella arrivano file nuovi (e hanno finito di "
+                           "arrivare); se non c'è niente di nuovo non lo disturbo", DIM))
         if getattr(self.app, "guardando", False):
             attese.append(("🎬 Stai guardando qualcosa: Raccolta e copia sul telefono aspettano che finisci", WARN))
         attese.append(("🖼 Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "

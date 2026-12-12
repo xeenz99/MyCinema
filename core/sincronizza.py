@@ -364,4 +364,6 @@ def salva_impostazioni(dati):
 
 def firma_cartella(cartella):
     """Cambia quando nella cartella del PC si aggiunge, toglie o modifica un file."""
-    return hash(tuple(sorted((rel, d) for rel, (d, _) in elenco_locale(cartella).items())))
+    import hashlib
+    voci = sorted(f"{rel}|{d}" for rel, (d, _) in elenco_locale(cartella).items())
+    return hashlib.md5("\n".join(voci).encode("utf-8")).hexdigest()   # uguale anche dopo un riavvio

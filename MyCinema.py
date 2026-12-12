@@ -64,7 +64,6 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.ultimo_giro = 0.0                 # quando è finita l'ultima sincronizzazione automatica
         self.firma_vista, self.firma_da = None, 0.0   # per capire se nella cartella stanno ancora arrivando file
         self._id_tel = {}                      # seriale -> id del telefono (cavo e Wi-Fi sono lo stesso telefono)
-        self._attesa = self.CONTROLLO_S        # ogni quanto guardo se c'è il telefono (cresce se non c'è)
         self._ultimo_wifi = 0.0
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(4, weight=1)
@@ -87,7 +86,7 @@ class PaginaSincronizza(ctk.CTkFrame):
         bottone(box, "Sfoglia…", self.sfoglia_telefono, primario=False, width=90).grid(row=1, column=2, padx=16)
         opz = ctk.CTkFrame(box, fg_color="transparent")
         opz.grid(row=2, column=0, columnspan=3, sticky="w", padx=16, pady=(4, 14))
-        ctk.CTkCheckBox(opz, text="Sincronizza da solo quando ci sono file nuovi (al massimo ogni 3 ore, quando hanno finito di arrivare)", variable=self.auto,
+        ctk.CTkCheckBox(opz, text="Sincronizza da solo, ma solo quando nella cartella ci sono file nuovi (appena finiscono di arrivare)", variable=self.auto,
                         fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff", border_color=LINE2, text_color=TXT, font=font(12),
                         command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Non copiare i file già presenti altrove sul telefono (stesso nome e dimensione)",
@@ -348,6 +347,11 @@ class PaginaSincronizza(ctk.CTkFrame):
                                                 seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
                                                 else None)
                     self.ultima_firma = sincronizza.firma_cartella(self.pc.get())
+                    try:
+                        impostazioni.imposta("telefono_firma_copiata", {"cartella": self.pc.get(),
+                                                                        "firma": self.ultima_firma})
+                    except Exception:
+                        pass
                     self.ultimo_tel = self._telefono_id(ser)
                     self.ultimo_giro = time.time()
                     self.after(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
@@ -366,9 +370,16 @@ class PaginaSincronizza(ctk.CTkFrame):
     # sincronizzazione automatica: non troppo spesso
     CONTROLLO_S = 60          # ogni quanto guardo se c'è il telefono e se ci sono novità
     FERMA_S = 10 * 60         # la cartella deve restare ferma 10 minuti (file finiti di arrivare)
-    PAUSA_S = 3 * 3600        # al massimo una sincronizzazione automatica ogni 3 ore...
-    RICOLLEGATO_S = 3600      # ...o dopo 1 ora se il telefono si è appena ricollegato
-    ATTESA_MAX_S = 5 * 60     # col telefono lontano, guardo se c'è al massimo ogni 5 minuti
+    PAUSA_S = 30 * 60         # tra una copia automatica e l'altra almeno mezz'ora (i file arrivati insieme vanno insieme)
+
+    def _firma_copiata(self):
+        """La cartella com'era all'ultima copia riuscita sul telefono (salvata: vale anche dopo un riavvio)."""
+        if self.ultima_firma:
+            return self.ultima_firma
+        v = impostazioni.carica().get("telefono_firma_copiata") or {}
+        if v.get("cartella") == self.pc.get():
+            self.ultima_firma = v.get("firma")
+        return self.ultima_firma
 
     def _telefono_id(self, ser):
         if ser not in self._id_tel:
@@ -379,43 +390,37 @@ class PaginaSincronizza(ctk.CTkFrame):
         return self._id_tel[ser]
 
     def _ciclo_auto(self):
-        """Ogni minuto: se è attiva la modalità automatica e c'è qualcosa di nuovo, sincronizza. Ma solo quando
-        i file hanno finito di arrivare e non più di una volta ogni qualche ora, per non tenere occupato il
-        telefono e il disco."""
+        """Ogni minuto guardo SOLO la cartella del PC (niente comandi al telefono). Sincronizzo soltanto se dall'ultima
+        copia sono stati aggiunti, tolti o cambiati dei file, e solo quando hanno finito di arrivare. Il telefono
+        sempre collegato in Wi-Fi non viene più disturbato se non c'è niente di nuovo."""
         def controlla():
             try:
                 if not (self.auto.get() and self.pc.get() and os.path.isdir(self.pc.get())) or self.in_corso:
                     return
-                if not android.percorso_adb():
-                    return
-                pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
-                # in Wi-Fi provo a ricollegarmi al massimo ogni 10 minuti (ogni tentativo aspetta la rete)
-                if not pronti and self.wifi and time.time() - self._ultimo_wifi >= 600:
-                    self._ultimo_wifi = time.time()
-                    if android.riconnetti(reversed(self.wifi)):
-                        pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
-                if not pronti:
-                    self._attesa = min(self._attesa * 2, self.ATTESA_MAX_S)   # telefono lontano: guardo più di rado
-                    return
-                self._attesa = self.CONTROLLO_S
-                if getattr(self.app, "guardando", False):
-                    return                                    # mentre guardi qualcosa, la copia aspetta
-                pronti.sort(key=android.e_wifi)
                 ora = time.time()
                 firma = sincronizza.firma_cartella(self.pc.get())
                 if firma != self.firma_vista:
                     self.firma_vista, self.firma_da = firma, ora
+                if firma == self._firma_copiata():
+                    return                                    # niente di nuovo dall'ultima copia: non tocco il telefono
                 if ora - self.firma_da < self.FERMA_S:
                     return                                    # stanno ancora arrivando file: aspetto
-                nuovo_tel = self._telefono_id(pronti[0]) != self.ultimo_tel
-                passato = ora - self.ultimo_giro
-                if (firma != self.ultima_firma and passato >= self.PAUSA_S) or \
-                        (nuovo_tel and passato >= self.RICOLLEGATO_S):
+                if ora - self.ultimo_giro < self.PAUSA_S or getattr(self.app, "guardando", False):
+                    return                                    # copia fatta da poco, o stai guardando qualcosa
+                if not android.percorso_adb():
+                    return
+                pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                # in Wi-Fi provo a ricollegarmi al massimo ogni 10 minuti (ogni tentativo aspetta la rete)
+                if not pronti and self.wifi and ora - self._ultimo_wifi >= 600:
+                    self._ultimo_wifi = ora
+                    if android.riconnetti(reversed(self.wifi)):
+                        pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                if pronti:
                     self.after(0, lambda: self.avvia(automatico=True))
             except Exception:
                 logging.exception("ciclo auto")
             finally:
-                self.after(int(self._attesa * 1000), self._ciclo_auto)
+                self.after(self.CONTROLLO_S * 1000, self._ciclo_auto)
         threading.Thread(target=controlla, daemon=True).start()
 
 

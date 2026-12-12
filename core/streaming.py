@@ -840,6 +840,12 @@ def torna_al_segnalibro(seg):
                 tolti.append((v["percorso"], v["serie"], v["stagione"], v["episodio"]))
         except Exception:
             pass
+    for item in seg["andati_avanti"]:   # quelli partiti mentre dormivi: da capo
+        if item != seg["item"]:
+            try:
+                _dati_utente(item, {"PlaybackPositionTicks": 0, "Played": False}, tok, uid)
+            except RuntimeError:
+                pass
     _dati_utente(seg["item"], {"PlaybackPositionTicks": int(seg["posizione"] * 10_000_000), "Played": False},
                  tok, uid)
     return tolti

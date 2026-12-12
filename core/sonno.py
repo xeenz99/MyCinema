@@ -1,7 +1,8 @@
-"""«Ti sei addormentato?»: ogni volta che un episodio parte da solo, sulla TV chiedo «Sei sveglio?» (basta
-premere Pausa e poi Play). Se rispondi, il segno si sposta lì. Se partono più episodi di fila senza risposta,
-metto in pausa e mi segno dov'eri l'ultima volta che hai fatto qualcosa (risposta, pausa, salto, scelta di un
-episodio). Poi da MyCinema «Torna dove eri» rimette quel punto e toglie il «visto» agli episodi andati avanti.
+"""«Sei sveglio?»: ogni volta che un episodio parte da solo, sulla TV chiedo «Sei sveglio?» (basta mettere in
+pausa qualche secondo e poi Play). Se rispondi, si va avanti. Se non rispondi entro poco più di un minuto metto
+in pausa subito e torno dov'eri l'ultima volta che hai fatto qualcosa (risposta, pausa, salto, scelta di un
+episodio): quel punto torna da riprendere e gli episodi andati avanti mentre dormivi non risultano visti
+(così non te li propongo nemmeno da cancellare).
 """
 
 import json
@@ -11,6 +12,7 @@ import time
 from core import android, impostazioni
 
 TICK = 10_000_000   # tick Jellyfin per secondo
+ATTESA = 75         # secondi per rispondere a «Sei sveglio?» prima della pausa
 
 
 def _file():
@@ -28,6 +30,16 @@ def segnalibri():
 def _salva(voci):
     with open(_file(), "w", encoding="utf-8") as f:
         json.dump(voci[-10:], f, ensure_ascii=False, indent=1)
+
+
+def aggiorna_segnalibro(seg):
+    _salva([seg if x["quando"] == seg["quando"] else x for x in segnalibri()])
+
+
+def titoli_recenti(giorni=7):
+    """Titoli degli episodi andati avanti mentre dormivi negli ultimi giorni (da non proporre da cancellare)."""
+    limite = time.time() - giorni * 86400
+    return {t for x in segnalibri() if x["quando"] >= limite for t in x.get("titoli_avanti", [])}
 
 
 def togli_segnalibro(quando):
@@ -52,7 +64,7 @@ class Guardiano:
         imp = impostazioni.carica()
         if not imp.get("sonno_attivo", True):
             return []
-        soglia = int(imp.get("sonno_episodi", 2))
+        attesa = int(imp.get("sonno_attesa_s", ATTESA))
         azioni = []
         viste = set()
         for s in sessioni:
@@ -77,8 +89,9 @@ class Guardiano:
                 st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso)
                 if not finito:   # hai scelto tu un altro episodio
                     self._interazione(st, it["Id"], pos)
-                elif not st["avvisato"] and len(st["automatici"]) < soglia:
-                    # partito da solo: chiedo «Sei sveglio?» (se rispondi, il segno si sposta qui)
+                elif not st["avvisato"]:
+                    # partito da solo: chiedo «Sei sveglio?»; se non rispondi entro poco, metto in pausa
+                    st["chiesto_t"] = adesso
                     azioni.append(("chiedi", sid, {"titolo": st["titolo"]}))
             else:
                 trascorsi = adesso - st["t"]
@@ -87,7 +100,7 @@ class Guardiano:
                     self._interazione(st, it["Id"], pos)
                 st.update(pos=pos, t=adesso)
             st["pausa"] = pausa
-            if len(st["automatici"]) >= soglia and not st["avvisato"]:
+            if st.get("chiesto_t") and adesso - st["chiesto_t"] >= attesa and not st["avvisato"]:
                 st["avvisato"] = True
                 seg = {"quando": adesso, "dispositivo": s.get("DeviceName") or s.get("Client") or "",
                        "item": st["segno_item"], "titolo": st["segno_titolo"], "posizione": st["segno_pos"],
@@ -108,6 +121,7 @@ class Guardiano:
 
     @staticmethod
     def _interazione(st, item, pos):
+        st["chiesto_t"] = None
         st["automatici"] = []
         st["avvisato"] = False
         st["segno_item"] = item

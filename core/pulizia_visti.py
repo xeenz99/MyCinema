@@ -145,6 +145,8 @@ def candidati(cartella):
         return []
     s = stato()
     tieni = {os.path.normcase(p) for p in s["tieni"]}
+    from core import sonno
+    dormivi = sonno.titoli_recenti()
     d = visti.carica()
     lettori = dai_lettori()
     serie, film = media.libreria(cartella)
@@ -157,6 +159,8 @@ def candidati(cartella):
                 if norm in tieni or not os.path.exists(p):
                     continue
                 sicuro = (st, ep) in gia
+                if f"{nome} S{st:02d}E{ep:02d}" in dormivi:
+                    continue   # è andato avanti mentre dormivi: non è davvero visto
                 if not sicuro and norm not in lettori:
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,

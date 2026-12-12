@@ -410,17 +410,18 @@ def _():
     return t
 
 
-@prova("ti sei addormentato: pausa dopo episodi partiti da soli e segnalibro")
+@prova("sei sveglio: domanda a ogni episodio partito da solo, pausa subito se non rispondi")
 def _():
-    from core import sonno
-    g = sonno.Guardiano()
+    from core import pulizia_visti, sonno
 
     def sess(item, ep, pos, pausa=False):
         return [{"Id": "tv", "DeviceName": "TV", "Client": "Samsung",
                  "NowPlayingItem": {"Id": item, "SeriesName": "Dark", "ParentIndexNumber": 1, "IndexNumber": ep,
                                     "RunTimeTicks": 3000 * 10_000_000},
                  "PlayState": {"PositionTicks": int(pos * 1e7), "IsPaused": pausa}}]
-    t = 0
+    # 1) ti addormenti durante l'episodio 1
+    g = sonno.Guardiano()
+    t = time.time()
     g.controlla(sess("e1", 1, 100), t)
     t += 60
     g.controlla(sess("e1", 1, 160, True), t)          # pausa: sei sveglio
@@ -432,31 +433,31 @@ def _():
         pos += 60
         assert not g.controlla(sess("e1", 1, pos), t)
     t += 60
-    azioni = g.controlla(sess("e2", 2, 20), t)        # il primo partito da solo: «Sei sveglio?»
+    azioni = g.controlla(sess("e2", 2, 10), t)        # parte da solo: «Sei sveglio?»
     assert [a[0] for a in azioni] == ["chiedi"], azioni
-    pos = 20
-    while pos < 2950:
-        t += 60
-        pos += 60
-        g.controlla(sess("e2", 2, pos), t)
-    t += 60
-    azioni = g.controlla(sess("e3", 3, 20), t)        # il secondo senza risposta: pausa
+    t += 40
+    assert not g.controlla(sess("e2", 2, 50), t)      # ancora tempo per rispondere
+    t += 40
+    azioni = g.controlla(sess("e2", 2, 90), t)        # nessuna risposta: pausa subito
     assert [a[0] for a in azioni] == ["pausa"], azioni
     seg = azioni[0][2]
     assert seg["titolo"] == "Dark S01E01" and seg["posizione"] == 160, seg
-    assert sonno.segnalibri()[-1]["andati_avanti"] == ["e1", "e2", "e3"]
-    # se invece rispondi (pausa e play) al «Sei sveglio?», il segno si sposta lì e il conto riparte
+    assert seg["andati_avanti"] == ["e1", "e2"] and "Dark S01E01" in sonno.titoli_recenti()
+    # 2) rispondi (pausa qualche secondo e play): si va avanti
     g2 = sonno.Guardiano()
     t = 0
+    inizio = 70
     g2.controlla(sess("a1", 1, 2900), t)
     t += 60
     assert [a[0] for a in g2.controlla(sess("a2", 2, 10), t)] == ["chiedi"]
     t += 5
-    g2.controlla(sess("a2", 2, 15, True), t)          # pausa: «ci sono»
+    g2.controlla(sess("a2", 2, 15, True), t)
     t += 5
     g2.controlla(sess("a2", 2, 15, False), t)
-    st = g2.stato["tv"]
-    assert st["segno_item"] == "a2" and not st["automatici"], st
+    for _ in range(20):
+        t += 5
+        assert not g2.controlla(sess("a2", 2, 15 + (t - inizio)), t), "hai risposto: niente pausa"
+    assert g2.stato["tv"]["segno_item"] == "a2"
     return seg
 
 

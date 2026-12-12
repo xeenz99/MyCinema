@@ -15,4 +15,6 @@
 - **Extra di Jellyfin** (un clic in «TV e streaming»): anteprime delle scene mentre scorri, sottotitoli interni estratti (niente ritardi), AniList per gli anime, statistiche dettagliate con «Dove guardi» e «quante volte la TV ha dovuto convertire».
 
 **Correzioni**
+- Raccolta: un film grande da copiare tra dischi diversi poteva ripartire da capo ogni 10 minuti e restare «.dd_parziale». Ora un giro alla volta.
+- «Risveglio dal riposo» risultava «da attivare» anche quando funzionava.
 - Spuntare gli episodi visti non fa più lampeggiare la Libreria.

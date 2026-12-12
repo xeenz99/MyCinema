@@ -279,6 +279,12 @@ def trasferisci(voce, log=print, avanzamento=None):
         return False
     tmp = a + ".dd_parziale"
     try:
+        if time.time() - os.path.getmtime(tmp) < 120:
+            log(f"  copia già in corso, la lascio finire: {voce['rel']}")
+            return False
+    except OSError:
+        pass
+    try:
         with open(da, "rb") as fi, open(tmp, "wb") as fo:
             fatti = 0
             while True:
@@ -340,9 +346,26 @@ def esegui(voci, log=print, avanzamento=None):
     return riuscite
 
 
+_in_corso = threading.Lock()   # un giro alla volta: un film grande può metterci più dei 10 minuti tra due giri
+
+
+def in_corso():
+    return _in_corso.locked()
+
+
 def raccogli(destinazione, log=print, avanzamento=None, adesso=None):
     """Un giro completo: trova, riconosce, sposta quelli sicuri, ricorda quelli da controllare.
-    Restituisce (riusciti, da_controllare)."""
+    Restituisce (riusciti, da_controllare). Se c'è già un giro in corso non ne parte un altro."""
+    if not _in_corso.acquire(blocking=False):
+        log("Raccolta già in corso: aspetto che finisca.")
+        return [], list(stato()["da_controllare"].values())
+    try:
+        return _raccogli(destinazione, log, avanzamento, adesso)
+    finally:
+        _in_corso.release()
+
+
+def _raccogli(destinazione, log, avanzamento, adesso):
     s = stato()
     pronti, dubbi = esamina(destinazione, s, adesso)
     for d in dubbi:
@@ -362,7 +385,8 @@ def conferma(voce):
     c = catalogo.correzioni()
     c["conferma"].add(voce["rel"])
     catalogo.salva_correzioni(c)
-    return esegui([voce])
+    with _in_corso:
+        return esegui([voce])
 
 
 def rinomina_serie(voce, nome):

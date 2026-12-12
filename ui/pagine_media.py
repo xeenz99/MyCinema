@@ -1615,7 +1615,7 @@ def avvia_raccolta_automatica(app, primo=90_000, ogni=10 * 60 * 1000):
         dest = cartella_media()
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         if (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
-                and os.path.isdir(dest) and not (pg and pg.lavorando)):
+                and os.path.isdir(dest) and not (pg and pg.lavorando) and not raccolta.in_corso()):
             def lavora():
                 try:
                     prima = len(raccolta.stato()["da_controllare"])

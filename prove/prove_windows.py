@@ -225,6 +225,9 @@ def _():
     raccolta.annulla(raccolta.stato()["storico"][-1])
     assert os.path.exists(video) and not os.path.exists(arrivo)
     assert raccolta.nuovi(dst) == {}, "annullato: non deve riprenderlo"
+    # mentre un giro è in corso (un film grande che si copia) non ne parte un secondo sullo stesso file
+    with raccolta._in_corso:
+        assert raccolta.raccogli(dst)[0] == []
     return {"motivo": dubbi[0]["motivo"], "nuovo": dubbi[0]["nuovo"]}
 
 

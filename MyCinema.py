@@ -424,11 +424,12 @@ class PaginaSincronizza(ctk.CTkFrame):
 
 # =========================================================================== barra laterale
 NAVIGAZIONE = [
-    (None, [("libreria", "📚", "Libreria"), ("uscite", "📅", "Uscite"), ("consigliati", "✨", "Consigliati"),
-            ("da_recuperare", "📝", "Da recuperare"), ("raccolta", "📥", "Raccolta"),
-            ("controllo", "🩺", "Controllo file"), ("statistiche", "📊", "Statistiche"),
-            ("attivita", "⚙", "Cosa sta facendo")]),
+    ("Libreria", [("libreria", "📚", "Libreria"), ("da_recuperare", "📝", "Da recuperare"),
+                  ("statistiche", "📊", "Statistiche")]),
+    ("Scopri", [("uscite", "📅", "Uscite"), ("consigliati", "✨", "Consigliati")]),
+    ("File", [("raccolta", "📥", "Raccolta"), ("controllo", "🩺", "Controllo file")]),
     ("Guarda", [("streaming", "📺", "TV e streaming"), ("sincronizza", "📲", "Al telefono")]),
+    ("Sistema", [("attivita", "⚙", "Cosa sta facendo")]),
 ]
 PAGINE = {"libreria": PaginaLibreria, "uscite": PaginaUscite, "consigliati": PaginaConsigliati,
           "da_recuperare": PaginaDaRecuperare, "raccolta": PaginaRaccolta, "streaming": PaginaStreaming,
@@ -505,7 +506,7 @@ class App(ctk.CTk):
         for sez, voci in NAVIGAZIONE:
             if sez:
                 l_sez = ctk.CTkLabel(self.nav, text=sez.upper(), font=font(10, True), text_color=DIM, anchor="w")
-                l_sez.pack(fill="x", padx=24, pady=(12, 2))
+                l_sez.pack(fill="x", padx=24, pady=(10 if self.sezioni else 2, 2))
                 self.sezioni.append((l_sez, sez.upper()))
             for chiave, icona_voce, testo in voci:
                 self._voce(self.nav, chiave, icona_voce, testo)

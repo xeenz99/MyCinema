@@ -7,6 +7,7 @@ con gli ultimi dati scaricati.
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 import time
@@ -56,19 +57,20 @@ def _file_cache():
 
 
 def _carica_cache():
-    try:
-        with open(_file_cache(), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    """Archivio di TVmaze (in SQLite: si legge e si scrive solo quello che serve)."""
+    from core import archivio_db
+    return archivio_db.archivio("tvmaze", _file_cache())
 
 
 def _salva_cache(cache):
     try:
-        with open(_file_cache(), "w", encoding="utf-8") as f:
-            json.dump(cache, f, ensure_ascii=False)
-    except OSError:
-        pass
+        if hasattr(cache, "salva"):
+            cache.salva()
+        else:
+            with open(_file_cache(), "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False)
+    except Exception:
+        logging.exception("salvataggio archivio tvmaze")
 
 
 def _scarica(percorso, timeout=12):

@@ -12,7 +12,7 @@ import shutil
 import threading
 import time
 
-from core import analisi_video, android, catalogo, impostazioni, media, tmdb
+from core import attivita, analisi_video, android, catalogo, impostazioni, media, tmdb
 
 # file ancora in scaricamento (qBittorrent, browser, uTorrent, Transmission…)
 IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".partial", ".opdownload", ".dd_parziale")
@@ -348,7 +348,18 @@ def esegui(voci, log=print, avanzamento=None):
     riuscite = []
     for i, v in enumerate(voci, 1):
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
-        if trasferisci(v, log, (lambda f, t, i=i: avanzamento(i, len(voci), f, t)) if avanzamento else None):
+        lav = attivita.inizia(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
+                              f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)")
+
+        def av(f, t, i=i, lav=lav):
+            attivita.dettaglio(lav, f"{f / max(t, 1):.0%}")
+            if avanzamento:
+                avanzamento(i, len(voci), f, t)
+        try:
+            ok = trasferisci(v, log, av)
+        finally:
+            attivita.finisci(lav)
+        if ok:
             riuscite.append(v)
             s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
                                          "quando": time.strftime("%Y-%m-%d %H:%M"), "modo": v["modo"]}

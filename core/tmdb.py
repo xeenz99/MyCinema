@@ -37,22 +37,19 @@ _CACHE = None
 
 
 def _cache():
+    """Archivio di TMDB (in SQLite: si legge e si scrive solo quello che serve)."""
     global _CACHE
     if _CACHE is None:
-        try:
-            with open(_cache_file(), encoding="utf-8") as f:
-                _CACHE = json.load(f)
-        except (OSError, ValueError):
-            _CACHE = {}
+        from core import archivio_db
+        _CACHE = archivio_db.archivio("tmdb", _cache_file())
     return _CACHE
 
 
 def salva_cache():
     if _CACHE is not None:
         try:
-            with open(_cache_file(), "w", encoding="utf-8") as f:
-                json.dump(_CACHE, f, ensure_ascii=False)
-        except OSError:
+            _CACHE.salva()
+        except Exception:
             pass
 
 

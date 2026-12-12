@@ -1,6 +1,7 @@
 """Sezione «Film e serie»: libreria con episodi mancanti, uscite, consigli."""
 
 import datetime as dt
+import collections
 import logging
 import os
 import threading
@@ -116,6 +117,11 @@ class Archivio:
             return
 
         def lavora():
+            from core import attivita as reg
+            with reg.lavoro("Jellyfin: aggiorno i visti"):
+                lavora_davvero()
+
+        def lavora_davvero():
             prima = (self.attivita or {}).get("continua")
             nuovi = self._leggi_jellyfin()
             if nuovi:
@@ -148,25 +154,74 @@ def archivio(app):
     return app.archivio_media
 
 
-def mostra_locandina(widget, url, lato=(120, 170)):
-    """Scarica la locandina in sottofondo e la mette nell'etichetta."""
-    def lavora():
-        p = media.locandina(url)
-        if not p:
-            return
-        try:
+_pool_locandine = None
+_locandine_mem = collections.OrderedDict()   # (url, lato) -> immagine già rimpicciolita (le ultime 300)
+_blocco_loc = threading.Lock()
+
+
+def _miniatura(url, lato):
+    """L'immagine rimpicciolita: dalla memoria, dalla miniatura salvata sul disco, o la creo una volta."""
+    chiave = (url, tuple(lato))
+    with _blocco_loc:
+        if chiave in _locandine_mem:
+            _locandine_mem.move_to_end(chiave)
+            return _locandine_mem[chiave]
+    p = media.locandina(url)
+    if not p:
+        return None
+    mini = f"{os.path.splitext(p)[0]}_{lato[0]}x{lato[1]}.jpg"
+    try:
+        if os.path.exists(mini):
+            im = Image.open(mini).convert("RGB")
+        else:
             im = Image.open(p).convert("RGB")
             im.thumbnail(lato)
-        except Exception:
-            return
+            try:
+                im.save(mini, "JPEG", quality=88)
+            except OSError:
+                pass
+    except Exception:
+        return None
+    with _blocco_loc:
+        _locandine_mem[chiave] = im
+        while len(_locandine_mem) > 300:
+            _locandine_mem.popitem(last=False)
+    return im
 
-        def metti():
+
+def mostra_locandina(widget, url, lato=(120, 170)):
+    """Mette la locandina nell'etichetta. Le immagini si caricano poche alla volta (nell'ordine in cui compaiono)
+    e restano già rimpicciolite sul disco e in memoria: la Libreria scorre fluida e usa poca memoria."""
+    global _pool_locandine
+    if _pool_locandine is None:
+        import concurrent.futures
+        _pool_locandine = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="locandine")
+    with _blocco_loc:
+        pronta = _locandine_mem.get((url, tuple(lato)))
+
+    def metti(im):
+        try:
             if widget.winfo_exists():
                 ci = ctk.CTkImage(light_image=im, dark_image=im, size=im.size)
                 widget.configure(image=ci, text="")
                 widget._ci = ci
-        widget.after(0, metti)
-    threading.Thread(target=lavora, daemon=True).start()
+        except Exception:
+            pass
+    if pronta is not None:   # già in memoria: subito, senza thread
+        return metti(pronta)
+    vivo = {"si": True}
+    widget.bind("<Destroy>", lambda e: vivo.update(si=False), add="+")
+
+    def lavora():
+        if not vivo["si"]:   # la pagina è già cambiata: non serve più
+            return
+        im = _miniatura(url, lato)
+        if im is not None and vivo["si"]:
+            try:
+                widget.after(0, lambda: metti(im))
+            except Exception:
+                pass
+    _pool_locandine.submit(lavora)
 
 
 def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):
@@ -1607,37 +1662,45 @@ def crea_saghe(app, avvisa=False):
     threading.Thread(target=lavora, daemon=True).start()
 
 
-def avvia_raccolta_automatica(app, primo=90_000, ogni=10 * 60 * 1000):
-    """Ogni 10 minuti guarda le cartelle e porta i file nuovi (solo quelli sicuri)."""
-    def controlla():
-        from core import raccolta
+def avvia_raccolta_automatica(app, primo_s=90):
+    """La Raccolta parte quando nelle cartelle arriva o finisce un file (avvisi di Windows, senza rileggere le
+    cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi qualcosa aspetta."""
+    from core import osserva, raccolta
+
+    def quali():
+        if not impostazioni.carica().get("raccolta_auto", True):
+            return []
+        return [c["percorso"] for c in raccolta.cartelle()]
+
+    def giro():
         dest = cartella_media()
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
-        if (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
-                and os.path.isdir(dest) and not (pg and pg.lavorando) and not raccolta.in_corso()
-                and not getattr(app, "guardando", False)):   # mentre guardi qualcosa, le copie aspettano
-            def lavora():
-                try:
-                    prima = len(raccolta.stato()["da_controllare"])
-                    fatti, dubbi = raccolta.raccogli(dest, logging.info)
-                    if fatti:
-                        app.after(0, lambda: dopo_raccolta(app, fatti))
-                    if len(dubbi) > prima:
-                        app.after(0, lambda: app.notifica("Raccolta: da controllare",
-                                                          f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
-                    if pg and (fatti or len(dubbi) != prima):
-                        app.after(0, pg.mostra)
-                except Exception:
-                    logging.exception("raccolta automatica")
-            threading.Thread(target=lavora, daemon=True).start()
-        app.after(ogni, controlla)
-    app.after(primo, controlla)
+        if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
+                and os.path.isdir(dest)):
+            return
+        if (pg and pg.lavorando) or raccolta.in_corso() or getattr(app, "guardando", False):
+            oss.ricontrolla_alle = time.time() + 5 * 60   # ci riprovo fra 5 minuti
+            return
+        from core import attivita
+        with attivita.lavoro("Raccolta: controllo i file nuovi"):
+            prima = len(raccolta.stato()["da_controllare"])
+            fatti, dubbi = raccolta.raccogli(dest, logging.info)
+        if fatti:
+            app.after(0, lambda: dopo_raccolta(app, fatti))
+        if len(dubbi) > prima:
+            app.after(0, lambda: app.notifica("Raccolta: da controllare",
+                                              f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
+        if pg and (fatti or len(dubbi) != prima):
+            app.after(0, pg.mostra)
+
+    oss = osserva.Osservatore(quali, giro, primo_s=primo_s)
+    app.osservatore_raccolta = oss
+    oss.start()
 
 
 # =========================================================================== controllo file
 class PaginaControllo(ctk.CTkFrame):
     """Per ogni file: la TV lo legge? c'è l'audio italiano? ci sono i sottotitoli italiani? E come sistemarlo."""
-
     def __init__(self, master, app):
         super().__init__(master, fg_color="transparent")
         self.app = app
@@ -2371,6 +2434,94 @@ class PaginaStreaming(ctk.CTkFrame):
         threading.Thread(target=lavora, daemon=True).start()
 
 
+# =========================================================================== cosa sta facendo
+class PaginaAttivita(ctk.CTkFrame):
+    """Cosa sta facendo MyCinema adesso, cosa aspetta, e chi sta usando il disco."""
+
+    def __init__(self, master, app):
+        super().__init__(master, fg_color="transparent")
+        self.app = app
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        testa = intestazione(self, "Cosa sta facendo", "I lavori in corso, quelli in attesa e i programmi che stanno "
+                                                        "usando di più il disco in questo momento.")
+        testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        bottone_c(testa.azioni, "💽  Chi usa il disco", self.disco, width=170).pack(side="right")
+        self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
+        self.area.grid(row=1, column=0, sticky="nsew")
+        self.area.grid_columnconfigure(0, weight=1)
+        self.dati_disco = None
+        self.mostra()
+
+    def _riquadro(self, r, titolo, righe):
+        f = card(self.area, corner_radius=12)
+        f.grid(row=r, column=0, sticky="ew", pady=4)
+        etichetta(f, titolo, TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 4))
+        for testo, colore in righe or [("—", DIM)]:
+            etichetta(f, testo, colore, 12, anchor="w", justify="left", wraplength=880).pack(anchor="w", padx=16,
+                                                                                            pady=1)
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def mostra(self):
+        from core import attivita
+        if not self.winfo_exists():
+            return
+        svuota(self.area)
+        ora = time.time()
+        in_corso, finiti = attivita.adesso()
+        self._riquadro(0, "In corso", [(f"⏳ {v['testo']} — da {attivita.durata(ora - v['inizio'])}"
+                                        + (f"  ·  {v['dettaglio']}" if v["dettaglio"] else ""), CINEMA)
+                                       for v in in_corso] or [("Niente: MyCinema è a riposo ✓", ACC)])
+        attese = []
+        oss = getattr(self.app, "osservatore_raccolta", None)
+        if oss:
+            if oss.primo_evento is not None:
+                attese.append(("📥 Raccolta: sono arrivati file, aspetto che finiscano di scriversi", DIM))
+            elif oss.ricontrolla_alle:
+                attese.append((f"📥 Raccolta: ricontrollo fra {attivita.durata(max(0, oss.ricontrolla_alle - ora))}",
+                               DIM))
+            attese.append((f"📥 Raccolta: parte da sola quando arriva un file; controllo completo fra "
+                           f"{attivita.durata(max(0, oss.prossimo_completo - ora))}", DIM))
+        tel = self.app.pagine.get("sincronizza") if hasattr(self.app.pagine, "get") else None
+        if tel is not None and getattr(tel, "auto", None) is not None and tel.auto.get():
+            if tel.ultimo_giro:
+                prossimo = max(0, tel.PAUSA_S - (ora - tel.ultimo_giro))
+                attese.append((f"📲 Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa; la prossima "
+                               f"non prima di {attivita.durata(prossimo)} (e solo se ci sono file nuovi)", DIM))
+            attese.append((f"📲 Telefono: guardo se è collegato ogni {attivita.durata(tel._attesa)}", DIM))
+        if getattr(self.app, "guardando", False):
+            attese.append(("🎬 Stai guardando qualcosa: Raccolta e copia sul telefono aspettano che finisci", WARN))
+        attese.append(("🌙 Di notte: anteprime delle scene (dalle 3) e scansione completa di Jellyfin (alle 4)", DIM))
+        self._riquadro(1, "In attesa", attese)
+        self._riquadro(2, "Finiti di recente", [
+            (f"{'✓' if v['esito'] == 'ok' else '✗'} {dt.datetime.fromtimestamp(v['fine']).strftime('%H:%M')}  "
+             f"{v['testo']} ({attivita.durata(v['fine'] - v['inizio'])})"
+             + ("" if v["esito"] == "ok" else f" — {v['esito']}"), DIM if v["esito"] == "ok" else BAD)
+            for v in finiti[:15]])
+        if self.dati_disco is not None:
+            righe = [(f"{nome}: {val / 1024**2:.1f} MB/s", WARN if val > 20 * 1024**2 else DIM)
+                     for nome, val in self.dati_disco] or [("Non sono riuscito a leggerlo", DIM)]
+            self._riquadro(3, "Chi usa il disco (e la rete) adesso", righe)
+        # mentre la pagina è aperta si aggiorna da sola ogni 2 secondi
+        self.after(2000, lambda: self.mostra() if self.winfo_ismapped() else self.after(2000, self._attendi))
+
+    def _attendi(self):
+        if self.winfo_exists():
+            if self.winfo_ismapped():
+                self.mostra()
+            else:
+                self.after(2000, self._attendi)
+
+    def disco(self):
+        from core import attivita
+        self.app.stato("Guardo chi sta usando il disco…")
+
+        def lavora():
+            self.dati_disco = attivita.chi_usa_il_disco()
+            self.after(0, lambda: self.app.stato("Fatto: vedi in fondo alla pagina"))
+        threading.Thread(target=lavora, daemon=True).start()
+
+
 def _stato_leggero():
     from core import pc_leggero
     try:
@@ -2379,7 +2530,7 @@ def _stato_leggero():
         return {}
 
 
-def avvia_guardiano_streaming(app):
+def avvia_guardiano_streaming(app, primo=30_000):
     """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo."""
     from core import streaming
     stato = {"sveglio": False}
@@ -2462,20 +2613,23 @@ def avvia_guardiano_streaming(app):
                 except Exception:
                     logging.exception("torna a dormire")
             try:
-                ora_guarda = streaming.sta_guardando()
+                elementi = streaming.in_visione()
             except Exception:
-                ora_guarda = False
+                elementi = set()
+            ora_guarda = bool(elementi)
             if ora_guarda:
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
             app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
-            if (stato["sveglio"] and not guardando) or stato["giri"] % 10 == 0:
-                archivio(app).aggiorna_visti()   # hai appena finito di guardare (o ogni 10 minuti)
+            finito = bool(stato.get("guardava") - elementi) if stato.get("guardava") else False   # finito un episodio
+            stato["guardava"] = elementi
+            if finito or stato["giri"] % 60 == 0:
+                archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando
                 app.after(0, lambda: streaming.tieni_sveglio(guardando))   # va chiamato dal thread principale
         threading.Thread(target=lavora, daemon=True).start()
         app.after(60_000, controlla)
-    app.after(30_000, controlla)
+    app.after(primo, controlla)

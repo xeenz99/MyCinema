@@ -97,18 +97,26 @@ def cerca_altrove(seriale, nomi, escludi_cartella, radice="/sdcard"):
     Restituisce {nome_minuscolo: [(dimensione, percorso), ...]}. Il confronto ignora maiuscole/minuscole.
     """
     trovati = {}
-    nomi = sorted({n for n in nomi if n})
+    cercati = {n.lower() for n in nomi if n}
+    if not cercati:
+        return trovati
     escludi = escludi_cartella.rstrip("/") + "/"
-    for i in range(0, len(nomi), 40):  # a gruppi, per non fare un comando troppo lungo
-        gruppo = nomi[i:i + 40]
-        condizioni = " -o ".join(f"-iname {q(n)}" for n in gruppo)
-        cmd = (f"find {q(radice)} -path {q(radice + '/Android')} -prune -o -type f \\( {condizioni} \\) "
-               f"-exec stat -c '%s %n' {{}} + 2>/dev/null")
-        for riga in android.shell(cmd, seriale, timeout=180).splitlines():
-            dim, _, percorso = riga.strip().partition(" ")
-            if not dim.isdigit() or percorso.startswith(escludi):
-                continue
-            trovati.setdefault(posixpath.basename(percorso).lower(), []).append((int(dim), percorso))
+    # un solo giro sul telefono (prima ne faceva uno ogni 40 nomi), solo per i tipi di file che ci interessano
+    estensioni = sorted({posixpath.splitext(n)[1] for n in cercati if posixpath.splitext(n)[1]})
+    if estensioni:
+        condizioni = " -o ".join(f"-iname {q('*' + e)}" for e in estensioni)
+        filtro = f"\\( {condizioni} \\)"
+    else:
+        filtro = ""
+    cmd = (f"find {q(radice)} -path {q(radice + '/Android')} -prune -o -type f {filtro} "
+           f"-exec stat -c '%s %n' {{}} + 2>/dev/null")
+    for riga in android.shell(cmd, seriale, timeout=240).splitlines():
+        dim, _, percorso = riga.strip().partition(" ")
+        if not dim.isdigit() or percorso.startswith(escludi):
+            continue
+        nome = posixpath.basename(percorso).lower()
+        if nome in cercati:
+            trovati.setdefault(nome, []).append((int(dim), percorso))
     return trovati
 
 
@@ -224,7 +232,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     tutti_finiti = threading.Event()
 
     def osserva():
-        while not tutti_finiti.wait(1.0):
+        while not tutti_finiti.wait(3.0):   # ogni 3 secondi basta (ogni controllo è un comando al telefono)
             with blocco:
                 attivi = list(in_corso.items())
                 base = fatti_byte

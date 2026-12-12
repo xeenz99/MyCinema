@@ -205,7 +205,25 @@ def avvia_server():
 
 
 # --------------------------------------------------------------------------- Jellyfin: API
+_ricordo = {}   # risposte di GET /Sessions per pochi secondi: più controlli nello stesso minuto fanno una sola domanda
+RICORDO_S = 4
+
+
 def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30):
+    if metodo == "GET" and percorso.startswith("/Sessions"):
+        chiave = (percorso, token)
+        v = _ricordo.get(chiave)
+        if v and time.time() - v[0] < RICORDO_S:
+            return v[1]
+        r = _richiesta_vera(metodo, percorso, corpo, token, timeout)
+        _ricordo[chiave] = (time.time(), r)
+        if len(_ricordo) > 20:
+            _ricordo.clear()
+        return r
+    return _richiesta_vera(metodo, percorso, corpo, token, timeout)
+
+
+def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30):
     intest = {"Content-Type": "application/json",
               "Authorization": CLIENTE + (f', Token="{token}"' if token else "")}
     dati = json.dumps(corpo).encode("utf-8") if corpo is not None else None
@@ -319,16 +337,21 @@ def aggiorna_librerie():
             pass
 
 
-def sta_guardando():
-    """True se qualcuno sta guardando qualcosa da Jellyfin (anche in pausa)."""
+def in_visione():
+    """Gli id di quello che si sta guardando adesso da Jellyfin (anche in pausa)."""
     token = impostazioni.carica().get("jellyfin_token")
     if not token:
-        return False
+        return set()
     try:
         sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5) or []
     except Exception:
-        return False
-    return any(s.get("NowPlayingItem") for s in sessioni)
+        return set()
+    return {s["NowPlayingItem"].get("Id") for s in sessioni if s.get("NowPlayingItem")}
+
+
+def sta_guardando():
+    """True se qualcuno sta guardando qualcosa da Jellyfin (anche in pausa)."""
+    return bool(in_visione())
 
 
 # --------------------------------------------------------------------------- risveglio e riposo

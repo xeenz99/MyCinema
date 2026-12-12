@@ -561,6 +561,51 @@ def _():
     assert pc_leggero.sistema_jellyfin(print) and pc_leggero.jellyfin_leggero() is True
     return pc_leggero.stato()
 
+
+@prova("Efficienza: avvisi di Windows sulle cartelle, archivio SQLite, impostazioni in memoria, registro lavori")
+def _():
+    import tempfile
+    import threading as th
+    from core import archivio_db, attivita, impostazioni, osserva
+    # 1. l'osservatore si accorge di un file nuovo (avvisi veri di Windows) e chiama dopo la calma
+    cartella = tempfile.mkdtemp()
+    chiamate = []
+    vecchia_calma = osserva.CALMA_S
+    osserva.CALMA_S = 2
+    try:
+        oss = osserva.Osservatore(lambda: [cartella], lambda: chiamate.append(time.time()), primo_s=3600)
+        oss.start()
+        time.sleep(2)
+        with open(os.path.join(cartella, "nuovo.mkv"), "wb") as f:
+            f.write(b"x" * 1000)
+        limite = time.time() + 40
+        while not chiamate and time.time() < limite:
+            time.sleep(0.5)
+        oss.ferma.set()
+    finally:
+        osserva.CALMA_S = vecchia_calma
+    assert chiamate and oss.avvisi >= 1, (chiamate, oss.avvisi)
+    # 2. archivio SQLite: scrive solo il cambiato, rilegge dopo la riapertura
+    a = archivio_db.archivio("prova_eff")
+    a["x"] = {"t": 1, "d": [1, 2]}
+    assert a.salva() == 1 and a.salva() == 0
+    archivio_db._aperti.clear()
+    assert archivio_db.archivio("prova_eff")["x"]["d"] == [1, 2]
+    # 3. impostazioni in memoria: il secondo carica non rilegge il file, ma vede le modifiche
+    impostazioni.imposta("prova_eff", 1)
+    assert impostazioni.carica()["prova_eff"] == 1
+    d = impostazioni.carica()
+    d["prova_eff"] = 99          # cambiare la copia non cambia le impostazioni vere
+    assert impostazioni.carica()["prova_eff"] == 1
+    impostazioni.imposta("prova_eff", 2)
+    assert impostazioni.carica()["prova_eff"] == 2
+    # 4. registro dei lavori e «chi usa il disco»
+    with attivita.lavoro("prova"):
+        assert attivita.adesso()[0][0]["testo"] == "prova"
+    assert attivita.adesso()[1][0]["testo"] == "prova"
+    disco = attivita.chi_usa_il_disco()
+    return {"avvisi": oss.avvisi, "disco": disco[:3]}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

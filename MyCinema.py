@@ -19,7 +19,7 @@ from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
 from ui.impostazioni import PaginaImpostazioni
 from ui.pagine_media import (PaginaConsigliati, PaginaControllo, PaginaDaRecuperare, PaginaLibreria, PaginaRaccolta,
-                             PaginaStatistiche, PaginaStreaming, PaginaUscite, avvia_controllo_uscite,
+                             PaginaAttivita, PaginaStatistiche, PaginaStreaming, PaginaUscite, avvia_controllo_uscite,
                              avvia_guardiano_streaming, avvia_raccolta_automatica)
 from ui.sincronizza_ui import FinestraAnteprima, FinestraCartelleTel
 from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, SIDEBAR, TXT, WARN, bottone, card,
@@ -64,6 +64,8 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.ultimo_giro = 0.0                 # quando è finita l'ultima sincronizzazione automatica
         self.firma_vista, self.firma_da = None, 0.0   # per capire se nella cartella stanno ancora arrivando file
         self._id_tel = {}                      # seriale -> id del telefono (cavo e Wi-Fi sono lo stesso telefono)
+        self._attesa = self.CONTROLLO_S        # ogni quanto guardo se c'è il telefono (cresce se non c'è)
+        self._ultimo_wifi = 0.0
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(4, weight=1)
 
@@ -337,11 +339,14 @@ class PaginaSincronizza(ctk.CTkFrame):
                 if ser:
                     if automatico:
                         self.scrivi("Sincronizzazione automatica…")
-                    sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
-                                            self.scrivi, self._avanzamento, self.stop,
-                                            controlla_altrove=self.altrove.get(), ordina=self.ordina.get(),
-                                            titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
-                                            seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get() else None)
+                    from core import attivita
+                    with attivita.lavoro("Telefono: confronto e copio i file nuovi"):
+                        sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
+                                                self.scrivi, self._avanzamento, self.stop,
+                                                controlla_altrove=self.altrove.get(), ordina=self.ordina.get(),
+                                                titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
+                                                seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
+                                                else None)
                     self.ultima_firma = sincronizza.firma_cartella(self.pc.get())
                     self.ultimo_tel = self._telefono_id(ser)
                     self.ultimo_giro = time.time()
@@ -363,6 +368,7 @@ class PaginaSincronizza(ctk.CTkFrame):
     FERMA_S = 10 * 60         # la cartella deve restare ferma 10 minuti (file finiti di arrivare)
     PAUSA_S = 3 * 3600        # al massimo una sincronizzazione automatica ogni 3 ore...
     RICOLLEGATO_S = 3600      # ...o dopo 1 ora se il telefono si è appena ricollegato
+    ATTESA_MAX_S = 5 * 60     # col telefono lontano, guardo se c'è al massimo ogni 5 minuti
 
     def _telefono_id(self, ser):
         if ser not in self._id_tel:
@@ -383,10 +389,15 @@ class PaginaSincronizza(ctk.CTkFrame):
                 if not android.percorso_adb():
                     return
                 pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
-                if not pronti and self.wifi and android.riconnetti(reversed(self.wifi)):
-                    pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                # in Wi-Fi provo a ricollegarmi al massimo ogni 10 minuti (ogni tentativo aspetta la rete)
+                if not pronti and self.wifi and time.time() - self._ultimo_wifi >= 600:
+                    self._ultimo_wifi = time.time()
+                    if android.riconnetti(reversed(self.wifi)):
+                        pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
                 if not pronti:
+                    self._attesa = min(self._attesa * 2, self.ATTESA_MAX_S)   # telefono lontano: guardo più di rado
                     return
+                self._attesa = self.CONTROLLO_S
                 if getattr(self.app, "guardando", False):
                     return                                    # mentre guardi qualcosa, la copia aspetta
                 pronti.sort(key=android.e_wifi)
@@ -404,7 +415,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             except Exception:
                 logging.exception("ciclo auto")
             finally:
-                self.after(self.CONTROLLO_S * 1000, self._ciclo_auto)
+                self.after(int(self._attesa * 1000), self._ciclo_auto)
         threading.Thread(target=controlla, daemon=True).start()
 
 
@@ -415,13 +426,14 @@ class PaginaSincronizza(ctk.CTkFrame):
 NAVIGAZIONE = [
     (None, [("libreria", "📚", "Libreria"), ("uscite", "📅", "Uscite"), ("consigliati", "✨", "Consigliati"),
             ("da_recuperare", "📝", "Da recuperare"), ("raccolta", "📥", "Raccolta"),
-            ("controllo", "🩺", "Controllo file"), ("statistiche", "📊", "Statistiche")]),
+            ("controllo", "🩺", "Controllo file"), ("statistiche", "📊", "Statistiche"),
+            ("attivita", "⚙", "Cosa sta facendo")]),
     ("Guarda", [("streaming", "📺", "TV e streaming"), ("sincronizza", "📲", "Al telefono")]),
 ]
 PAGINE = {"libreria": PaginaLibreria, "uscite": PaginaUscite, "consigliati": PaginaConsigliati,
           "da_recuperare": PaginaDaRecuperare, "raccolta": PaginaRaccolta, "streaming": PaginaStreaming,
           "sincronizza": PaginaSincronizza, "impostazioni": PaginaImpostazioni, "controllo": PaginaControllo,
-          "statistiche": PaginaStatistiche}
+          "statistiche": PaginaStatistiche, "attivita": PaginaAttivita}
 
 
 class Pagine(dict):
@@ -541,11 +553,15 @@ class App(ctk.CTk):
         self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra,
                                   self._sincronizza_ora, self.esci)
         sfondo.istanza_unica(lambda: self.after(0, self.mostra))
+        # avvio scaglionato: con Windows (in sottofondo) i lavori partono a distanza di qualche minuto l'uno
+        # dall'altro, così non rallentano l'accensione del PC; aprendolo a mano partono prima
+        in_sfondo = sfondo.avviato_in_sfondo()
+        t = (lambda sec_sfondo, sec_mano: (sec_sfondo if in_sfondo else sec_mano) * 1000)
         if sincronizza.carica_impostazioni().get("auto"):
-            self.after(1500, lambda: self.pagine["sincronizza"])  # la sincronizzazione automatica parte da lì
-        if sfondo.avviato_in_sfondo() and self.icona.attiva:
+            self.after(t(180, 2), lambda: self.pagine["sincronizza"])  # la sincronizzazione automatica parte da lì
+        if in_sfondo and self.icona.attiva:
             self.withdraw()
-        self.after(5000, self.controlla_aggiornamenti)
+        self.after(t(8 * 60, 5), self.controlla_aggiornamenti)
         # chi aveva le anteprime «di giorno» (1.2.x) le ha spostate di notte: facevano bloccare i video
         def _anteprime():
             try:
@@ -560,7 +576,7 @@ class App(ctk.CTk):
                     _pl.sistema(logging.info)
             except Exception:
                 logging.exception("pc leggero")
-        self.after(20000, lambda: threading.Thread(target=_anteprime, daemon=True).start())
+        self.after(t(10 * 60, 20), lambda: threading.Thread(target=_anteprime, daemon=True).start())
         if not self.imp.get("avvio_impostato"):
             # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows
             try:
@@ -568,9 +584,9 @@ class App(ctk.CTk):
             except Exception:
                 logging.exception("avvio con Windows")
             impostazioni.imposta("avvio_impostato", True)
-        avvia_controllo_uscite(self)
-        avvia_guardiano_streaming(self)
-        avvia_raccolta_automatica(self)
+        avvia_controllo_uscite(self, primo=t(6 * 60, 120))
+        avvia_guardiano_streaming(self, primo=t(60, 30))
+        avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
 
     # ---------------------------------------------------------------- barra laterale
     def _voce(self, master, chiave, icona, testo, side=None):
@@ -786,11 +802,11 @@ def giro_di_prova(app, cartella):
     passi = []
     if os.environ.get("MYCINEMA_FOTO_RAPIDO"):   # controllo veloce dell'installer: apre qualche pagina ed esce
         passi = [("pagina", k) for k in ("libreria", "uscite", "consigliati", "da_recuperare", "raccolta",
-                                         "controllo", "statistiche", "streaming", "sincronizza", "impostazioni")]
+                                         "controllo", "statistiche", "attivita", "streaming", "sincronizza", "impostazioni")]
     for tema_nome in () if passi else ("Scuro", "Chiaro"):
         passi.append(("tema", tema_nome))
         for chiave in ["libreria", "uscite", "consigliati", "da_recuperare", "raccolta", "controllo", "statistiche",
-                       "streaming", "sincronizza", "impostazioni"]:
+                       "attivita", "streaming", "sincronizza", "impostazioni"]:
             passi.append(("pagina", chiave))
     passi += [] if os.environ.get("MYCINEMA_FOTO_RAPIDO") else [
         ("tema", "Scuro"), ("anteprima_sync", None), ("chiudi_finestre", None), ("libreria_demo", None),

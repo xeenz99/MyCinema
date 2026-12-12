@@ -648,6 +648,21 @@ def _():
     assert azioni and azioni[0][0] == "film" and azioni[0][2]["quarto"] == 1, azioni
     return {"backup": os.listdir(cart), "jellyfin": j, "tailscale": fc}
 
+
+@prova("Al telefono: solo i prossimi 3 episodi, via i già visti (episodi con i 2 dopo, film subito)")
+def _():
+    from core import telefono_scelta, visti
+    S = "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E0%d - T%d.mkv"
+    rels = [S % (i, i) for i in range(1, 10)] + ["Film/Visto Prova (2020).mkv", "Film/Nuovo Prova (2021).mkv"]
+    for e in (1, 2, 3, 4):
+        visti.segna("Prova Tel", 1, e)
+    visti.segna_film("Visto Prova")
+    tenere, ordine = telefono_scelta.scegli(rels, 3)
+    assert {S % (5, 5), S % (6, 6), S % (7, 7), "Film/Nuovo Prova (2021).mkv"} == set(tenere), sorted(tenere)
+    via = telefono_scelta.da_togliere([S % (i, i) for i in (1, 2, 3, 4, 5)] + ["Film/Visto Prova (2020).mkv"], rels)
+    assert via == sorted(["Film/Visto Prova (2020).mkv", S % (1, 1), S % (2, 2)]), via
+    return {"tenere": sorted(tenere), "togliere": via}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

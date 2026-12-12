@@ -152,7 +152,8 @@ def _push(seriale, locale, remoto, timeout):
 
 
 def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, avanzamento=None, stop=None,
-                controlla_altrove=True, ordina=False, titoli=True, ordina_pc=False, online=True, seriali_extra=None):
+                controlla_altrove=True, ordina=False, titoli=True, ordina_pc=False, online=True, seriali_extra=None,
+                prossimi=None, togli_visti=False, controlla_spazio=True):
     """Esegue la sincronizzazione. avanzamento(dict) riceve: file, n, tot_file, byte, tot_byte, velocita.
     ordina=True: serie TV e film vengono rinominati e messi in cartelle (Serie TV/Nome/Stagione 01/…) sul telefono."""
     stop = stop or threading.Event()
@@ -170,7 +171,30 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     remoti = elenco_remoto(seriale, cartella_tel)
     tel_id = android.id_stabile(seriale)  # uguale via cavo e via Wi-Fi
     nostri = copiati_prima(tel_id, cartella_tel)
+    tutti_pc = list(locali)
+    ordine = None
+    if prossimi:   # sul telefono solo i prossimi episodi da vedere e i film non visti
+        from core import telefono_scelta
+        tenere, ordine = telefono_scelta.scegli(tutti_pc, prossimi)
+        lasciati = len(locali) - len([r for r in locali if r in tenere])
+        locali = {r: v for r, v in locali.items() if r in tenere}
+        if lasciati:
+            log(f"Sul telefono solo i prossimi {prossimi} episodi di ogni serie e i film non visti "
+                f"({lasciati} file restano solo sul PC).")
+    visti_via = []
+    if togli_visti:   # già visti: via dal telefono (solo quelli copiati da MyCinema)
+        from core import telefono_scelta
+        visti_via = [r for r in telefono_scelta.da_togliere([r for r in remoti if r in nostri], tutti_pc)
+                     if r in remoti]
     da_copiare, da_togliere, parziali = piano(locali, remoti, specchio, nostri)
+    da_togliere = [r for r in da_togliere if r not in visti_via]
+    for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
+        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale)
+        nostri.discard(rel)
+        remoti.pop(rel, None)
+        log(f"  – già visto, tolto dal telefono: {rel}")
+    if visti_via:
+        _salva_copiati(tel_id, cartella_tel, nostri)
 
     for rel in parziali:  # copie interrotte la volta precedente
         android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale)
@@ -213,10 +237,29 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
             log(f"  ! {rel}: sul telefono c'è un file con lo stesso nome ma dimensione diversa "
                 f"(forse incompleto): {dove}. Copio quello del PC.")
 
+    non_ci_stanno = []
+    if controlla_spazio and da_copiare:
+        libero = spazio_libero(seriale, cartella_tel)
+        serve = sum(locali[r][0] for r in da_copiare)
+        if libero is not None and serve > libero - 1024**3:   # lascio sempre almeno 1 GB libero sul telefono
+            pos = {r: i for i, r in enumerate(ordine or [])}
+            per_priorita = sorted(da_copiare, key=lambda r: (pos.get(r, len(pos)), r))
+            scelti, usato = [], 0
+            for r in per_priorita:
+                if usato + locali[r][0] <= libero - 1024**3:
+                    scelti.append(r)
+                    usato += locali[r][0]
+                else:
+                    non_ci_stanno.append(r)
+            da_copiare = scelti
+            log(f"Sul telefono ci sono {libero / 1024**3:.1f} GB liberi: copio prima i prossimi da vedere; "
+                f"{len(non_ci_stanno)} file non ci stanno.")
+            for r in non_ci_stanno[:10]:
+                log(f"  ✗ non c'è spazio per: {r}")
     tot_byte = sum(locali[r][0] for r in da_copiare)
     if not da_copiare and not da_togliere:
         log("Tutto già sincronizzato ✓")
-        return {"copiati": 0, "tolti": 0, "byte": 0}
+        return {"copiati": 0, "tolti": len(visti_via), "byte": 0, "non_ci_stanno": non_ci_stanno, "copiati_rel": []}
 
     log(f"Da copiare: {len(da_copiare)} file ({tot_byte / 1024**3:.2f} GB)"
         + (f" · da togliere: {len(da_togliere)}" if da_togliere else ""))
@@ -316,8 +359,19 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     android.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {q('file://' + cartella_tel)}",
                   seriale)
     android.shell("content call --method scan_volume --uri content://media --arg external_primary", seriale)
+    tolti += len(visti_via)
     log(f"Sincronizzazione completata: {copiati} copiati, {tolti} tolti.")
-    return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte}
+    return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte, "non_ci_stanno": non_ci_stanno,
+            "copiati_rel": [r for r in da_copiare if r in nostri]}
+
+
+def spazio_libero(seriale, cartella_tel):
+    """Byte liberi sul telefono dove copio (None se non si riesce a leggerlo)."""
+    try:
+        r = android.parse_df(android.shell(f"df -k {q(cartella_tel)}", seriale))
+        return r[2] if r else None
+    except Exception:
+        return None
 
 
 def altre_strade(seriale):

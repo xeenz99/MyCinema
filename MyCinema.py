@@ -4,6 +4,7 @@ La tua libreria con gli episodi mancanti e le uscite, i consigli, la raccolta da
 sulla TV con Jellyfin e la copia sul telefono.
 """
 
+import json
 import logging
 import os
 import sys
@@ -57,6 +58,8 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.titoli = ctk.BooleanVar(value=imp.get("titoli", True))
         self.ordina_pc = ctk.BooleanVar(value=imp.get("ordina_pc", False))
         self.doppia = ctk.BooleanVar(value=imp.get("doppia", True))
+        self.prossimi = ctk.BooleanVar(value=imp.get("prossimi", True))
+        self.togli_visti = ctk.BooleanVar(value=imp.get("togli_visti", True))
         self.wifi = list(imp.get("wifi", []))
         self.stop = threading.Event()
         self.in_corso = False
@@ -91,6 +94,14 @@ class PaginaSincronizza(ctk.CTkFrame):
                         command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Non copiare i file già presenti altrove sul telefono (stesso nome e dimensione)",
                         variable=self.altrove, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        ctk.CTkCheckBox(opz, text="Sul telefono solo i prossimi 3 episodi da vedere di ogni serie e i film non visti "
+                                  "(arrivano da soli i successivi man mano che guardi)",
+                        variable=self.prossimi, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        ctk.CTkCheckBox(opz, text="Togli dal telefono quello che hai già visto: un episodio quando hai visto anche i 2 "
+                                  "dopo, un film appena visto (solo i file copiati da MyCinema)",
+                        variable=self.togli_visti, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
                         border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
         ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da MyCinema)",
                         variable=self.specchio, fg_color=WARN, hover_color=WARN, checkmark_color="#ffffff",
@@ -154,7 +165,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                                         "specchio": self.specchio.get(), "auto": self.auto.get(),
                                         "altrove": self.altrove.get(), "ordina": self.ordina.get(),
                                         "titoli": self.titoli.get(), "ordina_pc": self.ordina_pc.get(),
-                                        "doppia": self.doppia.get(),
+                                        "doppia": self.doppia.get(), "prossimi": self.prossimi.get(),
+                                        "togli_visti": self.togli_visti.get(),
                                         "wifi": self.wifi[-5:]})
 
     def scrivi(self, msg):
@@ -340,13 +352,18 @@ class PaginaSincronizza(ctk.CTkFrame):
                         self.scrivi("Sincronizzazione automatica…")
                     from core import attivita
                     with attivita.lavoro("Telefono: confronto e copio i file nuovi"):
-                        sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
+                        esito_sync = sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
                                                 self.scrivi, self._avanzamento, self.stop,
                                                 controlla_altrove=self.altrove.get(), ordina=self.ordina.get(),
                                                 titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
                                                 seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
-                                                else None)
-                    self.ultima_firma = sincronizza.firma_cartella(self.pc.get())
+                                                else None, prossimi=3 if self.prossimi.get() else None,
+                                                togli_visti=self.togli_visti.get())
+                    mancano = (esito_sync or {}).get("non_ci_stanno") or []
+                    if mancano:
+                        self.app.notifica("Telefono pieno", f"{len(mancano)} file non ci stanno sul telefono: ho "
+                                                            "copiato prima i prossimi da vedere.")
+                    self.ultima_firma = self._firma_attuale()
                     try:
                         impostazioni.imposta("telefono_firma_copiata", {"cartella": self.pc.get(),
                                                                         "firma": self.ultima_firma})
@@ -371,6 +388,19 @@ class PaginaSincronizza(ctk.CTkFrame):
     CONTROLLO_S = 60          # ogni quanto guardo se c'è il telefono e se ci sono novità
     FERMA_S = 10 * 60         # la cartella deve restare ferma 10 minuti (file finiti di arrivare)
     PAUSA_S = 30 * 60         # tra una copia automatica e l'altra almeno mezz'ora (i file arrivati insieme vanno insieme)
+
+    def _firma_attuale(self):
+        """Cambia se nella cartella del PC cambiano i file oppure (con «prossimi episodi» / «togli i visti») se hai
+        visto qualcosa di nuovo: allora sul telefono vanno i successivi e via quelli visti."""
+        firma = sincronizza.firma_cartella(self.pc.get())
+        if self.prossimi.get() or self.togli_visti.get():
+            import hashlib
+            from core import visti
+            d = visti.carica()
+            chiave = json.dumps([sorted((k, sorted(v.get("episodi", {}))) for k, v in d["serie"].items()),
+                                 sorted(d["film"])], ensure_ascii=False)
+            firma += "|" + hashlib.md5(chiave.encode("utf-8")).hexdigest()
+        return firma
 
     def _firma_copiata(self):
         """La cartella com'era all'ultima copia riuscita sul telefono (salvata: vale anche dopo un riavvio)."""
@@ -398,7 +428,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                 if not (self.auto.get() and self.pc.get() and os.path.isdir(self.pc.get())) or self.in_corso:
                     return
                 ora = time.time()
-                firma = sincronizza.firma_cartella(self.pc.get())
+                firma = self._firma_attuale()
                 if firma != self.firma_vista:
                     self.firma_vista, self.firma_da = firma, ora
                 if firma == self._firma_copiata():

@@ -10,5 +10,7 @@
 
 - **🧹 Pulizia automatica**: gli episodi si cancellano da soli quando hai visto anche i 2 dopo, i film il giorno dopo averli finiti (di base nel Cestino; si cambia in Impostazioni). Mai gli episodi andati avanti mentre dormivi.
 
+- **Visto ai titoli di coda**: dove il plugin riconosce i titoli di coda, arrivarci basta per segnare l'episodio o il film come visto (anche se mancano più del 10% dei minuti).
+
 **Correzioni**
 - Spuntare gli episodi visti non fa più lampeggiare la Libreria.

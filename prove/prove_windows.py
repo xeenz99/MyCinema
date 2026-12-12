@@ -495,6 +495,24 @@ def _():
     return titoli + film
 
 
+@prova("visto ai titoli di coda (con i segmenti del plugin)")
+def _():
+    from core import streaming
+    segnati = []
+    vecchi = streaming.inizio_titoli_coda, streaming.segna_visto
+    streaming.inizio_titoli_coda = lambda item: {"a": 2700.0, "b": 2700.0, "c": None}[item]
+    streaming.segna_visto = lambda item: segnati.append(item) or True
+    try:
+        att = {"continua": [{"id": "a", "posizione_s": 2705, "titolo": "arrivato ai titoli"},
+                            {"id": "b", "posizione_s": 1500, "titolo": "a metà"},
+                            {"id": "c", "posizione_s": 2950, "titolo": "titoli non riconosciuti"}]}
+        n = streaming.visti_ai_titoli_di_coda(att, print)
+    finally:
+        streaming.inizio_titoli_coda, streaming.segna_visto = vecchi
+    assert n == 1 and segnati == ["a"], segnati
+    return segnati
+
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

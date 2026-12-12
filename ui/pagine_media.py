@@ -102,6 +102,9 @@ class Archivio:
         from core import streaming, visti
         try:
             self.attivita = streaming.attivita_jellyfin()
+            # arrivato ai titoli di coda (riconosciuti dal plugin)? allora è visto, anche sotto il 90%
+            if self.attivita and streaming.visti_ai_titoli_di_coda(self.attivita, logging.info):
+                self.attivita = streaming.attivita_jellyfin()
             return visti.unisci_jellyfin(self.attivita)
         except Exception:
             logging.exception("jellyfin visti")

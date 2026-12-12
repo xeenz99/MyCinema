@@ -528,6 +528,7 @@ def _voce(it):
             "data": (ud.get("LastPlayedDate") or "")[:10],
             "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
             "durata_min": round(durata / 600_000_000) if durata else None, "volte": ud.get("PlayCount") or 0,
+            "id": it.get("Id"), "posizione_s": posizione / 10_000_000, "durata_s": durata / 10_000_000,
             "minuti_restanti": round((durata - posizione) / 600_000_000) if durata else None}
 
 
@@ -849,3 +850,61 @@ def torna_al_segnalibro(seg):
     _dati_utente(seg["item"], {"PlaybackPositionTicks": int(seg["posizione"] * 10_000_000), "Played": False},
                  tok, uid)
     return tolti
+
+
+# --------------------------------------------------------------------------- visto ai titoli di coda
+_coda_cache = {}
+
+
+def inizio_titoli_coda(item):
+    """Secondo in cui iniziano i titoli di coda (riconosciuti dal plugin Intro Skipper), o None."""
+    if item in _coda_cache:
+        return _coda_cache[item]
+    tok = _token()
+    inizio = None
+    try:   # Jellyfin 10.10+: «segmenti» (il plugin li scrive come Outro)
+        r = _richiesta("GET", f"/MediaSegments/{item}?includeSegmentTypes=Outro", token=tok, timeout=10) or {}
+        segmenti = [x for x in r.get("Items") or [] if str(x.get("Type", "")).lower() == "outro"]
+        if segmenti:
+            inizio = min(x.get("StartTicks", 0) for x in segmenti) / 10_000_000
+    except RuntimeError:
+        pass
+    if inizio is None:   # versioni del plugin che hanno un indirizzo loro
+        for percorso in (f"/Episode/{item}/IntroSkipperSegments", f"/Episode/{item}/Timestamps"):
+            try:
+                r = _richiesta("GET", percorso, token=tok, timeout=10) or {}
+            except RuntimeError:
+                continue
+            c = r.get("Credits") or r.get("Outro") or {}
+            if c.get("Valid", True) and c.get("Start"):
+                inizio = float(c["Start"])
+                break
+    _coda_cache[item] = inizio
+    return inizio
+
+
+def segna_visto(item):
+    tok = _token()
+    uid = _id_utente(tok)
+    for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+        try:
+            _richiesta("POST", percorso, token=tok, timeout=10)
+            return True
+        except RuntimeError:
+            continue
+    return False
+
+
+def visti_ai_titoli_di_coda(attivita, log=print):
+    """Episodi e film lasciati «a metà» ma già arrivati ai titoli di coda: li segno come visti.
+    Restituisce quanti ne ha segnati."""
+    fatti = 0
+    for v in (attivita or {}).get("continua", []):
+        if not v.get("id") or not v.get("posizione_s"):
+            continue
+        coda = inizio_titoli_coda(v["id"])
+        if coda and coda > 60 and v["posizione_s"] >= coda - 15:
+            if segna_visto(v["id"]):
+                fatti += 1
+                log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}")
+    return fatti

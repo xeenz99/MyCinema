@@ -591,10 +591,51 @@ class App(ctk.CTk):
             except Exception:
                 logging.exception("avvio con Windows")
             impostazioni.imposta("avvio_impostato", True)
+        self._avvia_sentinella()
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
         self.after(t(5 * 60, 30), lambda: avvia_migliora(self))
+
+    # ---------------------------------------------------------------- se la finestra si blocca
+    def _avvia_sentinella(self):
+        """Se la finestra smette di rispondere per più di 20 secondi, scrivo nel registro cosa stava facendo ogni
+        parte del programma (così si capisce dove si è bloccata)."""
+        import sys as _sys
+        import traceback as _tb
+        self._battito = time.time()
+
+        def battito():
+            self._battito = time.time()
+            self.after(2000, battito)
+        battito()
+
+        def sorveglia():
+            ultimo_giro, scritto = time.time(), False
+            while True:
+                time.sleep(5)
+                ora = time.time()
+                if ora - ultimo_giro > 15:          # il PC dormiva: non è un blocco
+                    self._battito = ora
+                ultimo_giro = ora
+                fermo = ora - self._battito
+                if fermo > 20 and not scritto:
+                    scritto = True
+                    righe = [f"FINESTRA BLOCCATA da {fermo:.0f} s: ecco cosa stava facendo il programma"]
+                    nomi = {th.ident: th.name for th in threading.enumerate()}
+                    for ident, frame in _sys._current_frames().items():
+                        righe.append(f"--- {nomi.get(ident, ident)}")
+                        righe.append("".join(_tb.format_stack(frame)[-12:]))
+                    logging.error("\n".join(righe))
+                    for h in logging.getLogger().handlers:
+                        try:
+                            h.flush()
+                        except Exception:
+                            pass
+                elif fermo < 5 and scritto:
+                    logging.warning("la finestra ha ripreso a rispondere")
+                    scritto = False
+        threading.Thread(target=sorveglia, daemon=True, name="sentinella").start()
 
     # ---------------------------------------------------------------- barra laterale
     def _voce(self, master, chiave, icona, testo, side=None):

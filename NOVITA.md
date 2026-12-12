@@ -10,3 +10,4 @@
 - La pagina «Cosa sta facendo» non lampeggia più: aggiorna solo le scritte che cambiano.
 - Titoli di coda: Intro Skipper li riconosce e non li salta da solo; nell'app Jellyfin compare il pulsante del prossimo episodio già selezionato, basta premere OK.
 - «Salta intro» e titoli di coda: Intro Skipper analizzava gli episodi a mezzanotte, quando il PC di solito dorme, e molte serie restavano senza. Ora l'analisi gira ogni 3 ore (solo per gli episodi che mancano, ferma mentre guardi) e parte subito la prima volta.
+- Se la finestra smette di rispondere per più di 20 secondi, MyCinema scrive nel registro cosa stava facendo ogni sua parte: così un blocco si trova e si corregge subito.

@@ -21,16 +21,6 @@ ORA_SCANSIONE_JELLYFIN = 4           # Jellyfin: scansione completa della librer
 _ORA = 36_000_000_000                # un'ora in «tick» di Jellyfin
 
 
-def cartelle_da_proteggere(cartella_media=None):
-    """Il disco dei film e le cartelle da cui la Raccolta prende i file nuovi (Download, Desktop\\Video…)."""
-    out = [cartella_media] if cartella_media else []
-    for c in impostazioni.carica().get("raccolta_cartelle") or []:
-        p = c.get("percorso") if isinstance(c, dict) else c
-        if p and p not in out:
-            out.append(p)
-    return out
-
-
 # --------------------------------------------------------------------------- Syncthing
 def _config_syncthing():
     """(indirizzo, chiave) dal config.xml di Syncthing, o (None, None) se non c'è."""

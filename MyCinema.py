@@ -557,9 +557,8 @@ class App(ctk.CTk):
             try:   # scansioni di Syncthing e Jellyfin che non intasano il disco dei film
                 from core import impostazioni as _imp, pc_leggero as _pl
                 from ui.pagine_media import cartella_media as _cm
-                cartelle = _pl.cartelle_da_proteggere(_cm())
-                if _imp.carica().get("pc_leggero", True) and cartelle and _pl.da_sistemare(cartelle):
-                    _pl.sistema(cartelle, logging.info)
+                if _imp.carica().get("pc_leggero", True) and _cm() and _pl.da_sistemare([_cm()]):
+                    _pl.sistema([_cm()], logging.info)
             except Exception:
                 logging.exception("pc leggero")
         self.after(20000, lambda: threading.Thread(target=_anteprime, daemon=True).start())

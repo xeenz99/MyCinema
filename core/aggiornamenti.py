@@ -63,6 +63,19 @@ def controlla(timeout=10):
             "codice": rel.get("zipball_url")}
 
 
+def novita_versione(versione=VERSIONE, timeout=10):
+    """Le novità della versione indicata (di base quella installata), prese dalla sua pagina su GitHub."""
+    r = repo()
+    for tag in (f"v{versione}", versione):
+        req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/tags/{tag}", headers=UA)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return (json.loads(resp.read().decode()).get("body") or "").strip()
+        except Exception:
+            continue
+    return ""
+
+
 def _scarica(url, avanzamento=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
     with urllib.request.urlopen(req, timeout=60) as r:

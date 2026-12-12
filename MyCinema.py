@@ -774,7 +774,14 @@ class App(ctk.CTk):
                                        self._finestra_aggiornamento(info)))
                 self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
             elif manuale:
-                self.after(0, lambda: messagebox.showinfo(APP, f"Hai già l'ultima versione ({VERSIONE}) 👍"))
+                try:
+                    novita = aggiornamenti.novita_versione()
+                except Exception:
+                    novita = ""
+                if novita:
+                    self.after(0, lambda: self._finestra_novita(novita))
+                else:
+                    self.after(0, lambda: messagebox.showinfo(APP, f"Hai già l'ultima versione ({VERSIONE}) 👍"))
         threading.Thread(target=lavora, daemon=True).start()
 
     def _imposta_repo(self):
@@ -784,6 +791,28 @@ class App(ctk.CTk):
         if "/" in nome:
             aggiornamenti.imposta_repo(nome.replace("https://github.com/", ""))
             self.controlla_aggiornamenti(manuale=True)
+
+    def _finestra_novita(self, novita):
+        """Hai già l'ultima versione: ecco cosa c'è di nuovo in questa."""
+        w = ctk.CTkToplevel(self, fg_color=BG)
+        w.title("Sei aggiornato")
+        w.geometry("540x440")
+        w.transient(self)
+        w.after(150, lambda: colora_cornice(w, barra_classica=True))
+        ctk.CTkLabel(w, text=f"Hai già l'ultima versione ({VERSIONE}) 👍", font=font(18, True), text_color=TXT
+                     ).pack(anchor="w", padx=22, pady=(22, 2))
+        ctk.CTkLabel(w, text="Ecco le novità di questa versione:", font=font(12), text_color=DIM
+                     ).pack(anchor="w", padx=22)
+        sezione(w, "Novità").pack(anchor="w", padx=22, pady=(14, 4))
+        nov = ctk.CTkTextbox(w, height=220, fg_color=CARD, corner_radius=10, wrap="word", font=font(12), text_color=TXT,
+                             border_width=1, border_color=LINE)
+        nov.pack(fill="both", expand=True, padx=22)
+        nov.insert("1.0", novita.replace("**", ""))
+        nov.configure(state="disabled")
+        bot = ctk.CTkFrame(w, fg_color="transparent")
+        bot.pack(fill="x", padx=22, pady=16)
+        ctk.CTkButton(bot, text="Chiudi", width=120, height=34, corner_radius=9, fg_color=PRIM, command=w.destroy
+                      ).pack(side="right")
 
     def _finestra_aggiornamento(self, info):
         self.mostra()

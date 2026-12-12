@@ -387,6 +387,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                     pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
                 if not pronti:
                     return
+                if getattr(self.app, "guardando", False):
+                    return                                    # mentre guardi qualcosa, la copia aspetta
                 pronti.sort(key=android.e_wifi)
                 ora = time.time()
                 firma = sincronizza.firma_cartella(self.pc.get())
@@ -552,6 +554,13 @@ class App(ctk.CTk):
                     _st.sistema_anteprime_vecchie(lambda *_: None)
             except Exception:
                 pass
+            try:   # scansioni di Syncthing e Jellyfin che non intasano il disco dei film
+                from core import impostazioni as _imp, pc_leggero as _pl
+                from ui.pagine_media import cartella_media as _cm
+                if _imp.carica().get("pc_leggero", True) and _cm() and _pl.da_sistemare([_cm()]):
+                    _pl.sistema([_cm()], logging.info)
+            except Exception:
+                logging.exception("pc leggero")
         self.after(20000, lambda: threading.Thread(target=_anteprime, daemon=True).start())
         if not self.imp.get("avvio_impostato"):
             # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows

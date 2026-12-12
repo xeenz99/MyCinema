@@ -554,6 +554,16 @@ def _():
     return {"plugin": sorted(installati), "riproduzione": rip}
 
 
+
+@prova("PC leggero: scansione di Jellyfin di notte e cartelle di Syncthing")
+def _():
+    from core import pc_leggero
+    assert pc_leggero._dentro(r"E:\FILM\Serie TV", [r"E:\FILM"]) and pc_leggero._dentro("E:\\", [r"E:\FILM"])
+    assert not pc_leggero._dentro(r"D:\Foto", [r"E:\FILM"])
+    assert pc_leggero.sistema_jellyfin(print) and pc_leggero.jellyfin_leggero() is True
+    st = pc_leggero.stato([r"E:\FILM"])
+    return {"stato": st, "syncthing_presente": pc_leggero.syncthing_presente()}
+
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

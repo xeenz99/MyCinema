@@ -1614,7 +1614,8 @@ def avvia_raccolta_automatica(app, primo=90_000, ogni=10 * 60 * 1000):
         dest = cartella_media()
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         if (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
-                and os.path.isdir(dest) and not (pg and pg.lavorando) and not raccolta.in_corso()):
+                and os.path.isdir(dest) and not (pg and pg.lavorando) and not raccolta.in_corso()
+                and not getattr(app, "guardando", False)):   # mentre guardi qualcosa, le copie aspettano
             def lavora():
                 try:
                     prima = len(raccolta.stato()["da_controllare"])
@@ -2077,6 +2078,17 @@ class PaginaStreaming(ctk.CTkFrame):
                 bottone_c(az, testo_b, cmd, primario=primario, width=200).pack(pady=2)
         return f
 
+    def pc_leggero(self):
+        from core import pc_leggero
+        self.app.stato("Sistemo le scansioni di Syncthing e Jellyfin…")
+
+        def lavora():
+            dest = cartella_media()
+            pc_leggero.sistema([dest] if dest else [], self.app.stato)
+            impostazioni.imposta("pc_leggero", True)
+            self.after(0, self.controlla)
+        threading.Thread(target=lavora, daemon=True).start()
+
     def rete_privata(self):
         from core import streaming
         self.app.stato("Segno la rete di casa come privata… conferma la richiesta di Windows")
@@ -2101,6 +2113,7 @@ class PaginaStreaming(ctk.CTkFrame):
                      "sigla": streaming.salta_sigla_attivo() if impostazioni.carica().get("jellyfin_token") else False,
                      "plugin": set(streaming.plugin_installati()) if impostazioni.carica().get("jellyfin_token")
                      else set(),
+                     "leggero": _stato_leggero(),
                      "anteprime": (streaming.sistema_anteprime_vecchie(self.app.stato) or
                                    streaming.anteprime_attive()) if impostazioni.carica().get("jellyfin_token")
                      else False}
@@ -2192,6 +2205,23 @@ class PaginaStreaming(ctk.CTkFrame):
             self._passo(8, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
                         ACC if not mancano else CINEMA, "\n".join(righe),
                         [] if not mancano else [("Attiva tutto", self.extra, True)])
+        # scansioni che non intasano il disco dei film
+        leg = st.get("leggero") or {}
+        if any(v is not None for v in leg.values()):
+            righe, mancano = [], 0
+            for chiave, nome, cosa in (("syncthing", "Syncthing", "ricontrolla i film una volta al giorno, ignora i file "
+                                        "a metà, va piano e si mette in pausa mentre guardi"),
+                                       ("jellyfin", "Jellyfin", "rilegge tutta la libreria di notte (i file nuovi li "
+                                        "vede subito)")):
+                v = leg.get(chiave)
+                if v is None:
+                    continue
+                mancano += not v
+                righe.append(("✓ " if v else "• ") + f"{nome}: {cosa}")
+            righe.append("Mentre guardi qualcosa, anche la Raccolta e la copia sul telefono aspettano.")
+            self._passo(9, "⚡", "PC leggero", "a posto" if not mancano else "da sistemare",
+                        ACC if not mancano else WARN, "\n".join(righe),
+                        [] if not mancano else [("Sistema", self.pc_leggero, True)])
         # scheda video: conversioni al volo veloci
         if st.get("nvidia") and info:
             attiva = st.get("accelerazione") == "nvenc"
@@ -2344,6 +2374,15 @@ class PaginaStreaming(ctk.CTkFrame):
         threading.Thread(target=lavora, daemon=True).start()
 
 
+def _stato_leggero():
+    from core import pc_leggero
+    dest = cartella_media()
+    try:
+        return pc_leggero.stato([dest] if dest else [])
+    except Exception:
+        return {}
+
+
 def avvia_guardiano_streaming(app):
     """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo."""
     from core import streaming
@@ -2426,7 +2465,24 @@ def avvia_guardiano_streaming(app):
                     torna_a_dormire()
                 except Exception:
                     logging.exception("torna a dormire")
-            guardando = impostazioni.carica().get("sveglio_streaming", True) and streaming.sta_guardando()
+            try:
+                ora_guarda = streaming.sta_guardando()
+            except Exception:
+                ora_guarda = False
+            if ora_guarda:
+                stato["ultima_visione"] = time.time()
+            # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
+            app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
+            if impostazioni.carica().get("pc_leggero", True) and app.guardando != stato.get("syncthing_fermo"):
+                try:
+                    from core import pc_leggero
+                    dest = cartella_media()
+                    if dest:
+                        pc_leggero.pausa_syncthing([dest], app.guardando)
+                    stato["syncthing_fermo"] = app.guardando
+                except Exception:
+                    logging.exception("pausa syncthing")
+            guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
             if (stato["sveglio"] and not guardando) or stato["giri"] % 10 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o ogni 10 minuti)

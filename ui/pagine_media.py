@@ -2632,6 +2632,8 @@ class PaginaMigliora(ctk.CTkFrame):
         testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         self.b_cerca = bottone_c(testa.azioni, "🔎  Cerca i video in 720p", self.cerca, width=200)
         self.b_cerca.pack(side="right")
+        bottone_c(testa.azioni, "🧹  Pulisci temporanei", self.pulisci, primario=False, width=170).pack(
+            side="right", padx=8)
         self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
         self.area.grid(row=1, column=0, sticky="nsew")
         self.area.grid_columnconfigure(0, weight=1)
@@ -2769,6 +2771,18 @@ class PaginaMigliora(ctk.CTkFrame):
         else:
             etichetta(f, "Niente in coda.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def pulisci(self):
+        from core import migliora
+        byte, cartelle = migliora.temporanei()
+        if not cartelle or byte < 1024 * 1024:
+            return self._stato("Nessun file temporaneo da togliere ✓")
+        if not messagebox.askyesno(APP, f"Tolgo {byte / 1024**3:.1f} GB di file temporanei?\n\nSono i pezzi di video "
+                                        "tolti dalla coda o spariti dalla libreria, e la prova dei 20 secondi. "
+                                        "Il lavoro dei video ancora in coda resta (serve per riprendere)."):
+            return
+        liberati = migliora.pulisci_temporanei()
+        self._stato(f"Liberati {liberati / 1024**3:.1f} GB.")
 
     def _pausa(self, si):
         from core import migliora

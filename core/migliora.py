@@ -98,6 +98,40 @@ def stop(p):
     togli_dalla_coda(p)
 
 
+def _dimensione(cartella):
+    tot = 0
+    for r, _, ns in os.walk(cartella):
+        for n in ns:
+            try:
+                tot += os.path.getsize(os.path.join(r, n))
+            except OSError:
+                pass
+    return tot
+
+
+def temporanei():
+    """(byte, cartelle) del lavoro rimasto senza padrone: file tolti dalla coda o spariti dalla libreria,
+    più la prova dei 20 secondi. Il lavoro dei file ancora in coda non si tocca (serve per riprendere)."""
+    s = stato()
+    tenere = {os.path.basename(_cartella_lavoro_se_c_e(p)) for p in s["coda"]}
+    base = os.path.join(android.cartella_dati(), "migliora_lavoro")
+    cartelle = []
+    if os.path.isdir(base):
+        cartelle = [os.path.join(base, n) for n in os.listdir(base) if n not in tenere]
+    prova = os.path.join(android.cartella_dati(), "migliora_anteprima")
+    if os.path.isdir(prova):
+        cartelle.append(prova)
+    return sum(_dimensione(c) for c in cartelle), cartelle
+
+
+def pulisci_temporanei():
+    """Cancella i temporanei senza padrone. Restituisce i byte liberati."""
+    byte, cartelle = temporanei()
+    for c in cartelle:
+        shutil.rmtree(c, ignore_errors=True)
+    return byte
+
+
 def in_pausa():
     return bool(stato().get("in_pausa"))
 
@@ -467,6 +501,12 @@ class Lavoratore(threading.Thread):
             pass
 
     def run(self):
+        try:   # all'avvio: via il lavoro rimasto di file non più in coda (tolti o spariti dalla libreria)
+            liberati = pulisci_temporanei()
+            if liberati:
+                logging.info("migliora: tolti %.1f GB di file temporanei", liberati / 1024**3)
+        except Exception:
+            logging.exception("pulizia temporanei")
         while not self.ferma.wait(30):
             try:
                 self._giro()
@@ -496,6 +536,7 @@ class Lavoratore(threading.Thread):
         if not os.path.exists(p):
             s["coda"].pop(0)
             salva(s)
+            shutil.rmtree(_cartella_lavoro_se_c_e(p), ignore_errors=True)
             return
         self.attivo = True
         self._sveglio(True)

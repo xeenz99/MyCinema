@@ -790,6 +790,13 @@ def sessioni_complete():
                       timeout=10) or []
 
 
+def chiedi_se_sveglio(sessione, titolo):
+    """Messaggio sulla TV per un minuto: basta pausa e play per dire «ci sono»."""
+    _richiesta("POST", f"/Sessions/{sessione}/Message",
+               {"Header": "Sei sveglio? 👀", "Text": f"È partito da solo {titolo}. Se ci sei, metti in Pausa qualche "
+                "secondo e poi Play: così so dove sei arrivato.", "TimeoutMs": 60000}, token=_token(), timeout=10)
+
+
 def pausa_sonno(sessione):
     """Mette in pausa e scrive sulla TV perché."""
     tok = _token()

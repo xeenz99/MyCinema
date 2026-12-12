@@ -1,7 +1,7 @@
-"""«Ti sei addormentato?»: quando gli episodi partono uno dopo l'altro da soli senza che tu tocchi niente, dopo
-qualche episodio metto in pausa (con un messaggio sulla TV) e mi segno dov'eri l'ultima volta che hai fatto
-qualcosa (pausa, salto, scelta di un episodio). Poi da MyCinema un clic «Torna dove eri» rimette quel punto e
-toglie il «visto» agli episodi andati avanti mentre dormivi.
+"""«Ti sei addormentato?»: ogni volta che un episodio parte da solo, sulla TV chiedo «Sei sveglio?» (basta
+premere Pausa e poi Play). Se rispondi, il segno si sposta lì. Se partono più episodi di fila senza risposta,
+metto in pausa e mi segno dov'eri l'ultima volta che hai fatto qualcosa (risposta, pausa, salto, scelta di un
+episodio). Poi da MyCinema «Torna dove eri» rimette quel punto e toglie il «visto» agli episodi andati avanti.
 """
 
 import json
@@ -77,6 +77,9 @@ class Guardiano:
                 st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso)
                 if not finito:   # hai scelto tu un altro episodio
                     self._interazione(st, it["Id"], pos)
+                elif not st["avvisato"] and len(st["automatici"]) < soglia:
+                    # partito da solo: chiedo «Sei sveglio?» (se rispondi, il segno si sposta qui)
+                    azioni.append(("chiedi", sid, {"titolo": st["titolo"]}))
             else:
                 trascorsi = adesso - st["t"]
                 atteso = st["pos"] + (0 if st["pausa"] else trascorsi)

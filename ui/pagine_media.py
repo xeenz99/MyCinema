@@ -2161,7 +2161,8 @@ class PaginaStreaming(ctk.CTkFrame):
         riga3 = ctk.CTkFrame(f, fg_color="transparent")
         riga3.grid(row=4, column=1, sticky="w", pady=(0, 12))
         sonno_v = ctk.BooleanVar(value=imp.get("sonno_attivo", True))
-        ctk.CTkCheckBox(riga3, text="Ti sei addormentato? Metti in pausa dopo", variable=sonno_v, fg_color=CINEMA,
+        ctk.CTkCheckBox(riga3, text="«Sei sveglio?» a ogni episodio partito da solo; pausa dopo", variable=sonno_v,
+                        fg_color=CINEMA,
                         hover_color=CINEMA_H, border_color=LINE2, text_color=TXT, font=font(12),
                         command=lambda: impostazioni.imposta("sonno_attivo", sonno_v.get())).pack(side="left")
         n_ep = ctk.CTkSegmentedButton(riga3, values=["2", "3", "4"], height=28, font=font(12, True),
@@ -2170,8 +2171,7 @@ class PaginaStreaming(ctk.CTkFrame):
                                       command=lambda v: impostazioni.imposta("sonno_episodi", int(v)))
         n_ep.pack(side="left", padx=8)
         n_ep.set(str(imp.get("sonno_episodi", 2)))
-        etichetta(riga3, "episodi partiti da soli senza che tocchi niente (e segna dov'eri)", DIM, 12).pack(
-            side="left")
+        etichetta(riga3, "senza risposta (e segna dov'eri)", DIM, 12).pack(side="left")
         # 5. riserva
         mac = (sc or {}).get("mac", "")
         self._passo(4, 5, "Se il PC non si sveglia", "riserva", DIM,
@@ -2287,15 +2287,25 @@ def avvia_guardiano_streaming(app):
 
     from core import sonno
     sorvegliante = sonno.Guardiano()
+    blocco_sonno = threading.Lock()
 
-    def controlla_sonno():
+    def controlla_sonno(svelto=False):
         if not impostazioni.carica().get("jellyfin_token"):
             return
         try:
-            azioni = sorvegliante.controlla(streaming.sessioni_complete())
+            with blocco_sonno:
+                azioni = sorvegliante.controlla(streaming.sessioni_complete())
         except Exception:
             return
-        for _, sid, seg in azioni:
+        veloce = False
+        for tipo, sid, seg in azioni:
+            if tipo == "chiedi":
+                try:
+                    streaming.chiedi_se_sveglio(sid, seg["titolo"])
+                except Exception:
+                    logging.exception("sei sveglio")
+                veloce = True
+                continue
             try:
                 streaming.pausa_sonno(sid)
             except Exception:
@@ -2303,6 +2313,12 @@ def avvia_guardiano_streaming(app):
             app.after(0, lambda seg=seg: (app.notifica(
                 "Ti sei addormentato? 😴", f"Ho messo in pausa su {seg['dispositivo']}. Eri a {seg['titolo']}: "
                                           "in MyCinema «Torna dove eri»."), archivio(app).aggiorna_visti(sempre=True)))
+        if veloce and not svelto:   # per un minuto e mezzo guardo ogni 5 secondi se premi pausa/play (la risposta)
+            def giro(n):
+                if n > 0:
+                    controlla_sonno(svelto=True)
+                    threading.Timer(5, lambda: giro(n - 1)).start()
+            threading.Timer(5, lambda: giro(18)).start()
 
     def controlla():
         def lavora():

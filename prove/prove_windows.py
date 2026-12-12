@@ -432,17 +432,32 @@ def _():
         pos += 60
         assert not g.controlla(sess("e1", 1, pos), t)
     t += 60
-    assert not g.controlla(sess("e2", 2, 20), t)       # il primo partito da solo: ancora niente
+    azioni = g.controlla(sess("e2", 2, 20), t)        # il primo partito da solo: «Sei sveglio?»
+    assert [a[0] for a in azioni] == ["chiedi"], azioni
     pos = 20
     while pos < 2950:
         t += 60
         pos += 60
         g.controlla(sess("e2", 2, pos), t)
     t += 60
-    azioni = g.controlla(sess("e3", 3, 20), t)        # il secondo: pausa
-    assert len(azioni) == 1 and azioni[0][2]["titolo"] == "Dark S01E01" and azioni[0][2]["posizione"] == 160, azioni
+    azioni = g.controlla(sess("e3", 3, 20), t)        # il secondo senza risposta: pausa
+    assert [a[0] for a in azioni] == ["pausa"], azioni
+    seg = azioni[0][2]
+    assert seg["titolo"] == "Dark S01E01" and seg["posizione"] == 160, seg
     assert sonno.segnalibri()[-1]["andati_avanti"] == ["e1", "e2", "e3"]
-    return azioni[0][2]
+    # se invece rispondi (pausa e play) al «Sei sveglio?», il segno si sposta lì e il conto riparte
+    g2 = sonno.Guardiano()
+    t = 0
+    g2.controlla(sess("a1", 1, 2900), t)
+    t += 60
+    assert [a[0] for a in g2.controlla(sess("a2", 2, 10), t)] == ["chiedi"]
+    t += 5
+    g2.controlla(sess("a2", 2, 15, True), t)          # pausa: «ci sono»
+    t += 5
+    g2.controlla(sess("a2", 2, 15, False), t)
+    st = g2.stato["tv"]
+    assert st["segno_item"] == "a2" and not st["automatici"], st
+    return seg
 
 
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:

@@ -1,4 +1,2 @@
-**PC leggero** (TV e streaming)
-- Syncthing sulle cartelle dei film: ricontrolla tutto una volta al giorno (i file nuovi li vede subito lo stesso), ignora i file ancora in scaricamento o in copia, usa un solo processo e gira a bassa priorità. Mentre guardi qualcosa su Jellyfin va in pausa e riparte da solo 5 minuti dopo.
-- Jellyfin rilegge tutta la libreria di notte, alle 4; i file nuovi li vede subito.
-- Mentre guardi qualcosa, anche la Raccolta e la copia sul telefono aspettano.
+**PC leggero**
+- Syncthing: oltre al disco dei film, anche le cartelle da cui la Raccolta prende i file nuovi (Download, Desktop\Video…) vengono ricontrollate una volta al giorno, ignorano i file a metà e vanno in pausa mentre guardi. Prima Syncthing poteva tenere aperto un film proprio mentre la Raccolta lo spostava.

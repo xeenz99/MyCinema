@@ -2084,7 +2084,7 @@ class PaginaStreaming(ctk.CTkFrame):
 
         def lavora():
             dest = cartella_media()
-            pc_leggero.sistema([dest] if dest else [], self.app.stato)
+            pc_leggero.sistema(pc_leggero.cartelle_da_proteggere(dest), self.app.stato)
             impostazioni.imposta("pc_leggero", True)
             self.after(0, self.controlla)
         threading.Thread(target=lavora, daemon=True).start()
@@ -2209,7 +2209,7 @@ class PaginaStreaming(ctk.CTkFrame):
         leg = st.get("leggero") or {}
         if any(v is not None for v in leg.values()):
             righe, mancano = [], 0
-            for chiave, nome, cosa in (("syncthing", "Syncthing", "ricontrolla i film una volta al giorno, ignora i file "
+            for chiave, nome, cosa in (("syncthing", "Syncthing", "ricontrolla i film e le cartelle dei download una volta al giorno, ignora i file "
                                         "a metà, va piano e si mette in pausa mentre guardi"),
                                        ("jellyfin", "Jellyfin", "rilegge tutta la libreria di notte (i file nuovi li "
                                         "vede subito)")):
@@ -2378,7 +2378,7 @@ def _stato_leggero():
     from core import pc_leggero
     dest = cartella_media()
     try:
-        return pc_leggero.stato([dest] if dest else [])
+        return pc_leggero.stato(pc_leggero.cartelle_da_proteggere(dest))
     except Exception:
         return {}
 
@@ -2478,7 +2478,7 @@ def avvia_guardiano_streaming(app):
                     from core import pc_leggero
                     dest = cartella_media()
                     if dest:
-                        pc_leggero.pausa_syncthing([dest], app.guardando)
+                        pc_leggero.pausa_syncthing(pc_leggero.cartelle_da_proteggere(dest), app.guardando)
                     stato["syncthing_fermo"] = app.guardando
                 except Exception:
                     logging.exception("pausa syncthing")

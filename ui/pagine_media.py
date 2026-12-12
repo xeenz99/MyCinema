@@ -1432,8 +1432,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         az.pack(fill="x", padx=12, pady=(6, 12))
         bottone_c(az, "+  Aggiungi cartella…", self.aggiungi, primario=False, width=180).pack(side="left")
         for p in raccolta.suggerite():
-            bottone_c(az, f"+ {p}", lambda p=p: (raccolta.aggiungi_cartella(
-                p, "copia" if "qbittorrent" in p.lower() or "torrent" in p.lower() else "sposta"), self.mostra()),
+            bottone_c(az, f"+ {p}", lambda p=p: (raccolta.aggiungi_cartella(p, "sposta"), self.mostra()),
                 stile="fantasma", width=60).pack(side="left", padx=6)
 
         # da controllare
@@ -1502,7 +1501,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         if dest and os.path.normcase(os.path.abspath(c)).startswith(os.path.normcase(os.path.abspath(dest))):
             messagebox.showwarning(APP, "Questa è già (dentro) la cartella dei film: scegline un'altra.")
             return
-        raccolta.aggiungi_cartella(c, "copia" if "torrent" in c.lower() else "sposta")
+        raccolta.aggiungi_cartella(c, "sposta")
         self.mostra()
 
     def _correggi(self, v):

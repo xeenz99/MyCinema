@@ -19,8 +19,8 @@ from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
 from ui.impostazioni import PaginaImpostazioni
 from ui.pagine_media import (PaginaConsigliati, PaginaControllo, PaginaDaRecuperare, PaginaLibreria, PaginaRaccolta,
-                             PaginaAttivita, PaginaStatistiche, PaginaStreaming, PaginaUscite, avvia_controllo_uscite,
-                             avvia_guardiano_streaming, avvia_raccolta_automatica)
+                             PaginaAttivita, PaginaMigliora, PaginaStatistiche, PaginaStreaming, PaginaUscite, avvia_controllo_uscite,
+                             avvia_guardiano_streaming, avvia_migliora, avvia_raccolta_automatica)
 from ui.sincronizza_ui import FinestraAnteprima, FinestraCartelleTel
 from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, SIDEBAR, TXT, WARN, bottone, card,
                      font, intestazione, sezione)
@@ -427,13 +427,14 @@ NAVIGAZIONE = [
     (None, [("libreria", "📚", "Libreria"), ("uscite", "📅", "Uscite"), ("consigliati", "✨", "Consigliati"),
             ("da_recuperare", "📝", "Da recuperare"), ("raccolta", "📥", "Raccolta"),
             ("controllo", "🩺", "Controllo file"), ("statistiche", "📊", "Statistiche"),
-            ("attivita", "⚙", "Cosa sta facendo")]),
+            ("migliora", "🔍", "Migliora qualità"), ("attivita", "⚙", "Cosa sta facendo")]),
     ("Guarda", [("streaming", "📺", "TV e streaming"), ("sincronizza", "📲", "Al telefono")]),
 ]
 PAGINE = {"libreria": PaginaLibreria, "uscite": PaginaUscite, "consigliati": PaginaConsigliati,
           "da_recuperare": PaginaDaRecuperare, "raccolta": PaginaRaccolta, "streaming": PaginaStreaming,
           "sincronizza": PaginaSincronizza, "impostazioni": PaginaImpostazioni, "controllo": PaginaControllo,
-          "statistiche": PaginaStatistiche, "attivita": PaginaAttivita}
+          "statistiche": PaginaStatistiche, "attivita": PaginaAttivita,
+          "migliora": PaginaMigliora}
 
 
 class Pagine(dict):
@@ -587,6 +588,7 @@ class App(ctk.CTk):
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
+        self.after(t(5 * 60, 30), lambda: avvia_migliora(self))
 
     # ---------------------------------------------------------------- barra laterale
     def _voce(self, master, chiave, icona, testo, side=None):
@@ -802,11 +804,12 @@ def giro_di_prova(app, cartella):
     passi = []
     if os.environ.get("MYCINEMA_FOTO_RAPIDO"):   # controllo veloce dell'installer: apre qualche pagina ed esce
         passi = [("pagina", k) for k in ("libreria", "uscite", "consigliati", "da_recuperare", "raccolta",
-                                         "controllo", "statistiche", "attivita", "streaming", "sincronizza", "impostazioni")]
+                                         "controllo", "statistiche", "migliora", "attivita", "streaming", "sincronizza",
+                                         "impostazioni")]
     for tema_nome in () if passi else ("Scuro", "Chiaro"):
         passi.append(("tema", tema_nome))
         for chiave in ["libreria", "uscite", "consigliati", "da_recuperare", "raccolta", "controllo", "statistiche",
-                       "attivita", "streaming", "sincronizza", "impostazioni"]:
+                       "migliora", "attivita", "streaming", "sincronizza", "impostazioni"]:
             passi.append(("pagina", chiave))
     passi += [] if os.environ.get("MYCINEMA_FOTO_RAPIDO") else [
         ("tema", "Scuro"), ("anteprima_sync", None), ("chiudi_finestre", None), ("libreria_demo", None),

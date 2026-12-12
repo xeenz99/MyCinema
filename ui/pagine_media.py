@@ -2489,6 +2489,15 @@ class PaginaAttivita(ctk.CTkFrame):
                 attese.append((f"📲 Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa; la prossima "
                                f"non prima di {attivita.durata(prossimo)} (e solo se ci sono file nuovi)", DIM))
             attese.append((f"📲 Telefono: guardo se è collegato ogni {attivita.durata(tel._attesa)}", DIM))
+        try:
+            from core import migliora
+            sm = migliora.stato()
+            if sm["coda"] and not migliora.in_lavoro(self.app):
+                attese.append((f"🔍 Migliora qualità: {len(sm['coda'])} video in coda, parto "
+                               + {"notte": "di notte (dall'1 alle 8)", "inattivo": "quando non usi il PC",
+                                  "sempre": "appena posso"}.get(sm["quando"], ""), DIM))
+        except Exception:
+            pass
         if getattr(self.app, "guardando", False):
             attese.append(("🎬 Stai guardando qualcosa: Raccolta e copia sul telefono aspettano che finisci", WARN))
         attese.append(("🌙 Di notte: anteprime delle scene (dalle 3) e scansione completa di Jellyfin (alle 4)", DIM))
@@ -2520,6 +2529,230 @@ class PaginaAttivita(ctk.CTkFrame):
             self.dati_disco = attivita.chi_usa_il_disco()
             self.after(0, lambda: self.app.stato("Fatto: vedi in fondo alla pagina"))
         threading.Thread(target=lavora, daemon=True).start()
+
+
+# =========================================================================== migliora qualità
+class PaginaMigliora(ctk.CTkFrame):
+    """Porta i video in 720p (o meno) a 1080p con l'intelligenza artificiale, di notte o quando non usi il PC."""
+    QUANDO = {"Di notte (1-8)": "notte", "Quando non uso il PC": "inattivo", "Sempre": "sempre"}
+
+    def __init__(self, master, app):
+        super().__init__(master, fg_color="transparent")
+        self.app = app
+        self.candidati = None
+        self.lavorando = False
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        testa = intestazione(self, "Migliora qualità", "I video in 720p (o meno) portati a 1080p con l'intelligenza "
+                                                       "artificiale (Real-ESRGAN, sulla scheda video). Un minuto alla "
+                                                       "volta: si ferma e riprende senza perdere il lavoro.")
+        testa.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.b_cerca = bottone_c(testa.azioni, "🔎  Cerca i video in 720p", self.cerca, width=200)
+        self.b_cerca.pack(side="right")
+        self.area = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=LINE2)
+        self.area.grid(row=1, column=0, sticky="nsew")
+        self.area.grid_columnconfigure(0, weight=1)
+        self.l_stato = etichetta(self, "", DIM, 12, anchor="w")
+        self.l_stato.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        self.mostra()
+        self._aggiorna_lavoro()
+
+    def _stato(self, testo):
+        self.after(0, lambda: self.l_stato.configure(text=testo) if self.winfo_exists() else None)
+
+    def mostra(self):
+        from core import controllo_file, migliora
+        if not self.winfo_exists():
+            return
+        svuota(self.area)
+        if not cartella_media() or not os.path.isdir(cartella_media()):
+            return cartella_vuota(self.area, self.app, None).grid(row=0, column=0, pady=60)
+        if not controllo_file.disponibile():
+            return vuoto(self.area, "🧰", "Serve Jellyfin", "Installalo dalla pagina «TV e streaming»: porta con sé "
+                         "ffmpeg, che serve per lavorare sui video.").grid(row=0, column=0, pady=60)
+        s = migliora.stato()
+        # quando lavorare
+        f = card(self.area, corner_radius=12)
+        f.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        riga = ctk.CTkFrame(f, fg_color="transparent")
+        riga.pack(fill="x", padx=14, pady=(12, 4))
+        etichetta(riga, "Quando lavorare", TXT, 15, True).pack(side="left")
+        scelta = ctk.CTkSegmentedButton(riga, values=list(self.QUANDO), height=28, font=font(12, True),
+                                        selected_color=CINEMA, selected_hover_color=CINEMA_H, fg_color=CARD2,
+                                        unselected_color=CARD2, text_color=TXT,
+                                        command=lambda v: migliora.imposta_quando(self.QUANDO[v]))
+        scelta.set(next((k for k, v in self.QUANDO.items() if v == s["quando"]), "Di notte (1-8)"))
+        scelta.pack(side="right")
+        etichetta(f, "Mai mentre stai guardando qualcosa. Mentre lavora il PC non va a riposo; di notte lascialo "
+                     "acceso. Su una RTX 2070 un film di 2 ore richiede alcune ore (è una stima).", DIM, 11,
+                  anchor="w", justify="left", wraplength=900).pack(anchor="w", padx=14, pady=(0, 12))
+        # lavoro in corso e coda
+        self.f_lavoro = card(self.area, corner_radius=12)
+        self.f_lavoro.grid(row=1, column=0, sticky="ew", pady=4)
+        self._disegna_lavoro()
+        if self.candidati is None:
+            return vuoto(self.area, "🔎", "Premi «Cerca i video in 720p»",
+                         "Uso i dati del Controllo file: la prima volta ci vuole qualche minuto, poi è subito "
+                         "pronto.").grid(row=2, column=0, pady=40)
+        da_fare = [c for c in self.candidati if not c["fatto"]]
+        fatti = [c for c in self.candidati if c["fatto"]]
+        f = card(self.area, corner_radius=12)
+        f.grid(row=2, column=0, sticky="ew", pady=4)
+        t = ctk.CTkFrame(f, fg_color="transparent")
+        t.pack(fill="x", padx=14, pady=(10, 4))
+        etichetta(t, "Video in 720p o meno", TXT, 15, True).pack(side="left")
+        pillola(t, str(len(da_fare)), CINEMA).pack(side="left", padx=8)
+        fuori = [c["percorso"] for c in da_fare if not c["in_coda"]]
+        if fuori:
+            ore = sum(migliora.stima_ore(c["durata"]) for c in da_fare if not c["in_coda"])
+            bottone_c(t, f"Metti tutti in coda ({len(fuori)}, circa {ore:.0f} h)",
+                      lambda: self._in_coda(fuori), width=260, height=26).pack(side="right")
+        if not da_fare:
+            etichetta(f, "Nessun video da migliorare ✓", ACC, 12).pack(anchor="w", padx=14, pady=(0, 10))
+        for c in da_fare[:150]:
+            riga = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=8)
+            riga.pack(fill="x", padx=10, pady=2)
+            sx = ctk.CTkFrame(riga, fg_color="transparent")
+            sx.pack(side="left", fill="x", expand=True, padx=10, pady=5)
+            etichetta(sx, c["rel"], TXT, 12, True, anchor="w").pack(anchor="w")
+            sotto = f"{c['larghezza']}×{c['altezza']}  ·  {c['durata']:.0f} min  ·  circa " \
+                    f"{migliora.stima_ore(c['durata']):.1f} h"
+            if c.get("errore"):
+                sotto += f"  ·  ✗ {c['errore']}"
+            etichetta(sx, sotto, BAD if c.get("errore") else DIM, 11, anchor="w").pack(anchor="w")
+            if c["in_coda"]:
+                bottone_c(riga, "Togli dalla coda", lambda p=c["percorso"]: self._togli(p), primario=False,
+                          width=130, height=26).pack(side="right", padx=8)
+                pillola(riga, "in coda", CINEMA).pack(side="right", padx=4)
+            else:
+                bottone_c(riga, "Migliora", lambda p=c["percorso"]: self._in_coda([p]), width=100,
+                          height=26).pack(side="right", padx=8)
+            bottone_c(riga, "Prova 20 s", lambda p=c["percorso"]: self.prova(p), primario=False, width=100,
+                      height=26).pack(side="right", padx=4)
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+        if fatti or s["fatti"]:
+            f = card(self.area, corner_radius=12)
+            f.grid(row=3, column=0, sticky="ew", pady=4)
+            etichetta(f, "Già migliorati", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 4))
+            for p, v in list(s["fatti"].items())[-30:][::-1]:
+                etichetta(f, f"✓ {v['quando']}  {os.path.basename(p)}", DIM, 12, anchor="w").pack(anchor="w",
+                                                                                                    padx=14)
+            ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def _disegna_lavoro(self):
+        from core import migliora
+        f = self.f_lavoro
+        for w in f.winfo_children():
+            w.destroy()
+        s = migliora.stato()
+        ic = s.get("in_corso")
+        lav = getattr(self.app, "migliora", None)
+        etichetta(f, "Adesso", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 2))
+        if ic and lav and lav.attivo:
+            frazione = ic["pezzo"] / max(ic["pezzi"], 1)
+            etichetta(f, f"✨ {os.path.basename(ic['percorso'])}: minuto {ic['pezzo']} di {ic['pezzi']}", CINEMA, 12,
+                      anchor="w").pack(anchor="w", padx=14)
+            b = ctk.CTkProgressBar(f, progress_color=CINEMA, height=8)
+            b.set(frazione)
+            b.pack(fill="x", padx=14, pady=(4, 0))
+        elif s["coda"]:
+            perche = "aspetto il momento giusto (" + {"notte": "di notte, dall'1 alle 8",
+                                                    "inattivo": "quando non usi il PC da 10 minuti",
+                                                    "sempre": "subito"}.get(s["quando"], "") + ")"
+            if ic:
+                perche = f"fermo a metà di {os.path.basename(ic['percorso'])} (minuto {ic['pezzo']} di " \
+                         f"{ic['pezzi']}): riprendo da lì, " + perche
+            etichetta(f, f"⏸ {len(s['coda'])} in coda: {perche}", DIM, 12, anchor="w", wraplength=900,
+                      justify="left").pack(anchor="w", padx=14)
+        else:
+            etichetta(f, "Niente in coda.", DIM, 12, anchor="w").pack(anchor="w", padx=14)
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
+    def _aggiorna_lavoro(self):
+        if not self.winfo_exists():
+            return
+        if self.winfo_ismapped() and getattr(self, "f_lavoro", None) is not None and self.f_lavoro.winfo_exists():
+            self._disegna_lavoro()
+        self.after(5000, self._aggiorna_lavoro)
+
+    def cerca(self):
+        from core import migliora
+        if self.lavorando:
+            return
+        self.lavorando = True
+        self.b_cerca.configure(state="disabled")
+
+        def lavora():
+            try:
+                self.candidati = migliora.candidati(cartella_media(), lambda i, n, nome: self._stato(
+                    f"Leggo i video… {i} di {n}: {nome}"))
+                self._stato(f"Trovati {len([c for c in self.candidati if not c['fatto']])} video da migliorare.")
+            except Exception as exc:
+                logging.exception("migliora cerca")
+                self._stato(f"Errore: {exc}")
+            finally:
+                self.lavorando = False
+                self.after(0, lambda: (self.b_cerca.configure(state="normal"), self.mostra()))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _in_coda(self, percorsi):
+        from core import migliora
+        migliora.metti_in_coda(percorsi)
+        for c in self.candidati or []:
+            if c["percorso"] in percorsi:
+                c["in_coda"], c["errore"] = True, None
+        self._stato(f"{len(percorsi)} in coda. " + ("Parto appena posso." if migliora.stato()["quando"] != "notte"
+                                                    else "Parto stanotte, dall'1: lascia il PC acceso."))
+        self.mostra()
+
+    def _togli(self, p):
+        from core import migliora
+        migliora.togli_dalla_coda(p)
+        for c in self.candidati or []:
+            if c["percorso"] == p:
+                c["in_coda"] = False
+        self.mostra()
+
+    def prova(self, percorso):
+        """Migliora 20 secondi e apre i due pezzi per confrontarli."""
+        from core import migliora
+        if self.lavorando:
+            return
+        self.lavorando = True
+        self._stato("Preparo la prova di 20 secondi (la prima volta scarico Real-ESRGAN, circa 45 MB)…")
+
+        def lavora():
+            try:
+                if not migliora.strumento() and not os.environ.get("MYCINEMA_MIGLIORA_FINTO"):
+                    migliora.scarica_strumento(self._stato)
+                self._stato("Miglioro 20 secondi… (qualche minuto)")
+                orig, nuovo = migliora.anteprima(percorso)
+                self._stato("Pronta: apro i due pezzi, «originale» (ingrandito normalmente) e «migliorato».")
+                if os.name == "nt":
+                    os.startfile(orig)
+                    os.startfile(nuovo)
+            except Exception as exc:
+                logging.exception("migliora prova")
+                self._stato(f"Prova non riuscita: {exc}")
+            finally:
+                self.lavorando = False
+        threading.Thread(target=lavora, daemon=True).start()
+
+
+def avvia_migliora(app):
+    """Il lavoratore che migliora i video in coda quando può."""
+    from core import migliora, streaming
+
+    def permesso():
+        try:
+            inattivo = streaming.secondi_inattivo()
+        except Exception:
+            inattivo = 0
+        return migliora.puo_lavorare_adesso(getattr(app, "guardando", False), inattivo)
+
+    lav = migliora.Lavoratore(permesso, lambda t, x: app.after(0, lambda: app.notifica(t, x)))
+    app.migliora = lav
+    lav.start()
 
 
 def _stato_leggero():
@@ -2555,7 +2788,8 @@ def avvia_guardiano_streaming(app, primo=30_000):
             return
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         minuti = int(str(impostazioni.carica().get("torna_a_dormire_min", "5")).split()[0])
-        if da_quando >= minuti * 60 and not (pg and pg.lavorando):
+        migliora_attivo = bool(getattr(app, "migliora", None) and app.migliora.attivo)
+        if da_quando >= minuti * 60 and not (pg and pg.lavorando) and not migliora_attivo:
             stato["risveglio"] = None
             logging.info("risvegliato e non usato: torno in sospensione")
             app.after(0, streaming.sospendi)

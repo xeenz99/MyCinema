@@ -279,32 +279,48 @@ def trasferisci(voce, log=print, avanzamento=None):
         return False
     tmp = a + ".dd_parziale"
     try:
-        if time.time() - os.path.getmtime(tmp) < 120:
+        eta = time.time() - os.path.getmtime(tmp)
+        if eta < 120:
             log(f"  copia già in corso, la lascio finire: {voce['rel']}")
             return False
+        pronto = os.path.getsize(tmp) == voce["dimensione"]
     except OSError:
-        pass
-    try:
-        with open(da, "rb") as fi, open(tmp, "wb") as fo:
-            fatti = 0
-            while True:
-                blocco = fi.read(8 * 1024 * 1024)
-                if not blocco:
-                    break
-                fo.write(blocco)
-                fatti += len(blocco)
-                if avanzamento:
-                    avanzamento(fatti, voce["dimensione"])
-        shutil.copystat(da, tmp)
-        if os.path.getsize(tmp) != voce["dimensione"]:
-            raise OSError("copia incompleta")
-        os.replace(tmp, a)
-    except OSError as exc:
-        log(f"  saltato ({getattr(exc, 'strerror', None) or exc}): {voce['rel']}")
+        pronto = False
+    if not pronto:   # copia (se una copia completa è già lì da un giro prima, non la rifaccio)
         try:
-            os.remove(tmp)
+            with open(da, "rb") as fi, open(tmp, "wb") as fo:
+                fatti = 0
+                while True:
+                    blocco = fi.read(8 * 1024 * 1024)
+                    if not blocco:
+                        break
+                    fo.write(blocco)
+                    fatti += len(blocco)
+                    if avanzamento:
+                        avanzamento(fatti, voce["dimensione"])
+            if os.path.getsize(tmp) != voce["dimensione"]:
+                raise OSError("copia incompleta")
+        except OSError as exc:
+            log(f"  saltato ({getattr(exc, 'strerror', None) or exc}): {voce['rel']}")
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return False
+        try:
+            shutil.copystat(da, tmp)
         except OSError:
             pass
+    # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
+    # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
+    for tentativo in range(60):
+        try:
+            os.replace(tmp, a)
+            break
+        except OSError:
+            time.sleep(2)
+    else:
+        log(f"  copia finita ma il file è ancora in uso: lo rinomino al prossimo giro: {voce['rel']}")
         return False
     if voce["modo"] == "sposta":
         try:

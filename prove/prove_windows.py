@@ -228,6 +228,20 @@ def _():
     # mentre un giro è in corso (un film grande che si copia) non ne parte un secondo sullo stesso file
     with raccolta._in_corso:
         assert raccolta.raccogli(dst)[0] == []
+    # una copia completa rimasta da un giro prima (file che era in uso) viene solo rinominata, non rifatta
+    d2 = tempfile.mkdtemp()
+    sorgente = os.path.join(d2, "film.mkv")
+    with open(sorgente, "wb") as f:
+        f.write(b"y" * 5000)
+    arrivo = os.path.join(d2, "Film", "Film (2020).mkv")
+    os.makedirs(os.path.dirname(arrivo))
+    with open(arrivo + ".dd_parziale", "wb") as f:
+        f.write(b"y" * 5000)
+    vecchio = time.time() - 600
+    os.utime(arrivo + ".dd_parziale", (vecchio, vecchio))
+    voce = {"sorgente": sorgente, "destinazione": arrivo, "modo": "sposta", "dimensione": 5000, "rel": "film.mkv"}
+    raccolta._stesso_disco = lambda a, b: False   # come tra due dischi
+    assert raccolta.trasferisci(voce, print) and os.path.exists(arrivo) and not os.path.exists(sorgente)
     return {"motivo": dubbi[0]["motivo"], "nuovo": dubbi[0]["nuovo"]}
 
 

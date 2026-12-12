@@ -548,17 +548,25 @@ def _():
     streaming.anime_con_anilist(print)
     assert streaming.attiva_anteprime(print) >= 2 and streaming.anteprime_attive()
     t = streaming._attivita_anteprime(streaming._token())
-    assert t and streaming._solo_di_notte(t), (t or {}).get("Triggers")
+    assert t and streaming._a_intervalli(t), (t or {}).get("Triggers")
     rip = streaming.statistiche_riproduzione()
     assert rip is not None and "dispositivi" in rip, rip
     return {"plugin": sorted(installati), "riproduzione": rip}
 
 
 
-@prova("PC leggero: scansione di Jellyfin di notte")
+@prova("PC leggero: scansione di Jellyfin ogni 6 ore, lavori pesanti fermati e ripresi")
 def _():
     from core import pc_leggero
     assert pc_leggero.sistema_jellyfin(print) and pc_leggero.jellyfin_leggero() is True
+    from core import streaming
+    tok = streaming._token()
+    t = streaming._attivita_anteprime(tok)
+    streaming._richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)   # parte...
+    time.sleep(2)
+    fermati = streaming.ferma_lavori_pesanti()                                     # ...stai guardando: si ferma
+    ripartiti = streaming.riprendi_lavori_pesanti()                                # ...hai finito: riparte
+    assert set(ripartiti) == set(fermati), (fermati, ripartiti)
     return pc_leggero.stato()
 
 

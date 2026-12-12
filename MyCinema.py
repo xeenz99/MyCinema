@@ -563,7 +563,7 @@ class App(ctk.CTk):
         if in_sfondo and self.icona.attiva:
             self.withdraw()
         self.after(t(8 * 60, 5), self.controlla_aggiornamenti)
-        # chi aveva le anteprime «di giorno» (1.2.x) le ha spostate di notte: facevano bloccare i video
+        # anteprime e scansione di Jellyfin impostate come vuole MyCinema (ogni 2 e 6 ore, in pausa mentre guardi)
         def _anteprime():
             try:
                 from core import impostazioni as _imp, streaming as _st
@@ -571,7 +571,7 @@ class App(ctk.CTk):
                     _st.sistema_anteprime_vecchie(lambda *_: None)
             except Exception:
                 pass
-            try:   # la scansione completa di Jellyfin si fa di notte, così non intasa il disco dei film
+            try:   # scansione completa di Jellyfin ogni 6 ore (in pausa mentre guardi)
                 from core import impostazioni as _imp, pc_leggero as _pl
                 if _imp.carica().get("pc_leggero", True) and _pl.da_sistemare():
                     _pl.sistema(logging.info)

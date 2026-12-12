@@ -4,3 +4,7 @@
 - Il file migliorato prende il posto dell'originale con lo stesso nome (audio, sottotitoli e capitoli restano; per Jellyfin è lo stesso file, i visti non cambiano). L'originale va nel Cestino.
 - «Prova 20 s»: migliora un pezzetto e lo apre accanto allo stesso pezzo ingrandito normalmente, per vedere la differenza prima di decidere.
 - L'avanzamento si vede anche in «Cosa sta facendo».
+
+**Mentre guardi si ferma tutto**
+- Anteprime delle scene (ogni 2 ore) e scansione completa di Jellyfin (ogni 6 ore) ora si fanno anche di giorno: appena inizi a guardare qualcosa MyCinema le ferma, e le fa ripartire 5 minuti dopo che hai finito (riprendono da dove erano).
+- La pagina «Cosa sta facendo» non lampeggia più: aggiorna solo le scritte che cambiano.

@@ -994,8 +994,8 @@ def installa_plugin(nomi, log=print, riavvia=True):
     return esito
 
 
-ORA_ANTEPRIME = 3          # le anteprime si creano di notte, alle 3...
-ORE_ANTEPRIME = 4          # ...e si fermano da sole dopo 4 ore, per non rallentare chi guarda di giorno
+OGNI_ORE_ANTEPRIME = 2     # le anteprime si creano anche di giorno, ogni 2 ore (solo per i video che non le hanno):
+                           # mentre guardi qualcosa MyCinema le ferma, e le fa ripartire quando hai finito
 _ORA = 36_000_000_000      # un'ora in «tick» di Jellyfin
 
 
@@ -1006,16 +1006,16 @@ def _attivita_anteprime(tok):
     return None
 
 
-def _solo_di_notte(t):
+def _a_intervalli(t, ore=None):
+    ore = ore or OGNI_ORE_ANTEPRIME
     trig = (t or {}).get("Triggers") or []
-    return len(trig) == 1 and trig[0].get("Type") == "DailyTrigger" \
-        and trig[0].get("TimeOfDayTicks") == ORA_ANTEPRIME * _ORA and trig[0].get("MaxRuntimeTicks")
+    return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" and trig[0].get("IntervalTicks") == ore * _ORA
 
 
 def attiva_anteprime(log=print):
     """Anteprime mentre scorri (Trickplay): le miniature delle scene quando vai avanti o indietro.
-    Le crea per le librerie Serie TV, Anime e Film SOLO DI NOTTE (dalle 3, per al massimo 4 ore): crearle
-    occupa la scheda video e il disco, e di giorno faceva bloccare i video sul telefono e sulla TV."""
+    Le crea per le librerie Serie TV, Anime e Film, ogni 2 ore (solo per i video che non le hanno ancora).
+    Crearle occupa la scheda video e il disco: mentre guardi qualcosa MyCinema le ferma e poi le fa ripartire."""
     tok = _token()
     fatte = 0
     for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
@@ -1039,19 +1039,15 @@ def attiva_anteprime(log=print):
         t = _attivita_anteprime(tok)
         if t:
             _richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
-                       [{"Type": "DailyTrigger", "TimeOfDayTicks": ORA_ANTEPRIME * _ORA,
-                         "MaxRuntimeTicks": ORE_ANTEPRIME * _ORA}], token=tok)
-            if (t.get("State") or "") == "Running":   # se sta andando adesso, la fermo: riprende stanotte
-                _richiesta("DELETE", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
-                log("Creazione delle anteprime fermata: riprende stanotte")
+                       [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_ANTEPRIME * _ORA}], token=tok)
     except Exception:
         pass
-    log(f"Anteprime attivate in {fatte} librerie (si creano di notte)")
+    log(f"Anteprime attivate in {fatte} librerie (si creano ogni 2 ore, in pausa mentre guardi)")
     return fatte
 
 
 def anteprime_attive():
-    """Vere solo se sono attive E impostate per crearsi di notte (le versioni prima le creavano anche di giorno)."""
+    """Vere solo se sono attive e impostate come vuole MyCinema (ogni 2 ore, non durante la scansione)."""
     try:
         tok = _token()
         libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
@@ -1062,13 +1058,13 @@ def anteprime_attive():
             o = x.get("LibraryOptions") or {}
             if not o.get("EnableTrickplayImageExtraction") or o.get("ExtractTrickplayImagesDuringLibraryScan"):
                 return False
-        return bool(_solo_di_notte(_attivita_anteprime(tok)))
+        return bool(_a_intervalli(_attivita_anteprime(tok)))
     except Exception:
         return False
 
 
 def sistema_anteprime_vecchie(log=print):
-    """Chi aveva attivato le anteprime con la 1.2.x le ha «di giorno»: le sposto di notte senza chiedere."""
+    """Chi aveva attivato le anteprime con una versione precedente: le sistemo senza chiedere."""
     try:
         tok = _token()
         libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
@@ -1123,3 +1119,45 @@ def statistiche_riproduzione():
         return None
     return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
             "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi}}
+
+
+# --------------------------------------------------------------------------- lavori pesanti: pausa mentre guardi
+def _pesante(t):
+    """Anteprime, scansione della libreria, analisi delle sigle: usano disco e scheda video."""
+    testo = f"{t.get('Key') or ''} {t.get('Name') or ''}".lower()
+    return ("trickplay" in testo or (t.get("Key") or "") == "RefreshLibrary" or "intro" in testo
+            or "segment" in testo or "chapter" in testo)
+
+
+def ferma_lavori_pesanti():
+    """Ferma i lavori pesanti di Jellyfin in corso e ricorda quali erano (per farli ripartire dopo)."""
+    tok = _token()
+    fermati = []
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok, timeout=10) or []:
+        if _pesante(t) and (t.get("State") or "") in ("Running", "Cancelling"):
+            try:
+                _richiesta("DELETE", f"/ScheduledTasks/Running/{t['Id']}", token=tok, timeout=10)
+                fermati.append(t["Id"])
+            except Exception:
+                pass
+    if fermati:
+        imp = impostazioni.carica()
+        impostazioni.imposta("jellyfin_fermati", sorted(set(imp.get("jellyfin_fermati") or []) | set(fermati)))
+    return fermati
+
+
+def riprendi_lavori_pesanti():
+    """Fa ripartire i lavori fermati mentre guardavi (riprendono da dove erano: rifanno solo quello che manca)."""
+    ids = impostazioni.carica().get("jellyfin_fermati") or []
+    if not ids:
+        return []
+    tok = _token()
+    ripartiti = []
+    for i in ids:
+        try:
+            _richiesta("POST", f"/ScheduledTasks/Running/{i}", token=tok, timeout=10)
+            ripartiti.append(i)
+        except Exception:
+            pass
+    impostazioni.imposta("jellyfin_fermati", [])
+    return ripartiti

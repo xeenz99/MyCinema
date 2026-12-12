@@ -2,6 +2,7 @@
 
 import datetime as dt
 import collections
+import json
 import logging
 import os
 import threading
@@ -2143,7 +2144,7 @@ class PaginaStreaming(ctk.CTkFrame):
 
     def pc_leggero(self):
         from core import pc_leggero
-        self.app.stato("Sposto di notte la scansione di Jellyfin…")
+        self.app.stato("Sistemo la scansione di Jellyfin…")
 
         def lavora():
             pc_leggero.sistema(self.app.stato)
@@ -2263,7 +2264,7 @@ class PaginaStreaming(ctk.CTkFrame):
             ok = st.get("anteprime")
             mancano += not ok
             righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai "
-                                                  "avanti o indietro (si creano di notte, così non rallentano i video)")
+                                                  "avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)")
             self._passo(8, "+", "Extra di Jellyfin", "tutti attivi" if not mancano else f"{mancano} da attivare",
                         ACC if not mancano else CINEMA, "\n".join(righe),
                         [] if not mancano else [("Attiva tutto", self.extra, True)])
@@ -2271,14 +2272,15 @@ class PaginaStreaming(ctk.CTkFrame):
         leg = st.get("leggero") or {}
         if any(v is not None for v in leg.values()):
             righe, mancano = [], 0
-            for chiave, nome, cosa in (("jellyfin", "Jellyfin", "rilegge tutta la libreria di notte (i file nuovi li "
+            for chiave, nome, cosa in (("jellyfin", "Jellyfin", "rilegge tutta la libreria ogni 6 ore (i file nuovi li "
                                         "vede subito)"),):
                 v = leg.get(chiave)
                 if v is None:
                     continue
                 mancano += not v
                 righe.append(("✓ " if v else "• ") + f"{nome}: {cosa}")
-            righe.append("Mentre guardi qualcosa, anche la Raccolta e la copia sul telefono aspettano.")
+            righe.append("Mentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e "
+                         "Migliora qualità. Riparte da solo 5 minuti dopo che hai finito.")
             self._passo(9, "⚡", "PC leggero", "a posto" if not mancano else "da sistemare",
                         ACC if not mancano else WARN, "\n".join(righe),
                         [] if not mancano else [("Sistema", self.pc_leggero, True)])
@@ -2365,7 +2367,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 if esito.get("AniList"):
                     streaming.anime_con_anilist(self.app.stato)
                 streaming.attiva_anteprime(self.app.stato)
-                note.append("Anteprime: attivate (si creano di notte, dalle 3)")
+                note.append("Anteprime: attivate (si creano ogni 2 ore, in pausa mentre guardi)")
                 testo = "Fatto.\n\n" + "\n".join(note)
             except Exception as exc:
                 testo = f"Non sono riuscito a finire: {exc}\n\n" + "\n".join(note)
@@ -2454,19 +2456,38 @@ class PaginaAttivita(ctk.CTkFrame):
         self.mostra()
 
     def _riquadro(self, r, titolo, righe):
-        f = card(self.area, corner_radius=12)
-        f.grid(row=r, column=0, sticky="ew", pady=4)
-        etichetta(f, titolo, TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 4))
-        for testo, colore in righe or [("—", DIM)]:
-            etichetta(f, testo, colore, 12, anchor="w", justify="left", wraplength=880).pack(anchor="w", padx=16,
-                                                                                            pady=1)
-        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+        """Crea il riquadro la prima volta; dopo cambia solo le scritte (niente lampeggi)."""
+        righe = righe or [("—", DIM)]
+        if not hasattr(self, "_riquadri"):
+            self._riquadri = {}
+        esistente = self._riquadri.get(r)
+        if esistente and esistente["f"].winfo_exists() and len(esistente["etichette"]) == len(righe):
+            for et, (testo, colore) in zip(esistente["etichette"], righe):
+                if et.cget("text") != testo or et.cget("text_color") != colore:
+                    et.configure(text=testo, text_color=colore)
+            return
+        if esistente and esistente["f"].winfo_exists():
+            for et in esistente["etichette"]:
+                et.destroy()
+            f, vuota = esistente["f"], esistente["fine"]
+            vuota.destroy()
+        else:
+            f = card(self.area, corner_radius=12)
+            f.grid(row=r, column=0, sticky="ew", pady=4)
+            etichetta(f, titolo, TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 4))
+        etichette = []
+        for testo, colore in righe:
+            et = etichetta(f, testo, colore, 12, anchor="w", justify="left", wraplength=880)
+            et.pack(anchor="w", padx=16, pady=1)
+            etichette.append(et)
+        fine = ctk.CTkFrame(f, height=8, fg_color="transparent")
+        fine.pack()
+        self._riquadri[r] = {"f": f, "etichette": etichette, "fine": fine}
 
     def mostra(self):
         from core import attivita
         if not self.winfo_exists():
             return
-        svuota(self.area)
         ora = time.time()
         in_corso, finiti = attivita.adesso()
         self._riquadro(0, "In corso", [(f"⏳ {v['testo']} — da {attivita.durata(ora - v['inizio'])}"
@@ -2500,7 +2521,8 @@ class PaginaAttivita(ctk.CTkFrame):
             pass
         if getattr(self.app, "guardando", False):
             attese.append(("🎬 Stai guardando qualcosa: Raccolta e copia sul telefono aspettano che finisci", WARN))
-        attese.append(("🌙 Di notte: anteprime delle scene (dalle 3) e scansione completa di Jellyfin (alle 4)", DIM))
+        attese.append(("🖼 Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
+                       "fermano e ripartono quando hai finito", DIM))
         self._riquadro(1, "In attesa", attese)
         self._riquadro(2, "Finiti di recente", [
             (f"{'✓' if v['esito'] == 'ok' else '✗'} {dt.datetime.fromtimestamp(v['fine']).strftime('%H:%M')}  "
@@ -2642,11 +2664,15 @@ class PaginaMigliora(ctk.CTkFrame):
     def _disegna_lavoro(self):
         from core import migliora
         f = self.f_lavoro
-        for w in f.winfo_children():
-            w.destroy()
         s = migliora.stato()
         ic = s.get("in_corso")
         lav = getattr(self.app, "migliora", None)
+        firma = json.dumps([ic, s["coda"], s["quando"], bool(lav and lav.attivo)], sort_keys=True, default=str)
+        if getattr(f, "_firma", None) == firma:
+            return   # niente di cambiato: non ridisegno (niente lampeggi)
+        f._firma = firma
+        for w in f.winfo_children():
+            w.destroy()
         etichetta(f, "Adesso", TXT, 15, True).pack(anchor="w", padx=14, pady=(10, 2))
         if ic and lav and lav.attivo:
             frazione = ic["pezzo"] / max(ic["pezzi"], 1)
@@ -2855,6 +2881,25 @@ def avvia_guardiano_streaming(app, primo=30_000):
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
             app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
+            # i lavori pesanti di Jellyfin (anteprime, scansione, sigle) si fermano mentre guardi e ripartono dopo
+            if app.guardando != stato.get("jellyfin_fermo", False):
+                try:
+                    if app.guardando:
+                        fermati = streaming.ferma_lavori_pesanti()
+                        if fermati:
+                            logging.info("stai guardando: fermati %d lavori di Jellyfin", len(fermati))
+                    else:
+                        ripartiti = streaming.riprendi_lavori_pesanti()
+                        if ripartiti:
+                            logging.info("hai finito di guardare: ripartiti %d lavori di Jellyfin", len(ripartiti))
+                    stato["jellyfin_fermo"] = app.guardando
+                except Exception:
+                    logging.exception("lavori pesanti jellyfin")
+            elif app.guardando and stato.get("giri", 0) % 5 == 0:
+                try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
+                    streaming.ferma_lavori_pesanti()
+                except Exception:
+                    pass
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
             finito = bool(stato.get("guardava") - elementi) if stato.get("guardava") else False   # finito un episodio

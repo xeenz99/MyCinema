@@ -1,10 +1,10 @@
-"""PC leggero: la scansione completa della libreria di Jellyfin si fa di notte (i file nuovi li vede subito lo
-stesso), così non intasa il disco dei film mentre guardi."""
+"""PC leggero: la scansione completa della libreria di Jellyfin si fa ogni 6 ore (i file nuovi li vede subito lo
+stesso); mentre guardi qualcosa MyCinema la ferma e la fa ripartire dopo."""
 import logging
 
 from core import impostazioni
 
-ORA_SCANSIONE_JELLYFIN = 4           # Jellyfin: scansione completa della libreria alle 4 di notte
+OGNI_ORE_SCANSIONE = 6               # Jellyfin: scansione completa della libreria ogni 6 ore
 _ORA = 36_000_000_000                # un'ora in «tick» di Jellyfin
 
 
@@ -26,12 +26,12 @@ def jellyfin_leggero():
     if not t:
         return None
     trig = t.get("Triggers") or []
-    return len(trig) == 1 and trig[0].get("Type") == "DailyTrigger" \
-        and trig[0].get("TimeOfDayTicks") == ORA_SCANSIONE_JELLYFIN * _ORA
+    return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" \
+        and trig[0].get("IntervalTicks") == OGNI_ORE_SCANSIONE * _ORA
 
 
 def sistema_jellyfin(log=print):
-    """Scansione completa della libreria solo di notte; i file nuovi li vede subito col controllo in tempo reale."""
+    """Scansione completa della libreria ogni 6 ore; i file nuovi li vede subito col controllo in tempo reale."""
     from core import streaming
     tok = streaming._token()
     for lib in streaming._richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
@@ -43,8 +43,8 @@ def sistema_jellyfin(log=print):
     t = _attivita_scansione(tok)
     if t:
         streaming._richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
-                             [{"Type": "DailyTrigger", "TimeOfDayTicks": ORA_SCANSIONE_JELLYFIN * _ORA}], token=tok)
-        log("Jellyfin: scansione completa della libreria di notte (i file nuovi li vede subito)")
+                             [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_SCANSIONE * _ORA}], token=tok)
+        log("Jellyfin: scansione completa della libreria ogni 6 ore (i file nuovi li vede subito)")
         return True
     return False
 

@@ -229,9 +229,16 @@ def _pezzo(percorso, info, i, lavoro):
     ffmpeg = controllo_file._strumento("ffmpeg")
     per_pezzo = max(1, round(PEZZO_S * info["fps"]))
     inizio = i * per_pezzo / info["fps"]
-    _esegui([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{inizio:.6f}", "-i", percorso,
-             "-map", "0:v:0", "-frames:v", str(per_pezzo), "-fps_mode", "passthrough", "-q:v", "2",
-             os.path.join(entrata, "%06d.jpg")])
+    if inizio >= info["durata_s"] - 0.5 / max(info["fps"], 1):
+        return None   # finito il video
+    try:
+        _esegui([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{inizio:.6f}", "-i", percorso,
+                 "-map", "0:v:0", "-frames:v", str(per_pezzo), "-fps_mode", "passthrough", "-q:v", "2",
+                 os.path.join(entrata, "%06d.jpg")])
+    except RuntimeError as exc:
+        if "Nothing was written" in str(exc) or "received no packets" in str(exc):
+            return None   # oltre la fine del video
+        raise
     if not os.listdir(entrata):
         return None   # finito il video
     _ingrandisci(entrata, uscita)

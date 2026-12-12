@@ -352,7 +352,11 @@ def scheda_di_rete():
         try:
             armati = subprocess.run(["powercfg", "/devicequery", "wake_armed"], capture_output=True, text=True,
                                     encoding="utf-8", errors="replace", creationflags=NO_WINDOW).stdout
-            d["sveglia_attiva"] = d.get("descrizione", "") in armati
+            desc = (d.get("descrizione") or "").strip().lower()
+            righe = [r.strip().lower() for r in armati.splitlines() if r.strip()]
+            # stessa scheda anche se Windows aggiunge «#2» o accorcia il nome
+            d["sveglia_attiva"] = bool(desc) and any(r == desc or r.startswith(desc[:28]) or desc.startswith(r[:28])
+                                                     for r in righe)
         except Exception:
             d["sveglia_attiva"] = None
     return d

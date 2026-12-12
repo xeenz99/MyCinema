@@ -2145,7 +2145,10 @@ class PaginaStreaming(ctk.CTkFrame):
             self._passo(2, 3, "Risveglio dal riposo", "nessun cavo", BAD,
                         "Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo via cavo.")
         else:
-            attivo = sc.get("wol_magic") == "Enabled" and sc.get("sveglia_attiva")
+            # basta un segno: la scheda risulta «armata» per il risveglio, il pacchetto magico è attivo,
+            # oppure mi hai detto tu che funziona (alcune letture di Windows servono i permessi di amministratore)
+            attivo = bool(sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled"
+                          or imp.get("risveglio_confermato"))
             mac = (sc.get("mac") or "").replace("-", ":")
             testo = (f"Scheda: {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}\n"
                      + ("La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il "
@@ -2160,7 +2163,9 @@ class PaginaStreaming(ctk.CTkFrame):
                 testo += "\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo."
             self._passo(2, 3, "Risveglio dal riposo", "attivo" if attivo else "da attivare", ACC if attivo else WARN, testo,
                         [("Il PC non si sospende?", self.sblocca_sospensione, False)] if attivo else
-                        [("Attiva il risveglio", self.prepara, True)])
+                        [("Attiva il risveglio", self.prepara, True),
+                         ("Funziona già ✓", lambda: (impostazioni.imposta("risveglio_confermato", True),
+                                                     self.controlla()), False)])
         # extra sulla TV: salta la sigla, saghe come collezioni
         if info and imp.get("jellyfin_token"):
             sigla = st.get("sigla")

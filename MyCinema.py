@@ -1,0 +1,840 @@
+"""MyCinema: film, serie TV e anime.
+
+La tua libreria con gli episodi mancanti e le uscite, i consigli, la raccolta dai download, lo streaming
+sulla TV con Jellyfin e la copia sul telefono.
+"""
+
+import logging
+import os
+import sys
+import threading
+from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
+
+from core import aggiornamenti, android, catalogo, impostazioni, migrazione, sfondo, sincronizza
+from core.versione import VERSIONE
+from ui import tema
+from ui.finestra import BarraTitolo, colora_cornice, integra
+from ui.impostazioni import PaginaImpostazioni
+from ui.pagine_media import (PaginaConsigliati, PaginaDaRecuperare, PaginaLibreria, PaginaRaccolta, PaginaStreaming,
+                             PaginaUscite, avvia_controllo_uscite, avvia_guardiano_streaming, avvia_raccolta_automatica)
+from ui.sincronizza_ui import FinestraAnteprima, FinestraCartelleTel
+from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, SIDEBAR, TXT, WARN, bottone, card,
+                     font, intestazione, sezione)
+
+APP = "MyCinema"
+migrazione.da_devicedesk()   # la prima volta porta qui libreria, impostazioni e chiavi che erano in DeviceDesk
+DATI = android.cartella_dati()
+logging.basicConfig(filename=os.path.join(DATI, "mycinema.log"), level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(message)s")
+
+
+def svuota(w):
+    for c in w.winfo_children():
+        c.destroy()
+
+
+def gb(byte):
+    byte = byte or 0
+    return f"{byte / 1024 ** 3:.1f} GB" if byte >= 1024 ** 3 else f"{byte / 1024 ** 2:.0f} MB"
+
+
+# =========================================================================== al telefono
+class PaginaSincronizza(ctk.CTkFrame):
+    def __init__(self, master, app):
+        super().__init__(master, fg_color="transparent")
+        self.app = app
+        imp = sincronizza.carica_impostazioni()
+        self.pc = ctk.StringVar(value=imp.get("cartella_pc", ""))
+        self.tel = ctk.StringVar(value=imp.get("cartella_tel", "/sdcard/Movies/MyCinema"))
+        self.specchio = ctk.BooleanVar(value=imp.get("specchio", False))
+        self.auto = ctk.BooleanVar(value=imp.get("auto", False))
+        self.altrove = ctk.BooleanVar(value=imp.get("altrove", True))
+        self.ordina = ctk.BooleanVar(value=imp.get("ordina", False))
+        self.titoli = ctk.BooleanVar(value=imp.get("titoli", True))
+        self.ordina_pc = ctk.BooleanVar(value=imp.get("ordina_pc", False))
+        self.doppia = ctk.BooleanVar(value=imp.get("doppia", True))
+        self.wifi = list(imp.get("wifi", []))
+        self.stop = threading.Event()
+        self.in_corso = False
+        self.ultima_firma, self.ultimo_tel = None, None
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(4, weight=1)
+
+        intestazione(self, "Al telefono", "Metti film e serie in una cartella del PC: arrivano sul telefono via "
+                     "cavo o Wi-Fi, completi e senza doppioni.", "🔄").grid(row=0, column=0, rowspan=2, sticky="ew", pady=(0, 14))
+
+        box = card(self, corner_radius=16)
+        box.grid(row=2, column=0, sticky="ew")
+        box.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(box, text="Cartella del PC", font=font(13), text_color=DIM).grid(row=0, column=0, sticky="w", padx=16, pady=8)
+        ctk.CTkEntry(box, textvariable=self.pc, height=36, corner_radius=9, border_width=1, border_color=LINE, fg_color=CARD2, text_color=TXT
+                     ).grid(row=0, column=1, sticky="ew", pady=8)
+        bottone(box, "Scegli…", lambda: self.pc.set(filedialog.askdirectory() or self.pc.get()),
+                primario=False, width=90).grid(row=0, column=2, padx=16)
+        ctk.CTkLabel(box, text="Cartella del telefono", font=font(13), text_color=DIM).grid(row=1, column=0, sticky="w", padx=16, pady=8)
+        ctk.CTkComboBox(box, variable=self.tel, height=36, corner_radius=9, border_width=1, border_color=LINE, fg_color=CARD2, text_color=TXT,
+                        button_color=LINE, values=["/sdcard/Movies/MyCinema"] + sincronizza.CARTELLE_TELEFONO
+                        ).grid(row=1, column=1, sticky="ew", pady=8)
+        bottone(box, "Sfoglia…", self.sfoglia_telefono, primario=False, width=90).grid(row=1, column=2, padx=16)
+        opz = ctk.CTkFrame(box, fg_color="transparent")
+        opz.grid(row=2, column=0, columnspan=3, sticky="w", padx=16, pady=(4, 14))
+        ctk.CTkCheckBox(opz, text="Sincronizza da solo quando colleghi il telefono o aggiungi file", variable=self.auto,
+                        fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff", border_color=LINE2, text_color=TXT, font=font(12),
+                        command=self.salva).pack(anchor="w", pady=2)
+        ctk.CTkCheckBox(opz, text="Non copiare i file già presenti altrove sul telefono (stesso nome e dimensione)",
+                        variable=self.altrove, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        ctk.CTkCheckBox(opz, text="Togli dal telefono i file che cancelli dal PC (solo quelli copiati da DeviceDesk)",
+                        variable=self.specchio, fg_color=WARN, hover_color=WARN, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        ctk.CTkCheckBox(opz, text="Più veloce: se il telefono è collegato sia col cavo sia in Wi-Fi, usa tutti e due insieme",
+                        variable=self.doppia, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", pady=2)
+        riga_s = ctk.CTkFrame(opz, fg_color="transparent")
+        riga_s.pack(anchor="w", pady=(8, 2))
+        ctk.CTkCheckBox(riga_s, text="Serie TV e film: rinomina e ordina per serie e stagione (Serie TV › Nome › Stagione 01)",
+                        variable=self.ordina, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12, True), command=self.salva).pack(side="left")
+        bottone(riga_s, "Anteprima nomi", self.anteprima, primario=False, width=130, height=28).pack(side="left", padx=10)
+        ctk.CTkCheckBox(opz, text="Metti il titolo dell'episodio nel nome, se c'è (es. «Dark - S01E03 - Passato e presente»)",
+                        variable=self.titoli, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", padx=(28, 0),
+                                                                                                    pady=2)
+        ctk.CTkCheckBox(opz, text="Sistema i nomi anche nella cartella del PC (si può annullare dall'anteprima)",
+                        variable=self.ordina_pc, fg_color=PRIM, hover_color=PRIM_H, checkmark_color="#ffffff",
+                        border_color=LINE2, text_color=TXT, font=font(12), command=self.salva).pack(anchor="w", padx=(28, 0),
+                                                                                                    pady=2)
+
+        wf = ctk.CTkFrame(box, fg_color=CARD2, corner_radius=12)
+        wf.grid(row=3, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 14))
+        ctk.CTkLabel(wf, text="📶  COLLEGAMENTO WI-FI", font=font(11, True), text_color=DIM).pack(side="left", padx=12, pady=10)
+        self.l_wifi = ctk.CTkLabel(wf, text="non configurato" if not self.wifi else f"ultimo: {self.wifi[-1]}",
+                                   font=font(12), text_color=DIM)
+        self.l_wifi.pack(side="left", padx=6)
+        bottone(wf, "Associa senza cavo (codice)", self.associa_dialogo, primario=False, width=210
+                ).pack(side="right", padx=(4, 10), pady=8)
+        bottone(wf, "Attiva Wi-Fi (con cavo collegato)", self.attiva_wifi, primario=False, width=240
+                ).pack(side="right", padx=4, pady=8)
+
+        az = ctk.CTkFrame(self, fg_color="transparent")
+        az.grid(row=3, column=0, sticky="ew", pady=12)
+        self.b_vai = bottone(az, "🔄  Sincronizza ora", self.avvia, width=180)
+        self.b_vai.pack(side="left")
+        bottone(az, "Controlla differenze", self.differenze, primario=False, width=170).pack(side="left", padx=8)
+        self.b_stop = bottone(az, "■  Ferma", lambda: self.stop.set(), primario=False, width=100, state="disabled")
+        self.b_stop.pack(side="left")
+
+        stato = card(self, corner_radius=16)
+        stato.grid(row=4, column=0, sticky="nsew")
+        stato.grid_columnconfigure(0, weight=1)
+        stato.grid_rowconfigure(3, weight=1)
+        self.l_file = ctk.CTkLabel(stato, text="Pronto.", font=font(14, True), text_color=TXT, anchor="w")
+        self.l_file.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 4))
+        self.barra = ctk.CTkProgressBar(stato, height=12, progress_color=ACC, fg_color=CARD2)
+        self.barra.grid(row=1, column=0, sticky="ew", padx=16)
+        self.barra.set(0)
+        self.l_dett = ctk.CTkLabel(stato, text="", font=font(12), text_color=DIM, anchor="w")
+        self.l_dett.grid(row=2, column=0, sticky="ew", padx=16, pady=(4, 6))
+        self.log = ctk.CTkTextbox(stato, fg_color=CARD2, corner_radius=10, font=("Consolas", 12), text_color=TXT)
+        self.log.grid(row=3, column=0, sticky="nsew", padx=16, pady=(0, 16))
+
+        self.after(3000, self._ciclo_auto)
+
+    # ------------------------------------------------------------ utilità
+    def salva(self):
+        sincronizza.salva_impostazioni({"cartella_pc": self.pc.get(), "cartella_tel": self.tel.get(),
+                                        "specchio": self.specchio.get(), "auto": self.auto.get(),
+                                        "altrove": self.altrove.get(), "ordina": self.ordina.get(),
+                                        "titoli": self.titoli.get(), "ordina_pc": self.ordina_pc.get(),
+                                        "doppia": self.doppia.get(),
+                                        "wifi": self.wifi[-5:]})
+
+    def scrivi(self, msg):
+        self.after(0, lambda: (self.log.insert("end", msg + "\n"), self.log.see("end")))
+        self.app.stato(msg)
+
+    def _telefono(self, avvisa=True):
+        d = self.app.pagine["telefoni"].dispositivo
+        if d and d["tipo"] == "android" and d["stato"] == "device":
+            return d["seriale"]
+        try:
+            if not android.percorso_adb():
+                android.scarica_adb(self.scrivi)
+            pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+            if not pronti and (self.wifi or avvisa):
+                if android.riconnetti(reversed(self.wifi), self.scrivi):
+                    pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+        except Exception:
+            pronti = []
+        if pronti:
+            pronti.sort(key=android.e_wifi)  # prima il cavo (più veloce), poi il Wi-Fi
+            return pronti[0]
+        if avvisa:
+            self.after(0, lambda: messagebox.showinfo(APP, "Nessun telefono trovato. Collegalo con il cavo (Debug USB attivo) "
+                                                           "oppure configura il Wi-Fi qui sopra."))
+        return None
+
+    def _controlla(self):
+        if not self.pc.get() or not os.path.isdir(self.pc.get()):
+            messagebox.showwarning(APP, "Scegli una cartella del PC valida.")
+            return False
+        if not self.tel.get().startswith("/sdcard/"):
+            messagebox.showwarning(APP, "La cartella del telefono deve iniziare con /sdcard/")
+            return False
+        self.salva()
+        return True
+
+    def _avanzamento(self, a):
+        def aggiorna():
+            frazione = a["byte"] / a["tot_byte"] if a["tot_byte"] else 1
+            self.barra.set(frazione)
+            mancano = (a["tot_byte"] - a["byte"]) / a["velocita"] if a["velocita"] > 0 else 0
+            self.l_file.configure(text=f"{a['file']}")
+            self.l_dett.configure(text=("cavo + Wi-Fi  ·  " if a.get("strade", 1) > 1 else "") +
+                                  f"file {a['n']} di {a['tot_file']}  ·  {gb(a['byte'])} di "
+                                       f"{gb(a['tot_byte'])} ({frazione:.0%})  ·  "
+                                       f"{a['velocita'] / 1024**2:.0f} MB/s  ·  mancano circa {int(mancano // 60)} min")
+        self.after(0, aggiorna)
+
+    # ------------------------------------------------------------ cartella del telefono e serie TV
+    def sfoglia_telefono(self):
+        def lavora():
+            ser = self._telefono()
+            if ser:
+                self.after(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
+                                                          lambda p: (self.tel.set(p), self.salva())))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def anteprima(self):
+        if not self.pc.get() or not os.path.isdir(self.pc.get()):
+            return messagebox.showwarning(APP, "Scegli prima la cartella del PC.")
+        self.app.stato("Preparo l'anteprima e controllo i nomi delle serie online…")
+        FinestraAnteprima(self, self.pc.get(), self.titoli.get(), self.scrivi)
+
+    # ------------------------------------------------------------ Wi-Fi
+    def _ricorda_wifi(self, indirizzo):
+        if indirizzo in self.wifi:
+            self.wifi.remove(indirizzo)
+        self.wifi.append(indirizzo)
+        self.salva()
+        self.after(0, lambda: self.l_wifi.configure(text=f"attivo: {indirizzo}", text_color=ACC))
+
+    def attiva_wifi(self):
+        def lavora():
+            try:
+                if not android.percorso_adb():
+                    android.scarica_adb(self.scrivi)
+                cavo = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device" and not android.e_wifi(x["seriale"])]
+                if not cavo:
+                    return self.after(0, lambda: messagebox.showinfo(APP, "Collega prima il telefono con il cavo (Debug USB attivo)."))
+                ind = android.attiva_wifi_da_cavo(cavo[0], self.scrivi)
+                self._ricorda_wifi(ind)
+                self.after(0, lambda: messagebox.showinfo(APP, "Fatto! Ora puoi staccare il cavo: la sincronizzazione "
+                                                               "funziona via Wi-Fi finché non riavvii il telefono.\n\n"
+                                                               "Per non dipendere dal cavo usa «Associa senza cavo»."))
+            except Exception as exc:
+                logging.exception("wifi")
+                self.scrivi(f"Wi-Fi non attivato: {exc}")
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def associa_dialogo(self):
+        w = ctk.CTkToplevel(self)
+        w.title("Associa il telefono via Wi-Fi")
+        w.geometry("520x470")
+        w.configure(fg_color=CARD2)
+        w.transient(self)
+        w.after(100, w.grab_set)
+        guida = ("Sul telefono (stessa rete Wi-Fi del PC):\n"
+                 "1. Impostazioni › Opzioni sviluppatore › Debug wireless › attivalo\n"
+                 "2. Tocca «Associa dispositivo con codice di accoppiamento»\n"
+                 "3. Scrivi qui sotto l'indirizzo IP e porta e il codice che vedi\n"
+                 "4. Poi, nella schermata Debug wireless, copia «Indirizzo IP e porta»")
+        ctk.CTkLabel(w, text=guida, font=font(12), text_color=TXT, justify="left").pack(anchor="w", padx=20, pady=(18, 10))
+        campi = {}
+        for chiave, etichetta, esempio in (("pair", "Indirizzo per l'associazione", "192.168.1.23:41235"),
+                                           ("codice", "Codice di 6 cifre", "123456"),
+                                           ("connetti", "Indirizzo IP e porta (schermata Debug wireless)", "192.168.1.23:37011")):
+            ctk.CTkLabel(w, text=etichetta, font=font(12), text_color=DIM).pack(anchor="w", padx=20, pady=(6, 0))
+            e = ctk.CTkEntry(w, placeholder_text=esempio, height=36, fg_color=CARD, border_width=0)
+            e.pack(fill="x", padx=20)
+            campi[chiave] = e
+        esito = ctk.CTkLabel(w, text="", font=font(12), text_color=DIM)
+        esito.pack(pady=8)
+
+        def vai():
+            p, c, k = (campi[x].get().strip() for x in ("pair", "codice", "connetti"))
+            if not (p and c and k):
+                return esito.configure(text="Compila tutti e tre i campi.", text_color=WARN)
+            esito.configure(text="Associo…", text_color=DIM)
+
+            def lavora():
+                try:
+                    if not android.percorso_adb():
+                        android.scarica_adb(self.scrivi)
+                    android.associa(p, c, self.scrivi)
+                    if not android.connetti(k):
+                        raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
+                    self._ricorda_wifi(k)
+                    self.after(0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
+                                           w.after(1500, w.destroy)))
+                except Exception as exc:
+                    self.after(0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
+            threading.Thread(target=lavora, daemon=True).start()
+        bottone(w, "Associa e collega", vai, width=200).pack(pady=(0, 16))
+
+    # ------------------------------------------------------------ azioni
+    def differenze(self):
+        if not self._controlla():
+            return
+
+        def lavora():
+            ser = self._telefono()
+            if not ser:
+                return
+            try:
+                loc = sincronizza.elenco_locale(self.pc.get())
+                if self.ordina.get():
+                    loc = catalogo.applica_a_locali(loc, self.titoli.get(), self.pc.get())
+                rem = sincronizza.elenco_remoto(ser, self.tel.get())
+                cop, tog, _ = sincronizza.piano(loc, rem, self.specchio.get(),
+                                                sincronizza.copiati_prima(android.id_stabile(ser), self.tel.get()))
+                self.scrivi(f"Sul PC: {len(loc)} file · sul telefono: {len(rem)} file")
+                if self.altrove.get() and cop:
+                    altrove = sincronizza.cerca_altrove(ser, [os.path.basename(r) for r in cop], self.tel.get())
+                    cop, presenti, diversi = sincronizza.filtra_gia_presenti(cop, loc, altrove)
+                    for r, dove in presenti:
+                        self.scrivi(f"  = già sul telefono: {r}  →  {dove}")
+                    for r, dove in diversi:
+                        self.scrivi(f"  ! stesso nome ma dimensione diversa (forse incompleto): {dove}")
+                self.scrivi(f"Da copiare: {len(cop)} ({gb(sum(loc[r][0] for r in cop))})")
+                for r in cop[:30]:
+                    self.scrivi(f"  + {r}")
+                if tog:
+                    self.scrivi(f"Da togliere dal telefono: {len(tog)}")
+                    for r in tog[:30]:
+                        self.scrivi(f"  – {r}")
+            except Exception as exc:
+                logging.exception("differenze")
+                self.scrivi(f"Errore: {exc}")
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def avvia(self, automatico=False):
+        if self.in_corso or (not automatico and not self._controlla()):
+            return
+        self.in_corso = True
+        self.stop.clear()
+        self.b_vai.configure(state="disabled", text="Sincronizzo…")
+        self.b_stop.configure(state="normal")
+        self.barra.set(0)
+
+        def lavora():
+            try:
+                ser = self._telefono(avvisa=not automatico)
+                if ser:
+                    if automatico:
+                        self.scrivi("Sincronizzazione automatica…")
+                    sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
+                                            self.scrivi, self._avanzamento, self.stop,
+                                            controlla_altrove=self.altrove.get(), ordina=self.ordina.get(),
+                                            titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
+                                            seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get() else None)
+                    self.ultima_firma = sincronizza.firma_cartella(self.pc.get())
+                    self.ultimo_tel = ser
+                    self.after(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
+                    if automatico:
+                        self.app.notifica("Telefono sincronizzato", f"La cartella {os.path.basename(self.pc.get())} "
+                                                                    "è aggiornata sul telefono.")
+            except Exception as exc:
+                logging.exception("sincronizza")
+                self.scrivi(f"Errore: {exc}")
+            finally:
+                self.in_corso = False
+                self.after(0, lambda: (self.b_vai.configure(state="normal", text="🔄  Sincronizza ora"),
+                                       self.b_stop.configure(state="disabled")))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _ciclo_auto(self):
+        """Ogni 15 secondi: se è attiva la modalità automatica e c'è qualcosa di nuovo, sincronizza."""
+        def controlla():
+            try:
+                if not (self.auto.get() and self.pc.get() and os.path.isdir(self.pc.get())) or self.in_corso:
+                    return
+                if not android.percorso_adb():
+                    return
+                pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                if not pronti and self.wifi and android.riconnetti(reversed(self.wifi)):
+                    pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                if not pronti:
+                    self.ultimo_tel = None
+                    return
+                pronti.sort(key=android.e_wifi)
+                firma = sincronizza.firma_cartella(self.pc.get())
+                if pronti[0] != self.ultimo_tel or firma != self.ultima_firma:
+                    self.after(0, lambda: self.avvia(automatico=True))
+            except Exception:
+                logging.exception("ciclo auto")
+            finally:
+                self.after(15000, self._ciclo_auto)
+        threading.Thread(target=controlla, daemon=True).start()
+
+
+# =========================================================================== pagina questo PC
+
+
+# =========================================================================== barra laterale
+NAVIGAZIONE = [
+    (None, [("libreria", "📚", "Libreria"), ("uscite", "📅", "Uscite"), ("consigliati", "✨", "Consigliati"),
+            ("da_recuperare", "📝", "Da recuperare"), ("raccolta", "📥", "Raccolta")]),
+    ("Guarda", [("streaming", "📺", "TV e streaming"), ("sincronizza", "📲", "Al telefono")]),
+]
+PAGINE = {"libreria": PaginaLibreria, "uscite": PaginaUscite, "consigliati": PaginaConsigliati,
+          "da_recuperare": PaginaDaRecuperare, "raccolta": PaginaRaccolta, "streaming": PaginaStreaming,
+          "sincronizza": PaginaSincronizza, "impostazioni": PaginaImpostazioni}
+
+
+class Pagine(dict):
+    """Le pagine si creano solo la prima volta che servono: l'avvio è più veloce e consuma meno."""
+
+    def __init__(self, app, contenitore):
+        super().__init__()
+        self.app, self.contenitore = app, contenitore
+
+    def __missing__(self, chiave):
+        pagina = PAGINE[chiave](self.contenitore, self.app)
+        self[chiave] = pagina
+        return pagina
+
+
+class App(ctk.CTk):
+    def __init__(self):
+        self.imp = impostazioni.carica()
+        tema.imposta_tema(self.imp.get("tema", "Scuro"))
+        super().__init__(fg_color=BG)
+        self.title(APP)
+        self.geometry("1320x840")
+        self.minsize(1100, 700)
+        self.icona = None
+        self._avvisati = set()
+        icona = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mycinema.ico")
+        self.percorso_icona = icona if os.path.exists(icona) else None
+        if self.percorso_icona:
+            try:
+                self.iconbitmap(icona)
+            except Exception:
+                pass
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+
+        # ---- barra laterale
+        self.sb = sb = ctk.CTkFrame(self, width=236, fg_color=SIDEBAR, corner_radius=0)
+        sb.grid(row=0, column=0, rowspan=3, sticky="nsw")
+        sb.grid_propagate(False)
+        ctk.CTkFrame(self, width=1, fg_color=LINE, corner_radius=0).grid(row=0, column=0, rowspan=3, sticky="nse")
+        self.logo = logo = ctk.CTkFrame(sb, fg_color="transparent", height=70)
+        logo.pack(fill="x", padx=18, pady=(18, 10))
+        self.logo_quadrato = ctk.CTkLabel(logo, text="🎬", width=36, height=36, corner_radius=10, fg_color=PRIM,
+                                          text_color="#ffffff", font=font(18, True))
+        self.logo_quadrato.pack(side="left")
+        self.logo_testo = tt = ctk.CTkFrame(logo, fg_color="transparent")
+        tt.pack(side="left", padx=10)
+        self.logo_nome = ctk.CTkLabel(tt, text=APP, font=tema.font_titolo(17), text_color=TXT, anchor="w")
+        self.logo_nome.pack(anchor="w")
+        self.logo_motto = ctk.CTkLabel(tt, text="Film, serie e anime", font=font(11), text_color=DIM, anchor="w")
+        self.logo_motto.pack(anchor="w")
+        self.voci, self.voci_testo, self.sezioni = {}, {}, []
+        self.nav = ctk.CTkFrame(sb, fg_color="transparent")
+        self.nav.pack(fill="x")
+        for sez, voci in NAVIGAZIONE:
+            if sez:
+                l_sez = ctk.CTkLabel(self.nav, text=sez.upper(), font=font(10, True), text_color=DIM, anchor="w")
+                l_sez.pack(fill="x", padx=24, pady=(12, 2))
+                self.sezioni.append((l_sez, sez.upper()))
+            for chiave, icona_voce, testo in voci:
+                self._voce(self.nav, chiave, icona_voce, testo)
+        self.accento = PRIM
+        basso = ctk.CTkFrame(sb, fg_color="transparent")
+        basso.pack(side="bottom", fill="x", padx=12, pady=12)
+        self.b_agg = ctk.CTkButton(basso, text=f"Versione {VERSIONE}  ·  ⟳ Aggiornamenti", height=28, corner_radius=8,
+                                   fg_color="transparent", hover_color=CARD2, text_color=DIM, font=font(11),
+                                   command=lambda: self.controlla_aggiornamenti(manuale=True))
+        self.b_agg.pack(side="bottom", fill="x")
+        riga = ctk.CTkFrame(basso, fg_color="transparent")
+        riga.pack(side="bottom", fill="x", pady=(0, 4))
+        self._voce(riga, "impostazioni", "⚙", "Impostazioni", side="left")
+        # riduce la barra alle sole icone per lasciare più spazio alle pagine
+        self.b_barra = ctk.CTkButton(basso, text="", height=30, corner_radius=8, fg_color="transparent",
+                                     hover_color=CARD2, text_color=DIM, font=font(12), anchor="w",
+                                     command=lambda: self.imposta_barra(not self.barra_compatta))
+        self.b_barra.pack(side="bottom", fill="x", pady=(0, 2))
+        from ui.finestra import _font_icone
+        fi = _font_icone()
+        # icone di Windows: E706 = sole, E708 = luna (se il carattere manca uso del testo)
+        self._icone_tema = ("\uE706", "\uE708") if fi else ("Chiaro", "Scuro")
+        self.b_tema = ctk.CTkButton(riga, text=self._icone_tema[0 if tema.scuro() else 1], width=40, height=38,
+                                    corner_radius=9, fg_color="transparent", hover_color=CARD2, text_color=TXT,
+                                    font=ctk.CTkFont(family=fi, size=15) if fi else font(11),
+                                    command=self.cambia_tema)
+        self.b_tema.pack(side="right")
+        self.barra_compatta = False
+        if self.imp.get("barra_compatta"):
+            self.imposta_barra(True, salva=False)
+        else:
+            self.b_barra.configure(text="«   Riduci la barra")
+
+        # ---- barra del titolo, contenuto, barra di stato
+        self.barra_titolo = None
+        self.cornice = integra(self, self.chiudi_finestra, classica=self.imp.get("barra_classica"))
+        if self.cornice:
+            self.barra_titolo = BarraTitolo(self, self, self.cornice, self.chiudi_finestra)
+            self.barra_titolo.grid(row=0, column=1, sticky="ew")
+            for w in (logo, self.logo_nome, self.logo_motto, tt):
+                self.barra_titolo.zona_trascinamento(w)
+        else:
+            ctk.CTkFrame(self, height=8, fg_color="transparent").grid(row=0, column=1)
+        stato = ctk.CTkFrame(self, fg_color="transparent", height=30)
+        stato.grid(row=2, column=1, sticky="ew", padx=20, pady=(0, 6))
+        ctk.CTkFrame(stato, width=7, height=7, corner_radius=4, fg_color=ACC).pack(side="left", padx=(0, 8))
+        self.barra = ctk.CTkLabel(stato, text="Pronto.", anchor="w", font=font(12), text_color=DIM)
+        self.barra.pack(side="left", fill="x", expand=True)
+        corpo = ctk.CTkFrame(self, fg_color="transparent")
+        corpo.grid(row=1, column=1, sticky="nsew", padx=20, pady=(4 if self.cornice else 14, 4))
+        corpo.grid_columnconfigure(0, weight=1)
+        corpo.grid_rowconfigure(0, weight=1)
+        self.pagine = Pagine(self, corpo)
+        self.attuale = None
+        self.vai(self.imp.get("ultima_pagina") if self.imp.get("ultima_pagina") in PAGINE else "libreria")
+
+        # ---- sottofondo
+        self.protocol("WM_DELETE_WINDOW", self.chiudi_finestra)
+        self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra,
+                                  self._sincronizza_ora, self.esci)
+        sfondo.istanza_unica(lambda: self.after(0, self.mostra))
+        if sincronizza.carica_impostazioni().get("auto"):
+            self.after(1500, lambda: self.pagine["sincronizza"])  # la sincronizzazione automatica parte da lì
+        if sfondo.avviato_in_sfondo() and self.icona.attiva:
+            self.withdraw()
+        self.after(5000, self.controlla_aggiornamenti)
+        if not self.imp.get("avvio_impostato"):
+            # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows
+            try:
+                sfondo.imposta_avvio(True)
+            except Exception:
+                logging.exception("avvio con Windows")
+            impostazioni.imposta("avvio_impostato", True)
+        avvia_controllo_uscite(self)
+        avvia_guardiano_streaming(self)
+        avvia_raccolta_automatica(self)
+
+    # ---------------------------------------------------------------- barra laterale
+    def _voce(self, master, chiave, icona, testo, side=None):
+        b = ctk.CTkButton(master, text=f"{icona}   {testo}", anchor="w", height=38, corner_radius=9,
+                          fg_color="transparent", hover_color=CARD2, text_color=TXT, font=font(13),
+                          command=lambda: self.vai(chiave))
+        if side:
+            b.pack(side=side, fill="x", expand=True)
+        else:
+            b.pack(fill="x", padx=12, pady=1)
+        self.voci[chiave] = b
+        self.voci_testo[chiave] = (icona, testo)
+        tema.suggerimento(b, lambda: testo if self.barra_compatta else None)
+
+    def imposta_barra(self, compatta, salva=True):
+        """Barra laterale completa (icona + nome) o ridotta alle sole icone."""
+        self.barra_compatta = compatta
+        self.sb.configure(width=68 if compatta else 236)
+        for k, b in self.voci.items():
+            icona, testo = self.voci_testo[k]
+            b.configure(text=icona if compatta else f"{icona}   {testo}", anchor="center" if compatta else "w")
+        for l_sez, testo in self.sezioni:
+            l_sez.configure(text="" if compatta else testo, height=6 if compatta else 28)
+            l_sez.pack_configure(pady=(6, 2) if compatta else (12, 2))
+        if compatta:
+            self.logo_testo.pack_forget()
+            self.logo.pack_configure(padx=16)
+            self.voci["impostazioni"].pack_configure(side="top")
+            self.b_tema.pack_configure(side="top", pady=(2, 0))
+            self.b_agg.configure(text="⟳")
+            self.b_barra.configure(text="»", anchor="center")
+        else:
+            self.logo.pack_configure(padx=18)
+            self.logo_testo.pack(side="left", padx=10)
+            self.voci["impostazioni"].pack_configure(side="left")
+            self.b_tema.pack_configure(side="right", pady=0)
+            self.b_agg.configure(text=f"Versione {VERSIONE}  ·  ⟳ Aggiornamenti")
+            self.b_barra.configure(text="«   Riduci la barra", anchor="w")
+        if salva:
+            impostazioni.imposta("barra_compatta", compatta)
+
+    def vai(self, chiave, scheda=None):
+        pagina = self.pagine[chiave]
+        if chiave != "impostazioni":
+            self.imp["ultima_pagina"] = chiave
+        if self.attuale is not pagina:
+            for p in self.pagine.values():
+                if p is not pagina:
+                    p.grid_forget()
+            pagina.grid(row=0, column=0, sticky="nsew")
+            self.attuale = pagina
+        acc = getattr(self, "accento", PRIM)
+        for k, b in self.voci.items():
+            attiva = k == chiave
+            b.configure(fg_color=tema.tinta(acc, .14, SIDEBAR) if attiva else "transparent",
+                        text_color=acc if attiva else TXT, font=font(13, attiva))
+        if scheda and hasattr(pagina, "mostra_scheda"):
+            pagina.mostra_scheda(scheda)
+
+    def stato(self, testo):
+        self.after(0, lambda: self.barra.configure(text=testo))
+
+    # ---------------------------------------------------------------- tema
+    def cambia_tema(self):
+        nuovo = "Chiaro" if tema.scuro() else "Scuro"
+        impostazioni.imposta("tema", nuovo)
+        self.applica_tema(nuovo)
+
+    def applica_tema(self, modo):
+        tema.imposta_tema(modo)
+        self.b_tema.configure(text=self._icone_tema[0 if tema.scuro() else 1])
+        if "impostazioni" in self.pagine:
+            self.pagine["impostazioni"].tema.set(modo)
+        colora_cornice(self, barra_classica=self.cornice is None)
+        attuale = next((k for k, p in self.pagine.items() if p is self.attuale), "libreria")
+        self.vai(attuale)
+
+    # ---------------------------------------------------------------- sottofondo e notifiche
+    def notifica(self, titolo, testo):
+        self.stato(f"{titolo}: {testo}")
+        if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
+            self.icona.notifica(titolo, testo)
+
+    def mostra(self):
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+        if self.cornice:
+            self.cornice.aggiorna()
+
+    def chiudi_finestra(self):
+        if impostazioni.carica().get("sfondo", True) and self.icona and self.icona.attiva:
+            self.withdraw()
+            if not getattr(self, "_detto_sfondo", False):
+                self._detto_sfondo = True
+                self.icona.notifica(f"{APP} è ancora attivo", "Lo trovi vicino all'orologio. "
+                                    "Per chiuderlo: tasto destro sull'icona › Esci.")
+        else:
+            self.esci()
+
+    def esci(self):
+        try:
+            impostazioni.imposta("ultima_pagina", self.imp.get("ultima_pagina", "libreria"))
+        except Exception:
+            pass
+        if self.icona:
+            self.icona.chiudi()
+        sfondo.chiudi_istanza()
+        self.destroy()
+
+    def _sincronizza_ora(self):
+        self.mostra()
+        self.vai("sincronizza")
+        self.pagine["sincronizza"].avvia()
+
+    # ---------------------------------------------------------------- aggiornamenti
+    def controlla_aggiornamenti(self, manuale=False):
+        if not aggiornamenti.repo():
+            if manuale:
+                self._imposta_repo()
+            return
+
+        def lavora():
+            try:
+                info = aggiornamenti.controlla()
+            except Exception as exc:
+                logging.warning("aggiornamenti: %s", exc)
+                if manuale:
+                    self.after(0, lambda: messagebox.showwarning(APP, f"Non riesco a controllare gli aggiornamenti:\n{exc}"))
+                return
+            if info:
+                self.after(0, lambda: (self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}", text_color=PRIM),
+                                       self._finestra_aggiornamento(info)))
+                self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
+            elif manuale:
+                self.after(0, lambda: messagebox.showinfo(APP, f"Hai già l'ultima versione ({VERSIONE}) 👍"))
+        threading.Thread(target=lavora, daemon=True).start()
+
+    def _imposta_repo(self):
+        d = ctk.CTkInputDialog(title="Aggiornamenti", text="Scrivi il repository GitHub da cui scaricare gli aggiornamenti\n"
+                                                           "(es. tuonome/MyCinema):")
+        nome = (d.get_input() or "").strip().strip("/")
+        if "/" in nome:
+            aggiornamenti.imposta_repo(nome.replace("https://github.com/", ""))
+            self.controlla_aggiornamenti(manuale=True)
+
+    def _finestra_aggiornamento(self, info):
+        self.mostra()
+        w = ctk.CTkToplevel(self, fg_color=BG)
+        w.title("Aggiornamento disponibile")
+        w.geometry("540x460")
+        w.transient(self)
+        w.after(100, w.grab_set)
+        w.after(150, lambda: colora_cornice(w, barra_classica=True))
+        ctk.CTkLabel(w, text=f"{APP} {info['versione']} è disponibile", font=font(18, True), text_color=TXT
+                     ).pack(anchor="w", padx=22, pady=(22, 2))
+        ctk.CTkLabel(w, text=f"Tu hai la {VERSIONE}" + (f" · download {gb(info['dimensione'])}"
+                                                       if info.get("dimensione") else ""),
+                     font=font(12), text_color=DIM).pack(anchor="w", padx=22)
+        sezione(w, "Novità").pack(anchor="w", padx=22, pady=(14, 4))
+        nov = ctk.CTkTextbox(w, height=200, fg_color=CARD, corner_radius=10, wrap="word", font=font(12), text_color=TXT,
+                             border_width=1, border_color=LINE)
+        nov.pack(fill="both", expand=True, padx=22)
+        nov.insert("1.0", info["novita"] or "Miglioramenti e correzioni.")
+        nov.configure(state="disabled")
+        barra_p = tema.barra(w, 0)
+        stato = ctk.CTkLabel(w, text="", font=font(12), text_color=DIM)
+        bot = ctk.CTkFrame(w, fg_color="transparent")
+        bot.pack(fill="x", padx=22, pady=16)
+
+        def aggiorna():
+            b_si.configure(state="disabled", text="Scarico…")
+            barra_p.pack(fill="x", padx=22, before=bot)
+            stato.pack(before=bot)
+
+            def lavora():
+                try:
+                    cmd = aggiornamenti.installa(info, lambda f: self.after(0, lambda: barra_p.set(f)),
+                                                 log=lambda m: self.after(0, lambda: stato.configure(text=m)))
+                    self.after(0, lambda: stato.configure(text=f"Installo e riavvio {APP}…"))
+                    if self.icona:
+                        self.icona.chiudi()
+                    sfondo.chiudi_istanza()
+                    self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
+                except Exception as exc:
+                    logging.exception("aggiornamento")
+                    self.after(0, lambda: (stato.configure(text=f"Errore: {exc}", text_color=BAD),
+                                           b_si.configure(state="normal", text="Riprova")))
+            threading.Thread(target=lavora, daemon=True).start()
+
+        b_si = bottone(bot, "⬆  Aggiorna ora", aggiorna, width=170)
+        b_si.pack(side="right")
+        bottone(bot, "Più tardi", w.destroy, primario=False, width=110).pack(side="right", padx=8)
+
+
+# =========================================================================== prova automatica (solo per lo sviluppo)
+def giro_di_prova(app, cartella):
+    """MYCINEMA_FOTO=cartella: apre ogni pagina e scheda, salva uno screenshot della finestra ed esce.
+
+    Serve al controllo automatico su GitHub per vedere l'app vera su Windows senza toccare niente.
+    """
+    import traceback
+    os.makedirs(cartella, exist_ok=True)
+    errori = open(os.path.join(cartella, "errori.txt"), "w", encoding="utf-8")
+
+    def segnala(exc, val, tb):
+        if not errori.closed:
+            errori.write("".join(traceback.format_exception(exc, val, tb)) + "\n")
+            errori.flush()
+    app.report_callback_exception = segnala
+    passi = []
+    if os.environ.get("MYCINEMA_FOTO_RAPIDO"):   # controllo veloce dell'installer: apre qualche pagina ed esce
+        passi = [("pagina", k) for k in ("libreria", "uscite", "consigliati", "da_recuperare", "raccolta",
+                                         "streaming", "sincronizza", "impostazioni")]
+    for tema_nome in () if passi else ("Scuro", "Chiaro"):
+        passi.append(("tema", tema_nome))
+        for chiave in ["libreria", "uscite", "consigliati", "da_recuperare", "raccolta", "streaming", "sincronizza",
+                       "impostazioni"]:
+            passi.append(("pagina", chiave))
+    passi += [] if os.environ.get("MYCINEMA_FOTO_RAPIDO") else [
+        ("tema", "Scuro"), ("anteprima_sync", None), ("chiudi_finestre", None), ("libreria_demo", None),
+        ("pagina", "uscite"), ("pagina", "consigliati"), ("pagina", "da_recuperare"), ("pagina", "raccolta"),
+        ("barra", None), ("pagina", "libreria"), ("barra", None), ("massimizza", None), ("pagina", "libreria"),
+        ("massimizza", None)]
+    stato = {"i": 0, "n": 0, "tema": "Scuro"}
+
+    def foto(nome):
+        try:
+            from PIL import ImageGrab
+            app.update()
+            if app.cornice:
+                import ctypes
+                from ctypes import wintypes
+                r = wintypes.RECT()
+                ctypes.windll.user32.GetWindowRect(app.cornice.hwnd, ctypes.byref(r))
+                box = (r.left, r.top, r.right, r.bottom)
+            else:
+                x, y = app.winfo_rootx(), app.winfo_rooty()
+                box = (x, max(0, y - 32), x + app.winfo_width(), y + app.winfo_height())
+            ImageGrab.grab(box, all_screens=True).save(os.path.join(cartella, f"{stato['n']:02d}_{nome}.png"))
+            stato["n"] += 1
+        except Exception:
+            segnala(*sys.exc_info())
+
+    def passo():
+        if stato["i"] >= len(passi):
+            errori.close()
+            app.esci()
+            return
+        tipo, val = passi[stato["i"]]
+        stato["i"] += 1
+        attesa = 1800
+        try:
+            if tipo == "tema":
+                app.applica_tema(val)
+                stato["tema"] = val
+            elif tipo == "pagina":
+                app.vai(val)
+            elif tipo == "massimizza":
+                app.barra_titolo.massimizza() if app.barra_titolo else app.state("zoomed")
+            elif tipo == "anteprima_sync":
+                import tempfile
+                d = tempfile.mkdtemp(prefix="serie_prova_")
+                for rel in ("Breaking.Bad.S01E01.720p.HDTV.x264.mkv", "Breaking.Bad.S01E02.720p.HDTV.x264.mkv",
+                            "Serie/The Last of Us/S01/Abbandonata S01E07 [720p].mkv", "Strana Serie S01E01.mkv",
+                            "Breaking.Bad.S01E99.mkv",
+                            "breaking bad 2x01.mkv", "Dark/Stagione 1/01 - Segreti.mp4", "Dark/Stagione 1/02 - Bugie.mp4",
+                            "Mare.Fuori.S03E01.ITA.1080p.mkv", "Inception.2010.1080p.BluRay.mkv", "Video vacanza.mp4"):
+                    p = os.path.join(d, *rel.split("/"))
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    open(p, "wb").close()
+                app.vai("sincronizza")
+                pg = app.pagine["sincronizza"]
+                pg.pc.set(d)
+                pg.ordina.set(True)
+                fin = FinestraAnteprima(pg, d, True, lambda *_: None)
+                app._finestra_prova = fin
+                fin.geometry(f"1000x680+{app.winfo_rootx() + 240}+{app.winfo_rooty() + 100}")
+                attesa = 12000
+            elif tipo == "libreria_demo":
+                pg = app.pagine["sincronizza"]
+                impostazioni.imposta("cartella_media", pg.pc.get())
+                from core import visti
+                for st, ep in ((1, 1), (1, 3), (1, 4)):   # visti (il 3 e il 4 senza file: non devono risultare mancanti)
+                    visti.segna("Breaking Bad", st, ep, True)
+                app.vai("libreria")
+                from ui.pagine_media import archivio
+                arc = archivio(app)
+                arc._leggi_jellyfin = lambda: 0
+                arc.attivita = {"visti": [], "prossimi": [], "continua": [
+                    {"tipo": "episodio", "serie": "Breaking Bad", "stagione": 1, "episodio": 2, "titolo": "Il gatto è nel sacco",
+                     "percorso": "", "percentuale": 40, "minuti_restanti": 28}]}
+                arc.carica()
+                attesa = 25000
+            elif tipo == "chiudi_finestre":
+                fin = getattr(app, "_finestra_prova", None)
+                if fin is not None and fin.winfo_exists():
+                    fin.destroy()
+                attesa = 500
+            elif tipo == "barra":
+                app.imposta_barra(not app.barra_compatta, salva=False)
+        except Exception:
+            segnala(*sys.exc_info())
+        app.after(attesa, lambda: (foto(f"{stato['tema']}_{tipo}_{val}"), app.after(200, passo)))
+    app.after(3000, passo)
+
+
+if __name__ == "__main__":
+    app = App()
+    if os.environ.get("MYCINEMA_FOTO"):
+        giro_di_prova(app, os.environ["MYCINEMA_FOTO"])
+    app.mainloop()

@@ -1,0 +1,62 @@
+# Prove automatiche su un PC Windows vero, per i rami di sviluppo (non pubblica niente).
+# - prove delle funzioni (riconoscimento serie e film, libreria, raccolta, Jellyfin...)
+# - giro di tutte le pagine dell'app con uno screenshot per pagina, in tema scuro e chiaro
+name: Prove MyCinema
+on:
+  push:
+    branches-ignore: ["main", "risultati-prove"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requisiti.txt
+      - name: Prove delle funzioni
+        id: prove
+        continue-on-error: true
+        run: python prove/prove_windows.py risultati
+      - name: Schermo più grande
+        continue-on-error: true
+        run: python prove/schermo.py
+      - name: Giro delle pagine con screenshot
+        id: giro
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MYCINEMA_FOTO: ${{ github.workspace }}\risultati\schermate
+          PYTHONFAULTHANDLER: "1"
+        run: |
+          $p = Start-Process python -ArgumentList "MyCinema.py" -PassThru -RedirectStandardError risultati\stderr.txt -RedirectStandardOutput risultati\stdout.txt
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); "TIMEOUT" | Out-File risultati\timeout.txt }
+          "codice uscita: $($p.ExitCode)"
+          Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
+          Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
+          Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue
+      - name: Pubblica i risultati nel ramo «risultati-prove» (per leggerli senza scaricare artifact)
+        if: always()
+        shell: pwsh
+        run: |
+          $dst = "$env:RUNNER_TEMP\pubblica"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item -Recurse risultati\* $dst
+          cd $dst
+          git init -q -b risultati-prove
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A; git commit -qm "Risultati prove ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" risultati-prove
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: risultati-prove
+          path: risultati
+      - name: Esito
+        if: steps.prove.outcome != 'success' || steps.giro.outcome != 'success'
+        run: exit 1

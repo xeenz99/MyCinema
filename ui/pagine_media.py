@@ -122,14 +122,19 @@ class Archivio:
             controlla_pulizia(self.app)
         threading.Thread(target=lavora, daemon=True).start()
 
-    def segna(self, serie, st, ep, visto):
-        """Segna a mano un episodio come visto / non visto e aggiorna subito le pagine."""
+    def segna(self, serie, st, ep, visto, tranne=None):
+        """Segna a mano un episodio come visto / non visto e aggiorna le pagine (tranne quella che l'ha chiesto,
+        che si aggiorna da sola senza ridisegnarsi tutta)."""
         from core import visti
         visti.segna(serie, st, ep, visto)
+        self.dopo_segna(tranne)
+
+    def dopo_segna(self, tranne=None):
         if self.analisi is not None:
             media.applica_visti(self.analisi)
         for fn in list(self.ascoltatori):
-            fn()
+            if fn != tranne:
+                fn()
 
 
 def archivio(app):
@@ -609,6 +614,7 @@ class PaginaLibreria(ctk.CTkFrame):
 
     def scegli(self, s):
         self.scelta = s
+        self._stagioni_ui = {}
         self._elenco()
         svuota(self.dx)
         self._torna()
@@ -667,34 +673,25 @@ class PaginaLibreria(ctk.CTkFrame):
             if da_prendere:
                 bottone_c(riga, "+ Lista", lambda s=s, st=st, dp=da_prendere: self._in_lista(s, st, dp),
                           stile="fantasma", width=70, height=24).pack(side="right", padx=(4, 0))
-            visti_st = set(v.get("visti", []))
-            usciti = set(v["hai"]) | {m[0] for m in v["mancano"]} | {m[0] for m in v.get("visti_senza_file", [])}
-            if usciti and not usciti <= visti_st:
-                bottone_c(riga, "Segna stagione vista", lambda s=s, st=st, u=sorted(usciti): self._segna_tutti(
-                    s, st, u, True), stile="fantasma", width=150, height=24).pack(side="right")
-            elif usciti:
-                bottone_c(riga, "Togli «visto»", lambda s=s, st=st, u=sorted(usciti): self._segna_tutti(
-                    s, st, u, False), stile="fantasma", width=120, height=24).pack(side="right")
-            if visti_st:
-                pillola(riga, f"{len(visti_st & usciti)} visti", DIM).pack(side="right", padx=8)
+            testa_dx = ctk.CTkFrame(riga, fg_color="transparent")
+            testa_dx.pack(side="right")
             griglia = ctk.CTkFrame(f, fg_color="transparent")
             griglia.pack(fill="x", padx=12, pady=(0, 6))
+            pastiglie = {}
+            self._stagioni_ui[st] = (testa_dx, pastiglie)
+            usciti = set(v["hai"]) | {m[0] for m in v["mancano"]} | {m[0] for m in v.get("visti_senza_file", [])}
             numeri = sorted(usciti | {a[0] for a in v["arrivo"]})
-            mancanti = {m[0] for m in v["mancano"]}
-            arrivo = {a[0] for a in v["arrivo"]}
             for j, n in enumerate(numeri):
-                col = BAD if n in mancanti else CINEMA if n in arrivo else ACC
-                visto = n in visti_st
-                if visto and n not in v["hai"]:
-                    col = DIM   # visto e poi cancellato: va bene così
-                pa = ctk.CTkLabel(griglia, text=f"✓{n}" if visto else f"{n}", width=38, height=26, corner_radius=7,
-                                  font=font(11, True), fg_color=tema.tinta(col, .08 if visto else .2), text_color=col,
-                                  cursor="hand2" if n not in arrivo else "")
+                pa = ctk.CTkLabel(griglia, text="", width=38, height=26, corner_radius=7, font=font(11, True))
                 pa.grid(row=j // 20, column=j % 20, padx=2, pady=2)
-                if n not in arrivo:
-                    pa.bind("<Button-1>", lambda e, s=s, st=st, n=n, vi=visto: self.arch.segna(s["nome"], st, n, not vi))
-                    tema.suggerimento(pa, lambda n=n, visto=visto: f"Episodio {n}: " + (
-                        "visto — clic per togliere" if visto else "clic per segnarlo come visto"))
+                pastiglie[n] = pa
+                if n not in {a[0] for a in v["arrivo"]}:
+                    pa.configure(cursor="hand2")
+                    pa.bind("<Button-1>", lambda e, s=s, st=st, n=n: self._clic_episodio(s, st, n))
+                    tema.suggerimento(pa, lambda s=s, st=st, n=n: f"Episodio {n}: " + (
+                        "visto — clic per togliere" if n in s["stagioni"][st].get("visti", [])
+                        else "clic per segnarlo come visto"))
+            self._aggiorna_stagione(s, st)
             dettagli = [f"✕ E{n:02d}  {t}  ·  {data_it(d)}" for n, t, d in v["mancano"]] + \
                        [f"⏳ E{n:02d}  {t}  ·  {data_it(d)} ({fra_giorni(d)})" for n, t, d in v["arrivo"]]
             if dettagli:
@@ -713,13 +710,52 @@ class PaginaLibreria(ctk.CTkFrame):
         self.app.stato(f"Aggiunti {n} episodi di {s['nome']} alla lista «Da recuperare»" if n else
                        "Erano già tutti nella lista «Da recuperare»")
 
+    def _aggiorna_stagione(self, s, st):
+        """Ridisegna solo le caselle degli episodi e l'intestazione di una stagione (niente sfarfallio)."""
+        if st not in getattr(self, "_stagioni_ui", {}):
+            return
+        testa_dx, pastiglie = self._stagioni_ui[st]
+        v = s["stagioni"][st]
+        visti_st = set(v.get("visti", []))
+        mancanti = {m[0] for m in v["mancano"]}
+        arrivo = {a[0] for a in v["arrivo"]}
+        usciti = set(v["hai"]) | mancanti | {m[0] for m in v.get("visti_senza_file", [])}
+        for n, pa in pastiglie.items():
+            if not pa.winfo_exists():
+                continue
+            col = BAD if n in mancanti else CINEMA if n in arrivo else ACC
+            visto = n in visti_st
+            if visto and n not in v["hai"]:
+                col = DIM   # visto e poi cancellato: va bene così
+            pa.configure(text=f"✓{n}" if visto else f"{n}", text_color=col,
+                         fg_color=tema.tinta(col, .08 if visto else .2))
+        if not testa_dx.winfo_exists():
+            return
+        svuota(testa_dx)
+        if usciti and not usciti <= visti_st:
+            bottone_c(testa_dx, "Segna stagione vista", lambda: self._segna_tutti(s, st, sorted(usciti), True),
+                      stile="fantasma", width=150, height=24).pack(side="right")
+        elif usciti:
+            bottone_c(testa_dx, "Togli «visto»", lambda: self._segna_tutti(s, st, sorted(usciti), False),
+                      stile="fantasma", width=120, height=24).pack(side="right")
+        if visti_st:
+            pillola(testa_dx, f"{len(visti_st & usciti)} visti", DIM).pack(side="right", padx=8)
+
+    def _clic_episodio(self, s, st, n):
+        from core import visti
+        visto = n in s["stagioni"][st].get("visti", [])
+        visti.segna(s["nome"], st, n, not visto)
+        self.arch.dopo_segna(tranne=self.mostra)
+        self._aggiorna_stagione(s, st)
+
     def _segna_tutti(self, s, st, episodi, visto):
         from core import visti
         d = visti.carica()
         for n in episodi:
             visti.segna(s["nome"], st, n, visto, d=d)
         visti.salva(d)
-        self.arch.segna(s["nome"], st, episodi[0], visto)
+        self.arch.dopo_segna(tranne=self.mostra)
+        self._aggiorna_stagione(s, st)
 
 
 # =========================================================================== da recuperare

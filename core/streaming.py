@@ -607,3 +607,100 @@ def attiva_nvidia():
     })
     _richiesta("POST", "/System/Configuration/encoding", conf, token=token, timeout=15)
     return conf
+
+
+# --------------------------------------------------------------------------- Jellyfin: salta la sigla
+MANIFESTO_SIGLA = "https://intro-skipper.org/manifest.json"   # dà la versione giusta per il Jellyfin che lo chiede
+NOME_PLUGIN_SIGLA = "Intro Skipper"
+
+
+def _token():
+    t = impostazioni.carica().get("jellyfin_token")
+    if not t:
+        raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
+    return t
+
+
+def plugin_installati():
+    try:
+        return {p.get("Name"): p for p in (_richiesta("GET", "/Plugins", token=_token(), timeout=10) or [])}
+    except Exception:
+        return {}
+
+
+def salta_sigla_attivo():
+    return NOME_PLUGIN_SIGLA in plugin_installati()
+
+
+def installa_salta_sigla(log=print):
+    """Installa in Jellyfin il plugin «Intro Skipper» (riconosce sigla e titoli di coda ascoltando l'audio degli
+    episodi), riavvia il server e fa partire la prima analisi. Sulla TV compare «Salta intro»."""
+    tok = _token()
+    repos = _richiesta("GET", "/Repositories", token=tok) or []
+    if not any("intro-skipper" in (r.get("Url") or "") for r in repos):
+        repos.append({"Name": NOME_PLUGIN_SIGLA, "Url": MANIFESTO_SIGLA, "Enabled": True})
+        _richiesta("POST", "/Repositories", repos, token=tok)
+        log("Aggiunto il catalogo dei plugin di Intro Skipper")
+    if not salta_sigla_attivo():
+        pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+        p = next((x for x in pacchetti if (x.get("name") or "").lower() == NOME_PLUGIN_SIGLA.lower()), None)
+        if not p or not p.get("versions"):
+            raise RuntimeError("il plugin Intro Skipper non è disponibile per questa versione di Jellyfin")
+        v = p["versions"][0]
+        q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
+                                    "repositoryUrl": v.get("repositoryUrl") or MANIFESTO_SIGLA})
+        log(f"Installo {NOME_PLUGIN_SIGLA} {v.get('version', '')}…")
+        _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
+        for _ in range(60):   # aspetto che lo scarichi
+            time.sleep(2)
+            lavori = _richiesta("GET", "/Packages/Installing", token=tok) or []
+            if not lavori:
+                break
+        log("Riavvio Jellyfin per attivarlo…")
+        try:
+            _richiesta("POST", "/System/Restart", token=tok)
+        except Exception:
+            pass
+        time.sleep(8)
+        for _ in range(60):
+            if in_esecuzione():
+                break
+            time.sleep(3)
+        time.sleep(5)
+    # prima analisi degli episodi (poi la fa da solo per quelli nuovi)
+    try:
+        for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+            testo = f"{t.get('Category', '')} {t.get('Name', '')}".lower()
+            if "intro" in testo and ("detect" in testo or "analy" in testo or "rilev" in testo):
+                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+                log(f"Avviata l'analisi: {t.get('Name')}")
+    except Exception:
+        pass
+    return salta_sigla_attivo()
+
+
+# --------------------------------------------------------------------------- Jellyfin: saghe come collezioni
+def crea_collezioni(saghe, log=print):
+    """saghe: {nome_saga: [percorsi dei film]} — crea (o completa) in Jellyfin una «Collezione» per ogni saga con
+    almeno 2 film, così sulla TV stanno insieme e in ordine. Restituisce quante ne ha create o aggiornate."""
+    tok = _token()
+    uid = _id_utente(tok)
+    film = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Path",
+                      f"/Items?userId={uid}&IncludeItemTypes=Movie&Recursive=true&Fields=Path"], tok)
+    per_percorso = {os.path.normcase(f.get("Path") or ""): f["Id"] for f in film}
+    esistenti = {c.get("Name"): c["Id"] for c in _elementi(
+        [f"/Users/{uid}/Items?IncludeItemTypes=BoxSet&Recursive=true",
+         f"/Items?userId={uid}&IncludeItemTypes=BoxSet&Recursive=true"], tok)}
+    fatte = 0
+    for nome, percorsi in saghe.items():
+        ids = [per_percorso[os.path.normcase(p)] for p in percorsi if os.path.normcase(p) in per_percorso]
+        if len(ids) < 2:
+            continue
+        if nome in esistenti:
+            _richiesta("POST", f"/Collections/{esistenti[nome]}/Items?ids={','.join(ids)}", token=tok)
+        else:
+            q = urllib.parse.urlencode({"name": nome, "ids": ",".join(ids)})
+            _richiesta("POST", f"/Collections?{q}", token=tok)
+            log(f"Collezione creata: {nome}")
+        fatte += 1
+    return fatte

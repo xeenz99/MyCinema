@@ -595,3 +595,12 @@ body.cornice #testata { pointer-events: auto; padding-right: 170px; }
 #comandi-finestra svg { width: 16px; height: 16px; stroke-width: 1.6; }
 #bordo-alto { position: fixed; top: 0; left: 0; right: 150px; height: 4px; z-index: 46; cursor: ns-resize; }
 body.cornice.ingrandita #bordo-alto { display: none; }
+
+.avanz.stagioni-barra { display: flex; gap: 3px; background: none; }
+.avanz.stagioni-barra > span { height: 100%; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.avanz.stagioni-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--accento), var(--accento-2)); }
+.per-stagione { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; max-width: 620px; }
+.ps-riga { display: grid; grid-template-columns: 96px 1fr minmax(200px, auto); gap: 14px; align-items: center; font-size: 13.5px; }
+.ps-riga b { font-weight: 750; }
+.ps-riga .barra-vista { margin: 0; height: 6px; }
+.ps-dati { color: var(--tenue); font-size: 12.5px; white-space: nowrap; }

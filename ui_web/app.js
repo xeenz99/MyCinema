@@ -82,15 +82,26 @@ function cardTitolo(t, opz = {}) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
   const tot = t.totale || t.episodi;
-  if (t.tipo !== "film" && tot && t.visti) {
+  const ps = t.per_stagione || [];
+  if (t.tipo !== "film" && ps.length > 1 && t.visti) {
+    // una barretta per stagione, larga quanto i suoi episodi
+    avanz = `<span class="avanz stagioni-barra">${ps.map((x) => `<span style="flex:${x.totale || 1}"><i style="width:${x.totale ? Math.min(100, Math.round(100 * x.visti / x.totale)) : 0}%"></i></span>`).join("")}</span>`;
+  } else if (t.tipo !== "film" && tot && t.visti) {
     avanz = `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / tot))}%"></i></span>`;
   }
   let sotto = t.anno || "";
   if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
-  else if (t.tipo !== "film") sotto = t.visti ? `${t.visti} di ${tot} visti` : `${tot} episodi`;
+  else if (t.tipo !== "film") sotto = riassuntoStagioni(t);
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
+}
+// «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
+function riassuntoStagioni(t) {
+  const ps = t.per_stagione || [];
+  if (!ps.length) return `${t.totale || t.episodi} episodi`;
+  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? `${x.totale} ep, tutti visti` : (x.visti ? `${x.visti} di ${x.totale} visti` : `${x.totale} episodi`)); }
+  return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`))).join(" · ");
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
@@ -216,14 +227,13 @@ async function paginaSerie(id) {
             ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? "Continua" : "Inizia"} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
-          <div class="statistiche">
-            <div><b>${s.totale || s.episodi}</b><span>episodi usciti</span></div>
-            <div><b>${s.episodi}</b><span>sul PC</span></div>
-            <div><b>${s.visti}</b><span>visti</span></div>
-            ${s.mancanti ? `<div><b>${s.mancanti}</b><span>da scaricare</span></div>` : ""}
-            ${s.prossimo ? `<div><b>${esc(s.prossimo.quando)}</b><span>prossimo ${sxey(s.prossimo.st, s.prossimo.ep)}</span></div>` : ""}
+          <div class="per-stagione">${s.stagioni.map((st) => {
+            const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
+            return `<div class="ps-riga"><b>Stagione ${st.n}</b><span class="barra-vista"><i style="width:${Math.min(100, p)}%"></i></span>
+              <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
+          }).join("")}
+            ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati" style="grid-column:2/4">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
           </div>
-          <div class="barra-vista" title="${pct}% visto"><i style="width:${pct}%"></i></div>
           <div class="dove" id="dove"></div>
         </div>
       </div>
@@ -239,7 +249,7 @@ async function paginaSerie(id) {
 function disegnaStagioni() {
   const s = SERIE;
   $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}">
-      Stagione ${st.n}<span class="mini">${st.visti}/${st.totale}</span></button>`).join("")
+      Stagione ${st.n}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista">${ICONE.spunta}Segna la stagione come vista</button>`;

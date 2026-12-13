@@ -86,12 +86,19 @@ class Dati:
         conf = {st: v for st, v in (s.get("stagioni") or {}).items() if st}
         totale = max(sum(v.get("totale") or 0 for v in conf.values()), eps)
         mancanti = sum(len(v.get("mancano") or []) for v in conf.values()) if conf else s.get("mancanti", 0)
+        if conf:
+            per_stagione = [{"n": st, "totale": max(v.get("totale") or 0, len(v.get("hai") or [])),
+                             "visti": len(v.get("visti") or []), "hai": len(v.get("hai") or [])}
+                            for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
+        else:
+            per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
-                "mancanti": mancanti, "stagioni": len(conf) or len(s["locale"]),
+                "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
+                "per_stagione": per_stagione,
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
                               "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3])} if prossimo else None)}
 

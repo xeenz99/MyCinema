@@ -237,14 +237,18 @@ def _compagni(percorso):
     return out
 
 
-def cancella(voci, cestino=True, cartella=None, log=print):
-    """Cancella i file scelti (e i loro sottotitoli). Restituisce (byte liberati, file non cancellati)."""
+def cancella(voci, cestino=True, cartella=None, log=print, stop=None):
+    """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []
     for v in voci:
-        p = v["percorso"]
-        tutti = [p] + _compagni(p)
+        if stop is not None and stop.is_set():
+            break
+        percorso = v["percorso"]
+        tutti = [percorso] + _compagni(percorso)
         dim = sum(os.path.getsize(x) for x in tutti if os.path.exists(x))
         try:
+            # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
+            # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
             if cestino and os.name == "nt":
                 if not _nel_cestino(tutti):
                     raise OSError("il Cestino ha rifiutato il file (forse è aperto)")
@@ -256,8 +260,10 @@ def cancella(voci, cestino=True, cartella=None, log=print):
         except OSError as exc:
             falliti.append((v, str(exc)))
             log(f"Non cancellato ({exc}): {v['titolo']}")
-    if cartella:   # cartelle di stagione/serie rimaste vuote
+    if cartella and not (stop is not None and stop.is_set()):
         for radice, _, _ in os.walk(cartella, topdown=False):
+            if stop is not None and stop.is_set():
+                break
             if os.path.normcase(radice) == os.path.normcase(cartella):
                 continue
             try:

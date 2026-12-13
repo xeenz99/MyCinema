@@ -2,6 +2,8 @@
 import os
 import sys
 import tempfile
+import threading
+from unittest import mock
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 from core import pulizia_visti  # noqa: E402
@@ -54,9 +56,55 @@ def prova_rispetta_episodio_andato_avanti_durante_il_sonno():
     assert not trovati, trovati
     return "non propone episodi andati avanti mentre l'utente dormiva"
 
+def prova_cancellazione_non_inizia_se_stop_attivo():
+    with tempfile.TemporaryDirectory() as cartella:
+        percorso = os.path.join(cartella, "episodio.mkv")
+        with open(percorso, "wb") as f:
+            f.write(b"contenuto")
+        pulizia_visti.stato = lambda: {"liberati": 0}
+        pulizia_visti.salva = lambda s: None
+        stop = threading.Event()
+        stop.set()
+        liberati, falliti = pulizia_visti.cancella(
+            [{"percorso": percorso, "titolo": "Serie S01E01"}], cestino=False, stop=stop)
+        assert liberati == 0
+        assert not falliti
+        assert os.path.isfile(percorso)
+
+
+def prova_cancellazione_si_ferma_tra_file():
+    with tempfile.TemporaryDirectory() as cartella:
+        percorsi = []
+        for nome in ("uno.mkv", "due.mkv"):
+            percorso = os.path.join(cartella, nome)
+            with open(percorso, "wb") as f:
+                f.write(b"contenuto")
+            percorsi.append(percorso)
+        pulizia_visti.stato = lambda: {"liberati": 0}
+        pulizia_visti.salva = lambda s: None
+        stop = threading.Event()
+        remove_originale = os.remove
+
+        def rimuovi_e_interrompi(percorso):
+            remove_originale(percorso)
+            if percorso == percorsi[0]:
+                stop.set()
+
+        with mock.patch.object(pulizia_visti.os, "remove", side_effect=rimuovi_e_interrompi):
+            liberati, falliti = pulizia_visti.cancella(
+                [{"percorso": p, "titolo": os.path.basename(p)} for p in percorsi],
+                cestino=False, stop=stop)
+        assert liberati == len(b"contenuto")
+        assert not falliti
+        assert not os.path.exists(percorsi[0])
+        assert os.path.isfile(percorsi[1])
+
+
 if __name__ == "__main__":
     prova_soglia_predefinita_un_episodio()
     prova_soglia_personalizzata()
     prova_rispetta_file_da_tenere()
     prova_rispetta_episodio_andato_avanti_durante_il_sonno()
-    print("4 prove pulizia automatica superate")
+    prova_cancellazione_non_inizia_se_stop_attivo()
+    prova_cancellazione_si_ferma_tra_file()
+    print("6 prove pulizia automatica e arresto sicuro superate")

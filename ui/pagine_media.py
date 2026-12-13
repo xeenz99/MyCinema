@@ -1304,32 +1304,47 @@ def aggiungi_nuovi_in_lista(analisi, nuove):
 
 
 def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
-    """Ogni 6 ore controlla se sono usciti episodi nuovi delle serie in libreria e manda una notifica."""
+    """Ogni 6 ore controlla le uscite; la cancellazione automatica si arresta con MyCinema."""
+    stop = getattr(app, "_chiusura", None)
+
+    def chiusa():
+        return stop is not None and stop.is_set()
+
     def controlla():
+        if chiusa():
+            return
         cartella = cartella_media()
         if cartella and os.path.isdir(cartella):
             def lavora():
                 try:
+                    if chiusa():
+                        return
                     analisi, film = media.analizza_libreria(cartella)
+                    if chiusa():
+                        return
                     a = archivio(app)
                     if not a.in_corso:
                         a.analisi, a.film, a.quando = analisi, film, dt.datetime.now()
-                    cancella_in_automatico(app)   # anche i film visti ieri
+                    cancella_in_automatico(app, stop=stop)
+                    if chiusa():
+                        return
                     nuove = media.nuove_da_avvisare(analisi)
                     if nuove and impostazioni.carica().get("recupera_nuovi", True):
                         aggiungi_nuovi_in_lista(analisi, nuove)
-                    if nuove:
-                        testo = "; ".join(f"{s} S{st:02d}E{n:02d}" for _, s, st, n, _ in nuove[:3]) + \
-                                (f" e altri {len(nuove) - 3}" if len(nuove) > 3 else "")
+                    if nuove and not chiusa():
+                        testo = "; ".join(f"{s} S{st:02d}E{n:02d}" for _, s, st, n, _ in nuove[:3]) + (
+                            f" e altri {len(nuove) - 3}" if len(nuove) > 3 else "")
                         app.notifica("Nuovi episodi usciti", testo)
                 except Exception:
-                    logging.exception("controllo uscite")
+                    if not chiusa():
+                        logging.exception("controllo uscite")
             threading.Thread(target=lavora, daemon=True).start()
-        app.after(ogni, controlla)
-    app.after(primo, controlla)
+        if not chiusa():
+            app.after(ogni, controlla)
+    if not chiusa():
+        app.after(primo, controlla)
 
 
-# =========================================================================== pulizia dopo la visione
 class FinestraPulizia(ctk.CTkToplevel):
     """Episodi e film già visti: scegli cosa cancellare per recuperare spazio."""
 
@@ -1422,9 +1437,11 @@ class FinestraPulizia(ctk.CTkToplevel):
         threading.Thread(target=lavora, daemon=True).start()
 
 
-def cancella_in_automatico(app):
-    """Se attivo: cancella da solo gli episodi visti quando hai visto anche i 2 dopo (di base nel Cestino)."""
+def cancella_in_automatico(app, stop=None):
+    """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
     from core import pulizia_visti, streaming
+    if stop is not None and stop.is_set():
+        return
     imp = impostazioni.carica()
     if not imp.get("auto_cancella", True):
         return
@@ -1432,18 +1449,24 @@ def cancella_in_automatico(app):
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti)
     except Exception:
-        logging.exception("cancellazione automatica")
+        if stop is None or not stop.is_set():
+            logging.exception("cancellazione automatica")
         return
-    if not voci:
+    if not voci or (stop is not None and stop.is_set()):
         return
-    liberati, falliti = pulizia_visti.cancella(voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info)
+    liberati, falliti = pulizia_visti.cancella(
+        voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info, stop=stop)
+    if stop is not None and stop.is_set():
+        return
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]
     if fatti:
         streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in fatti])
+        if stop is not None and stop.is_set():
+            return
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
         dove = "nel Cestino" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
-                              archivio(app).carica()))
+                              archivio(app).carica()) if stop is None or not stop.is_set() else None)
 
 
 def nome_libero(byte):

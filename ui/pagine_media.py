@@ -59,21 +59,35 @@ class Archivio:
         self.in_corso = False
         self.ascoltatori = []
         self.attivita = None   # da Jellyfin: {"visti", "continua", "prossimi"}
+        self.fase = ""         # cosa sta facendo adesso la lettura (per la schermata d'attesa)
+        self.errore = ""       # perché l'ultima lettura non è riuscita ("" se va tutto bene)
+        self.iniziata = 0       # quando è partita l'ultima lettura
+        self.ultimo_tentativo = 0
 
     def carica(self, forza=False):
         cartella = cartella_media()
-        if self.in_corso or not cartella or not os.path.isdir(cartella):
+        if self.in_corso:
+            return
+        if not cartella or not os.path.isdir(cartella):
+            self.errore = (f"La cartella della libreria non si apre: {cartella}. Se è su un disco esterno o di rete, "
+                           "controlla che sia collegato.") if cartella else ""
+            self.ultimo_tentativo = time.time()
             for fn in list(self.ascoltatori):
                 fn()
             return
         self.in_corso = True
+        self.errore = ""
+        self.iniziata = self.ultimo_tentativo = time.time()
+        self.fase = "Leggo cosa hai guardato su Jellyfin…"
         self.app.stato("Leggo la libreria e controllo le serie online…")
 
         def avanz(nome, i, n):
-            self.app.stato(f"Controllo le serie online: {nome} ({i} di {n})…")
+            self.fase = f"Controllo online: {nome} ({i} di {n})"
+            self.app.stato(f"Controllo online: {nome} ({i} di {n})…")
 
         def lavora():
             self._leggi_jellyfin()
+            self.fase = "Leggo i file della cartella…"
             try:
                 self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza)
                 self.quando = dt.datetime.now()
@@ -90,9 +104,11 @@ class Archivio:
                                + (f", {mancano} episodi mancanti." if mancano else "."))
             except Exception as exc:
                 logging.exception("libreria")
+                self.errore = str(exc) or exc.__class__.__name__
                 self.app.stato(f"Libreria non letta: {exc}")
             finally:
                 self.in_corso = False
+                self.fase = ""
                 for fn in list(self.ascoltatori):
                     self.app.after(0, fn)
             controlla_pulizia(self.app)

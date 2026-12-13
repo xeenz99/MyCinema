@@ -60,7 +60,8 @@ class Dati:
         if a is None:
             from ui.pagine_media import archivio
             a = archivio(self.app)
-        if a.analisi is None and not a.in_corso:
+        # dopo un errore non riprovo a ogni richiesta della pagina: ci pensa «Riprova» (o un minuto di pausa)
+        if a.analisi is None and not a.in_corso and (not a.errore or time.time() - a.ultimo_tentativo > 60):
             self.app.after(0, a.carica)
         return a
 
@@ -133,7 +134,10 @@ class Dati:
         from core import media, raccolta, visti
         a = self.arc()
         if a.analisi is None:
-            return {"pronta": False, "messaggio": "Leggo la libreria…"}
+            if a.errore and not a.in_corso:
+                return {"pronta": False, "errore": a.errore}
+            return {"pronta": False, "messaggio": a.fase or "Leggo la libreria…",
+                    "da": int(time.time() - a.iniziata) if a.iniziata and a.in_corso else 0}
         d = visti.carica()
         info_film = getattr(media.analizza_libreria, "film_info", {})
         serie = [self._serie_breve(s) for s in a.analisi]

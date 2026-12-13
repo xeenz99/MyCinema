@@ -1,3 +1,6 @@
+**Correzioni**
+- Home: la lettura della libreria ora dice cosa sta facendo («Controllo online: serie X (12 di 80)», anche per i film) e da quanto tempo. Se qualcosa non va compare il motivo con il pulsante «Riprova», invece di restare per sempre su «Leggo la libreria…». Dopo un errore non riprova più a ogni schermata: aspetta il «Riprova» o un minuto.
+
 **Più autonomo**
 - Raccolta, «Da controllare» sul telefono: i file di cui non sono sicuro ti arrivano come notifica (ntfy) con «Va bene» e «Lascia stare», anche fuori casa. Al massimo 3 notifiche per giro, una sola per file.
 - Aggiornamenti da soli (Impostazioni › Aggiornamenti, spento di base): quando c'è una versione nuova la installo mentre non usi il PC da 10 minuti e non c'è niente in corso. Ti avviso quando è fatto. Se qualcosa va storto non riprovo per un giorno. Ora cerco aggiornamenti anche ogni 6 ore, non solo all'avvio.

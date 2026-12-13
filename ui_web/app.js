@@ -151,7 +151,15 @@ async function paginaHome() {
   let d;
   try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || "Leggo la libreria…")}<br><small>La prima volta controllo le serie online: qualche minuto.</small></div></div>`;
+    if (d.errore) {
+      contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Non riesco a leggere la libreria</h2>${esc(d.errore)}<br><br>
+        <button type="button" class="b b-primario b-piccolo" id="b-riprova">Riprova</button>
+        <a class="b b-vetro b-piccolo" href="#/impostazioni">Impostazioni</a></div></div>`;
+      $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); paginaHome(); };
+      return;
+    }
+    const minuti = d.da >= 60 ? ` · da ${Math.floor(d.da / 60)} min` : "";
+    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || "Leggo la libreria…")}<br><small>La prima volta controllo le serie online: qualche minuto${minuti}.</small></div></div>`;
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }

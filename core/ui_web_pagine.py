@@ -1681,6 +1681,14 @@ class Pagine:
         return {"ok": True}
 
     # ------------------------------------------------------------------ impostazioni
+    def a_libreria_riprova(self, c):
+        """Riprova a leggere la libreria dopo un errore."""
+        a = self.dati.arc()
+        a.errore = ""
+        a.ultimo_tentativo = 0
+        self.app.after(0, a.carica)
+        return {"ok": True}
+
     def a_cartella_media(self, c):
         p = scegli_cartella(self.app, "Cartella dei film e delle serie")
         if not p:

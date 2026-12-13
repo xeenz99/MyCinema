@@ -65,6 +65,9 @@ class Archivio:
         self.ultimo_tentativo = 0
 
     def carica(self, forza=False):
+        stop = getattr(self.app, "_chiusura", None)
+        if stop is not None and stop.is_set():
+            return
         cartella = cartella_media()
         if self.in_corso:
             return
@@ -86,10 +89,16 @@ class Archivio:
             self.app.stato(f"Controllo online: {nome} ({i} di {n})…")
 
         def lavora():
-            self._leggi_jellyfin()
-            self.fase = "Leggo i file della cartella…"
             try:
+                if stop is not None and stop.is_set():
+                    return
+                self._leggi_jellyfin()
+                if stop is not None and stop.is_set():
+                    return
+                self.fase = "Leggo i file della cartella…"
                 self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza)
+                if stop is not None and stop.is_set():
+                    return
                 self.quando = dt.datetime.now()
                 from core import da_vedere
                 arrivate = da_vedere.arrivati(self.analisi, self.film)
@@ -109,9 +118,11 @@ class Archivio:
             finally:
                 self.in_corso = False
                 self.fase = ""
-                for fn in list(self.ascoltatori):
-                    self.app.after(0, fn)
-            controlla_pulizia(self.app)
+                if stop is None or not stop.is_set():
+                    for fn in list(self.ascoltatori):
+                        self.app.after(0, fn)
+            if stop is None or not stop.is_set():
+                controlla_pulizia(self.app)
         threading.Thread(target=lavora, daemon=True).start()
 
 
@@ -130,24 +141,35 @@ class Archivio:
 
     def aggiorna_visti(self, sempre=False):
         """Solo i visti (veloce, senza ricontrollare online). Avvisa le pagine se è cambiato qualcosa."""
-        if self.in_corso or self.analisi is None:
+        stop = getattr(self.app, "_chiusura", None)
+        if (stop is not None and stop.is_set()) or self.in_corso or self.analisi is None:
             return
 
         def lavora():
+            if stop is not None and stop.is_set():
+                return
             from core import attivita as reg
             with reg.lavoro("Jellyfin: aggiorno i visti"):
                 lavora_davvero()
 
         def lavora_davvero():
+            if stop is not None and stop.is_set():
+                return
             prima = (self.attivita or {}).get("continua")
             nuovi = self._leggi_jellyfin()
+            if stop is not None and stop.is_set():
+                return
             if nuovi:
-                cancella_in_automatico(self.app)
+                cancella_in_automatico(self.app, stop=stop)
+            if stop is not None and stop.is_set():
+                return
             if nuovi or sempre or prima != (self.attivita or {}).get("continua"):
                 media.applica_visti(self.analisi)
                 for fn in list(self.ascoltatori):
-                    self.app.after(0, fn)
-            controlla_pulizia(self.app)
+                    if stop is None or not stop.is_set():
+                        self.app.after(0, fn)
+            if stop is None or not stop.is_set():
+                controlla_pulizia(self.app)
         threading.Thread(target=lavora, daemon=True).start()
 
     def segna(self, serie, st, ep, visto, tranne=None):
@@ -1476,6 +1498,8 @@ def nome_libero(byte):
 
 def controlla_pulizia(app):
     """Se ci sono file già visti, lo dico (al massimo ogni 6 ore) e apro la finestra per scegliere."""
+    if getattr(app, "_chiusura", None) is not None and app._chiusura.is_set():
+        return
     from core import pulizia_visti
     imp = impostazioni.carica()
     if not imp.get("pulizia_chiedi", True) or getattr(app, "_pulizia_aperta", False):

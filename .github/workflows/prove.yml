@@ -42,6 +42,7 @@ jobs:
             return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
+          if (Has-File '^\\.github/workflows/prove\\.yml$') { $full = $true }
           $proofFiles = Has-File '^prove/'
           $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_archivio_db|prove_windows|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }
@@ -52,9 +53,9 @@ jobs:
           $restore = $full -or (Has-File '^(core/(backup|archivio_db|impostazioni|migrazione)\.py|prove/prove_ripristino\.py)$')
           $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')
           $sqlite = $full -or (Has-File '^(core/archivio_db\.py|prove/prove_archivio_db\.py)$')
-          $coreChanged = Has-File '^core/'
-          $knownCore = Has-File '^(core/(sincronizza|android|jellyfin|backup|archivio_db|impostazioni|migrazione|ciclo_vita|versione)\.py)$'
-          $genericCore = $coreChanged -and -not $knownCore -and -not $full
+          $unknownCore = [bool]($files | Where-Object { $_ -match '^core/' -and $_ -notmatch '^(core/(sincronizza|android|jellyfin|backup|archivio_db|impostazioni|migrazione|ciclo_vita|versione)\.py)$' } | Select-Object -First 1)
+          $genericCore = $unknownCore -and -not $full
+
           if ($genericCore) { $backup = $true; $restore = $true; $settings = $true; $sqlite = $true }
           $screen = $full -or (Has-File '^(MyCinema\.py|ui/)')
           $web = $full -or (Has-File '^(MyCinema\.py|ui_web/)')

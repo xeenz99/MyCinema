@@ -3136,11 +3136,17 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if not stop.is_set():
             threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
 
+    blocco_ciclo = threading.Lock()
+
     def controlla():
         if stop.is_set():
             return
+        if not blocco_ciclo.acquire(blocking=False):
+            if not stop.is_set():
+                app.after(60_000, controlla)
+            return
 
-        def lavora():
+        def lavora_davvero():
             if stop.is_set():
                 return
             try:
@@ -3224,9 +3230,21 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando
                 app.after(0, lambda: streaming.tieni_sveglio(guardando))   # va chiamato dal thread principale
+
+        def lavora():
+            try:
+                lavora_davvero()
+            finally:
+                blocco_ciclo.release()
+
         if stop.is_set():
+            blocco_ciclo.release()
             return
-        threading.Thread(target=lavora, daemon=True, name="guardiano-streaming").start()
+        try:
+            threading.Thread(target=lavora, daemon=True, name="guardiano-streaming").start()
+        except Exception:
+            blocco_ciclo.release()
+            raise
         if not stop.is_set():
             app.after(60_000, controlla)
     if not stop.is_set():

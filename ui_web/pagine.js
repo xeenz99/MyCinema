@@ -126,11 +126,24 @@ async function seguiLavori() {
   try { r = await pagina("lavori"); } catch (e) { timerLavori = setTimeout(seguiLavori, 4000); return; }
   const box = $("#lavori");
   const attivi = r.lavori.filter((l) => l.attivo);
-  box.innerHTML = r.lavori.map((l) => `<div class="lavoro ${l.attivo ? "" : l.esito}">
-      <div class="lt">${l.attivo ? '<span class="rotella"></span>' : (l.esito === "ok" ? ICONE.ok : ICONE.errore)}<span>${esc(l.titolo)}</span></div>
-      <div class="ls">${esc(l.testo)}</div>
-      ${l.attivo && l.frazione != null ? `<div class="barra-av"><i style="width:${Math.round(l.frazione * 100)}%"></i></div>` : ""}
-    </div>`).join("");
+  // aggiorno i riquadri che ci sono già (niente lampeggi), aggiungo i nuovi, tolgo quelli finiti da un po'
+  const presenti = new Set();
+  for (const l of r.lavori) {
+    presenti.add(l.chiave);
+    let el = box.querySelector(`[data-lavoro="${CSS.escape(l.chiave)}"]`);
+    if (!el) { el = document.createElement("div"); el.dataset.lavoro = l.chiave; box.appendChild(el); }
+    const stato = l.attivo ? "attivo" : l.esito;
+    const html = `<div class="lt">${l.attivo ? '<span class="rotella"></span>' : (l.esito === "ok" ? ICONE.ok : ICONE.errore)}<span>${esc(l.titolo)}</span></div>
+      <div class="ls">${esc(l.testo)}</div>${l.attivo && l.frazione != null ? '<div class="barra-av"><i></i></div>' : ""}`;
+    if (el.dataset.stato !== stato || el.dataset.testo !== l.testo || !!el.querySelector(".barra-av") !== (l.attivo && l.frazione != null)) {
+      el.className = "lavoro " + (l.attivo ? "" : l.esito);
+      el.dataset.stato = stato; el.dataset.testo = l.testo;
+      el.innerHTML = html;
+    }
+    const barra = el.querySelector(".barra-av i");
+    if (barra) barra.style.width = Math.round(l.frazione * 100) + "%";
+  }
+  $$("[data-lavoro]", box).forEach((el) => { if (!presenti.has(el.dataset.lavoro)) el.remove(); });
   // un lavoro appena finito: ridisegno la pagina aperta
   for (const l of r.lavori) {
     if (!l.attivo && visti[l.chiave] === true && PAGINA_ATTUALE) PAGINA_ATTUALE();

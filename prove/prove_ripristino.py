@@ -96,6 +96,10 @@ class ProveRipristino(unittest.TestCase):
         with open(os.path.join(self.attiva, "impostazioni.json"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "attuale")
 
+    def test_percorsi_su_unita_diverse_non_sono_sovrapposti(self):
+        with mock.patch.object(backup.os.path, "commonpath", side_effect=ValueError("drive diversi")):
+            self.assertFalse(backup._percorsi_sovrapposti(r"C:\\Backup", r"D:\\MyCinema"))
+
     def test_nome_backup_non_puo_uscire_dalla_cartella(self):
         with self.assertRaisesRegex(RuntimeError, "nome del backup non valido"):
             backup.ripristina_mycinema("../altro")

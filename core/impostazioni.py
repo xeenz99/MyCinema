@@ -157,11 +157,17 @@ def salva(dati):
             with open(percorso, "r", encoding="utf-8", newline="") as f:
                 precedente = f.read()
             _scrivi_atomico(backup, precedente)
-        elif backup_valido is None:
-            # Al primo avvio (o senza alcuna copia valida) prepara prima il
-            # backup: un'interruzione durante il salvataggio non lascia entrambi
-            # i file assenti o incompleti.
-            _scrivi_atomico(backup, contenuto)
+        else:
+            if os.path.isfile(percorso):
+                # Anche un salvataggio diretto (senza una precedente carica())
+                # deve preservare il JSON corrotto prima di sostituirlo.
+                if _preserva_corrotto(percorso) is None:
+                    raise OSError("Impossibile conservare la copia delle impostazioni danneggiate")
+            if backup_valido is None:
+                # Al primo avvio (o senza alcuna copia valida) prepara prima il
+                # backup: un'interruzione durante il salvataggio non lascia entrambi
+                # i file assenti o incompleti.
+                _scrivi_atomico(backup, contenuto)
 
         _scrivi_atomico(percorso, contenuto)
         d = dict(PREDEFINITE)

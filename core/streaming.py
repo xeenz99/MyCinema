@@ -12,6 +12,7 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -309,6 +310,29 @@ def librerie(cartella_media, token, log=print):
             raise RuntimeError(f"Libreria «{nome}» non creata: {errori[-1]}{registro_jellyfin()}")
 
 
+def aggiungi_percorso_librerie(cartella, token=None, log=print):
+    """Fa leggere a Jellyfin anche le cartelle «Serie TV», «Anime» e «Film» dentro `cartella`, aggiungendole alle
+    librerie con quel nome (le cartelle vecchie restano). Crea le librerie che mancano. Restituisce i nomi aggiornati."""
+    token = token or _token()
+    esistenti = _richiesta("GET", "/Library/VirtualFolders", token=token) or []
+    per_nome = {v.get("Name"): v for v in esistenti}
+    fatte = []
+    for nome in ("Serie TV", "Anime", "Film"):
+        p = os.path.join(cartella, nome)
+        os.makedirs(p, exist_ok=True)
+        lib = per_nome.get(nome)
+        if not lib:
+            continue   # la crea librerie() qui sotto
+        if os.path.normcase(p) in {os.path.normcase(x) for x in lib.get("Locations", [])}:
+            continue
+        log(f"Aggiungo {p} alla libreria «{nome}»…")
+        _richiesta("POST", "/Library/VirtualFolders/Paths?refreshLibrary=true",
+                   {"Name": nome, "PathInfo": {"Path": p}}, token=token)
+        fatte.append(nome)
+    librerie(cartella, token, log)
+    return fatte
+
+
 def registro_jellyfin(righe=25):
     """Le ultime righe del registro di Jellyfin che parlano di errori (per capire cosa non va)."""
     for base in (os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramData", "")):
@@ -329,13 +353,45 @@ def registro_jellyfin(righe=25):
     return ""
 
 
-def aggiorna_librerie():
+_refresh = {"ultimo": 0.0, "timer": None}
+REFRESH_MIN_S = 60   # una lettura completa della libreria al massimo al minuto
+
+
+def _aggiorna_ora(token):
+    _refresh["ultimo"] = time.time()
+    _refresh["timer"] = None
+    try:
+        _richiesta("POST", "/Library/Refresh", token=token)
+    except Exception:
+        pass
+
+
+def aggiorna_librerie(percorsi=None):
+    """Dice a Jellyfin che i file sono cambiati.
+    percorsi: [(percorso, "Created" | "Deleted" | "Modified")] → Jellyfin rilegge solo quei file (leggero).
+    Senza percorsi (o se la richiesta mirata non va) rilegge tutta la libreria, ma non più di una volta al
+    minuto: più richieste ravvicinate (Raccolta, pulizia, audio…) diventano una sola lettura."""
     token = impostazioni.carica().get("jellyfin_token")
-    if token and in_esecuzione():
+    if not token or not in_esecuzione():
+        return
+    if percorsi:
         try:
-            _richiesta("POST", "/Library/Refresh", token=token)
+            _richiesta("POST", "/Library/Media/Updated",
+                       {"Updates": [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
+            _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
+            return
         except Exception:
-            pass
+            logging.info("Jellyfin: aggiornamento mirato non riuscito, rileggo tutta la libreria")
+    if _refresh["timer"] is not None:
+        return   # ce n'è già una in attesa: basta quella
+    attesa = REFRESH_MIN_S - (time.time() - _refresh["ultimo"])
+    if attesa <= 0:
+        _aggiorna_ora(token)
+    else:
+        t = threading.Timer(attesa, _aggiorna_ora, args=(token,))
+        t.daemon = True
+        _refresh["timer"] = t
+        t.start()
 
 
 def in_visione():
@@ -375,7 +431,7 @@ def scheda_di_rete():
         d["usb"] = str(d.get("pnp", "")).upper().startswith("USB")
         try:
             armati = subprocess.run(["powercfg", "/devicequery", "wake_armed"], capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", creationflags=NO_WINDOW).stdout
+                                    encoding="utf-8", errors="replace", creationflags=NO_WINDOW, timeout=20).stdout
             desc = (d.get("descrizione") or "").strip().lower()
             righe = [r.strip().lower() for r in armati.splitlines() if r.strip()]
             # stessa scheda anche se Windows aggiunge «#2» o accorcia il nome
@@ -435,7 +491,7 @@ def stati_riposo():
     """Cosa supporta il PC: 'S3' (riposo classico) e/o 'S0' (Modern Standby)."""
     try:
         out = subprocess.run(["powercfg", "/a"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                             creationflags=NO_WINDOW).stdout
+                             creationflags=NO_WINDOW, timeout=20).stdout
     except Exception:
         return []
     parte = out.split("\n\n")[0] if out else ""
@@ -579,7 +635,7 @@ def attivita_jellyfin():
     uid = _id_utente(token)
     if not uid:
         return None
-    campi = "Fields=Path,ProviderIds&EnableUserData=true"
+    campi = "Fields=Path&EnableUserData=true&EnableImages=false&EnableTotalRecordCount=false"
     visti = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}",
                        f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}"], token)
     try:
@@ -592,7 +648,26 @@ def attivita_jellyfin():
     except RuntimeError:
         prossimi = []
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
-            "prossimi": [_voce(i) for i in prossimi]}
+            "prossimi": [_voce(i) for i in prossimi], "non_visti": _non_visti(uid, token, campi)}
+
+
+NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora
+_non_visti_ricordo = {"t": 0.0}
+
+
+def _non_visti(uid, token, campi):
+    """Episodi e film che Jellyfin ha ma NON segna come visti (per togliere da MyCinema quelli che hai
+    «tolto dai visti» dalla TV). None = non riletto adesso (è già stato fatto da poco)."""
+    if time.time() - _non_visti_ricordo["t"] < NON_VISTI_OGNI_S:
+        return None
+    try:
+        elementi = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}",
+                              f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}"],
+                             token)
+    except RuntimeError:
+        return None
+    _non_visti_ricordo["t"] = time.time()
+    return [_voce(i) for i in elementi]
 
 
 # --------------------------------------------------------------------------- Jellyfin: scheda video NVIDIA
@@ -903,23 +978,110 @@ def crea_collezioni(saghe, log=print):
 
 # --------------------------------------------------------------------------- Jellyfin: guarda su un'altra app
 def dispositivi_jellyfin():
-    """Le app Jellyfin aperte adesso che si possono comandare (TV, telefoni, browser).
-    [{"sessione", "nome", "app", "sta_guardando"}]"""
+    """Restituisce le app Jellyfin attive dell'utente, anche se non dichiarano il controllo remoto.
+    Il flag «controllabile» evita di nascondere le TV che Jellyfin rileva ma non può comandare."""
     tok = _token()
     uid = _id_utente(tok)
-    sessioni = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=900", token=tok,
-                          timeout=10) or []
+    # Non usare controllableByUserId: quel filtro elimina a monte i client che non supportano
+    # il controllo remoto, quindi una TV Samsung può sparire del tutto dal menu.
+    sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=900", token=tok, timeout=10) or []
     out = []
     for s in sessioni:
-        if not s.get("SupportsRemoteControl") or s.get("Client") == "MyCinema":
+        if s.get("UserId") != uid or s.get("Client") == "MyCinema":
             continue
         out.append({"sessione": s["Id"], "nome": s.get("DeviceName") or s.get("Client") or "Dispositivo",
-                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name")})
+                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name"),
+                    "controllabile": bool(s.get("SupportsRemoteControl"))})
     return out
+
+
+_indice = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
+INDICE_VALIDO_S = 600   # la mappa dei file di Jellyfin vale 10 minuti
+
+
+def _indice_jellyfin(forza=False):
+    """Mappa dei file di Jellyfin: percorso → id, (serie, stagione, episodio) → id, film → id.
+    Si legge una volta e serve a tante richieste (prima ognuna scorreva l'intera libreria)."""
+    adesso = time.time()
+    if not forza and _indice["percorsi"] and adesso - _indice["t"] < INDICE_VALIDO_S:
+        return _indice
+    from core import catalogo, visti
+    tok = _token()
+    uid = _id_utente(tok)
+    q = "Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path&EnableUserData=false&EnableImages=false&EnableTotalRecordCount=false"
+    percorsi, episodi, film = {}, {}, []
+    for it in _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok):
+        if it.get("Path"):
+            percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
+        if it.get("Type") == "Episode" and it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
+            nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
+            episodi[(catalogo.chiave(nome), int(it["ParentIndexNumber"]), int(it["IndexNumber"]))] = it["Id"]
+        elif it.get("Type") == "Movie":
+            film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
+    _indice.update(t=adesso, percorsi=percorsi, episodi=episodi, film=film)
+    return _indice
+
+
+def _id_di(voce):
+    """Id in Jellyfin di una voce {"percorso"} o {"serie","stagione","episodio"} o {"titolo","anno"}; None se non c'è."""
+    from core import catalogo
+    for tentativo in (0, 1):   # la seconda volta rilegge la mappa (file arrivato da poco)
+        ind = _indice_jellyfin(forza=bool(tentativo) and time.time() - _indice["t"] > 120)
+        if voce.get("percorso"):
+            trovato = ind["percorsi"].get(os.path.normcase(os.path.abspath(voce["percorso"])))
+            if trovato:
+                return trovato
+        if voce.get("tipo") == "episodio" and voce.get("serie") is not None:
+            trovato = ind["episodi"].get((catalogo.chiave(voce["serie"]), int(voce["stagione"]), int(voce["episodio"])))
+            if trovato:
+                return trovato
+        if voce.get("tipo") == "film":
+            k = catalogo.chiave(voce.get("titolo") or "")
+            candidati = [(a, i) for c, a, i in ind["film"] if c == k]
+            if len(candidati) > 1 and voce.get("anno"):
+                candidati = [x for x in candidati if x[0] == voce["anno"]] or candidati
+            if len(candidati) == 1 or (candidati and voce.get("anno")):
+                return candidati[0][1]
+    return None
+
+
+def segna_non_visto(item):
+    tok = _token()
+    uid = _id_utente(tok)
+    for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+        try:
+            _richiesta("DELETE", percorso, token=tok, timeout=10)
+            return True
+        except RuntimeError:
+            continue
+    return False
+
+
+def rifletti_visto(voci, visto=True):
+    """Porta su Jellyfin quello che hai segnato (o tolto) a mano in MyCinema, così la TV e il telefono lo vedono
+    uguale. voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}].
+    Restituisce quanti ne ha aggiornati (0 se Jellyfin non c'è: non è un errore)."""
+    if not impostazioni.carica().get("jellyfin_token") or not in_esecuzione():
+        return 0
+    fatti = 0
+    for v in voci:
+        try:
+            item = _id_di(v)
+            if item and (segna_visto(item) if visto else segna_non_visto(item)):
+                fatti += 1
+        except Exception:
+            logging.exception("visto in Jellyfin")
+    return fatti
 
 
 def id_elemento(percorso):
     """Id in Jellyfin del file (episodio o film) con questo percorso."""
+    try:
+        trovato = _id_di({"percorso": percorso})
+        if trovato:
+            return trovato
+    except Exception:
+        logging.exception("mappa file Jellyfin")
     tok = _token()
     uid = _id_utente(tok)
     nome = os.path.splitext(os.path.basename(percorso))[0]
@@ -932,12 +1094,7 @@ def id_elemento(percorso):
     for c in candidati:
         if os.path.normcase(c.get("Path") or "") == giusto:
             return c["Id"]
-    # ricerca per nome non riuscita (titoli diversi): scorro tutti
-    for c in _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path",
-                        f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"], tok):
-        if os.path.normcase(c.get("Path") or "") == giusto:
-            return c["Id"]
-    return None
+    return None   # (la mappa dei file, già riletta sopra, è l'unico modo in cui scorro tutta la libreria)
 
 
 def riproduci_su(sessione, percorso):

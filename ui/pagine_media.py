@@ -59,21 +59,35 @@ class Archivio:
         self.in_corso = False
         self.ascoltatori = []
         self.attivita = None   # da Jellyfin: {"visti", "continua", "prossimi"}
+        self.fase = ""         # cosa sta facendo adesso la lettura (per la schermata d'attesa)
+        self.errore = ""       # perché l'ultima lettura non è riuscita ("" se va tutto bene)
+        self.iniziata = 0       # quando è partita l'ultima lettura
+        self.ultimo_tentativo = 0
 
     def carica(self, forza=False):
         cartella = cartella_media()
-        if self.in_corso or not cartella or not os.path.isdir(cartella):
+        if self.in_corso:
+            return
+        if not cartella or not os.path.isdir(cartella):
+            self.errore = (f"La cartella della libreria non si apre: {cartella}. Se è su un disco esterno o di rete, "
+                           "controlla che sia collegato.") if cartella else ""
+            self.ultimo_tentativo = time.time()
             for fn in list(self.ascoltatori):
                 fn()
             return
         self.in_corso = True
+        self.errore = ""
+        self.iniziata = self.ultimo_tentativo = time.time()
+        self.fase = "Leggo cosa hai guardato su Jellyfin…"
         self.app.stato("Leggo la libreria e controllo le serie online…")
 
         def avanz(nome, i, n):
-            self.app.stato(f"Controllo le serie online: {nome} ({i} di {n})…")
+            self.fase = f"Controllo online: {nome} ({i} di {n})"
+            self.app.stato(f"Controllo online: {nome} ({i} di {n})…")
 
         def lavora():
             self._leggi_jellyfin()
+            self.fase = "Leggo i file della cartella…"
             try:
                 self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza)
                 self.quando = dt.datetime.now()
@@ -90,9 +104,11 @@ class Archivio:
                                + (f", {mancano} episodi mancanti." if mancano else "."))
             except Exception as exc:
                 logging.exception("libreria")
+                self.errore = str(exc) or exc.__class__.__name__
                 self.app.stato(f"Libreria non letta: {exc}")
             finally:
                 self.in_corso = False
+                self.fase = ""
                 for fn in list(self.ascoltatori):
                     self.app.after(0, fn)
             controlla_pulizia(self.app)
@@ -139,6 +155,7 @@ class Archivio:
         che si aggiorna da sola senza ridisegnarsi tutta)."""
         from core import visti
         visti.segna(serie, st, ep, visto)
+        visti.rifletti([{"tipo": "episodio", "serie": serie, "stagione": st, "episodio": ep}], visto)
         self.dopo_segna(tranne)
 
     def dopo_segna(self, tranne=None):
@@ -278,7 +295,10 @@ def _menu_dispositivi(app, disp, percorso, widget):
     for d in disp:
         icona = "📺" if any(k in (d["nome"] + d["app"]).lower() for k in ("tv", "tizen", "samsung tv")) else "📱"
         extra = f"  (sta guardando: {d['sta_guardando'][:30]})" if d.get("sta_guardando") else ""
-        menu.add_command(label=f"{icona}  {d['nome']}  ·  {d['app']}{extra}", command=lambda d=d: avvia(d))
+        controllabile = d.get("controllabile", True)
+        stato = "" if controllabile else "  ·  non controllabile da remoto"
+        menu.add_command(label=f"{icona}  {d['nome']}  ·  {d['app']}{extra}{stato}",
+                         command=lambda d=d: avvia(d), state="normal" if controllabile else "disabled")
     x = widget.winfo_rootx() if widget else app.winfo_pointerx()
     y = (widget.winfo_rooty() + widget.winfo_height()) if widget else app.winfo_pointery()
     menu.tk_popup(x, y)
@@ -773,7 +793,9 @@ class PaginaLibreria(ctk.CTkFrame):
         b_su.pack(side="left", padx=(8, 0))
         visto = visti.film_visto(visti.carica(), titolo)
         bottone_c(basso, "✓ Visto (togli)" if visto else "Segna come visto",
-                  lambda: (visti.segna_film(titolo, not visto, anno), self.scegli_film(film)), primario=False,
+                  lambda: (visti.segna_film(titolo, not visto, anno),
+                           visti.rifletti([{"tipo": "film", "titolo": titolo, "anno": anno}], not visto),
+                           self.scegli_film(film)), primario=False,
                   width=150, height=28).pack(side="left", padx=8)
         if fi.get("url"):
             bottone_c(basso, "Scheda TMDB", lambda: webbrowser.open(fi["url"]), stile="fantasma", width=110,
@@ -993,6 +1015,7 @@ class PaginaLibreria(ctk.CTkFrame):
         from core import visti
         visto = n in s["stagioni"][st].get("visti", [])
         visti.segna(s["nome"], st, n, not visto)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n}], not visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 
@@ -1002,6 +1025,7 @@ class PaginaLibreria(ctk.CTkFrame):
         for n in episodi:
             visti.segna(s["nome"], st, n, visto, d=d)
         visti.salva(d)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n} for n in episodi], visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 
@@ -1417,7 +1441,7 @@ def cancella_in_automatico(app):
     liberati, falliti = pulizia_visti.cancella(voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info)
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]
     if fatti:
-        streaming.aggiorna_librerie()
+        streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in fatti])
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
         dove = "nel Cestino" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
@@ -1493,15 +1517,26 @@ class PaginaRaccolta(ctk.CTkFrame):
         if not self.winfo_exists():
             return
         svuota(self.area)
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         r = 0
+        # destinazione
+        f = card(self.area, corner_radius=14)
+        f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
+        r += 1
+        etichetta(f, "Dove li porto", TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 0))
+        riga_d = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=10)
+        riga_d.pack(fill="x", padx=12, pady=(6, 12))
+        etichetta(riga_d, "📁  " + (dest or "Nessuna cartella scelta"), TXT, 13, anchor="w").pack(side="left", padx=10, pady=8)
+        bottone_c(riga_d, "Cambia…", self.cambia_destinazione, primario=False, width=100).pack(side="right", padx=6)
+        if raccolta.destinazione_scelta():
+            bottone_c(riga_d, "Usa la libreria", lambda: (raccolta.imposta_destinazione(""), self.mostra()),
+                      stile="fantasma", width=120).pack(side="right", padx=6)
         # cartelle sorgente
         f = card(self.area, corner_radius=14)
         f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
         r += 1
         etichetta(f, "Da dove prendo i file", TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 0))
-        etichetta(f, f"E li porto in {dest or '— scegli prima la cartella dei film (Libreria › Cartella…)'}, dentro "
-                     "Serie TV, Anime e Film. «Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i "
+        etichetta(f, "«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i "
                      "torrent che continui a condividere).", DIM, 12, anchor="w", justify="left",
                   wraplength=900).pack(anchor="w", padx=16, pady=(2, 8))
         for c in raccolta.cartelle():
@@ -1589,11 +1624,25 @@ class PaginaRaccolta(ctk.CTkFrame):
         c = filedialog.askdirectory(title="Cartella da cui prendere episodi, film e anime")
         if not c:
             return
-        dest = cartella_media()
-        if dest and os.path.normcase(os.path.abspath(c)).startswith(os.path.normcase(os.path.abspath(dest))):
-            messagebox.showwarning(APP, "Questa è già (dentro) la cartella dei film: scegline un'altra.")
+        errore = raccolta.conflitto(c, raccolta.destinazione(cartella_media()))
+        if errore:
+            messagebox.showwarning(APP, errore)
             return
         raccolta.aggiungi_cartella(c, "sposta")
+        self.mostra()
+
+    def cambia_destinazione(self):
+        from core import raccolta
+        c = filedialog.askdirectory(title="Cartella dove portare episodi, film e anime")
+        if not c:
+            return
+        c = os.path.normpath(c)
+        for x in raccolta.cartelle():
+            errore = raccolta.conflitto(x["percorso"], c)
+            if errore:
+                messagebox.showwarning(APP, f"{errore}\n({x['percorso']})")
+                return
+        raccolta.imposta_destinazione(c)
         self.mostra()
 
     def _correggi(self, v):
@@ -1642,9 +1691,9 @@ class PaginaRaccolta(ctk.CTkFrame):
 
     def raccogli(self):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         if not dest or not os.path.isdir(dest):
-            messagebox.showinfo(APP, "Scegli prima la cartella dei film (Libreria › Cartella…).")
+            messagebox.showinfo(APP, "Scegli prima la cartella di destinazione (Raccolta › Cambia…).")
             return
 
         def log(t):
@@ -1668,7 +1717,8 @@ def _riassunto(fatti):
 def dopo_raccolta(app, fatti, avvisa=True):
     """Dopo aver portato file nuovi: Jellyfin li vede subito, la libreria si aggiorna, arriva un avviso."""
     from core import streaming
-    threading.Thread(target=streaming.aggiorna_librerie, daemon=True).start()
+    nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
+    threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,), daemon=True).start()
     archivio(app).carica()
     if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
         app.after(5 * 60_000, lambda: crea_saghe(app))
@@ -1702,7 +1752,7 @@ def crea_saghe(app, avvisa=False):
 def avvia_raccolta_automatica(app, primo_s=90):
     """La Raccolta parte quando nelle cartelle arriva o finisce un file (avvisi di Windows, senza rileggere le
     cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi qualcosa aspetta."""
-    from core import osserva, raccolta
+    from core import coordinatore, osserva, raccolta
 
     def quali():
         if not impostazioni.carica().get("raccolta_auto", True):
@@ -1710,12 +1760,12 @@ def avvia_raccolta_automatica(app, primo_s=90):
         return [c["percorso"] for c in raccolta.cartelle()]
 
     def giro():
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
                 and os.path.isdir(dest)):
             return
-        if (pg and pg.lavorando) or raccolta.in_corso() or getattr(app, "guardando", False):
+        if (pg and pg.lavorando) or raccolta.in_corso() or coordinatore.occupato(app, ignora="Raccolta"):
             oss.ricontrolla_alle = time.time() + 5 * 60   # ci riprovo fra 5 minuti
             return
         from core import attivita
@@ -1727,6 +1777,10 @@ def avvia_raccolta_automatica(app, primo_s=90):
         if len(dubbi) > prima:
             app.after(0, lambda: app.notifica("Raccolta: da controllare",
                                               f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
+            try:   # sul telefono, con «Va bene» e «Lascia stare»
+                raccolta.avvisa_telefono(dubbi)
+            except Exception:
+                logging.exception("raccolta: avviso sul telefono")
         if pg and (fatti or len(dubbi) != prima):
             app.after(0, pg.mostra)
 
@@ -3017,8 +3071,56 @@ def avvia_guardiano_streaming(app, primo=30_000):
         stato["ultimo"] = time.time()
         app.after(0, streaming.sospendi)
 
+    def controlla_jellyfin():
+        """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo
+        (al massimo 3 volte all'ora) e te lo dico sul telefono. Si spegne in Impostazioni."""
+        imp = impostazioni.carica()
+        if not imp.get("jellyfin_token") or not imp.get("jellyfin_guardiano", True):
+            return
+        adesso = time.time()
+        if adesso - stato.get("jf_ultimo", adesso) > 150:   # il controllo è saltato: il PC dormiva
+            stato["jf_dopo_sveglia"] = adesso
+            stato["jf_giu"] = 0
+        stato["jf_ultimo"] = adesso
+        if streaming.in_esecuzione():
+            stato["jf_giu"] = 0
+            return
+        if stato.get("jf_lavoro") or not streaming.percorso_jellyfin():
+            return
+        if adesso - max(stato.get("jf_dopo_sveglia", 0), stato.setdefault("jf_avvio", adesso)) < 300:
+            return   # appena acceso o appena svegliato: gli do il tempo di partire
+        stato["jf_giu"] = stato.get("jf_giu", 0) + 1
+        if stato["jf_giu"] < 3:   # tre controlli di fila (tre minuti) senza risposta
+            return
+        recenti = [t for t in stato.get("jf_riavvii", []) if adesso - t < 3600]
+        stato["jf_riavvii"] = recenti
+        if len(recenti) >= 3:
+            return
+        recenti.append(adesso)
+        stato["jf_lavoro"] = True
+        stato["jf_giu"] = 0
+
+        def riavvia():
+            try:
+                logging.warning("Jellyfin non risponde: lo faccio ripartire")
+                ok = streaming.avvia_server()
+                logging.info("Jellyfin %s", "ripartito" if ok else "non riparte")
+                from core import notifiche_tel
+                notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
+                                    "Non rispondeva da qualche minuto: l'ho fatto ripartire." if ok else
+                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.")
+            except Exception:
+                logging.exception("riavvio Jellyfin")
+            finally:
+                stato["jf_lavoro"] = False
+        threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
+
     def controlla():
         def lavora():
+            try:
+                controlla_jellyfin()
+            except Exception:
+                logging.exception("guardiano Jellyfin")
             controlla_sonno()
             if impostazioni.carica().get("torna_a_dormire", True):
                 try:
@@ -3039,7 +3141,8 @@ def avvia_guardiano_streaming(app, primo=30_000):
             if stato.get("giri", 0) % 2 == 0:   # ogni 2 minuti: «✓ L'ho visto» toccati sul telefono
                 try:
                     from core import visti_telefono
-                    fatti = visti_telefono.gestisci_risposte()
+                    fatti = visti_telefono.gestisci_risposte(
+                        lambda portati: app.after(0, lambda: dopo_raccolta(app, portati, avvisa=False)))
                     if fatti:
                         logging.info("visti dal telefono: %s", ", ".join(fatti))
                         app.after(0, lambda: app.notifica("Visto dal telefono ✓", ", ".join(fatti)))

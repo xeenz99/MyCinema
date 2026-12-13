@@ -86,6 +86,35 @@ def scegli_cartella(app, titolo):
     return principale(app, chiedi, attesa=1800)
 
 
+def _prove_insieme(compiti, tempo=25):
+    """Esegue le verifiche {nome: (funzione, valore se non risponde)} tutte insieme, aspettando al massimo
+    `tempo` secondi in tutto. Una verifica che si blocca o fallisce dà il suo valore di ripiego."""
+    risultati = {}
+
+    def esegui(nome, fn, ripiego):
+        try:
+            risultati[nome] = fn()
+        except Exception:
+            logging.exception("controllo %s", nome)
+            risultati[nome] = ripiego
+
+    fili = [threading.Thread(target=esegui, args=(n, f, d), daemon=True, name=f"controllo-{n}")
+            for n, (f, d) in compiti.items()]
+    for t in fili:
+        t.start()
+    limite = time.time() + tempo
+    for t in fili:
+        t.join(max(0.0, limite - time.time()))
+    out = {}
+    for n, (_, ripiego) in compiti.items():
+        if n in risultati:
+            out[n] = risultati[n]
+        else:
+            logging.warning("controllo %s: nessuna risposta in %s secondi, lo salto", n, tempo)
+            out[n] = ripiego
+    return out
+
+
 # --------------------------------------------------------------------------- lavori in sottofondo
 class Lavori:
     """Lavori lunghi lanciati dalla pagina: uno per tipo alla volta, con il testo dell'avanzamento."""
@@ -409,12 +438,14 @@ class Pagine:
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
                        key=lambda x: x["rel"].lower())[:80]
         storico = list(reversed(st["storico"]))[:40]
-        return {"destinazione": dest, "auto": impostazioni.carica().get("raccolta_auto", True),
+        return {"destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
+                "dest_scelta": bool(raccolta.destinazione_scelta()),
+                "auto": impostazioni.carica().get("raccolta_auto", True),
                 "cartelle": [{"percorso": c["percorso"], "esiste": os.path.isdir(c["percorso"]),
                               "modo": c.get("modo") or "sposta"} for c in raccolta.cartelle()],
                 "suggerite": raccolta.suggerite(),
@@ -529,25 +560,36 @@ class Pagine:
         def fn(log):
             log("Controllo PC, Jellyfin e scheda di rete")
             imp = impostazioni.carica()
-            try:
-                fc = fuori_casa.stato()
-            except Exception:
-                fc = {"installato": False}
             tok = imp.get("jellyfin_token")
-            try:
+
+            def leggero():
                 from core import pc_leggero
-                leggero = pc_leggero.stato()
-            except Exception:
-                leggero = {}
-            st = {"tailscale": fc, "installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
-                  "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
-                  "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
-                  "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
-                  "sigla": streaming.salta_sigla_attivo() if tok else False,
-                  "plugin": sorted(streaming.plugin_installati()) if tok else [],
-                  "leggero": leggero,
-                  "anteprime": (streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive())
-                  if tok else False}
+                return pc_leggero.stato()
+
+            def anteprime():
+                return streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive()
+
+            # le verifiche partono insieme e hanno un tempo massimo: se Windows o Jellyfin non rispondono,
+            # quella voce resta «non so» invece di lasciare il controllo appeso per sempre
+            r = _prove_insieme({
+                "tailscale": (fuori_casa.stato, {"installato": False}),
+                "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
+                "info": (streaming.in_esecuzione, None),
+                "scheda": (streaming.scheda_di_rete, None),
+                "riposo": (streaming.stati_riposo, []),
+                "ip": (streaming.ip_locale, "127.0.0.1"),
+                "profilo": (streaming.profilo_rete, None),
+                "nvidia": (streaming.scheda_nvidia, None),
+                "accelerazione": (streaming.accelerazione_attiva, None),
+                "sigla": ((streaming.salta_sigla_attivo if tok else (lambda: False)), False),
+                "plugin": ((lambda: sorted(streaming.plugin_installati())) if tok else (lambda: []), []),
+                "leggero": (leggero, {}),
+                "anteprime": ((anteprime if tok else (lambda: False)), False),
+            })
+            st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
+                  "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
+                  "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
+                  "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
             self.streaming_stato = st
             return st
         return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)
@@ -815,6 +857,8 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
+                "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
+                "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
@@ -841,6 +885,7 @@ class Pagine:
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
+                    "aggiorna_da_solo", "jellyfin_guardiano",
                     "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
@@ -939,7 +984,8 @@ class Pagine:
         def fn(log):
             log(f"Cancello {len(voci)} file")
             liberati, falliti = pulizia_visti.cancella(voci, cestino, cartella_media(), logging.info)
-            streaming.aggiorna_librerie()
+            nomi_falliti = {f[0]["percorso"] for f in falliti}
+            streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in voci if v["percorso"] not in nomi_falliti])
             self.dati._ricordo.pop("pulizia", None)
             self.app.after(0, lambda: self.dati.arc().carica())
             testo = f"Liberati {gb(liberati)}"
@@ -987,9 +1033,9 @@ class Pagine:
 
     def a_raccogli(self, c):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         if not dest or not os.path.isdir(dest):
-            return {"ok": False, "errore": "Scegli prima la cartella dei film (Impostazioni)."}
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
         if raccolta.in_corso():
             return {"ok": False, "errore": "La Raccolta sta già lavorando"}
         return self._raccogli(lambda log: raccolta.raccogli(dest, log)[0], "Raccolta: cerco file nuovi")
@@ -999,10 +1045,54 @@ class Pagine:
         p = c.get("percorso") or scegli_cartella(self.app, "Cartella da cui prendere episodi, film e anime")
         if not p:
             return {"ok": False}
-        dest = cartella_media()
-        if dest and os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(os.path.abspath(dest))):
-            return {"ok": False, "errore": "Questa è già (dentro) la cartella dei film: scegline un'altra."}
+        errore = raccolta.conflitto(p, raccolta.destinazione(cartella_media()))
+        if errore:
+            return {"ok": False, "errore": errore}
         raccolta.aggiungi_cartella(p, "sposta")
+        return {"ok": True}
+
+    def a_raccolta_destinazione(self, c):
+        """Sceglie dove la Raccolta porta i file (finestra di Windows se non arriva un percorso)."""
+        from core import raccolta
+        p = c.get("percorso") or scegli_cartella(self.app, "Cartella dove portare episodi, film e anime")
+        if not p:
+            return {"ok": False}
+        p = os.path.normpath(p)
+        for x in raccolta.cartelle():
+            errore = raccolta.conflitto(x["percorso"], p)
+            if errore:
+                return {"ok": False, "errore": f"{errore} (Controlla: {x['percorso']})"}
+        try:
+            os.makedirs(p, exist_ok=True)
+        except OSError as exc:
+            return {"ok": False, "errore": f"Non riesco a usare questa cartella: {exc.strerror or exc}"}
+        raccolta.imposta_destinazione(p)
+        libreria = cartella_media() or ""
+        diversa = os.path.normcase(os.path.abspath(p)) != os.path.normcase(os.path.abspath(libreria)) if libreria else True
+        return {"ok": True, "chiede_libreria": diversa}
+
+    def a_raccolta_libreria_segue(self, c):
+        """La libreria (MyCinema e Jellyfin) usa la cartella di destinazione della Raccolta."""
+        from core import raccolta, streaming
+        dest = raccolta.destinazione_scelta()
+        if not dest or not os.path.isdir(dest):
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione."}
+        impostazioni.imposta("cartella_media", dest)
+        avviso = ""
+        token = impostazioni.carica().get("jellyfin_token")
+        if token and streaming.in_esecuzione():
+            try:
+                streaming.aggiungi_percorso_librerie(dest, token, logging.info)
+            except Exception as exc:
+                logging.exception("librerie Jellyfin")
+                avviso = f"MyCinema usa la nuova cartella, ma Jellyfin no: {exc}"
+        self.app.after(0, lambda: self.dati.arc().carica(forza=True))
+        return {"ok": True, "avviso": avviso}
+
+    def a_raccolta_destinazione_predefinita(self, c):
+        """Torna a usare la cartella della libreria come destinazione."""
+        from core import raccolta
+        raccolta.imposta_destinazione("")
         return {"ok": True}
 
     def a_raccolta_togli(self, c):
@@ -1592,6 +1682,14 @@ class Pagine:
         return {"ok": True}
 
     # ------------------------------------------------------------------ impostazioni
+    def a_libreria_riprova(self, c):
+        """Riprova a leggere la libreria dopo un errore."""
+        a = self.dati.arc()
+        a.errore = ""
+        a.ultimo_tentativo = 0
+        self.app.after(0, a.carica)
+        return {"ok": True}
+
     def a_cartella_media(self, c):
         p = scegli_cartella(self.app, "Cartella dei film e delle serie")
         if not p:

@@ -60,7 +60,8 @@ class Dati:
         if a is None:
             from ui.pagine_media import archivio
             a = archivio(self.app)
-        if a.analisi is None and not a.in_corso:
+        # dopo un errore non riprovo a ogni richiesta della pagina: ci pensa «Riprova» (o un minuto di pausa)
+        if a.analisi is None and not a.in_corso and (not a.errore or time.time() - a.ultimo_tentativo > 60):
             self.app.after(0, a.carica)
         return a
 
@@ -133,7 +134,10 @@ class Dati:
         from core import media, raccolta, visti
         a = self.arc()
         if a.analisi is None:
-            return {"pronta": False, "messaggio": "Leggo la libreria…"}
+            if a.errore and not a.in_corso:
+                return {"pronta": False, "errore": a.errore}
+            return {"pronta": False, "messaggio": a.fase or "Leggo la libreria…",
+                    "da": int(time.time() - a.iniziata) if a.iniziata and a.in_corso else 0}
         d = visti.carica()
         info_film = getattr(media.analizza_libreria, "film_info", {})
         serie = [self._serie_breve(s) for s in a.analisi]
@@ -502,6 +506,7 @@ class Server:
                 f = d._trova_film(corpo["film"])
                 if f:
                     visti.segna_film(f[0], bool(corpo.get("visto")), f[1])
+                    visti.rifletti([{"tipo": "film", "titolo": f[0], "anno": f[1]}], bool(corpo.get("visto")))
                     app.after(0, lambda: d.arc().dopo_segna())
                 return {"ok": bool(f)}
             s = d._trova_serie(corpo.get("serie"))
@@ -510,6 +515,8 @@ class Server:
             eps = corpo.get("episodi") or [corpo.get("ep")]
             for ep in eps:
                 visti.segna(s["nome"], int(corpo["st"]), int(ep), bool(corpo.get("visto")))
+            visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep)}
+                            for ep in eps], bool(corpo.get("visto")))
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
         if percorso == "/api/guarda":

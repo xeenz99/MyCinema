@@ -202,7 +202,9 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
     applica_visti(out)
     if tmdb.attivo():   # titoli italiani dei film
         film_it = []
-        for titolo, anno, percorso in film:
+        for i, (titolo, anno, percorso) in enumerate(film, 1):
+            if avanzamento:
+                avanzamento(f"film «{titolo}»", i, len(film))
             try:
                 f = tmdb.cerca_film(titolo, anno)
             except RuntimeError:

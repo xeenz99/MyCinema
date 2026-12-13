@@ -434,9 +434,14 @@ P.raccolta = () => apri(async () => {
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">In automatico</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>Sto raccogliendo…' : IC.giu + "Raccogli ora", `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Raccolta", "I download arrivano da soli nella libreria, già in ordine.", `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
+    <section class="riquadro"><h3>Dove li porto</h3>
+      <p class="spiega">Episodi, anime e film finiscono qui, dentro Serie TV, Anime e Film.${d.dest_scelta ? "" : " Per ora uso la cartella della libreria."}</p>
+      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione) : "Nessuna cartella scelta"}</div>${d.destinazione && !d.dest_esiste ? '<div class="s warn">Cartella non trovata</div>' : ""}</div>
+        <div class="fine">${bp("Cambia…", 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp("Usa la libreria", 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
+    </section>
     <section class="riquadro"><h3>Da dove prendo i file</h3>
-      <p class="spiega">E li porto in ${d.destinazione ? `<b>${esc(d.destinazione)}</b>` : "— scegli prima la cartella dei film (Impostazioni) —"}, dentro Serie TV, Anime e Film.
-      «Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
+      <p class="spiega">«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
         <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : '<div class="s warn">Cartella non trovata</div>'}</div>
         <div class="fine">${segmenti(c.percorso, ["Sposta", "Copia"], c.modo === "copia" ? "Copia" : "Sposta", "data-modo")}
@@ -446,7 +451,7 @@ P.raccolta = () => apri(async () => {
         ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
     </section>
     ${d.dubbi.length ? `<section class="riquadro"><div class="r-testa"><h3>Da controllare</h3>${etic(String(d.dubbi.length), "warn")}</div>
-      <p class="spiega">Non sono sicuro di questi: non li sposto finché non me lo dici tu.</p>
+      <p class="spiega">Non sono sicuro di questi: non li sposto finché non me lo dici tu. Con le notifiche sul telefono accese puoi rispondere anche da lì («Va bene» o «Lascia stare»).</p>
       <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
         <div class="fine">${v.nuovo ? bp(TICK + "Va bene", `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp("Nome serie…", `data-nome="${i}"`, "piccolo") : ""}
@@ -458,6 +463,17 @@ P.raccolta = () => apri(async () => {
         : '<div class="mini-vuoto">Ancora niente. Aggiungi una cartella e premi «Raccogli ora».</div>'}</div></section>
   </div>`;
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
+  $("#b-dest").onclick = async () => {
+    const r = await fai("raccolta_destinazione");
+    if (!r.ok) { if (r.errore) avviso(r.errore, "errore"); return; }
+    avviso("Destinazione cambiata");
+    if (r.chiede_libreria && await conferma("Vuoi che anche la libreria (MyCinema e Jellyfin) usi questa cartella? Le cartelle vecchie restano visibili in Jellyfin, ma MyCinema leggerà solo la nuova.", "Sì, usa anche la libreria")) {
+      const x = await fai("raccolta_libreria_segue");
+      if (x.ok) { HOME = null; avviso(x.avviso || "Libreria aggiornata", x.avviso ? "errore" : undefined); } else if (x.errore) avviso(x.errore, "errore");
+    }
+    P.raccolta();
+  };
+  if ($("#b-dest-pred")) $("#b-dest-pred").onclick = async () => { await fai("raccolta_destinazione_predefinita"); P.raccolta(); };
   $("#b-agg-cart").onclick = async () => { const r = await fai("raccolta_aggiungi"); if (r.ok) { avviso("Cartella aggiunta"); P.raccolta(); } };
   $$("[data-suggerita]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", { percorso: b.dataset.suggerita }); P.raccolta(); });
   $$("[data-togli-cart]").forEach((b) => b.onclick = async () => { await fai("raccolta_togli", { percorso: b.dataset.togliCart }); P.raccolta(); });
@@ -810,6 +826,7 @@ P.impostazioni = () => apri(async () => {
         ${sez("Episodi nuovi", interr("recupera_nuovi", d.recupera_nuovi, "Metti in «Da recuperare» gli episodi appena usciti", "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista."))}
         ${sez("Avvio e sottofondo", interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
           + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")
+          + interr("jellyfin_guardiano", d.jellyfin_guardiano, "Riavvia Jellyfin se si blocca", "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")
           + interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
             + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")))}
         ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: <b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
@@ -823,7 +840,8 @@ P.impostazioni = () => apri(async () => {
         ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo: ${esc(d.backup_ultimo)}`)
           + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
             ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
-        ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)} e si installano dopo la tua conferma.`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo")))}
+        ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo"))
+          + interr("aggiorna_da_solo", d.aggiorna_da_solo, "Installa da solo gli aggiornamenti", "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))}
         ${sez("Dati", voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
           + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")))}
       </div>

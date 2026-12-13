@@ -1,14 +1,17 @@
 """Raccolta: prende episodi, film e anime da altre cartelle (download, qBittorrent, chiavette…)
-e li mette, già catalogati, nella cartella dei film (per esempio E:\\FILM).
+e li mette, già catalogati, nella cartella di destinazione (per esempio E:\\FILM). La destinazione si sceglie
+nella pagina Raccolta; se non ne scegli una si usa la cartella della libreria.
 
 Prudente come la rinomina: si sposta da solo solo quello che è verificato online.
 Il resto finisce in «da controllare» e aspetta una tua conferma.
 """
 
 import json
+import logging
 import os
 import re
 import shutil
+import secrets
 import threading
 import time
 
@@ -39,6 +42,36 @@ def aggiungi_cartella(percorso, modo="sposta"):
 
 def togli_cartella(percorso):
     imposta_cartelle([c for c in cartelle() if os.path.normcase(c["percorso"]) != os.path.normcase(percorso)])
+
+
+def destinazione_scelta():
+    """La cartella di destinazione scelta apposta per la Raccolta ("" se non ne hai scelta una)."""
+    return (impostazioni.carica().get("raccolta_destinazione") or "").strip()
+
+
+def destinazione(predefinita=""):
+    """Dove la Raccolta porta i file: quella scelta per lei, altrimenti la cartella della libreria."""
+    return destinazione_scelta() or predefinita
+
+
+def imposta_destinazione(percorso):
+    """Cambia la destinazione ("" = torna a usare la cartella della libreria)."""
+    nuova = os.path.normpath(percorso) if percorso else ""
+    if nuova == destinazione_scelta():
+        return
+    impostazioni.imposta("raccolta_destinazione", nuova)
+    # i file «da controllare» si portano dietro la vecchia destinazione: al prossimo giro si ricalcolano
+    s = stato()
+    if s["da_controllare"]:
+        s["da_controllare"] = {}
+        salva_stato(s)
+
+
+def conflitto(sorgente, dest):
+    """Motivo per cui sorgente e destinazione non possono stare insieme ("" se vanno bene)."""
+    if sorgente and dest and (_dentro(sorgente, dest) or _dentro(dest, sorgente)):
+        return "La cartella di partenza e quella di arrivo non possono stare una dentro l'altra."
+    return ""
 
 
 def _file_stato():
@@ -448,3 +481,65 @@ def annulla(operazione):
     if operazione["da"] not in s["ignorati"]:
         s["ignorati"].append(operazione["da"])   # se no al prossimo giro lo risposta
     salva_stato(s)
+
+
+# --------------------------------------------------------------------------- «da controllare» sul telefono
+def avvisa_telefono(dubbi, massimo=3):
+    """Per i file «da controllare» manda sul telefono (ntfy) una notifica con «Va bene» e «Lascia stare», una sola
+    volta per file e al massimo `massimo` per giro. Restituisce quante ne ha mandate."""
+    from core import notifiche_tel
+    if not notifiche_tel.attive():
+        return 0
+    attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
+    ancora = set(stato()["da_controllare"])
+    attesa = {t: s for t, s in attesa.items() if s in ancora}   # quelli già sistemati non servono più
+    gia = set(attesa.values())
+    mandate = 0
+    for v in dubbi:
+        if mandate >= massimo:
+            break
+        if v["sorgente"] in gia:
+            continue
+        codice = secrets.token_hex(4)
+        attesa[codice] = v["sorgente"]
+        testo = os.path.basename(v["rel"]) + (f"\n→ {v['nuovo']}" if v.get("nuovo") else "") + \
+            f"\n{v.get('motivo', '')}"
+        pulsanti = ([("✓ Va bene", f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
+            [("Lascia stare", f"racc:no:{codice}")]
+        notifiche_tel.invia_con_pulsanti("Raccolta: da controllare 📥", testo, pulsanti)
+        mandate += 1
+    impostazioni.imposta("racc_da_confermare", dict(list(attesa.items())[-100:]))
+    return mandate
+
+
+def gestisci_risposte(risposte, dopo=None):
+    """Le risposte toccate sul telefono: «racc:ok:<codice>» porta il file, «racc:no:<codice>» lo lascia stare.
+    `dopo(file portati)` serve per aggiornare libreria e Jellyfin. Restituisce quante risposte ha gestito."""
+    attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
+    st = stato()
+    da_portare, gestite = [], 0
+    for testo in risposte:
+        parti = str(testo).strip().split(":")
+        if len(parti) != 3 or parti[0] != "racc":
+            continue
+        sorgente = attesa.pop(parti[2], None)
+        v = st["da_controllare"].get(sorgente) if sorgente else None
+        if not v:
+            continue   # già sistemato dal programma
+        gestite += 1
+        if parti[1] == "ok" and v.get("nuovo"):
+            da_portare.append(v)
+        elif parti[1] == "no":
+            ignora(v)
+    impostazioni.imposta("racc_da_confermare", attesa)
+    if da_portare:
+        def lavora():
+            for v in da_portare:
+                try:
+                    riusciti = conferma(v)
+                    if riusciti and dopo:
+                        dopo(riusciti)
+                except Exception:
+                    logging.exception("raccolta dal telefono")
+        threading.Thread(target=lavora, daemon=True, name="raccolta-telefono").start()
+    return gestite

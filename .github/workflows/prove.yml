@@ -19,6 +19,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
+      - name: Prove della sincronia con Jellyfin
+        run: python prove/prove_sincronia.py
       - name: Prove delle funzioni
         id: prove
         continue-on-error: true

@@ -1,3 +1,32 @@
+**Jellyfin e MyCinema sempre allineati**
+- Quello che segni a mano in MyCinema («visto» / «togli visto», un episodio, una stagione o un film) ora arriva anche su Jellyfin, in sottofondo: sulla TV e sul telefono lo vedi uguale, e «Continua a guardare» non ti ripropone cose già viste.
+- Il contrario vale anche per i «togli visto»: se togli un episodio dai visti sulla TV o sul telefono, MyCinema lo toglie dai suoi (quelli segnati a mano restano). Così non ti propone di cancellare file che in realtà non hai finito.
+- Due film con lo stesso titolo (per esempio Dune 1984 e Dune 2021) non si confondono più quando li segni.
+
+**Più leggero per il PC**
+- Dopo la Raccolta e dopo le cancellazioni Jellyfin rilegge solo i file cambiati, non tutta la libreria.
+- Più richieste di «Aggiorna librerie» ravvicinate diventano una sola lettura (al massimo una al minuto).
+- La mappa dei file di Jellyfin si legge una volta ogni 10 minuti invece di scorrere la libreria a ogni richiesta; l'elenco dei «non visti» si rilegge ogni mezz'ora; niente immagini né conteggi inutili nelle richieste.
+- Se non cambia niente, MyCinema non riscrive più il file dei visti sul disco.
+
+**Correzioni**
+- Home: la lettura della libreria ora dice cosa sta facendo («Controllo online: serie X (12 di 80)», anche per i film) e da quanto tempo. Se qualcosa non va compare il motivo con il pulsante «Riprova», invece di restare per sempre su «Leggo la libreria…». Dopo un errore non riprova più a ogni schermata: aspetta il «Riprova» o un minuto.
+
+**Più autonomo**
+- Raccolta, «Da controllare» sul telefono: i file di cui non sono sicuro ti arrivano come notifica (ntfy) con «Va bene» e «Lascia stare», anche fuori casa. Al massimo 3 notifiche per giro, una sola per file.
+- Aggiornamenti da soli (Impostazioni › Aggiornamenti, spento di base): quando c'è una versione nuova la installo mentre non usi il PC da 10 minuti e non c'è niente in corso. Ti avviso quando è fatto. Se qualcosa va storto non riprovo per un giorno. Ora cerco aggiornamenti anche ogni 6 ore, non solo all'avvio.
+- Jellyfin si riavvia da solo se non risponde da 3 minuti (al massimo 3 volte all'ora) e ti avviso sul telefono. Si spegne in Impostazioni › Avvio e sottofondo.
+
+**Più in sintonia**
+- Cambiando la destinazione della Raccolta ti chiedo se anche la libreria deve usare quella cartella: se sì, MyCinema la legge e Jellyfin la aggiunge alle sue librerie (le cartelle vecchie restano).
+- Un lavoro pesante alla volta: Raccolta, copia sul telefono, backup e controllo delle sigle non partono più uno sopra l'altro né mentre guardi qualcosa. Il backup, se trova altro in corso, riprova dopo 20 minuti.
+
+**Correzioni**
+- TV e streaming: il controllo non resta più appeso su «Controllo…». Se Windows o Jellyfin non rispondono entro 25 secondi, quella voce viene saltata e le altre si vedono comunque.
+
+**Raccolta**
+- Ora scegli tu dove la Raccolta porta episodi, anime e film: nella pagina Raccolta c'è «Dove li porto» con il pulsante «Cambia…». «Usa la libreria» torna alla cartella di prima.
+
 **Nuova grafica, ora l'unica**
 - La grafica classica non c'è più: MyCinema si apre sempre con la nuova (resta nascosta solo come riserva, se la nuova finestra non riuscisse a partire).
 - Nuovo logo e nuova icona di MyCinema: un fotogramma di pellicola con il tasto play, nei colori dell'app (menu, barra di Windows, icona vicino all'orologio).

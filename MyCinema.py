@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, catalogo, impostazioni, migrazione, sfondo, sincronizza
+from core import aggiornamenti, android, catalogo, coordinatore, impostazioni, migrazione, sfondo, sincronizza
 from core.versione import VERSIONE
 from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
@@ -460,8 +460,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                     return                                    # niente di nuovo dall'ultima copia: non tocco il telefono
                 if ora - self.firma_da < self.FERMA_S:
                     return                                    # stanno ancora arrivando file: aspetto
-                if ora - self.ultimo_giro < self.PAUSA_S or getattr(self.app, "guardando", False):
-                    return                                    # copia fatta da poco, o stai guardando qualcosa
+                if ora - self.ultimo_giro < self.PAUSA_S or coordinatore.occupato(self.app, ignora="Telefono"):
+                    return                                    # copia fatta da poco, o c'è altro in corso / stai guardando
                 if not android.percorso_adb():
                     return
                 pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
@@ -668,7 +668,8 @@ class App(ctk.CTk):
         elif self.nuova_grafica():
             self.withdraw()   # la grafica classica resta nascosta: si apre la nuova
             self.after(200, lambda: self.ui.apri_finestra() or self.mostra_vecchia())
-        self.after(t(8 * 60, 5), self.controlla_aggiornamenti)
+        self.after(t(8 * 60, 5), self._controllo_aggiornamenti_periodico)
+        self.after(t(2 * 60, 20), self._avviso_aggiornato)
         # anteprime e scansione di Jellyfin impostate come vuole MyCinema (ogni 2 e 6 ore, in pausa mentre guardi)
         def _anteprime():
             try:
@@ -712,7 +713,7 @@ class App(ctk.CTk):
         def lavora():
             try:
                 from core import attivita, impostazioni as _imp, streaming as _st
-                if not _imp.carica().get("jellyfin_token") or getattr(self, "guardando", False):
+                if not _imp.carica().get("jellyfin_token") or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
                     return
                 with attivita.lavoro("Jellyfin: controllo dove sono le sigle"):
                     n = _st.correggi_sigle(logging.info)
@@ -726,17 +727,28 @@ class App(ctk.CTk):
     def _backup_del_giorno(self):
         """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""
         from core import backup
+        ritardo = 3 * 3600 * 1000   # ricontrollo ogni 3 ore (se il PC resta acceso)
+        try:
+            da_fare = backup.da_fare()
+        except Exception:
+            da_fare = False
+        if da_fare:
+            motivo = coordinatore.occupato(self, ignora="Backup")
+            if motivo:   # non lo faccio sopra un altro lavoro pesante o mentre guardi: riprovo fra poco
+                logging.info("backup rimandato di 20 minuti (%s)", motivo)
+                da_fare, ritardo = False, 20 * 60 * 1000
 
         def lavora():
             try:
-                if backup.da_fare():
+                if da_fare:
                     from core import attivita
                     with attivita.lavoro("Backup di MyCinema e Jellyfin"):
                         backup.fai(logging.info)
             except Exception:
                 logging.exception("backup automatico")
-        threading.Thread(target=lavora, daemon=True).start()
-        self.after(3 * 3600 * 1000, self._backup_del_giorno)   # ricontrollo ogni 3 ore (se il PC resta acceso)
+        if da_fare:
+            threading.Thread(target=lavora, daemon=True).start()
+        self.after(ritardo, self._backup_del_giorno)
 
     # ---------------------------------------------------------------- se la finestra si blocca
     def _avvia_sentinella(self):
@@ -981,7 +993,12 @@ class App(ctk.CTk):
                 else:
                     self.after(0, lambda: (self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}",
                                                                 text_color=PRIM), self._finestra_aggiornamento(info)))
-                self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
+                if getattr(self, "_agg_notificato", None) != info["versione"]:   # un avviso solo per versione
+                    self._agg_notificato = info["versione"]
+                    self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
+                if impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
+                        and info.get("installer"):
+                    self.after(0, lambda: self._aggiorna_da_solo(info))
             elif manuale:
                 try:
                     novita = aggiornamenti.novita_versione()
@@ -992,6 +1009,53 @@ class App(ctk.CTk):
                 else:
                     self.after(0, lambda: messagebox.showinfo(APP, f"Hai già l'ultima versione ({VERSIONE}) 👍"))
         threading.Thread(target=lavora, daemon=True).start()
+
+    def _controllo_aggiornamenti_periodico(self):
+        """Cerca aggiornamenti all'avvio e poi ogni 6 ore (il programma resta aperto in sottofondo per giorni)."""
+        self.controlla_aggiornamenti()
+        self.after(6 * 3600 * 1000, self._controllo_aggiornamenti_periodico)
+
+    def _aggiorna_da_solo(self, info):
+        """«Installa da solo gli aggiornamenti»: la versione nuova si installa quando nessuno usa il PC (da 10 minuti)
+        e non c'è niente in corso né si sta guardando, senza aspettare la conferma. Se qualcosa va storto non
+        riprovo per un giorno."""
+        if getattr(self, "_agg_auto_in_corso", False):
+            return
+        self._agg_auto_in_corso = True
+
+        def prova():
+            imp = impostazioni.carica()
+            if not imp.get("aggiorna_da_solo", False) or time.time() - (imp.get("agg_auto_fallito") or 0) < 24 * 3600:
+                self._agg_auto_in_corso = False
+                return
+            if coordinatore.occupato(self) or not coordinatore.assente(10):
+                self.after(30 * 60 * 1000, prova)   # non è il momento: riprovo fra mezz'ora
+                return
+
+            def lavora():
+                try:
+                    logging.info("aggiornamento automatico alla %s", info["versione"])
+                    cmd = aggiornamenti.installa(info, log=logging.info)
+                    impostazioni.imposta("aggiornato_da_solo", info["versione"])
+                    self.prima_di_aggiornare()
+                    self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
+                except Exception:
+                    logging.exception("aggiornamento automatico")
+                    impostazioni.imposta("agg_auto_fallito", time.time())
+                    self._agg_auto_in_corso = False
+            threading.Thread(target=lavora, daemon=True).start()
+        prova()
+
+    def _avviso_aggiornato(self):
+        """Dopo un aggiornamento fatto da solo: ti dico a che versione sei."""
+        v = impostazioni.carica().get("aggiornato_da_solo")
+        if not v:
+            return
+        impostazioni.imposta("aggiornato_da_solo", "")
+        if v == VERSIONE:
+            self.notifica("MyCinema aggiornato", f"Ora hai la versione {VERSIONE}, installata da sola.")
+        else:
+            logging.warning("aggiornamento automatico a %s non riuscito: hai ancora la %s", v, VERSIONE)
 
     def _imposta_repo(self):
         d = ctk.CTkInputDialog(title="Aggiornamenti", text="Scrivi il repository GitHub da cui scaricare gli aggiornamenti\n"

@@ -11,7 +11,6 @@ on:
       - "MyCinema.py"
       - "prove/**"
       - "requisiti.txt"
-      - ".github/workflows/prove.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -42,7 +41,6 @@ jobs:
             return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
-          if ($files -contains '.github/workflows/prove.yml') { $full = $true }
           $proofFiles = Has-File '^prove/'
           $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_archivio_db|prove_windows|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }

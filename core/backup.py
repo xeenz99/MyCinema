@@ -12,6 +12,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import tempfile
 
 from core import android, impostazioni
 
@@ -156,26 +157,134 @@ def elenco():
     return sorted((d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
 
 
-def ripristina_mycinema(nome):
-    """Rimette i dati di MyCinema da un backup (va riaperto MyCinema subito dopo)."""
-    da = os.path.join(destinazione(), nome, "MyCinema")
-    if not os.path.isdir(da):
-        raise RuntimeError("backup non trovato")
-    a = android.cartella_dati()
-    try:   # il database va chiuso prima di sostituirlo
-        from core import archivio_db
-        if archivio_db._conn is not None:
-            archivio_db._conn.close()
-            archivio_db._conn = None
-    except Exception:
-        pass
-    for radice, _, nomi in os.walk(da):
-        for nome_f in nomi:
-            src = os.path.join(radice, nome_f)
-            dst = os.path.join(a, os.path.relpath(src, da))
+def _verifica_cartella_ripristino(cartella):
+    """Rifiuta backup vuoti, collegamenti simbolici e database SQLite non integri."""
+    if not os.path.isdir(cartella):
+        raise RuntimeError("cartella MyCinema del backup mancante")
+    file_trovati = 0
+    for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+        for nome in list(dirs):
+            percorso = os.path.join(radice, nome)
+            if os.path.islink(percorso):
+                raise RuntimeError(f"Il backup contiene un collegamento non consentito: {percorso}")
+        for nome in nomi:
+            percorso = os.path.join(radice, nome)
+            if os.path.islink(percorso):
+                raise RuntimeError(f"Il backup contiene un collegamento non consentito: {percorso}")
+            if nome.lower().endswith(SALTA_FILE):
+                continue
+            file_trovati += 1
+            if nome.lower().endswith(".db"):
+                conn = sqlite3.connect(f"file:{percorso}?mode=ro", uri=True, timeout=15)
+                try:
+                    esito = [r[0] for r in conn.execute("PRAGMA integrity_check").fetchall()]
+                    if esito != ["ok"]:
+                        raise RuntimeError(f"Database non integro nel backup ({percorso}): {esito[:3]}")
+                finally:
+                    conn.close()
+    if not file_trovati:
+        raise RuntimeError("Il backup non contiene file ripristinabili")
+
+
+def _copia_per_ripristino(sorgente, destinazione_cartella):
+    """Copia in modo verificabile, usando la Backup API per ogni database SQLite."""
+    errori = []
+    _copia_cartella(sorgente, destinazione_cartella, errori=errori)
+    if errori:
+        raise RuntimeError(f"Copia non riuscita: {errori[0]}")
+
+
+def _sincronizza_ripristino(sorgente, attiva):
+    """Applica una cartella preparata e rimuove i file obsoleti, preservando cache escluse e log."""
+    presenti = set()
+    for radice, dirs, nomi in os.walk(sorgente, followlinks=False):
+        for nome in list(dirs):
+            percorso = os.path.join(radice, nome)
+            if os.path.islink(percorso):
+                raise RuntimeError(f"Collegamento non consentito: {percorso}")
+            if radice == sorgente and nome in SALTA_MYCINEMA:
+                dirs.remove(nome)
+        for nome in nomi:
+            src = os.path.join(radice, nome)
+            if os.path.islink(src):
+                raise RuntimeError(f"Collegamento non consentito: {src}")
+            if nome.lower().endswith(SALTA_FILE):
+                continue
+            relativo = os.path.relpath(src, sorgente)
+            presenti.add(os.path.normcase(relativo))
+            dst = os.path.join(attiva, relativo)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(src, dst)
-    return True
+            if nome.lower().endswith(".db"):
+                _copia_db(src, dst)
+            else:
+                shutil.copy2(src, dst)
+
+    # Elimina solo file ordinari non più presenti nel backup; non tocca log, WAL,
+    # file temporanei o cartelle volutamente escluse dai backup.
+    for radice, dirs, nomi in os.walk(attiva, topdown=True, followlinks=False):
+        if radice == attiva:
+            dirs[:] = [d for d in dirs if d not in SALTA_MYCINEMA]
+        for nome in nomi:
+            if nome.lower().endswith(SALTA_FILE):
+                continue
+            percorso = os.path.join(radice, nome)
+            relativo = os.path.normcase(os.path.relpath(percorso, attiva))
+            if relativo not in presenti:
+                os.remove(percorso)
+
+
+def ripristina_mycinema(nome):
+    """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
+    base = os.path.abspath(destinazione() or "")
+    if not nome or nome in (".", "..") or os.path.basename(nome) != nome:
+        raise RuntimeError("nome del backup non valido")
+    cart_backup = os.path.abspath(os.path.join(base, nome))
+    if os.path.commonpath([base, cart_backup]) != base:
+        raise RuntimeError("percorso del backup non valido")
+    da = os.path.join(cart_backup, "MyCinema")
+    _verifica_cartella_ripristino(da)
+
+    attiva = os.path.abspath(android.cartella_dati())
+    parent = os.path.dirname(attiva)
+    os.makedirs(parent, exist_ok=True)
+    # Staging sullo stesso disco della cartella attiva; la copia di sicurezza è
+    # invece persistente nella destinazione dei backup, prima di ogni modifica.
+    staging_root = tempfile.mkdtemp(prefix=".mycinema-ripristino-", dir=parent)
+    staging = os.path.join(staging_root, "nuovi")
+    sicurezza_nome = "Sicurezza ripristino " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S.%f")
+    sicurezza = os.path.join(base, sicurezza_nome)
+    archivio_db = None
+    try:
+        _copia_per_ripristino(da, staging)
+        _verifica_cartella_ripristino(staging)
+
+        # Nessuna eccezione viene ignorata: senza snapshot completo non si procede.
+        os.makedirs(base, exist_ok=True)
+        from core import archivio_db as modulo_archivio
+        archivio_db = modulo_archivio
+        archivio_db.chiudi()
+        _copia_per_ripristino(attiva, os.path.join(sicurezza, "MyCinema"))
+        _verifica_cartella_ripristino(os.path.join(sicurezza, "MyCinema"))
+
+        try:
+            _sincronizza_ripristino(staging, attiva)
+        except Exception as errore_applicazione:
+            try:
+                _sincronizza_ripristino(os.path.join(sicurezza, "MyCinema"), attiva)
+            except Exception as errore_rollback:
+                raise RuntimeError(
+                    f"Ripristino fallito ({errore_applicazione}); anche il ripristino di sicurezza "
+                    f"ha incontrato un errore ({errore_rollback}). La copia di sicurezza è conservata in: {sicurezza}"
+                ) from errore_applicazione
+            raise RuntimeError(
+                f"Ripristino non applicato: {errore_applicazione}. I dati precedenti sono stati ripristinati."
+            ) from errore_applicazione
+        return True
+    except Exception:
+        # Se la copia di sicurezza non è stata completata, non è stato ancora modificato alcun dato.
+        raise
+    finally:
+        shutil.rmtree(staging_root, ignore_errors=True)
 
 
 def da_fare():

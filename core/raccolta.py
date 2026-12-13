@@ -292,6 +292,16 @@ def _interrotto(stop):
     return stop is not None and stop.is_set()
 
 
+def _temporaneo_interrotto(percorso):
+    """Marca il temporaneo come abbandonato: il prossimo avvio può riprenderlo subito."""
+    try:
+        vecchio = time.time() - 121
+        os.utime(percorso, (vecchio, vecchio))
+    except OSError:
+        pass
+    return False
+
+
 def trasferisci(voce, log=print, avanzamento=None, stop=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
@@ -333,9 +343,11 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         try:
             with open(da, "rb") as fi, open(tmp, "wb") as fo:
                 fatti = 0
+                interrotto = False
                 while True:
                     if _interrotto(stop):
-                        return False
+                        interrotto = True
+                        break
                     blocco = fi.read(8 * 1024 * 1024)
                     if not blocco:
                         break
@@ -344,7 +356,10 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
                     if avanzamento:
                         avanzamento(fatti, voce["dimensione"])
                     if _interrotto(stop):
-                        return False
+                        interrotto = True
+                        break
+            if interrotto:
+                return _temporaneo_interrotto(tmp)
             if os.path.getsize(tmp) != voce["dimensione"]:
                 raise OSError("copia incompleta")
         except OSError as exc:
@@ -359,12 +374,12 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         except OSError:
             pass
     if _interrotto(stop):
-        return False
+        return _temporaneo_interrotto(tmp)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
         if _interrotto(stop):
-            return False
+            return _temporaneo_interrotto(tmp)
         try:
             os.replace(tmp, a)
             break

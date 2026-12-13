@@ -2,6 +2,7 @@
 import os
 import tempfile
 import threading
+import time
 from unittest.mock import patch
 
 from core import raccolta
@@ -55,6 +56,17 @@ def prova_stop_durante_copia_preserva_originale_e_parziale():
         assert os.path.isfile(parziale)
         assert 0 < os.path.getsize(parziale) < voce["dimensione"]
         assert not os.path.exists(destinazione)
+        assert os.path.getmtime(parziale) < time.time() - 120
+
+        # Al giro successivo il temporaneo interrotto non deve essere scambiato per una copia ancora attiva.
+        stop.clear()
+        with patch.object(raccolta, "_stesso_disco", return_value=False):
+            ok = raccolta.trasferisci(voce, stop=stop)
+        assert ok
+        assert not os.path.exists(sorgente)
+        assert os.path.isfile(destinazione)
+        assert os.path.getsize(destinazione) == voce["dimensione"]
+        assert not os.path.exists(parziale)
 
 
 if __name__ == "__main__":

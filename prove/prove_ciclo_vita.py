@@ -333,5 +333,18 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(len(richieste), 1)
 
 
+    def test_elementi_non_prova_altri_indirizzi_dopo_chiusura(self):
+        stop = threading.Event()
+        chiamate = []
+        def richiesta(metodo, percorso, **kwargs):
+            chiamate.append(percorso)
+            stop.set()
+            return []
+        with mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
+            risultato = streaming._elementi(["/primo", "/secondo"], "token", stop=stop)
+        self.assertEqual(risultato, [])
+        self.assertEqual(chiamate, ["/primo"])
+
+
 if __name__ == "__main__":
     unittest.main()

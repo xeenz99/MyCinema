@@ -88,12 +88,30 @@ def prova_errore_serializzazione_non_tocca_file():
     return "file originale intatto"
 
 
+def prova_salvataggio_diretto_preserva_json_corrotto():
+    percorso = ambiente()
+    originale = b'{"tema":'
+    with open(percorso, "wb") as f:
+        f.write(originale)
+
+    impostazioni.salva({"tema": "Chiaro"})
+
+    copie = [n for n in os.listdir(os.path.dirname(percorso)) if ".corrotto-" in n]
+    assert len(copie) == 1, copie
+    with open(os.path.join(os.path.dirname(percorso), copie[0]), "rb") as f:
+        assert f.read() == originale
+    with open(percorso, encoding="utf-8") as f:
+        assert json.load(f)["tema"] == "Chiaro"
+    return "JSON danneggiato preservato prima della sostituzione"
+
+
 def main():
     prove = [
         prova_copia_precedente_e_recupero_json_corrotto,
         prova_recupero_se_file_assente,
         prova_json_corrotto_senza_backup_preservato,
         prova_errore_serializzazione_non_tocca_file,
+        prova_salvataggio_diretto_preserva_json_corrotto,
     ]
     for fn in prove:
         dettaglio = fn()

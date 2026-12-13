@@ -1,21 +1,9 @@
-# Crea l'installer di MyCinema sui server di GitHub.
-# - A ogni modifica: installer di prova in "Artifacts".
-# - Quando su "main" arriva un numero di VERSIONE nuovo (core/versione.py), o un tag "v1.2.0":
-#   crea da sola la Release con l'installer allegato (autorizzato dal proprietario del progetto).
-#   MyCinema la vede e propone l'aggiornamento, che si installa solo dopo la conferma dell'utente.
+# Crea l'installer di MyCinema solo su richiesta o quando viene creato un tag di release.
+# I commit di sviluppo non devono ricompilare l'installer a ogni modifica.
 name: Installer MyCinema
 on:
   push:
-    branches-ignore: ["risultati-prove"]
     tags: ["v*"]
-    paths:
-      - "MyCinema.py"
-      - "core/versione.py"
-      - "requisiti.txt"
-      - "ui_web/**"
-      - "installer/**"
-      - "*.ico"
-      - "*.spec"
   workflow_dispatch:
 permissions:
   contents: write

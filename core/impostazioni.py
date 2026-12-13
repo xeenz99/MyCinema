@@ -102,13 +102,13 @@ def carica():
         percorso = _file()
         dati = _carica_da_file(percorso) if firma is not None else None
         recupero = None
-        if dati is None and firma is not None:
-            preservato = _preserva_corrotto(percorso)
+        if dati is None:
+            preservato = _preserva_corrotto(percorso) if firma is not None else None
             backup = _carica_da_file(percorso + ".bak")
             if backup is not None:
                 dati = backup
                 recupero = {"esito": "backup", "copia_corrotta": preservato}
-            else:
+            elif firma is not None:
                 recupero = {"esito": "predefinite", "copia_corrotta": preservato}
 
         if dati is None:

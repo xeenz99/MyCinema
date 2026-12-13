@@ -129,8 +129,17 @@ function fila(titolo, elementi, html, opz = {}) {
 }
 
 // ------------------------------------------------------------------ home
+function scheletroHome() {
+  const fila = (n, larga) => `<div class="fila"><div class="fila-testa"><span class="scheletro" style="width:180px;height:22px;border-radius:8px"></span></div>
+    <div class="scorri">${Array.from({ length: n }, () => `<div class="card ${larga ? "card-larga" : ""}"><div class="imm scheletro"></div></div>`).join("")}</div></div>`;
+  return `<div class="pagina"><div class="hero scheletro-hero"><div class="hero-testi">
+      <span class="scheletro" style="display:block;width:160px;height:14px;border-radius:6px;margin-bottom:18px"></span>
+      <span class="scheletro" style="display:block;width:min(480px,40vw);height:64px;border-radius:14px;margin-bottom:18px"></span>
+      <span class="scheletro" style="display:block;width:min(560px,46vw);height:60px;border-radius:10px"></span></div></div>
+    ${fila(4, true)}${fila(8)}</div>`;
+}
 async function paginaHome() {
-  if (!HOME) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Preparo la tua libreria…</div></div>`;
+  if (!HOME) contenuto.innerHTML = scheletroHome();
   let d;
   try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
   if (!d.pronta) {
@@ -168,7 +177,7 @@ function avviaHero(ev) {
   const mostra = (n) => {
     i = (n + ev.length) % ev.length;
     $$(".hero-slide").forEach((s, k) => s.classList.toggle("attiva", k === i));
-    $$(".hero-punti button").forEach((b, k) => b.classList.toggle("attivo", k === i));
+    $$(".hero-punti button").forEach((b, k) => { b.classList.toggle("attivo", k === i); b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; });
     const t = ev[i];
     const guarda = t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
     $("#hero-testi").innerHTML = `
@@ -187,7 +196,15 @@ function avviaHero(ev) {
   };
   mostra(0);
   $$(".hero-punti button").forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
-  const riparti = () => { clearInterval(timerHero); timerHero = setInterval(() => mostra(i + 1), 9000); };
+  const hero = $(".hero");
+  const riparti = () => {
+    clearInterval(timerHero);
+    hero.classList.remove("in-pausa");
+    timerHero = setInterval(() => { if (!hero.classList.contains("in-pausa")) mostra(i + 1); }, 9000);
+    $$(".hero-punti button").forEach((b) => { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; });
+  };
+  hero.addEventListener("mouseenter", () => hero.classList.add("in-pausa"));
+  hero.addEventListener("mouseleave", () => riparti());
   riparti();
 }
 function collegaFile() {
@@ -283,7 +300,7 @@ function disegnaEpisodi() {
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
       : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
-    return `<article class="${cls}">
+    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="button" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
@@ -298,12 +315,38 @@ function disegnaEpisodi() {
       </div>
     </article>`;
   }).join("");
+  $$("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
+    if (ev.target.closest("button")) return;
+    schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
+  }));
+  $$("#episodi .ep").forEach((el) => el.addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target === el) { ev.preventDefault(); schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n)); }
+  }));
   $$("#episodi [data-visto]").forEach((b) => b.addEventListener("click", (ev) => {
     ev.stopPropagation();
     const n = +b.dataset.visto;
     const e = st.episodi.find((x) => x.n === n);
     segnaVisto(st.n, [n], !e.visto);
   }));
+}
+function schedaEpisodio(st, e) {
+  if (!e) return;
+  const s = SERIE, dati = { serie: s.id, st: st.n, ep: e.n };
+  const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
+  apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
+    <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>Stagione ${st.n}, episodio ${e.n}</span>
+      ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
+    <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || "Nessuna trama disponibile.")}</p>
+    <div class="piede">
+      ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
+      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda su…</button>` : ""}
+    </div>`, true);
+  const bv = $("#ep-visto");
+  if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
+  const bg = $("#ep-guarda");
+  if (bg) bg.onclick = () => guardaSu(dati, `${s.titolo} ${sxey(st.n, e.n)}`);
 }
 async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);

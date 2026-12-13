@@ -74,9 +74,9 @@ class ProveBackup(unittest.TestCase):
             with open(os.path.join(sicurezza, "impostazioni.json"), "w", encoding="utf-8") as f:
                 f.write("copia da conservare")
 
-            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 backup.fai(log=lambda *_: None)
 

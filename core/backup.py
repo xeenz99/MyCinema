@@ -31,7 +31,7 @@ def cartella_jellyfin():
 
 def destinazione_predefinita():
     """Di base sul disco dei film (un disco diverso da quello di Windows), in «Backup MyCinema»."""
-    from ui.pagine_media import cartella_media
+    from core.ui_web_pagine import cartella_media
     media = cartella_media()
     if media:
         radice = os.path.splitdrive(os.path.abspath(media))[0] + os.sep

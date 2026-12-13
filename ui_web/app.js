@@ -137,6 +137,7 @@ async function paginaHome() {
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.titolo)}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
+    <div class="avvisi-home" id="avvisi-home"></div>
     ${fila("Continua a guardare", d.continua, cardContinua)}
     ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }))}
     ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }))}
@@ -148,6 +149,7 @@ async function paginaHome() {
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
+  if (window.avvisiHome) avvisiHome();
 }
 function avviaHero(ev) {
   let i = 0;
@@ -237,6 +239,7 @@ function disegnaStagioni() {
   $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}">
       Stagione ${st.n}<span class="mini">${st.visti}/${st.totale}</span></button>`).join("")
     + `<span class="spazio"></span>
+       <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista">${ICONE.spunta}Segna la stagione come vista</button>`;
   $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); }));
   $("#b-stagione-vista").addEventListener("click", () => {
@@ -245,6 +248,17 @@ function disegnaStagioni() {
     const giaTutti = st.episodi.filter((e) => !e.arrivo).every((e) => e.visto);
     segnaVisto(STAGIONE.n, tutti, !giaTutti);
   });
+  const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
+  const mancanti = stCorr ? stCorr.episodi.filter((e) => !e.hai) : [];
+  const bl = $("#b-lista");
+  if (mancanti.length) {
+    bl.hidden = false;
+    bl.textContent = `+ ${mancanti.length} mancant${mancanti.length === 1 ? "e" : "i"} in «Da recuperare»`;
+    bl.onclick = async () => {
+      const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: STAGIONE.n, episodi: mancanti.map((e) => ({ n: e.n, titolo: e.titolo, data_iso: e.data_iso })) });
+      avviso(r.n ? `${r.n} episodi aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+    };
+  }
   disegnaEpisodi();
 }
 function disegnaEpisodi() {
@@ -261,7 +275,8 @@ function disegnaEpisodi() {
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
-        ${e.hai ? `<button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n} su…" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
+        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n} su…" title="Guarda su…" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
         ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
@@ -317,7 +332,8 @@ async function paginaFilm(id) {
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria</span></div>
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria</span>
+        ${f.saga.parti.some((p) => !p.hai && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
       <div class="scorri">${f.saga.parti.map((p) => `<div class="card" style="${p.hai ? "" : "opacity:.45"}">
         <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>')}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></div>`).join("")}</div></section>` : "";
@@ -334,6 +350,7 @@ async function paginaFilm(id) {
           <p class="trama">${esc(f.trama || "")}</p>
           <div class="azioni">
             <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}Guarda</button>
+            <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}Apri sul PC</button>
             <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? "Visto" : "Segna come visto"}</button>
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
@@ -353,6 +370,13 @@ async function paginaFilm(id) {
     } catch (e) { avviso("Non sono riuscito a salvarlo", "errore"); }
   });
   extra("movie", f.tmdb);
+  const bs = $("#b-saga-lista");
+  if (bs) bs.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    const voci = f.saga.parti.filter((p) => !p.hai && !p.questo).map((p) => p.voce);
+    const r = await api("/api/fai", { azione: "lista_aggiungi", voci });
+    avviso(r.n ? `${r.n} film aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+  });
 }
 
 // ------------------------------------------------------------------ elenchi
@@ -414,7 +438,11 @@ async function guardaSu(dati, nome) {
     } catch (e) { avviso("Non sono riuscito a farlo partire", "errore"); }
   }));
 }
-function chiudiModale() { $("#modale").hidden = true; }
+function chiudiModale() {
+  $("#modale").hidden = true;
+  $(".modale-scatola").classList.remove("larga");
+  if (window.alChiudereModale) { const f = window.alChiudereModale; window.alChiudereModale = null; f(); }
+}
 
 // ------------------------------------------------------------------ stato in alto
 async function aggiornaStato() {
@@ -439,9 +467,11 @@ function errorePagina(e) {
 }
 async function vai() {
   clearInterval(timerHero);
+  clearInterval(window.timerPagina);
   const { pagina, arg } = rotta();
-  $$("#barra .voci a").forEach((a) => a.classList.toggle("attiva", a.dataset.pagina === (pagina === "elenco" ? arg : pagina)));
+  $$("#barra a[data-pagina]").forEach((a) => a.classList.toggle("attiva", a.dataset.pagina === (pagina === "elenco" ? arg : pagina)));
   contenuto.scrollTop = 0;
+  if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) return window.PAGINE_EXTRA[pagina](arg);
   if (pagina === "serie") return paginaSerie(arg);
   if (pagina === "film") return paginaFilm(arg);
   if (pagina === "elenco") { if (NOMI[arg]) return paginaElenco(arg); }
@@ -454,6 +484,13 @@ document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-guarda]");
   if (g) { ev.preventDefault(); return guardaSu(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
   if (ev.target.closest("[data-chiudi]")) return chiudiModale();
+  const pc = ev.target.closest("[data-apri-pc]");
+  if (pc) {
+    ev.preventDefault();
+    api("/api/fai", Object.assign({ azione: "apri_file" }, JSON.parse(pc.dataset.apriPc)))
+      .then((r) => avviso(r.ok ? "Si apre sul PC" : (r.errore || "Non riesco ad aprirlo"), r.ok ? "ok" : "errore"));
+    return;
+  }
   const v = ev.target.closest("[data-vecchia]");
   if (v) { api("/api/pagina_vecchia", { pagina: v.dataset.vecchia }); avviso("Si apre nella grafica classica"); }
 });
@@ -464,7 +501,6 @@ $("#cerca-input").addEventListener("input", (ev) => {
   clearTimeout(tCerca);
   tCerca = setTimeout(() => { if (rotta().pagina !== "cerca") location.hash = "#/cerca"; else paginaCerca(ev.target.value); }, 160);
 });
-vai();
-aggiornaStato();
+window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);

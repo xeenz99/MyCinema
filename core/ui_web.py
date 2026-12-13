@@ -223,6 +223,7 @@ class Dati:
                 visto = (st, n) in gia
                 voce = {"n": n, "titolo": e.get("name") or "", "data": _fmt_data(data),
                         "durata": e.get("runtime"), "immagine": _img(e.get("still")), "hai": hai, "visto": visto,
+                        "data_iso": _data(data),
                         "arrivo": bool(data and data > oggi), "trama": (e.get("overview") or "")[:300]}
                 eps.append(voce)
                 if hai and not visto and prossimo_da_vedere is None:
@@ -250,7 +251,10 @@ class Dati:
                     mie = {catalogo.chiave(t) for t, _, _ in self.arc().film or []}
                     for p in tmdb.saga(det["saga"]["id"]):
                         parti.append({"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")),
-                                      "hai": catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"]})
+                                      "hai": catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"],
+                                      "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"],
+                                               "immagine": p.get("immagine"), "trama": p.get("trama"),
+                                               "url": p.get("url"), "tmdb_id": p["id"]}})
             except Exception:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
@@ -307,6 +311,8 @@ class Server:
     def __init__(self, app):
         self.app = app
         self.dati = Dati(app)
+        from core.ui_web_pagine import Pagine
+        self.pagine = Pagine(app, self.dati)
         self.chiave = secrets.token_urlsafe(18)
         self.httpd = None
         self.porta = None
@@ -399,6 +405,8 @@ class Server:
                     return self._manda(200, server.dati.extra(arg("tipo"), arg("id")))
                 if percorso == "/api/stato":
                     return self._manda(200, server.dati.stato())
+                if percorso == "/api/pagina":
+                    return self._manda(200, server.pagine.pagina(arg("nome"), q))
                 if percorso == "/api/dispositivi":
                     try:
                         return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
@@ -437,6 +445,8 @@ class Server:
                 return {"ok": False, "errore": "Questo episodio non è nella libreria"}
             streaming.riproduci_su(corpo["sessione"], p)
             return {"ok": True}
+        if percorso == "/api/fai":
+            return self.pagine.fai(corpo)
         if percorso == "/api/apri":
             import webbrowser
             url = str(corpo.get("url") or "")

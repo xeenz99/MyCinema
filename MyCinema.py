@@ -4,6 +4,7 @@ La tua libreria con gli episodi mancanti e le uscite, i consigli, la raccolta da
 sulla TV con Jellyfin e la copia sul telefono.
 """
 
+import collections
 import json
 import logging
 import os
@@ -68,6 +69,9 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.firma_vista, self.firma_da = None, 0.0   # per capire se nella cartella stanno ancora arrivando file
         self._id_tel = {}                      # seriale -> id del telefono (cavo e Wi-Fi sono lo stesso telefono)
         self._ultimo_wifi = 0.0
+        self.righe = collections.deque(maxlen=300)   # registro e avanzamento letti anche dalla nuova grafica
+        self.avanz = None
+        self.finito_testo = ""
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(4, weight=1)
 
@@ -177,8 +181,14 @@ class PaginaSincronizza(ctk.CTkFrame):
                                         "wifi": self.wifi[-5:]})
 
     def scrivi(self, msg):
+        self.righe.append(msg)
         self.after(0, lambda: (self.log.insert("end", msg + "\n"), self.log.see("end")))
         self.app.stato(msg)
+
+    def _avviso(self, testo):
+        """Messaggio: nel registro (lo vede anche la nuova grafica) e, se la finestra classica è aperta, a video."""
+        self.scrivi(testo)
+        self.after(0, lambda: messagebox.showinfo(APP, testo) if self.winfo_ismapped() else None)
 
     def _telefono(self, avvisa=True):
         try:
@@ -194,8 +204,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             pronti.sort(key=android.e_wifi)  # prima il cavo (più veloce), poi il Wi-Fi
             return pronti[0]
         if avvisa:
-            self.after(0, lambda: messagebox.showinfo(APP, "Nessun telefono trovato. Collegalo con il cavo (Debug USB attivo) "
-                                                           "oppure configura il Wi-Fi qui sopra."))
+            self._avviso("Nessun telefono trovato. Collegalo con il cavo (Debug USB attivo) oppure configura il Wi-Fi.")
         return None
 
     def _controlla(self):
@@ -209,6 +218,8 @@ class PaginaSincronizza(ctk.CTkFrame):
         return True
 
     def _avanzamento(self, a):
+        self.avanz = dict(a)
+
         def aggiorna():
             frazione = a["byte"] / a["tot_byte"] if a["tot_byte"] else 1
             self.barra.set(frazione)
@@ -250,12 +261,11 @@ class PaginaSincronizza(ctk.CTkFrame):
                     android.scarica_adb(self.scrivi)
                 cavo = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device" and not android.e_wifi(x["seriale"])]
                 if not cavo:
-                    return self.after(0, lambda: messagebox.showinfo(APP, "Collega prima il telefono con il cavo (Debug USB attivo)."))
+                    return self._avviso("Collega prima il telefono con il cavo (Debug USB attivo).")
                 ind = android.attiva_wifi_da_cavo(cavo[0], self.scrivi)
                 self._ricorda_wifi(ind)
-                self.after(0, lambda: messagebox.showinfo(APP, "Fatto! Ora puoi staccare il cavo: la sincronizzazione "
-                                                               "funziona via Wi-Fi finché non riavvii il telefono.\n\n"
-                                                               "Per non dipendere dal cavo usa «Associa senza cavo»."))
+                self._avviso("Fatto! Ora puoi staccare il cavo: la sincronizzazione funziona via Wi-Fi finché non "
+                             "riavvii il telefono. Per non dipendere dal cavo usa «Associa senza cavo».")
             except Exception as exc:
                 logging.exception("wifi")
                 self.scrivi(f"Wi-Fi non attivato: {exc}")
@@ -346,6 +356,8 @@ class PaginaSincronizza(ctk.CTkFrame):
         if self.in_corso or (not automatico and not self._controlla()):
             return
         self.in_corso = True
+        self.avanz = None
+        self.finito_testo = ""
         self.stop.clear()
         self.b_vai.configure(state="disabled", text="Sincronizzo…")
         self.b_stop.configure(state="normal")
@@ -383,6 +395,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                         pass
                     self.ultimo_tel = self._telefono_id(ser)
                     self.ultimo_giro = time.time()
+                    self.finito_testo = "Sincronizzato ✓"
                     self.after(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
                     if automatico:
                         self.app.notifica("Telefono sincronizzato", f"La cartella {os.path.basename(self.pc.get())} "

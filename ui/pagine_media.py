@@ -1426,6 +1426,8 @@ def controlla_pulizia(app):
     app.after(0, lambda: app.notifica("Già visti", f"{len(voci)} file che hai già visto occupano {peso}: "
                                                    "apri MyCinema per scegliere se cancellarli."))
 
+    if getattr(app, "nuova_grafica", lambda: False)():
+        return   # nella nuova grafica la scelta è nell'avviso in cima alla Home
     tutti = pulizia_visti.candidati(cartella_media()) or voci
 
     def apri():

@@ -285,6 +285,12 @@ def ripristina_mycinema(nome):
         raise
     finally:
         shutil.rmtree(staging_root, ignore_errors=True)
+        if archivio_db is not None:
+            # Il file impostazioni può essere stato sostituito: forza una rilettura
+            # prima che l'applicazione esegua la normale chiusura.
+            with impostazioni._blocco:
+                impostazioni._cache.update({"firma": None, "dati": None})
+                impostazioni._ultimo_recupero = None
 
 
 def da_fare():

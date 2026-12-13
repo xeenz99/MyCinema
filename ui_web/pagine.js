@@ -178,25 +178,10 @@ window.avvisiHome = async function () {
       <b>In riproduzione su ${esc(x.dove)}</b>: ${esc(x.titolo)}<small>al minuto ${x.minuto}</small></div>
       ${bp("Sposta su…", `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
   }
-  if (d.pulizia) {
-    parti.push(`<div class="avviso-home"><span class="ic-riga">${IC.scopa}</span><div class="corpo">
-      <b>${d.pulizia.sicuri ? `Hai già visto ${d.pulizia.n} file ancora sul disco` : `${d.pulizia.n} file aperti di recente col lettore del PC`}</b> (${esc(d.pulizia.peso)})
-      <small>${d.pulizia.sicuri ? "Puoi cancellarli per recuperare spazio." : "Forse li hai finiti: controlla tu."}</small></div>
-      ${bp("Scegli cosa cancellare…", 'id="b-pulizia"')}
-      <button type="button" class="tondo" style="width:34px;height:34px" id="b-pulizia-x" aria-label="Nascondi l'avviso" title="Nascondi (torna solo se ci sono altri file già visti)">${IC.x}</button></div>`);
-  }
   el.innerHTML = parti.join("");
   $$("[data-sonno-torna]", el).forEach((b) => b.onclick = () => fai("sonno_torna", { quando: +b.dataset.sonnoTorna }).then(() => avvisiHome()));
   $$("[data-sonno-ignora]", el).forEach((b) => b.onclick = () => fai("sonno_ignora", { quando: +b.dataset.sonnoIgnora }).then(() => avvisiHome()));
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
-  const bpul = $("#b-pulizia");
-  if (bpul) bpul.onclick = () => finestraPulizia(d.pulizia);
-  const bx = $("#b-pulizia-x");
-  if (bx) bx.onclick = async () => {
-    bx.closest(".avviso-home").remove();
-    await fai("pulizia_nascondi");
-    avviso("Nascosto: torna solo se ci sono altri file già visti. Per non vederlo mai: Impostazioni › Pulizia automatica");
-  };
 };
 async function spostaSu(sessione, titolo) {
   const o = await pagina("streaming_ora");
@@ -236,7 +221,7 @@ function finestraPulizia(p) {
   $("#pul-tieni").onclick = async () => {
     const s = scelti();
     await fai("pulizia_tieni", { percorsi: (s.length ? s : p.voci).map((v) => v.percorso) });
-    chiudiModale(); avvisiHome();
+    chiudiModale(); if (PAGINA_ATTUALE) PAGINA_ATTUALE();
   };
   $("#pul-canc").onclick = async () => {
     const s = scelti(), cestino = $("#pul-cestino").checked;
@@ -789,7 +774,7 @@ P.impostazioni = () => apri(async () => {
           + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo")}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
           + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."))}
         ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. Film: il giorno dopo averli finiti. Mai gli episodi andati avanti mentre dormivi.")
-          + interr("pulizia_chiedi", d.pulizia_chiedi, "Avviso dei file già visti nella Home", "«Hai già visto N file ancora sul disco»: la ✕ lo nasconde finché non ce ne sono altri; spento non compare mai.")
+          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Già visti ancora sul disco</b><small id="pul-info">Controllo…</small></span>${bp(IC.scopa + "Scegli cosa cancellare…", 'id="b-pulizia" disabled', "piccolo")}</div>`
           + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
       </div>
       <div>
@@ -804,6 +789,15 @@ P.impostazioni = () => apri(async () => {
     </div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(); } };
   $("#b-tmdb").onclick = finestraTmdb;
+  pagina("pulizia").then((x) => {
+    const p = x.pulizia, info = $("#pul-info"), b = $("#b-pulizia");
+    if (!info) return;
+    if (!p) { info.textContent = "Niente: non ci sono file già visti da cancellare."; return; }
+    info.textContent = p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche i 2 episodi dopo.`
+      : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
+    b.disabled = false;
+    b.onclick = () => finestraPulizia(p);
+  });
   $("[data-avvio]").addEventListener("change", (e) => fai("avvio", { valore: e.target.checked }).then((r) => { if (r.ok) avviso(e.target.checked ? "MyCinema partirà con Windows" : "MyCinema non partirà più con Windows"); }));
   $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");

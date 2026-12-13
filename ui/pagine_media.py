@@ -1413,7 +1413,11 @@ def nome_libero(byte):
 def controlla_pulizia(app):
     """Se ci sono file già visti, lo dico (al massimo ogni 6 ore) e apro la finestra per scegliere."""
     from core import pulizia_visti
-    if not impostazioni.carica().get("pulizia_chiedi", True) or getattr(app, "_pulizia_aperta", False):
+    imp = impostazioni.carica()
+    if not imp.get("pulizia_chiedi", True) or getattr(app, "_pulizia_aperta", False):
+        return
+    if imp.get("auto_cancella", True) and getattr(app, "nuova_grafica", lambda: False)():
+        return   # si cancellano già da soli; a mano: Impostazioni › Pulizia automatica
         return
     try:
         voci = pulizia_visti.da_avvisare(cartella_media())

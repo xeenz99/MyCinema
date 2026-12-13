@@ -621,3 +621,4 @@ body.cornice.ingrandita #bordo-alto { display: none; }
   #barra svg { width: 20px; height: 20px; }
   #barra .separatore { margin: 4px 8px; }
 }
+.modale-scatola.larga .piede { position: sticky; bottom: 0; background: rgba(22, 22, 32, .98); padding: 14px 0 2px; margin-top: 10px; }

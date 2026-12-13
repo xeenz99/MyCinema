@@ -11,6 +11,7 @@ on:
       - "MyCinema.py"
       - "prove/**"
       - "requisiti.txt"
+      - ".github/workflows/prove.yml"
   workflow_dispatch:
 permissions:
   contents: write

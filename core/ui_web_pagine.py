@@ -409,12 +409,14 @@ class Pagine:
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
                        key=lambda x: x["rel"].lower())[:80]
         storico = list(reversed(st["storico"]))[:40]
-        return {"destinazione": dest, "auto": impostazioni.carica().get("raccolta_auto", True),
+        return {"destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
+                "dest_scelta": bool(raccolta.destinazione_scelta()),
+                "auto": impostazioni.carica().get("raccolta_auto", True),
                 "cartelle": [{"percorso": c["percorso"], "esiste": os.path.isdir(c["percorso"]),
                               "modo": c.get("modo") or "sposta"} for c in raccolta.cartelle()],
                 "suggerite": raccolta.suggerite(),
@@ -987,9 +989,9 @@ class Pagine:
 
     def a_raccogli(self, c):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         if not dest or not os.path.isdir(dest):
-            return {"ok": False, "errore": "Scegli prima la cartella dei film (Impostazioni)."}
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
         if raccolta.in_corso():
             return {"ok": False, "errore": "La Raccolta sta già lavorando"}
         return self._raccogli(lambda log: raccolta.raccogli(dest, log)[0], "Raccolta: cerco file nuovi")
@@ -999,10 +1001,34 @@ class Pagine:
         p = c.get("percorso") or scegli_cartella(self.app, "Cartella da cui prendere episodi, film e anime")
         if not p:
             return {"ok": False}
-        dest = cartella_media()
-        if dest and os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(os.path.abspath(dest))):
-            return {"ok": False, "errore": "Questa è già (dentro) la cartella dei film: scegline un'altra."}
+        errore = raccolta.conflitto(p, raccolta.destinazione(cartella_media()))
+        if errore:
+            return {"ok": False, "errore": errore}
         raccolta.aggiungi_cartella(p, "sposta")
+        return {"ok": True}
+
+    def a_raccolta_destinazione(self, c):
+        """Sceglie dove la Raccolta porta i file (finestra di Windows se non arriva un percorso)."""
+        from core import raccolta
+        p = c.get("percorso") or scegli_cartella(self.app, "Cartella dove portare episodi, film e anime")
+        if not p:
+            return {"ok": False}
+        p = os.path.normpath(p)
+        for x in raccolta.cartelle():
+            errore = raccolta.conflitto(x["percorso"], p)
+            if errore:
+                return {"ok": False, "errore": f"{errore} (Controlla: {x['percorso']})"}
+        try:
+            os.makedirs(p, exist_ok=True)
+        except OSError as exc:
+            return {"ok": False, "errore": f"Non riesco a usare questa cartella: {exc.strerror or exc}"}
+        raccolta.imposta_destinazione(p)
+        return {"ok": True}
+
+    def a_raccolta_destinazione_predefinita(self, c):
+        """Torna a usare la cartella della libreria come destinazione."""
+        from core import raccolta
+        raccolta.imposta_destinazione("")
         return {"ok": True}
 
     def a_raccolta_togli(self, c):

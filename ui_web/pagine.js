@@ -434,9 +434,14 @@ P.raccolta = () => apri(async () => {
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">In automatico</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>Sto raccogliendo…' : IC.giu + "Raccogli ora", `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Raccolta", "I download arrivano da soli nella libreria, già in ordine.", `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
+    <section class="riquadro"><h3>Dove li porto</h3>
+      <p class="spiega">Episodi, anime e film finiscono qui, dentro Serie TV, Anime e Film.${d.dest_scelta ? "" : " Per ora uso la cartella della libreria."}</p>
+      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione) : "Nessuna cartella scelta"}</div>${d.destinazione && !d.dest_esiste ? '<div class="s warn">Cartella non trovata</div>' : ""}</div>
+        <div class="fine">${bp("Cambia…", 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp("Usa la libreria", 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
+    </section>
     <section class="riquadro"><h3>Da dove prendo i file</h3>
-      <p class="spiega">E li porto in ${d.destinazione ? `<b>${esc(d.destinazione)}</b>` : "— scegli prima la cartella dei film (Impostazioni) —"}, dentro Serie TV, Anime e Film.
-      «Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
+      <p class="spiega">«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
         <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : '<div class="s warn">Cartella non trovata</div>'}</div>
         <div class="fine">${segmenti(c.percorso, ["Sposta", "Copia"], c.modo === "copia" ? "Copia" : "Sposta", "data-modo")}
@@ -458,6 +463,8 @@ P.raccolta = () => apri(async () => {
         : '<div class="mini-vuoto">Ancora niente. Aggiungi una cartella e premi «Raccogli ora».</div>'}</div></section>
   </div>`;
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
+  $("#b-dest").onclick = async () => { const r = await fai("raccolta_destinazione"); if (r.ok) { avviso("Destinazione cambiata"); P.raccolta(); } else if (r.errore) avviso(r.errore, "errore"); };
+  if ($("#b-dest-pred")) $("#b-dest-pred").onclick = async () => { await fai("raccolta_destinazione_predefinita"); P.raccolta(); };
   $("#b-agg-cart").onclick = async () => { const r = await fai("raccolta_aggiungi"); if (r.ok) { avviso("Cartella aggiunta"); P.raccolta(); } };
   $$("[data-suggerita]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", { percorso: b.dataset.suggerita }); P.raccolta(); });
   $$("[data-togli-cart]").forEach((b) => b.onclick = async () => { await fai("raccolta_togli", { percorso: b.dataset.togliCart }); P.raccolta(); });

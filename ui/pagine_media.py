@@ -1493,15 +1493,26 @@ class PaginaRaccolta(ctk.CTkFrame):
         if not self.winfo_exists():
             return
         svuota(self.area)
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         r = 0
+        # destinazione
+        f = card(self.area, corner_radius=14)
+        f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
+        r += 1
+        etichetta(f, "Dove li porto", TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 0))
+        riga_d = ctk.CTkFrame(f, fg_color=CARD2, corner_radius=10)
+        riga_d.pack(fill="x", padx=12, pady=(6, 12))
+        etichetta(riga_d, "📁  " + (dest or "Nessuna cartella scelta"), TXT, 13, anchor="w").pack(side="left", padx=10, pady=8)
+        bottone_c(riga_d, "Cambia…", self.cambia_destinazione, primario=False, width=100).pack(side="right", padx=6)
+        if raccolta.destinazione_scelta():
+            bottone_c(riga_d, "Usa la libreria", lambda: (raccolta.imposta_destinazione(""), self.mostra()),
+                      stile="fantasma", width=120).pack(side="right", padx=6)
         # cartelle sorgente
         f = card(self.area, corner_radius=14)
         f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
         r += 1
         etichetta(f, "Da dove prendo i file", TXT, 15, True).pack(anchor="w", padx=16, pady=(12, 0))
-        etichetta(f, f"E li porto in {dest or '— scegli prima la cartella dei film (Libreria › Cartella…)'}, dentro "
-                     "Serie TV, Anime e Film. «Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i "
+        etichetta(f, "«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i "
                      "torrent che continui a condividere).", DIM, 12, anchor="w", justify="left",
                   wraplength=900).pack(anchor="w", padx=16, pady=(2, 8))
         for c in raccolta.cartelle():
@@ -1589,11 +1600,25 @@ class PaginaRaccolta(ctk.CTkFrame):
         c = filedialog.askdirectory(title="Cartella da cui prendere episodi, film e anime")
         if not c:
             return
-        dest = cartella_media()
-        if dest and os.path.normcase(os.path.abspath(c)).startswith(os.path.normcase(os.path.abspath(dest))):
-            messagebox.showwarning(APP, "Questa è già (dentro) la cartella dei film: scegline un'altra.")
+        errore = raccolta.conflitto(c, raccolta.destinazione(cartella_media()))
+        if errore:
+            messagebox.showwarning(APP, errore)
             return
         raccolta.aggiungi_cartella(c, "sposta")
+        self.mostra()
+
+    def cambia_destinazione(self):
+        from core import raccolta
+        c = filedialog.askdirectory(title="Cartella dove portare episodi, film e anime")
+        if not c:
+            return
+        c = os.path.normpath(c)
+        for x in raccolta.cartelle():
+            errore = raccolta.conflitto(x["percorso"], c)
+            if errore:
+                messagebox.showwarning(APP, f"{errore}\n({x['percorso']})")
+                return
+        raccolta.imposta_destinazione(c)
         self.mostra()
 
     def _correggi(self, v):
@@ -1642,9 +1667,9 @@ class PaginaRaccolta(ctk.CTkFrame):
 
     def raccogli(self):
         from core import raccolta
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         if not dest or not os.path.isdir(dest):
-            messagebox.showinfo(APP, "Scegli prima la cartella dei film (Libreria › Cartella…).")
+            messagebox.showinfo(APP, "Scegli prima la cartella di destinazione (Raccolta › Cambia…).")
             return
 
         def log(t):
@@ -1710,7 +1735,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
         return [c["percorso"] for c in raccolta.cartelle()]
 
     def giro():
-        dest = cartella_media()
+        dest = raccolta.destinazione(cartella_media())
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
                 and os.path.isdir(dest)):

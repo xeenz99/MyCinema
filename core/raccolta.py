@@ -1,5 +1,6 @@
 """Raccolta: prende episodi, film e anime da altre cartelle (download, qBittorrent, chiavette…)
-e li mette, già catalogati, nella cartella dei film (per esempio E:\\FILM).
+e li mette, già catalogati, nella cartella di destinazione (per esempio E:\\FILM). La destinazione si sceglie
+nella pagina Raccolta; se non ne scegli una si usa la cartella della libreria.
 
 Prudente come la rinomina: si sposta da solo solo quello che è verificato online.
 Il resto finisce in «da controllare» e aspetta una tua conferma.
@@ -39,6 +40,36 @@ def aggiungi_cartella(percorso, modo="sposta"):
 
 def togli_cartella(percorso):
     imposta_cartelle([c for c in cartelle() if os.path.normcase(c["percorso"]) != os.path.normcase(percorso)])
+
+
+def destinazione_scelta():
+    """La cartella di destinazione scelta apposta per la Raccolta ("" se non ne hai scelta una)."""
+    return (impostazioni.carica().get("raccolta_destinazione") or "").strip()
+
+
+def destinazione(predefinita=""):
+    """Dove la Raccolta porta i file: quella scelta per lei, altrimenti la cartella della libreria."""
+    return destinazione_scelta() or predefinita
+
+
+def imposta_destinazione(percorso):
+    """Cambia la destinazione ("" = torna a usare la cartella della libreria)."""
+    nuova = os.path.normpath(percorso) if percorso else ""
+    if nuova == destinazione_scelta():
+        return
+    impostazioni.imposta("raccolta_destinazione", nuova)
+    # i file «da controllare» si portano dietro la vecchia destinazione: al prossimo giro si ricalcolano
+    s = stato()
+    if s["da_controllare"]:
+        s["da_controllare"] = {}
+        salva_stato(s)
+
+
+def conflitto(sorgente, dest):
+    """Motivo per cui sorgente e destinazione non possono stare insieme ("" se vanno bene)."""
+    if sorgente and dest and (_dentro(sorgente, dest) or _dentro(dest, sorgente)):
+        return "La cartella di partenza e quella di arrivo non possono stare una dentro l'altra."
+    return ""
 
 
 def _file_stato():

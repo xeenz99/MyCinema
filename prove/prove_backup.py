@@ -56,6 +56,38 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(os.listdir(destinazione), [])
             salva_impostazione.assert_not_called()
 
+    def test_rotazione_non_elimina_copie_di_sicurezza_ripristino(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            for giorno in range(1, 8):
+                cartella = os.path.join(destinazione, f"2026-12-{giorno:02d}", "MyCinema")
+                os.makedirs(cartella, exist_ok=True)
+                with open(os.path.join(cartella, "impostazioni.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            sicurezza = os.path.join(destinazione, "Sicurezza ripristino 2026-12-13 12.00.00", "MyCinema")
+            os.makedirs(sicurezza)
+            with open(os.path.join(sicurezza, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("copia da conservare")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                backup.fai(log=lambda *_: None)
+
+            self.assertTrue(os.path.isfile(os.path.join(sicurezza, "impostazioni.json")))
+            normali = [
+                d for d in os.listdir(destinazione)
+                if os.path.isdir(os.path.join(destinazione, d, "MyCinema"))
+                and not d.startswith("Sicurezza ripristino ")
+            ]
+            self.assertEqual(len(normali), backup.TENERE)
+
     def test_backup_completo_viene_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

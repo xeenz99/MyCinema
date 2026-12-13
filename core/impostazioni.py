@@ -1,10 +1,17 @@
-"""Impostazioni generali di MyCinema (tema, avvio con Windows, sottofondo, notifiche)."""
+"""Impostazioni generali di MyCinema.
+
+Il file JSON viene scritto in modo atomico. Prima di sostituire un file valido
+ne viene conservata una copia .bak; un JSON danneggiato viene preservato per
+diagnosi e, se possibile, recuperato dalla copia precedente.
+"""
 
 import copy
 import json
 import os
+import shutil
 import threading
 import time
+from datetime import datetime
 
 from core import android
 
@@ -16,13 +23,13 @@ PREDEFINITE = {
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
 }
 
+_cache = {"firma": None, "dati": None}
+_blocco = threading.RLock()
+_ultimo_recupero = None
+
 
 def _file():
     return os.path.join(android.cartella_dati(), "impostazioni.json")
-
-
-_cache = {"firma": None, "dati": None}
-_blocco = threading.Lock()
 
 
 def _firma():
@@ -33,37 +40,118 @@ def _firma():
         return None
 
 
+def _leggi_json(percorso):
+    """Legge un oggetto JSON; rifiuta liste, numeri e valori null."""
+    with open(percorso, encoding="utf-8") as f:
+        dati = json.load(f)
+    if not isinstance(dati, dict):
+        raise ValueError("Il contenuto delle impostazioni non è un oggetto JSON")
+    return dati
+
+
+def _preserva_corrotto(percorso):
+    """Crea una copia diagnostica senza spostare né modificare l'originale."""
+    if not os.path.isfile(percorso):
+        return None
+    timbro = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    destinazione = percorso + ".corrotto-" + timbro
+    try:
+        shutil.copy2(percorso, destinazione)
+        return destinazione
+    except OSError:
+        return None
+
+
+def _scrivi_atomico(percorso, contenuto):
+    cartella = os.path.dirname(percorso)
+    os.makedirs(cartella, exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8", newline="\n") as f:
+            f.write(contenuto)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
+
+
+def _carica_da_file(percorso):
+    try:
+        return _leggi_json(percorso)
+    except (OSError, ValueError, UnicodeError):
+        return None
+
+
 def carica():
-    """Le impostazioni restano in memoria: il file si rilegge solo se è cambiato (controllo leggerissimo)."""
+    """Carica le impostazioni, recuperando dalla copia .bak se il JSON è danneggiato.
+
+    Il file originale danneggiato non viene mai sovrascritto durante la lettura.
+    Se non esiste una copia valida, restituisce i valori predefiniti in memoria.
+    """
+    global _ultimo_recupero
     firma = _firma()
     with _blocco:
-        if firma is None or firma != _cache["firma"]:
-            dati = dict(PREDEFINITE)
-            try:
-                with open(_file(), encoding="utf-8") as f:
-                    dati.update(json.load(f))
-            except (OSError, ValueError):
-                pass
-            _cache["firma"], _cache["dati"] = firma, dati
-        return copy.deepcopy(_cache["dati"])
+        if _cache["dati"] is not None and firma == _cache["firma"]:
+            return copy.deepcopy(_cache["dati"])
+
+        percorso = _file()
+        dati = _carica_da_file(percorso) if firma is not None else None
+        recupero = None
+        if dati is None and firma is not None:
+            preservato = _preserva_corrotto(percorso)
+            backup = _carica_da_file(percorso + ".bak")
+            if backup is not None:
+                dati = backup
+                recupero = {"esito": "backup", "copia_corrotta": preservato}
+            else:
+                recupero = {"esito": "predefinite", "copia_corrotta": preservato}
+
+        if dati is None:
+            dati = {}
+        risultato = dict(PREDEFINITE)
+        risultato.update(dati)
+        _ultimo_recupero = recupero
+        _cache["firma"], _cache["dati"] = firma, risultato
+        return copy.deepcopy(risultato)
+
+
+def stato_recupero():
+    """Restituisce l'ultimo esito di recupero, senza esporre valori o segreti."""
+    with _blocco:
+        return copy.deepcopy(_ultimo_recupero)
 
 
 def salva(dati):
+    """Salva le impostazioni senza lasciare file JSON parziali."""
+    global _ultimo_recupero
+    if not isinstance(dati, dict):
+        raise TypeError("Le impostazioni devono essere un dizionario")
+
+    # Serializza prima di toccare file esistenti: valori non JSON-validi non
+    # devono compromettere né il file corrente né la copia di sicurezza.
+    contenuto = json.dumps(dati, indent=2, ensure_ascii=False) + "\n"
+    percorso = _file()
+    backup = percorso + ".bak"
+
     with _blocco:
-        tmp = _file() + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dati, f, indent=2, ensure_ascii=False)
-        for _ in range(10):   # se un antivirus lo tiene aperto un attimo, riprovo
-            try:
-                os.replace(tmp, _file())
-                break
-            except PermissionError:
-                time.sleep(0.2)
-        else:
-            os.replace(tmp, _file())
+        os.makedirs(os.path.dirname(percorso), exist_ok=True)
+        corrente = _carica_da_file(percorso)
+        if corrente is not None:
+            # La copia .bak viene aggiornata solo partendo da un JSON valido.
+            with open(percorso, "r", encoding="utf-8", newline="") as f:
+                precedente = f.read()
+            _scrivi_atomico(backup, precedente)
+
+        _scrivi_atomico(percorso, contenuto)
         d = dict(PREDEFINITE)
         d.update(copy.deepcopy(dati))
         _cache["firma"], _cache["dati"] = _firma(), d
+        _ultimo_recupero = None
 
 
 def imposta(chiave, valore):

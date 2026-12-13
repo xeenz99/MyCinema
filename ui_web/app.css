@@ -581,3 +581,17 @@ a.riga { cursor: pointer; }
   .pagina, .lavoro, .modale-scatola, .modale-fondo, .avviso { animation: none; }
   .hero-img, .card, .card .imm img { transition: none; }
 }
+
+/* ---------------------------------------------------------------- barra del titolo integrata (finestra) */
+body.cornice #testata { pointer-events: auto; padding-right: 170px; }
+#comandi-finestra { position: fixed; top: 0; right: 0; z-index: 45; display: flex; }
+#comandi-finestra[hidden], #bordo-alto[hidden] { display: none; }
+#comandi-finestra button {
+  width: 48px; height: 36px; border: 0; background: transparent; color: var(--tenue); cursor: default;
+  display: grid; place-items: center; transition: background .15s, color .15s;
+}
+#comandi-finestra button:hover { background: rgba(255, 255, 255, .1); color: var(--testo); }
+#comandi-finestra #cf-chiudi:hover { background: #e81123; color: #fff; }
+#comandi-finestra svg { width: 16px; height: 16px; stroke-width: 1.6; }
+#bordo-alto { position: fixed; top: 0; left: 0; right: 150px; height: 4px; z-index: 46; cursor: ns-resize; }
+body.cornice.ingrandita #bordo-alto { display: none; }

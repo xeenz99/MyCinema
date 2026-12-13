@@ -496,18 +496,35 @@ def porta_davanti(titolo):
 
 
 def finestra(indirizzo):
-    """Processo della finestra: pywebview con il motore di Edge. Se non c'è, il browser predefinito."""
+    """Processo della finestra: pywebview con il motore di Edge e la barra del titolo integrata.
+    Se pywebview non c'è, il browser predefinito."""
     try:
         import webview
     except Exception:
         import webbrowser
         webbrowser.open(indirizzo)
         return
+    from core import cornice_web
+    api = cornice_web.ApiFinestra()
     try:
         w = webview.create_window(TITOLO_FINESTRA, indirizzo, width=1440, height=900, min_size=(1000, 640),
-                                  background_color="#07070b", text_select=False)
-        webview.start(private_mode=False, storage_path=os.path.join(os.environ.get("LOCALAPPDATA", ""), "MyCinema",
-                                                                    "finestra"))
+                                  background_color="#07070b", text_select=False, js_api=api)
+
+        def integra():
+            try:
+                w.events.shown.wait(30)
+                h = cornice_web.hwnd_finestra(w, TITOLO_FINESTRA)
+                if h:
+                    api._cornice = cornice_web.Cornice(h)
+                try:   # i comandi di trascinamento vanno eseguiti nel thread della finestra (WinForms)
+                    from System import Action
+                    api._ui = lambda fn: w.native.BeginInvoke(Action(fn))
+                except Exception:
+                    api._ui = None
+            except Exception:
+                logging.exception("barra integrata")
+        webview.start(integra, private_mode=False,
+                      storage_path=os.path.join(os.environ.get("LOCALAPPDATA", ""), "MyCinema", "finestra"))
         return w
     except Exception:
         logging.exception("finestra pywebview: apro il browser")

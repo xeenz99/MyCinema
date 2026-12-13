@@ -238,6 +238,94 @@ for nome, hash_ in pagine:
     errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
     print(nome, os.path.exists(dest), errori_js[:5])
     esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+
+
+def prova_finestra():
+    """La finestra vera (pywebview + WebView2): si apre, la barra è integrata, si trascina e si ingrandisce."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    out = {}
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
+    try:
+        h = None
+        for _ in range(60):
+            time.sleep(1)
+            trovate = []
+
+            @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            def ogni(hw, _):
+                pid = wintypes.DWORD()
+                u.GetWindowThreadProcessId(hw, ctypes.byref(pid))
+                buf = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(hw, buf, 256)
+                if pid.value == proc.pid and buf.value == "MyCinema" and u.IsWindowVisible(hw):
+                    trovate.append(hw)
+                return True
+            u.EnumWindows(ogni, 0)
+            if trovate:
+                h = trovate[0]
+                break
+        out["aperta"] = bool(h)
+        if not h:
+            return out
+        time.sleep(8)   # pagina caricata e barra integrata
+        u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004)
+        time.sleep(2)
+
+        def rett():
+            r = wintypes.RECT()
+            u.GetWindowRect(h, ctypes.byref(r))
+            return [r.left, r.top, r.right, r.bottom]
+
+        def client():
+            r = wintypes.RECT()
+            u.GetClientRect(h, ctypes.byref(r))
+            pt = wintypes.POINT(0, 0)
+            u.ClientToScreen(h, ctypes.byref(pt))
+            return [pt.x, pt.y, r.right, r.bottom]
+        out["finestra"], out["area_app"] = rett(), client()
+        # senza barra di Windows l'area dell'app comincia in cima alla finestra (al massimo il bordo)
+        out["barra_integrata"] = out["area_app"][1] - out["finestra"][1] <= 10
+        from PIL import ImageGrab
+        ImageGrab.grab(bbox=tuple(out["finestra"])).save(os.path.join(USCITA, "23_finestra.png"))
+        # trascino dalla parte alta vuota
+        x, y = out["area_app"][0] + 640, out["area_app"][1] + 30
+        u.SetCursorPos(x, y)
+        time.sleep(.3)
+        u.mouse_event(0x0002, 0, 0, 0, 0)
+        for i in range(1, 21):
+            time.sleep(.04)
+            u.SetCursorPos(x + i * 8, y + i * 5)
+        time.sleep(.3)
+        u.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(1)
+        dopo = rett()
+        out["dopo_trascinamento"] = dopo
+        out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40
+        # pulsante «Ingrandisci» (il secondo dei tre in alto a destra)
+        c = client()
+        u.SetCursorPos(c[0] + c[2] - 72, c[1] + 18)
+        time.sleep(.3)
+        u.mouse_event(0x0002, 0, 0, 0, 0)
+        u.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(2)
+        out["si_ingrandisce"] = bool(u.IsZoomed(h))
+        ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
+        u.PostMessageW(h, 0x0010, 0, 0)
+        time.sleep(3)
+        out["si_chiude"] = proc.poll() is not None
+    except Exception as exc:
+        out["errore"] = repr(exc)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    return out
+
+
+if sys.platform == "win32":
+    esiti["finestra_vera"] = prova_finestra()
 with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
 print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])

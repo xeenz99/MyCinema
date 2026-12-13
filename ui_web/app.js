@@ -501,6 +501,38 @@ $("#cerca-input").addEventListener("input", (ev) => {
   clearTimeout(tCerca);
   tCerca = setTimeout(() => { if (rotta().pagina !== "cerca") location.hash = "#/cerca"; else paginaCerca(ev.target.value); }, 160);
 });
+// ------------------------------------------------------------------ barra del titolo integrata (solo nella finestra)
+const ICONA_RIPRISTINA = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 8V6.5A1.5 1.5 0 0 1 9.5 5H17.5A1.5 1.5 0 0 1 19 6.5V14.5A1.5 1.5 0 0 1 17.5 16H16"/></svg>';
+const ICONA_INGRANDISCI = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
+async function avviaCornice(tentativi = 20) {
+  const f = window.pywebview && window.pywebview.api;
+  if (!f || !f.integrata) return;
+  let ok = false;
+  try { ok = await f.integrata(); } catch (e) { ok = false; }
+  if (!ok) { if (tentativi > 0) setTimeout(() => avviaCornice(tentativi - 1), 500); return; }
+  document.body.classList.add("cornice");
+  $("#comandi-finestra").hidden = false;
+  $("#bordo-alto").hidden = false;
+  const icona = async () => {
+    const ingr = await f.ingrandita();
+    document.body.classList.toggle("ingrandita", ingr);
+    $("#cf-ingrandisci").innerHTML = ingr ? ICONA_RIPRISTINA : ICONA_INGRANDISCI;
+    $("#cf-ingrandisci").setAttribute("aria-label", ingr ? "Ripristina" : "Ingrandisci");
+  };
+  icona();
+  window.addEventListener("resize", () => setTimeout(icona, 120));
+  $("#cf-riduci").onclick = () => f.riduci();
+  $("#cf-ingrandisci").onclick = () => f.ingrandisci().then(icona);
+  $("#cf-chiudi").onclick = () => f.chiudi();
+  $("#bordo-alto").addEventListener("mousedown", (ev) => { if (ev.button === 0) f.bordo_alto(); });
+  // la parte alta vuota dell'app fa da barra: trascina per spostare, doppio clic per ingrandire
+  const testata = $("#testata");
+  testata.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || !(ev.target === testata || ev.target.id === "stato")) return;
+    if (ev.detail >= 2) f.ingrandisci().then(icona); else f.trascina();
+  });
+}
+window.addEventListener("pywebviewready", () => avviaCornice());
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);

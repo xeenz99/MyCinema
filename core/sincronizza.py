@@ -280,13 +280,21 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     in_corso = {}            # rel -> (strada, percorso .part sul telefono)
     per_strada = {s: 0 for s in strade}
     tutti_finiti = threading.Event()
+    stop_osservatore = threading.Event()
 
     def osserva():
         while not tutti_finiti.wait(3.0):   # ogni 3 secondi basta (ogni controllo è un comando al telefono)
             with blocco:
                 attivi = list(in_corso.items())
                 base = fatti_byte
-            parz = sum(_dimensione_remota(seriale, temp) for _, (_, temp) in attivi)
+            try:
+                # Ogni trasferimento può usare una strada diversa (cavo o Wi-Fi).
+                parz = sum(_dimensione_remota(strada, temp, stop=stop_osservatore)
+                           for _, (strada, temp) in attivi)
+            except InterruptedError:
+                return
+            if stop_osservatore.is_set():
+                return
             tempo = max(time.time() - inizio, 0.1)
             if avanzamento and attivi:
                 nomi = "  +  ".join(posixpath.basename(r) for r, _ in attivi)
@@ -343,7 +351,10 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         t.join()
     if any(coda) and not stop.is_set():   # restati in coda (es. Wi-Fi caduto mentre il cavo aveva finito)
         lavora(seriale, True)
+    # Interrompe anche l'eventuale comando ADB di monitoraggio ancora in corso e attende il thread.
+    stop_osservatore.set()
     tutti_finiti.set()
+    t_oss.join(timeout=2.5)
     if stop.is_set():
         log("Sincronizzazione interrotta: alla prossima riprende da qui.")
     durata = max(time.time() - inizio, 0.1)

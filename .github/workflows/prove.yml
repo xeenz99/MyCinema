@@ -49,7 +49,8 @@ jobs:
           $lifecycle = $full -or (Has-File '^(MyCinema\.py|core/ciclo_vita\.py|ui/sincronizza_ui\.py|prove/prove_ciclo_vita\.py)$')
           $backup = $full -or (Has-File '^(core/backup\.py|prove/prove_backup\.py)$')
           $restore = $full -or (Has-File '^(core/(backup|archivio_db|impostazioni|migrazione)\.py|prove/prove_ripristino\.py)$')
-          $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)
+          $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')
+          $cleanup = $full -or (Has-File '^(core/pulizia_visti\.py|ui/pagine_media\.py|prove/prove_pulizia_visti\.py)$')
           $sqlite = $full -or (Has-File '^(core/archivio_db\.py|prove/prove_archivio_db\.py)$')
           $unknownCore = [bool]($files | Where-Object { $_ -match '^core/' -and $_ -notmatch '^(core/(sincronizza|android|jellyfin|backup|archivio_db|impostazioni|migrazione|ciclo_vita|versione)\.py)$' } | Select-Object -First 1)
           $genericCore = $unknownCore -and -not $full

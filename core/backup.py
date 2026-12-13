@@ -143,7 +143,14 @@ def fai(log=print):
                 + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
     os.replace(tmp, cart)
     # tengo solo gli ultimi
-    vecchi = sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d)) and "(in corso)" not in d)
+    # La rotazione riguarda solo i backup ordinari: le copie di sicurezza
+    # create prima di un ripristino non devono mai essere eliminate qui.
+    vecchi = sorted(
+        d for d in os.listdir(base)
+        if not d.startswith("Sicurezza ripristino ")
+        and os.path.isdir(os.path.join(base, d, "MyCinema"))
+        and "(in corso)" not in d
+    )
     for d in vecchi[:-TENERE]:
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     impostazioni.imposta("backup_ultimo", nome)

@@ -2,9 +2,14 @@
 
 import json
 import os
+import sys
 import tempfile
 
-from core import impostazioni
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
+os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_impostazioni_prova_"))
+
+from core import impostazioni  # noqa: E402
 
 
 def ambiente():

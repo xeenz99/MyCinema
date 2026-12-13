@@ -71,7 +71,17 @@ def _scrivi_atomico(percorso, contenuto):
             f.write(contenuto)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
+        # Su Windows antivirus e indicizzatori possono bloccare per un istante
+        # il file di destinazione: manteniamo i tentativi già previsti nella
+        # versione originale, senza rinunciare alla sostituzione atomica.
+        for tentativo in range(10):
+            try:
+                os.replace(temporaneo, percorso)
+                break
+            except PermissionError:
+                if tentativo == 9:
+                    raise
+                time.sleep(0.2)
     finally:
         try:
             if os.path.exists(temporaneo):
@@ -141,17 +151,19 @@ def salva(dati):
     with _blocco:
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
         corrente = _carica_da_file(percorso)
+        backup_valido = _carica_da_file(backup)
         if corrente is not None:
             # La copia .bak viene aggiornata solo partendo da un JSON valido.
             with open(percorso, "r", encoding="utf-8", newline="") as f:
                 precedente = f.read()
             _scrivi_atomico(backup, precedente)
+        elif backup_valido is None:
+            # Al primo avvio (o senza alcuna copia valida) prepara prima il
+            # backup: un'interruzione durante il salvataggio non lascia entrambi
+            # i file assenti o incompleti.
+            _scrivi_atomico(backup, contenuto)
 
         _scrivi_atomico(percorso, contenuto)
-        # Al primo avvio crea anche una copia valida: permette il recupero se
-        # il file principale viene perso prima del successivo salvataggio.
-        if _carica_da_file(backup) is None:
-            _scrivi_atomico(backup, contenuto)
         d = dict(PREDEFINITE)
         d.update(copy.deepcopy(dati))
         _cache["firma"], _cache["dati"] = _firma(), d

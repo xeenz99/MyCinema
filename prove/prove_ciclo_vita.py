@@ -69,6 +69,14 @@ class ProveCicloVita(unittest.TestCase):
         widget.callback()
         self.assertEqual(chiamate, [])
 
+    def test_programma_pagina_esegue_callback_se_attiva(self):
+        app = AppFinto()
+        widget = WidgetFinto()
+        chiamate = []
+        self.assertEqual(_programma_pagina(widget, app, lambda: chiamate.append(True)), "after-id")
+        widget.callback()
+        self.assertEqual(chiamate, [True])
+
     def test_guardiano_non_avvia_lavori_se_app_chiusa(self):
         app = AppFinto()
         with mock.patch("core.sonno.Guardiano", return_value=object()):

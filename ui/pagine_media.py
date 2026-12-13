@@ -1827,14 +1827,19 @@ def dopo_raccolta(app, fatti, avvisa=True):
 
 def crea_saghe(app, avvisa=False):
     """Saghe della libreria → Collezioni in Jellyfin (in sottofondo)."""
+    stop = getattr(app, "_chiusura", None)
+    if stop is not None and stop.is_set():
+        return
     from core import streaming
     arc = archivio(app)
     if not arc.film or not tmdb.attivo() or not impostazioni.carica().get("jellyfin_token"):
-        if avvisa:
-            app.stato("Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin.")
+        if avvisa and (stop is None or not stop.is_set()):
+            app.after(0, lambda: app.stato("Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."))
         return
 
     def lavora():
+        if stop is not None and stop.is_set():
+            return
         try:
             n = streaming.crea_collezioni(media.saghe_libreria(arc.film), logging.info)
             testo = f"Saghe sulla TV: {n} collezioni pronte in Jellyfin." if n else \
@@ -1842,9 +1847,17 @@ def crea_saghe(app, avvisa=False):
         except Exception as exc:
             logging.exception("saghe")
             testo = f"Saghe non create: {exc}"
-        if avvisa:
-            app.after(0, lambda: messagebox.showinfo(APP, testo))
-        app.stato(testo)
+        if stop is not None and stop.is_set():
+            return
+
+        def aggiorna_ui():
+            if stop is not None and stop.is_set():
+                return
+            if avvisa:
+                messagebox.showinfo(APP, testo)
+            app.stato(testo)
+
+        app.after(0, aggiorna_ui)
     threading.Thread(target=lavora, daemon=True).start()
 
 

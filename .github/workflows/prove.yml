@@ -42,7 +42,7 @@ jobs:
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
           $proofFiles = Has-File '^prove/'
-          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_archivio_db|prove_pulizia_visti|prove_windows|schermo|foto_web)\.py)
+          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_archivio_db|prove_pulizia_visti|prove_windows|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }
           $sync = $full -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
           $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')

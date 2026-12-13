@@ -9,7 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
-from ui.pagine_media import avvia_guardiano_streaming
+from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
 
 class WidgetFinto:
@@ -42,6 +42,33 @@ class AppFinto:
 
 
 class ProveCicloVita(unittest.TestCase):
+    def test_programma_pagina_non_accoda_se_app_chiusa(self):
+        app = AppFinto()
+        app._chiusura.set()
+        widget = WidgetFinto()
+        chiamate = []
+        self.assertIsNone(_programma_pagina(widget, app, lambda: chiamate.append(True)))
+        self.assertEqual(widget.chiamate, 0)
+        self.assertEqual(chiamate, [])
+
+    def test_programma_pagina_ignora_callback_dopo_chiusura(self):
+        app = AppFinto()
+        widget = WidgetFinto()
+        chiamate = []
+        self.assertEqual(_programma_pagina(widget, app, lambda: chiamate.append(True)), "after-id")
+        app._chiusura.set()
+        widget.callback()
+        self.assertEqual(chiamate, [])
+
+    def test_programma_pagina_ignora_widget_distrutto(self):
+        app = AppFinto()
+        widget = WidgetFinto()
+        chiamate = []
+        _programma_pagina(widget, app, lambda: chiamate.append(True))
+        widget.esistente = False
+        widget.callback()
+        self.assertEqual(chiamate, [])
+
     def test_guardiano_non_avvia_lavori_se_app_chiusa(self):
         app = AppFinto()
         with mock.patch("core.sonno.Guardiano", return_value=object()):

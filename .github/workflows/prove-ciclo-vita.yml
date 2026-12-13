@@ -1,0 +1,26 @@
+name: Prove mirate ciclo di vita Jellyfin
+on:
+  push:
+    branches:
+      - hardening/stabilita-1.7.x
+    paths:
+      - "core/streaming.py"
+      - "core/pc_leggero.py"
+      - "ui/pagine_media.py"
+      - "MyCinema.py"
+      - "prove/prove_ciclo_vita.py"
+      - ".github/workflows/prove-ciclo-vita.yml"
+jobs:
+  lifecycle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installa dipendenze
+        run: python -m pip install -r requisiti.txt
+      - name: Compila i moduli interessati
+        run: python -m py_compile MyCinema.py core/streaming.py core/pc_leggero.py ui/pagine_media.py prove/prove_ciclo_vita.py
+      - name: Prove ciclo di vita e manutenzione Jellyfin
+        run: python prove/prove_ciclo_vita.py

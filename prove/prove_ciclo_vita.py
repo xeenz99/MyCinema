@@ -227,5 +227,48 @@ class ProveCicloVita(unittest.TestCase):
         richiesta.assert_not_called()
 
 
+    def test_attiva_anteprime_non_modifica_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertEqual(streaming.attiva_anteprime(stop=stop), 0)
+        richiesta.assert_not_called()
+
+    def test_migliora_precisione_non_modifica_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertFalse(streaming.migliora_precisione_sigle(stop=stop))
+        richiesta.assert_not_called()
+
+    def test_pc_leggero_non_modifica_se_chiuso(self):
+        from core import pc_leggero
+        stop = threading.Event()
+        stop.set()
+        with mock.patch("core.streaming._token", return_value="token"), \
+             mock.patch("core.streaming._richiesta") as richiesta:
+            self.assertFalse(pc_leggero.sistema_jellyfin(stop=stop))
+        richiesta.assert_not_called()
+
+    def test_anteprime_si_fermano_tra_librerie(self):
+        stop = threading.Event()
+        chiamate = []
+        librerie = [
+            {"ItemId": "uno", "CollectionType": "tvshows", "LibraryOptions": {}},
+            {"ItemId": "due", "CollectionType": "movies", "LibraryOptions": {}},
+        ]
+        def richiesta(metodo, percorso, corpo=None, **kwargs):
+            if metodo == "GET":
+                return librerie
+            chiamate.append(corpo["Id"])
+            stop.set()
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
+            self.assertEqual(streaming.attiva_anteprime(stop=stop), 1)
+        self.assertEqual(chiamate, ["uno"])
+
+
 if __name__ == "__main__":
     unittest.main()

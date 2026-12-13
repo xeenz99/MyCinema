@@ -757,42 +757,58 @@ PRECISIONE_SIGLE = {
 VERSIONE_PRECISIONE = 1   # cambiandola, le serie vengono rianalizzate una volta con le regole nuove
 
 
-def migliora_precisione_sigle(log=print):
+def migliora_precisione_sigle(log=print, stop=None):
     """Rende più precisi «Salta intro» e il pulsante del prossimo episodio. La prima volta cancella le analisi
     automatiche fatte con le regole vecchie (quelle corrette a mano restano) e fa ripartire l'analisi."""
+    if stop is not None and stop.is_set():
+        return False
     tok = _token()
     plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
     if not plug or not plug.get("Id"):
         return False
     conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    if stop is not None and stop.is_set():
+        return False
     voglio = dict(PRECISIONE_SIGLE)
     if accelerazione_attiva() == "nvenc":
         voglio["UseHardwareDecoding"] = True   # analisi con la scheda video: molto più veloce
     cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
     if cambia:
+        if stop is not None and stop.is_set():
+            return False
         conf.update(cambia)
         _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
         log("Intro Skipper: regole più precise per sigla e titoli di coda")
     if (impostazioni.carica().get("precisione_sigle") or 0) < VERSIONE_PRECISIONE:
         for modo in ("Introduction", "Credits", "Preview"):
+            if stop is not None and stop.is_set():
+                return False
             try:
                 _richiesta("POST", f"/Intros/EraseTimestamps?mode={modo}&eraseCache=false", token=tok, timeout=60)
             except Exception:
                 logging.exception("cancella analisi %s", modo)
+        if stop is not None and stop.is_set():
+            return False
         impostazioni.imposta("precisione_sigle", VERSIONE_PRECISIONE)
         log("Intro Skipper: rianalizzo tutte le serie con le regole nuove")
-        analizza_sigle_ora(tok)
+        analizza_sigle_ora(tok, stop=stop)
     return True
 
 
-def analizza_sigle_ora(tok=None):
+def analizza_sigle_ora(tok=None, stop=None):
     """Fa partire subito l'analisi di sigle e titoli di coda (solo per gli episodi che mancano)."""
+    if stop is not None and stop.is_set():
+        return 0
     tok = tok or _token()
     partite = 0
     for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        if stop is not None and stop.is_set():
+            break
         testo = f"{t.get('Category', '')} {t.get('Name', '')} {t.get('Key', '')}".lower()
         if ("intro" in testo or "segment" in testo) and ("detect" in testo or "analy" in testo or "rilev" in testo):
             if (t.get("State") or "") != "Running":
+                if stop is not None and stop.is_set():
+                    break
                 _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
                 partite += 1
     return partite
@@ -1357,32 +1373,44 @@ def _a_intervalli(t, ore=None):
     return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" and trig[0].get("IntervalTicks") == ore * _ORA
 
 
-def attiva_anteprime(log=print):
+def attiva_anteprime(log=print, stop=None):
     """Anteprime mentre scorri (Trickplay): le miniature delle scene quando vai avanti o indietro.
     Le crea per le librerie Serie TV, Anime e Film, ogni 2 ore (solo per i video che non le hanno ancora).
     Crearle occupa la scheda video e il disco: mentre guardi qualcosa MyCinema le ferma e poi le fa ripartire."""
+    if stop is not None and stop.is_set():
+        return 0
     tok = _token()
     fatte = 0
     for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if stop is not None and stop.is_set():
+            return fatte
         if lib.get("CollectionType") not in ("tvshows", "movies"):
             continue
         opz = dict(lib.get("LibraryOptions") or {})
         opz.update({"EnableTrickplayImageExtraction": True, "ExtractTrickplayImagesDuringLibraryScan": False})
+        if stop is not None and stop.is_set():
+            return fatte
         _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
                    token=tok)
         fatte += 1
+    if stop is not None and stop.is_set():
+        return fatte
     try:
         conf = _richiesta("GET", "/System/Configuration", token=tok) or {}
         t = dict(conf.get("TrickplayOptions") or {})
         hw = accelerazione_attiva() == "nvenc"
         t.update({"EnableHwAcceleration": hw, "EnableHwEncoding": hw, "ProcessThreads": 1})
         conf["TrickplayOptions"] = t
+        if stop is not None and stop.is_set():
+            return fatte
         _richiesta("POST", "/System/Configuration", conf, token=tok)
     except Exception:
         pass
+    if stop is not None and stop.is_set():
+        return fatte
     try:
         t = _attivita_anteprime(tok)
-        if t:
+        if t and (stop is None or not stop.is_set()):
             _richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
                        [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_ANTEPRIME * _ORA}], token=tok)
     except Exception:
@@ -1408,15 +1436,19 @@ def anteprime_attive():
         return False
 
 
-def sistema_anteprime_vecchie(log=print):
+def sistema_anteprime_vecchie(log=print, stop=None):
     """Chi aveva attivato le anteprime con una versione precedente: le sistemo senza chiedere."""
     try:
+        if stop is not None and stop.is_set():
+            return False
         tok = _token()
         libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
+        if stop is not None and stop.is_set():
+            return False
         if any((x.get("LibraryOptions") or {}).get("EnableTrickplayImageExtraction") for x in libs) \
                 and not anteprime_attive():
-            attiva_anteprime(log)
-            return True
+            attiva_anteprime(log, stop=stop)
+            return stop is None or not stop.is_set()
     except Exception:
         pass
     return False

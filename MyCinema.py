@@ -692,22 +692,28 @@ class App(ctk.CTk):
         # anteprime e scansione di Jellyfin impostate come vuole MyCinema (ogni 2 e 6 ore, in pausa mentre guardi)
         def _anteprime():
             try:
+                if self._chiusura.is_set():
+                    return
                 from core import impostazioni as _imp, streaming as _st
                 if _imp.carica().get("jellyfin_token") and _st.in_esecuzione():
-                    _st.sistema_anteprime_vecchie(lambda *_: None)
+                    _st.sistema_anteprime_vecchie(lambda *_: None, stop=self._chiusura)
             except Exception:
                 pass
             try:   # titoli di coda: pulsante «prossimo episodio» invece di saltarli da soli
+                if self._chiusura.is_set():
+                    return
                 from core import streaming as _st2
                 if _st2.salta_sigla_attivo():
                     _st2.titoli_di_coda_con_pulsante(logging.info)
-                    _st2.migliora_precisione_sigle(logging.info)
+                    _st2.migliora_precisione_sigle(logging.info, stop=self._chiusura)
             except Exception:
                 logging.exception("titoli di coda")
             try:   # scansione completa di Jellyfin ogni 6 ore (in pausa mentre guardi)
+                if self._chiusura.is_set():
+                    return
                 from core import impostazioni as _imp, pc_leggero as _pl
                 if _imp.carica().get("pc_leggero", True) and _pl.da_sistemare():
-                    _pl.sistema(logging.info)
+                    _pl.sistema(logging.info, stop=self._chiusura)
             except Exception:
                 logging.exception("pc leggero")
         self.after(t(10 * 60, 20), lambda: threading.Thread(target=_anteprime, daemon=True).start())

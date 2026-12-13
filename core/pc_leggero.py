@@ -49,27 +49,43 @@ def jellyfin_leggero():
     return _intervallo(t, OGNI_ORE_SCANSIONE) and all(_intervallo(x, OGNI_ORE_SIGLE) for x in sigle)
 
 
-def sistema_jellyfin(log=print):
+def sistema_jellyfin(log=print, stop=None):
     """Scansione completa della libreria ogni 6 ore; i file nuovi li vede subito col controllo in tempo reale."""
     from core import streaming
+    if stop is not None and stop.is_set():
+        return False
     tok = streaming._token()
     for lib in streaming._richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if stop is not None and stop.is_set():
+            return False
         opz = dict(lib.get("LibraryOptions") or {})
         if not opz.get("EnableRealtimeMonitor"):
+            if stop is not None and stop.is_set():
+                return False
             opz["EnableRealtimeMonitor"] = True
             streaming._richiesta("POST", "/Library/VirtualFolders/LibraryOptions",
                                  {"Id": lib.get("ItemId"), "LibraryOptions": opz}, token=tok)
+    if stop is not None and stop.is_set():
+        return False
     t = _attivita_scansione(tok)
     if t:
+        if stop is not None and stop.is_set():
+            return False
         streaming._richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
                              [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_SCANSIONE * _ORA}], token=tok)
         log("Jellyfin: scansione completa della libreria ogni 6 ore (i file nuovi li vede subito)")
     for x in _attivita_sigle(tok):
+        if stop is not None and stop.is_set():
+            return False
         # di base Intro Skipper analizza a mezzanotte, quando il PC di solito dorme: ogni 3 ore invece
         # (rifà solo gli episodi non ancora analizzati; mentre guardi MyCinema la ferma)
+        if stop is not None and stop.is_set():
+            return False
         streaming._richiesta("POST", f"/ScheduledTasks/{x['Id']}/Triggers",
                              [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_SIGLE * _ORA}], token=tok)
         if (x.get("State") or "") != "Running":
+            if stop is not None and stop.is_set():
+                return False
             try:
                 streaming._richiesta("POST", f"/ScheduledTasks/Running/{x['Id']}", token=tok)
             except Exception:
@@ -83,11 +99,12 @@ def stato():
     return {"jellyfin": jellyfin_leggero()}
 
 
-def sistema(log=print):
-    if not impostazioni.carica().get("jellyfin_token"):
+def sistema(log=print, stop=None):
+    if (stop is not None and stop.is_set()) or not impostazioni.carica().get("jellyfin_token"):
         return {}
     try:
-        return {"jellyfin": sistema_jellyfin(log)}
+        esito = sistema_jellyfin(log, stop=stop)
+        return {} if stop is not None and stop.is_set() else {"jellyfin": esito}
     except Exception as exc:
         logging.exception("jellyfin leggero")
         return {"jellyfin": f"errore: {exc}"}

@@ -2450,7 +2450,7 @@ class PaginaStreaming(ctk.CTkFrame):
         def lavora():
             if self.app._chiusura.is_set():
                 return
-            pc_leggero.sistema(self.app.stato)
+            pc_leggero.sistema(self.app.stato, stop=self.app._chiusura)
             if self.app._chiusura.is_set():
                 return
             impostazioni.imposta("pc_leggero", True)

@@ -298,5 +298,40 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(chiamate, ["uno"])
 
 
+    def test_aggiorna_librerie_non_contatta_jellyfin_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_richiesta") as richiesta:
+            streaming.aggiorna_librerie([("C:/film.mkv", "Created")], stop=stop)
+        richiesta.assert_not_called()
+
+    def test_crea_collezioni_non_avvia_le_operazioni_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token") as token, \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertEqual(streaming.crea_collezioni({"Saga": ["film1", "film2"]}, stop=stop), 0)
+        token.assert_not_called()
+        richiesta.assert_not_called()
+
+    def test_crea_collezioni_si_ferma_tra_due_saghe(self):
+        stop = threading.Event()
+        richieste = []
+        def richiesta(metodo, percorso, corpo=None, **kwargs):
+            richieste.append(percorso)
+            stop.set()
+        film = [{"Path": "C:/a.mkv", "Id": "1"}, {"Path": "C:/b.mkv", "Id": "2"}]
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_id_utente", return_value="utente"), \
+             mock.patch.object(streaming, "_elementi", side_effect=[film, []]), \
+             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
+            n = streaming.crea_collezioni({
+                "Saga A": ["C:/a.mkv", "C:/b.mkv"],
+                "Saga B": ["C:/a.mkv", "C:/b.mkv"],
+            }, stop=stop)
+        self.assertEqual(n, 1)
+        self.assertEqual(len(richieste), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

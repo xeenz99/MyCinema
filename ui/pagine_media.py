@@ -1817,8 +1817,11 @@ def dopo_raccolta(app, fatti, avvisa=True):
         return
     from core import streaming
     nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
-    threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,), daemon=True).start()
+    threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,),
+                       kwargs={"stop": app._chiusura}, daemon=True).start()
     archivio(app).carica()
+    if app._chiusura.is_set():
+        return
     if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
         app.after(5 * 60_000, lambda: crea_saghe(app))
     if avvisa:
@@ -1841,7 +1844,7 @@ def crea_saghe(app, avvisa=False):
         if stop is not None and stop.is_set():
             return
         try:
-            n = streaming.crea_collezioni(media.saghe_libreria(arc.film), logging.info)
+            n = streaming.crea_collezioni(media.saghe_libreria(arc.film), logging.info, stop=stop)
             testo = f"Saghe sulla TV: {n} collezioni pronte in Jellyfin." if n else \
                 "Nessuna saga con almeno due film nella libreria (o Jellyfin non ha ancora letto i film)."
         except Exception as exc:

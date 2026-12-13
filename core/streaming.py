@@ -357,24 +357,30 @@ _refresh = {"ultimo": 0.0, "timer": None}
 REFRESH_MIN_S = 60   # una lettura completa della libreria al massimo al minuto
 
 
-def _aggiorna_ora(token):
-    _refresh["ultimo"] = time.time()
+def _aggiorna_ora(token, stop=None):
     _refresh["timer"] = None
+    if stop is not None and stop.is_set():
+        return
+    _refresh["ultimo"] = time.time()
     try:
         _richiesta("POST", "/Library/Refresh", token=token)
     except Exception:
         pass
 
 
-def aggiorna_librerie(percorsi=None):
+def aggiorna_librerie(percorsi=None, stop=None):
     """Dice a Jellyfin che i file sono cambiati.
     percorsi: [(percorso, "Created" | "Deleted" | "Modified")] → Jellyfin rilegge solo quei file (leggero).
     Senza percorsi (o se la richiesta mirata non va) rilegge tutta la libreria, ma non più di una volta al
     minuto: più richieste ravvicinate (Raccolta, pulizia, audio…) diventano una sola lettura."""
+    if stop is not None and stop.is_set():
+        return
     token = impostazioni.carica().get("jellyfin_token")
     if not token or not in_esecuzione():
         return
     if percorsi:
+        if stop is not None and stop.is_set():
+            return
         try:
             _richiesta("POST", "/Library/Media/Updated",
                        {"Updates": [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
@@ -382,13 +388,15 @@ def aggiorna_librerie(percorsi=None):
             return
         except Exception:
             logging.info("Jellyfin: aggiornamento mirato non riuscito, rileggo tutta la libreria")
+    if stop is not None and stop.is_set():
+        return
     if _refresh["timer"] is not None:
         return   # ce n'è già una in attesa: basta quella
     attesa = REFRESH_MIN_S - (time.time() - _refresh["ultimo"])
     if attesa <= 0:
-        _aggiorna_ora(token)
+        _aggiorna_ora(token, stop=stop)
     else:
-        t = threading.Timer(attesa, _aggiorna_ora, args=(token,))
+        t = threading.Timer(attesa, _aggiorna_ora, args=(token, stop))
         t.daemon = True
         _refresh["timer"] = t
         t.start()
@@ -984,25 +992,39 @@ def installa_salta_sigla(log=print):
 
 
 # --------------------------------------------------------------------------- Jellyfin: saghe come collezioni
-def crea_collezioni(saghe, log=print):
+def crea_collezioni(saghe, log=print, stop=None):
     """saghe: {nome_saga: [percorsi dei film]} — crea (o completa) in Jellyfin una «Collezione» per ogni saga con
     almeno 2 film, così sulla TV stanno insieme e in ordine. Restituisce quante ne ha create o aggiornate."""
+    if stop is not None and stop.is_set():
+        return 0
     tok = _token()
+    if stop is not None and stop.is_set():
+        return 0
     uid = _id_utente(tok)
     film = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Path",
                       f"/Items?userId={uid}&IncludeItemTypes=Movie&Recursive=true&Fields=Path"], tok)
+    if stop is not None and stop.is_set():
+        return 0
     per_percorso = {os.path.normcase(f.get("Path") or ""): f["Id"] for f in film}
     esistenti = {c.get("Name"): c["Id"] for c in _elementi(
         [f"/Users/{uid}/Items?IncludeItemTypes=BoxSet&Recursive=true",
          f"/Items?userId={uid}&IncludeItemTypes=BoxSet&Recursive=true"], tok)}
+    if stop is not None and stop.is_set():
+        return 0
     fatte = 0
     for nome, percorsi in saghe.items():
+        if stop is not None and stop.is_set():
+            return fatte
         ids = [per_percorso[os.path.normcase(p)] for p in percorsi if os.path.normcase(p) in per_percorso]
         if len(ids) < 2:
             continue
+        if stop is not None and stop.is_set():
+            return fatte
         if nome in esistenti:
             _richiesta("POST", f"/Collections/{esistenti[nome]}/Items?ids={','.join(ids)}", token=tok)
         else:
+            if stop is not None and stop.is_set():
+                return fatte
             q = urllib.parse.urlencode({"name": nome, "ids": ",".join(ids)})
             _richiesta("POST", f"/Collections?{q}", token=tok)
             log(f"Collezione creata: {nome}")

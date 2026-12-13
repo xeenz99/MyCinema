@@ -205,6 +205,22 @@ def archivio(app):
 _pool_locandine = None
 _locandine_mem = collections.OrderedDict()   # (url, lato) -> immagine già rimpicciolita (le ultime 300)
 _blocco_loc = threading.Lock()
+_blocco_pool_loc = threading.Lock()
+_locandine_stop = threading.Event()
+
+
+def chiudi_lavori_media():
+    """Ferma la coda delle locandine quando MyCinema si chiude."""
+    global _pool_locandine
+    if _locandine_stop.is_set():
+        return
+    _locandine_stop.set()
+    with _blocco_pool_loc:
+        if _pool_locandine is not None:
+            try:
+                _pool_locandine.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                logging.exception("chiusura worker locandine")
 
 
 def _miniatura(url, lato):
@@ -238,16 +254,15 @@ def _miniatura(url, lato):
 
 
 def mostra_locandina(widget, url, lato=(120, 170)):
-    """Mette la locandina nell'etichetta. Le immagini si caricano poche alla volta (nell'ordine in cui compaiono)
-    e restano già rimpicciolite sul disco e in memoria: la Libreria scorre fluida e usa poca memoria."""
-    global _pool_locandine
-    if _pool_locandine is None:
-        import concurrent.futures
-        _pool_locandine = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="locandine")
+    """Mette la locandina nell'etichetta usando una coda interrompibile alla chiusura."""
+    if _locandine_stop.is_set():
+        return
     with _blocco_loc:
         pronta = _locandine_mem.get((url, tuple(lato)))
 
     def metti(im):
+        if _locandine_stop.is_set():
+            return
         try:
             if widget.winfo_exists():
                 ci = ctk.CTkImage(light_image=im, dark_image=im, size=im.size)
@@ -255,21 +270,35 @@ def mostra_locandina(widget, url, lato=(120, 170)):
                 widget._ci = ci
         except Exception:
             pass
-    if pronta is not None:   # già in memoria: subito, senza thread
+    if pronta is not None:
         return metti(pronta)
+
     vivo = {"si": True}
     widget.bind("<Destroy>", lambda e: vivo.update(si=False), add="+")
 
     def lavora():
-        if not vivo["si"]:   # la pagina è già cambiata: non serve più
+        if _locandine_stop.is_set() or not vivo["si"]:
             return
         im = _miniatura(url, lato)
-        if im is not None and vivo["si"]:
+        if im is not None and vivo["si"] and not _locandine_stop.is_set():
             try:
                 widget.after(0, lambda: metti(im))
             except Exception:
                 pass
-    _pool_locandine.submit(lavora)
+
+    # Serializza submit e shutdown: nessun worker può essere accodato dopo la chiusura.
+    with _blocco_pool_loc:
+        if _locandine_stop.is_set():
+            return
+        global _pool_locandine
+        if _pool_locandine is None:
+            import concurrent.futures
+            _pool_locandine = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="locandine")
+        try:
+            _pool_locandine.submit(lavora)
+        except RuntimeError:
+            if not _locandine_stop.is_set():
+                logging.exception("avvio worker locandina")
 
 
 def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):

@@ -22,7 +22,7 @@ from ui.finestra import BarraTitolo, colora_cornice, integra
 from ui.impostazioni import PaginaImpostazioni
 from ui.pagine_media import (PaginaConsigliati, PaginaControllo, PaginaDaRecuperare, PaginaLibreria, PaginaRaccolta,
                              PaginaAttivita, PaginaStatistiche, PaginaStreaming, PaginaUscite, avvia_controllo_uscite,
-                             avvia_guardiano_streaming, avvia_raccolta_automatica)
+                             avvia_guardiano_streaming, avvia_raccolta_automatica, chiudi_lavori_media)
 from ui.sincronizza_ui import FinestraAnteprima, FinestraCartelleTel
 from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, SIDEBAR, TXT, WARN, bottone, card,
                      font, intestazione, sezione)
@@ -995,6 +995,7 @@ class App(ctk.CTk):
             return
         self._chiusura.set()
         self._sentinella_stop.set()
+        chiudi_lavori_media()
         osservatore = getattr(self, "osservatore_raccolta", None)
         if osservatore is not None:
             osservatore.ferma.set()

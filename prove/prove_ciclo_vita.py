@@ -9,6 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
+from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
 
@@ -42,6 +43,44 @@ class AppFinto:
 
 
 class ProveCicloVita(unittest.TestCase):
+    def test_chiusura_ferma_la_coda_locandine(self):
+        class PoolFinto:
+            def __init__(self):
+                self.chiusure = []
+
+            def shutdown(self, **kwargs):
+                self.chiusure.append(kwargs)
+
+        pool = PoolFinto()
+        pagine_media._locandine_stop.clear()
+        pagine_media._pool_locandine = pool
+        try:
+            pagine_media.chiudi_lavori_media()
+            pagine_media.chiudi_lavori_media()
+            self.assertTrue(pagine_media._locandine_stop.is_set())
+            self.assertEqual(pool.chiusure, [{"wait": False, "cancel_futures": True}])
+        finally:
+            pagine_media._pool_locandine = None
+            pagine_media._locandine_stop.clear()
+
+    def test_locandina_non_accoda_lavori_dopo_chiusura(self):
+        class Widget:
+            def __init__(self):
+                self.bind_chiamate = 0
+
+            def bind(self, *args, **kwargs):
+                self.bind_chiamate += 1
+
+        widget = Widget()
+        pagine_media._locandine_stop.set()
+        pagine_media._pool_locandine = None
+        try:
+            pagine_media.mostra_locandina(widget, "https://example.invalid/locandina.jpg")
+            self.assertIsNone(pagine_media._pool_locandine)
+            self.assertEqual(widget.bind_chiamate, 0)
+        finally:
+            pagine_media._locandine_stop.clear()
+
     def test_programma_pagina_non_accoda_se_app_chiusa(self):
         app = AppFinto()
         app._chiusura.set()

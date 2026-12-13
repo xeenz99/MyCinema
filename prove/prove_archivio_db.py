@@ -1,9 +1,14 @@
 """Prove dedicate al controllo non distruttivo dell'archivio SQLite."""
 
 import os
+import sys
 import tempfile
 
-from core import archivio_db
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
+os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_sqlite_prova_"))
+
+from core import archivio_db  # noqa: E402
 
 
 def main():

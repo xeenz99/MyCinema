@@ -182,7 +182,8 @@ window.avvisiHome = async function () {
     parti.push(`<div class="avviso-home"><span class="ic-riga">${IC.scopa}</span><div class="corpo">
       <b>${d.pulizia.sicuri ? `Hai già visto ${d.pulizia.n} file ancora sul disco` : `${d.pulizia.n} file aperti di recente col lettore del PC`}</b> (${esc(d.pulizia.peso)})
       <small>${d.pulizia.sicuri ? "Puoi cancellarli per recuperare spazio." : "Forse li hai finiti: controlla tu."}</small></div>
-      ${bp("Scegli cosa cancellare…", 'id="b-pulizia"')}</div>`);
+      ${bp("Scegli cosa cancellare…", 'id="b-pulizia"')}
+      <button type="button" class="tondo" style="width:34px;height:34px" id="b-pulizia-x" aria-label="Nascondi l'avviso" title="Nascondi (torna solo se ci sono altri file già visti)">${IC.x}</button></div>`);
   }
   el.innerHTML = parti.join("");
   $$("[data-sonno-torna]", el).forEach((b) => b.onclick = () => fai("sonno_torna", { quando: +b.dataset.sonnoTorna }).then(() => avvisiHome()));
@@ -190,6 +191,12 @@ window.avvisiHome = async function () {
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
   const bpul = $("#b-pulizia");
   if (bpul) bpul.onclick = () => finestraPulizia(d.pulizia);
+  const bx = $("#b-pulizia-x");
+  if (bx) bx.onclick = async () => {
+    bx.closest(".avviso-home").remove();
+    await fai("pulizia_nascondi");
+    avviso("Nascosto: torna solo se ci sono altri file già visti. Per non vederlo mai: Impostazioni › Pulizia automatica");
+  };
 };
 async function spostaSu(sessione, titolo) {
   const o = await pagina("streaming_ora");
@@ -782,6 +789,7 @@ P.impostazioni = () => apri(async () => {
           + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo")}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
           + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."))}
         ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. Film: il giorno dopo averli finiti. Mai gli episodi andati avanti mentre dormivi.")
+          + interr("pulizia_chiedi", d.pulizia_chiedi, "Avviso dei file già visti nella Home", "«Hai già visto N file ancora sul disco»: la ✕ lo nasconde finché non ce ne sono altri; spento non compare mai.")
           + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
       </div>
       <div>

@@ -183,8 +183,10 @@ class Pagine:
                                   for x in streaming.in_riproduzione()]
             except Exception:
                 pass
-        p = self.dati._cache("pulizia", 600, self._pulizia)
-        if p:
+        imp = impostazioni.carica()
+        p = self.dati._cache("pulizia", 600, self._pulizia) if imp.get("pulizia_chiedi", True) else None
+        nascosti = set(imp.get("pulizia_nascosta") or [])
+        if p and any(v["percorso"] not in nascosti for v in p["voci"]):   # chiuso con la ✕: torna solo se c'è altro
             out["pulizia"] = p
         return out
 
@@ -744,6 +746,7 @@ class Pagine:
                 "ntfy_attivo": imp.get("ntfy_attivo", False), "ntfy_nome": notifiche_tel.argomento(),
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
+                "pulizia_chiedi": imp.get("pulizia_chiedi", True),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
@@ -769,7 +772,8 @@ class Pagine:
         """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
-                    "auto_cancella", "pulizia_cestino", "backup_auto", "tel_chiedi_visto", "streaming_scheda",
+                    "auto_cancella", "pulizia_cestino", "pulizia_chiedi", "backup_auto", "tel_chiedi_visto",
+                    "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
@@ -877,6 +881,12 @@ class Pagine:
                 testo += " · lo spazio torna libero quando svuoti il Cestino"
             return testo
         return self._job("pulizia", "Cancello i file già visti", fn)
+
+    def a_pulizia_nascondi(self, c):
+        """✕ sull'avviso: lo nascondo finché non ci sono altri file già visti."""
+        p = self.dati._cache("pulizia", 600, self._pulizia) or {"voci": []}
+        impostazioni.imposta("pulizia_nascosta", [v["percorso"] for v in p["voci"]][-500:])
+        return {"ok": True}
 
     def a_pulizia_tieni(self, c):
         from core import pulizia_visti

@@ -1,5 +1,5 @@
 """Versione di MyCinema e repository GitHub da cui arrivano gli aggiornamenti."""
 
-VERSIONE = "1.7.7"
+VERSIONE = "1.7.8"
 # repository GitHub "proprietario/nome": si può cambiare anche da %LOCALAPPDATA%\MyCinema\aggiornamenti.json
 REPO = "xeenz99/MyCinema"

@@ -506,6 +506,7 @@ class Server:
                 f = d._trova_film(corpo["film"])
                 if f:
                     visti.segna_film(f[0], bool(corpo.get("visto")), f[1])
+                    visti.rifletti([{"tipo": "film", "titolo": f[0], "anno": f[1]}], bool(corpo.get("visto")))
                     app.after(0, lambda: d.arc().dopo_segna())
                 return {"ok": bool(f)}
             s = d._trova_serie(corpo.get("serie"))
@@ -514,6 +515,8 @@ class Server:
             eps = corpo.get("episodi") or [corpo.get("ep")]
             for ep in eps:
                 visti.segna(s["nome"], int(corpo["st"]), int(ep), bool(corpo.get("visto")))
+            visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep)}
+                            for ep in eps], bool(corpo.get("visto")))
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
         if percorso == "/api/guarda":

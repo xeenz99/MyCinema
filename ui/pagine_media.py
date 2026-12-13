@@ -155,6 +155,7 @@ class Archivio:
         che si aggiorna da sola senza ridisegnarsi tutta)."""
         from core import visti
         visti.segna(serie, st, ep, visto)
+        visti.rifletti([{"tipo": "episodio", "serie": serie, "stagione": st, "episodio": ep}], visto)
         self.dopo_segna(tranne)
 
     def dopo_segna(self, tranne=None):
@@ -789,7 +790,9 @@ class PaginaLibreria(ctk.CTkFrame):
         b_su.pack(side="left", padx=(8, 0))
         visto = visti.film_visto(visti.carica(), titolo)
         bottone_c(basso, "✓ Visto (togli)" if visto else "Segna come visto",
-                  lambda: (visti.segna_film(titolo, not visto, anno), self.scegli_film(film)), primario=False,
+                  lambda: (visti.segna_film(titolo, not visto, anno),
+                           visti.rifletti([{"tipo": "film", "titolo": titolo, "anno": anno}], not visto),
+                           self.scegli_film(film)), primario=False,
                   width=150, height=28).pack(side="left", padx=8)
         if fi.get("url"):
             bottone_c(basso, "Scheda TMDB", lambda: webbrowser.open(fi["url"]), stile="fantasma", width=110,
@@ -1009,6 +1012,7 @@ class PaginaLibreria(ctk.CTkFrame):
         from core import visti
         visto = n in s["stagioni"][st].get("visti", [])
         visti.segna(s["nome"], st, n, not visto)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n}], not visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 
@@ -1018,6 +1022,7 @@ class PaginaLibreria(ctk.CTkFrame):
         for n in episodi:
             visti.segna(s["nome"], st, n, visto, d=d)
         visti.salva(d)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n} for n in episodi], visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 
@@ -1433,7 +1438,7 @@ def cancella_in_automatico(app):
     liberati, falliti = pulizia_visti.cancella(voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info)
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]
     if fatti:
-        streaming.aggiorna_librerie()
+        streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in fatti])
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
         dove = "nel Cestino" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
@@ -1709,7 +1714,8 @@ def _riassunto(fatti):
 def dopo_raccolta(app, fatti, avvisa=True):
     """Dopo aver portato file nuovi: Jellyfin li vede subito, la libreria si aggiorna, arriva un avviso."""
     from core import streaming
-    threading.Thread(target=streaming.aggiorna_librerie, daemon=True).start()
+    nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
+    threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,), daemon=True).start()
     archivio(app).carica()
     if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
         app.after(5 * 60_000, lambda: crea_saghe(app))

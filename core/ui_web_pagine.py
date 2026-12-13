@@ -984,7 +984,8 @@ class Pagine:
         def fn(log):
             log(f"Cancello {len(voci)} file")
             liberati, falliti = pulizia_visti.cancella(voci, cestino, cartella_media(), logging.info)
-            streaming.aggiorna_librerie()
+            nomi_falliti = {f[0]["percorso"] for f in falliti}
+            streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in voci if v["percorso"] not in nomi_falliti])
             self.dati._ricordo.pop("pulizia", None)
             self.app.after(0, lambda: self.dati.arc().carica())
             testo = f"Liberati {gb(liberati)}"

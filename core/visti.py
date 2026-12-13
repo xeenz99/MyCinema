@@ -5,6 +5,7 @@ Resta valido anche se poi cancelli i file: un episodio visto e cancellato non ri
 """
 
 import json
+import logging
 import os
 import re
 import threading
@@ -78,8 +79,47 @@ def nome_serie(voce_jf):
     return m.group(1) if m else voce_jf.get("serie") or ""
 
 
+DA_MANO = ("manuale", "telefono")   # segnati da te: Jellyfin non li toglie
+
+
+def rifletti(voci, visto=True):
+    """Dopo un «visto» / «non visto» a mano: lo porta anche su Jellyfin, in sottofondo (non fa aspettare niente).
+    voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}]"""
+    voci = list(voci)
+    if not voci:
+        return
+
+    def lavora():
+        try:
+            from core import streaming
+            streaming.rifletti_visto(voci, visto)
+        except Exception:
+            logging.exception("visti → Jellyfin")
+    threading.Thread(target=lavora, daemon=True, name="visti-jellyfin").start()
+
+
+def _tolti_da_jellyfin(d, attivita):
+    """Toglie i visti che Jellyfin ora segna «da vedere» (li hai tolti dalla TV o dal telefono).
+    Solo quelli arrivati da Jellyfin: quelli segnati a mano restano. Restituisce quanti ne ha tolti."""
+    tolti = 0
+    for v in attivita.get("non_visti") or []:
+        if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
+            voce = d["serie"].get(catalogo.chiave(nome_serie(v)))
+            e = _ep(v["stagione"], v["episodio"])
+            if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
+                del voce["episodi"][e]
+                tolti += 1
+        elif v["tipo"] == "film":
+            k = catalogo.chiave(v["titolo"])
+            if k in d["film"] and d["film"][k].get("data") not in DA_MANO:
+                del d["film"][k]
+                tolti += 1
+    return tolti
+
+
 def unisci_jellyfin(attivita):
-    """Aggiunge a visti.json quello che Jellyfin segna come visto. Restituisce quanti episodi/film sono nuovi."""
+    """Allinea visti.json a Jellyfin: aggiunge quello che Jellyfin segna come visto e toglie quello che non lo è
+    più. Restituisce quanti episodi/film sono nuovi."""
     if not attivita:
         return 0
     d = carica()
@@ -99,7 +139,9 @@ def unisci_jellyfin(attivita):
             if k not in d["film"]:
                 d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                 nuovi += 1
-    salva(d)
+    tolti = _tolti_da_jellyfin(d, attivita)
+    if nuovi or tolti:   # niente scritture sul disco se non è cambiato niente
+        salva(d)
     return nuovi
 
 

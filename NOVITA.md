@@ -1,3 +1,14 @@
+**Jellyfin e MyCinema sempre allineati**
+- Quello che segni a mano in MyCinema («visto» / «togli visto», un episodio, una stagione o un film) ora arriva anche su Jellyfin, in sottofondo: sulla TV e sul telefono lo vedi uguale, e «Continua a guardare» non ti ripropone cose già viste.
+- Il contrario vale anche per i «togli visto»: se togli un episodio dai visti sulla TV o sul telefono, MyCinema lo toglie dai suoi (quelli segnati a mano restano). Così non ti propone di cancellare file che in realtà non hai finito.
+- Due film con lo stesso titolo (per esempio Dune 1984 e Dune 2021) non si confondono più quando li segni.
+
+**Più leggero per il PC**
+- Dopo la Raccolta e dopo le cancellazioni Jellyfin rilegge solo i file cambiati, non tutta la libreria.
+- Più richieste di «Aggiorna librerie» ravvicinate diventano una sola lettura (al massimo una al minuto).
+- La mappa dei file di Jellyfin si legge una volta ogni 10 minuti invece di scorrere la libreria a ogni richiesta; l'elenco dei «non visti» si rilegge ogni mezz'ora; niente immagini né conteggi inutili nelle richieste.
+- Se non cambia niente, MyCinema non riscrive più il file dei visti sul disco.
+
 **Correzioni**
 - Home: la lettura della libreria ora dice cosa sta facendo («Controllo online: serie X (12 di 80)», anche per i film) e da quanto tempo. Se qualcosa non va compare il motivo con il pulsante «Riprova», invece di restare per sempre su «Leggo la libreria…». Dopo un errore non riprova più a ogni schermata: aspetta il «Riprova» o un minuto.
 

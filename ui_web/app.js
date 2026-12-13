@@ -81,12 +81,13 @@ function cardTitolo(t, opz = {}) {
   else if (t.mancanti) badge = `<span class="badge">${t.mancanti} mancanti</span>`;
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
-  if (t.tipo !== "film" && t.episodi && t.visti) {
-    avanz = `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.episodi))}%"></i></span>`;
+  const tot = t.totale || t.episodi;
+  if (t.tipo !== "film" && tot && t.visti) {
+    avanz = `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / tot))}%"></i></span>`;
   }
   let sotto = t.anno || "";
   if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
-  else if (t.tipo !== "film") sotto = `${t.episodi} episodi` + (t.visti ? ` · ${t.visti} visti` : "");
+  else if (t.tipo !== "film") sotto = t.visti ? `${t.visti} di ${tot} visti` : `${tot} episodi`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
@@ -198,7 +199,7 @@ async function paginaSerie(id) {
   const prossimo = s.prossimo_da_vedere;
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
-  const pct = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
+  const pct = (s.totale || s.episodi) ? Math.min(100, Math.round(100 * s.visti / (s.totale || s.episodi))) : 0;
   sfondoApp(s.poster || s.sfondo);
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
@@ -216,7 +217,8 @@ async function paginaSerie(id) {
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
           <div class="statistiche">
-            <div><b>${s.episodi}</b><span>episodi</span></div>
+            <div><b>${s.totale || s.episodi}</b><span>episodi usciti</span></div>
+            <div><b>${s.episodi}</b><span>sul PC</span></div>
             <div><b>${s.visti}</b><span>visti</span></div>
             ${s.mancanti ? `<div><b>${s.mancanti}</b><span>da scaricare</span></div>` : ""}
             ${s.prossimo ? `<div><b>${esc(s.prossimo.quando)}</b><span>prossimo ${sxey(s.prossimo.st, s.prossimo.ep)}</span></div>` : ""}
@@ -297,7 +299,7 @@ async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);
   for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;   // subito, senza aspettare
   st.visti = st.episodi.filter((e) => e.visto).length;
-  SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto && e.hai).length, 0);
+  SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto).length, 0);
   SERIE.prossimo_da_vedere = null;
   for (const x of SERIE.stagioni) { const e = x.episodi.find((y) => y.hai && !y.visto); if (e) { SERIE.prossimo_da_vedere = { st: x.n, ep: e.n }; break; } }
   disegnaStagioni();
@@ -389,8 +391,8 @@ async function paginaElenco(tipo) {
   const filtri = tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
     : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]];
   const passa = (t) => ({
-    tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < t.episodi,
-    da_iniziare: !t.visti, finite: t.episodi && t.visti >= t.episodi, mancano: t.mancanti > 0,
+    tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < (t.totale || t.episodi),
+    da_iniziare: !t.visti, finite: (t.totale || t.episodi) && t.visti >= (t.totale || t.episodi), mancano: t.mancanti > 0,
   }[FILTRO]);
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);

@@ -82,12 +82,16 @@ class Dati:
         i = s.get("info") or {}
         eps = sum(len(v) for v in s["locale"].values())
         prossimo = i.get("prossimo")
+        # tutti gli episodi già usciti (anche delle stagioni che non hai per niente), non solo quelli sul disco
+        conf = {st: v for st, v in (s.get("stagioni") or {}).items() if st}
+        totale = max(sum(v.get("totale") or 0 for v in conf.values()), eps)
+        mancanti = sum(len(v.get("mancano") or []) for v in conf.values()) if conf else s.get("mancanti", 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
-                "episodi": eps, "visti": s.get("n_visti", 0), "mancanti": s.get("mancanti", 0),
-                "stagioni": len(s["locale"]),
+                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
+                "mancanti": mancanti, "stagioni": len(conf) or len(s["locale"]),
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
                               "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3])} if prossimo else None)}
 
@@ -183,7 +187,7 @@ class Dati:
             if b["id"] not in presi and (b.get("sfondo") or b.get("poster") or len(evidenza) < 3):
                 presi.add(b["id"])
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
-        da_finire = [s for s in serie if 0 < s["visti"] < s["episodi"]]
+        da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
         return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
                 "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),

@@ -182,6 +182,9 @@ class PaginaImpostazioni(ctk.CTkFrame):
             except Exception as exc:
                 return messagebox.showerror("MyCinema", f"Ripristino non riuscito: {exc}")
             w.destroy()
+            # Il ripristino ha sostituito il JSON: aggiorno anche lo stato
+            # in memoria prima che esci() salvi l'ultima pagina visitata.
+            self.app.imp = impostazioni.carica()
             messagebox.showinfo("MyCinema", "Fatto. Ora MyCinema si chiude: riaprilo.")
             self.app.esci()
         for nome in voci:

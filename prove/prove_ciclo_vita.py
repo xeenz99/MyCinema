@@ -94,14 +94,19 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         app.stati = []
         app.stato = lambda testo: app.stati.append(testo)
-        app._chiusura.set()
         class ArchivioFinto:
             film = ["film"]
-        app._chiusura.clear()
+
+        def accoda_e_chiudi(ms, callback):
+            app.callback = callback
+            app._chiusura.set()
+            return "after-id"
+
+        app.after = accoda_e_chiudi
         with mock.patch.object(pagine_media, "archivio", return_value=ArchivioFinto()), \
              mock.patch.object(pagine_media.tmdb, "attivo", return_value=True), \
              mock.patch.object(pagine_media.impostazioni, "carica", return_value={"jellyfin_token": "token"}), \
-             mock.patch("core.streaming.crea_collezioni", side_effect=lambda *a, **k: (app._chiusura.set(), 2)[1]), \
+             mock.patch("core.streaming.crea_collezioni", return_value=2), \
              mock.patch.object(pagine_media.media, "saghe_libreria", return_value=["saga"]), \
              mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
             thread_mock.return_value.start.side_effect = lambda: thread_mock.call_args.kwargs["target"]()

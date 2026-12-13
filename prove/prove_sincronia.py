@@ -119,6 +119,33 @@ def main():
     streaming.REFRESH_MIN_S = 1
     print("Sincronia MyCinema ⇄ Jellyfin")
 
+    @prova("Guarda su: mostra anche le TV non controllabili, ma solo dell'utente corrente")
+    def _():
+        richiesta = streaming._richiesta
+        id_utente = streaming._id_utente
+        token = streaming._token
+        try:
+            streaming._richiesta = lambda *a, **k: [
+                {"Id": "tv1", "UserId": "u1", "Client": "Samsung Smart TV", "DeviceName": "Samsung TV",
+                 "SupportsRemoteControl": False},
+                {"Id": "phone1", "UserId": "u1", "Client": "Jellyfin Android", "DeviceName": "S24",
+                 "SupportsRemoteControl": True},
+                {"Id": "other", "UserId": "u2", "Client": "Jellyfin Android", "DeviceName": "Altro utente",
+                 "SupportsRemoteControl": True},
+                {"Id": "mine", "UserId": "u1", "Client": "MyCinema", "DeviceName": "PC",
+                 "SupportsRemoteControl": True},
+            ]
+            streaming._id_utente = lambda tok: "u1"
+            streaming._token = lambda: "token-finto"
+            dispositivi = streaming.dispositivi_jellyfin()
+            assert [d["sessione"] for d in dispositivi] == ["tv1", "phone1"], dispositivi
+            assert dispositivi[0]["controllabile"] is False, dispositivi
+            assert dispositivi[1]["controllabile"] is True, dispositivi
+        finally:
+            streaming._richiesta = richiesta
+            streaming._id_utente = id_utente
+            streaming._token = token
+
     @prova("un «visto» a mano arriva su Jellyfin (episodio e film)")
     def _():
         assert "e2" not in STATO["giocati"]

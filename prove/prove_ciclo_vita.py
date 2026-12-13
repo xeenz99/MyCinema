@@ -81,6 +81,37 @@ class ProveCicloVita(unittest.TestCase):
         finally:
             pagine_media._locandine_stop.clear()
 
+    def test_crea_saghe_non_avvia_lavoro_se_app_chiusa(self):
+        app = AppFinto()
+        app._chiusura.set()
+        with mock.patch.object(pagine_media, "archivio") as archivio_mock, \
+             mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
+            pagine_media.crea_saghe(app)
+        archivio_mock.assert_not_called()
+        thread_mock.assert_not_called()
+
+    def test_crea_saghe_non_aggiorna_ui_dopo_chiusura(self):
+        app = AppFinto()
+        app.stati = []
+        app.stato = lambda testo: app.stati.append(testo)
+        app._chiusura.set()
+        class ArchivioFinto:
+            film = ["film"]
+        app._chiusura.clear()
+        with mock.patch.object(pagine_media, "archivio", return_value=ArchivioFinto()), \
+             mock.patch.object(pagine_media.tmdb, "attivo", return_value=True), \
+             mock.patch.object(pagine_media.impostazioni, "carica", return_value={"jellyfin_token": "token"}), \
+             mock.patch("core.streaming.crea_collezioni", return_value=2), \
+             mock.patch.object(pagine_media.media, "saghe_libreria", return_value=["saga"]), \
+             mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
+            thread_mock.return_value.start.side_effect = lambda: (
+                app._chiusura.set(),
+                thread_mock.call_args.kwargs["target"]()
+            )
+            pagine_media.crea_saghe(app)
+        self.assertEqual(app.stati, [])
+        self.assertIsNone(app.callback)
+
     def test_programma_pagina_non_accoda_se_app_chiusa(self):
         app = AppFinto()
         app._chiusura.set()

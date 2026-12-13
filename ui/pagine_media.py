@@ -2954,15 +2954,21 @@ def _stato_leggero():
         return {}
 
 
-def avvia_guardiano_streaming(app, primo=30_000):
-    """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo."""
+def avvia_guardiano_streaming(app, primo=30_000, stop=None):
+    """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo.
+
+    I lavori e i timer si fermano quando viene chiusa l'app.
+    """
     from core import streaming
+    stop = stop or getattr(app, "_chiusura", None) or threading.Event()
     stato = {"sveglio": False}
 
     stato["ultimo"] = time.time()
     stato["risveglio"] = None
 
     def torna_a_dormire():
+        if stop.is_set():
+            return
         """Se il PC si è svegliato (per esempio accendendo la TV) e per qualche minuto nessuno lo usa né apre Jellyfin,
         lo rimetto in sospensione senza aspettare il riposo normale."""
         adesso = time.time()
@@ -2979,7 +2985,7 @@ def avvia_guardiano_streaming(app, primo=30_000):
             return
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         minuti = int(str(impostazioni.carica().get("torna_a_dormire_min", "5")).split()[0])
-        if da_quando >= minuti * 60 and not (pg and pg.lavorando):
+        if da_quando >= minuti * 60 and not (pg and pg.lavorando) and not stop.is_set():
             stato["risveglio"] = None
             logging.info("risvegliato e non usato: torno in sospensione")
             app.after(0, streaming.sospendi)
@@ -2989,15 +2995,19 @@ def avvia_guardiano_streaming(app, primo=30_000):
     blocco_sonno = threading.Lock()
 
     def controlla_sonno(svelto=False):
-        if not impostazioni.carica().get("jellyfin_token"):
+        if stop.is_set() or not impostazioni.carica().get("jellyfin_token"):
             return
         try:
             with blocco_sonno:
                 azioni = sorvegliante.controlla(streaming.sessioni_complete())
         except Exception:
             return
+        if stop.is_set():
+            return
         veloce = False
         for tipo, sid, seg in azioni:
+            if stop.is_set():
+                return
             if tipo == "film":
                 try:
                     streaming.pausa_film(sid, seg["quarto"])
@@ -3028,14 +3038,21 @@ def avvia_guardiano_streaming(app, primo=30_000):
             app.after(0, lambda seg=seg: (app.notifica(
                 "Ti sei addormentato? 😴", f"Ho messo in pausa su {seg['dispositivo']} e rimesso {seg['titolo']} "
                                           "dove eri arrivato."), archivio(app).aggiorna_visti(sempre=True)))
-        if veloce and not svelto:   # per un minuto e mezzo guardo ogni 5 secondi se premi pausa/play (la risposta)
+        if veloce and not svelto and not stop.is_set():   # per un minuto e mezzo guardo ogni 5 secondi se premi pausa/play
             def giro(n):
-                if n > 0:
+                if n > 0 and not stop.is_set():
                     controlla_sonno(svelto=True)
-                    threading.Timer(5, lambda: giro(n - 1)).start()
-            threading.Timer(5, lambda: giro(18)).start()
+                    if n > 1 and not stop.is_set():
+                        timer = threading.Timer(5, lambda: giro(n - 1))
+                        timer.daemon = True
+                        timer.start()
+            timer = threading.Timer(5, lambda: giro(18))
+            timer.daemon = True
+            timer.start()
 
     def sospendi_se_fermo():
+        if stop.is_set():
+            return
         """Il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro, niente a schermo intero) da quanto
         scelto in «Riposo dopo»: lo sospendo io, anche se un programma tiene sveglio Windows."""
         adesso = time.time()
@@ -3054,7 +3071,7 @@ def avvia_guardiano_streaming(app, primo=30_000):
         r = max(stato.get("risveglio") or 0, stato.get("svegliato") or 0)
         if r and adesso - r < max(minuti * 60, 10 * 60):
             return
-        if streaming.secondi_inattivo() < minuti * 60:
+        if stop.is_set() or streaming.secondi_inattivo() < minuti * 60:
             return
         from core import attivita as reg, raccolta as rac
         if reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False):
@@ -3084,7 +3101,7 @@ def avvia_guardiano_streaming(app, primo=30_000):
             return
         if stato.get("jf_lavoro") or not streaming.percorso_jellyfin():
             return
-        if adesso - max(stato.get("jf_dopo_sveglia", 0), stato.setdefault("jf_avvio", adesso)) < 300:
+        if stop.is_set() or adesso - max(stato.get("jf_dopo_sveglia", 0), stato.setdefault("jf_avvio", adesso)) < 300:
             return   # appena acceso o appena svegliato: gli do il tempo di partire
         stato["jf_giu"] = stato.get("jf_giu", 0) + 1
         if stato["jf_giu"] < 3:   # tre controlli di fila (tre minuti) senza risposta
@@ -3099,8 +3116,12 @@ def avvia_guardiano_streaming(app, primo=30_000):
 
         def riavvia():
             try:
+                if stop.is_set():
+                    return
                 logging.warning("Jellyfin non risponde: lo faccio ripartire")
                 ok = streaming.avvia_server()
+                if stop.is_set():
+                    return
                 logging.info("Jellyfin %s", "ripartito" if ok else "non riparte")
                 from core import notifiche_tel
                 notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
@@ -3113,21 +3134,34 @@ def avvia_guardiano_streaming(app, primo=30_000):
         threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
 
     def controlla():
+        if stop.is_set():
+            return
+
         def lavora():
+            if stop.is_set():
+                return
             try:
                 controlla_jellyfin()
             except Exception:
                 logging.exception("guardiano Jellyfin")
+            if stop.is_set():
+                return
             controlla_sonno()
+            if stop.is_set():
+                return
             if impostazioni.carica().get("torna_a_dormire", True):
                 try:
                     torna_a_dormire()
                 except Exception:
                     logging.exception("torna a dormire")
+            if stop.is_set():
+                return
             try:
                 sospendi_se_fermo()
             except Exception:
                 logging.exception("sospendi da solo")
+            if stop.is_set():
+                return
             if stato.get("giri", 0) % 15 == 0:   # riepilogo della settimana sul telefono (domenica sera)
                 try:
                     from core import riepilogo
@@ -3135,6 +3169,8 @@ def avvia_guardiano_streaming(app, primo=30_000):
                         riepilogo.manda(archivio(app).analisi)
                 except Exception:
                     logging.exception("riepilogo settimana")
+            if stop.is_set():
+                return
             if stato.get("giri", 0) % 2 == 0:   # ogni 2 minuti: «✓ L'ho visto» toccati sul telefono
                 try:
                     from core import visti_telefono
@@ -3146,6 +3182,8 @@ def avvia_guardiano_streaming(app, primo=30_000):
                         archivio(app).aggiorna_visti(sempre=True)
                 except Exception:
                     logging.exception("visti dal telefono")
+            if stop.is_set():
+                return
             try:
                 elementi = streaming.in_visione()
             except Exception:
@@ -3183,6 +3221,10 @@ def avvia_guardiano_streaming(app, primo=30_000):
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando
                 app.after(0, lambda: streaming.tieni_sveglio(guardando))   # va chiamato dal thread principale
-        threading.Thread(target=lavora, daemon=True).start()
-        app.after(60_000, controlla)
-    app.after(primo, controlla)
+        if stop.is_set():
+            return
+        threading.Thread(target=lavora, daemon=True, name="guardiano-streaming").start()
+        if not stop.is_set():
+            app.after(60_000, controlla)
+    if not stop.is_set():
+        app.after(primo, controlla)

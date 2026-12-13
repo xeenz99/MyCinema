@@ -56,9 +56,18 @@ def _copia_db(da, a):
         sorgente.close()
 
 
-def _copia_cartella(da, a, salta_cartelle=(), solo=None):
+def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None):
+    """Copia una cartella. Gli errori vengono raccolti per impedire backup falsamente completi."""
+    errori = errori if errori is not None else []
+    if not os.path.isdir(da):
+        raise FileNotFoundError(f"Cartella sorgente non disponibile: {da}")
+
+    def segnala_errore(exc):
+        errori.append(str(exc))
+        logging.warning("backup: impossibile leggere una cartella (%s)", exc)
+
     n = 0
-    for radice, dirs, nomi in os.walk(da):
+    for radice, dirs, nomi in os.walk(da, onerror=segnala_errore):
         dirs[:] = [d for d in dirs if d not in salta_cartelle and not (radice == da and solo and d not in solo)]
         for nome in nomi:
             if nome.lower().endswith(SALTA_FILE):
@@ -75,6 +84,8 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None):
                     shutil.copy2(src, dst)
                 n += 1
             except Exception as exc:
+                errore = f"{src}: {exc}"
+                errori.append(errore)
                 logging.warning("backup: non copiato %s (%s)", src, exc)
     return n
 
@@ -87,19 +98,23 @@ def fai(log=print):
     if os.path.splitdrive(os.path.abspath(base))[0].lower() == \
             os.path.splitdrive(os.path.abspath(android.cartella_dati()))[0].lower():
         log("Attenzione: il backup è sullo stesso disco dei dati (se si rompe il disco, si perdono entrambi)")
-    nome = dt.datetime.now().strftime("%Y-%m-%d %H.%M")
+    # I secondi evitano collisioni se un backup manuale segue quello automatico nello stesso minuto.
+    nome = dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
     cart = os.path.join(base, nome)
     tmp = cart + " (in corso)"
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
-    n = _copia_cartella(android.cartella_dati(), os.path.join(tmp, "MyCinema"), SALTA_MYCINEMA)
+    errori = []
+    n = _copia_cartella(android.cartella_dati(), os.path.join(tmp, "MyCinema"),
+                        SALTA_MYCINEMA, errori=errori)
     log(f"Backup di MyCinema: {n} file")
     j = cartella_jellyfin()
     if j:
         nj = 0
         for sotto in ("config", os.path.join("plugins", "configurations")):
             if os.path.isdir(os.path.join(j, sotto)):
-                nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto))
+                nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
+                                       errori=errori)
         dati = os.path.join(j, "data")
         if os.path.isdir(dati):
             for nome_db in os.listdir(dati):
@@ -109,8 +124,17 @@ def fai(log=print):
                         _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db))
                         nj += 1
                     except Exception as exc:
+                        errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
                         logging.warning("backup jellyfin %s: %s", nome_db, exc)
         log(f"Backup di Jellyfin: {nj} file")
+
+    # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
+    # I backup precedenti restano intatti; la cartella temporanea viene eliminata.
+    if errori:
+        shutil.rmtree(tmp, ignore_errors=True)
+        primo = errori[0]
+        raise RuntimeError(f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}")
+
     with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
         f.write("Backup di MyCinema e Jellyfin del " + nome + ".\n\n"
                 "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"

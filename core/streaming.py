@@ -375,7 +375,7 @@ def scheda_di_rete():
         d["usb"] = str(d.get("pnp", "")).upper().startswith("USB")
         try:
             armati = subprocess.run(["powercfg", "/devicequery", "wake_armed"], capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", creationflags=NO_WINDOW).stdout
+                                    encoding="utf-8", errors="replace", creationflags=NO_WINDOW, timeout=20).stdout
             desc = (d.get("descrizione") or "").strip().lower()
             righe = [r.strip().lower() for r in armati.splitlines() if r.strip()]
             # stessa scheda anche se Windows aggiunge «#2» o accorcia il nome
@@ -435,7 +435,7 @@ def stati_riposo():
     """Cosa supporta il PC: 'S3' (riposo classico) e/o 'S0' (Modern Standby)."""
     try:
         out = subprocess.run(["powercfg", "/a"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                             creationflags=NO_WINDOW).stdout
+                             creationflags=NO_WINDOW, timeout=20).stdout
     except Exception:
         return []
     parte = out.split("\n\n")[0] if out else ""

@@ -1,3 +1,6 @@
+**Correzioni**
+- TV e streaming: il controllo non resta più appeso su «Controllo…». Se Windows o Jellyfin non rispondono entro 25 secondi, quella voce viene saltata e le altre si vedono comunque.
+
 **Raccolta**
 - Ora scegli tu dove la Raccolta porta episodi, anime e film: nella pagina Raccolta c'è «Dove li porto» con il pulsante «Cambia…». «Usa la libreria» torna alla cartella di prima.
 

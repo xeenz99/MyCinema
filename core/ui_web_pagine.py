@@ -86,6 +86,35 @@ def scegli_cartella(app, titolo):
     return principale(app, chiedi, attesa=1800)
 
 
+def _prove_insieme(compiti, tempo=25):
+    """Esegue le verifiche {nome: (funzione, valore se non risponde)} tutte insieme, aspettando al massimo
+    `tempo` secondi in tutto. Una verifica che si blocca o fallisce dà il suo valore di ripiego."""
+    risultati = {}
+
+    def esegui(nome, fn, ripiego):
+        try:
+            risultati[nome] = fn()
+        except Exception:
+            logging.exception("controllo %s", nome)
+            risultati[nome] = ripiego
+
+    fili = [threading.Thread(target=esegui, args=(n, f, d), daemon=True, name=f"controllo-{n}")
+            for n, (f, d) in compiti.items()]
+    for t in fili:
+        t.start()
+    limite = time.time() + tempo
+    for t in fili:
+        t.join(max(0.0, limite - time.time()))
+    out = {}
+    for n, (_, ripiego) in compiti.items():
+        if n in risultati:
+            out[n] = risultati[n]
+        else:
+            logging.warning("controllo %s: nessuna risposta in %s secondi, lo salto", n, tempo)
+            out[n] = ripiego
+    return out
+
+
 # --------------------------------------------------------------------------- lavori in sottofondo
 class Lavori:
     """Lavori lunghi lanciati dalla pagina: uno per tipo alla volta, con il testo dell'avanzamento."""
@@ -531,25 +560,36 @@ class Pagine:
         def fn(log):
             log("Controllo PC, Jellyfin e scheda di rete")
             imp = impostazioni.carica()
-            try:
-                fc = fuori_casa.stato()
-            except Exception:
-                fc = {"installato": False}
             tok = imp.get("jellyfin_token")
-            try:
+
+            def leggero():
                 from core import pc_leggero
-                leggero = pc_leggero.stato()
-            except Exception:
-                leggero = {}
-            st = {"tailscale": fc, "installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
-                  "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
-                  "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
-                  "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
-                  "sigla": streaming.salta_sigla_attivo() if tok else False,
-                  "plugin": sorted(streaming.plugin_installati()) if tok else [],
-                  "leggero": leggero,
-                  "anteprime": (streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive())
-                  if tok else False}
+                return pc_leggero.stato()
+
+            def anteprime():
+                return streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive()
+
+            # le verifiche partono insieme e hanno un tempo massimo: se Windows o Jellyfin non rispondono,
+            # quella voce resta «non so» invece di lasciare il controllo appeso per sempre
+            r = _prove_insieme({
+                "tailscale": (fuori_casa.stato, {"installato": False}),
+                "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
+                "info": (streaming.in_esecuzione, None),
+                "scheda": (streaming.scheda_di_rete, None),
+                "riposo": (streaming.stati_riposo, []),
+                "ip": (streaming.ip_locale, "127.0.0.1"),
+                "profilo": (streaming.profilo_rete, None),
+                "nvidia": (streaming.scheda_nvidia, None),
+                "accelerazione": (streaming.accelerazione_attiva, None),
+                "sigla": ((streaming.salta_sigla_attivo if tok else (lambda: False)), False),
+                "plugin": ((lambda: sorted(streaming.plugin_installati())) if tok else (lambda: []), []),
+                "leggero": (leggero, {}),
+                "anteprime": ((anteprime if tok else (lambda: False)), False),
+            })
+            st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
+                  "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
+                  "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
+                  "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
             self.streaming_stato = st
             return st
         return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)

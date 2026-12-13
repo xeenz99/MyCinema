@@ -4,3 +4,4 @@
 
 **Grafica**
 - Scritte più leggibili: grigi più chiari, testi piccoli un po' più grandi e il carattere di Windows pensato per i testi (più nitido).
+- Copertine più belle: anche i film hanno la loro immagine larga in alta qualità (vetrina della Home, «Continua a guardare», scheda del film), come le serie. Quando un titolo non ce l'ha proprio, lo sfondo è più scuro e pulito invece di una macchia di colori.

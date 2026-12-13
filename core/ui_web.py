@@ -106,7 +106,8 @@ class Dati:
         from core import visti
         fi = info_film.get(percorso) or {}
         return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
-                "poster": _img(fi.get("immagine")), "voto": fi.get("voto"), "trama": fi.get("trama") or "",
+                "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
+                "trama": fi.get("trama") or "",
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id")}
 
     def _trova_serie(self, sid):
@@ -154,7 +155,7 @@ class Dati:
                 if f and ("f", f["id"]) not in gia:
                     gia.add(("f", f["id"]))
                     continua.append({"tipo": "film", "film": f["id"], "titolo": f["titolo"], "poster": f["poster"],
-                                     "sfondo": f["poster"], "pct": v.get("percentuale") or 0,
+                                     "sfondo": f.get("sfondo") or f["poster"], "pct": v.get("percentuale") or 0,
                                      "resto": v.get("minuti_restanti"), "puoi_guardare": True})
         # nuovi arrivi (Raccolta, ultimi 14 giorni)
         nuovi, visti_nuovi = [], set()
@@ -195,6 +196,7 @@ class Dati:
                 presi.add(b["id"])
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
+        self._sfondi_film(evidenza + continua)
         return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
                 "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),
@@ -202,6 +204,30 @@ class Dati:
                 "film": sorted(film, key=lambda x: x["titolo"].lower()),
                 "conteggi": {"serie": len(serie), "film": len(film),
                              "episodi": sum(s["episodi"] for s in serie)}}
+
+    def _sfondi_film(self, voci):
+        """I film in vetrina senza immagine larga (ricerche salvate prima che la chiedessi): la prendo dai dettagli
+        di TMDB, che restano in memoria."""
+        from core import tmdb
+        if not tmdb.attivo():
+            return
+        for v in voci:
+            if v.get("tipo") != "film" or (v.get("sfondo") and v.get("sfondo") != v.get("poster")):
+                continue
+            fid = v.get("tmdb") or next((f.get("tmdb") for f in [v] if f.get("tmdb")), None)
+            if not fid and v.get("film"):
+                trovato = self._trova_film(v["film"])
+                if trovato:
+                    from core import media
+                    fid = (getattr(media.analizza_libreria, "film_info", {}).get(trovato[2]) or {}).get("id")
+            if not fid:
+                continue
+            try:
+                sf = self._cache(f"sfondo:{fid}", 86400, lambda fid=fid: (tmdb.dettagli_film(fid) or {}).get("sfondo"))
+            except Exception:
+                sf = None
+            if sf:
+                v["sfondo"] = _img(sf)
 
     # ------------------------------------------------------------------ scheda serie
     def serie(self, sid):

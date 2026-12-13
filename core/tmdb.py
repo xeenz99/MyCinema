@@ -191,6 +191,7 @@ def _film(r):
     return {"id": r["id"], "titolo": r.get("title") or r.get("original_title", ""), "originale": r.get("original_title"),
             "anno": (r.get("release_date") or "")[:4], "trama": r.get("overview") or "",
             "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
+            "sfondo": SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None,
             "voto": round(r.get("vote_average") or 0, 1) or None, "anime": _anime(r),
             "url": f"https://www.themoviedb.org/movie/{r['id']}?language=it-IT", "tipo": "film"}
 
@@ -230,7 +231,7 @@ def dettagli_film(id_film):
     d = chiama(f"/movie/{id_film}") or {}
     saga = d.get("belongs_to_collection") or None
     return {"durata": d.get("runtime"), "generi": [g["name"] for g in d.get("genres") or []],
-            "sfondo": "https://image.tmdb.org/t/p/w780" + d["backdrop_path"] if d.get("backdrop_path") else None,
+            "sfondo": SFONDO_GRANDE + d["backdrop_path"] if d.get("backdrop_path") else None,
             "saga": {"id": saga["id"], "nome": saga.get("name", "")} if saga else None,
             "trama": d.get("overview") or ""}
 

@@ -1,5 +1,6 @@
 name: Prove mirate ciclo di vita Jellyfin
 on:
+  workflow_dispatch:
   push:
     branches:
       - hardening/stabilita-1.7.x

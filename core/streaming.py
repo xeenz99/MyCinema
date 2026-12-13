@@ -600,12 +600,16 @@ def _id_utente(token):
     return uid
 
 
-def _elementi(percorsi, token):
+def _elementi(percorsi, token, stop=None):
     """Prova gli indirizzi nell'ordine (cambiano tra le versioni di Jellyfin) e restituisce gli elementi."""
     errore = None
     for p in percorsi:
+        if stop is not None and stop.is_set():
+            return []
         try:
             r = _richiesta("GET", p, token=token, timeout=20)
+            if stop is not None and stop.is_set():
+                return []
         except RuntimeError as exc:
             errore = exc
             continue
@@ -1002,13 +1006,13 @@ def crea_collezioni(saghe, log=print, stop=None):
         return 0
     uid = _id_utente(tok)
     film = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Path",
-                      f"/Items?userId={uid}&IncludeItemTypes=Movie&Recursive=true&Fields=Path"], tok)
+                      f"/Items?userId={uid}&IncludeItemTypes=Movie&Recursive=true&Fields=Path"], tok, stop=stop)
     if stop is not None and stop.is_set():
         return 0
     per_percorso = {os.path.normcase(f.get("Path") or ""): f["Id"] for f in film}
     esistenti = {c.get("Name"): c["Id"] for c in _elementi(
         [f"/Users/{uid}/Items?IncludeItemTypes=BoxSet&Recursive=true",
-         f"/Items?userId={uid}&IncludeItemTypes=BoxSet&Recursive=true"], tok)}
+         f"/Items?userId={uid}&IncludeItemTypes=BoxSet&Recursive=true"], tok, stop=stop)}
     if stop is not None and stop.is_set():
         return 0
     fatte = 0

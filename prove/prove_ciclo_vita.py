@@ -9,6 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
+from core import streaming
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -222,7 +223,7 @@ class ProveCicloVita(unittest.TestCase):
         with mock.patch("core.streaming._token", return_value="token"), \
              mock.patch("core.streaming.plugin_installati", return_value={}), \
              mock.patch("core.streaming._richiesta") as richiesta:
-            self.assertEqual(pagine_media.streaming.correggi_sigle(stop=stop), 0)
+            self.assertEqual(streaming.correggi_sigle(stop=stop), 0)
         richiesta.assert_not_called()
 
 

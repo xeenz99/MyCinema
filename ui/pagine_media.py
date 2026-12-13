@@ -1662,7 +1662,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         archivio(self.app).carica()
 
     def _lavora(self, fn, testo):
-        if self.lavorando:
+        if self.lavorando or self.app._chiusura.is_set():
             return
         self.lavorando = True
         self.l_stato.configure(text=testo)
@@ -1670,13 +1670,17 @@ class PaginaRaccolta(ctk.CTkFrame):
         def lavora():
             try:
                 fatti = fn() or []
-                self.after(0, lambda: self._finito(fatti, None))
+                if not self.app._chiusura.is_set():
+                    self.after(0, lambda: self._finito(fatti, None) if not self.app._chiusura.is_set() else None)
             except Exception as exc:
                 logging.exception("raccolta")
-                self.after(0, lambda: self._finito([], exc))
+                if not self.app._chiusura.is_set():
+                    self.after(0, lambda: self._finito([], exc) if not self.app._chiusura.is_set() else None)
         threading.Thread(target=lavora, daemon=True).start()
 
     def _finito(self, fatti, errore):
+        if self.app._chiusura.is_set():
+            return
         self.lavorando = False
         if errore:
             self.l_stato.configure(text=f"Errore: {errore}")
@@ -1695,10 +1699,12 @@ class PaginaRaccolta(ctk.CTkFrame):
             return
 
         def log(t):
-            self.after(0, lambda: self.l_stato.configure(text=t) if self.winfo_exists() else None)
+            if not self.app._chiusura.is_set():
+                self.after(0, lambda: self.l_stato.configure(text=t)
+                           if self.winfo_exists() and not self.app._chiusura.is_set() else None)
 
         def fn():
-            return raccolta.raccogli(dest, log)[0]
+            return raccolta.raccogli(dest, log, stop=self.app._chiusura)[0]
         self._lavora(fn, "Cerco file nuovi nelle cartelle…")
 
 
@@ -1714,6 +1720,8 @@ def _riassunto(fatti):
 
 def dopo_raccolta(app, fatti, avvisa=True):
     """Dopo aver portato file nuovi: Jellyfin li vede subito, la libreria si aggiorna, arriva un avviso."""
+    if app._chiusura.is_set():
+        return
     from core import streaming
     nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
     threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,), daemon=True).start()
@@ -1753,11 +1761,13 @@ def avvia_raccolta_automatica(app, primo_s=90):
     from core import coordinatore, osserva, raccolta
 
     def quali():
-        if not impostazioni.carica().get("raccolta_auto", True):
+        if app._chiusura.is_set() or not impostazioni.carica().get("raccolta_auto", True):
             return []
         return [c["percorso"] for c in raccolta.cartelle()]
 
     def giro():
+        if app._chiusura.is_set():
+            return
         dest = raccolta.destinazione(cartella_media())
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
         if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
@@ -1769,7 +1779,9 @@ def avvia_raccolta_automatica(app, primo_s=90):
         from core import attivita
         with attivita.lavoro("Raccolta: controllo i file nuovi"):
             prima = len(raccolta.stato()["da_controllare"])
-            fatti, dubbi = raccolta.raccogli(dest, logging.info)
+            fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura)
+        if app._chiusura.is_set():
+            return
         if fatti:
             app.after(0, lambda: dopo_raccolta(app, fatti))
         if len(dubbi) > prima:
@@ -1784,7 +1796,8 @@ def avvia_raccolta_automatica(app, primo_s=90):
 
     oss = osserva.Osservatore(quali, giro, primo_s=primo_s)
     app.osservatore_raccolta = oss
-    oss.start()
+    if not app._chiusura.is_set():
+        oss.start()
 
 
 # =========================================================================== controllo file

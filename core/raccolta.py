@@ -288,11 +288,19 @@ def _stesso_disco(a, b):
     return os.path.splitdrive(os.path.abspath(a))[0].lower() == os.path.splitdrive(os.path.abspath(b))[0].lower()
 
 
-def trasferisci(voce, log=print, avanzamento=None):
-    """Sposta o copia un file nella destinazione. Restituisce True se è andato a buon fine."""
+def _interrotto(stop):
+    return stop is not None and stop.is_set()
+
+
+def trasferisci(voce, log=print, avanzamento=None, stop=None):
+    """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
+    if _interrotto(stop):
+        return False
     if voce.get("gia_presente"):
         if voce["modo"] == "sposta":
+            if _interrotto(stop):
+                return False
             try:
                 os.remove(da)
             except OSError:
@@ -300,6 +308,8 @@ def trasferisci(voce, log=print, avanzamento=None):
         return True
     os.makedirs(os.path.dirname(a), exist_ok=True)
     if voce["modo"] == "sposta" and _stesso_disco(da, a):
+        if _interrotto(stop):
+            return False
         try:
             os.replace(da, a)
             return True
@@ -324,6 +334,8 @@ def trasferisci(voce, log=print, avanzamento=None):
             with open(da, "rb") as fi, open(tmp, "wb") as fo:
                 fatti = 0
                 while True:
+                    if _interrotto(stop):
+                        return False
                     blocco = fi.read(8 * 1024 * 1024)
                     if not blocco:
                         break
@@ -331,6 +343,8 @@ def trasferisci(voce, log=print, avanzamento=None):
                     fatti += len(blocco)
                     if avanzamento:
                         avanzamento(fatti, voce["dimensione"])
+                    if _interrotto(stop):
+                        return False
             if os.path.getsize(tmp) != voce["dimensione"]:
                 raise OSError("copia incompleta")
         except OSError as exc:
@@ -344,18 +358,27 @@ def trasferisci(voce, log=print, avanzamento=None):
             shutil.copystat(da, tmp)
         except OSError:
             pass
+    if _interrotto(stop):
+        return False
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
+        if _interrotto(stop):
+            return False
         try:
             os.replace(tmp, a)
             break
         except OSError:
-            time.sleep(2)
+            if stop is not None:
+                stop.wait(2)
+            else:
+                time.sleep(2)
     else:
         log(f"  copia finita ma il file è ancora in uso: lo rinomino al prossimo giro: {voce['rel']}")
         return False
     if voce["modo"] == "sposta":
+        if _interrotto(stop):
+            return False
         try:
             os.remove(da)
         except OSError:
@@ -375,11 +398,13 @@ def _pulisci_cartelle(sorg):
             pass
 
 
-def esegui(voci, log=print, avanzamento=None):
-    """Trasferisce le voci (quelle sicure o confermate). Restituisce l'elenco di quelle riuscite."""
+def esegui(voci, log=print, avanzamento=None, stop=None):
+    """Trasferisce le voci sicure. In chiusura completa solo ciò che è già sicuro."""
     s = stato()
     riuscite = []
     for i, v in enumerate(voci, 1):
+        if _interrotto(stop):
+            break
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
         lav = attivita.inizia(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
                               f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)")
@@ -389,7 +414,7 @@ def esegui(voci, log=print, avanzamento=None):
             if avanzamento:
                 avanzamento(i, len(voci), f, t)
         try:
-            ok = trasferisci(v, log, av)
+            ok = trasferisci(v, log, av, stop=stop)
         finally:
             attivita.finisci(lav)
         if ok:
@@ -400,8 +425,9 @@ def esegui(voci, log=print, avanzamento=None):
             s["storico"].append({"quando": time.strftime("%Y-%m-%d %H:%M"), "da": v["sorgente"],
                                  "a": v["destinazione"], "nuovo": v["nuovo"], "modo": v["modo"],
                                  "gia_presente": bool(v.get("gia_presente"))})
-    for sorg in {v["cartella"] for v in riuscite if v["modo"] == "sposta"}:
-        _pulisci_cartelle(sorg)
+    if not _interrotto(stop):
+        for sorg in {v["cartella"] for v in riuscite if v["modo"] == "sposta"}:
+            _pulisci_cartelle(sorg)
     salva_stato(s)
     return riuscite
 
@@ -413,27 +439,32 @@ def in_corso():
     return _in_corso.locked()
 
 
-def raccogli(destinazione, log=print, avanzamento=None, adesso=None):
-    """Un giro completo: trova, riconosce, sposta quelli sicuri, ricorda quelli da controllare.
-    Restituisce (riusciti, da_controllare). Se c'è già un giro in corso non ne parte un altro."""
+def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None):
+    """Un giro completo; stop interrompe i trasferimenti senza eliminare gli originali."""
+    if _interrotto(stop):
+        return [], list(stato()["da_controllare"].values())
     if not _in_corso.acquire(blocking=False):
         log("Raccolta già in corso: aspetto che finisca.")
         return [], list(stato()["da_controllare"].values())
     try:
-        return _raccogli(destinazione, log, avanzamento, adesso)
+        return _raccogli(destinazione, log, avanzamento, adesso, stop)
     finally:
         _in_corso.release()
 
 
-def _raccogli(destinazione, log, avanzamento, adesso):
+def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
+    if _interrotto(stop):
+        return [], list(stato()["da_controllare"].values())
     s = stato()
     pronti, dubbi = esamina(destinazione, s, adesso)
+    if _interrotto(stop):
+        return [], list(s["da_controllare"].values())
     for d in dubbi:
         s["da_controllare"][d["sorgente"]] = d
     # tolgo dai «da controllare» quelli che non esistono più
     s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
     salva_stato(s)
-    riusciti = esegui(pronti, log, avanzamento) if pronti else []
+    riusciti = esegui(pronti, log, avanzamento, stop=stop) if pronti else []
     if riusciti:
         log(f"Raccolti {len(riusciti)} file in {destinazione}.")
     return riusciti, list(stato()["da_controllare"].values())

@@ -1,0 +1,63 @@
+"""Prove mirate: l'arresto della Raccolta non deve perdere o cancellare l'originale."""
+import os
+import tempfile
+import threading
+from unittest.mock import patch
+
+from core import raccolta
+
+
+def _voce(sorgente, destinazione):
+    return {
+        "sorgente": sorgente,
+        "destinazione": destinazione,
+        "modo": "sposta",
+        "dimensione": os.path.getsize(sorgente),
+        "rel": os.path.basename(sorgente),
+        "nuovo": os.path.basename(destinazione),
+        "cartella": os.path.dirname(sorgente),
+    }
+
+
+def prova_stop_prima_dello_spostamento():
+    with tempfile.TemporaryDirectory() as d:
+        sorgente = os.path.join(d, "originale.mkv")
+        destinazione = os.path.join(d, "dest", "originale.mkv")
+        with open(sorgente, "wb") as f:
+            f.write(b"contenuto originale")
+        stop = threading.Event()
+        stop.set()
+        with patch.object(raccolta, "_stesso_disco", return_value=True):
+            ok = raccolta.trasferisci(_voce(sorgente, destinazione), stop=stop)
+        assert not ok
+        assert os.path.isfile(sorgente)
+        assert not os.path.exists(destinazione)
+
+
+def prova_stop_durante_copia_preserva_originale_e_parziale():
+    with tempfile.TemporaryDirectory() as d:
+        sorgente = os.path.join(d, "film.mkv")
+        destinazione = os.path.join(d, "dest", "film.mkv")
+        with open(sorgente, "wb") as f:
+            f.write(b"x" * (10 * 1024 * 1024))
+        voce = _voce(sorgente, destinazione)
+        stop = threading.Event()
+
+        def interrompi_al_primo_blocco(fatti, totale):
+            stop.set()
+
+        with patch.object(raccolta, "_stesso_disco", return_value=False):
+            ok = raccolta.trasferisci(voce, avanzamento=interrompi_al_primo_blocco, stop=stop)
+
+        parziale = destinazione + ".dd_parziale"
+        assert not ok
+        assert os.path.isfile(sorgente)
+        assert os.path.isfile(parziale)
+        assert 0 < os.path.getsize(parziale) < voce["dimensione"]
+        assert not os.path.exists(destinazione)
+
+
+if __name__ == "__main__":
+    prova_stop_prima_dello_spostamento()
+    prova_stop_durante_copia_preserva_originale_e_parziale()
+    print("2 prove arresto sicuro Raccolta superate")

@@ -995,6 +995,9 @@ class App(ctk.CTk):
             return
         self._chiusura.set()
         self._sentinella_stop.set()
+        osservatore = getattr(self, "osservatore_raccolta", None)
+        if osservatore is not None:
+            osservatore.ferma.set()
         pagina = getattr(self, "pagine", {}).get("sincronizza")
         if pagina is not None:
             pagina.chiudi()

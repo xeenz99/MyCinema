@@ -1,6 +1,11 @@
 """Prove delle callback UI dopo la chiusura."""
+import os
+import sys
 import threading
 import unittest
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
 

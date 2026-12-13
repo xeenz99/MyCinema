@@ -216,5 +216,15 @@ class ProveCicloVita(unittest.TestCase):
         self.assertIsNone(programma(widget, stop, 10, lambda: None))
 
 
+    def test_correggi_sigle_si_arresta_prima_di_ogni_modifica(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch("core.streaming._token", return_value="token"), \
+             mock.patch("core.streaming.plugin_installati", return_value={}), \
+             mock.patch("core.streaming._richiesta") as richiesta:
+            self.assertEqual(pagine_media.streaming.correggi_sigle(stop=stop), 0)
+        richiesta.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

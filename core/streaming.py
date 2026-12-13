@@ -828,7 +828,7 @@ def precisione_sigle(avanzamento=None):
     return out
 
 
-def correggi_sigle(log=print):
+def correggi_sigle(log=print, stop=None):
     """Sigla riconosciuta nel posto sbagliato (Intro Skipper).
 
     Caso tipico (The Last of Us S2): l'episodio comincia direttamente con la sigla, Intro Skipper la segna come
@@ -837,6 +837,8 @@ def correggi_sigle(log=print):
     all'inizio lungo esattamente uguale (al decimo di secondo), è la sigla: lo trasformo in «Intro» e tolgo
     l'«Intro» sbagliata. Le correzioni diventano segmenti «dell'utente»: una nuova analisi non le cancella.
     Restituisce quanti episodi ho corretto."""
+    if stop is not None and stop.is_set():
+        return 0
     tok = _token()
     if not tok or NOME_PLUGIN_SIGLA not in plugin_installati():
         return 0
@@ -848,8 +850,12 @@ def correggi_sigle(log=print):
         per_serie.setdefault(e.get("SeriesId") or e.get("SeriesName"), []).append(e)
     corretti = 0
     for eps in per_serie.values():
+        if stop is not None and stop.is_set():
+            return corretti
         inizio = []   # (episodio, riassunto all'inizio, segmenti)
         for e in eps:
+            if stop is not None and stop.is_set():
+                return corretti
             try:
                 seg = _richiesta("GET", f"/Episode/{e['Id']}/Segments", token=tok, timeout=15) or []
             except Exception:
@@ -858,6 +864,8 @@ def correggi_sigle(log=print):
             if rias:
                 inizio.append((e, rias[0], seg))
         for e, r, seg in inizio:
+            if stop is not None and stop.is_set():
+                return corretti
             durata = r["End"] - r["Start"]
             uguali = [x for _, x, _ in inizio if x is not r and abs((x["End"] - x["Start"]) - durata) <= 0.1]
             if not uguali or not 20 <= durata <= 150:
@@ -866,8 +874,12 @@ def correggi_sigle(log=print):
                 continue   # sistemato a mano: non tocco
             try:
                 for x in seg:
+                    if stop is not None and stop.is_set():
+                        return corretti
                     if x.get("Type") == "Introduction" and not x.get("Suppressed"):
                         _richiesta("DELETE", f"/Episode/{e['Id']}/Segments/{x['Id']}", token=tok, timeout=15)
+                if stop is not None and stop.is_set():
+                    return corretti
                 _richiesta("PUT", f"/Episode/{e['Id']}/Segments/{r['Id']}",
                            {"Start": r["Start"], "End": r["End"], "Type": 0}, token=tok, timeout=15)
                 corretti += 1

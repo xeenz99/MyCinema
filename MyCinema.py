@@ -739,13 +739,16 @@ class App(ctk.CTk):
                 if not _imp.carica().get("jellyfin_token") or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
                     return
                 with attivita.lavoro("Jellyfin: controllo dove sono le sigle"):
-                    n = _st.correggi_sigle(logging.info)
+                    n = _st.correggi_sigle(logging.info, stop=self._chiusura)
+                if self._chiusura.is_set():
+                    return
                 if n:
                     logging.info("sigle corrette: %s episodi", n)
             except Exception:
                 logging.exception("correggi sigle")
         threading.Thread(target=lavora, daemon=True).start()
-        self.after(ogni_ms, self._correggi_sigle)
+        if not self._chiusura.is_set():
+            self.after(ogni_ms, self._correggi_sigle)
 
     def _backup_del_giorno(self):
         """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""

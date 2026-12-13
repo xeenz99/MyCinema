@@ -15,7 +15,7 @@ def prepara():
             f.write(b"x")
         percorsi[ep] = p
     pulizia_visti.stato = lambda: {"tieni": []}
-    pulizia_visti.media.libreria = lambda _: {"Serie": {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3]}}}, []
+    pulizia_visti.media.libreria = lambda _: ({"Serie": {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3]}}}, [])
     pulizia_visti.visti.carica = lambda: {"film": {}}
     import core.sonno
     core.sonno.titoli_recenti = lambda: set()

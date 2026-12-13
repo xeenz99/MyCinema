@@ -2967,10 +2967,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     stato["risveglio"] = None
 
     def torna_a_dormire():
-        if stop.is_set():
-            return
         """Se il PC si è svegliato (per esempio accendendo la TV) e per qualche minuto nessuno lo usa né apre Jellyfin,
         lo rimetto in sospensione senza aspettare il riposo normale."""
+        if stop.is_set():
+            return
         adesso = time.time()
         if adesso - stato["ultimo"] > 150:   # il controllo ogni minuto è saltato: il PC dormiva
             stato["risveglio"] = adesso
@@ -3051,10 +3051,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             timer.start()
 
     def sospendi_se_fermo():
-        if stop.is_set():
-            return
         """Il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro, niente a schermo intero) da quanto
         scelto in «Riposo dopo»: lo sospendo io, anche se un programma tiene sveglio Windows."""
+        if stop.is_set():
+            return
         adesso = time.time()
         if adesso - stato.get("giro_sosp", adesso) > 150:   # il controllo è saltato: il PC dormiva
             stato["svegliato"] = adesso
@@ -3088,6 +3088,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     def controlla_jellyfin():
         """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo
         (al massimo 3 volte all'ora) e te lo dico sul telefono. Si spegne in Impostazioni."""
+        if stop.is_set():
+            return
         imp = impostazioni.carica()
         if not imp.get("jellyfin_token") or not imp.get("jellyfin_guardiano", True):
             return
@@ -3131,7 +3133,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 logging.exception("riavvio Jellyfin")
             finally:
                 stato["jf_lavoro"] = False
-        threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
+        if not stop.is_set():
+            threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
 
     def controlla():
         if stop.is_set():

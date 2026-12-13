@@ -3,11 +3,13 @@ import os
 import sys
 import threading
 import unittest
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
+from ui.pagine_media import avvia_guardiano_streaming
 
 
 class WidgetFinto:
@@ -28,7 +30,27 @@ class WidgetFinto:
         return "after-id"
 
 
+class AppFinto:
+    def __init__(self):
+        self._chiusura = threading.Event()
+        self.pagine = {}
+        self.callback = None
+
+    def after(self, millisecondi, funzione):
+        self.callback = funzione
+        return "after-id"
+
+
 class ProveCicloVita(unittest.TestCase):
+    def test_guardiano_non_avvia_lavori_se_app_chiusa(self):
+        app = AppFinto()
+        with mock.patch("core.sonno.Guardiano", return_value=object()):
+            avvia_guardiano_streaming(app, primo=10)
+        app._chiusura.set()
+        with mock.patch("ui.pagine_media.threading.Thread") as thread:
+            app.callback()
+            thread.assert_not_called()
+
     def test_non_accoda_se_app_gia_chiusa(self):
         stop = threading.Event()
         stop.set()

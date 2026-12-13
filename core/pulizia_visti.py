@@ -276,7 +276,7 @@ def gb(byte):
 
 
 # --------------------------------------------------------------------------- cancellazione automatica
-def da_cancellare_in_automatico(cartella, avanti=2):
+def da_cancellare_in_automatico(cartella, avanti=1):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni) e i film visti fino alla fine, dal giorno dopo.
     Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
@@ -306,7 +306,7 @@ def da_cancellare_in_automatico(cartella, avanti=2):
             if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
-                        "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche i 2 dopo"})
+                        "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
     # film: quando l'hai visto fino alla fine, dal giorno dopo (se vuoi rivedere una scena hai tempo)
     import datetime as dt
     oggi = dt.date.today()

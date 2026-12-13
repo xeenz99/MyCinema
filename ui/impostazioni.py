@@ -90,12 +90,16 @@ class PaginaImpostazioni(ctk.CTkFrame):
                         command=lambda: impostazioni.imposta("riepilogo_settimana", self.riep.get())).pack(pady=(6, 0))
 
         sezione(area, "Pulizia automatica").grid(row=14, column=0, sticky="w", pady=(14, 4))
-        dx = riquadro(15, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. "
-                                                                       "Film: il giorno dopo averli finiti. Mai gli "
-                                                                       "episodi andati avanti mentre dormivi.")
+        dx = riquadro(15, "Cancella da solo quello che hai già visto", "Gli episodi vengono eliminati quando hai visto anche il numero di episodi successivi scelto. "
+                                                                       "Film: il giorno dopo averli finiti. Mai gli episodi andati avanti mentre dormivi.")
         self.auto_canc = ctk.BooleanVar(value=imp.get("auto_cancella", True))
         interruttore(dx, "", self.auto_canc, command=lambda: impostazioni.imposta("auto_cancella",
                                                                                self.auto_canc.get())).pack()
+        valore_auto = str(imp.get("auto_cancella_dopo", 1))
+        self.auto_canc_dopo = ctk.StringVar(value=valore_auto if valore_auto in ("1", "2", "3", "4", "5") else "1")
+        ctk.CTkOptionMenu(dx, values=["1", "2", "3", "4", "5"], variable=self.auto_canc_dopo,
+                          width=72, height=28, command=lambda valore: impostazioni.imposta(
+                              "auto_cancella_dopo", int(valore))).pack(pady=(8, 0))
         dx = riquadro(16, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando "
                                          "svuoti il Cestino. Spento: eliminati subito, spazio libero subito.")
         self.cestino = ctk.BooleanVar(value=imp.get("pulizia_cestino", True))

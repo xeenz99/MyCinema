@@ -11,6 +11,7 @@ on:
       - "MyCinema.py"
       - "prove/**"
       - "requisiti.txt"
+      - ".github/workflows/prove.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -214,7 +215,7 @@ jobs:
         id: lifecycle
         if: steps.changes.outputs.lifecycle == 'true'
         run: |
-          python -m py_compile MyCinema.py core/ciclo_vita.py ui/pagine_media.py prove/prove_ciclo_vita.py
+          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py prove/prove_ciclo_vita.py
           python prove/prove_ciclo_vita.py
       - name: Prove di integrità dei backup
         id: backup

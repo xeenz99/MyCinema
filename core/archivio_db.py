@@ -185,3 +185,15 @@ def verifica_integrita():
             return {"ok": dettagli == ["ok"], "dettagli": dettagli}
         except sqlite3.DatabaseError as exc:
             return {"ok": False, "dettagli": [f"{type(exc).__name__}: {exc}"]}
+
+
+def chiudi():
+    """Chiude SQLite e invalida tutti gli archivi in memoria (usato prima di un ripristino)."""
+    global _conn, _percorso
+    with _blocco:
+        if _conn is not None:
+            _conn.close()
+        _conn = None
+        _percorso = None
+        _aperti.clear()
+        _tabelle.clear()

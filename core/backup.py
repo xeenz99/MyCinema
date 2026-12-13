@@ -233,6 +233,20 @@ def _sincronizza_ripristino(sorgente, attiva):
                 os.remove(percorso)
 
 
+
+def _percorsi_sovrapposti(primo, secondo):
+    """Verifica se due cartelle si contengono; dischi Windows diversi non si sovrappongono."""
+    try:
+        comune = os.path.commonpath([primo, secondo])
+    except ValueError:
+        # Su Windows commonpath solleva ValueError quando i percorsi sono su unità diverse.
+        return False
+    if comune is None:
+        return False
+    comune = os.path.normcase(comune)
+    return comune in (os.path.normcase(primo), os.path.normcase(secondo))
+
+
 def ripristina_mycinema(nome):
     """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
     base_configurata = destinazione()
@@ -250,8 +264,7 @@ def ripristina_mycinema(nome):
     attiva = os.path.abspath(android.cartella_dati())
     # La destinazione dei backup non deve sovrapporsi ai dati attivi: altrimenti
     # la pulizia dei file obsoleti potrebbe coinvolgere anche il backup scelto.
-    comune = os.path.commonpath([base, attiva])
-    if comune in (base, attiva):
+    if _percorsi_sovrapposti(base, attiva):
         raise RuntimeError("La cartella dei backup non può coincidere con o trovarsi dentro la cartella dati di MyCinema")
     parent = os.path.dirname(attiva)
     os.makedirs(parent, exist_ok=True)

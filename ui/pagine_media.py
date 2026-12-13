@@ -13,12 +13,20 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 from PIL import Image
 
-from core import catalogo, impostazioni, media, sincronizza, tmdb
+from core import catalogo, ciclo_vita, impostazioni, media, sincronizza, tmdb
 from ui import tema
 from ui.tema import (ACC, BAD, CARD, CARD2, CINEMA, CINEMA_H, CINEMA_SEL, DIM, LINE2, TXT, WARN, bottone, campo, card,
                      etichetta, font, intestazione, pillola, sezione, vuoto)
 
 APP = "MyCinema"
+
+
+def _programma_pagina(widget, app, funzione):
+    """Accoda un aggiornamento UI solo finché app e pagina sono ancora attive."""
+    stop = getattr(app, "_chiusura", None)
+    if stop is None:
+        return None
+    return ciclo_vita.programma(widget, stop, 0, funzione)
 
 
 def bottone_c(master, testo, cmd, **kw):
@@ -1239,19 +1247,23 @@ class PaginaConsigliati(ctk.CTkFrame):
         self.calcola()
 
     def calcola(self, forza=False):
-        if self.arch.analisi is None:
+        if self.app._chiusura.is_set() or self.arch.analisi is None:
             return
         svuota(self.area)
         vuoto(self.area, "✨", "Cerco titoli adatti a te…", "").grid(row=0, column=0, columnspan=4, pady=60)
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             try:
                 c = media.consigliati_divisi(self.arch.analisi, self.arch.film, forza=forza)
             except Exception as exc:
                 logging.exception("consigliati")
                 c = {"serie": [], "anime": [], "film": []}
-                self.app.stato(f"Consigli non disponibili: {exc}")
-            self.after(0, lambda: (setattr(self, "consigli", c), self._disegna()))
+                if not self.app._chiusura.is_set():
+                    self.app.stato(f"Consigli non disponibili: {exc}")
+            if not self.app._chiusura.is_set():
+                _programma_pagina(self, self.app, lambda: (setattr(self, "consigli", c), self._disegna()))
         threading.Thread(target=lavora, daemon=True).start()
 
     def _disegna(self):
@@ -1442,8 +1454,13 @@ class FinestraPulizia(ctk.CTkToplevel):
         cestino = self.cestino.get()
 
         def lavora():
-            liberati, falliti = pulizia_visti.cancella(scelti, cestino, cartella_media(), logging.info)
+            stop = self.app._chiusura
+            liberati, falliti = pulizia_visti.cancella(scelti, cestino, cartella_media(), logging.info, stop=stop)
+            if stop.is_set():
+                return
             streaming.aggiorna_librerie()
+            if stop.is_set():
+                return
 
             def fine():
                 testo = f"Liberati {pulizia_visti.gb(liberati)}"
@@ -1455,7 +1472,7 @@ class FinestraPulizia(ctk.CTkToplevel):
                 if self.winfo_exists():
                     self.destroy()
                 archivio(self.app).carica()
-            self.app.after(0, fine)
+            _programma_pagina(self, self.app, fine)
         threading.Thread(target=lavora, daemon=True).start()
 
 
@@ -1946,20 +1963,28 @@ class PaginaControllo(ctk.CTkFrame):
 
     # ------------------------------------------------------------------ azioni
     def _stato(self, testo):
-        self.after(0, lambda: self.l_stato.configure(text=testo) if self.winfo_exists() else None)
+        if self.app._chiusura.is_set():
+            return
+        _programma_pagina(self, self.app,
+                          lambda: self.l_stato.configure(text=testo) if self.winfo_exists() else None)
 
     def _in_sottofondo(self, fn, fine_testo):
-        if self.lavorando:
+        if self.app._chiusura.is_set() or self.lavorando:
             return
         self.lavorando = True
         self.b_via.configure(state="disabled")
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             try:
                 testo = fn() or fine_testo
             except Exception as exc:
                 logging.exception("controllo file")
                 testo = f"Errore: {exc}"
+
+            if self.app._chiusura.is_set():
+                return
 
             def fine():
                 self.lavorando = False
@@ -1967,7 +1992,7 @@ class PaginaControllo(ctk.CTkFrame):
                     self.b_via.configure(state="normal")
                     self.l_stato.configure(text=testo)
                     self.mostra()
-            self.after(0, fine)
+            _programma_pagina(self, self.app, fine)
         threading.Thread(target=lavora, daemon=True).start()
 
     def controlla(self):
@@ -1983,6 +2008,8 @@ class PaginaControllo(ctk.CTkFrame):
     def _ricontrolla(self, voci):
         from core import controllo_file
         for x in voci:
+            if self.app._chiusura.is_set():
+                break
             try:
                 x["info"] = controllo_file.leggi(x["percorso"])
                 x["problemi"] = controllo_file.valuta(x["info"], controllo_file.sottotitoli_esterni(x["percorso"]))
@@ -1999,6 +2026,8 @@ class PaginaControllo(ctk.CTkFrame):
         def fn():
             fatti, errori = 0, []
             for i, x in enumerate(voci, 1):
+                if self.app._chiusura.is_set():
+                    break
                 try:
                     nuovo = controllo_file.sistema_audio(
                         x["percorso"], self._stato,
@@ -2038,6 +2067,8 @@ class PaginaControllo(ctk.CTkFrame):
         def fn():
             spostati, giusti, dubbi = 0, 0, 0
             for i, (v, srt) in enumerate(coppie, 1):
+                if self.app._chiusura.is_set():
+                    break
                 self._stato(f"Sottotitoli {i} di {len(coppie)}: {os.path.basename(v)}")
                 try:
                     esito = sincronia_sub.sincronizza(v, srt, ffmpeg)
@@ -2167,22 +2198,31 @@ class PaginaStatistiche(ctk.CTkFrame):
         self.calcola()
 
     def calcola(self):
+        if self.app._chiusura.is_set():
+            return
         from core import statistiche, streaming
         svuota(self.area)
         vuoto(self.area, "📊", "Calcolo…", "").grid(row=0, column=0, columnspan=4, pady=60)
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             try:
                 att = streaming.attivita_jellyfin()
             except Exception:
                 att = None
+            if self.app._chiusura.is_set():
+                return
             dati = statistiche.calcola(cartella_media(), att)
+            if self.app._chiusura.is_set():
+                return
             try:
                 dati["riproduzione"] = streaming.statistiche_riproduzione() \
                     if "Playback Reporting" in streaming.plugin_installati() else None
             except Exception:
                 dati["riproduzione"] = None
-            self.after(0, lambda: self._mostra(dati))
+            if not self.app._chiusura.is_set():
+                _programma_pagina(self, self.app, lambda: self._mostra(dati))
         threading.Thread(target=lavora, daemon=True).start()
 
     def _riquadro(self, col, valore, titolo, colore=None):
@@ -2360,37 +2400,55 @@ class PaginaStreaming(ctk.CTkFrame):
         return f
 
     def pc_leggero(self):
+        if self.app._chiusura.is_set():
+            return
         from core import pc_leggero
         self.app.stato("Sistemo la scansione di Jellyfin…")
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             pc_leggero.sistema(self.app.stato)
+            if self.app._chiusura.is_set():
+                return
             impostazioni.imposta("pc_leggero", True)
-            self.after(0, self.controlla)
+            _programma_pagina(self, self.app, self.controlla)
         threading.Thread(target=lavora, daemon=True).start()
 
     def rete_privata(self):
+        if self.app._chiusura.is_set():
+            return
         from core import streaming
         self.app.stato("Segno la rete di casa come privata… conferma la richiesta di Windows")
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             esito = streaming.esegui_come_amministratore(streaming.script_rete_privata(), timeout=120)
-            self.after(0, lambda: (self.app.stato("Rete di casa: privata" if "privata=" in (esito or "")
+            if self.app._chiusura.is_set():
+                return
+            _programma_pagina(self, self.app, lambda: (self.app.stato("Rete di casa: privata" if "privata=" in (esito or "")
                                                   else "Non sono riuscito a cambiare il tipo di rete"),
                                    self.controlla()))
         threading.Thread(target=lavora, daemon=True).start()
 
     def controlla(self):
+        if self.app._chiusura.is_set():
+            return
         for nome in ("Configurazione", "Comodità", "Fuori casa"):
             svuota(self.aree[nome])
             vuoto(self.aree[nome], "📺", "Controllo PC, Jellyfin e scheda di rete…", "").grid(row=0, column=0, pady=60)
         from core import fuori_casa, streaming
 
         def lavora():
+            if self.app._chiusura.is_set():
+                return
             try:
                 fc = fuori_casa.stato()
             except Exception:
                 fc = {"installato": False}
+            if self.app._chiusura.is_set():
+                return
             stato = {"tailscale": fc, "installato": bool(streaming.percorso_jellyfin()), "info": streaming.in_esecuzione(),
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
                      "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
@@ -2402,7 +2460,8 @@ class PaginaStreaming(ctk.CTkFrame):
                      "anteprime": (streaming.sistema_anteprime_vecchie(self.app.stato) or
                                    streaming.anteprime_attive()) if impostazioni.carica().get("jellyfin_token")
                      else False}
-            self.after(0, lambda: self._mostra(stato))
+            if not self.app._chiusura.is_set():
+                _programma_pagina(self, self.app, lambda: self._mostra(stato))
         threading.Thread(target=lavora, daemon=True).start()
 
     def _mostra(self, st):
@@ -2998,12 +3057,19 @@ class PaginaAttivita(ctk.CTkFrame):
                 self.after(2000, self._attendi)
 
     def disco(self):
+        if self.app._chiusura.is_set():
+            return
         from core import attivita
         self.app.stato("Guardo chi sta usando il disco…")
 
         def lavora():
-            self.dati_disco = attivita.chi_usa_il_disco()
-            self.after(0, lambda: self.app.stato("Fatto: vedi in fondo alla pagina"))
+            if self.app._chiusura.is_set():
+                return
+            dati = attivita.chi_usa_il_disco()
+            if self.app._chiusura.is_set():
+                return
+            self.dati_disco = dati
+            _programma_pagina(self, self.app, lambda: self.app.stato("Fatto: vedi in fondo alla pagina"))
         threading.Thread(target=lavora, daemon=True).start()
 
 

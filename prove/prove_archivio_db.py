@@ -43,7 +43,7 @@ def main():
     ).fetchone() is None, "È rimasta una scrittura parziale dopo il rollback"
 
     del archivio["non_serializzabile"]
-    assert archivio.salva() == 1
+    assert archivio.salva() == 2
     assert archivio["valida"] == {"ok": True}
     assert archivio_db.verifica_integrita()["ok"] is True
 

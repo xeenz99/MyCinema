@@ -1,3 +1,6 @@
+**Raccolta**
+- Ora scegli tu dove la Raccolta porta episodi, anime e film: nella pagina Raccolta c'è «Dove li porto» con il pulsante «Cambia…». «Usa la libreria» torna alla cartella di prima.
+
 **Nuova grafica, ora l'unica**
 - La grafica classica non c'è più: MyCinema si apre sempre con la nuova (resta nascosta solo come riserva, se la nuova finestra non riuscisse a partire).
 - Nuovo logo e nuova icona di MyCinema: un fotogramma di pellicola con il tasto play, nei colori dell'app (menu, barra di Windows, icona vicino all'orologio).

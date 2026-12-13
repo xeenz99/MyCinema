@@ -22,7 +22,7 @@ Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo l
 - [x] Creare un ramo dedicato partendo da `sviluppo`.
 - [x] Esaminare i moduli principali di interfaccia, Jellyfin, database, backup e coordinamento.
 - [x] Inventariare le prove esistenti e agganciare le prove backup alla suite automatica Windows.
-- [ ] Aggiungere prove di regressione per impostazioni e database.
+- [x] Verificare le prove già presenti per impostazioni in memoria e riapertura SQLite; ampliare i casi di errore nella fase successiva.
 - [x] Aggiungere prove di regressione per la copia dei backup.
 - [x] Impedire che un backup incompleto venga pubblicato o registrato come riuscito.
 - [ ] Documentare procedure di verifica e ripristino.

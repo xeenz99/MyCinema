@@ -906,18 +906,24 @@ def correggi_sigle(log=print, stop=None):
     return corretti
 
 
-def titoli_di_coda_con_pulsante(log=print):
+def titoli_di_coda_con_pulsante(log=print, stop=None):
     """Intro Skipper: riconosce anche i titoli di coda e NON li salta da solo. Così nell'app Jellyfin, quando
     arrivano i titoli di coda, compare il pulsante per il prossimo episodio già selezionato (basta premere OK).
     Restituisce True se la configurazione è a posto."""
+    if stop is not None and stop.is_set():
+        return False
     tok = _token()
     plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
     if not plug or not plug.get("Id"):
         return False
     conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    if stop is not None and stop.is_set():
+        return False
     voglio = {"ScanCredits": True, "AutoSkipCredits": False, "ScanIntroduction": True, "AutoDetectIntros": True}
     cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
     if cambia:
+        if stop is not None and stop.is_set():
+            return False
         conf.update(cambia)
         _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
         log("Intro Skipper: riconosce i titoli di coda e mostra il pulsante per il prossimo episodio")

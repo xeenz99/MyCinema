@@ -270,5 +270,33 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(chiamate, ["uno"])
 
 
+    def test_titoli_coda_non_modifica_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertFalse(streaming.titoli_di_coda_con_pulsante(stop=stop))
+        richiesta.assert_not_called()
+
+    def test_pc_leggero_si_ferma_tra_librerie(self):
+        from core import pc_leggero
+        stop = threading.Event()
+        chiamate = []
+        librerie = [
+            {"ItemId": "uno", "LibraryOptions": {}},
+            {"ItemId": "due", "LibraryOptions": {}},
+        ]
+        def richiesta(metodo, percorso, corpo=None, **kwargs):
+            if metodo == "GET":
+                return librerie
+            chiamate.append(corpo["Id"])
+            stop.set()
+        with mock.patch("core.streaming._token", return_value="token"), \
+             mock.patch("core.streaming._richiesta", side_effect=richiesta), \
+             mock.patch("core.pc_leggero._attivita_scansione", return_value=None):
+            self.assertFalse(pc_leggero.sistema_jellyfin(stop=stop))
+        self.assertEqual(chiamate, ["uno"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -154,7 +154,7 @@ def elenco():
     base = destinazione()
     if not base or not os.path.isdir(base):
         return []
-    return sorted((d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
+    return sorted((d for d in os.listdir(base) if not d.startswith("Sicurezza ripristino ") and os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
 
 
 def _verifica_cartella_ripristino(cartella):

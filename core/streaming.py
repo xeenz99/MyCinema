@@ -753,6 +753,56 @@ def precisione_sigle(avanzamento=None):
     return out
 
 
+def correggi_sigle(log=print):
+    """Sigla riconosciuta nel posto sbagliato (Intro Skipper).
+
+    Caso tipico (The Last of Us S2): l'episodio comincia direttamente con la sigla, Intro Skipper la segna come
+    «Riassunto» e come «Intro» prende un altro pezzo con la stessa musica a metà della scena. Un riassunto vero
+    cambia da episodio a episodio; una sigla no. Quindi: se in più episodi della stessa serie c'è un «Riassunto»
+    all'inizio lungo esattamente uguale (al decimo di secondo), è la sigla: lo trasformo in «Intro» e tolgo
+    l'«Intro» sbagliata. Le correzioni diventano segmenti «dell'utente»: una nuova analisi non le cancella.
+    Restituisce quanti episodi ho corretto."""
+    tok = _token()
+    if not tok or NOME_PLUGIN_SIGLA not in plugin_installati():
+        return 0
+    uid = _id_utente(tok)
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Episode", "Recursive": "true", "LocationTypes": "FileSystem"})
+    episodi = (_richiesta("GET", f"/Users/{uid}/Items?{q}", token=tok, timeout=60) or {}).get("Items") or []
+    per_serie = {}
+    for e in episodi:
+        per_serie.setdefault(e.get("SeriesId") or e.get("SeriesName"), []).append(e)
+    corretti = 0
+    for eps in per_serie.values():
+        inizio = []   # (episodio, riassunto all'inizio, segmenti)
+        for e in eps:
+            try:
+                seg = _richiesta("GET", f"/Episode/{e['Id']}/Segments", token=tok, timeout=15) or []
+            except Exception:
+                continue
+            rias = [x for x in seg if x.get("Type") == "Recap" and not x.get("Suppressed") and x.get("Start", 99) < 3]
+            if rias:
+                inizio.append((e, rias[0], seg))
+        for e, r, seg in inizio:
+            durata = r["End"] - r["Start"]
+            uguali = [x for _, x, _ in inizio if x is not r and abs((x["End"] - x["Start"]) - durata) <= 0.1]
+            if not uguali or not 20 <= durata <= 150:
+                continue
+            if any(x.get("Type") == "Introduction" and x.get("Source") == "User" for x in seg):
+                continue   # sistemato a mano: non tocco
+            try:
+                for x in seg:
+                    if x.get("Type") == "Introduction" and not x.get("Suppressed"):
+                        _richiesta("DELETE", f"/Episode/{e['Id']}/Segments/{x['Id']}", token=tok, timeout=15)
+                _richiesta("PUT", f"/Episode/{e['Id']}/Segments/{r['Id']}",
+                           {"Start": r["Start"], "End": r["End"], "Type": 0}, token=tok, timeout=15)
+                corretti += 1
+                log(f"Sigla corretta: {e.get('SeriesName')} S{e.get('ParentIndexNumber') or 0:02d}"
+                    f"E{e.get('IndexNumber') or 0:02d} (0:00–{int(r['End']) // 60}:{int(r['End']) % 60:02d})")
+            except Exception as exc:
+                logging.warning("correggi sigla %s: %s", e.get("Name"), exc)
+    return corretti
+
+
 def titoli_di_coda_con_pulsante(log=print):
     """Intro Skipper: riconosce anche i titoli di coda e NON li salta da solo. Così nell'app Jellyfin, quando
     arrivano i titoli di coda, compare il pulsante per il prossimo episodio già selezionato (basta premere OK).

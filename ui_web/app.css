@@ -6,15 +6,16 @@
   --vetro-forte: rgba(255, 255, 255, .10);
   --bordo: rgba(255, 255, 255, .09);
   --testo: #f4f1ee;
-  --tenue: #a9a4b4;
-  --debole: #7c7789;
+  --tenue: #cdc8d6;
+  --debole: #a7a2b5;
   --accento: #ff7a3d;
   --accento-2: #ff4d6d;
   --ok: #43d29a;
   --attenzione: #ffb547;
   --raggio: 14px;
   --barra: 76px;
-  --font: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --font: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-titoli: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
   --ombra: 0 24px 60px -18px rgba(0, 0, 0, .75);
   color-scheme: dark;
 }
@@ -650,3 +651,33 @@ body.cornice.ingrandita #bordo-alto { display: none; }
   .scorri > .card, .griglia > .card, .episodi > .ep, .griglia-consigli > .consiglio { animation: none; }
   .hero-punti button.attivo::after { animation: none; transform: none; }
 }
+
+/* ---------------------------------------------------------------- leggibilità */
+h1, h2, h3, .hero h1, .scheda-info h1, .testa-pagina h1, .kpi b, .fila-testa h2 { font-family: var(--font-titoli); }
+body { font-size: 15.5px; }
+.riga .t { font-size: 15px; }
+.riga .s { font-size: 13.5px; line-height: 1.55; color: var(--tenue); }
+.riga .s.warn { color: #ffc66e; }
+.riquadro .spiega, .testa-pagina .sottotitolo { font-size: 14.5px; color: var(--tenue); }
+.opzione .testo-op { font-size: 15px; }
+.opzione .testo-op small { font-size: 13.5px; color: var(--tenue); line-height: 1.5; }
+.card .titolo { font-size: 14.5px; }
+.card .sotto { font-size: 13px; color: var(--tenue); }
+.meta { font-size: 14.5px; color: #e2dde9; }
+.ep .corpo .t { font-size: 15.5px; }
+.ep .corpo .d { font-size: 13px; color: var(--tenue); }
+.ep .corpo .tr { font-size: 13.5px; color: #d6d1de; }
+.consiglio .tr, .consiglio .meta { font-size: 13.5px; color: #d6d1de; }
+.consiglio .perche { font-size: 13.5px; }
+.dove { font-size: 13.5px; }
+.etic { font-size: 12.5px; }
+.lavoro .ls { font-size: 13.5px; }
+.barre .b-riga { font-size: 14px; }
+.barre .b-riga .v { font-size: 13px; color: var(--tenue); }
+.modale .nota { font-size: 14.5px; color: var(--tenue); }
+.spunta .corpo { font-size: 14.5px; }
+.spunta .corpo small { font-size: 13px; color: var(--tenue); }
+.lista-ep span { font-size: 13px; }
+.ps-dati { font-size: 13.5px; color: var(--tenue); }
+.kpi span { font-size: 14px; color: var(--tenue); }
+#barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a { font-size: 14.5px; }

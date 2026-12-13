@@ -1232,6 +1232,15 @@ class Pagine:
         return {"in_corso": self.lavori.in_corso("precisione"), "risultato": r,
                 "testo": v["testo"] if v else ""}
 
+    def a_correggi_sigle(self, c):
+        from core import streaming
+
+        def fn(log):
+            log("Controllo dove sono le sigle")
+            n = streaming.correggi_sigle(log)
+            return f"Sigle corrette in {n} episodi." if n else "Nessuna sigla da correggere."
+        return self._job("correggi_sigle", "Correggo le sigle riconosciute male", fn)
+
     def a_analizza_sigle(self, c):
         from core import streaming
         try:

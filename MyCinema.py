@@ -690,6 +690,7 @@ class App(ctk.CTk):
             except Exception:
                 logging.exception("pc leggero")
         self.after(t(10 * 60, 20), lambda: threading.Thread(target=_anteprime, daemon=True).start())
+        self.after(t(12 * 60, 60), self._correggi_sigle)
         if not self.imp.get("avvio_impostato"):
             # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows
             try:
@@ -703,6 +704,23 @@ class App(ctk.CTk):
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
         self.after(t(60, 10), lambda: threading.Thread(target=_togli_migliora, daemon=True).start())
         self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
+
+    def _correggi_sigle(self, ogni_ms=3 * 3600 * 1000):
+        """Ogni 3 ore (dopo le analisi di Intro Skipper): sigle riconosciute nel posto sbagliato, anche negli
+        episodi appena arrivati. Mai mentre guardi qualcosa."""
+        def lavora():
+            try:
+                from core import attivita, impostazioni as _imp, streaming as _st
+                if not _imp.carica().get("jellyfin_token") or getattr(self, "guardando", False):
+                    return
+                with attivita.lavoro("Jellyfin: controllo dove sono le sigle"):
+                    n = _st.correggi_sigle(logging.info)
+                if n:
+                    logging.info("sigle corrette: %s episodi", n)
+            except Exception:
+                logging.exception("correggi sigle")
+        threading.Thread(target=lavora, daemon=True).start()
+        self.after(ogni_ms, self._correggi_sigle)
 
     def _backup_del_giorno(self):
         """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""

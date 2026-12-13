@@ -600,8 +600,9 @@ async function oraStreaming() {
 async function finestraPrecisione() {
   apriModale("Salta intro e prossimo episodio", `<p class="nota">Per ogni stagione: su quanti episodi Jellyfin sa dove sono la sigla («Salta intro») e i titoli di coda (pulsante del prossimo episodio). Le stagioni con dei buchi sono in cima.</p>
     <div id="prec-corpo">${attendi("Leggo gli episodi…")}</div>
-    <div class="piede">${bp("Analizza adesso gli episodi che mancano", 'id="prec-anal"', "primario")}</div>`, true);
+    <div class="piede">${bp("Correggi le sigle riconosciute male", 'id="prec-corr"')}${bp("Analizza adesso gli episodi che mancano", 'id="prec-anal"', "primario")}</div>`, true);
   $("#prec-anal").onclick = () => fai("analizza_sigle");
+  $("#prec-corr").onclick = () => fai("correggi_sigle");
   await fai("precisione");
   const giro = async () => {
     if ($("#modale").hidden) return;

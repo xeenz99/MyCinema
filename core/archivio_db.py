@@ -169,3 +169,16 @@ def archivio(nome, vecchio_json=None):
         if nome not in _aperti:
             _aperti[nome] = Archivio(nome, vecchio_json)
         return _aperti[nome]
+
+def verifica_integrita():
+    """Controlla l'integrità strutturale del database SQLite, includendo il WAL.
+
+    Restituisce sempre un esito esplicito; non ripara né modifica i dati.
+    """
+    with _blocco:
+        try:
+            righe = _connessione().execute("PRAGMA integrity_check").fetchall()
+            dettagli = [r[0] for r in righe]
+            return {"ok": dettagli == ["ok"], "dettagli": dettagli}
+        except sqlite3.DatabaseError as exc:
+            return {"ok": False, "dettagli": [f"{type(exc).__name__}: {exc}"]}

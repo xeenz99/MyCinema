@@ -235,7 +235,10 @@ def _sincronizza_ripristino(sorgente, attiva):
 
 def ripristina_mycinema(nome):
     """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
-    base = os.path.abspath(destinazione() or "")
+    base_configurata = destinazione()
+    if not base_configurata:
+        raise RuntimeError("cartella dei backup non configurata")
+    base = os.path.abspath(base_configurata)
     if not nome or nome in (".", "..") or os.path.basename(nome) != nome:
         raise RuntimeError("nome del backup non valido")
     cart_backup = os.path.abspath(os.path.join(base, nome))
@@ -245,6 +248,11 @@ def ripristina_mycinema(nome):
     _verifica_cartella_ripristino(da)
 
     attiva = os.path.abspath(android.cartella_dati())
+    # La destinazione dei backup non deve sovrapporsi ai dati attivi: altrimenti
+    # la pulizia dei file obsoleti potrebbe coinvolgere anche il backup scelto.
+    comune = os.path.commonpath([base, attiva])
+    if comune in (base, attiva):
+        raise RuntimeError("La cartella dei backup non può coincidere con o trovarsi dentro la cartella dati di MyCinema")
     parent = os.path.dirname(attiva)
     os.makedirs(parent, exist_ok=True)
     # Staging sullo stesso disco della cartella attiva; la copia di sicurezza è
@@ -260,6 +268,9 @@ def ripristina_mycinema(nome):
 
         # Nessuna eccezione viene ignorata: senza snapshot completo non si procede.
         os.makedirs(base, exist_ok=True)
+        # Anche lo stato attuale deve essere leggibile e integro per poter
+        # garantire un rollback affidabile.
+        _verifica_cartella_ripristino(attiva)
         from core import archivio_db as modulo_archivio
         archivio_db = modulo_archivio
         archivio_db.chiudi()

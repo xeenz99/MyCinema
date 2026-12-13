@@ -1,0 +1,195 @@
+"""Barra del titolo integrata per la finestra della nuova grafica (pywebview, Windows 10/11).
+
+Come nella grafica classica: la finestra resta una normale finestra di Windows (bordi, ombra, Snap, Win+frecce,
+ridimensionamento), ma la barra del titolo bianca viene tolta intercettando WM_NCCALCSIZE. La pagina arriva fino
+in cima e la parte alta dell'app fa da barra: trascinandola si chiede a Windows di spostare la finestra.
+Se qualcosa non va resta la barra di Windows, colorata scura come l'app.
+"""
+import logging
+import sys
+
+WINDOWS = sys.platform == "win32"
+SFONDO = "#07070b"
+BORDO = "#1b1b24"
+
+if WINDOWS:
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    dwmapi = ctypes.windll.dwmapi
+    LRESULT = ctypes.c_ssize_t
+    WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+    user32.CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+                                       wintypes.LPARAM]
+    user32.CallWindowProcW.restype = LRESULT
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = LRESULT
+    _SetLong = user32.SetWindowLongPtrW if ctypes.sizeof(ctypes.c_void_p) == 8 else user32.SetWindowLongW
+    _GetLong = user32.GetWindowLongPtrW if ctypes.sizeof(ctypes.c_void_p) == 8 else user32.GetWindowLongW
+    _SetLong.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+    _SetLong.restype = ctypes.c_void_p
+    _GetLong.argtypes = [wintypes.HWND, ctypes.c_int]
+    _GetLong.restype = ctypes.c_void_p
+    user32.IsZoomed.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, wintypes.UINT]
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+
+    class NCCALCSIZE_PARAMS(ctypes.Structure):
+        _fields_ = [("rgrc", wintypes.RECT * 3), ("lppos", ctypes.c_void_p)]
+
+GWL_WNDPROC = -4
+WM_NCCALCSIZE, WM_NCLBUTTONDOWN, WM_SYSCOMMAND, WM_CLOSE = 0x0083, 0x00A1, 0x0112, 0x0010
+HTCAPTION, HTTOP = 2, 12
+SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE = 3, 6, 9
+SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0020   # NOSIZE | NOMOVE | NOZORDER | FRAMECHANGED
+SM_CYFRAME, SM_CXPADDEDBORDER = 33, 92
+DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE = 20, 33
+DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR = 34, 35, 36
+
+
+def _colorref(esa):
+    e = esa.lstrip("#")
+    return int(e[0:2], 16) | (int(e[2:4], 16) << 8) | (int(e[4:6], 16) << 16)
+
+
+def colora(hwnd):
+    """Modalità scura, angoli arrotondati, bordo e barra di Windows con i colori dell'app."""
+    if not WINDOWS:
+        return
+    for attr, valore in ((DWMWA_USE_IMMERSIVE_DARK_MODE, 1), (DWMWA_WINDOW_CORNER_PREFERENCE, 2),
+                         (DWMWA_BORDER_COLOR, _colorref(BORDO)), (DWMWA_CAPTION_COLOR, _colorref(SFONDO)),
+                         (DWMWA_TEXT_COLOR, _colorref("#f4f1ee"))):
+        try:
+            v = ctypes.c_int(valore)
+            dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v))
+        except Exception:
+            pass
+
+
+class Cornice:
+    """Toglie la barra del titolo di Windows; i comandi (sposta, riduci, ingrandisci, chiudi) arrivano dalla pagina."""
+
+    def __init__(self, hwnd):
+        self.hwnd = hwnd
+        self.attiva = False
+        colora(hwnd)
+        try:
+            self._vecchia = _GetLong(hwnd, GWL_WNDPROC)
+            self._proc = WNDPROC(self._wndproc)   # va tenuta in vita: Windows la richiama
+            _SetLong(hwnd, GWL_WNDPROC, ctypes.cast(self._proc, ctypes.c_void_p))
+            user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_FLAGS)
+            self.attiva = True
+        except Exception:
+            logging.exception("barra integrata: resta quella di Windows")
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        try:
+            if msg == WM_NCCALCSIZE and wparam:
+                p = ctypes.cast(lparam, ctypes.POINTER(NCCALCSIZE_PARAMS)).contents
+                sopra = p.rgrc[0].top
+                ris = user32.CallWindowProcW(self._vecchia, hwnd, msg, wparam, lparam)
+                p.rgrc[0].top = sopra   # tengo i bordi, tolgo solo la barra del titolo
+                if user32.IsZoomed(hwnd):   # da ingrandita la finestra sborda di qualche pixel in alto
+                    p.rgrc[0].top += user32.GetSystemMetrics(SM_CYFRAME) + user32.GetSystemMetrics(SM_CXPADDEDBORDER)
+                return ris
+        except Exception:
+            pass
+        return user32.CallWindowProcW(self._vecchia, hwnd, msg, wparam, lparam)
+
+    # ------------------------------------------------------------------ comandi
+    def _punto(self):
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        return (pt.y << 16) | (pt.x & 0xFFFF)
+
+    def trascina(self, bordo_alto=False):
+        user32.ReleaseCapture()
+        user32.PostMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTTOP if bordo_alto else HTCAPTION, self._punto())
+
+    def ingrandita(self):
+        return bool(user32.IsZoomed(self.hwnd))
+
+    def riduci(self):
+        user32.ShowWindow(self.hwnd, SW_MINIMIZE)
+
+    def ingrandisci(self):
+        user32.ShowWindow(self.hwnd, SW_RESTORE if self.ingrandita() else SW_MAXIMIZE)
+        return not self.ingrandita()
+
+    def chiudi(self):
+        user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
+
+
+class ApiFinestra:
+    """Quello che la pagina può chiedere alla finestra (window.pywebview.api.*)."""
+
+    def __init__(self):
+        self._cornice = None
+        self._ui = None   # esegue una funzione nel thread della finestra (lì il trascinamento è affidabile)
+
+    def _nel_thread(self, fn):
+        if self._ui:
+            try:
+                return self._ui(fn)
+            except Exception:
+                pass
+        return fn()
+
+    def integrata(self):
+        return bool(self._cornice and self._cornice.attiva)
+
+    def trascina(self):
+        if self._cornice:
+            self._nel_thread(self._cornice.trascina)
+
+    def bordo_alto(self):
+        if self._cornice and not self._cornice.ingrandita():
+            self._nel_thread(lambda: self._cornice.trascina(bordo_alto=True))
+
+    def riduci(self):
+        if self._cornice:
+            self._cornice.riduci()
+
+    def ingrandisci(self):
+        if self._cornice:
+            self._cornice.ingrandisci()
+        return self.ingrandita()
+
+    def ingrandita(self):
+        return bool(self._cornice and self._cornice.ingrandita())
+
+    def chiudi(self):
+        if self._cornice:
+            self._cornice.chiudi()
+
+
+def hwnd_finestra(w, titolo):
+    """La finestra di Windows dietro la finestra di pywebview."""
+    try:
+        return int(w.native.Handle.ToInt64())
+    except Exception:
+        pass
+    if not WINDOWS:
+        return None
+    import os
+    trovata = []
+    pid = os.getpid()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def ogni(h, _):
+        p = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(h, ctypes.byref(p))
+        if p.value == pid and user32.IsWindowVisible(h):
+            buf = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(h, buf, 256)
+            if buf.value == titolo:
+                trovata.append(h)
+                return False
+        return True
+    user32.EnumWindows(ogni, 0)
+    return trovata[0] if trovata else None

@@ -1,0 +1,246 @@
+"""Controllo dei file della libreria: la TV li legge? c'è l'audio italiano? ci sono i sottotitoli italiani?
+
+Legge le tracce con ffprobe (quello che arriva con Jellyfin, oppure uno installato nel PC).
+Regole per le TV Samsung (Tizen): non leggono l'audio DTS (tutte le versioni) né il Dolby TrueHD; il Dolby Vision
+«puro» (profilo 5) va convertito; i sottotitoli grafici (PGS dei Blu-ray, VobSub dei DVD) e gli ASS, se li attivi,
+costringono Jellyfin a «stamparli» sul video. Il resto (H.264, HEVC anche 10 bit/HDR10, VP9, AV1, AAC, AC3, E-AC3,
+MP3, FLAC) va diretto.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import time
+
+from core import android, catalogo
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+AUDIO_NO_TV = {"dts", "truehd", "mlp"}
+SUB_GRAFICI = {"hdmv_pgs_subtitle", "pgssub", "dvd_subtitle", "dvb_subtitle", "xsub"}
+SUB_PESANTI = {"ass", "ssa"}
+LINGUA_ITA = {"ita", "it", "italian", "italiano"}
+
+
+# --------------------------------------------------------------------------- ffprobe / ffmpeg
+def _strumento(nome):
+    """Percorso di ffprobe/ffmpeg: quello di Jellyfin (jellyfin-ffmpeg), poi quello nel PATH."""
+    from core import streaming
+    exe = nome + (".exe" if os.name == "nt" else "")
+    j = streaming.percorso_jellyfin()
+    if j:
+        for cartella in (os.path.dirname(j), os.path.join(os.path.dirname(j), "ffmpeg")):
+            p = os.path.join(cartella, exe)
+            if os.path.exists(p):
+                return p
+    return shutil.which(nome)
+
+
+def disponibile():
+    return bool(_strumento("ffprobe"))
+
+
+def leggi(percorso):
+    """Tracce del file: {"video": {...}|None, "audio": [...], "sottotitoli": [...], "durata": minuti}."""
+    ffprobe = _strumento("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("ffprobe non trovato: installa Jellyfin dalla pagina TV e streaming")
+    r = subprocess.run([ffprobe, "-v", "error", "-print_format", "json", "-show_streams", "-show_format", percorso],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                       creationflags=NO_WINDOW)
+    dati = json.loads(r.stdout or "{}")
+    out = {"video": None, "audio": [], "sottotitoli": [], "durata": None}
+    for s in dati.get("streams", []):
+        tipo = s.get("codec_type")
+        tag = {k.lower(): v for k, v in (s.get("tags") or {}).items()}
+        voce = {"indice": s.get("index"), "codec": (s.get("codec_name") or "").lower(),
+                "lingua": (tag.get("language") or "").lower(), "titolo": tag.get("title") or ""}
+        if tipo == "video" and out["video"] is None and not (s.get("disposition") or {}).get("attached_pic"):
+            voce.update(profilo=s.get("profile") or "", livello=s.get("level"), larghezza=s.get("width"),
+                        altezza=s.get("height"),
+                        dolby_vision=any("dovi" in json.dumps(x).lower() or "dolby vision" in json.dumps(x).lower()
+                                         for x in s.get("side_data_list") or []),
+                        dv_profilo=next((x.get("dv_profile") for x in s.get("side_data_list") or []
+                                         if x.get("dv_profile") is not None), None))
+            out["video"] = voce
+        elif tipo == "audio":
+            voce.update(canali=s.get("channels"), profilo=(s.get("profile") or ""))
+            out["audio"].append(voce)
+        elif tipo == "subtitle":
+            voce.update(forzati=bool((s.get("disposition") or {}).get("forced")))
+            out["sottotitoli"].append(voce)
+    try:
+        out["durata"] = float(dati.get("format", {}).get("duration")) / 60
+    except (TypeError, ValueError):
+        pass
+    return out
+
+
+# --------------------------------------------------------------------------- valutazione
+def sottotitoli_esterni(percorso):
+    """File .srt/.ass… accanto al video, con la lingua (Episodio.it.srt → «it»)."""
+    cartella = os.path.dirname(percorso)
+    base = os.path.splitext(os.path.basename(percorso))[0].lower()
+    out = []
+    try:
+        nomi = os.listdir(cartella)
+    except OSError:
+        return out
+    for n in nomi:
+        b, est = os.path.splitext(n)
+        if est.lower() in catalogo.SOTTOTITOLI and b.lower().startswith(base):
+            lingua = b[len(base):].strip(".").lower().split(".")[0] if len(b) > len(base) else ""
+            out.append({"percorso": os.path.join(cartella, n), "lingua": lingua})
+    return out
+
+
+def valuta(info, esterni=()):
+    """Problemi del file. [{"tipo", "testo", "grave"}]  tipi: tv_audio, tv_video, sub_grafici, no_ita, lingua_ignota,
+    no_sub_ita."""
+    problemi = []
+    v = info.get("video") or {}
+    audio = info.get("audio") or []
+    if audio and all(a["codec"] in AUDIO_NO_TV for a in audio):
+        nomi = ", ".join(sorted({a["codec"].upper() for a in audio}))
+        problemi.append({"tipo": "tv_audio", "grave": True,
+                         "testo": f"audio {nomi}: la TV non lo legge, Jellyfin deve convertirlo ogni volta"})
+    elif any(a["codec"] in AUDIO_NO_TV for a in audio):
+        problemi.append({"tipo": "tv_audio", "grave": False,
+                         "testo": "una delle tracce audio è DTS/TrueHD: se scegli quella, Jellyfin la converte"})
+    if v.get("dolby_vision") and v.get("dv_profilo") == 5:
+        problemi.append({"tipo": "tv_video", "grave": True,
+                         "testo": "Dolby Vision profilo 5: la TV non lo legge, serve la conversione al volo"})
+    if v.get("codec") == "h264" and (v.get("livello") or 0) > 51:
+        problemi.append({"tipo": "tv_video", "grave": False,
+                         "testo": f"H.264 livello {v['livello'] / 10:.1f}: alcune TV Samsung si bloccano"})
+    grafici = [s for s in info.get("sottotitoli") or [] if s["codec"] in SUB_GRAFICI | SUB_PESANTI]
+    if grafici:
+        problemi.append({"tipo": "sub_grafici", "grave": False,
+                         "testo": "sottotitoli grafici/ASS: se li attivi Jellyfin deve stamparli sul video"})
+    lingue_audio = [a["lingua"] for a in audio]
+    ha_ita_audio = any(x in LINGUA_ITA for x in lingue_audio)
+    if audio and not ha_ita_audio:
+        if all(x in ("", "und") for x in lingue_audio):
+            problemi.append({"tipo": "lingua_ignota", "grave": False,
+                             "testo": "la lingua dell'audio non è indicata nel file"})
+        else:
+            problemi.append({"tipo": "no_ita", "grave": True,
+                             "testo": "senza audio italiano (" + ", ".join(sorted(set(lingue_audio))) + ")"})
+    ha_sub_ita = any(s["lingua"] in LINGUA_ITA for s in info.get("sottotitoli") or []) or \
+        any(e["lingua"] in LINGUA_ITA for e in esterni)
+    if not ha_ita_audio and not ha_sub_ita:
+        problemi.append({"tipo": "no_sub_ita", "grave": True, "testo": "nessun sottotitolo italiano"})
+    return problemi
+
+
+# --------------------------------------------------------------------------- controllo della libreria (con cache)
+def _file_cache():
+    return os.path.join(android.cartella_dati(), "controllo_cache.json")
+
+
+def _cache():
+    try:
+        with open(_file_cache(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _salva_cache(c):
+    tmp = _file_cache() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False)
+    os.replace(tmp, _file_cache())
+
+
+def controlla_cartella(cartella, avanzamento=None, ferma=None):
+    """Controlla tutti i video della cartella (quelli già visti e non cambiati vengono dalla cache).
+    Restituisce [{"percorso", "rel", "info", "problemi"}]."""
+    video = []
+    for radice, dirs, nomi in os.walk(cartella):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for n in nomi:
+            if os.path.splitext(n)[1].lower() in catalogo.VIDEO:
+                video.append(os.path.join(radice, n))
+    video.sort()
+    cache = _cache()
+    out = []
+    for i, p in enumerate(video, 1):
+        if ferma and ferma():
+            break
+        if avanzamento:
+            avanzamento(i, len(video), os.path.basename(p))
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        chiave = f"{st.st_size}|{int(st.st_mtime)}"
+        voce = cache.get(p)
+        if voce and voce.get("k") == chiave:
+            info = voce["info"]
+        else:
+            try:
+                info = leggi(p)
+            except Exception as exc:
+                info = {"errore": str(exc)}
+            cache[p] = {"k": chiave, "info": info}
+        problemi = [] if info.get("errore") else valuta(info, sottotitoli_esterni(p))
+        out.append({"percorso": p, "rel": os.path.relpath(p, cartella).replace(os.sep, "/"), "info": info,
+                    "problemi": problemi})
+        if i % 25 == 0:
+            _salva_cache(cache)
+    _salva_cache(cache)
+    return out
+
+
+# --------------------------------------------------------------------------- sistemare l'audio
+def sistema_audio(percorso, log=print, avanzamento=None):
+    """Converte SOLO le tracce audio DTS/TrueHD in Dolby Digital Plus (E-AC3, lo legge ogni TV), copiando video
+    e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
+    ffmpeg = _strumento("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg non trovato: installa Jellyfin dalla pagina TV e streaming")
+    info = leggi(percorso)
+    da_convertire = [i for i, a in enumerate(info["audio"]) if a["codec"] in AUDIO_NO_TV]
+    if not da_convertire:
+        return False
+    base, est = os.path.splitext(percorso)
+    tmp = base + ".mycinema_tmp" + (".mkv" if est.lower() != ".mp4" else ".mp4")
+    cmd = [ffmpeg, "-hide_banner", "-y", "-i", percorso, "-map", "0", "-c", "copy"]
+    for i in da_convertire:
+        canali = min(info["audio"][i].get("canali") or 6, 6)
+        cmd += [f"-c:a:{i}", "eac3", f"-b:a:{i}", "640k" if canali > 2 else "256k", f"-ac:a:{i}", str(canali)]
+    if est.lower() == ".mp4":
+        cmd += ["-c:s", "mov_text"]
+    cmd += ["-progress", "pipe:1", "-nostats", tmp]
+    log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
+    durata = (info.get("durata") or 0) * 60
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                         errors="replace", creationflags=NO_WINDOW)
+    for riga in p.stdout:
+        if riga.startswith("out_time_ms=") and durata and avanzamento:
+            try:
+                avanzamento(min(int(riga.split("=")[1]) / 1e6 / durata, 1))
+            except ValueError:
+                pass
+    errori = p.stderr.read()
+    if p.wait() != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) < 1024:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        ultima = errori.strip().splitlines()[-1] if errori.strip() else "errore sconosciuto"
+        raise RuntimeError("conversione non riuscita: " + ultima)
+    nuovo = base + os.path.splitext(tmp)[1]
+    # l'originale nel Cestino, il nuovo al suo posto (stesso nome: Jellyfin, visti e registro non cambiano)
+    from core import pulizia_visti
+    vecchio_tmp = percorso + ".originale"
+    os.replace(percorso, vecchio_tmp)
+    os.replace(tmp, nuovo)
+    if os.name == "nt":
+        if not pulizia_visti._nel_cestino([vecchio_tmp]):
+            log("  l'originale è rimasto accanto, con «.originale» in fondo al nome")
+    else:
+        os.remove(vecchio_tmp)
+    time.sleep(0.2)
+    return nuovo

@@ -1,0 +1,348 @@
+"""Schermate della nuova grafica (prova su GitHub): una libreria finta, il server interno e Edge senza finestra
+che fotografa ogni pagina. Uso: python prove/foto_web.py cartella_uscita"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
+os.makedirs(USCITA, exist_ok=True)
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
+
+from core import impostazioni, media, ui_web, visti  # noqa: E402
+
+# libreria finta (i nomi veri servono per trovare locandine ed episodi online)
+cart = tempfile.mkdtemp()
+file = []
+for nome, stagioni in (("Breaking Bad", {1: 7, 2: 4}), ("Dark", {1: 10}), ("The Office", {1: 6}),
+                       ("Stranger Things", {1: 8}), ("Chernobyl", {1: 5})):
+    for st, n in stagioni.items():
+        for ep in range(1, n + 1):
+            file.append(f"Serie TV/{nome}/Stagione {st:02d}/{nome} - S{st:02d}E{ep:02d}.mkv")
+for nome in ("Frieren", "Spy x Family"):
+    for ep in range(1, 7):
+        file.append(f"Anime/{nome}/Stagione 01/{nome} - S01E{ep:02d}.mkv")
+for t in ("Inception (2010)", "Interstellar (2014)", "Dune (2021)", "Oppenheimer (2023)", "Arrival (2016)"):
+    file.append(f"Film/{t}.mkv")
+for rel in file:
+    p = os.path.join(cart, *rel.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "wb").close()
+impostazioni.imposta("cartella_media", cart)
+for ep in (1, 2, 3, 4):
+    visti.segna("Breaking Bad", 1, ep, True)
+for ep in range(1, 11):
+    visti.segna("Dark", 1, ep, True)
+visti.segna_film("Inception", True, 2010)
+
+
+class Finta:
+    """Quanto basta dell'app per il server: after() esegue subito."""
+    icona = None
+    guardando = False
+    osservatore_raccolta = None
+
+    def after(self, ms, fn=None):
+        if fn:
+            threading.Timer(ms / 1000, fn).start()
+
+    def stato(self, testo):
+        print(testo)
+
+    def notifica(self, *a):
+        pass
+
+    def controlla_aggiornamenti(self, manuale=False):
+        pass
+
+    def mostra_vecchia(self, pagina=None):
+        pass
+
+
+class V:
+    def __init__(self, v):
+        self.v = v
+
+    def get(self):
+        return self.v
+
+    def set(self, v):
+        self.v = v
+
+
+class TelFinto:
+    """La pagina classica «Al telefono» (tiene il ciclo automatico): qui solo i suoi valori."""
+    def __init__(self):
+        import collections
+        self.pc, self.tel = V(cart), V("/sdcard/Movies/MyCinema")
+        for k, v in (("auto", True), ("altrove", True), ("prossimi", True), ("togli_visti", True), ("specchio", False),
+                     ("doppia", True), ("ordina", True), ("titoli", True), ("ordina_pc", False)):
+            setattr(self, k, V(v))
+        self.wifi = ["192.168.1.40:37011"]
+        self.in_corso = True
+        self.stop = threading.Event()
+        self.ultimo_giro = time.time() - 900
+        self.righe = collections.deque(["Telefono: SM-S928B (cavo + Wi-Fi)", "Sul PC: 72 file · sul telefono: 9 file",
+                                        "Da copiare: 3 (4.2 GB)", "  + Serie TV/Dark/Stagione 01/Dark - S01E05.mkv",
+                                        "  + Serie TV/Dark/Stagione 01/Dark - S01E06.mkv", "  – Film/Inception (2010).mkv"])
+        self.avanz = {"file": "Dark - S01E05.mkv", "n": 1, "tot_file": 3, "byte": 2.7e9, "tot_byte": 4.2e9,
+                      "velocita": 38e6, "strade": 2}
+        self.finito_testo = ""
+
+    def salva(self):
+        pass
+
+    def _telefono(self, avvisa=True):
+        return None
+
+    def scrivi(self, msg):
+        self.righe.append(msg)
+
+
+class ArchivioFinto:
+    in_corso = False
+
+    def __init__(self):
+        self.analisi, self.film = media.analizza_libreria(cart)
+        self.attivita = {"visti": [], "prossimi": [], "continua": [
+            {"tipo": "episodio", "serie": "Breaking Bad", "stagione": 1, "episodio": 5, "titolo": "Gray Matter",
+             "percentuale": 40, "minuti_restanti": 28},
+            {"tipo": "episodio", "serie": "Stranger Things", "stagione": 1, "episodio": 1, "titolo": "",
+             "percentuale": 12, "minuti_restanti": 40}]}
+
+    def carica(self, forza=False):
+        pass
+
+    def dopo_segna(self, tranne=None):
+        media.applica_visti(self.analisi)
+
+
+app = Finta()
+app.archivio_media = ArchivioFinto()
+# uscite finte (la libreria di prova non va online)
+import datetime as _dt  # noqa: E402
+_oggi = _dt.date.today()
+for _s in app.archivio_media.analisi:
+    _s.setdefault("info", {})
+    if _s["nome"] == "Breaking Bad":
+        _s["info"]["stato"] = "Conclusa"
+    if _s["nome"] == "Stranger Things":
+        _s["stagioni"].setdefault(2, {"hai": [], "mancano": [], "arrivo": [], "totale": 0})
+        _s["stagioni"][2]["arrivo"] = [(n, f"Capitolo {n}", _oggi + _dt.timedelta(days=d)) for n, d in ((1, 0), (2, 1), (3, 5), (4, 12), (5, 30))]
+    if _s["nome"] == "Dark":
+        _s["stagioni"].setdefault(2, {"hai": [], "mancano": [], "arrivo": [], "totale": 0})
+        _s["stagioni"][2]["mancano"] = [(n, f"Episodio {n}", _oggi - _dt.timedelta(days=d)) for n, d in ((1, 3), (2, 10))]
+        _s["info"]["stato"] = "In attesa di rinnovo"
+app.pagine = {"sincronizza": TelFinto()}
+# dati finti per le altre pagine
+from core import attivita, da_vedere, raccolta, sonno  # noqa: E402
+scaricati = tempfile.mkdtemp()
+dubbio = os.path.join(scaricati, "the.last.of.us.s02e03.1080p.WEB.mkv")
+open(dubbio, "wb").close()
+raccolta.aggiungi_cartella(scaricati, "sposta")
+raccolta.aggiungi_cartella(os.path.join(scaricati, "Torrent"), "copia")
+st_r = raccolta.stato()
+st_r["da_controllare"][dubbio] = {"sorgente": dubbio, "rel": "the.last.of.us.s02e03.1080p.WEB.mkv", "tipo": "episodio",
+                                  "nuovo": "Serie TV/The Last of Us/Stagione 02/The Last of Us - S02E03.mkv",
+                                  "motivo": "dura 12 min, l'episodio ufficiale ne dura 58: forse è incompleto"}
+st_r["storico"] = [{"da": os.path.join(scaricati, "x.mkv"), "a": os.path.join(cart, "x.mkv"), "modo": "sposta",
+                    "nuovo": f"Serie TV/Dark/Stagione 01/Dark - S01E0{i}.mkv", "quando": f"2026-12-1{i} 21:0{i}"}
+                   for i in range(1, 4)]
+raccolta.salva_stato(st_r)
+da_vedere.aggiungi({"tipo": "episodio", "nome": "Chernobyl", "stagione": 1, "episodio": 6, "titolo": ""},
+                   {"tipo": "film", "nome": "Blade Runner 2049", "anno": "2017", "trama": "Trent'anni dopo, un nuovo "
+                    "blade runner scopre un segreto che potrebbe far precipitare nel caos ciò che resta della società."})
+sonno._salva([{"quando": time.time() - 3600, "dispositivo": "Samsung TV", "titolo": "Dark S01E05", "posizione": 1834,
+               "titoli_avanti": ["Dark S01E05", "Dark S01E06"]}])
+attivita.inizia("Raccolta: controllo i file nuovi")
+for t in ("Telefono: confronto e copio i file nuovi", "Backup del giorno"):
+    attivita.finisci(attivita.inizia(t))
+srv = ui_web.Server(app).avvia()
+srv.pagine.controllo = [
+    {"percorso": os.path.join(cart, "Film", "Dune (2021).mkv"), "rel": "Film/Dune (2021).mkv", "info": {},
+     "problemi": [{"tipo": "tv_audio", "grave": True, "testo": "Audio DTS-HD MA: la TV non lo legge"}]},
+    {"percorso": os.path.join(cart, "Anime", "Frieren", "x.mkv"), "rel": "Anime/Frieren/Stagione 01/Frieren - S01E01.mkv",
+     "info": {}, "problemi": [{"tipo": "no_ita", "grave": False, "testo": "Solo audio giapponese"},
+                              {"tipo": "no_sub_ita", "grave": False, "testo": "Nessun sottotitolo italiano"}]},
+    {"percorso": os.path.join(cart, "Film", "Inception (2010).mkv"), "rel": "Film/Inception (2010).mkv", "info": {},
+     "problemi": []}]
+base = f"http://127.0.0.1:{srv.porta}/?t={srv.chiave}"
+print("server:", base)
+# controllo delle risposte
+esiti = {}
+for nome, url in (("home", "/api/home"), ("stato", "/api/stato")):
+    with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}{url}?t={srv.chiave}", timeout=60) as r:
+        d = json.loads(r.read())
+    esiti[nome] = {k: (len(v) if isinstance(v, list) else v) for k, v in d.items()} if isinstance(d, dict) else d
+    if nome == "home":
+        home = d
+sid = home["serie"][0]["id"]
+fid = home["film"][0]["id"]
+with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/serie?id={sid}&t={srv.chiave}", timeout=60) as r:
+    s = json.loads(r.read())
+esiti["serie"] = {"titolo": s.get("titolo"), "stagioni": len(s.get("stagioni") or []), "errore": s.get("errore")}
+# tutte le pagine nuove: nessun errore; i lavori lenti li preparo prima delle schermate
+def chiedi_pagina(nome):
+    with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome={nome}&t={srv.chiave}", timeout=120) as r:
+        return json.loads(r.read())
+
+
+def fai(corpo):
+    req = urllib.request.Request(f"http://127.0.0.1:{srv.porta}/api/fai?t={srv.chiave}",
+                                 data=json.dumps(corpo).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read())
+
+
+for nome in ("avvisi", "da_recuperare", "uscite", "consigliati", "statistiche", "raccolta", "controllo", "attivita",
+             "streaming", "streaming_ora", "telefono", "impostazioni", "lavori"):
+    try:
+        d = chiedi_pagina(nome)
+        esiti["p_" + nome] = sorted(d)[:25] if isinstance(d, dict) else d
+    except Exception as exc:
+        esiti["p_" + nome] = f"ERRORE {exc}"
+esiti["a_imposta"] = fai({"azione": "imposta", "chiave": "raccolta_auto", "valore": True})
+esiti["a_tel_imposta"] = fai({"azione": "tel_imposta", "chiave": "titoli", "valore": True})
+esiti["a_anteprima"] = fai({"azione": "anteprima"})
+for chiave in ("streaming", "statistiche", "consigli", "anteprima"):
+    for _ in range(150):
+        if not srv.pagine.lavori.in_corso(chiave):
+            break
+        time.sleep(1)
+    v = srv.pagine.lavori._v.get(chiave) or {}
+    esiti["lavoro_" + chiave] = [v.get("esito"), v.get("testo")]
+with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
+    json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
+
+if "--resta" in sys.argv:   # solo per provarla a mano: il server resta acceso
+    app.ui = srv
+    srv.pagine.agg_info = {"versione": "9.9.9", "dimensione": 98_000_000,
+                           "novita": "**Nuova grafica**\n- Prima cosa con **grassetto**\n- Seconda cosa\n\n**Correzioni**\n- Terza"}
+    with open(os.path.join(USCITA, "indirizzo.txt"), "w") as f:
+        f.write(base)
+    while True:
+        time.sleep(60)
+time.sleep(9)   # gli avvisi dei lavori appena finiti spariscono
+edge = next((p for p in glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None) or \
+    shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+print("browser:", edge)
+pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/serie/{sid}"),
+          ("04_film", f"#/film/{fid}"), ("05_elenco_serie", "#/elenco/serie"), ("06_elenco_film", "#/elenco/film"),
+          ("07_anime", "#/elenco/anime"), ("08_cerca", "#/cerca"), ("09_da_recuperare", "#/da_recuperare"),
+          ("10_uscite", "#/uscite"), ("11_consigliati", "#/consigliati"), ("12_statistiche", "#/statistiche"),
+          ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
+          ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"), ("18_tv_fuori_casa", "#/streaming"),
+          ("19_telefono", "#/telefono"), ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
+          ("22_impostazioni", "#/impostazioni")]
+schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
+             "18_tv_fuori_casa": "Fuori casa"}
+for nome, hash_ in pagine:
+    if nome in schede_tv:
+        impostazioni.imposta("streaming_scheda", schede_tv[nome])
+    dest = os.path.join(USCITA, f"{nome}.png")
+    altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
+                               "22_impostazioni", "19_telefono") else 900
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
+           f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    print(nome, os.path.exists(dest), errori_js[:5])
+    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+
+
+def prova_finestra():
+    """La finestra vera (pywebview + WebView2): si apre, la barra è integrata, si trascina e si ingrandisce."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    out = {}
+    radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
+    try:
+        h = None
+        for _ in range(60):
+            time.sleep(1)
+            trovate = []
+
+            @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            def ogni(hw, _):
+                pid = wintypes.DWORD()
+                u.GetWindowThreadProcessId(hw, ctypes.byref(pid))
+                buf = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(hw, buf, 256)
+                if pid.value == proc.pid and buf.value == "MyCinema" and u.IsWindowVisible(hw):
+                    trovate.append(hw)
+                return True
+            u.EnumWindows(ogni, 0)
+            if trovate:
+                h = trovate[0]
+                break
+        out["aperta"] = bool(h)
+        if not h:
+            return out
+        time.sleep(8)   # pagina caricata e barra integrata
+        u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004)
+        time.sleep(2)
+
+        def rett():
+            r = wintypes.RECT()
+            u.GetWindowRect(h, ctypes.byref(r))
+            return [r.left, r.top, r.right, r.bottom]
+
+        def client():
+            r = wintypes.RECT()
+            u.GetClientRect(h, ctypes.byref(r))
+            pt = wintypes.POINT(0, 0)
+            u.ClientToScreen(h, ctypes.byref(pt))
+            return [pt.x, pt.y, r.right, r.bottom]
+        out["finestra"], out["area_app"] = rett(), client()
+        # senza barra di Windows l'area dell'app comincia in cima alla finestra (al massimo il bordo)
+        out["barra_integrata"] = out["area_app"][1] - out["finestra"][1] <= 10
+        from PIL import ImageGrab
+        ImageGrab.grab(bbox=tuple(out["finestra"])).save(os.path.join(USCITA, "23_finestra.png"))
+        # trascino dalla parte alta vuota
+        x, y = out["area_app"][0] + 640, out["area_app"][1] + 30
+        u.SetCursorPos(x, y)
+        time.sleep(.3)
+        u.mouse_event(0x0002, 0, 0, 0, 0)
+        for i in range(1, 21):
+            time.sleep(.04)
+            u.SetCursorPos(x + i * 8, y + i * 5)
+        time.sleep(.3)
+        u.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(1)
+        dopo = rett()
+        out["dopo_trascinamento"] = dopo
+        out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40
+        # pulsante «Ingrandisci» (il secondo dei tre in alto a destra)
+        c = client()
+        u.SetCursorPos(c[0] + c[2] - 72, c[1] + 18)
+        time.sleep(.3)
+        u.mouse_event(0x0002, 0, 0, 0, 0)
+        u.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(2)
+        out["si_ingrandisce"] = bool(u.IsZoomed(h))
+        ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
+        u.PostMessageW(h, 0x0010, 0, 0)
+        time.sleep(3)
+        out["si_chiude"] = proc.poll() is not None
+    except Exception as exc:
+        out["errore"] = repr(exc)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    return out
+
+
+if sys.platform == "win32":
+    esiti["finestra_vera"] = prova_finestra()
+with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
+    json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
+print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])

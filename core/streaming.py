@@ -1,0 +1,1496 @@
+"""TV e streaming: Jellyfin sul PC per guardare la libreria sulla TV, risveglio del PC dal riposo
+quando la TV lo cerca (Wake on LAN) e PC tenuto sveglio mentre si guarda.
+
+Jellyfin è gratuito e open source (jellyfin.org). Sulla TV Samsung (dal 2021) c'è l'app ufficiale nello store.
+"""
+
+import ctypes
+import json
+import logging
+import os
+import secrets
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from core import impostazioni
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PORTA = 8096
+INDIRIZZO = f"http://127.0.0.1:{PORTA}"
+CLIENTE = 'MediaBrowser Client="MyCinema", Device="PC", DeviceId="devicedesk-pc", Version="1.0"'
+RILASCI = "https://api.github.com/repos/jellyfin/jellyfin-server-windows/releases/latest"
+
+
+# --------------------------------------------------------------------------- utilità
+def _ps(script, timeout=60):
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                       creationflags=NO_WINDOW)
+    return r.stdout.strip()
+
+
+def ip_locale():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def esegui_come_amministratore(script_ps, timeout=900):
+    """Esegue uno script PowerShell con i permessi di amministratore (Windows chiede conferma una volta).
+    Restituisce il testo che lo script scrive nel file dei risultati."""
+    cartella = tempfile.mkdtemp(prefix="dd_admin_")
+    file_script = os.path.join(cartella, "script.ps1")
+    file_esito = os.path.join(cartella, "esito.txt")
+    with open(file_script, "w", encoding="utf-8-sig") as f:
+        f.write(f'$ESITO = "{file_esito}"\n' + script_ps)
+    comando = (f"$p = Start-Process powershell -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList "
+               f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{file_script}\"'; $p.WaitForExit({timeout * 1000})")
+    _ps(comando, timeout=timeout + 30)
+    try:
+        with open(file_esito, encoding="utf-8-sig") as f:
+            return f.read()
+    except OSError:
+        raise RuntimeError("Operazione annullata: serve confermare la richiesta di Windows (amministratore).")
+
+
+# --------------------------------------------------------------------------- Jellyfin: installazione
+def percorso_jellyfin():
+    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", ""),
+                 os.environ.get("LOCALAPPDATA", "")):
+        for rel in (r"Jellyfin\Server\jellyfin.exe", r"Jellyfin\jellyfin.exe"):
+            p = os.path.join(base, rel)
+            if base and os.path.exists(p):
+                return p
+    return None
+
+
+def in_esecuzione():
+    try:
+        with urllib.request.urlopen(INDIRIZZO + "/System/Info/Public", timeout=3) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+REPO = "https://repo.jellyfin.org/files/server/windows/latest-stable/amd64/"
+
+
+def url_installer():
+    """Indirizzo dell'installer ufficiale più recente: dal sito di Jellyfin, oppure dalle release su GitHub."""
+    import re
+    try:
+        req = urllib.request.Request(REPO, headers={"User-Agent": "MyCinema"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            pagina = r.read().decode("utf-8", "replace")
+        trovati = re.findall(r'href="([^"]*jellyfin_[^"/]*windows-x64\.exe)"', pagina)
+        if trovati:
+            nome = sorted(set(trovati))[-1]
+            return urllib.parse.urljoin(REPO, nome), os.path.basename(nome)
+    except Exception:
+        pass
+    req = urllib.request.Request(RILASCI.replace("/latest", "?per_page=10"),
+                                 headers={"User-Agent": "MyCinema", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        rilasci = json.loads(r.read().decode("utf-8"))
+    for ril in rilasci:
+        for a in ril.get("assets", []):
+            n = a.get("name", "").lower()
+            if n.endswith(".exe") and ("x64" in n or "amd64" in n):
+                return a["browser_download_url"], ril.get("tag_name", "")
+    return None, None
+
+
+def scarica_installer(log=print):
+    """Scarica l'installer; se non si trova, None (si userà winget)."""
+    url, versione = url_installer()
+    if not url:
+        return None
+    log(f"Scarico Jellyfin {versione}…")
+    p = os.path.join(tempfile.mkdtemp(prefix="dd_jf_"), os.path.basename(urllib.parse.urlparse(url).path))
+    req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(p, "wb") as f:
+        while True:
+            pezzo = r.read(1 << 20)
+            if not pezzo:
+                break
+            f.write(pezzo)
+    return p
+
+
+def script_preparazione(installer=None, scheda=None, cartella_media=None):
+    """Script da amministratore: installa Jellyfin, apre il firewall, attiva il risveglio dalla scheda di rete
+    e dà a Jellyfin (che gira come servizio, con un account suo) il permesso di LEGGERE la cartella dei film."""
+    righe = ["$out = @()"]
+    if installer:
+        righe += [f'$i = Start-Process "{installer}" -ArgumentList "/S" -PassThru -Wait',
+                  '$out += "jellyfin=" + $i.ExitCode']
+    elif installer is None and not percorso_jellyfin():   # riserva: winget, l'installatore di Windows
+        righe += ['$w = Start-Process winget -ArgumentList "install","--id","Jellyfin.Server","-e","--silent",'
+                  '"--accept-package-agreements","--accept-source-agreements" -PassThru -Wait -WindowStyle Hidden',
+                  '$out += "winget=" + $w.ExitCode']
+    righe += [
+        'netsh advfirewall firewall delete rule name="Jellyfin (MyCinema)" | Out-Null',
+        f'netsh advfirewall firewall add rule name="Jellyfin (MyCinema)" dir=in action=allow protocol=TCP '
+        f'localport={PORTA} profile=private,domain | Out-Null',
+        'netsh advfirewall firewall delete rule name="Jellyfin ricerca (MyCinema)" | Out-Null',
+        'netsh advfirewall firewall add rule name="Jellyfin ricerca (MyCinema)" dir=in action=allow protocol=UDP '
+        'localport=7359 profile=private,domain | Out-Null',
+        '$out += "firewall=ok"',
+        '# la rete di casa deve essere «privata», se no Windows blocca la TV',
+        "Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' } | ForEach-Object { "
+        "try { Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory Private -ErrorAction Stop; "
+        '$out += "rete=privata" } catch {} }',
+    ]
+    if cartella_media:
+        righe += [
+            f'$c = "{cartella_media}"',
+            'New-Item -ItemType Directory -Force -Path (Join-Path $c "Serie TV"),(Join-Path $c "Anime"),'
+            '(Join-Path $c "Film") | Out-Null',
+            '$s = Get-CimInstance Win32_Service | Where-Object { $_.Name -like "*jellyfin*" } | Select-Object -First 1',
+            '$acc = if ($s -and $s.StartName) { $s.StartName } else { "" }',
+            '$out += "servizio=" + $acc',
+            '# solo lettura (RX), per la cartella e tutto quello che contiene',
+            'foreach ($sid in "*S-1-5-18","*S-1-5-19","*S-1-5-20") { icacls "$c" /grant "${sid}:(OI)(CI)RX" /T /C /Q '
+            '| Out-Null }',
+            'if ($acc -and $acc -notmatch "LocalSystem|LocalService|NetworkService") { icacls "$c" /grant '
+            '"${acc}:(OI)(CI)RX" /T /C /Q | Out-Null }',
+            '$out += "permessi=ok"',
+        ]
+    if scheda:
+        righe += [
+            f'$n = "{scheda}"',
+            '# solo il «pacchetto magico» sveglia il PC: con il risveglio da traffico qualsiasi si riaccende da solo',
+            'try { Set-NetAdapterPowerManagement -Name $n -WakeOnMagicPacket Enabled -WakeOnPattern Disabled '
+            '-ErrorAction Stop; $out += "pm=ok" } catch { $out += "pm=" + $_.Exception.Message }',
+            'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnMagicPacket" -RegistryValue 1 '
+            '-ErrorAction Stop } catch {}',
+            'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnPattern" -RegistryValue 0 '
+            '-ErrorAction Stop } catch {}',
+            '$d = (Get-NetAdapter -Name $n).InterfaceDescription',
+            'powercfg /deviceenablewake "$d" | Out-Null',
+            '$out += "wake=" + ((powercfg /devicequery wake_armed) -contains $d)',
+        ]
+    righe.append('$out -join "`n" | Out-File -FilePath $ESITO -Encoding utf8')
+    return "\n".join(righe)
+
+
+def avvia_server():
+    """Avvia Jellyfin se è installato ma spento (con l'app vicino all'orologio, se c'è)."""
+    if in_esecuzione():
+        return True
+    exe = percorso_jellyfin()
+    if not exe:
+        return False
+    cartella = os.path.dirname(exe)
+    tray = None
+    for base, _, files in os.walk(cartella):
+        for f in files:
+            if f.lower() == "jellyfin.windows.tray.exe":
+                tray = os.path.join(base, f)
+    subprocess.Popen([tray] if tray else [exe], cwd=cartella, creationflags=NO_WINDOW | 0x00000008)  # DETACHED
+    for _ in range(60):
+        time.sleep(2)
+        if in_esecuzione():
+            return True
+    return False
+
+
+# --------------------------------------------------------------------------- Jellyfin: API
+_ricordo = {}   # risposte di GET /Sessions per pochi secondi: più controlli nello stesso minuto fanno una sola domanda
+RICORDO_S = 4
+
+
+def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30):
+    if metodo == "GET" and percorso.startswith("/Sessions"):
+        chiave = (percorso, token)
+        v = _ricordo.get(chiave)
+        if v and time.time() - v[0] < RICORDO_S:
+            return v[1]
+        r = _richiesta_vera(metodo, percorso, corpo, token, timeout)
+        _ricordo[chiave] = (time.time(), r)
+        if len(_ricordo) > 20:
+            _ricordo.clear()
+        return r
+    return _richiesta_vera(metodo, percorso, corpo, token, timeout)
+
+
+def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30):
+    intest = {"Content-Type": "application/json",
+              "Authorization": CLIENTE + (f', Token="{token}"' if token else "")}
+    dati = json.dumps(corpo).encode("utf-8") if corpo is not None else None
+    req = urllib.request.Request(INDIRIZZO + percorso, data=dati, method=metodo, headers=intest)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            testo = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        dettaglio = exc.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"Jellyfin ha risposto {exc.code} a {percorso.split('?')[0]}: {dettaglio}") from exc
+    return json.loads(testo) if testo.strip().startswith(("{", "[")) else None
+
+
+def configurato():
+    info = in_esecuzione()
+    return bool(info and info.get("StartupWizardCompleted"))
+
+
+def configura(cartella_media, log=print):
+    """Completa la prima configurazione (in italiano), crea l'utente e le librerie Serie TV, Anime e Film.
+    Restituisce {utente, password, token}."""
+    imp = impostazioni.carica()
+    utente = imp.get("jellyfin_utente") or "casa"
+    password = imp.get("jellyfin_password") or secrets.token_urlsafe(9)
+    info = in_esecuzione() or {}
+    if not info.get("StartupWizardCompleted"):
+        log("Prima configurazione di Jellyfin (in italiano)…")
+        for _ in range(10):   # appena installato il server può non essere ancora pronto
+            try:
+                _richiesta("GET", "/Startup/User")
+                break
+            except Exception:
+                time.sleep(3)
+        try:
+            _richiesta("POST", "/Startup/Configuration", {"UICulture": "it", "MetadataCountryCode": "IT",
+                                                         "PreferredMetadataLanguage": "it", "ServerName": "PC di casa"})
+        except Exception:
+            pass
+        _richiesta("POST", "/Startup/User", {"Name": utente, "Password": password})
+        try:
+            _richiesta("POST", "/Startup/RemoteAccess", {"EnableRemoteAccess": True})
+        except Exception:
+            pass
+        _richiesta("POST", "/Startup/Complete")
+        impostazioni.imposta("jellyfin_utente", utente)
+        impostazioni.imposta("jellyfin_password", password)
+    accesso = _richiesta("POST", "/Users/AuthenticateByName", {"Username": utente, "Pw": password})
+    token = accesso["AccessToken"]
+    impostazioni.imposta("jellyfin_token", token)
+    librerie(cartella_media, token, log)
+    return {"utente": utente, "password": password, "token": token}
+
+
+def librerie(cartella_media, token, log=print):
+    """Crea (se mancano) le librerie per le cartelle Serie TV, Anime e Film ordinate da MyCinema."""
+    esistenti = _richiesta("GET", "/Library/VirtualFolders", token=token) or []
+    percorsi_usati = {os.path.normcase(p) for v in esistenti for p in v.get("Locations", [])}
+    nomi_usati = {v.get("Name") for v in esistenti}
+    for nome, sottocartella, tipo in (("Serie TV", "Serie TV", "tvshows"), ("Anime", "Anime", "tvshows"),
+                                      ("Film", "Film", "movies")):
+        p = os.path.join(cartella_media, sottocartella)
+        os.makedirs(p, exist_ok=True)
+        if os.path.normcase(p) in percorsi_usati or nome in nomi_usati:
+            continue
+        log(f"Creo la libreria «{nome}»…")
+        opzioni = {"PreferredMetadataLanguage": "it", "MetadataCountryCode": "IT"}
+        tentativi = [   # le versioni di Jellyfin vogliono la richiesta in modi un po' diversi
+            (urllib.parse.urlencode({"name": nome, "collectionType": tipo, "refreshLibrary": "true"}),
+             {"LibraryOptions": {**opzioni, "PathInfos": [{"Path": p}]}}),
+            (urllib.parse.urlencode({"name": nome, "collectionType": tipo, "paths": p, "refreshLibrary": "true"}),
+             {"LibraryOptions": opzioni}),
+            (urllib.parse.urlencode({"name": nome, "collectionType": tipo, "paths": p, "refreshLibrary": "true"}), {}),
+        ]
+        errori = []
+        for q, corpo in tentativi:
+            try:
+                _richiesta("POST", f"/Library/VirtualFolders?{q}", corpo, token=token)
+                break
+            except RuntimeError as exc:
+                errori.append(str(exc))
+        else:
+            raise RuntimeError(f"Libreria «{nome}» non creata: {errori[-1]}{registro_jellyfin()}")
+
+
+def aggiungi_percorso_librerie(cartella, token=None, log=print):
+    """Fa leggere a Jellyfin anche le cartelle «Serie TV», «Anime» e «Film» dentro `cartella`, aggiungendole alle
+    librerie con quel nome (le cartelle vecchie restano). Crea le librerie che mancano. Restituisce i nomi aggiornati."""
+    token = token or _token()
+    esistenti = _richiesta("GET", "/Library/VirtualFolders", token=token) or []
+    per_nome = {v.get("Name"): v for v in esistenti}
+    fatte = []
+    for nome in ("Serie TV", "Anime", "Film"):
+        p = os.path.join(cartella, nome)
+        os.makedirs(p, exist_ok=True)
+        lib = per_nome.get(nome)
+        if not lib:
+            continue   # la crea librerie() qui sotto
+        if os.path.normcase(p) in {os.path.normcase(x) for x in lib.get("Locations", [])}:
+            continue
+        log(f"Aggiungo {p} alla libreria «{nome}»…")
+        _richiesta("POST", "/Library/VirtualFolders/Paths?refreshLibrary=true",
+                   {"Name": nome, "PathInfo": {"Path": p}}, token=token)
+        fatte.append(nome)
+    librerie(cartella, token, log)
+    return fatte
+
+
+def registro_jellyfin(righe=25):
+    """Le ultime righe del registro di Jellyfin che parlano di errori (per capire cosa non va)."""
+    for base in (os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramData", "")):
+        for rel in (r"jellyfin\log", r"Jellyfin\Server\log"):
+            cartella = os.path.join(base, rel)
+            if not os.path.isdir(cartella):
+                continue
+            files = sorted((os.path.join(cartella, f) for f in os.listdir(cartella)), key=os.path.getmtime)
+            if not files:
+                continue
+            try:
+                with open(files[-1], encoding="utf-8", errors="replace") as f:
+                    testo = f.readlines()
+            except OSError:
+                continue
+            utili = [r.rstrip() for r in testo if "ERR" in r or "Exception" in r or "VirtualFolder" in r]
+            return "\n--- registro Jellyfin ---\n" + "\n".join(utili[-righe:])
+    return ""
+
+
+_refresh = {"ultimo": 0.0, "timer": None}
+REFRESH_MIN_S = 60   # una lettura completa della libreria al massimo al minuto
+
+
+def _aggiorna_ora(token):
+    _refresh["ultimo"] = time.time()
+    _refresh["timer"] = None
+    try:
+        _richiesta("POST", "/Library/Refresh", token=token)
+    except Exception:
+        pass
+
+
+def aggiorna_librerie(percorsi=None):
+    """Dice a Jellyfin che i file sono cambiati.
+    percorsi: [(percorso, "Created" | "Deleted" | "Modified")] → Jellyfin rilegge solo quei file (leggero).
+    Senza percorsi (o se la richiesta mirata non va) rilegge tutta la libreria, ma non più di una volta al
+    minuto: più richieste ravvicinate (Raccolta, pulizia, audio…) diventano una sola lettura."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token or not in_esecuzione():
+        return
+    if percorsi:
+        try:
+            _richiesta("POST", "/Library/Media/Updated",
+                       {"Updates": [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
+            _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
+            return
+        except Exception:
+            logging.info("Jellyfin: aggiornamento mirato non riuscito, rileggo tutta la libreria")
+    if _refresh["timer"] is not None:
+        return   # ce n'è già una in attesa: basta quella
+    attesa = REFRESH_MIN_S - (time.time() - _refresh["ultimo"])
+    if attesa <= 0:
+        _aggiorna_ora(token)
+    else:
+        t = threading.Timer(attesa, _aggiorna_ora, args=(token,))
+        t.daemon = True
+        _refresh["timer"] = t
+        t.start()
+
+
+def in_visione():
+    """Gli id di quello che si sta guardando adesso da Jellyfin (anche in pausa)."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token:
+        return set()
+    try:
+        sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5) or []
+    except Exception:
+        return set()
+    return {s["NowPlayingItem"].get("Id") for s in sessioni if s.get("NowPlayingItem")}
+
+
+def sta_guardando():
+    """True se qualcuno sta guardando qualcosa da Jellyfin (anche in pausa)."""
+    return bool(in_visione())
+
+
+# --------------------------------------------------------------------------- risveglio e riposo
+def scheda_di_rete():
+    """La scheda di rete via cavo collegata: {nome, descrizione, mac, velocita, bus, wol_magic, wol_pattern}."""
+    script = ("$a = Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' } | "
+              "Sort-Object -Property LinkSpeed -Descending | Select-Object -First 1; if ($a) { "
+              "$p = Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction SilentlyContinue; "
+              "$h = Get-NetAdapterHardwareInfo -Name $a.Name -ErrorAction SilentlyContinue; "
+              "[pscustomobject]@{nome=$a.Name; descrizione=$a.InterfaceDescription; mac=$a.MacAddress; "
+              "velocita=$a.LinkSpeed; bus=$(if ($h) { $h.BusNumber } else { $null }); "
+              "pnp=$a.PnPDeviceID; wol_magic=\"$($p.WakeOnMagicPacket)\"; wol_pattern=\"$($p.WakeOnPattern)\"} "
+              "| ConvertTo-Json }")
+    try:
+        out = _ps(script)
+        d = json.loads(out) if out else None
+    except Exception:
+        return None
+    if d:
+        d["usb"] = str(d.get("pnp", "")).upper().startswith("USB")
+        try:
+            armati = subprocess.run(["powercfg", "/devicequery", "wake_armed"], capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", creationflags=NO_WINDOW, timeout=20).stdout
+            desc = (d.get("descrizione") or "").strip().lower()
+            righe = [r.strip().lower() for r in armati.splitlines() if r.strip()]
+            # stessa scheda anche se Windows aggiunge «#2» o accorcia il nome
+            d["sveglia_attiva"] = bool(desc) and any(r == desc or r.startswith(desc[:28]) or desc.startswith(r[:28])
+                                                     for r in righe)
+        except Exception:
+            d["sveglia_attiva"] = None
+    return d
+
+
+def script_blocchi_sospensione():
+    """Script da amministratore: trova i programmi che impediscono la sospensione (powercfg /requests, per esempio
+    Logitech G HUB con la «modalità assenza») e dice a Windows di ignorarli. Il programma continua a funzionare."""
+    return "\n".join([
+        "$out = @()",
+        "$sezione = ''",
+        "foreach ($r in (powercfg /requests)) {",
+        "  if ($r -match '^([A-Z]+):\\s*$') { $sezione = $Matches[1]; continue }",
+        "  if ($sezione -in 'AWAYMODE','SYSTEM' -and $r -match '^\\[PROCESS\\]\\s+(.+)$') {",
+        "    $exe = Split-Path $Matches[1] -Leaf",
+        "    if ($exe -match 'devicedesk|mycinema|jellyfin') { continue }",
+        "    powercfg /requestsoverride PROCESS $exe AWAYMODE SYSTEM EXECUTION | Out-Null",
+        "    $out += \"ignorato=$exe ($sezione)\"",
+        "  }",
+        "}",
+        "if (-not $out) { $out += 'nessuno' }",
+        '$out -join "`n" | Out-File -FilePath $ESITO -Encoding utf8',
+    ])
+
+
+def profilo_rete():
+    """Tipo della rete a cui è collegato il PC: 'Public', 'Private' o 'DomainAuthenticated' (None se non si sa).
+    Con una rete «pubblica» Windows blocca la TV anche se la porta di Jellyfin è aperta."""
+    try:
+        out = _ps("(Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' } | "
+                  "Select-Object -ExpandProperty NetworkCategory) -join ','")
+    except Exception:
+        return None
+    tipi = [t.strip() for t in out.split(",") if t.strip()]
+    if not tipi:
+        return None
+    return "Public" if "Public" in tipi else tipi[0]
+
+
+def script_rete_privata():
+    """Script da amministratore: segna come «privata» la rete di casa (quella usata per uscire su Internet)."""
+    return "\n".join([
+        "$out = @()",
+        "Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' } | ForEach-Object { "
+        "try { Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory Private -ErrorAction Stop; "
+        "$out += \"privata=\" + $_.InterfaceAlias } catch { $out += \"errore=\" + $_.Exception.Message } }",
+        '$out -join "`n" | Out-File -FilePath $ESITO -Encoding utf8',
+    ])
+
+
+def stati_riposo():
+    """Cosa supporta il PC: 'S3' (riposo classico) e/o 'S0' (Modern Standby)."""
+    try:
+        out = subprocess.run(["powercfg", "/a"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                             creationflags=NO_WINDOW, timeout=20).stdout
+    except Exception:
+        return []
+    parte = out.split("\n\n")[0] if out else ""
+    stati = []
+    if "S3" in parte:
+        stati.append("S3")
+    if "S0" in parte:
+        stati.append("S0")
+    return stati
+
+
+def imposta_riposo(minuti):
+    """Riposo automatico dopo «minuti» senza uso (0 = mai), con il PC alla corrente."""
+    subprocess.run(["powercfg", "/change", "standby-timeout-ac", str(int(minuti))], capture_output=True,
+                   creationflags=NO_WINDOW)
+
+
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+
+
+def tieni_sveglio(si):
+    """Impedisce il riposo finché si=True (es. mentre si guarda un film dalla TV)."""
+    try:
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if si else 0))
+    except Exception:
+        pass
+
+
+def secondi_inattivo():
+    """Da quanti secondi nessuno tocca mouse o tastiera di questo PC."""
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    try:
+        li = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+        ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li))
+        return (ctypes.windll.kernel32.GetTickCount() - li.dwTime) / 1000
+    except Exception:
+        return 0
+
+
+def qualcuno_su_jellyfin(secondi=180):
+    """True se un'app Jellyfin (TV, telefono, browser) è aperta e collegata, anche senza guardare niente."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token:
+        return False
+    try:
+        sessioni = _richiesta("GET", f"/Sessions?activeWithinSeconds={secondi}", token=token, timeout=5) or []
+    except Exception:
+        return False
+    return any(x.get("Client") != "MyCinema" for x in sessioni)
+
+
+def sospendi():
+    """Mette il PC in sospensione (come Start › Arresta › Sospendi)."""
+    try:
+        ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
+        return True
+    except Exception:
+        return False
+
+
+def schermo_intero_attivo():
+    """True se c'è un gioco o un video a schermo intero (o una presentazione): allora non sospendo."""
+    try:
+        stato = ctypes.c_int(0)
+        ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato))
+        return stato.value in (2, 3, 4)   # occupato a schermo intero, Direct3D a schermo intero, presentazione
+    except Exception:
+        return False
+
+
+def pacchetto_risveglio(mac, broadcast="255.255.255.255"):
+    """Manda il «pacchetto magico» che accende/sveglia un PC (per provare da un altro PC)."""
+    m = bytes.fromhex(mac.replace("-", "").replace(":", ""))
+    dati = b"\xff" * 6 + m * 16
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        s.sendto(dati, (broadcast, 9))
+
+
+# --------------------------------------------------------------------------- Jellyfin: cosa hai guardato
+def _id_utente(token):
+    """Id dell'utente di MyCinema su Jellyfin (lo salvo, così lo chiedo una volta sola)."""
+    imp = impostazioni.carica()
+    if imp.get("jellyfin_id"):
+        return imp["jellyfin_id"]
+    try:
+        io = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+        uid = io.get("Id") if io else None
+    except RuntimeError:
+        uid = None
+    if not uid:
+        nome = imp.get("jellyfin_utente") or "casa"
+        utenti = _richiesta("GET", "/Users", token=token, timeout=10) or []
+        uid = next((u["Id"] for u in utenti if u.get("Name") == nome), utenti[0]["Id"] if utenti else None)
+    if uid:
+        impostazioni.imposta("jellyfin_id", uid)
+    return uid
+
+
+def _elementi(percorsi, token):
+    """Prova gli indirizzi nell'ordine (cambiano tra le versioni di Jellyfin) e restituisce gli elementi."""
+    errore = None
+    for p in percorsi:
+        try:
+            r = _richiesta("GET", p, token=token, timeout=20)
+        except RuntimeError as exc:
+            errore = exc
+            continue
+        if isinstance(r, dict):
+            return r.get("Items") or []
+        if isinstance(r, list):
+            return r
+    if errore:
+        raise errore
+    return []
+
+
+def _voce(it):
+    """Un elemento di Jellyfin in forma semplice."""
+    ud = it.get("UserData") or {}
+    durata = it.get("RunTimeTicks") or 0
+    posizione = ud.get("PlaybackPositionTicks") or 0
+    return {"tipo": "episodio" if it.get("Type") == "Episode" else "film" if it.get("Type") == "Movie" else it.get("Type"),
+            "serie": it.get("SeriesName") or "", "stagione": it.get("ParentIndexNumber"),
+            "episodio": it.get("IndexNumber"), "titolo": it.get("Name") or "", "anno": it.get("ProductionYear"),
+            "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
+            "data": (ud.get("LastPlayedDate") or "")[:10],
+            "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
+            "durata_min": round(durata / 600_000_000) if durata else None, "volte": ud.get("PlayCount") or 0,
+            "id": it.get("Id"), "posizione_s": posizione / 10_000_000, "durata_s": durata / 10_000_000,
+            "minuti_restanti": round((durata - posizione) / 600_000_000) if durata else None}
+
+
+def attivita_jellyfin():
+    """Quello che hai guardato con Jellyfin (TV, telefono, browser).
+    Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token or not in_esecuzione():
+        return None
+    uid = _id_utente(token)
+    if not uid:
+        return None
+    campi = "Fields=Path&EnableUserData=true&EnableImages=false&EnableTotalRecordCount=false"
+    visti = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}",
+                       f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}"], token)
+    try:
+        continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi}",
+                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi}"], token)
+    except RuntimeError:
+        continua = []
+    try:
+        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi}"], token)
+    except RuntimeError:
+        prossimi = []
+    return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
+            "prossimi": [_voce(i) for i in prossimi], "non_visti": _non_visti(uid, token, campi)}
+
+
+NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora
+_non_visti_ricordo = {"t": 0.0}
+
+
+def _non_visti(uid, token, campi):
+    """Episodi e film che Jellyfin ha ma NON segna come visti (per togliere da MyCinema quelli che hai
+    «tolto dai visti» dalla TV). None = non riletto adesso (è già stato fatto da poco)."""
+    if time.time() - _non_visti_ricordo["t"] < NON_VISTI_OGNI_S:
+        return None
+    try:
+        elementi = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}",
+                              f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}"],
+                             token)
+    except RuntimeError:
+        return None
+    _non_visti_ricordo["t"] = time.time()
+    return [_voce(i) for i in elementi]
+
+
+# --------------------------------------------------------------------------- Jellyfin: scheda video NVIDIA
+def scheda_nvidia():
+    """Nome della scheda NVIDIA (es. «NVIDIA GeForce RTX 2070») o None."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
+                             text=True, timeout=10, creationflags=NO_WINDOW).stdout.strip()
+        return out.splitlines()[0].strip() if out else None
+    except Exception:
+        return None
+
+
+# codec che le schede NVIDIA (da Turing/RTX 20 in poi) decodificano da sole
+DECODIFICA_NVIDIA = ["h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9"]
+
+
+def accelerazione_attiva():
+    """Il tipo di accelerazione impostato in Jellyfin («nvenc», «none»…) o None se non si sa."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token or not in_esecuzione():
+        return None
+    try:
+        conf = _richiesta("GET", "/System/Configuration/encoding", token=token, timeout=10) or {}
+    except RuntimeError:
+        return None
+    return str(conf.get("HardwareAccelerationType") or "none").lower()
+
+
+def attiva_nvidia():
+    """Dice a Jellyfin di usare la scheda NVIDIA per convertire al volo i video che la TV non legge
+    (decodifica e codifica, anche HEVC 10 bit e HDR→SDR). Restituisce la configurazione nuova."""
+    token = impostazioni.carica().get("jellyfin_token")
+    if not token:
+        raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
+    conf = _richiesta("GET", "/System/Configuration/encoding", token=token, timeout=15) or {}
+    nome = scheda_nvidia() or ""
+    codec = list(DECODIFICA_NVIDIA)
+    if any(x in nome.upper() for x in ("RTX 30", "RTX 40", "RTX 50", "RTX A")):
+        codec.append("av1")   # le RTX dalla serie 30 decodificano anche AV1
+    conf.update({
+        "HardwareAccelerationType": "nvenc",
+        "EnableHardwareEncoding": True,
+        "HardwareDecodingCodecs": codec,
+        "EnableDecodingColorDepth10Hevc": True,
+        "EnableDecodingColorDepth10Vp9": True,
+        "EnableEnhancedNvdecDecoder": True,
+        "AllowHevcEncoding": True,
+        "EnableTonemapping": True,        # film HDR: colori giusti anche quando va convertito
+        "TonemappingAlgorithm": conf.get("TonemappingAlgorithm") or "bt2390",
+    })
+    _richiesta("POST", "/System/Configuration/encoding", conf, token=token, timeout=15)
+    return conf
+
+
+# --------------------------------------------------------------------------- Jellyfin: salta la sigla
+MANIFESTO_SIGLA = "https://intro-skipper.org/manifest.json"   # dà la versione giusta per il Jellyfin che lo chiede
+NOME_PLUGIN_SIGLA = "Intro Skipper"
+
+
+def _token():
+    t = impostazioni.carica().get("jellyfin_token")
+    if not t:
+        raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
+    return t
+
+
+def plugin_installati():
+    try:
+        return {p.get("Name"): p for p in (_richiesta("GET", "/Plugins", token=_token(), timeout=10) or [])}
+    except Exception:
+        return {}
+
+
+def salta_sigla_attivo():
+    return NOME_PLUGIN_SIGLA in plugin_installati()
+
+
+# Impostazioni di Intro Skipper per una sigla e un «prossimo episodio» più precisi
+PRECISIONE_SIGLE = {
+    "AnalysisPercent": 40,                  # cerca la sigla nel primo 40% dell'episodio (prima 25%)...
+    "AnalysisLengthLimit": 20,              # ...fino a 20 minuti (prima 10): le scene iniziali lunghe la nascondevano
+    "UseEmbeddedChaptersForAnalysis": True,  # capitoli «Opening/Ending» del file: precisi al secondo
+    "AnimePreviewFromCreditsEnd": True,     # anime: l'anteprima dopo la sigla finale è un pezzo a parte
+    "ScanPreview": True,
+}
+VERSIONE_PRECISIONE = 1   # cambiandola, le serie vengono rianalizzate una volta con le regole nuove
+
+
+def migliora_precisione_sigle(log=print):
+    """Rende più precisi «Salta intro» e il pulsante del prossimo episodio. La prima volta cancella le analisi
+    automatiche fatte con le regole vecchie (quelle corrette a mano restano) e fa ripartire l'analisi."""
+    tok = _token()
+    plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
+    if not plug or not plug.get("Id"):
+        return False
+    conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    voglio = dict(PRECISIONE_SIGLE)
+    if accelerazione_attiva() == "nvenc":
+        voglio["UseHardwareDecoding"] = True   # analisi con la scheda video: molto più veloce
+    cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
+    if cambia:
+        conf.update(cambia)
+        _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
+        log("Intro Skipper: regole più precise per sigla e titoli di coda")
+    if (impostazioni.carica().get("precisione_sigle") or 0) < VERSIONE_PRECISIONE:
+        for modo in ("Introduction", "Credits", "Preview"):
+            try:
+                _richiesta("POST", f"/Intros/EraseTimestamps?mode={modo}&eraseCache=false", token=tok, timeout=60)
+            except Exception:
+                logging.exception("cancella analisi %s", modo)
+        impostazioni.imposta("precisione_sigle", VERSIONE_PRECISIONE)
+        log("Intro Skipper: rianalizzo tutte le serie con le regole nuove")
+        analizza_sigle_ora(tok)
+    return True
+
+
+def analizza_sigle_ora(tok=None):
+    """Fa partire subito l'analisi di sigle e titoli di coda (solo per gli episodi che mancano)."""
+    tok = tok or _token()
+    partite = 0
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        testo = f"{t.get('Category', '')} {t.get('Name', '')} {t.get('Key', '')}".lower()
+        if ("intro" in testo or "segment" in testo) and ("detect" in testo or "analy" in testo or "rilev" in testo):
+            if (t.get("State") or "") != "Running":
+                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+                partite += 1
+    return partite
+
+
+def precisione_sigle(avanzamento=None):
+    """Per ogni stagione: quanti episodi hanno la sigla e i titoli di coda riconosciuti.
+    [{"serie", "stagione", "episodi", "sigla", "coda"}], le stagioni con più buchi prima."""
+    tok = _token()
+    uid = _id_utente(tok)
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Episode", "Recursive": "true", "Fields": "ParentId",
+                                "LocationTypes": "FileSystem"})
+    episodi = (_richiesta("GET", f"/Users/{uid}/Items?{q}", token=tok, timeout=60) or {}).get("Items") or []
+    stagioni = {}
+    for i, e in enumerate(episodi, 1):
+        if avanzamento:
+            avanzamento(i, len(episodi))
+        chiave = (e.get("SeriesName") or "?", e.get("ParentIndexNumber") or 0)
+        v = stagioni.setdefault(chiave, {"serie": chiave[0], "stagione": chiave[1], "episodi": 0, "sigla": 0,
+                                         "coda": 0})
+        v["episodi"] += 1
+        try:
+            r = _richiesta("GET", f"/MediaSegments/{e['Id']}?includeSegmentTypes=Intro&includeSegmentTypes=Outro",
+                           token=tok, timeout=10) or {}
+        except Exception:
+            continue
+        tipi = {str(x.get("Type", "")).lower() for x in r.get("Items") or []}
+        v["sigla"] += "intro" in tipi
+        v["coda"] += "outro" in tipi
+    out = list(stagioni.values())
+    out.sort(key=lambda v: (-(2 * v["episodi"] - v["sigla"] - v["coda"]) / max(v["episodi"], 1),
+                            v["serie"].lower(), v["stagione"]))
+    return out
+
+
+def correggi_sigle(log=print):
+    """Sigla riconosciuta nel posto sbagliato (Intro Skipper).
+
+    Caso tipico (The Last of Us S2): l'episodio comincia direttamente con la sigla, Intro Skipper la segna come
+    «Riassunto» e come «Intro» prende un altro pezzo con la stessa musica a metà della scena. Un riassunto vero
+    cambia da episodio a episodio; una sigla no. Quindi: se in più episodi della stessa serie c'è un «Riassunto»
+    all'inizio lungo esattamente uguale (al decimo di secondo), è la sigla: lo trasformo in «Intro» e tolgo
+    l'«Intro» sbagliata. Le correzioni diventano segmenti «dell'utente»: una nuova analisi non le cancella.
+    Restituisce quanti episodi ho corretto."""
+    tok = _token()
+    if not tok or NOME_PLUGIN_SIGLA not in plugin_installati():
+        return 0
+    uid = _id_utente(tok)
+    q = urllib.parse.urlencode({"IncludeItemTypes": "Episode", "Recursive": "true", "LocationTypes": "FileSystem"})
+    episodi = (_richiesta("GET", f"/Users/{uid}/Items?{q}", token=tok, timeout=60) or {}).get("Items") or []
+    per_serie = {}
+    for e in episodi:
+        per_serie.setdefault(e.get("SeriesId") or e.get("SeriesName"), []).append(e)
+    corretti = 0
+    for eps in per_serie.values():
+        inizio = []   # (episodio, riassunto all'inizio, segmenti)
+        for e in eps:
+            try:
+                seg = _richiesta("GET", f"/Episode/{e['Id']}/Segments", token=tok, timeout=15) or []
+            except Exception:
+                continue
+            rias = [x for x in seg if x.get("Type") == "Recap" and not x.get("Suppressed") and x.get("Start", 99) < 3]
+            if rias:
+                inizio.append((e, rias[0], seg))
+        for e, r, seg in inizio:
+            durata = r["End"] - r["Start"]
+            uguali = [x for _, x, _ in inizio if x is not r and abs((x["End"] - x["Start"]) - durata) <= 0.1]
+            if not uguali or not 20 <= durata <= 150:
+                continue
+            if any(x.get("Type") == "Introduction" and x.get("Source") == "User" for x in seg):
+                continue   # sistemato a mano: non tocco
+            try:
+                for x in seg:
+                    if x.get("Type") == "Introduction" and not x.get("Suppressed"):
+                        _richiesta("DELETE", f"/Episode/{e['Id']}/Segments/{x['Id']}", token=tok, timeout=15)
+                _richiesta("PUT", f"/Episode/{e['Id']}/Segments/{r['Id']}",
+                           {"Start": r["Start"], "End": r["End"], "Type": 0}, token=tok, timeout=15)
+                corretti += 1
+                log(f"Sigla corretta: {e.get('SeriesName')} S{e.get('ParentIndexNumber') or 0:02d}"
+                    f"E{e.get('IndexNumber') or 0:02d} (0:00–{int(r['End']) // 60}:{int(r['End']) % 60:02d})")
+            except Exception as exc:
+                logging.warning("correggi sigla %s: %s", e.get("Name"), exc)
+    return corretti
+
+
+def titoli_di_coda_con_pulsante(log=print):
+    """Intro Skipper: riconosce anche i titoli di coda e NON li salta da solo. Così nell'app Jellyfin, quando
+    arrivano i titoli di coda, compare il pulsante per il prossimo episodio già selezionato (basta premere OK).
+    Restituisce True se la configurazione è a posto."""
+    tok = _token()
+    plug = plugin_installati().get(NOME_PLUGIN_SIGLA)
+    if not plug or not plug.get("Id"):
+        return False
+    conf = _richiesta("GET", f"/Plugins/{plug['Id']}/Configuration", token=tok) or {}
+    voglio = {"ScanCredits": True, "AutoSkipCredits": False, "ScanIntroduction": True, "AutoDetectIntros": True}
+    cambia = {k: v for k, v in voglio.items() if k in conf and conf[k] != v}
+    if cambia:
+        conf.update(cambia)
+        _richiesta("POST", f"/Plugins/{plug['Id']}/Configuration", conf, token=tok)
+        log("Intro Skipper: riconosce i titoli di coda e mostra il pulsante per il prossimo episodio")
+    return True
+
+
+def installa_salta_sigla(log=print):
+    """Installa in Jellyfin il plugin «Intro Skipper» (riconosce sigla e titoli di coda ascoltando l'audio degli
+    episodi), riavvia il server e fa partire la prima analisi. Sulla TV compare «Salta intro»."""
+    tok = _token()
+    repos = _richiesta("GET", "/Repositories", token=tok) or []
+    if not any("intro-skipper" in (r.get("Url") or "") for r in repos):
+        repos.append({"Name": NOME_PLUGIN_SIGLA, "Url": MANIFESTO_SIGLA, "Enabled": True})
+        _richiesta("POST", "/Repositories", repos, token=tok)
+        log("Aggiunto il catalogo dei plugin di Intro Skipper")
+    if not salta_sigla_attivo():
+        p = None
+        for _ in range(6):   # appena aggiunto il catalogo, Jellyfin può metterci un po' a leggerlo
+            pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+            p = next((x for x in pacchetti if (x.get("name") or "").lower() == NOME_PLUGIN_SIGLA.lower()), None)
+            if p and p.get("versions"):
+                break
+            time.sleep(10)
+        if not p or not p.get("versions"):
+            raise RuntimeError("il plugin Intro Skipper non è disponibile per questa versione di Jellyfin")
+        v = p["versions"][0]
+        q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
+                                    "repositoryUrl": v.get("repositoryUrl") or MANIFESTO_SIGLA})
+        log(f"Installo {NOME_PLUGIN_SIGLA} {v.get('version', '')}…")
+        _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
+        time.sleep(20)   # il tempo di scaricarlo (si attiva al riavvio)
+        log("Riavvio Jellyfin per attivarlo…")
+        try:
+            _richiesta("POST", "/System/Restart", token=tok)
+        except Exception:
+            pass
+        time.sleep(8)
+        for _ in range(60):
+            if in_esecuzione():
+                break
+            time.sleep(3)
+        time.sleep(5)
+    try:
+        titoli_di_coda_con_pulsante(log)
+        migliora_precisione_sigle(log)
+    except Exception:
+        logging.exception("titoli di coda")
+    # prima analisi degli episodi (poi la fa da solo per quelli nuovi)
+    try:
+        for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+            testo = f"{t.get('Category', '')} {t.get('Name', '')}".lower()
+            if "intro" in testo and ("detect" in testo or "analy" in testo or "rilev" in testo):
+                _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
+                log(f"Avviata l'analisi: {t.get('Name')}")
+    except Exception:
+        pass
+    return salta_sigla_attivo()
+
+
+# --------------------------------------------------------------------------- Jellyfin: saghe come collezioni
+def crea_collezioni(saghe, log=print):
+    """saghe: {nome_saga: [percorsi dei film]} — crea (o completa) in Jellyfin una «Collezione» per ogni saga con
+    almeno 2 film, così sulla TV stanno insieme e in ordine. Restituisce quante ne ha create o aggiornate."""
+    tok = _token()
+    uid = _id_utente(tok)
+    film = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Path",
+                      f"/Items?userId={uid}&IncludeItemTypes=Movie&Recursive=true&Fields=Path"], tok)
+    per_percorso = {os.path.normcase(f.get("Path") or ""): f["Id"] for f in film}
+    esistenti = {c.get("Name"): c["Id"] for c in _elementi(
+        [f"/Users/{uid}/Items?IncludeItemTypes=BoxSet&Recursive=true",
+         f"/Items?userId={uid}&IncludeItemTypes=BoxSet&Recursive=true"], tok)}
+    fatte = 0
+    for nome, percorsi in saghe.items():
+        ids = [per_percorso[os.path.normcase(p)] for p in percorsi if os.path.normcase(p) in per_percorso]
+        if len(ids) < 2:
+            continue
+        if nome in esistenti:
+            _richiesta("POST", f"/Collections/{esistenti[nome]}/Items?ids={','.join(ids)}", token=tok)
+        else:
+            q = urllib.parse.urlencode({"name": nome, "ids": ",".join(ids)})
+            _richiesta("POST", f"/Collections?{q}", token=tok)
+            log(f"Collezione creata: {nome}")
+        fatte += 1
+    return fatte
+
+
+# --------------------------------------------------------------------------- Jellyfin: guarda su un'altra app
+def dispositivi_jellyfin():
+    """Le app Jellyfin aperte adesso che si possono comandare (TV, telefoni, browser).
+    [{"sessione", "nome", "app", "sta_guardando"}]"""
+    tok = _token()
+    uid = _id_utente(tok)
+    sessioni = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=900", token=tok,
+                          timeout=10) or []
+    out = []
+    for s in sessioni:
+        if not s.get("SupportsRemoteControl") or s.get("Client") == "MyCinema":
+            continue
+        out.append({"sessione": s["Id"], "nome": s.get("DeviceName") or s.get("Client") or "Dispositivo",
+                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name")})
+    return out
+
+
+_indice = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
+INDICE_VALIDO_S = 600   # la mappa dei file di Jellyfin vale 10 minuti
+
+
+def _indice_jellyfin(forza=False):
+    """Mappa dei file di Jellyfin: percorso → id, (serie, stagione, episodio) → id, film → id.
+    Si legge una volta e serve a tante richieste (prima ognuna scorreva l'intera libreria)."""
+    adesso = time.time()
+    if not forza and _indice["percorsi"] and adesso - _indice["t"] < INDICE_VALIDO_S:
+        return _indice
+    from core import catalogo, visti
+    tok = _token()
+    uid = _id_utente(tok)
+    q = "Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path&EnableUserData=false&EnableImages=false&EnableTotalRecordCount=false"
+    percorsi, episodi, film = {}, {}, []
+    for it in _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok):
+        if it.get("Path"):
+            percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
+        if it.get("Type") == "Episode" and it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
+            nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
+            episodi[(catalogo.chiave(nome), int(it["ParentIndexNumber"]), int(it["IndexNumber"]))] = it["Id"]
+        elif it.get("Type") == "Movie":
+            film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
+    _indice.update(t=adesso, percorsi=percorsi, episodi=episodi, film=film)
+    return _indice
+
+
+def _id_di(voce):
+    """Id in Jellyfin di una voce {"percorso"} o {"serie","stagione","episodio"} o {"titolo","anno"}; None se non c'è."""
+    from core import catalogo
+    for tentativo in (0, 1):   # la seconda volta rilegge la mappa (file arrivato da poco)
+        ind = _indice_jellyfin(forza=bool(tentativo) and time.time() - _indice["t"] > 120)
+        if voce.get("percorso"):
+            trovato = ind["percorsi"].get(os.path.normcase(os.path.abspath(voce["percorso"])))
+            if trovato:
+                return trovato
+        if voce.get("tipo") == "episodio" and voce.get("serie") is not None:
+            trovato = ind["episodi"].get((catalogo.chiave(voce["serie"]), int(voce["stagione"]), int(voce["episodio"])))
+            if trovato:
+                return trovato
+        if voce.get("tipo") == "film":
+            k = catalogo.chiave(voce.get("titolo") or "")
+            candidati = [(a, i) for c, a, i in ind["film"] if c == k]
+            if len(candidati) > 1 and voce.get("anno"):
+                candidati = [x for x in candidati if x[0] == voce["anno"]] or candidati
+            if len(candidati) == 1 or (candidati and voce.get("anno")):
+                return candidati[0][1]
+    return None
+
+
+def segna_non_visto(item):
+    tok = _token()
+    uid = _id_utente(tok)
+    for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+        try:
+            _richiesta("DELETE", percorso, token=tok, timeout=10)
+            return True
+        except RuntimeError:
+            continue
+    return False
+
+
+def rifletti_visto(voci, visto=True):
+    """Porta su Jellyfin quello che hai segnato (o tolto) a mano in MyCinema, così la TV e il telefono lo vedono
+    uguale. voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}].
+    Restituisce quanti ne ha aggiornati (0 se Jellyfin non c'è: non è un errore)."""
+    if not impostazioni.carica().get("jellyfin_token") or not in_esecuzione():
+        return 0
+    fatti = 0
+    for v in voci:
+        try:
+            item = _id_di(v)
+            if item and (segna_visto(item) if visto else segna_non_visto(item)):
+                fatti += 1
+        except Exception:
+            logging.exception("visto in Jellyfin")
+    return fatti
+
+
+def id_elemento(percorso):
+    """Id in Jellyfin del file (episodio o film) con questo percorso."""
+    try:
+        trovato = _id_di({"percorso": percorso})
+        if trovato:
+            return trovato
+    except Exception:
+        logging.exception("mappa file Jellyfin")
+    tok = _token()
+    uid = _id_utente(tok)
+    nome = os.path.splitext(os.path.basename(percorso))[0]
+    cerca = urllib.parse.quote(nome[:60])
+    candidati = _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
+                           f"&SearchTerm={cerca}",
+                           f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
+                           f"&SearchTerm={cerca}"], tok)
+    giusto = os.path.normcase(os.path.abspath(percorso))
+    for c in candidati:
+        if os.path.normcase(c.get("Path") or "") == giusto:
+            return c["Id"]
+    return None   # (la mappa dei file, già riletta sopra, è l'unico modo in cui scorro tutta la libreria)
+
+
+def riproduci_su(sessione, percorso):
+    """Fa partire il file sull'app Jellyfin scelta (dal punto in cui eri arrivato, se l'avevi iniziato)."""
+    tok = _token()
+    item = id_elemento(percorso)
+    if not item:
+        raise RuntimeError("Jellyfin non conosce ancora questo file: premi «Aggiorna librerie» e riprova tra poco")
+    _richiesta("POST", f"/Sessions/{sessione}/Playing?playCommand=PlayNow&itemIds={item}", token=tok, timeout=15)
+    return item
+
+
+def in_riproduzione():
+    """Cosa si sta guardando adesso e dove: [{"sessione", "nome", "titolo", "item", "posizione"}]."""
+    tok = _token()
+    uid = _id_utente(tok)
+    out = []
+    for x in _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
+                        timeout=10) or []:
+        np_ = x.get("NowPlayingItem")
+        if not np_ or x.get("Client") == "MyCinema":
+            continue
+        titolo = np_.get("Name") or ""
+        if np_.get("SeriesName"):
+            titolo = f"{np_['SeriesName']} S{np_.get('ParentIndexNumber') or 0:02d}E{np_.get('IndexNumber') or 0:02d}"
+        out.append({"sessione": x["Id"], "nome": x.get("DeviceName") or x.get("Client") or "", "titolo": titolo,
+                    "item": np_["Id"], "posizione": (x.get("PlayState") or {}).get("PositionTicks") or 0})
+    return out
+
+
+def sposta(da, a):
+    """Passa quello che si sta guardando dal dispositivo «da» al dispositivo «a», dallo stesso punto.
+    da: voce di in_riproduzione(); a: sessione di destinazione."""
+    tok = _token()
+    q = urllib.parse.urlencode({"playCommand": "PlayNow", "itemIds": da["item"],
+                                "startPositionTicks": max(int(da["posizione"]) - 30_000_000, 0)})  # 3 s prima
+    _richiesta("POST", f"/Sessions/{a}/Playing?{q}", token=tok, timeout=15)
+    try:
+        _richiesta("POST", f"/Sessions/{da['sessione']}/Playing/Stop", token=tok, timeout=10)
+    except Exception:
+        pass
+
+
+# --------------------------------------------------------------------------- «ti sei addormentato?»
+def sessioni_complete():
+    tok = _token()
+    uid = _id_utente(tok)
+    return _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
+                      timeout=10) or []
+
+
+def chiedi_se_sveglio(sessione, titolo):
+    """Messaggio sulla TV per un minuto: basta pausa e play per dire «ci sono»."""
+    _richiesta("POST", f"/Sessions/{sessione}/Message",
+               {"Header": "Sei sveglio? 👀", "Text": f"È partito da solo {titolo}. Se ci sei, metti in Pausa qualche "
+                "secondo e poi Play: così so dove sei arrivato.", "TimeoutMs": 60000}, token=_token(), timeout=10)
+
+
+def pausa_film(sessione, quarto):
+    """Film: pausa a ogni quarto con la domanda sulla TV. Premendo Play si continua da lì."""
+    tok = _token()
+    _richiesta("POST", f"/Sessions/{sessione}/Playing/Pause", token=tok, timeout=10)
+    try:
+        _richiesta("POST", f"/Sessions/{sessione}/Message",
+                   {"Header": "Sei sveglio? 👀", "Text": f"Sei a {quarto}/4 del film: l'ho messo in pausa. "
+                    "Premi Play per continuare.", "TimeoutMs": 60000}, token=tok, timeout=10)
+    except Exception:
+        pass
+
+
+def pausa_sonno(sessione):
+    """Mette in pausa e scrive sulla TV perché."""
+    tok = _token()
+    try:
+        _richiesta("POST", f"/Sessions/{sessione}/Message",
+                   {"Header": "Ti sei addormentato? 😴", "Text": "Ho messo in pausa e segnato dov'eri arrivato. "
+                    "Premi Play per continuare.", "TimeoutMs": 60000}, token=tok, timeout=10)
+    except Exception:
+        pass
+    _richiesta("POST", f"/Sessions/{sessione}/Playing/Pause", token=tok, timeout=10)
+
+
+def _dati_utente(item, dati, tok, uid):
+    for metodo, percorso in (("POST", f"/UserItems/{item}/UserData?userId={uid}"),
+                             ("POST", f"/Users/{uid}/Items/{item}/UserData")):
+        try:
+            return _richiesta(metodo, percorso, dati, token=tok, timeout=10)
+        except RuntimeError:
+            continue
+    raise RuntimeError("Jellyfin non accetta la modifica del punto di visione")
+
+
+def torna_al_segnalibro(seg):
+    """Rimette il punto dov'eri e toglie il «visto» agli episodi andati avanti mentre dormivi.
+    Restituisce gli episodi tolti come [(serie, stagione, episodio)] per aggiornare anche MyCinema."""
+    tok = _token()
+    uid = _id_utente(tok)
+    tolti = []
+    for item in seg["andati_avanti"]:
+        for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+            try:
+                _richiesta("DELETE", percorso, token=tok, timeout=10)
+                break
+            except RuntimeError:
+                continue
+        try:
+            it = _elementi([f"/Users/{uid}/Items?Ids={item}&Fields=Path", f"/Items?userId={uid}&Ids={item}&Fields=Path"],
+                           tok)
+            if it and it[0].get("Type") == "Episode":
+                v = _voce(it[0])
+                tolti.append((v["percorso"], v["serie"], v["stagione"], v["episodio"]))
+        except Exception:
+            pass
+    for item in seg["andati_avanti"]:   # quelli partiti mentre dormivi: da capo
+        if item != seg["item"]:
+            try:
+                _dati_utente(item, {"PlaybackPositionTicks": 0, "Played": False}, tok, uid)
+            except RuntimeError:
+                pass
+    _dati_utente(seg["item"], {"PlaybackPositionTicks": int(seg["posizione"] * 10_000_000), "Played": False},
+                 tok, uid)
+    return tolti
+
+
+# --------------------------------------------------------------------------- visto ai titoli di coda
+_coda_cache = {}
+
+
+def inizio_titoli_coda(item):
+    """Secondo in cui iniziano i titoli di coda (riconosciuti dal plugin Intro Skipper), o None."""
+    if item in _coda_cache:
+        return _coda_cache[item]
+    tok = _token()
+    inizio = None
+    try:   # Jellyfin 10.10+: «segmenti» (il plugin li scrive come Outro)
+        r = _richiesta("GET", f"/MediaSegments/{item}?includeSegmentTypes=Outro", token=tok, timeout=10) or {}
+        segmenti = [x for x in r.get("Items") or [] if str(x.get("Type", "")).lower() == "outro"]
+        if segmenti:
+            inizio = min(x.get("StartTicks", 0) for x in segmenti) / 10_000_000
+    except RuntimeError:
+        pass
+    if inizio is None:   # versioni del plugin che hanno un indirizzo loro
+        for percorso in (f"/Episode/{item}/IntroSkipperSegments", f"/Episode/{item}/Timestamps"):
+            try:
+                r = _richiesta("GET", percorso, token=tok, timeout=10) or {}
+            except RuntimeError:
+                continue
+            c = r.get("Credits") or r.get("Outro") or {}
+            if c.get("Valid", True) and c.get("Start"):
+                inizio = float(c["Start"])
+                break
+    _coda_cache[item] = inizio
+    return inizio
+
+
+def segna_visto(item):
+    tok = _token()
+    uid = _id_utente(tok)
+    for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+        try:
+            _richiesta("POST", percorso, token=tok, timeout=10)
+            return True
+        except RuntimeError:
+            continue
+    return False
+
+
+def visti_ai_titoli_di_coda(attivita, log=print):
+    """Episodi e film lasciati «a metà» ma già arrivati ai titoli di coda: li segno come visti.
+    Restituisce quanti ne ha segnati."""
+    fatti = 0
+    for v in (attivita or {}).get("continua", []):
+        if not v.get("id") or not v.get("posizione_s"):
+            continue
+        coda = inizio_titoli_coda(v["id"])
+        if coda and coda > 60 and v["posizione_s"] >= coda - 15:
+            if segna_visto(v["id"]):
+                fatti += 1
+                log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}")
+    return fatti
+
+
+# --------------------------------------------------------------------------- Jellyfin: plugin utili e anteprime
+PLUGIN_EXTRA = {   # nome nel catalogo: (a cosa serve, catalogo; None = quello ufficiale di Jellyfin)
+    "Subtitle Extract": ("estrae i sottotitoli interni: niente ritardi quando la TV deve convertire", None),
+    "AniList": ("trame, locandine e titoli degli anime da AniList", None),
+    "Playback Reporting": ("statistiche dettagliate: cosa guardi, quanto, su quale dispositivo", None),
+}
+
+
+def installa_plugin(nomi, log=print, riavvia=True):
+    """Installa dal catalogo i plugin mancanti (tra quelli in nomi) e riavvia Jellyfin una volta sola.
+    Restituisce {nome: True/False}."""
+    tok = _token()
+    gia = plugin_installati()
+    pacchetti = None
+    esito, nuovi = {}, False
+    for nome in nomi:
+        if nome in gia:
+            esito[nome] = True
+            continue
+        if pacchetti is None:
+            pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+        p = next((x for x in pacchetti if (x.get("name") or "").lower() == nome.lower()), None)
+        if not p or not p.get("versions"):
+            log(f"{nome}: non disponibile per questa versione di Jellyfin")
+            esito[nome] = False
+            continue
+        v = p["versions"][0]
+        q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
+                                    "repositoryUrl": v.get("repositoryUrl") or ""})
+        log(f"Installo {nome} {v.get('version', '')}…")
+        try:
+            _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
+            esito[nome], nuovi = True, True
+        except RuntimeError as exc:
+            log(f"{nome}: {exc}")
+            esito[nome] = False
+    if nuovi and riavvia:
+        time.sleep(20)
+        log("Riavvio Jellyfin per attivare i plugin…")
+        try:
+            _richiesta("POST", "/System/Restart", token=tok)
+        except Exception:
+            pass
+        time.sleep(8)
+        for _ in range(60):
+            if in_esecuzione():
+                break
+            time.sleep(3)
+        time.sleep(5)
+    return esito
+
+
+OGNI_ORE_ANTEPRIME = 2     # le anteprime si creano anche di giorno, ogni 2 ore (solo per i video che non le hanno):
+                           # mentre guardi qualcosa MyCinema le ferma, e le fa ripartire quando hai finito
+_ORA = 36_000_000_000      # un'ora in «tick» di Jellyfin
+
+
+def _attivita_anteprime(tok):
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+        if "trickplay" in (t.get("Key") or t.get("Name") or "").lower():
+            return t
+    return None
+
+
+def _a_intervalli(t, ore=None):
+    ore = ore or OGNI_ORE_ANTEPRIME
+    trig = (t or {}).get("Triggers") or []
+    return len(trig) == 1 and trig[0].get("Type") == "IntervalTrigger" and trig[0].get("IntervalTicks") == ore * _ORA
+
+
+def attiva_anteprime(log=print):
+    """Anteprime mentre scorri (Trickplay): le miniature delle scene quando vai avanti o indietro.
+    Le crea per le librerie Serie TV, Anime e Film, ogni 2 ore (solo per i video che non le hanno ancora).
+    Crearle occupa la scheda video e il disco: mentre guardi qualcosa MyCinema le ferma e poi le fa ripartire."""
+    tok = _token()
+    fatte = 0
+    for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if lib.get("CollectionType") not in ("tvshows", "movies"):
+            continue
+        opz = dict(lib.get("LibraryOptions") or {})
+        opz.update({"EnableTrickplayImageExtraction": True, "ExtractTrickplayImagesDuringLibraryScan": False})
+        _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
+                   token=tok)
+        fatte += 1
+    try:
+        conf = _richiesta("GET", "/System/Configuration", token=tok) or {}
+        t = dict(conf.get("TrickplayOptions") or {})
+        hw = accelerazione_attiva() == "nvenc"
+        t.update({"EnableHwAcceleration": hw, "EnableHwEncoding": hw, "ProcessThreads": 1})
+        conf["TrickplayOptions"] = t
+        _richiesta("POST", "/System/Configuration", conf, token=tok)
+    except Exception:
+        pass
+    try:
+        t = _attivita_anteprime(tok)
+        if t:
+            _richiesta("POST", f"/ScheduledTasks/{t['Id']}/Triggers",
+                       [{"Type": "IntervalTrigger", "IntervalTicks": OGNI_ORE_ANTEPRIME * _ORA}], token=tok)
+    except Exception:
+        pass
+    log(f"Anteprime attivate in {fatte} librerie (si creano ogni 2 ore, in pausa mentre guardi)")
+    return fatte
+
+
+def anteprime_attive():
+    """Vere solo se sono attive e impostate come vuole MyCinema (ogni 2 ore, non durante la scansione)."""
+    try:
+        tok = _token()
+        libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
+        video = [x for x in libs if x.get("CollectionType") in ("tvshows", "movies")]
+        if not video:
+            return False
+        for x in video:
+            o = x.get("LibraryOptions") or {}
+            if not o.get("EnableTrickplayImageExtraction") or o.get("ExtractTrickplayImagesDuringLibraryScan"):
+                return False
+        return bool(_a_intervalli(_attivita_anteprime(tok)))
+    except Exception:
+        return False
+
+
+def sistema_anteprime_vecchie(log=print):
+    """Chi aveva attivato le anteprime con una versione precedente: le sistemo senza chiedere."""
+    try:
+        tok = _token()
+        libs = _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []
+        if any((x.get("LibraryOptions") or {}).get("EnableTrickplayImageExtraction") for x in libs) \
+                and not anteprime_attive():
+            attiva_anteprime(log)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def anime_con_anilist(log=print):
+    """Nella libreria «Anime» mette AniList come prima fonte di trame e immagini (dopo l'installazione del plugin)."""
+    tok = _token()
+    for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+        if (lib.get("Name") or "").lower() != "anime":
+            continue
+        opz = dict(lib.get("LibraryOptions") or {})
+        tipi = [t for t in opz.get("TypeOptions") or [] if t.get("Type") not in ("Series", "Season", "Episode")]
+        for tipo in ("Series", "Season", "Episode"):
+            tipi.append({"Type": tipo, "MetadataFetchers": ["AniList", "TheMovieDb"],
+                         "MetadataFetcherOrder": ["AniList", "TheMovieDb"],
+                         "ImageFetchers": ["AniList", "TheMovieDb"], "ImageFetcherOrder": ["AniList", "TheMovieDb"]})
+        opz["TypeOptions"] = tipi
+        _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
+                   token=tok)
+        log("AniList impostato per la libreria Anime")
+        try:
+            _richiesta("POST", f"/Items/{lib.get('ItemId')}/Refresh?metadataRefreshMode=FullRefresh"
+                               "&imageRefreshMode=FullRefresh&replaceAllMetadata=false", token=tok)
+        except Exception:
+            pass
+        return True
+    return False
+
+
+def statistiche_riproduzione():
+    """Dal plugin Playback Reporting: ore per dispositivo e quante volte la TV ha dovuto convertire.
+    {"dispositivi": [(nome, ore)], "metodi": {"DirectPlay": n, "Transcode": n, ...}} o None."""
+    tok = _token()
+
+    def query(sql):
+        r = _richiesta("POST", "/user_usage_stats/submit_custom_query",
+                       {"CustomQueryString": sql, "ReplaceUserId": True}, token=tok, timeout=20) or {}
+        return r.get("results") or []
+    try:
+        disp = query("SELECT DeviceName, SUM(PlayDuration) FROM PlaybackActivity GROUP BY DeviceName "
+                     "ORDER BY 2 DESC LIMIT 8")
+        metodi = query("SELECT PlaybackMethod, COUNT(*) FROM PlaybackActivity GROUP BY PlaybackMethod")
+    except RuntimeError:
+        return None
+    return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
+            "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi}}
+
+
+# --------------------------------------------------------------------------- lavori pesanti: pausa mentre guardi
+def _pesante(t):
+    """Anteprime, scansione della libreria, analisi delle sigle: usano disco e scheda video."""
+    testo = f"{t.get('Key') or ''} {t.get('Name') or ''}".lower()
+    return ("trickplay" in testo or (t.get("Key") or "") == "RefreshLibrary" or "intro" in testo
+            or "segment" in testo or "chapter" in testo)
+
+
+def ferma_lavori_pesanti():
+    """Ferma i lavori pesanti di Jellyfin in corso e ricorda quali erano (per farli ripartire dopo)."""
+    tok = _token()
+    fermati = []
+    for t in _richiesta("GET", "/ScheduledTasks", token=tok, timeout=10) or []:
+        if _pesante(t) and (t.get("State") or "") in ("Running", "Cancelling"):
+            try:
+                _richiesta("DELETE", f"/ScheduledTasks/Running/{t['Id']}", token=tok, timeout=10)
+                fermati.append(t["Id"])
+            except Exception:
+                pass
+    if fermati:
+        imp = impostazioni.carica()
+        impostazioni.imposta("jellyfin_fermati", sorted(set(imp.get("jellyfin_fermati") or []) | set(fermati)))
+    return fermati
+
+
+def riprendi_lavori_pesanti():
+    """Fa ripartire i lavori fermati mentre guardavi (riprendono da dove erano: rifanno solo quello che manca)."""
+    ids = impostazioni.carica().get("jellyfin_fermati") or []
+    if not ids:
+        return []
+    tok = _token()
+    ripartiti = []
+    for i in ids:
+        try:
+            _richiesta("POST", f"/ScheduledTasks/Running/{i}", token=tok, timeout=10)
+            ripartiti.append(i)
+        except Exception:
+            pass
+    impostazioni.imposta("jellyfin_fermati", [])
+    return ripartiti

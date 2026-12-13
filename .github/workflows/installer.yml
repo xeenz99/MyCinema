@@ -1,0 +1,69 @@
+# Crea l'installer di MyCinema solo su richiesta o quando viene creato un tag di release.
+# I commit di sviluppo non devono ricompilare l'installer a ogni modifica.
+name: Installer MyCinema
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Numero di versione
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
+          else { $v = (Select-String -Path core/versione.py -Pattern 'VERSIONE = "(.+)"').Matches[0].Groups[1].Value }
+          (Get-Content core/versione.py) -replace 'VERSIONE = ".*"', "VERSIONE = `"$v`"" -replace 'REPO = ".*"', "REPO = `"${{ github.repository }}`"" | Set-Content core/versione.py
+          "VERSIONE=$v" >> $env:GITHUB_ENV
+      - name: Versione nuova?
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$env:VERSIONE" --repo "${{ github.repository }}" 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) { "NUOVA=true" >> $env:GITHUB_ENV; "Nuova versione: $env:VERSIONE" }
+          else { "NUOVA=false" >> $env:GITHUB_ENV; "La release v$env:VERSIONE esiste gia'" }
+          exit 0
+      - run: python -m pip install -r requisiti.txt
+      - run: python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-data customtkinter --hidden-import pystray._win32 MyCinema.py
+      - name: La nuova grafica è nel programma?
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist\MyCinema\_internal\ui_web\index.html)) { throw "manca la cartella ui_web" }
+          if (-not (Test-Path dist\MyCinema\_internal\webview)) { throw "manca pywebview" }
+          "nuova grafica: ok"
+      - name: Il programma compilato si apre?
+        shell: pwsh
+        env:
+          MYCINEMA_FOTO: ${{ runner.temp }}\controllo
+          MYCINEMA_FOTO_RAPIDO: "1"
+        run: |
+          $p = Start-Process dist\MyCinema\MyCinema.exe -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "MyCinema.exe non si è chiuso da solo" }
+          $foto = @(Get-ChildItem "$env:MYCINEMA_FOTO\*.png" -ErrorAction SilentlyContinue)
+          $err = Get-Content "$env:MYCINEMA_FOTO\errori.txt" -Raw -ErrorAction SilentlyContinue
+          "schermate: $($foto.Count)"; $err
+          if ($foto.Count -lt 7) { throw "il programma compilato non ha aperto tutte le pagine" }
+          if ($err) { throw "errori nel programma compilato" }
+      - run: choco install innosetup -y --no-progress
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" installer\MyCinema.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyCinema-Installer
+          path: dist/MyCinema_Setup_*.exe
+      - name: Pubblica la Release
+        if: env.NUOVA == 'true' && (github.ref_type == 'tag' || github.ref_name == 'main')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSIONE }}
+          name: MyCinema ${{ env.VERSIONE }}
+          target_commitish: ${{ github.sha }}
+          files: dist/MyCinema_Setup_*.exe
+          body_path: NOVITA.md

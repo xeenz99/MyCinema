@@ -1,0 +1,111 @@
+"""Prove di regressione per la creazione dei backup.
+
+Eseguire dalla cartella principale: python prove/prove_backup.py
+"""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
+os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_backup_prova_"))
+
+from core import backup  # noqa: E402
+
+
+class ProveBackup(unittest.TestCase):
+    def test_copia_cartella_registra_file_non_copiati(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "sorgente")
+            destinazione = os.path.join(base, "destinazione")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "dati.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            errori = []
+            with mock.patch.object(backup.shutil, "copy2", side_effect=OSError("disco non disponibile")):
+                copiati = backup._copia_cartella(sorgente, destinazione, errori=errori)
+
+            self.assertEqual(copiati, 0)
+            self.assertEqual(len(errori), 1)
+            self.assertIn("disco non disponibile", errori[0])
+
+    def test_sorgente_mancante_non_produce_backup_vuoto(self):
+        with tempfile.TemporaryDirectory() as base:
+            with self.assertRaises(FileNotFoundError):
+                backup._copia_cartella(os.path.join(base, "inesistente"), os.path.join(base, "dest"))
+
+    def test_backup_incompleto_viene_interrotto_e_non_pubblicato(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.shutil, "copy2", side_effect=OSError("scrittura negata")), \
+                 mock.patch.object(backup.impostazioni, "imposta") as salva_impostazione:
+                with self.assertRaisesRegex(RuntimeError, "Backup interrotto"):
+                    backup.fai(log=lambda *_: None)
+
+            self.assertEqual(os.listdir(destinazione), [])
+            salva_impostazione.assert_not_called()
+
+    def test_rotazione_non_elimina_copie_di_sicurezza_ripristino(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            for giorno in range(1, 8):
+                cartella = os.path.join(destinazione, f"2026-12-{giorno:02d}", "MyCinema")
+                os.makedirs(cartella, exist_ok=True)
+                with open(os.path.join(cartella, "impostazioni.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            sicurezza = os.path.join(destinazione, "Sicurezza ripristino 2026-12-13 12.00.00", "MyCinema")
+            os.makedirs(sicurezza)
+            with open(os.path.join(sicurezza, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("copia da conservare")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                backup.fai(log=lambda *_: None)
+
+            self.assertTrue(os.path.isfile(os.path.join(sicurezza, "impostazioni.json")))
+            normali = [
+                d for d in os.listdir(destinazione)
+                if os.path.isdir(os.path.join(destinazione, d, "MyCinema"))
+                and not d.startswith("Sicurezza ripristino ")
+            ]
+            self.assertEqual(len(normali), backup.TENERE)
+
+    def test_backup_completo_viene_pubblicato(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write('{"tema": "Scuro"}')
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                cartella = backup.fai(log=lambda *_: None)
+
+            self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
+            self.assertTrue(os.path.isfile(os.path.join(cartella, "LEGGIMI.txt")))
+            self.assertFalse(any("(in corso)" in nome for nome in os.listdir(destinazione)))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

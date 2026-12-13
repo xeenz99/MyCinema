@@ -1,0 +1,338 @@
+"""TMDB (themoviedb.org): titoli, trame e titoli degli episodi in italiano, film e consigli.
+
+Serve una chiave personale gratuita (themoviedb.org › Impostazioni › API). Senza chiave MyCinema usa TVmaze
+(solo inglese, solo serie). Le risposte restano in una cache sul PC per qualche ora.
+"""
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from core import android, impostazioni
+
+API = "https://api.themoviedb.org/3"
+IMG = "https://image.tmdb.org/t/p/w342"
+DURATA = 12 * 3600
+LINGUA = "it-IT"
+RE_TITOLO_SEGNAPOSTO = re.compile(r"^(?:episodio|episode)\s*\d+$", re.I)
+
+
+def chiave():
+    return (impostazioni.carica().get("tmdb_chiave") or "").strip()
+
+
+def attivo():
+    return bool(chiave())
+
+
+def _cache_file():
+    return os.path.join(android.cartella_dati(), "tmdb_cache.json")
+
+
+_CACHE = None
+
+
+def _cache():
+    """Archivio di TMDB (in SQLite: si legge e si scrive solo quello che serve)."""
+    global _CACHE
+    if _CACHE is None:
+        from core import archivio_db
+        _CACHE = archivio_db.archivio("tmdb", _cache_file())
+    return _CACHE
+
+
+def salva_cache():
+    if _CACHE is not None:
+        try:
+            _CACHE.salva()
+        except Exception:
+            pass
+
+
+def chiama(percorso, durata=DURATA, k=None, **parametri):
+    """GET su TMDB in italiano, con cache. None se non trovato o senza internet (e senza cache)."""
+    k = k or chiave()
+    if not k:
+        return None
+    parametri.setdefault("language", LINGUA)
+    url = API + percorso + "?" + urllib.parse.urlencode(parametri)
+    voce = _cache().get(url)
+    if voce and time.time() - voce["t"] < durata:
+        return voce["d"]
+    intestazioni = {"User-Agent": "MyCinema", "Accept": "application/json"}
+    if len(k) > 40:      # token «v4» (lungo): va nell'intestazione
+        intestazioni["Authorization"] = f"Bearer {k}"
+    else:                # chiave «v3» (32 caratteri): va nell'indirizzo
+        url += "&api_key=" + urllib.parse.quote(k)
+    for tentativo in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=intestazioni), timeout=12) as r:
+                dati = json.loads(r.read().decode("utf-8", "replace"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                dati = None
+                break
+            if exc.code == 401:
+                raise RuntimeError("chiave TMDB non valida") from exc
+            if exc.code == 429:
+                time.sleep(1 + tentativo)
+                continue
+            return voce["d"] if voce else None
+        except Exception:
+            return voce["d"] if voce else None
+    else:
+        return voce["d"] if voce else None
+    _cache()[url.split("&api_key=")[0]] = {"t": time.time(), "d": dati}
+    return dati
+
+
+def prova_chiave(k):
+    """True se la chiave funziona."""
+    try:
+        return chiama("/configuration", durata=0, k=k.strip(), language="en-US") is not None
+    except RuntimeError:
+        return False
+
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+def _anime(d):
+    generi = {g.get("id") for g in d.get("genres", [])} | set(d.get("genre_ids", []))
+    paesi = set(d.get("origin_country") or []) | {d.get("original_language", "").upper()}
+    return 16 in generi and ("JP" in paesi or "JA" in paesi)
+
+
+STATI = {"Returning Series": "In corso", "Ended": "Conclusa", "Canceled": "Cancellata", "In Production": "In produzione",
+         "Planned": "Annunciata", "Pilot": "Episodio pilota"}
+
+
+SFONDO = "https://image.tmdb.org/t/p/w500"          # fotogrammi degli episodi
+SFONDO_GRANDE = "https://image.tmdb.org/t/p/w1280"  # sfondi grandi per la nuova grafica
+
+
+def cerca_serie(nome):
+    """L'id TMDB della serie che corrisponde meglio al nome (italiano o originale)."""
+    ris = (chiama("/search/tv", query=nome) or {}).get("results", [])
+    if not ris:
+        ris = (chiama("/search/tv", query=nome, language="en-US") or {}).get("results", [])
+    k = _norm(nome)
+    for r in ris[:8]:
+        if k in (_norm(r.get("name")), _norm(r.get("original_name"))):
+            return r["id"]
+    for r in ris[:3]:   # niente di identico: accetto solo se uno dei due nomi inizia uguale
+        if len(k) > 4 and (_norm(r.get("name")).startswith(k) or _norm(r.get("original_name")).startswith(k)):
+            return r["id"]
+    return None
+
+
+def scheda_serie(nome):
+    """Serie in formato compatibile con quello di TVmaze usato da media.py (con i testi in italiano)."""
+    sid = cerca_serie(nome)
+    if not sid:
+        return None
+    d = chiama(f"/tv/{sid}")
+    if not d:
+        return None
+    episodi = []
+    for st in d.get("seasons", []):
+        n = st.get("season_number")
+        if not n:   # stagione 0 = speciali
+            continue
+        s = chiama(f"/tv/{sid}/season/{n}") or {}
+        for e in s.get("episodes", []):
+            titolo = e.get("name") or ""
+            episodi.append({"season": n, "number": e.get("episode_number"), "airdate": e.get("air_date"),
+                            "name": "" if RE_TITOLO_SEGNAPOSTO.match(titolo) else titolo, "type": "regular",
+                            "runtime": e.get("runtime"), "overview": e.get("overview") or "",
+                            "still": SFONDO + e["still_path"] if e.get("still_path") else None})
+    prossimo = d.get("next_episode_to_air") or None
+    reti = d.get("networks") or []
+    return {
+        "id": sid, "name": d.get("name") or nome, "akas": [{"name": d.get("original_name", "")}],
+        "status": d.get("status"), "stato_it": STATI.get(d.get("status"), d.get("status", "")),
+        "genres": [g["name"] for g in d.get("genres", [])], "rating": {"average": round(d.get("vote_average") or 0, 1)
+                                                                       or None},
+        "network": {"name": reti[0]["name"]} if reti else None, "premiered": d.get("first_air_date") or "",
+        "summary": d.get("overview") or "", "image": {"medium": IMG + d["poster_path"]} if d.get("poster_path") else None,
+        "sfondo": SFONDO_GRANDE + d["backdrop_path"] if d.get("backdrop_path") else None,
+        "url": f"https://www.themoviedb.org/tv/{sid}?language=it-IT", "anime": _anime(d),
+        "_embedded": {"episodes": episodi, "nextepisode": {"season": prossimo.get("season_number"),
+                                                           "number": prossimo.get("episode_number"),
+                                                           "name": prossimo.get("name", ""),
+                                                           "airdate": prossimo.get("air_date")} if prossimo else None},
+    }
+
+
+def cerca_film(titolo, anno=None):
+    """Film su TMDB: {id, titolo (italiano), originale, anno, trama, locandina, voto, generi, anime, url} o None."""
+    parametri = {"query": titolo}
+    if anno:
+        parametri["year"] = anno
+    ris = (chiama("/search/movie", **parametri) or {}).get("results", [])
+    if not ris and anno:
+        ris = (chiama("/search/movie", query=titolo) or {}).get("results", [])
+    k = _norm(titolo)
+    scelto = next((r for r in ris[:8] if k in (_norm(r.get("title")), _norm(r.get("original_title")))), None)
+    if scelto is None and ris and anno and (ris[0].get("release_date") or "")[:4] == str(anno):
+        scelto = ris[0]
+    if scelto is None:
+        return None
+    return _film(scelto)
+
+
+def _film(r):
+    return {"id": r["id"], "titolo": r.get("title") or r.get("original_title", ""), "originale": r.get("original_title"),
+            "anno": (r.get("release_date") or "")[:4], "trama": r.get("overview") or "",
+            "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
+            "sfondo": SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None,
+            "voto": round(r.get("vote_average") or 0, 1) or None, "anime": _anime(r),
+            "url": f"https://www.themoviedb.org/movie/{r['id']}?language=it-IT", "tipo": "film"}
+
+
+def _serie_breve(r):
+    return {"id": r["id"], "nome": r.get("name") or r.get("original_name", ""), "anno": (r.get("first_air_date") or "")[:4],
+            "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
+            "voto": round(r.get("vote_average") or 0, 1) or None, "anime": _anime(r),
+            "url": f"https://www.themoviedb.org/tv/{r['id']}?language=it-IT", "tipo": "serie"}
+
+
+def consigli(ids_serie, ids_film, gia_visti=(), quanti=30):
+    """Consigli veri di TMDB («chi ha guardato questa ha guardato anche…»), in italiano.
+    Restituisce {"serie": [...], "anime": [...], "film": [...]} ordinati per quante volte sono consigliati."""
+    punti, dati = {}, {}
+    for tipo, ids in (("tv", ids_serie), ("movie", ids_film)):
+        for i in ids:
+            for r in (chiama(f"/{tipo}/{i}/recommendations") or {}).get("results", [])[:20]:
+                k = (tipo, r["id"])
+                punti[k] = punti.get(k, 0) + 1 + (r.get("vote_average") or 0) / 10
+                dati[k] = r
+    visti = set(gia_visti)
+    out = {"serie": [], "anime": [], "film": []}
+    for (tipo, rid), p in sorted(punti.items(), key=lambda kv: -kv[1]):
+        r = dati[(tipo, rid)]
+        voce = _film(r) if tipo == "movie" else _serie_breve(r)
+        if (tipo, rid) in visti or not voce["trama"]:
+            continue
+        gruppo = "anime" if voce["anime"] else "film" if tipo == "movie" else "serie"
+        if len(out[gruppo]) < quanti:
+            out[gruppo].append(voce)
+    return out
+
+
+def dettagli_film(id_film):
+    """Durata, generi, sfondo e saga di un film: {durata, generi, sfondo, saga: {id, nome} | None}."""
+    d = chiama(f"/movie/{id_film}") or {}
+    saga = d.get("belongs_to_collection") or None
+    return {"durata": d.get("runtime"), "generi": [g["name"] for g in d.get("genres") or []],
+            "sfondo": SFONDO_GRANDE + d["backdrop_path"] if d.get("backdrop_path") else None,
+            "saga": {"id": saga["id"], "nome": saga.get("name", "")} if saga else None,
+            "trama": d.get("overview") or ""}
+
+
+def saga(id_saga):
+    """I film di una saga, in ordine di uscita: [_film(...)]."""
+    d = chiama(f"/collection/{id_saga}") or {}
+    parti = [_film(p) for p in d.get("parts") or [] if p.get("release_date")]
+    return sorted(parti, key=lambda f: f["anno"] or "9999")
+
+
+def dove_guardarlo(tipo, id_tmdb, paese="IT"):
+    """Su quali servizi si trova in Italia. tipo: "tv" o "movie".
+    {"abbonamento": [...], "gratis": [...], "noleggio": [...], "acquisto": [...], "link": url} o None.
+    (I dati sono di JustWatch, tramite TMDB.)"""
+    if not id_tmdb:
+        return None
+    d = chiama(f"/{'tv' if tipo in ('tv', 'serie', 'anime', 'episodio') else 'movie'}/{id_tmdb}/watch/providers",
+               durata=24 * 3600) or {}
+    r = (d.get("results") or {}).get(paese)
+    if not r:
+        return {"abbonamento": [], "gratis": [], "noleggio": [], "acquisto": [], "link": None}
+
+    def nomi(chiave):
+        voci = sorted(r.get(chiave) or [], key=lambda x: x.get("display_priority", 99))
+        return [v.get("provider_name", "") for v in voci if v.get("provider_name")]
+    return {"abbonamento": nomi("flatrate"), "gratis": nomi("free") + nomi("ads"), "noleggio": nomi("rent"),
+            "acquisto": nomi("buy"), "link": r.get("link")}
+
+
+def testo_dove(d):
+    """Riga breve: «Netflix, Prime Video · noleggio: Apple TV» (o "" se non si sa)."""
+    if d is None:
+        return ""
+    parti = []
+    if d["abbonamento"]:
+        parti.append(", ".join(d["abbonamento"][:4]))
+    if d["gratis"]:
+        parti.append("gratis: " + ", ".join(d["gratis"][:3]))
+    if not parti and (d["noleggio"] or d["acquisto"]):
+        parti.append("noleggio/acquisto: " + ", ".join((d["noleggio"] or d["acquisto"])[:3]))
+    return "  ·  ".join(parti) if parti else "non disponibile in streaming in Italia"
+
+
+FOTO = "https://image.tmdb.org/t/p/w185"
+
+
+def cast(tipo, id_tmdb, quanti=18):
+    """Gli attori principali di una serie ("tv") o di un film ("movie"): [{id, nome, ruolo, foto}]."""
+    if not id_tmdb:
+        return []
+    if tipo == "tv":
+        d = chiama(f"/tv/{id_tmdb}/aggregate_credits", durata=7 * 86400) or {}
+        out = []
+        for a in (d.get("cast") or [])[:quanti]:
+            ruoli = [r.get("character") for r in a.get("roles") or [] if r.get("character")]
+            out.append({"id": a["id"], "nome": a.get("name", ""), "ruolo": ruoli[0] if ruoli else "",
+                        "foto": FOTO + a["profile_path"] if a.get("profile_path") else None,
+                        "episodi": a.get("total_episode_count")})
+        return out
+    d = chiama(f"/movie/{id_tmdb}/credits", durata=7 * 86400) or {}
+    return [{"id": a["id"], "nome": a.get("name", ""), "ruolo": a.get("character") or "",
+             "foto": FOTO + a["profile_path"] if a.get("profile_path") else None} for a in (d.get("cast") or [])[:quanti]]
+
+
+def persona(id_persona):
+    """Un attore: dati, biografia e i titoli in cui ha recitato (i più noti prima)."""
+    p = chiama(f"/person/{id_persona}", durata=7 * 86400) or {}
+    if p and not p.get("biography"):   # spesso la biografia c'è solo in inglese
+        en = chiama(f"/person/{id_persona}", durata=7 * 86400, language="en-US") or {}
+        p["biography"] = en.get("biography") or ""
+    c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
+    titoli, gia = [], set()
+    for r in sorted(c.get("cast") or [], key=lambda x: -(x.get("popularity") or 0)):
+        tipo = "film" if r.get("media_type") == "movie" else "serie"
+        chiave_t = (tipo, r["id"])
+        if chiave_t in gia or not (r.get("poster_path")):
+            continue
+        if tipo == "serie" and (r.get("episode_count") or 0) <= 1 and r.get("character", "").lower() in ("", "self", "himself", "herself"):
+            continue   # ospitate nei talk show
+        gia.add(chiave_t)
+        titoli.append({"tipo": tipo, "id": r["id"], "titolo": r.get("title") or r.get("name") or "",
+                       "anno": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+                       "ruolo": r.get("character") or "", "voto": round(r.get("vote_average") or 0, 1) or None,
+                       "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
+                       "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"})
+    return {"id": p.get("id"), "nome": p.get("name", ""), "bio": p.get("biography") or "",
+            "nascita": p.get("birthday"), "luogo": p.get("place_of_birth") or "",
+            "foto": "https://image.tmdb.org/t/p/h632" + p["profile_path"] if p.get("profile_path") else None,
+            "titoli": titoli[:60]}
+
+
+def trailer(tipo, id_tmdb):
+    """Indirizzo YouTube del trailer: prima in italiano, poi in inglese. None se non c'è."""
+    if not id_tmdb:
+        return None
+    percorso = f"/{'tv' if tipo in ('tv', 'serie', 'anime', 'episodio') else 'movie'}/{id_tmdb}/videos"
+    for lingua in ("it-IT", "en-US"):
+        d = chiama(percorso, durata=7 * 24 * 3600, language=lingua) or {}
+        video = [v for v in d.get("results") or [] if v.get("site") == "YouTube" and v.get("key")]
+        video.sort(key=lambda v: (v.get("type") != "Trailer", not v.get("official"), v.get("type") != "Teaser"))
+        if video:
+            return f"https://www.youtube.com/watch?v={video[0]['key']}"
+    return None

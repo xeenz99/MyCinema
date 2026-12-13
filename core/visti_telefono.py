@@ -48,14 +48,20 @@ def chiedi(copiati):
     return len(voci)
 
 
-def gestisci_risposte():
-    """Legge i «✓ L'ho visto» arrivati e li segna. Restituisce i titoli segnati."""
+def gestisci_risposte(dopo_raccolta=None):
+    """Legge i «✓ L'ho visto» arrivati e li segna (e le risposte sui file della Raccolta da controllare).
+    Restituisce i titoli segnati come visti."""
     try:
         arrivate = notifiche_tel.risposte()
     except Exception:
         return []
     if not arrivate:
         return []
+    try:   # «Va bene» / «Lascia stare» sui file della Raccolta
+        from core import raccolta
+        raccolta.gestisci_risposte(arrivate, dopo_raccolta)
+    except Exception:
+        logging.exception("raccolta dal telefono")
     attesa = impostazioni.carica().get("tel_da_confermare") or {}
     fatti = []
     for testo in arrivate:

@@ -857,6 +857,8 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
+                "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
+                "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
@@ -883,6 +885,7 @@ class Pagine:
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
+                    "aggiorna_da_solo", "jellyfin_guardiano",
                     "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
@@ -1063,7 +1066,27 @@ class Pagine:
         except OSError as exc:
             return {"ok": False, "errore": f"Non riesco a usare questa cartella: {exc.strerror or exc}"}
         raccolta.imposta_destinazione(p)
-        return {"ok": True}
+        libreria = cartella_media() or ""
+        diversa = os.path.normcase(os.path.abspath(p)) != os.path.normcase(os.path.abspath(libreria)) if libreria else True
+        return {"ok": True, "chiede_libreria": diversa}
+
+    def a_raccolta_libreria_segue(self, c):
+        """La libreria (MyCinema e Jellyfin) usa la cartella di destinazione della Raccolta."""
+        from core import raccolta, streaming
+        dest = raccolta.destinazione_scelta()
+        if not dest or not os.path.isdir(dest):
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione."}
+        impostazioni.imposta("cartella_media", dest)
+        avviso = ""
+        token = impostazioni.carica().get("jellyfin_token")
+        if token and streaming.in_esecuzione():
+            try:
+                streaming.aggiungi_percorso_librerie(dest, token, logging.info)
+            except Exception as exc:
+                logging.exception("librerie Jellyfin")
+                avviso = f"MyCinema usa la nuova cartella, ma Jellyfin no: {exc}"
+        self.app.after(0, lambda: self.dati.arc().carica(forza=True))
+        return {"ok": True, "avviso": avviso}
 
     def a_raccolta_destinazione_predefinita(self, c):
         """Torna a usare la cartella della libreria come destinazione."""

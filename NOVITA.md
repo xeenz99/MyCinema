@@ -1,3 +1,12 @@
+**Più autonomo**
+- Raccolta, «Da controllare» sul telefono: i file di cui non sono sicuro ti arrivano come notifica (ntfy) con «Va bene» e «Lascia stare», anche fuori casa. Al massimo 3 notifiche per giro, una sola per file.
+- Aggiornamenti da soli (Impostazioni › Aggiornamenti, spento di base): quando c'è una versione nuova la installo mentre non usi il PC da 10 minuti e non c'è niente in corso. Ti avviso quando è fatto. Se qualcosa va storto non riprovo per un giorno. Ora cerco aggiornamenti anche ogni 6 ore, non solo all'avvio.
+- Jellyfin si riavvia da solo se non risponde da 3 minuti (al massimo 3 volte all'ora) e ti avviso sul telefono. Si spegne in Impostazioni › Avvio e sottofondo.
+
+**Più in sintonia**
+- Cambiando la destinazione della Raccolta ti chiedo se anche la libreria deve usare quella cartella: se sì, MyCinema la legge e Jellyfin la aggiunge alle sue librerie (le cartelle vecchie restano).
+- Un lavoro pesante alla volta: Raccolta, copia sul telefono, backup e controllo delle sigle non partono più uno sopra l'altro né mentre guardi qualcosa. Il backup, se trova altro in corso, riprova dopo 20 minuti.
+
 **Correzioni**
 - TV e streaming: il controllo non resta più appeso su «Controllo…». Se Windows o Jellyfin non rispondono entro 25 secondi, quella voce viene saltata e le altre si vedono comunque.
 

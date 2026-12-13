@@ -309,6 +309,29 @@ def librerie(cartella_media, token, log=print):
             raise RuntimeError(f"Libreria «{nome}» non creata: {errori[-1]}{registro_jellyfin()}")
 
 
+def aggiungi_percorso_librerie(cartella, token=None, log=print):
+    """Fa leggere a Jellyfin anche le cartelle «Serie TV», «Anime» e «Film» dentro `cartella`, aggiungendole alle
+    librerie con quel nome (le cartelle vecchie restano). Crea le librerie che mancano. Restituisce i nomi aggiornati."""
+    token = token or _token()
+    esistenti = _richiesta("GET", "/Library/VirtualFolders", token=token) or []
+    per_nome = {v.get("Name"): v for v in esistenti}
+    fatte = []
+    for nome in ("Serie TV", "Anime", "Film"):
+        p = os.path.join(cartella, nome)
+        os.makedirs(p, exist_ok=True)
+        lib = per_nome.get(nome)
+        if not lib:
+            continue   # la crea librerie() qui sotto
+        if os.path.normcase(p) in {os.path.normcase(x) for x in lib.get("Locations", [])}:
+            continue
+        log(f"Aggiungo {p} alla libreria «{nome}»…")
+        _richiesta("POST", "/Library/VirtualFolders/Paths?refreshLibrary=true",
+                   {"Name": nome, "PathInfo": {"Path": p}}, token=token)
+        fatte.append(nome)
+    librerie(cartella, token, log)
+    return fatte
+
+
 def registro_jellyfin(righe=25):
     """Le ultime righe del registro di Jellyfin che parlano di errori (per capire cosa non va)."""
     for base in (os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramData", "")):

@@ -1727,7 +1727,7 @@ def crea_saghe(app, avvisa=False):
 def avvia_raccolta_automatica(app, primo_s=90):
     """La Raccolta parte quando nelle cartelle arriva o finisce un file (avvisi di Windows, senza rileggere le
     cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi qualcosa aspetta."""
-    from core import osserva, raccolta
+    from core import coordinatore, osserva, raccolta
 
     def quali():
         if not impostazioni.carica().get("raccolta_auto", True):
@@ -1740,7 +1740,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
         if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
                 and os.path.isdir(dest)):
             return
-        if (pg and pg.lavorando) or raccolta.in_corso() or getattr(app, "guardando", False):
+        if (pg and pg.lavorando) or raccolta.in_corso() or coordinatore.occupato(app, ignora="Raccolta"):
             oss.ricontrolla_alle = time.time() + 5 * 60   # ci riprovo fra 5 minuti
             return
         from core import attivita
@@ -1752,6 +1752,10 @@ def avvia_raccolta_automatica(app, primo_s=90):
         if len(dubbi) > prima:
             app.after(0, lambda: app.notifica("Raccolta: da controllare",
                                               f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
+            try:   # sul telefono, con «Va bene» e «Lascia stare»
+                raccolta.avvisa_telefono(dubbi)
+            except Exception:
+                logging.exception("raccolta: avviso sul telefono")
         if pg and (fatti or len(dubbi) != prima):
             app.after(0, pg.mostra)
 
@@ -3042,8 +3046,56 @@ def avvia_guardiano_streaming(app, primo=30_000):
         stato["ultimo"] = time.time()
         app.after(0, streaming.sospendi)
 
+    def controlla_jellyfin():
+        """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo
+        (al massimo 3 volte all'ora) e te lo dico sul telefono. Si spegne in Impostazioni."""
+        imp = impostazioni.carica()
+        if not imp.get("jellyfin_token") or not imp.get("jellyfin_guardiano", True):
+            return
+        adesso = time.time()
+        if adesso - stato.get("jf_ultimo", adesso) > 150:   # il controllo è saltato: il PC dormiva
+            stato["jf_dopo_sveglia"] = adesso
+            stato["jf_giu"] = 0
+        stato["jf_ultimo"] = adesso
+        if streaming.in_esecuzione():
+            stato["jf_giu"] = 0
+            return
+        if stato.get("jf_lavoro") or not streaming.percorso_jellyfin():
+            return
+        if adesso - max(stato.get("jf_dopo_sveglia", 0), stato.setdefault("jf_avvio", adesso)) < 300:
+            return   # appena acceso o appena svegliato: gli do il tempo di partire
+        stato["jf_giu"] = stato.get("jf_giu", 0) + 1
+        if stato["jf_giu"] < 3:   # tre controlli di fila (tre minuti) senza risposta
+            return
+        recenti = [t for t in stato.get("jf_riavvii", []) if adesso - t < 3600]
+        stato["jf_riavvii"] = recenti
+        if len(recenti) >= 3:
+            return
+        recenti.append(adesso)
+        stato["jf_lavoro"] = True
+        stato["jf_giu"] = 0
+
+        def riavvia():
+            try:
+                logging.warning("Jellyfin non risponde: lo faccio ripartire")
+                ok = streaming.avvia_server()
+                logging.info("Jellyfin %s", "ripartito" if ok else "non riparte")
+                from core import notifiche_tel
+                notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
+                                    "Non rispondeva da qualche minuto: l'ho fatto ripartire." if ok else
+                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.")
+            except Exception:
+                logging.exception("riavvio Jellyfin")
+            finally:
+                stato["jf_lavoro"] = False
+        threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
+
     def controlla():
         def lavora():
+            try:
+                controlla_jellyfin()
+            except Exception:
+                logging.exception("guardiano Jellyfin")
             controlla_sonno()
             if impostazioni.carica().get("torna_a_dormire", True):
                 try:
@@ -3064,7 +3116,8 @@ def avvia_guardiano_streaming(app, primo=30_000):
             if stato.get("giri", 0) % 2 == 0:   # ogni 2 minuti: «✓ L'ho visto» toccati sul telefono
                 try:
                     from core import visti_telefono
-                    fatti = visti_telefono.gestisci_risposte()
+                    fatti = visti_telefono.gestisci_risposte(
+                        lambda portati: app.after(0, lambda: dopo_raccolta(app, portati, avvisa=False)))
                     if fatti:
                         logging.info("visti dal telefono: %s", ", ".join(fatti))
                         app.after(0, lambda: app.notifica("Visto dal telefono ✓", ", ".join(fatti)))

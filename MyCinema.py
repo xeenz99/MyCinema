@@ -497,6 +497,27 @@ class Pagine(dict):
         return pagina
 
 
+def _finestre_libere():
+    """Con la nuova grafica la finestra classica resta nascosta: le finestrelle (aggiornamento, pulizia…) non
+    devono dipendere da lei, altrimenti resterebbero nascoste anche loro."""
+    originale = ctk.CTkToplevel.transient
+
+    def transient(self, master=None):
+        try:
+            if master is not None and master.winfo_toplevel().state() == "withdrawn":
+                self.after(80, lambda: (self.lift(), self.attributes("-topmost", True),
+                                        self.after(400, lambda: self.attributes("-topmost", False)),
+                                        self.focus_force()))
+                return None
+        except Exception:
+            pass
+        return originale(self, master)
+    ctk.CTkToplevel.transient = transient
+
+
+_finestre_libere()
+
+
 def _togli_migliora():
     """«Migliora qualità» non c'è più: tolgo quello che aveva lasciato (Real-ESRGAN, coda, pezzi temporanei)."""
     import shutil as _sh
@@ -615,6 +636,13 @@ class App(ctk.CTk):
         self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra,
                                   self._sincronizza_ora, self.esci)
         sfondo.istanza_unica(lambda: self.after(0, self.mostra))
+        # nuova grafica: un piccolo server interno (solo su questo PC) e la finestra a parte
+        try:
+            from core import ui_web
+            self.ui = ui_web.Server(self).avvia()
+        except Exception:
+            logging.exception("nuova grafica")
+            self.ui = None
         # avvio scaglionato: con Windows (in sottofondo) i lavori partono a distanza di qualche minuto l'uno
         # dall'altro, così non rallentano l'accensione del PC; aprendolo a mano partono prima
         in_sfondo = sfondo.avviato_in_sfondo()
@@ -623,6 +651,9 @@ class App(ctk.CTk):
             self.after(t(180, 2), lambda: self.pagine["sincronizza"])  # la sincronizzazione automatica parte da lì
         if in_sfondo and self.icona.attiva:
             self.withdraw()
+        elif self.nuova_grafica():
+            self.withdraw()   # la grafica classica resta nascosta: si apre la nuova
+            self.after(200, lambda: self.ui.apri_finestra() or self.mostra_vecchia())
         self.after(t(8 * 60, 5), self.controlla_aggiornamenti)
         # anteprime e scansione di Jellyfin impostate come vuole MyCinema (ogni 2 e 6 ore, in pausa mentre guardi)
         def _anteprime():
@@ -799,12 +830,24 @@ class App(ctk.CTk):
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 
+    def nuova_grafica(self):
+        return impostazioni.carica().get("interfaccia", "nuova") == "nuova" and getattr(self, "ui", None) is not None \
+            and not os.environ.get("MYCINEMA_FOTO")
+
     def mostra(self):
+        """Apre MyCinema: la nuova grafica (finestra a parte) oppure quella classica."""
+        if self.nuova_grafica() and self.ui.apri_finestra():
+            return
+        self.mostra_vecchia()
+
+    def mostra_vecchia(self, pagina=None):
         self.deiconify()
         self.lift()
         self.focus_force()
         if self.cornice:
             self.cornice.aggiorna()
+        if pagina and pagina in PAGINE:
+            self.vai(pagina)
 
     def chiudi_finestra(self):
         if impostazioni.carica().get("sfondo", True) and self.icona and self.icona.attiva:
@@ -824,11 +867,15 @@ class App(ctk.CTk):
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()
+        try:   # chiude anche la finestra della nuova grafica
+            if getattr(self, "ui", None) and self.ui.finestra and self.ui.finestra.poll() is None:
+                self.ui.finestra.terminate()
+        except Exception:
+            pass
         self.destroy()
 
     def _sincronizza_ora(self):
-        self.mostra()
-        self.vai("sincronizza")
+        self.mostra_vecchia("sincronizza")
         self.pagine["sincronizza"].avvia()
 
     # ---------------------------------------------------------------- aggiornamenti
@@ -1054,6 +1101,10 @@ def giro_di_prova(app, cartella):
 
 
 if __name__ == "__main__":
+    if "--finestra" in sys.argv:   # processo della finestra della nuova grafica
+        from core import ui_web
+        ui_web.finestra(sys.argv[sys.argv.index("--finestra") + 1])
+        sys.exit(0)
     app = App()
     if os.environ.get("MYCINEMA_FOTO"):
         giro_di_prova(app, os.environ["MYCINEMA_FOTO"])

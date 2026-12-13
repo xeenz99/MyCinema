@@ -113,6 +113,10 @@ STATI = {"Returning Series": "In corso", "Ended": "Conclusa", "Canceled": "Cance
          "Planned": "Annunciata", "Pilot": "Episodio pilota"}
 
 
+SFONDO = "https://image.tmdb.org/t/p/w500"          # fotogrammi degli episodi
+SFONDO_GRANDE = "https://image.tmdb.org/t/p/w1280"  # sfondi grandi per la nuova grafica
+
+
 def cerca_serie(nome):
     """L'id TMDB della serie che corrisponde meglio al nome (italiano o originale)."""
     ris = (chiama("/search/tv", query=nome) or {}).get("results", [])
@@ -146,7 +150,8 @@ def scheda_serie(nome):
             titolo = e.get("name") or ""
             episodi.append({"season": n, "number": e.get("episode_number"), "airdate": e.get("air_date"),
                             "name": "" if RE_TITOLO_SEGNAPOSTO.match(titolo) else titolo, "type": "regular",
-                            "runtime": e.get("runtime")})
+                            "runtime": e.get("runtime"), "overview": e.get("overview") or "",
+                            "still": SFONDO + e["still_path"] if e.get("still_path") else None})
     prossimo = d.get("next_episode_to_air") or None
     reti = d.get("networks") or []
     return {
@@ -156,6 +161,7 @@ def scheda_serie(nome):
                                                                        or None},
         "network": {"name": reti[0]["name"]} if reti else None, "premiered": d.get("first_air_date") or "",
         "summary": d.get("overview") or "", "image": {"medium": IMG + d["poster_path"]} if d.get("poster_path") else None,
+        "sfondo": SFONDO_GRANDE + d["backdrop_path"] if d.get("backdrop_path") else None,
         "url": f"https://www.themoviedb.org/tv/{sid}?language=it-IT", "anime": _anime(d),
         "_embedded": {"episodes": episodi, "nextepisode": {"season": prossimo.get("season_number"),
                                                            "number": prossimo.get("episode_number"),

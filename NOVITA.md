@@ -1,11 +1,9 @@
-**Al telefono**
-- La copia automatica parte solo quando c'è qualcosa di nuovo: file aggiunti, tolti o cambiati nella cartella del PC, oppure qualcosa che hai appena visto. Se non c'è niente di nuovo, MyCinema non manda più nessun comando al telefono (anche se è sempre collegato in Wi-Fi) e non ricopia a ogni riavvio.
-- Sul telefono solo i prossimi 3 episodi da vedere di ogni serie e i film non visti: man mano che guardi arrivano da soli i successivi.
-- Via dal telefono quello che hai già visto: un episodio quando hai visto anche quello dopo, un film appena visto. Solo i file copiati da MyCinema; mai gli episodi andati avanti mentre dormivi.
-- Controllo dello spazio: se sul telefono non c'è posto, copia prima i prossimi da vedere (lasciando sempre 1 GB libero) e ti avvisa di cosa non ci sta.
-- Visti anche quando guardi dal telefono con VLC o il lettore Samsung: per ogni video copiato arriva una notifica ntfy con «✓ L'ho visto». Toccandola, MyCinema lo segna visto (anche in Jellyfin), lo toglie dal telefono quando serve e copia il successivo. Funziona anche fuori casa. Servono le notifiche ntfy (Impostazioni).
-- Se si copiano più video insieme arriva una notifica sola, con un pulsante «✓» per ognuno (fino a 3).
-
-**Comodità**
-- Libreria › Continua a guardare: su ogni episodio o film a metà c'è «Guarda su…» per farlo partire sulla TV (o sul telefono) in un clic, dal punto in cui eri.
-- Riepilogo della settimana sul telefono, la domenica sera: cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni (si spegne in Impostazioni).
+**Nuova grafica**
+- MyCinema ha un aspetto tutto nuovo, in stile Netflix / Apple TV: sfondo scuro, immagini grandi, animazioni morbide.
+- Home con una vetrina in alto che scorre da sola (quello che stai guardando, le novità e i titoli migliori), poi le file «Continua a guardare», Serie TV, Anime e Film, da scorrere con le frecce.
+- Pagina di ogni serie: immagine di sfondo, locandina, trama, voto, quanto hai visto, stagioni a pulsanti ed episodi con la loro immagine. Puoi segnare visto un episodio o una stagione intera con un clic, e vedi subito quali episodi sono in arrivo o mancano.
+- Pagina di ogni film, con gli altri film della stessa saga.
+- Elenchi di Serie, Anime e Film con i filtri (da vedere, in corso, visti) e la ricerca in alto.
+- «Guarda su…» da ogni episodio o film: scegli la TV o il telefono e parte da lì.
+- Il menu a sinistra si apre passandoci sopra. Le pagine non ancora rifatte (Uscite, Consigliati, Raccolta, TV e streaming, Al telefono, Impostazioni) si aprono per ora con la grafica di prima.
+- Se preferisci, la grafica classica resta disponibile: pulsante «Grafica classica» nel menu, oppure Impostazioni › «Nuova grafica».

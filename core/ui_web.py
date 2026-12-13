@@ -1,0 +1,505 @@
+"""La nuova grafica di MyCinema: una pagina web (cartella ui_web) servita da un piccolo server interno, solo su
+questo PC (127.0.0.1) e con una chiave segreta. La finestra è un processo a parte (pywebview, il motore di Edge):
+il programma vero (Raccolta, telefono, Jellyfin, icona vicino all'orologio…) resta quello di sempre.
+
+Le richieste che cambiano qualcosa nel programma passano dal thread principale (app.after), come prima.
+"""
+import datetime as dt
+import json
+import logging
+import mimetypes
+import os
+import secrets
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from core import catalogo, impostazioni
+
+TITOLO_FINESTRA = "MyCinema"
+
+
+def cartella_web():
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "ui_web")
+
+
+# --------------------------------------------------------------------------- dati per la pagina
+def _img(url):
+    return f"/img?u={urllib.parse.quote(url, safe='')}" if url else None
+
+
+def _data(d):
+    if not d:
+        return None
+    return d.isoformat() if hasattr(d, "isoformat") else str(d)
+
+
+def _fmt_data(d):
+    if not d:
+        return ""
+    mesi = "gen feb mar apr mag giu lug ago set ott nov dic".split()
+    return f"{d.day} {mesi[d.month - 1]} {d.year}"
+
+
+class Dati:
+    """Costruisce le risposte JSON a partire dall'archivio della libreria del programma."""
+
+    def __init__(self, app):
+        self.app = app
+        self._ricordo = {}
+
+    # ------------------------------------------------------------------ utilità
+    def arc(self):
+        a = getattr(self.app, "archivio_media", None)
+        if a is None:
+            from ui.pagine_media import archivio
+            a = archivio(self.app)
+        if a.analisi is None and not a.in_corso:
+            self.app.after(0, a.carica)
+        return a
+
+    def _cache(self, chiave, secondi, fn):
+        v = self._ricordo.get(chiave)
+        if v and time.time() - v[0] < secondi:
+            return v[1]
+        r = fn()
+        self._ricordo[chiave] = (time.time(), r)
+        return r
+
+    @staticmethod
+    def _id_serie(s):
+        return catalogo.chiave(s["nome"])
+
+    @staticmethod
+    def _id_film(titolo, anno):
+        return catalogo.chiave(f"{titolo} {anno or ''}")
+
+    def _serie_breve(self, s):
+        i = s.get("info") or {}
+        eps = sum(len(v) for v in s["locale"].values())
+        prossimo = i.get("prossimo")
+        return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
+                "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
+                "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
+                "episodi": eps, "visti": s.get("n_visti", 0), "mancanti": s.get("mancanti", 0),
+                "stagioni": len(s["locale"]),
+                "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
+                              "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3])} if prossimo else None)}
+
+    def _film_breve(self, titolo, anno, percorso, info_film, d):
+        from core import visti
+        fi = info_film.get(percorso) or {}
+        return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
+                "poster": _img(fi.get("immagine")), "voto": fi.get("voto"), "trama": fi.get("trama") or "",
+                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id")}
+
+    def _trova_serie(self, sid):
+        a = self.arc()
+        return next((s for s in a.analisi or [] if self._id_serie(s) == sid), None)
+
+    def _trova_film(self, fid):
+        a = self.arc()
+        return next(((t, an, p) for t, an, p in a.film or [] if self._id_film(t, an) == fid), None)
+
+    # ------------------------------------------------------------------ home
+    def home(self):
+        from core import media, raccolta, visti
+        a = self.arc()
+        if a.analisi is None:
+            return {"pronta": False, "messaggio": "Leggo la libreria…"}
+        d = visti.carica()
+        info_film = getattr(media.analizza_libreria, "film_info", {})
+        serie = [self._serie_breve(s) for s in a.analisi]
+        per_id = {x["id"]: x for x in serie}
+        film = [self._film_breve(t, an, p, info_film, d) for t, an, p in a.film or []]
+        film_per_chiave = {catalogo.chiave(f["titolo"]): f for f in film}
+        # continua a guardare (da Jellyfin)
+        continua, gia = [], set()
+        att = a.attivita or {}
+        for v in att.get("continua", []) + att.get("prossimi", []):
+            if v["tipo"] == "episodio":
+                nome = visti.nome_serie(v)
+                s = next((x for x in a.analisi if catalogo.chiave(x["nome"]) == catalogo.chiave(nome) or
+                          catalogo.chiave((x.get("info") or {}).get("nome") or "") == catalogo.chiave(nome)), None)
+                if not s:
+                    continue
+                k = (self._id_serie(s), v["stagione"], v["episodio"])
+                if k in gia:
+                    continue
+                gia.add(k)
+                b = per_id[self._id_serie(s)]
+                continua.append({"tipo": "episodio", "serie": b["id"], "titolo": b["titolo"], "st": v["stagione"],
+                                 "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
+                                 "poster": b["poster"], "pct": v.get("percentuale") or 0,
+                                 "resto": v.get("minuti_restanti"),
+                                 "puoi_guardare": bool((s["locale"].get(v["stagione"]) or {}).get(v["episodio"]))})
+            else:
+                f = film_per_chiave.get(catalogo.chiave(v.get("titolo") or ""))
+                if f and ("f", f["id"]) not in gia:
+                    gia.add(("f", f["id"]))
+                    continua.append({"tipo": "film", "film": f["id"], "titolo": f["titolo"], "poster": f["poster"],
+                                     "sfondo": f["poster"], "pct": v.get("percentuale") or 0,
+                                     "resto": v.get("minuti_restanti"), "puoi_guardare": True})
+        # nuovi arrivi (Raccolta, ultimi 14 giorni)
+        nuovi, visti_nuovi = [], set()
+        limite = (dt.datetime.now() - dt.timedelta(days=14)).strftime("%Y-%m-%d")
+        for x in reversed(raccolta.stato().get("storico") or []):
+            if (x.get("quando") or "") < limite:
+                continue
+            an = catalogo.analizza(x.get("nuovo") or "")
+            if an.get("tipo") == "episodio":
+                s = next((y for y in serie if catalogo.chiave(y["titolo"]) == catalogo.chiave(an.get("serie") or "")
+                          or y["id"] == catalogo.chiave(an.get("serie") or "")), None)
+                if s and s["id"] not in visti_nuovi:
+                    visti_nuovi.add(s["id"])
+                    nuovi.append(s)
+            elif an.get("tipo") == "film":
+                f = film_per_chiave.get(catalogo.chiave(an.get("titolo") or ""))
+                if f and f["id"] not in visti_nuovi:
+                    visti_nuovi.add(f["id"])
+                    nuovi.append(f)
+        # in uscita nei prossimi 14 giorni
+        oggi = dt.date.today().isoformat()
+        tra = (dt.date.today() + dt.timedelta(days=14)).isoformat()
+        uscita = sorted((s for s in serie if s["prossimo"] and s["prossimo"]["data"] and
+                         oggi <= s["prossimo"]["data"] <= tra), key=lambda s: s["prossimo"]["data"])
+        # in evidenza: quello che stai guardando, poi i nuovi, poi i migliori con uno sfondo
+        evidenza, presi = [], set()
+        for c in continua:
+            k = c.get("serie") or c.get("film")
+            b = per_id.get(k) if c["tipo"] == "episodio" else next((f for f in film if f["id"] == k), None)
+            if b and k not in presi:
+                presi.add(k)
+                evidenza.append(dict(b, motivo="Continua a guardare",
+                                     azione={"st": c.get("st"), "ep": c.get("ep")} if c["tipo"] == "episodio" else {}))
+        for b in nuovi + sorted(serie, key=lambda x: -(x["voto"] or 0)):
+            if len(evidenza) >= 6:
+                break
+            if b["id"] not in presi and (b.get("sfondo") or b.get("poster") or len(evidenza) < 3):
+                presi.add(b["id"])
+                evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
+        da_finire = [s for s in serie if 0 < s["visti"] < s["episodi"]]
+        return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
+                "uscita": uscita[:20], "da_finire": da_finire[:20],
+                "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),
+                "anime": sorted([s for s in serie if s["tipo"] == "anime"], key=lambda x: x["titolo"].lower()),
+                "film": sorted(film, key=lambda x: x["titolo"].lower()),
+                "conteggi": {"serie": len(serie), "film": len(film),
+                             "episodi": sum(s["episodi"] for s in serie)}}
+
+    # ------------------------------------------------------------------ scheda serie
+    def serie(self, sid):
+        from core import media, visti
+        s = self._trova_serie(sid)
+        if not s:
+            return {"errore": "Serie non trovata"}
+        b = self._serie_breve(s)
+        try:
+            sc = media.scheda_serie(s["nome"], media._carica_cache()) or {}
+        except Exception:
+            sc = {}
+        per_st = {}
+        for e in ((sc.get("_embedded") or {}).get("episodes") or []):
+            if e.get("number") is not None and e.get("type", "regular") == "regular":
+                per_st.setdefault(e["season"], {})[e["number"]] = e
+        gia = visti.episodi_visti(visti.carica(), s["nome"]) or \
+            visti.episodi_visti(visti.carica(), (s.get("info") or {}).get("nome") or "")
+        oggi = dt.date.today()
+        stagioni = []
+        prossimo_da_vedere = None
+        for st in sorted(set(per_st) | set(s["locale"])):
+            if st == 0:
+                continue
+            eps = []
+            for n in sorted(set(per_st.get(st, {})) | set(s["locale"].get(st, {}))):
+                e = per_st.get(st, {}).get(n, {})
+                data = media._data(e.get("airdate"))
+                hai = n in s["locale"].get(st, {})
+                visto = (st, n) in gia
+                voce = {"n": n, "titolo": e.get("name") or "", "data": _fmt_data(data),
+                        "durata": e.get("runtime"), "immagine": _img(e.get("still")), "hai": hai, "visto": visto,
+                        "arrivo": bool(data and data > oggi), "trama": (e.get("overview") or "")[:300]}
+                eps.append(voce)
+                if hai and not visto and prossimo_da_vedere is None:
+                    prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
+            stagioni.append({"n": st, "episodi": eps, "hai": sum(1 for x in eps if x["hai"]),
+                             "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})
+        i = s.get("info") or {}
+        return dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
+                    i.get("fonte") == "tmdb" else None, url=i.get("url"))
+
+    # ------------------------------------------------------------------ scheda film
+    def film(self, fid):
+        from core import media, tmdb, visti
+        f = self._trova_film(fid)
+        if not f:
+            return {"errore": "Film non trovato"}
+        titolo, anno, percorso = f
+        info_film = getattr(media.analizza_libreria, "film_info", {})
+        b = self._film_breve(titolo, anno, percorso, info_film, visti.carica())
+        det, parti = {}, []
+        if b.get("tmdb") and tmdb.attivo():
+            try:
+                det = tmdb.dettagli_film(b["tmdb"]) or {}
+                if det.get("saga"):
+                    mie = {catalogo.chiave(t) for t, _, _ in self.arc().film or []}
+                    for p in tmdb.saga(det["saga"]["id"]):
+                        parti.append({"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")),
+                                      "hai": catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"]})
+            except Exception:
+                logging.exception("dettagli film")
+        return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
+                    generi=det.get("generi") or [], trama=det.get("trama") or b["trama"],
+                    saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
+
+    # ------------------------------------------------------------------ extra (lenti: a parte)
+    def extra(self, tipo, tmdb_id):
+        from core import tmdb
+        if not tmdb_id or not tmdb.attivo():
+            return {}
+
+        def calcola():
+            out = {}
+            try:
+                out["trailer"] = tmdb.trailer(tipo, tmdb_id)
+            except Exception:
+                pass
+            try:
+                dove = tmdb.dove_guardarlo(tipo, tmdb_id)
+                out["dove"] = dove
+            except Exception:
+                pass
+            return out
+        return self._cache(f"extra:{tipo}:{tmdb_id}", 3600, calcola)
+
+    def stato(self):
+        from core import streaming
+
+        def calcola():
+            try:
+                in_corso = streaming.in_riproduzione() if impostazioni.carica().get("jellyfin_token") else []
+                jf = True
+            except Exception:
+                in_corso, jf = [], False
+            a = self.arc()
+            return {"jellyfin": jf and bool(impostazioni.carica().get("jellyfin_token")),
+                    "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
+                    "caricamento": bool(a.in_corso)}
+        return self._cache("stato", 5, calcola)
+
+    def percorso(self, corpo):
+        if corpo.get("film"):
+            f = self._trova_film(corpo["film"])
+            return f[2] if f else None
+        s = self._trova_serie(corpo.get("serie"))
+        if not s:
+            return None
+        return (s["locale"].get(int(corpo.get("st") or 0)) or {}).get(int(corpo.get("ep") or 0))
+
+
+# --------------------------------------------------------------------------- server
+class Server:
+    def __init__(self, app):
+        self.app = app
+        self.dati = Dati(app)
+        self.chiave = secrets.token_urlsafe(18)
+        self.httpd = None
+        self.porta = None
+        self.finestra = None   # il processo della finestra
+
+    @property
+    def indirizzo(self):
+        return f"http://127.0.0.1:{self.porta}/?t={self.chiave}"
+
+    def avvia(self):
+        server = self
+
+        class Gestore(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _manda(self, codice, corpo, tipo="application/json; charset=utf-8", cache=None):
+                if isinstance(corpo, (dict, list)):
+                    corpo = json.dumps(corpo, ensure_ascii=False, default=str).encode("utf-8")
+                elif isinstance(corpo, str):
+                    corpo = corpo.encode("utf-8")
+                self.send_response(codice)
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", cache or "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(corpo)
+                except OSError:
+                    pass
+
+            def _ok(self, q):
+                return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
+
+            def do_GET(self):
+                u = urllib.parse.urlparse(self.path)
+                q = urllib.parse.parse_qs(u.query)
+                try:
+                    if u.path.startswith("/api/") or u.path == "/img":
+                        if not self._ok(q):
+                            return self._manda(403, {"errore": "chiave"})
+                        return self._api_get(u.path, q)
+                    return self._statico(u.path)
+                except Exception as exc:
+                    logging.exception("ui web GET %s", u.path)
+                    return self._manda(500, {"errore": str(exc)})
+
+            def do_POST(self):
+                u = urllib.parse.urlparse(self.path)
+                q = urllib.parse.parse_qs(u.query)
+                if not self._ok(q):
+                    return self._manda(403, {"errore": "chiave"})
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                    return self._manda(200, server.azione(u.path, corpo))
+                except Exception as exc:
+                    logging.exception("ui web POST %s", u.path)
+                    return self._manda(500, {"errore": str(exc)})
+
+            def _statico(self, percorso):
+                base = os.path.realpath(cartella_web())
+                rel = "index.html" if percorso in ("", "/") else percorso.lstrip("/")
+                p = os.path.realpath(os.path.join(base, rel))
+                if not p.startswith(base + os.sep) or not os.path.isfile(p):
+                    return self._manda(404, "non trovato", "text/plain")
+                with open(p, "rb") as fh:
+                    corpo = fh.read()
+                tipo = mimetypes.guess_type(p)[0] or "application/octet-stream"
+                if tipo.startswith("text/") or tipo.endswith("javascript"):
+                    tipo += "; charset=utf-8"
+                return self._manda(200, corpo, tipo)
+
+            def _api_get(self, percorso, q):
+                from core import media, streaming
+                arg = (lambda k: (q.get(k) or [""])[0])
+                if percorso == "/img":
+                    p = media.locandina(arg("u"))
+                    if not p:
+                        return self._manda(404, b"", "image/jpeg")
+                    with open(p, "rb") as fh:
+                        return self._manda(200, fh.read(), "image/jpeg", "max-age=604800")
+                if percorso == "/api/home":
+                    return self._manda(200, server.dati.home())
+                if percorso == "/api/serie":
+                    return self._manda(200, server.dati.serie(arg("id")))
+                if percorso == "/api/film":
+                    return self._manda(200, server.dati.film(arg("id")))
+                if percorso == "/api/extra":
+                    return self._manda(200, server.dati.extra(arg("tipo"), arg("id")))
+                if percorso == "/api/stato":
+                    return self._manda(200, server.dati.stato())
+                if percorso == "/api/dispositivi":
+                    try:
+                        return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
+                    except Exception as exc:
+                        return self._manda(200, {"dispositivi": [], "errore": str(exc)})
+                return self._manda(404, {"errore": "non trovato"})
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Gestore)
+        self.httpd.daemon_threads = True
+        self.porta = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ui-web").start()
+        return self
+
+    # ------------------------------------------------------------------ azioni (cambiano qualcosa)
+    def azione(self, percorso, corpo):
+        from core import streaming, visti
+        app, d = self.app, self.dati
+        if percorso == "/api/visto":
+            if corpo.get("film"):
+                f = d._trova_film(corpo["film"])
+                if f:
+                    visti.segna_film(f[0], bool(corpo.get("visto")), f[1])
+                    app.after(0, lambda: d.arc().dopo_segna())
+                return {"ok": bool(f)}
+            s = d._trova_serie(corpo.get("serie"))
+            if not s:
+                return {"ok": False}
+            eps = corpo.get("episodi") or [corpo.get("ep")]
+            for ep in eps:
+                visti.segna(s["nome"], int(corpo["st"]), int(ep), bool(corpo.get("visto")))
+            app.after(0, lambda: d.arc().dopo_segna())
+            return {"ok": True}
+        if percorso == "/api/guarda":
+            p = d.percorso(corpo)
+            if not p:
+                return {"ok": False, "errore": "Questo episodio non è nella libreria"}
+            streaming.riproduci_su(corpo["sessione"], p)
+            return {"ok": True}
+        if percorso == "/api/apri":
+            import webbrowser
+            url = str(corpo.get("url") or "")
+            if url.startswith(("https://", "http://")):
+                webbrowser.open(url)
+            return {"ok": True}
+        if percorso == "/api/vecchia":
+            app.after(0, app.mostra_vecchia)
+            return {"ok": True}
+        if percorso == "/api/pagina_vecchia":
+            chiave = str(corpo.get("pagina") or "")
+            app.after(0, lambda: app.mostra_vecchia(chiave))
+            return {"ok": True}
+        if percorso == "/api/ricarica":
+            app.after(0, lambda: d.arc().carica(forza=bool(corpo.get("forza"))))
+            return {"ok": True}
+        return {"ok": False, "errore": "azione sconosciuta"}
+
+    # ------------------------------------------------------------------ la finestra
+    def apri_finestra(self):
+        """Apre la finestra della nuova grafica (o la porta davanti se è già aperta)."""
+        if self.finestra and self.finestra.poll() is None:
+            porta_davanti(TITOLO_FINESTRA)
+            return True
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--finestra", self.indirizzo]
+        else:
+            cmd = [sys.executable, os.path.abspath(sys.argv[0]), "--finestra", self.indirizzo]
+        try:
+            self.finestra = subprocess.Popen(cmd)
+            return True
+        except Exception:
+            logging.exception("finestra nuova grafica")
+            return False
+
+
+def porta_davanti(titolo):
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        h = u.FindWindowW(None, titolo)
+        if h:
+            u.ShowWindow(h, 9)   # SW_RESTORE
+            u.SetForegroundWindow(h)
+    except Exception:
+        pass
+
+
+def finestra(indirizzo):
+    """Processo della finestra: pywebview con il motore di Edge. Se non c'è, il browser predefinito."""
+    try:
+        import webview
+    except Exception:
+        import webbrowser
+        webbrowser.open(indirizzo)
+        return
+    try:
+        w = webview.create_window(TITOLO_FINESTRA, indirizzo, width=1440, height=900, min_size=(1000, 640),
+                                  background_color="#07070b", text_select=False)
+        webview.start(private_mode=False, storage_path=os.path.join(os.environ.get("LOCALAPPDATA", ""), "MyCinema",
+                                                                    "finestra"))
+        return w
+    except Exception:
+        logging.exception("finestra pywebview: apro il browser")
+        import webbrowser
+        webbrowser.open(indirizzo)

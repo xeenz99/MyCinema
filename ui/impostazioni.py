@@ -39,6 +39,15 @@ class PaginaImpostazioni(ctk.CTkFrame):
         self.tema = schede(dx, ["Scuro", "Chiaro", "Sistema"], self._tema, height=32)
         self.tema.set(imp.get("tema", "Scuro"))
         self.tema.pack()
+        self.nuova = ctk.BooleanVar(value=imp.get("interfaccia", "nuova") == "nuova")
+
+        def cambia_grafica():
+            impostazioni.imposta("interfaccia", "nuova" if self.nuova.get() else "classica")
+            if self.nuova.get() and getattr(app, "ui", None):
+                app.withdraw()
+                app.ui.apri_finestra()
+        ctk.CTkCheckBox(dx, text="Nuova grafica", variable=self.nuova, command=cambia_grafica,
+                        font=tema.font(12)).pack(pady=(8, 0))
         dx = riquadro(2, "Barra del titolo integrata", "La barra in alto ha i colori dell'app. Se dà problemi con il tuo "
                                                        "schermo, spegnila per usare quella classica di Windows "
                                                        "(serve riaprire MyCinema).")

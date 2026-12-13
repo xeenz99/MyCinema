@@ -173,6 +173,7 @@ def info(scheda):
                                                                                             scheda.get("status", "")),
             "generi": scheda.get("genres") or [], "voto": rating, "rete": rete, "anno": (scheda.get("premiered") or "")[:4],
             "trama": _testo(scheda.get("summary"))[:600], "immagine": (scheda.get("image") or {}).get("medium"),
+            "sfondo": scheda.get("sfondo"),
             "url": scheda.get("url"), "tipo": scheda.get("type", ""), "lingua": scheda.get("language", ""),
             "anime": bool(scheda.get("anime")), "fonte": "tmdb" if scheda.get("stato_it") is not None else "tvmaze",
             "prossimo": (prossimo.get("season"), prossimo.get("number"), prossimo.get("name", ""),

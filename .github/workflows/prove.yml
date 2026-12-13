@@ -26,6 +26,10 @@ jobs:
       - name: Schermo più grande
         continue-on-error: true
         run: python prove/schermo.py
+      - name: Nuova grafica (schermate con Edge)
+        id: web
+        continue-on-error: true
+        run: python prove/foto_web.py risultati\schermate_web
       - name: Giro delle pagine con screenshot
         id: giro
         continue-on-error: true

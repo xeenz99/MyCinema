@@ -1,0 +1,469 @@
+/* MyCinema — nuova grafica. Una sola pagina: home, schede di serie e film, elenchi, ricerca. */
+"use strict";
+
+const CHIAVE = new URLSearchParams(location.search).get("t") || "";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const contenuto = $("#contenuto");
+let HOME = null;              // ultimi dati della home (servono anche a elenchi e ricerca)
+let timerHero = null;
+
+// ------------------------------------------------------------------ utilità
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function conChiave(url) {
+  if (!url) return url;
+  return url + (url.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(CHIAVE);
+}
+async function api(percorso, corpo) {
+  const opz = corpo === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) };
+  const r = await fetch(conChiave(percorso), opz);
+  if (!r.ok) throw new Error("Errore " + r.status);
+  return r.json();
+}
+const ICONE = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+  info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  spunta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>',
+  tel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+  pc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  trailer: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>',
+  sx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
+  dx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg>',
+  errore: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  apri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+};
+
+// colore di ripiego per chi non ha la locandina: sempre lo stesso per lo stesso titolo
+function tinta(testo) {
+  let h = 0;
+  for (const c of String(testo)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const a = h % 360, b = (a + 40 + (h >> 8) % 60) % 360;
+  return `linear-gradient(150deg, hsl(${a} 55% 32%), hsl(${b} 60% 14%))`;
+}
+function immagine(url, titolo, cls = "") {
+  if (url) return `<img src="${esc(conChiave(url))}" alt="" loading="lazy" decoding="async" class="${cls}">`;
+  return `<div class="segnaposto" style="background:${tinta(titolo)}">${esc(titolo)}</div>`;
+}
+function avviso(testo, tipo = "ok") {
+  const el = document.createElement("div");
+  el.className = "avviso " + tipo;
+  el.innerHTML = (tipo === "errore" ? ICONE.errore : ICONE.ok) + `<span>${esc(testo)}</span>`;
+  $("#avvisi").appendChild(el);
+  setTimeout(() => { el.style.transition = "opacity .4s"; el.style.opacity = "0"; setTimeout(() => el.remove(), 450); }, 3800);
+}
+function sfondoApp(url) {
+  $("#sfondo-app").style.backgroundImage = url ? `url("${conChiave(url)}")` : "none";
+}
+function sxey(st, ep) { return `S${String(st).padStart(2, "0")}E${String(ep).padStart(2, "0")}`; }
+function metaTitolo(t) {
+  const parti = [];
+  if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
+  if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
+  if (t.tipo !== "film" && t.stagioni) parti.push(`<span>${t.stagioni} stagion${t.stagioni === 1 ? "e" : "i"}</span>`);
+  if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
+  if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
+  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<span class="chip">${esc(g)}</span>`);
+  return `<div class="meta">${parti.join("")}</div>`;
+}
+
+// ------------------------------------------------------------------ schede (card)
+function cardTitolo(t, opz = {}) {
+  const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
+  let badge = "";
+  if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
+  else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">Visto</span>';
+  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} da scaricare</span>`;
+  const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
+  let avanz = "";
+  if (t.tipo !== "film" && t.episodi && t.visti) {
+    avanz = `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.episodi))}%"></i></span>`;
+  }
+  let sotto = t.anno || "";
+  if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
+  else if (t.tipo !== "film") sotto = `${t.episodi} episodi` + (t.visti ? ` · ${t.visti} visti` : "");
+  return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
+    <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}</div>
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
+}
+function cardContinua(c) {
+  const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
+  const s = c.tipo === "film" ? (c.resto ? `Mancano ${c.resto} min` : "Film")
+    : `${sxey(c.st, c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
+  const pct = Math.round(c.pct || 0);
+  return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
+    <a href="${link}" class="imm" style="display:block">${immagine(c.sfondo || c.poster, c.titolo)}
+      <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
+      ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
+    </a>
+    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)} su…" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+  </div>`;
+}
+function fila(titolo, elementi, html, opz = {}) {
+  if (!elementi || !elementi.length) return "";
+  const id = "f" + Math.random().toString(36).slice(2, 8);
+  return `<section class="fila" aria-labelledby="${id}">
+    <div class="fila-testa"><h2 id="${id}">${esc(titolo)}</h2><span class="conta">${elementi.length}</span>
+      ${opz.tutti ? `<a href="${opz.tutti}">Vedi tutto</a>` : ""}</div>
+    <button type="button" class="freccia sx" aria-label="Scorri a sinistra">${ICONE.sx}</button>
+    <div class="scorri">${elementi.map(html).join("")}</div>
+    <button type="button" class="freccia dx" aria-label="Scorri a destra">${ICONE.dx}</button>
+  </section>`;
+}
+
+// ------------------------------------------------------------------ home
+async function paginaHome() {
+  if (!HOME) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Preparo la tua libreria…</div></div>`;
+  let d;
+  try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
+  if (!d.pronta) {
+    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || "Leggo la libreria…")}<br><small>La prima volta controllo le serie online: qualche minuto.</small></div></div>`;
+    setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
+    return;
+  }
+  HOME = d;
+  const ev = d.evidenza || [];
+  contenuto.innerHTML = `<div class="pagina">
+    ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="In evidenza">
+      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" data-i="${i}">
+        <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
+      </div>`).join("")}
+      <div class="hero-testi" id="hero-testi"></div>
+      <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
+      <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.titolo)}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
+    </section>` : `<div style="height:120px"></div>`}
+    ${fila("Continua a guardare", d.continua, cardContinua)}
+    ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }))}
+    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }))}
+    ${fila("Da finire", d.da_finire, (t) => cardTitolo(t))}
+    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie" })}
+    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime" })}
+    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film" })}
+    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>La libreria è vuota</h2>Scegli la cartella dei film in Impostazioni.</div>` : ""}
+  </div>`;
+  if (ev.length) avviaHero(ev);
+  collegaFile();
+}
+function avviaHero(ev) {
+  let i = 0;
+  const mostra = (n) => {
+    i = (n + ev.length) % ev.length;
+    $$(".hero-slide").forEach((s, k) => s.classList.toggle("attiva", k === i));
+    $$(".hero-punti button").forEach((b, k) => b.classList.toggle("attivo", k === i));
+    const t = ev[i];
+    const guarda = t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
+    $("#hero-testi").innerHTML = `
+      <div class="hero-motivo">${esc(t.motivo || "")}</div>
+      <h1>${esc(t.titolo)}</h1>
+      ${metaTitolo(t)}
+      <p class="trama">${esc(t.trama || "")}</p>
+      <div class="azioni">
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? "Riprendi " + sxey(t.azione.st, t.azione.ep) : "Guarda"}</button>` : ""}
+        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}Dettagli</a>
+      </div>`;
+    const p = $("#hero-poster");
+    p.style.backgroundImage = t.poster ? `url('${conChiave(t.poster)}')` : tinta(t.titolo);
+    p.style.display = t.sfondo && t.poster ? "block" : "none";
+    sfondoApp(t.poster || t.sfondo);
+  };
+  mostra(0);
+  $$(".hero-punti button").forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
+  const riparti = () => { clearInterval(timerHero); timerHero = setInterval(() => mostra(i + 1), 9000); };
+  riparti();
+}
+function collegaFile() {
+  $$(".fila").forEach((f) => {
+    const s = $(".scorri", f);
+    $(".freccia.sx", f)?.addEventListener("click", () => s.scrollBy({ left: -s.clientWidth * .85, behavior: "smooth" }));
+    $(".freccia.dx", f)?.addEventListener("click", () => s.scrollBy({ left: s.clientWidth * .85, behavior: "smooth" }));
+  });
+  $$(".card[data-sfondo]").forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
+}
+
+// ------------------------------------------------------------------ scheda serie
+let SERIE = null, STAGIONE = null;
+async function paginaSerie(id) {
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  let s;
+  try { s = await api("/api/serie?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
+  if (s.errore) return errorePagina(new Error(s.errore));
+  SERIE = s;
+  const prossimo = s.prossimo_da_vedere;
+  STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
+    : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
+  const pct = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
+  sfondoApp(s.poster || s.sfondo);
+  contenuto.innerHTML = `<div class="pagina">
+    <div class="scheda-sfondo">
+      <div class="img${s.sfondo ? "" : " locandina"}" style="background-image:${s.sfondo || s.poster ? `url('${esc(conChiave(s.sfondo || s.poster))}')` : tinta(s.titolo)}"></div>
+      <div class="scheda-testa">
+        <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
+        <div class="scheda-info">
+          <a href="#/home" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <div class="tipo">${s.tipo === "anime" ? "Anime" : "Serie TV"}${s.stato ? " · " + esc(s.stato) : ""}</div>
+          <h1>${esc(s.titolo)}</h1>
+          ${metaTitolo(s)}
+          <p class="trama">${esc(s.trama || "")}</p>
+          <div class="azioni">
+            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? "Continua" : "Inizia"} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
+            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
+          </div>
+          <div class="statistiche">
+            <div><b>${s.episodi}</b><span>episodi</span></div>
+            <div><b>${s.visti}</b><span>visti</span></div>
+            ${s.mancanti ? `<div><b>${s.mancanti}</b><span>da scaricare</span></div>` : ""}
+            ${s.prossimo ? `<div><b>${esc(s.prossimo.quando)}</b><span>prossimo ${sxey(s.prossimo.st, s.prossimo.ep)}</span></div>` : ""}
+          </div>
+          <div class="barra-vista" title="${pct}% visto"><i style="width:${pct}%"></i></div>
+          <div class="dove" id="dove"></div>
+        </div>
+      </div>
+    </div>
+    <section class="sezione">
+      <div class="stagioni" id="stagioni"></div>
+      <div class="episodi" id="episodi"></div>
+    </section>
+  </div>`;
+  disegnaStagioni();
+  extra("tv", s.tmdb);
+}
+function disegnaStagioni() {
+  const s = SERIE;
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}">
+      Stagione ${st.n}<span class="mini">${st.visti}/${st.totale}</span></button>`).join("")
+    + `<span class="spazio"></span>
+       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista">${ICONE.spunta}Segna la stagione come vista</button>`;
+  $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); }));
+  $("#b-stagione-vista").addEventListener("click", () => {
+    const st = s.stagioni.find((x) => x.n === STAGIONE.n);
+    const tutti = st.episodi.filter((e) => !e.arrivo).map((e) => e.n);
+    const giaTutti = st.episodi.filter((e) => !e.arrivo).every((e) => e.visto);
+    segnaVisto(STAGIONE.n, tutti, !giaTutti);
+  });
+  disegnaEpisodi();
+}
+function disegnaEpisodi() {
+  const s = SERIE;
+  const st = s.stagioni.find((x) => x.n === STAGIONE.n);
+  if (!st) { $("#episodi").innerHTML = ""; return; }
+  const pr = s.prossimo_da_vedere;
+  $("#episodi").innerHTML = st.episodi.map((e) => {
+    const prossimo = pr && pr.st === st.n && pr.ep === e.n;
+    const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
+    const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
+      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
+    return `<article class="${cls}">
+      <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
+      ${stato}
+      <div class="strumenti">
+        ${e.hai ? `<button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n} su…" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
+      </div>
+      <div class="corpo">
+        <div class="t">${esc(e.titolo || "Episodio " + e.n)}</div>
+        <div class="d">${esc([e.data, e.durata ? e.durata + " min" : ""].filter(Boolean).join(" · "))}</div>
+        ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}
+      </div>
+    </article>`;
+  }).join("");
+  $$("#episodi [data-visto]").forEach((b) => b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const n = +b.dataset.visto;
+    const e = st.episodi.find((x) => x.n === n);
+    segnaVisto(st.n, [n], !e.visto);
+  }));
+}
+async function segnaVisto(stN, eps, visto) {
+  const st = SERIE.stagioni.find((x) => x.n === stN);
+  for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;   // subito, senza aspettare
+  st.visti = st.episodi.filter((e) => e.visto).length;
+  SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto && e.hai).length, 0);
+  SERIE.prossimo_da_vedere = null;
+  for (const x of SERIE.stagioni) { const e = x.episodi.find((y) => y.hai && !y.visto); if (e) { SERIE.prossimo_da_vedere = { st: x.n, ep: e.n }; break; } }
+  disegnaStagioni();
+  try {
+    await api("/api/visto", { serie: SERIE.id, st: stN, episodi: eps, visto });
+    avviso(eps.length > 1 ? (visto ? `Stagione ${stN} segnata come vista` : `Stagione ${stN} segnata come da vedere`)
+      : (visto ? `${sxey(stN, eps[0])} visto` : `${sxey(stN, eps[0])} da vedere`));
+    HOME = null;
+  } catch (e) { avviso("Non sono riuscito a salvarlo", "errore"); }
+}
+async function extra(tipo, id) {
+  if (!id) return;
+  try {
+    const x = await api(`/api/extra?tipo=${tipo}&id=${id}`);
+    if (x.trailer) {
+      const b = $("#b-trailer");
+      if (b) { b.hidden = false; b.onclick = () => api("/api/apri", { url: x.trailer }); }
+    }
+    const el = $("#dove");
+    if (el && x.dove) {
+      const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 6);
+      el.innerHTML = s.length ? `<span>Anche su</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
+    }
+  } catch (e) { /* facoltativo */ }
+}
+
+// ------------------------------------------------------------------ scheda film
+async function paginaFilm(id) {
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  let f;
+  try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
+  if (f.errore) return errorePagina(new Error(f.errore));
+  sfondoApp(f.poster || f.sfondo);
+  const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria</span></div>
+      <div class="scorri">${f.saga.parti.map((p) => `<div class="card" style="${p.hai ? "" : "opacity:.45"}">
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>')}</div>
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></div>`).join("")}</div></section>` : "";
+  contenuto.innerHTML = `<div class="pagina">
+    <div class="scheda-sfondo">
+      <div class="img${f.sfondo && f.sfondo !== f.poster ? "" : " locandina"}" style="background-image:${f.sfondo ? `url('${esc(conChiave(f.sfondo))}')` : tinta(f.titolo)}"></div>
+      <div class="scheda-testa">
+        <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
+        <div class="scheda-info">
+          <a href="#/home" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <div class="tipo">Film${f.visto ? " · visto" : ""}</div>
+          <h1>${esc(f.titolo)}</h1>
+          ${metaTitolo(f)}
+          <p class="trama">${esc(f.trama || "")}</p>
+          <div class="azioni">
+            <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}Guarda</button>
+            <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? "Visto" : "Segna come visto"}</button>
+            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
+          </div>
+          <div class="dove" id="dove"></div>
+        </div>
+      </div>
+    </div>
+    ${saga}
+  </div>`;
+  $("#b-visto-film").addEventListener("click", async () => {
+    f.visto = !f.visto;
+    try {
+      await api("/api/visto", { film: f.id, visto: f.visto });
+      $("#b-visto-film").innerHTML = ICONE.spunta + (f.visto ? "Visto" : "Segna come visto");
+      avviso(f.visto ? "Film segnato come visto" : "Film segnato come da vedere");
+      HOME = null;
+    } catch (e) { avviso("Non sono riuscito a salvarlo", "errore"); }
+  });
+  extra("movie", f.tmdb);
+}
+
+// ------------------------------------------------------------------ elenchi
+const NOMI = { serie: "Serie TV", anime: "Anime", film: "Film" };
+let FILTRO = "tutti";
+async function paginaElenco(tipo) {
+  if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
+  if (!HOME.pronta) return paginaHome();
+  const tutti = HOME[tipo] || [];
+  const filtri = tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
+    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]];
+  const passa = (t) => ({
+    tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < t.episodi,
+    da_iniziare: !t.visti, finite: t.episodi && t.visti >= t.episodi, mancano: t.mancanti > 0,
+  }[FILTRO]);
+  const lista = tutti.filter(passa);
+  sfondoApp((lista[0] || {}).poster);
+  contenuto.innerHTML = `<div class="pagina pagina-elenco">
+    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${tutti.length} nella libreria</div>
+    <div class="filtri" role="group" aria-label="Filtra">${filtri.map(([k, n]) => `<button type="button" class="${k === FILTRO ? "attivo" : ""}" data-filtro="${k}">${n}</button>`).join("")}</div>
+    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto"><h2>Niente qui</h2>Prova un altro filtro.</div>`}
+  </div>`;
+  $$("[data-filtro]").forEach((b) => b.addEventListener("click", () => { FILTRO = b.dataset.filtro; paginaElenco(tipo); }));
+}
+
+// ------------------------------------------------------------------ ricerca
+async function paginaCerca(q) {
+  if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
+  const testo = (q || "").trim().toLowerCase();
+  const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];
+  const ris = testo ? tutti.filter((t) => t.titolo.toLowerCase().includes(testo) || (t.generi || []).some((g) => g.toLowerCase().includes(testo))) : tutti;
+  contenuto.innerHTML = `<div class="pagina pagina-elenco">
+    <h1>${testo ? "Risultati" : "Tutta la libreria"}</h1>
+    <div class="sottotitolo">${testo ? `${ris.length} per «${esc(q)}»` : `${tutti.length} titoli`}</div>
+    ${ris.length ? `<div class="griglia">${ris.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto"><h2>Nessun risultato</h2>Prova con un'altra parola.</div>`}
+  </div>`;
+}
+
+// ------------------------------------------------------------------ Guarda su…
+async function guardaSu(dati, nome) {
+  const m = $("#modale");
+  $("#modale-titolo").textContent = "Guarda su…";
+  $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p><div class="rotella" style="width:32px;height:32px"></div>`;
+  m.hidden = false;
+  let r;
+  try { r = await api("/api/dispositivi"); } catch (e) { r = { dispositivi: [], errore: e.message }; }
+  const disp = r.dispositivi || [];
+  const icona = (n) => /tv|tizen|samsung|android tv|webos/i.test(n) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(n) ? ICONE.tel : ICONE.pc);
+  $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
+      <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>
+        <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · sta guardando" : ""}</small></span></button>`).join("")
+    : `<div class="vuoto" style="padding:20px 0">Nessuna app Jellyfin aperta.<br><small>Apri Jellyfin sulla TV o sul telefono e riprova.</small></div>`);
+  $$("#modale-corpo .dispositivo").forEach((b) => b.addEventListener("click", async () => {
+    const d = disp[+b.dataset.i];
+    chiudiModale();
+    try {
+      const x = await api("/api/guarda", Object.assign({ sessione: d.sessione }, dati));
+      if (x.ok) avviso(`Parte su ${d.nome}`); else avviso(x.errore || "Non sono riuscito a farlo partire", "errore");
+    } catch (e) { avviso("Non sono riuscito a farlo partire", "errore"); }
+  }));
+}
+function chiudiModale() { $("#modale").hidden = true; }
+
+// ------------------------------------------------------------------ stato in alto
+async function aggiornaStato() {
+  try {
+    const s = await api("/api/stato");
+    const parti = [];
+    for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
+    if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>Aggiorno la libreria</span>`);
+    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>Jellyfin ${s.jellyfin ? "acceso" : "spento"}</span>`);
+    $("#stato").innerHTML = parti.join("");
+  } catch (e) { /* il programma si sta chiudendo */ }
+}
+
+// ------------------------------------------------------------------ navigazione
+function rotta() {
+  const h = (location.hash || "#/home").slice(2).split("/");
+  return { pagina: h[0] || "home", arg: decodeURIComponent(h.slice(1).join("/")) };
+}
+function errorePagina(e) {
+  contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Qualcosa non va</h2>${esc(e.message || e)}<br><br>
+    <a class="b b-vetro b-piccolo" href="#/home">Torna alla home</a></div></div>`;
+}
+async function vai() {
+  clearInterval(timerHero);
+  const { pagina, arg } = rotta();
+  $$("#barra .voci a").forEach((a) => a.classList.toggle("attiva", a.dataset.pagina === (pagina === "elenco" ? arg : pagina)));
+  contenuto.scrollTop = 0;
+  if (pagina === "serie") return paginaSerie(arg);
+  if (pagina === "film") return paginaFilm(arg);
+  if (pagina === "elenco") { if (NOMI[arg]) return paginaElenco(arg); }
+  if (pagina === "cerca") { $("#cerca-input").focus(); return paginaCerca($("#cerca-input").value); }
+  return paginaHome();
+}
+window.addEventListener("hashchange", vai);
+contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));
+document.addEventListener("click", (ev) => {
+  const g = ev.target.closest("[data-guarda]");
+  if (g) { ev.preventDefault(); return guardaSu(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
+  if (ev.target.closest("[data-chiudi]")) return chiudiModale();
+  const v = ev.target.closest("[data-vecchia]");
+  if (v) { api("/api/pagina_vecchia", { pagina: v.dataset.vecchia }); avviso("Si apre nella grafica classica"); }
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modale").hidden) chiudiModale(); });
+$("#b-vecchia").addEventListener("click", () => { api("/api/vecchia", {}); avviso("Apro la grafica classica"); });
+let tCerca = null;
+$("#cerca-input").addEventListener("input", (ev) => {
+  clearTimeout(tCerca);
+  tCerca = setTimeout(() => { if (rotta().pagina !== "cerca") location.hash = "#/cerca"; else paginaCerca(ev.target.value); }, 160);
+});
+vai();
+aggiornaStato();
+setInterval(aggiornaStato, 8000);
+setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);

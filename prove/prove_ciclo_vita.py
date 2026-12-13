@@ -51,6 +51,23 @@ class ProveCicloVita(unittest.TestCase):
             app.callback()
             thread.assert_not_called()
 
+    def test_guardiano_non_sovrappone_cicli_lenti(self):
+        app = AppFinto()
+        with mock.patch("core.sonno.Guardiano", return_value=object()):
+            avvia_guardiano_streaming(app, primo=10)
+
+        with mock.patch("ui.pagine_media.threading.Thread") as thread:
+            app.callback()  # primo ciclo: il thread resta in attesa
+            primo_lavoro = thread.call_args.kwargs["target"]
+            app.callback()  # il ciclo successivo non deve avviare un secondo worker
+            self.assertEqual(thread.call_count, 1)
+
+            app._chiusura.set()
+            primo_lavoro()  # termina subito e libera il blocco
+            app._chiusura.clear()
+            app.callback()
+            self.assertEqual(thread.call_count, 2)
+
     def test_non_accoda_se_app_gia_chiusa(self):
         stop = threading.Event()
         stop.set()

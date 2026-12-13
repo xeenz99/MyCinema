@@ -101,16 +101,14 @@ class ProveCicloVita(unittest.TestCase):
         with mock.patch.object(pagine_media, "archivio", return_value=ArchivioFinto()), \
              mock.patch.object(pagine_media.tmdb, "attivo", return_value=True), \
              mock.patch.object(pagine_media.impostazioni, "carica", return_value={"jellyfin_token": "token"}), \
-             mock.patch("core.streaming.crea_collezioni", return_value=2), \
+             mock.patch("core.streaming.crea_collezioni", side_effect=lambda *a, **k: (app._chiusura.set(), 2)[1]), \
              mock.patch.object(pagine_media.media, "saghe_libreria", return_value=["saga"]), \
              mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
-            thread_mock.return_value.start.side_effect = lambda: (
-                app._chiusura.set(),
-                thread_mock.call_args.kwargs["target"]()
-            )
+            thread_mock.return_value.start.side_effect = lambda: thread_mock.call_args.kwargs["target"]()
             pagine_media.crea_saghe(app)
+        self.assertIsNotNone(app.callback)
+        app.callback()
         self.assertEqual(app.stati, [])
-        self.assertIsNone(app.callback)
 
     def test_programma_pagina_non_accoda_se_app_chiusa(self):
         app = AppFinto()

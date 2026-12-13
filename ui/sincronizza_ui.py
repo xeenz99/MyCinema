@@ -9,6 +9,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from core import catalogo, sincronizza
+from core.ciclo_vita import programma
 from ui import tema
 from ui.tema import ACC, CARD, CARD2, DIM, LINE2, PRIM, TXT, WARN, bottone, campo, card, etichetta, font, sezione
 
@@ -30,6 +31,7 @@ class FinestraCartelleTel(ctk.CTkToplevel):
         self.geometry("560x620")
         self.configure(fg_color=tema.BG)
         self.seriale, self.scegli = seriale, scegli
+        self._chiusura = threading.Event()
         self.percorso = partenza if partenza.startswith(RADICE) else RADICE
         testa = ctk.CTkFrame(self, fg_color="transparent")
         testa.pack(fill="x", padx=16, pady=(14, 6))
@@ -42,8 +44,18 @@ class FinestraCartelleTel(ctk.CTkToplevel):
         sotto.pack(fill="x", padx=16, pady=12)
         bottone(sotto, "+  Nuova cartella", self.nuova, primario=False, width=150).pack(side="left")
         bottone(sotto, "Usa questa cartella", self.usa, width=170).pack(side="right")
-        self.after(200, self.lift)
+        self._programma_ui(200, self.lift)
         self.vai(self.percorso)
+
+    def _programma_ui(self, millisecondi, funzione):
+        return programma(self, self._chiusura, millisecondi, funzione)
+
+    def destroy(self):
+        self._chiusura.set()
+        try:
+            super().destroy()
+        except Exception:
+            pass
 
     def vai(self, percorso):
         self.percorso = percorso.rstrip("/") or RADICE
@@ -53,11 +65,11 @@ class FinestraCartelleTel(ctk.CTkToplevel):
 
         def lavora():
             try:
-                nomi = sincronizza.sottocartelle(self.seriale, self.percorso)
-                self.after(0, lambda: self._mostra(nomi))
+                nomi = sincronizza.sottocartelle(self.seriale, self.percorso, stop=self._chiusura)
+                self._programma_ui(0, lambda: self._mostra(nomi))
             except Exception as exc:
                 logging.exception("cartelle telefono")
-                self.after(0, lambda m=str(exc): self._mostra([], m))
+                self._programma_ui(0, lambda m=str(exc): self._mostra([], m))
         threading.Thread(target=lavora, daemon=True).start()
 
     def _mostra(self, nomi, errore=None):
@@ -82,8 +94,8 @@ class FinestraCartelleTel(ctk.CTkToplevel):
         if not nome:
             return
         p = posixpath.join(self.percorso, nome)
-        threading.Thread(target=lambda: (sincronizza.crea_cartella(self.seriale, p), self.after(0, lambda: self.vai(p))),
-                         daemon=True).start()
+        threading.Thread(target=lambda: (sincronizza.crea_cartella(self.seriale, p, stop=self._chiusura),
+                                              self._programma_ui(0, lambda: self.vai(p))), daemon=True).start()
 
     def usa(self):
         self.scegli(self.percorso)
@@ -99,6 +111,7 @@ class FinestraAnteprima(ctk.CTkToplevel):
         self.title("Anteprima: serie TV, anime e film")
         self.geometry("1100x760")
         self.configure(fg_color=tema.BG)
+        self._chiusura = threading.Event()
         self.cartella, self.titoli, self.log = cartella_pc, titoli, log
         self.voci, self.spunte, self.nomi_serie = [], {}, {}
         self.l_ries = etichetta(self, "Controllo i nomi online…", TXT, 15, True)
@@ -121,8 +134,18 @@ class FinestraAnteprima(ctk.CTkToplevel):
         if os.path.exists(os.path.join(cartella_pc, ".devicedesk_rinomina.json")):
             bottone(sotto, "Annulla il riordino del PC", self.annulla_pc, stile="fantasma", width=200
                     ).pack(side="left")
-        self.after(200, self.lift)
+        self._programma_ui(200, self.lift)
         threading.Thread(target=self._calcola, daemon=True).start()
+
+    def _programma_ui(self, millisecondi, funzione):
+        return programma(self, self._chiusura, millisecondi, funzione)
+
+    def destroy(self):
+        self._chiusura.set()
+        try:
+            super().destroy()
+        except Exception:
+            pass
 
     def _calcola(self):
         from core import media
@@ -130,8 +153,8 @@ class FinestraAnteprima(ctk.CTkToplevel):
             voci = media.verifica_nomi(self.cartella, titoli=self.titoli)
         except Exception as exc:
             logging.exception("verifica nomi")
-            return self.after(0, lambda m=str(exc): self.l_ries.configure(text=f"Controllo non riuscito: {m}"))
-        self.after(0, lambda: self._mostra(voci))
+            return self._programma_ui(0, lambda m=str(exc): self.l_ries.configure(text=f"Controllo non riuscito: {m}"))
+        self._programma_ui(0, lambda: self._mostra(voci))
 
     def _mostra(self, voci):
         from core import media

@@ -304,10 +304,10 @@ def importa_foto(seriale, destinazione, log=print):
 
 
 # =========================================================================== collegamento Wi-Fi (debug wireless)
-def id_stabile(seriale):
+def id_stabile(seriale, stop=None):
     """Lo stesso telefono ha un seriale diverso via cavo e via Wi-Fi: questo invece non cambia."""
     try:
-        s = shell("getprop ro.serialno", seriale).strip()
+        s = shell("getprop ro.serialno", seriale, stop=stop).strip()
         return s or seriale
     except Exception:
         return seriale

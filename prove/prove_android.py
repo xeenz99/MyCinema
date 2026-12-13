@@ -10,7 +10,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="mycinema_android_")
 
-from core import android
+from core import android, sincronizza
 
 
 class ProcessoFinto:
@@ -54,6 +54,35 @@ class ProveADB(unittest.TestCase):
         self.assertEqual(r.stdout, "ok")
         self.assertEqual(r.returncode, 0)
 
+
+
+
+class ProveCancellazioneScansione(unittest.TestCase):
+    def test_elenco_remoto_propaga_stop(self):
+        stop = threading.Event()
+        with mock.patch.object(sincronizza.android, "shell", return_value=""):
+            sincronizza.elenco_remoto("telefono", "/sdcard/Movies", stop=stop)
+        self.assertIs(sincronizza.android.shell.call_args_list[0].kwargs["stop"], stop)
+        self.assertIs(sincronizza.android.shell.call_args_list[1].kwargs["stop"], stop)
+
+    def test_spazio_libero_propaga_stop(self):
+        stop = threading.Event()
+        testo = "Filesystem 1K-blocks Used Available Use% Mounted on\\n/dev 100 20 80 20% /data"
+        with mock.patch.object(sincronizza.android, "shell", return_value=testo):
+            sincronizza.spazio_libero("telefono", "/sdcard/Movies", stop=stop)
+        self.assertIs(sincronizza.android.shell.call_args.kwargs["stop"], stop)
+
+    def test_id_stabile_propaga_stop(self):
+        stop = threading.Event()
+        with mock.patch.object(android, "shell", return_value="SERIALE"):
+            self.assertEqual(android.id_stabile("telefono", stop=stop), "SERIALE")
+        self.assertIs(android.shell.call_args.kwargs["stop"], stop)
+
+    def test_sottocartelle_propaga_stop(self):
+        stop = threading.Event()
+        with mock.patch.object(sincronizza.android, "shell", return_value=""):
+            sincronizza.sottocartelle("telefono", "/sdcard", stop=stop)
+        self.assertIs(sincronizza.android.shell.call_args.kwargs["stop"], stop)
 
 if __name__ == "__main__":
     unittest.main()

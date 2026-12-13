@@ -45,10 +45,10 @@ def elenco_locale(cartella):
     return out
 
 
-def elenco_remoto(seriale, cartella):
+def elenco_remoto(seriale, cartella, stop=None):
     """{percorso_relativo: dimensione} dei file nella cartella del telefono."""
-    android.shell(f"mkdir -p {q(cartella)}", seriale)
-    out = android.shell(f"find {q(cartella)} -type f -exec stat -c '%s %n' {{}} +", seriale, timeout=120)
+    android.shell(f"mkdir -p {q(cartella)}", seriale, stop=stop)
+    out = android.shell(f"find {q(cartella)} -type f -exec stat -c '%s %n' {{}} +", seriale, timeout=120, stop=stop)
     remoti = {}
     prefisso = cartella.rstrip("/") + "/"
     for riga in out.splitlines():
@@ -91,7 +91,7 @@ def _salva_copiati(seriale, cartella_tel, insieme):
         json.dump(sorted(insieme), f, ensure_ascii=False)
 
 
-def cerca_altrove(seriale, nomi, escludi_cartella, radice="/sdcard"):
+def cerca_altrove(seriale, nomi, escludi_cartella, radice="/sdcard", stop=None):
     """Cerca sul telefono (fuori dalla cartella sincronizzata) file con gli stessi nomi.
 
     Restituisce {nome_minuscolo: [(dimensione, percorso), ...]}. Il confronto ignora maiuscole/minuscole.
@@ -110,7 +110,7 @@ def cerca_altrove(seriale, nomi, escludi_cartella, radice="/sdcard"):
         filtro = ""
     cmd = (f"find {q(radice)} -path {q(radice + '/Android')} -prune -o -type f {filtro} "
            f"-exec stat -c '%s %n' {{}} + 2>/dev/null")
-    for riga in android.shell(cmd, seriale, timeout=240).splitlines():
+    for riga in android.shell(cmd, seriale, timeout=240, stop=stop).splitlines():
         dim, _, percorso = riga.strip().partition(" ")
         if not dim.isdigit() or percorso.startswith(escludi):
             continue
@@ -137,8 +137,8 @@ def filtra_gia_presenti(da_copiare, locali, altrove):
 
 
 # --------------------------------------------------------------------------- copia
-def _dimensione_remota(seriale, percorso):
-    out = android.shell(f"stat -c %s {q(percorso)} 2>/dev/null", seriale).strip()
+def _dimensione_remota(seriale, percorso, stop=None):
+    out = android.shell(f"stat -c %s {q(percorso)} 2>/dev/null", seriale, stop=stop).strip()
     return int(out) if out.isdigit() else 0
 
 
@@ -166,11 +166,15 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         if any(a != b for a, b in mappa.items()):
             log("Sistemo i nomi anche nella cartella del PC…")
             catalogo.riordina_pc(cartella_pc, mappa, log)
+    if stop.is_set():
+        raise InterruptedError("Sincronizzazione interrotta prima della scansione.")
     locali = elenco_locale(cartella_pc)
     if ordina:
         locali = catalogo.applica_a_locali(locali, titoli, cartella_pc, online)
-    remoti = elenco_remoto(seriale, cartella_tel)
-    tel_id = android.id_stabile(seriale)  # uguale via cavo e via Wi-Fi
+    remoti = elenco_remoto(seriale, cartella_tel, stop=stop)
+    if stop.is_set():
+        raise InterruptedError("Sincronizzazione interrotta durante la scansione remota.")
+    tel_id = android.id_stabile(seriale, stop=stop)  # uguale via cavo e via Wi-Fi
     nostri = copiati_prima(tel_id, cartella_tel)
     tutti_pc = list(locali)
     ordine = None
@@ -190,15 +194,15 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     da_copiare, da_togliere, parziali = piano(locali, remoti, specchio, nostri)
     da_togliere = [r for r in da_togliere if r not in visti_via]
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale)
+        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
         nostri.discard(rel)
         remoti.pop(rel, None)
         log(f"  – già visto, tolto dal telefono: {rel}")
     if visti_via:
         _salva_copiati(tel_id, cartella_tel, nostri)
 
-    for rel in parziali:  # copie interrotte la volta precedente
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale)
+    for rel in parziali if not stop.is_set() else []:  # copie interrotte la volta precedente
+        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
 
     # file già copiati da MyCinema con un altro nome (es. dopo aver cambiato l'ordine delle serie):
     # li rinomino sul telefono invece di ricopiarli
@@ -208,14 +212,16 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
             vecchi.setdefault(dim, []).append(rel)
     spostati = 0
     for rel in list(da_copiare):
+        if stop.is_set():
+            break
         dim = locali[rel][0]
         if dim < 1024 * 1024 or not vecchi.get(dim):
             continue
         vecchio = vecchi[dim].pop(0)
         nuovo = f"{cartella_tel}/{rel}"
         android.shell(f"mkdir -p {q(posixpath.dirname(nuovo))} && mv -f {q(cartella_tel + '/' + vecchio)} {q(nuovo)}",
-                      seriale)
-        if _dimensione_remota(seriale, nuovo) == dim:
+                      seriale, stop=stop)
+        if _dimensione_remota(seriale, nuovo, stop=stop) == dim:
             da_copiare.remove(rel)
             nostri.discard(vecchio)
             nostri.add(rel)
@@ -226,11 +232,11 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     if spostati:
         _salva_copiati(tel_id, cartella_tel, nostri)
         # cartelle rimaste vuote dopo gli spostamenti
-        android.shell(f"find {q(cartella_tel)} -mindepth 1 -type d -empty -delete 2>/dev/null", seriale)
+        android.shell(f"find {q(cartella_tel)} -mindepth 1 -type d -empty -delete 2>/dev/null", seriale, stop=stop)
 
     if controlla_altrove and da_copiare:
         log("Controllo se questi file ci sono già da un'altra parte sul telefono…")
-        altrove = cerca_altrove(seriale, [posixpath.basename(r) for r in da_copiare], cartella_tel)
+        altrove = cerca_altrove(seriale, [posixpath.basename(r) for r in da_copiare], cartella_tel, stop=stop)
         da_copiare, presenti, diversi = filtra_gia_presenti(da_copiare, locali, altrove)
         for rel, dove in presenti:
             log(f"  = già presente, non lo copio: {rel}  →  {dove}")
@@ -240,7 +246,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
 
     non_ci_stanno = []
     if controlla_spazio and da_copiare:
-        libero = spazio_libero(seriale, cartella_tel)
+        libero = spazio_libero(seriale, cartella_tel, stop=stop)
         serve = sum(locali[r][0] for r in da_copiare)
         if libero is not None and serve > libero - 1024**3:   # lascio sempre almeno 1 GB libero sul telefono
             pos = {r: i for i, r in enumerate(ordine or [])}
@@ -353,7 +359,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
 
     tolti = 0
     for rel in da_togliere if not stop.is_set() else []:
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale)
+        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
         nostri.discard(rel)
         tolti += 1
         log(f"  – tolto dal telefono: {rel}")
@@ -361,8 +367,8 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
 
     # avvisa Android (galleria, VLC…) che ci sono file nuovi
     android.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {q('file://' + cartella_tel)}",
-                  seriale)
-    android.shell("content call --method scan_volume --uri content://media --arg external_primary", seriale)
+                  seriale, stop=stop)
+    android.shell("content call --method scan_volume --uri content://media --arg external_primary", seriale, stop=stop)
     tolti += len(visti_via)
     log(f"Sincronizzazione completata: {copiati} copiati, {tolti} tolti.")
     return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte, "non_ci_stanno": non_ci_stanno,
@@ -370,10 +376,10 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
             "copiati_info": [(r, locali[r][1]) for r in da_copiare if r in nostri]}
 
 
-def spazio_libero(seriale, cartella_tel):
+def spazio_libero(seriale, cartella_tel, stop=None):
     """Byte liberi sul telefono dove copio (None se non si riesce a leggerlo)."""
     try:
-        r = android.parse_df(android.shell(f"df -k {q(cartella_tel)}", seriale))
+        r = android.parse_df(android.shell(f"df -k {q(cartella_tel)}", seriale, stop=stop))
         return r[2] if r else None
     except Exception:
         return None
@@ -390,16 +396,16 @@ def altre_strade(seriale):
 
 
 # --------------------------------------------------------------------------- cartelle del telefono
-def sottocartelle(seriale, percorso):
+def sottocartelle(seriale, percorso, stop=None):
     """Nomi delle cartelle dentro «percorso» sul telefono (senza quelle nascoste)."""
     base = percorso.rstrip("/") + "/"   # la barra finale fa seguire il collegamento /sdcard
-    out = android.shell(f"find {q(base)} -mindepth 1 -maxdepth 1 -type d 2>/dev/null", seriale, timeout=30)
+    out = android.shell(f"find {q(base)} -mindepth 1 -maxdepth 1 -type d 2>/dev/null", seriale, timeout=30, stop=stop)
     nomi = {posixpath.basename(r.strip().rstrip("/")) for r in out.splitlines() if r.strip()}
     return sorted((n for n in nomi if n and not n.startswith(".")), key=str.lower)
 
 
-def crea_cartella(seriale, percorso):
-    android.shell(f"mkdir -p {q(percorso)}", seriale)
+def crea_cartella(seriale, percorso, stop=None):
+    android.shell(f"mkdir -p {q(percorso)}", seriale, stop=stop)
 
 
 # --------------------------------------------------------------------------- impostazioni salvate

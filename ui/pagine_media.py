@@ -1608,7 +1608,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         dx = ctk.CTkFrame(riga, fg_color="transparent")
         dx.pack(side="right", padx=8)
         if v.get("nuovo"):
-            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v), "Sposto…"), width=90,
+            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura), "Sposto…"), width=90,
                       height=26).pack(side="left", padx=2)
         if v.get("tipo") == "episodio":
             bottone_c(dx, "Nome serie…", lambda: self._correggi(v), primario=False, width=110,

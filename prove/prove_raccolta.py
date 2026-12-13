@@ -1,11 +1,14 @@
 """Prove mirate: l'arresto della Raccolta non deve perdere o cancellare l'originale."""
 import os
+import sys
 import tempfile
 import threading
 import time
 from unittest.mock import patch
 
-from core import raccolta
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
+from core import raccolta  # noqa: E402
 
 
 def _voce(sorgente, destinazione):
@@ -18,6 +21,12 @@ def _voce(sorgente, destinazione):
         "nuovo": os.path.basename(destinazione),
         "cartella": os.path.dirname(sorgente),
     }
+
+
+def prova_conferma_rispetta_stop():
+    stop = threading.Event()
+    stop.set()
+    assert raccolta.conferma({}, stop=stop) == []
 
 
 def prova_stop_prima_dello_spostamento():
@@ -70,6 +79,7 @@ def prova_stop_durante_copia_preserva_originale_e_parziale():
 
 
 if __name__ == "__main__":
+    prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
     prova_stop_durante_copia_preserva_originale_e_parziale()
-    print("2 prove arresto sicuro Raccolta superate")
+    print("3 prove arresto sicuro Raccolta superate")

@@ -486,13 +486,15 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
 
 
 # --------------------------------------------------------------------------- scelte sui file da controllare
-def conferma(voce):
-    """Va bene il nome proposto: lo sposto (e ricordo la scelta)."""
+def conferma(voce, stop=None):
+    """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
+    if _interrotto(stop):
+        return []
     c = catalogo.correzioni()
     c["conferma"].add(voce["rel"])
     catalogo.salva_correzioni(c)
     with _in_corso:
-        return esegui([voce])
+        return esegui([voce], stop=stop)
 
 
 def rinomina_serie(voce, nome):

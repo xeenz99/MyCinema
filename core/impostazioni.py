@@ -148,6 +148,10 @@ def salva(dati):
             _scrivi_atomico(backup, precedente)
 
         _scrivi_atomico(percorso, contenuto)
+        # Al primo avvio crea anche una copia valida: permette il recupero se
+        # il file principale viene perso prima del successivo salvataggio.
+        if _carica_da_file(backup) is None:
+            _scrivi_atomico(backup, contenuto)
         d = dict(PREDEFINITE)
         d.update(copy.deepcopy(dati))
         _cache["firma"], _cache["dati"] = _firma(), d

@@ -88,7 +88,7 @@ class ProveCancellazioneScansione(unittest.TestCase):
         stop = threading.Event()
         with mock.patch.object(sincronizza.android, "shell", return_value="123") as chiamata:
             self.assertEqual(sincronizza._dimensione_remota("telefono-wifi", "/sdcard/file.part", stop=stop), 123)
-        self.assertEqual(chiamata.call_args.kwargs["seriale"], "telefono-wifi")
+        self.assertEqual(chiamata.call_args.args[1], "telefono-wifi")
         self.assertIs(chiamata.call_args.kwargs["stop"], stop)
 
 if __name__ == "__main__":

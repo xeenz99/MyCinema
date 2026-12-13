@@ -98,12 +98,12 @@ class Lavori:
         v = self._v.get(chiave)
         return bool(v and v["fine"] is None)
 
-    def avvia(self, chiave, titolo, fn, poi=None):
+    def avvia(self, chiave, titolo, fn, poi=None, silenzioso=False):
         with self._blocco:
             if self.in_corso(chiave):
                 return False
             voce = {"chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(), "fine": None,
-                    "esito": None, "risultato": None, "frazione": None}
+                    "esito": None, "risultato": None, "frazione": None, "silenzioso": silenzioso}
             self._v[chiave] = voce
 
         def log(testo, frazione=None):
@@ -139,7 +139,7 @@ class Lavori:
     def elenco(self):
         ora = time.time()
         return [{k: v[k] for k in ("chiave", "titolo", "testo", "esito", "frazione")} | {
-            "attivo": v["fine"] is None, "da": int(ora - v["inizio"])}
+            "attivo": v["fine"] is None, "da": int(ora - v["inizio"]), "silenzioso": v.get("silenzioso", False)}
             for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
 
 
@@ -203,6 +203,61 @@ class Pagine:
                           "fonte": x["fonte"]} for x in c],
                 "cestino": impostazioni.carica().get("pulizia_cestino", True)}
 
+    # ------------------------------------------------------------------ persone
+    def p_cast(self, q):
+        from core import tmdb
+        tipo, tid = (q.get("tipo") or [""])[0], (q.get("id") or [""])[0]
+        if not tmdb.attivo() or not tid:
+            return {"cast": []}
+        try:
+            c = self.dati._cache(f"cast:{tipo}:{tid}", 86400, lambda: tmdb.cast("tv" if tipo == "tv" else "movie", tid))
+        except Exception:
+            c = []
+        return {"cast": [dict(a, foto=_img(a.get("foto"))) for a in c]}
+
+    def p_persona(self, q):
+        from core import da_vedere, tmdb
+        pid = (q.get("id") or [""])[0]
+        if not tmdb.attivo():
+            return {"errore": "Serve la chiave TMDB (Impostazioni)"}
+        try:
+            p = self.dati._cache(f"persona:{pid}", 86400, lambda: tmdb.persona(pid))
+        except Exception as exc:
+            return {"errore": str(exc)}
+        a = self.dati.arc()
+        mie_serie = {}
+        for s in a.analisi or []:
+            i = s.get("info") or {}
+            for k in {catalogo.chiave(s["nome"]), catalogo.chiave(i.get("nome") or "")}:
+                mie_serie[k] = catalogo.chiave(s["nome"])
+            if i.get("fonte") == "tmdb" and i.get("id"):
+                mie_serie[f"id:{i['id']}"] = catalogo.chiave(s["nome"])
+        info_film = {}
+        from core import media
+        for t, an, perc in a.film or []:
+            fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
+            fid = self.dati._id_film(t, an)
+            info_film[catalogo.chiave(t)] = fid
+            if fi.get("id"):
+                info_film[f"id:{fi['id']}"] = fid
+        nella, altri = [], []
+        for t in p.get("titoli") or []:
+            if t["tipo"] == "serie":
+                mio = mie_serie.get(f"id:{t['id']}") or mie_serie.get(catalogo.chiave(t["titolo"]))
+            else:
+                mio = info_film.get(f"id:{t['id']}") or info_film.get(catalogo.chiave(t["titolo"]))
+            voce = {"tipo": t["tipo"], "nome": t["titolo"], "anno": t["anno"], "immagine": t["immagine"],
+                    "trama": t["trama"], "url": t["url"], "tmdb_id": t["id"]}
+            x = {"titolo": t["titolo"], "anno": t["anno"], "ruolo": t["ruolo"], "voto": t["voto"],
+                 "poster": _img(t["immagine"]), "tipo": t["tipo"], "trama": t["trama"], "tmdb": t["id"],
+                 "tipo_tmdb": "movie" if t["tipo"] == "film" else "tv", "url": t["url"]}
+            if mio:
+                nella.append(dict(x, link=("#/film/" if t["tipo"] == "film" else "#/serie/") + mio))
+            else:
+                altri.append(dict(x, voce=voce, in_lista=da_vedere.contiene(voce)))
+        return {"nome": p.get("nome"), "bio": p.get("bio"), "nascita": p.get("nascita"), "luogo": p.get("luogo"),
+                "foto": _img(p.get("foto")), "nella": nella, "altri": altri[:40]}
+
     # ------------------------------------------------------------------ da recuperare
     def p_da_recuperare(self, q):
         from core import da_vedere
@@ -245,14 +300,31 @@ class Pagine:
         def voce(data, serie, st, n, nome):
             s = per_nome.get(serie) or {}
             i = s.get("info") or {}
+            from core import da_vedere
+            voce = {"tipo": "episodio", "nome": serie, "stagione": st, "episodio": n, "titolo": nome or "",
+                    "uscita": data.isoformat() if data else None, "immagine": i.get("immagine"), "url": i.get("url"),
+                    "tmdb_id": i.get("id") if i.get("fonte") == "tmdb" else None}
             return {"data": data_it(data), "quando": fra_giorni(data), "serie": i.get("nome") or serie,
                     "id": catalogo.chiave(serie), "st": st, "ep": n, "titolo": nome or "",
-                    "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo"))}
+                    "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
+                    "iso": data.isoformat() if data else None,
+                    "giorni": (data - dt.date.today()).days if data else None,
+                    "giorno": data.day if data else None, "mese": MESI[data.month - 1] if data else "",
+                    "settimana": "lun mar mer gio ven sab dom".split()[data.weekday()] if data else "",
+                    "seguita": bool((per_nome.get(serie) or {}).get("n_visti")),
+                    "voce": voce, "in_lista": da_vedere.contiene(voce)}
         return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo[:60]],
-                "attesa": [(s.get("info") or {}).get("nome") or s["nome"] for s in a.analisi
+                "attesa": [self._serie_mini(s) for s in a.analisi
                            if (s.get("info") or {}).get("stato") == "In attesa di rinnovo"],
-                "concluse": [(s.get("info") or {}).get("nome") or s["nome"] for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "Conclusa"]}
+                "concluse": [self._serie_mini(s) for s in a.analisi
+                             if (s.get("info") or {}).get("stato") == "Conclusa"],
+                "in_corso": [self._serie_mini(s) for s in a.analisi
+                             if (s.get("info") or {}).get("stato") == "In corso" and not (s.get("info") or {}).get("prossimo")]}
+
+    @staticmethod
+    def _serie_mini(s):
+        i = s.get("info") or {}
+        return {"titolo": i.get("nome") or s["nome"], "id": catalogo.chiave(s["nome"]), "poster": _img(i.get("immagine"))}
 
     # ------------------------------------------------------------------ consigliati
     def p_consigliati(self, q):
@@ -262,7 +334,7 @@ class Pagine:
             return {"pronta": False, "tmdb": tmdb.attivo()}
         c = self.lavori.risultato("consigli")
         if c is None and not self.lavori.in_corso("consigli"):
-            self._calcola_consigli(False)
+            self._calcola_consigli(False, silenzioso=True)
         if c is None:
             return {"pronta": False, "calcolo": True, "tmdb": tmdb.attivo()}
         out = {}
@@ -280,25 +352,25 @@ class Pagine:
             out[gruppo] = lista
         return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out}
 
-    def _calcola_consigli(self, forza):
+    def _calcola_consigli(self, forza, silenzioso=False):
         from core import media
 
         def fn(log):
             a = self.dati.arc()
             log("Cerco titoli adatti a te")
             return media.consigliati_divisi(a.analisi, a.film, forza=forza)
-        return self.lavori.avvia("consigli", "Cerco i consigli", fn)
+        return self.lavori.avvia("consigli", "Cerco i consigli", fn, silenzioso=silenzioso)
 
     # ------------------------------------------------------------------ statistiche
     def p_statistiche(self, q):
         r = self.lavori.risultato("statistiche")
         if r is None and not self.lavori.in_corso("statistiche"):
-            self._calcola_statistiche()
+            self._calcola_statistiche(silenzioso=True)
         if r is None:
             return {"pronta": False}
         return dict(r, pronta=True)
 
-    def _calcola_statistiche(self):
+    def _calcola_statistiche(self, silenzioso=False):
         from core import statistiche, streaming
 
         def fn(log):
@@ -332,7 +404,7 @@ class Pagine:
                 out["come"] = barre([("letti direttamente", m.get("DirectPlay", 0) + m.get("DirectStream", 0)),
                                      ("convertiti al volo", m.get("Transcode", 0))], lambda n: f"{n} volte")
             return out
-        return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn)
+        return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn, silenzioso=silenzioso)
 
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
@@ -425,7 +497,7 @@ class Pagine:
     def p_streaming(self, q):
         st = self.streaming_stato
         if st is None and not self.lavori.in_corso("streaming"):
-            self._controlla_streaming()
+            self._controlla_streaming(silenzioso=True)
         out = {"scheda": impostazioni.carica().get("streaming_scheda", "Ora"),
                "controllo": self.lavori.in_corso("streaming")}
         if st is None:
@@ -451,7 +523,7 @@ class Pagine:
                 "dispositivi": [{"nome": d["nome"], "app": d.get("app") or "", "guarda": bool(d.get("sta_guardando"))}
                                 for d in disp]}
 
-    def _controlla_streaming(self):
+    def _controlla_streaming(self, silenzioso=False):
         from core import fuori_casa, streaming
 
         def fn(log):
@@ -478,7 +550,7 @@ class Pagine:
                   if tok else False}
             self.streaming_stato = st
             return st
-        return self.lavori.avvia("streaming", "Controllo TV e streaming", fn)
+        return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)
 
     def _streaming_passi(self, st):
         """Gli stessi passi della pagina classica, come dati da disegnare."""
@@ -742,6 +814,7 @@ class Pagine:
                 "ntfy_attivo": imp.get("ntfy_attivo", False), "ntfy_nome": notifiche_tel.argomento(),
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
+                "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
@@ -767,7 +840,7 @@ class Pagine:
         """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
-                    "auto_cancella", "pulizia_cestino", "backup_auto", "tel_chiedi_visto",
+                    "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
@@ -1146,7 +1219,7 @@ class Pagine:
 
     def _streaming_job(self, chiave, titolo, fn):
         def poi(_):
-            self._controlla_streaming()
+            self._controlla_streaming(silenzioso=True)
         return self._job("st_" + chiave, titolo, fn, poi)
 
     def a_aggiorna_librerie(self, c):

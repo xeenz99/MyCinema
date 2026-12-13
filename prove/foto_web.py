@@ -126,6 +126,20 @@ class ArchivioFinto:
 
 app = Finta()
 app.archivio_media = ArchivioFinto()
+# uscite finte (la libreria di prova non va online)
+import datetime as _dt  # noqa: E402
+_oggi = _dt.date.today()
+for _s in app.archivio_media.analisi:
+    _s.setdefault("info", {})
+    if _s["nome"] == "Breaking Bad":
+        _s["info"]["stato"] = "Conclusa"
+    if _s["nome"] == "Stranger Things":
+        _s["stagioni"].setdefault(2, {"hai": [], "mancano": [], "arrivo": [], "totale": 0})
+        _s["stagioni"][2]["arrivo"] = [(n, f"Capitolo {n}", _oggi + _dt.timedelta(days=d)) for n, d in ((1, 0), (2, 1), (3, 5), (4, 12), (5, 30))]
+    if _s["nome"] == "Dark":
+        _s["stagioni"].setdefault(2, {"hai": [], "mancano": [], "arrivo": [], "totale": 0})
+        _s["stagioni"][2]["mancano"] = [(n, f"Episodio {n}", _oggi - _dt.timedelta(days=d)) for n, d in ((1, 3), (2, 10))]
+        _s["info"]["stato"] = "In attesa di rinnovo"
 app.pagine = {"sincronizza": TelFinto()}
 # dati finti per le altre pagine
 from core import attivita, da_vedere, raccolta, sonno  # noqa: E402

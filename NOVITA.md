@@ -1,7 +1,27 @@
-**Salta intro più preciso**
-- Quando un episodio comincia direttamente con la sigla, Intro Skipper a volte la segna come «Riassunto» e mette «Salta intro» a metà di una scena (es. The Last of Us S02E02 ed E07). Ora MyCinema se ne accorge da solo: un riassunto vero cambia da puntata a puntata, una sigla no, quindi se in più episodi c'è un «Riassunto» iniziale lungo esattamente uguale lo trasforma in «Intro» e toglie quella sbagliata.
-- Il controllo parte da solo ogni 3 ore (dopo le analisi di Jellyfin, mai mentre guardi), quindi vale anche per gli episodi che arriveranno. Si può lanciare anche a mano: TV e streaming › Comodità › Salta la sigla › «Controlla la precisione» › «Correggi le sigle riconosciute male».
+**Nuova grafica, ora l'unica**
+- La grafica classica non c'è più: MyCinema si apre sempre con la nuova (resta nascosta solo come riserva, se la nuova finestra non riuscisse a partire).
+- Nuovo logo e nuova icona di MyCinema: un fotogramma di pellicola con il tasto play, nei colori dell'app (menu, barra di Windows, icona vicino all'orologio).
+- Menu a sinistra rifatto: quando si apre mostra le sezioni (Libreria, Scopri, File, Guarda, Sistema), la voce attiva ha una barretta arancione, ci stanno tutte le voci anche nelle finestre basse e con «Tieni aperto il menu» resta sempre aperto. A menu chiuso, passando su un'icona ne vedi il nome.
+- Scritte più grandi e leggibili in tutte le pagine (titoli, etichette come «SCOPRI», sottotitoli, testi piccoli).
 
-**Grafica**
-- Scritte più leggibili: grigi più chiari, testi piccoli un po' più grandi e il carattere di Windows pensato per i testi (più nitido).
-- Copertine più belle: anche i film hanno la loro immagine larga in alta qualità (vetrina della Home, «Continua a guardare», scheda del film), come le serie. Quando un titolo non ce l'ha proprio, lo sfondo è più scuro e pulito invece di una macchia di colori.
+**Locandine e persone**
+- Passando col mouse su una locandina: trama, cosa viene dopo («Prossimo: S02E01») e ▶ per farlo partire subito sulla TV.
+- Cast nelle schede di serie e film: cliccando un attore si apre la sua pagina, con biografia, i suoi titoli che hai nella libreria e gli altri da mettere in «Da recuperare».
+- Anche i film hanno la loro immagine larga in alta qualità; dove non c'è, lo sfondo è scuro e pulito.
+
+**Uscite**
+- Calendario dei prossimi 14 giorni con le locandine degli episodi in arrivo.
+- In arrivo divisi in Oggi, Domani, Questa settimana, Più avanti, con il conto alla rovescia.
+- Usciti e che non hai: schede grandi con «+ Da recuperare» (anche tutti insieme).
+- Stato delle tue serie con le locandine: in corso, in attesa di rinnovo, concluse.
+
+**Libreria e ricerca**
+- Gli episodi appena usciti delle serie che stai seguendo finiscono da soli in «Da recuperare» (e spariscono quando arrivano). Si spegne in Impostazioni › Episodi nuovi.
+- Ricerca più furba: per titolo, attore, genere, anno e tipo, anche insieme («film 2017», «anime», il nome di un attore).
+
+**Salta intro più preciso**
+- Quando un episodio comincia direttamente con la sigla e Intro Skipper la scambia per un «Riassunto» (mettendo «Salta intro» a metà scena), MyCinema lo corregge da solo ogni 3 ore, anche per gli episodi che arriveranno. A mano: TV e streaming › Comodità › «Controlla la precisione».
+
+**Sistema**
+- Se MyCinema si blocca, ti arriva una notifica sul telefono (ntfy) con la causa già scritta, e un'altra quando riprende.
+- I controlli che partono da soli aprendo una pagina non mostrano più il riquadro dell'avanzamento.

@@ -129,6 +129,7 @@ async function seguiLavori() {
   // aggiorno i riquadri che ci sono già (niente lampeggi), aggiungo i nuovi, tolgo quelli finiti da un po'
   const presenti = new Set();
   for (const l of r.lavori) {
+    if (l.silenzioso) continue;   // partito da solo aprendo una pagina: niente riquadro
     presenti.add(l.chiave);
     let el = box.querySelector(`[data-lavoro="${CSS.escape(l.chiave)}"]`);
     if (!el) { el = document.createElement("div"); el.dataset.lavoro = l.chiave; box.appendChild(el); }
@@ -277,24 +278,60 @@ P.uscite = () => apri(async () => {
     window.timerPagina = setTimeout(P.uscite, 4000);
     return;
   }
-  const riga = (x, colore) => `<a class="riga" href="#/serie/${encodeURIComponent(x.id)}">
-      <span class="uscita-data"><b>${esc(x.data.split(" ")[0])}</b><small>${esc(x.data.split(" ").slice(1).join(" "))}</small></span>
-      ${miniPoster(x.poster, x.serie)}
-      <div class="corpo"><div class="t">${esc(x.serie)} · ${sxey(x.st, x.ep)}</div><div class="s">${esc(x.titolo)}</div></div>
-      <div class="fine">${etic(x.quando, colore)}</div></a>`;
+  // calendario dei prossimi 14 giorni
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  const giorni = Array.from({ length: 14 }, (_, k) => { const g = new Date(oggi); g.setDate(g.getDate() + k); return g; });
+  const iso = (g) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, "0")}-${String(g.getDate()).padStart(2, "0")}`;
+  const nomiG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+  const perGiorno = {};
+  for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
+  const calendario = `<div class="calendario">${giorni.map((g, k) => {
+    const voci = perGiorno[iso(g)] || [];
+    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.length ? "pieno" : ""}">
+      <div class="g-testa"><span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></div>
+      <div class="g-voci">${voci.slice(0, 3).map((x) => `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}">
+        ${immagine(x.poster, x.serie)}<span>${sxey(x.st, x.ep)}</span></a>`).join("")}${voci.length > 3 ? `<span class="g-altri">+${voci.length - 3}</span>` : ""}</div></div>`;
+  }).join("")}</div>`;
+  // in arrivo, per gruppi
+  const gruppi = [["Oggi", (x) => x.giorni === 0], ["Domani", (x) => x.giorni === 1], ["Questa settimana", (x) => x.giorni > 1 && x.giorni <= 7],
+    ["Più avanti", (x) => x.giorni > 7], ["Data da definire", (x) => x.giorni == null]];
+  const riga = (x) => `<a class="riga uscita" href="#/serie/${encodeURIComponent(x.id)}">
+      <span class="uscita-data"><b>${x.giorno ?? "?"}</b><small>${esc(x.mese || "")}</small></span>${miniPoster(x.poster, x.serie)}
+      <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div>
+      <div class="fine">${x.giorni != null ? `<span class="conto">${x.giorni === 0 ? "oggi" : x.giorni === 1 ? "domani" : `tra ${x.giorni} giorni`}</span>` : ""}</div></a>`;
+  const arrivo = gruppi.map(([t, f]) => { const v = d.arrivo.filter(f); return v.length ? `<div class="gruppo-titolo">${t}<span class="etic">${v.length}</span></div><div class="righe">${v.map(riga).join("")}</div>` : ""; }).join("");
+  // usciti e non li hai: schede grandi
+  const usciti = d.recenti.map((x, i) => `<article class="uscito">
+      <a href="#/serie/${encodeURIComponent(x.id)}" class="u-img">${immagine(x.sfondo || x.poster, x.serie)}<span class="u-quando">${esc(x.quando)}</span></a>
+      <div class="u-corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo)}</div>
+        <div class="u-az">${x.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
+  const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Episodi delle tue serie usciti da poco che non hai, e quelli in arrivo. Quando esce qualcosa ti avviso.", az, "Scopri")}
-    <div class="colonne">
-      <section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}</div>
-        <div class="righe" style="margin-top:12px">${d.recenti.length ? d.recenti.map((x) => riga(x, "bad")).join("") : '<div class="mini-vuoto">Niente: sei in pari con le tue serie.</div>'}</div></section>
-      <section class="riquadro"><div class="r-testa"><h3>In arrivo</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
-        <div class="righe" style="margin-top:12px">${d.arrivo.length ? d.arrivo.map((x) => riga(x, "info")).join("") : '<div class="mini-vuoto">Nessun episodio annunciato per le tue serie.</div>'}</div></section>
-    </div>
-    ${d.attesa.length || d.concluse.length ? `<section class="riquadro" style="margin-top:18px"><h3>Stato delle tue serie</h3>
-      ${d.attesa.length ? `<p class="spiega"><b style="color:var(--attenzione)">In attesa di rinnovo:</b> ${esc(d.attesa.join(", "))}</p>` : ""}
-      ${d.concluse.length ? `<p class="spiega"><b>Concluse:</b> ${esc(d.concluse.join(", "))}</p>` : ""}</section>` : ""}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Gli episodi delle tue serie: quelli in arrivo e quelli usciti da poco che non hai ancora. Quando esce qualcosa ti avviso.", az, "Scopri")}
+    <section class="riquadro"><div class="r-testa"><h3>Prossimi 14 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 14).length + " episodi", "info")}</div>${calendario}</section>
+    ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}
+        <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + "Tutti in «Da recuperare»", 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
+        <div class="usciti">${usciti}</div></section>`
+      : `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("in pari", "ok")}</div><div class="mini-vuoto">Niente: hai tutti gli episodi usciti delle tue serie.</div></section>`}
+    <section class="riquadro"><div class="r-testa"><h3>In arrivo</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
+      ${arrivo || '<div class="mini-vuoto">Nessun episodio annunciato per le tue serie.</div>'}</section>
+    ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>Stato delle tue serie</h3>
+      ${d.in_corso.length ? `<div class="gruppo-titolo">In corso, nuovi episodi non ancora annunciati</div>${mini(d.in_corso)}` : ""}
+      ${d.attesa.length ? `<div class="gruppo-titolo">In attesa di rinnovo</div>${mini(d.attesa)}` : ""}
+      ${d.concluse.length ? `<div class="gruppo-titolo">Concluse</div>${mini(d.concluse)}` : ""}</section>` : ""}
   </div>`;
   $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso("Aggiorno la libreria e le uscite"); HOME = null; setTimeout(P.uscite, 1500); };
+  $$("[data-rec]").forEach((b) => b.onclick = async () => {
+    const x = d.recenti[+b.dataset.rec];
+    await fai("lista_aggiungi", { voci: [x.voce] });
+    x.in_lista = true; b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
+    avviso(`${x.serie} ${sxey(x.st, x.ep)} in «Da recuperare»`);
+  });
+  const tutti = $("#b-rec-tutti");
+  if (tutti) tutti.onclick = async () => {
+    const r = await fai("lista_aggiungi", { voci: d.recenti.filter((x) => !x.in_lista).map((x) => x.voce) });
+    avviso(`${r.n || 0} episodi aggiunti a «Da recuperare»`); P.uscite();
+  };
 });
 function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
@@ -767,6 +804,7 @@ P.impostazioni = () => apri(async () => {
         ${sez("Libreria", voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
           + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.",
             bp(d.tmdb ? TICK + "Attivo" : IC.chiave + "Attiva…", 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")))}
+        ${sez("Episodi nuovi", interr("recupera_nuovi", d.recupera_nuovi, "Metti in «Da recuperare» gli episodi appena usciti", "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista."))}
         ${sez("Avvio e sottofondo", interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
           + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")
           + interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
@@ -785,7 +823,6 @@ P.impostazioni = () => apri(async () => {
         ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)} e si installano dopo la tua conferma.`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo")))}
         ${sez("Dati", voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
           + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")))}
-        ${sez("Aspetto", voce("Grafica classica", "La grafica di prima, con tutte le pagine. Per tornare a questa: Impostazioni › «Nuova grafica».", bp("Apri la grafica classica", 'id="b-classica"', "piccolo")))}
       </div>
     </div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(); } };
@@ -814,7 +851,6 @@ P.impostazioni = () => apri(async () => {
     else apriModale("Sei aggiornato", `<p class="nota">Hai già l'ultima versione (${esc(r.attuale)}). Ecco le novità di questa versione:</p>
       <div class="novita">${testoNovita(r.novita || "Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi", "data-chiudi", "primario")}</div>`, true);
   };
-  $("#b-classica").onclick = () => { api("/api/vecchia", {}); avviso("Apro la grafica classica"); };
 });
 function ripristina(elenco) {
   if (!elenco.length) return avviso("Non trovo backup nella cartella scelta", "errore");
@@ -871,3 +907,38 @@ function finestraAggiornamento(a, attuale) {
     if (r.ok) { chiudiModale(); avviso("Scarico l'aggiornamento: MyCinema si riaprirà da solo"); }
   };
 }
+
+// ================================================================== Persona (attore)
+P.persona = (id) => apri(async () => {
+  if (!ancoraQui("persona")) return;
+  contenuto.innerHTML = attendi("Cerco i suoi titoli…");
+  let d;
+  try { d = await pagina("persona", "&id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
+  if (d.errore) return errorePagina(new Error(d.errore));
+  sfondoApp(d.foto || ((d.nella[0] || d.altri[0]) || {}).poster);
+  const nato = d.nascita ? new Date(d.nascita).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const cardP = (t, i, mio) => `<${mio ? `a href="${t.link}"` : "div"} class="card">
+      <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
+        ${mio ? '<span class="badge visto">Ce l\'hai</span>' : ""}</div>
+      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.ruolo].filter(Boolean).join(" · "))}</div>
+      ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da vedere", `data-lista-p="${i}"`, "piccolo primario")}</div>`}
+    </${mio ? "a" : "div"}>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">
+    <div class="persona-testa">
+      <div class="persona-foto">${d.foto ? `<img src="${esc(conChiave(d.foto))}" alt="">` : `<div class="segnaposto" style="background:${tinta(d.nome)}">${esc(d.nome)}</div>`}</div>
+      <div><div class="occhiello">Persona</div><h1 style="margin:0;font-size:52px;letter-spacing:-.03em;font-family:var(--font-titoli)">${esc(d.nome)}</h1>
+        <div class="meta" style="margin-top:10px">${nato ? `<span>Nato il ${esc(nato)}</span>` : ""}${d.luogo ? `<span>${esc(d.luogo)}</span>` : ""}
+          <span class="chip">${d.nella.length} nella tua libreria</span></div>
+        ${d.bio ? `<p class="persona-bio">${esc(d.bio)}</p>` : ""}
+        <button type="button" class="b b-vetro b-piccolo" onclick="history.back()">${ICONE.indietro}Indietro</button></div>
+    </div>
+    ${d.nella.length ? `<h2 class="titolo-sez">Nella tua libreria</h2><div class="griglia">${d.nella.map((t, i) => cardP(t, i, true)).join("")}</div>` : ""}
+    ${d.altri.length ? `<h2 class="titolo-sez">Altri titoli</h2><div class="griglia">${d.altri.map((t, i) => cardP(t, i, false)).join("")}</div>` : ""}
+  </div>`;
+  $$("[data-lista-p]").forEach((b) => b.onclick = async () => {
+    const t = d.altri[+b.dataset.listaP];
+    await fai("lista_aggiungi", { voci: [t.voce] });
+    b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
+    avviso(`${t.titolo} aggiunto a «Da recuperare»`);
+  });
+});

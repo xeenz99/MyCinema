@@ -51,6 +51,8 @@ class Dati:
     def __init__(self, app):
         self.app = app
         self._ricordo = {}
+        self.attori = {}            # id del titolo -> nomi degli attori (per la ricerca)
+        self._attori_quando = 0
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -86,6 +88,13 @@ class Dati:
         conf = {st: v for st, v in (s.get("stagioni") or {}).items() if st}
         totale = max(sum(v.get("totale") or 0 for v in conf.values()), eps)
         mancanti = sum(len(v.get("mancano") or []) for v in conf.values()) if conf else s.get("mancanti", 0)
+        da_vedere = None   # il primo episodio che hai sul PC e non hai ancora visto
+        for st in sorted(s["locale"]):
+            visti_st = set((conf.get(st) or {}).get("visti") or [])
+            libero = next((n for n in sorted(s["locale"][st]) if n not in visti_st), None)
+            if st and libero is not None:
+                da_vedere = {"st": st, "ep": libero}
+                break
         if conf:
             per_stagione = [{"n": st, "totale": max(v.get("totale") or 0, len(v.get("hai") or [])),
                              "visti": len(v.get("visti") or []), "hai": len(v.get("hai") or [])}
@@ -98,7 +107,8 @@ class Dati:
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
-                "per_stagione": per_stagione,
+                "per_stagione": per_stagione, "da_vedere": da_vedere,
+                "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
                               "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3])} if prossimo else None)}
 
@@ -196,6 +206,10 @@ class Dati:
                 presi.add(b["id"])
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
+        self._indice_attori(serie + film)
+        for x in serie + film:
+            if self.attori.get(x["id"]):
+                x["attori"] = self.attori[x["id"]]
         self._sfondi_film(evidenza + continua)
         return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
@@ -204,6 +218,26 @@ class Dati:
                 "film": sorted(film, key=lambda x: x["titolo"].lower()),
                 "conteggi": {"serie": len(serie), "film": len(film),
                              "episodi": sum(s["episodi"] for s in serie)}}
+
+    def _indice_attori(self, titoli):
+        """In sottofondo, una volta al giorno: gli attori di ogni titolo (TMDB), per cercare anche per attore."""
+        from core import tmdb
+        if not tmdb.attivo() or time.time() - self._attori_quando < 86400:
+            return
+        self._attori_quando = time.time()
+        lavoro = [(x["id"], "movie" if x["tipo"] == "film" else "tv", x.get("tmdb")) for x in titoli if x.get("tmdb")]
+
+        def lavora():
+            for tid, tipo, idt in lavoro:
+                try:
+                    self.attori[tid] = [a["nome"] for a in tmdb.cast(tipo, idt, quanti=12)]
+                except Exception:
+                    pass
+            try:
+                tmdb.salva_cache()
+            except Exception:
+                pass
+        threading.Thread(target=lavora, daemon=True, name="indice-attori").start()
 
     def _sfondi_film(self, voci):
         """I film in vetrina senza immagine larga (ricerche salvate prima che la chiedessi): la prendo dai dettagli

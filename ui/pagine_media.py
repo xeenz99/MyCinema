@@ -1265,6 +1265,23 @@ class PaginaConsigliati(ctk.CTkFrame):
 
 
 # =========================================================================== avvisi in sottofondo
+def aggiungi_nuovi_in_lista(analisi, nuove):
+    """Episodi appena usciti delle serie che stai seguendo (ne hai visto almeno uno) → «Da recuperare».
+    Spariscono da soli dalla lista quando arrivano nella libreria."""
+    from core import da_vedere
+    per_nome = {s["nome"]: s for s in analisi}
+    voci = []
+    for data, nome, st, n, titolo in nuove:
+        s = per_nome.get(nome)
+        if not s or not s.get("n_visti"):
+            continue
+        i = s.get("info") or {}
+        voci.append({"tipo": "episodio", "nome": nome, "stagione": st, "episodio": n, "titolo": titolo or "",
+                     "uscita": data, "immagine": i.get("immagine"), "url": i.get("url"),
+                     "tmdb_id": i.get("id") if i.get("fonte") == "tmdb" else None})
+    return da_vedere.aggiungi(*voci) if voci else 0
+
+
 def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
     """Ogni 6 ore controlla se sono usciti episodi nuovi delle serie in libreria e manda una notifica."""
     def controlla():
@@ -1278,6 +1295,8 @@ def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
                         a.analisi, a.film, a.quando = analisi, film, dt.datetime.now()
                     cancella_in_automatico(app)   # anche i film visti ieri
                     nuove = media.nuove_da_avvisare(analisi)
+                    if nuove and impostazioni.carica().get("recupera_nuovi", True):
+                        aggiungi_nuovi_in_lista(analisi, nuove)
                     if nuove:
                         testo = "; ".join(f"{s} S{st:02d}E{n:02d}" for _, s, st, n, _ in nuove[:3]) + \
                                 (f" e altri {len(nuove) - 3}" if len(nuove) > 3 else "")

@@ -276,6 +276,54 @@ def testo_dove(d):
     return "  ·  ".join(parti) if parti else "non disponibile in streaming in Italia"
 
 
+FOTO = "https://image.tmdb.org/t/p/w185"
+
+
+def cast(tipo, id_tmdb, quanti=18):
+    """Gli attori principali di una serie ("tv") o di un film ("movie"): [{id, nome, ruolo, foto}]."""
+    if not id_tmdb:
+        return []
+    if tipo == "tv":
+        d = chiama(f"/tv/{id_tmdb}/aggregate_credits", durata=7 * 86400) or {}
+        out = []
+        for a in (d.get("cast") or [])[:quanti]:
+            ruoli = [r.get("character") for r in a.get("roles") or [] if r.get("character")]
+            out.append({"id": a["id"], "nome": a.get("name", ""), "ruolo": ruoli[0] if ruoli else "",
+                        "foto": FOTO + a["profile_path"] if a.get("profile_path") else None,
+                        "episodi": a.get("total_episode_count")})
+        return out
+    d = chiama(f"/movie/{id_tmdb}/credits", durata=7 * 86400) or {}
+    return [{"id": a["id"], "nome": a.get("name", ""), "ruolo": a.get("character") or "",
+             "foto": FOTO + a["profile_path"] if a.get("profile_path") else None} for a in (d.get("cast") or [])[:quanti]]
+
+
+def persona(id_persona):
+    """Un attore: dati, biografia e i titoli in cui ha recitato (i più noti prima)."""
+    p = chiama(f"/person/{id_persona}", durata=7 * 86400) or {}
+    if p and not p.get("biography"):   # spesso la biografia c'è solo in inglese
+        en = chiama(f"/person/{id_persona}", durata=7 * 86400, language="en-US") or {}
+        p["biography"] = en.get("biography") or ""
+    c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
+    titoli, gia = [], set()
+    for r in sorted(c.get("cast") or [], key=lambda x: -(x.get("popularity") or 0)):
+        tipo = "film" if r.get("media_type") == "movie" else "serie"
+        chiave_t = (tipo, r["id"])
+        if chiave_t in gia or not (r.get("poster_path")):
+            continue
+        if tipo == "serie" and (r.get("episode_count") or 0) <= 1 and r.get("character", "").lower() in ("", "self", "himself", "herself"):
+            continue   # ospitate nei talk show
+        gia.add(chiave_t)
+        titoli.append({"tipo": tipo, "id": r["id"], "titolo": r.get("title") or r.get("name") or "",
+                       "anno": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+                       "ruolo": r.get("character") or "", "voto": round(r.get("vote_average") or 0, 1) or None,
+                       "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
+                       "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"})
+    return {"id": p.get("id"), "nome": p.get("name", ""), "bio": p.get("biography") or "",
+            "nascita": p.get("birthday"), "luogo": p.get("place_of_birth") or "",
+            "foto": "https://image.tmdb.org/t/p/h632" + p["profile_path"] if p.get("profile_path") else None,
+            "titoli": titoli[:60]}
+
+
 def trailer(tipo, id_tmdb):
     """Indirizzo YouTube del trailer: prima in italiano, poi in inglese. None se non c'è."""
     if not id_tmdb:

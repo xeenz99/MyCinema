@@ -642,7 +642,8 @@ class App(ctk.CTk):
         corpo.grid_rowconfigure(0, weight=1)
         self.pagine = Pagine(self, corpo)
         self.attuale = None
-        self.vai(self.imp.get("ultima_pagina") if self.imp.get("ultima_pagina") in PAGINE else "libreria")
+        if os.environ.get("MYCINEMA_FOTO"):   # la grafica classica serve solo alle prove automatiche
+            self.vai(self.imp.get("ultima_pagina") if self.imp.get("ultima_pagina") in PAGINE else "libreria")
 
         # ---- sottofondo
         self.protocol("WM_DELETE_WINDOW", self.chiudi_finestra)
@@ -772,10 +773,40 @@ class App(ctk.CTk):
                             h.flush()
                         except Exception:
                             pass
+                    causa = self._causa_blocco()
+                    self._blocco_da = ora - fermo
+                    try:   # avviso sul telefono, con la causa già scritta
+                        from core import notifiche_tel
+                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}")
+                    except Exception:
+                        pass
                 elif fermo < 5 and scritto:
-                    logging.warning("la finestra ha ripreso a rispondere")
+                    durata = ora - getattr(self, "_blocco_da", ora)
+                    logging.warning("la finestra ha ripreso a rispondere dopo %.0f s", durata)
+                    try:
+                        from core import notifiche_tel
+                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.")
+                    except Exception:
+                        pass
                     scritto = False
         threading.Thread(target=sorveglia, daemon=True, name="sentinella").start()
+
+    @staticmethod
+    def _causa_blocco():
+        """In parole semplici: dove è fermo il thread principale (l'ultima riga del programma, non di Python)."""
+        import sys as _sys
+        import traceback as _tb
+        frame = _sys._current_frames().get(threading.main_thread().ident)
+        if frame is None:
+            return "sconosciuta"
+        pila = _tb.extract_stack(frame)
+        mie = [f for f in pila if ("mycinema" in f.filename.lower() or "core" in f.filename.lower()
+                                   or os.sep + "ui" + os.sep in f.filename) and "site-packages" not in f.filename]
+        f = (mie or pila)[-1]
+        dove = f"{os.path.basename(f.filename)}:{f.lineno} in {f.name}()"
+        ultima = pila[-1]
+        sotto = "" if ultima is f else f" (aspetta {os.path.basename(ultima.filename)} › {ultima.name})"
+        return dove + sotto
 
     # ---------------------------------------------------------------- barra laterale
     def _voce(self, master, chiave, icona, testo, side=None):
@@ -862,8 +893,8 @@ class App(ctk.CTk):
             self.icona.notifica(titolo, testo)
 
     def nuova_grafica(self):
-        return impostazioni.carica().get("interfaccia", "nuova") == "nuova" and getattr(self, "ui", None) is not None \
-            and not os.environ.get("MYCINEMA_FOTO")
+        """La grafica è solo quella nuova: la classica resta nascosta, come riserva se la nuova non parte."""
+        return getattr(self, "ui", None) is not None and not os.environ.get("MYCINEMA_FOTO")
 
     def mostra(self):
         """Apre MyCinema: la nuova grafica (finestra a parte) oppure quella classica."""
@@ -879,6 +910,8 @@ class App(ctk.CTk):
             self.cornice.aggiorna()
         if pagina and pagina in PAGINE:
             self.vai(pagina)
+        elif self.attuale is None:   # riserva: la nuova grafica non è partita
+            self.vai(self.imp.get("ultima_pagina") if self.imp.get("ultima_pagina") in PAGINE else "libreria")
 
     def chiudi_finestra(self):
         if impostazioni.carica().get("sfondo", True) and self.icona and self.icona.attiva:
@@ -919,7 +952,10 @@ class App(ctk.CTk):
             pass
 
     def _sincronizza_ora(self):
-        self.mostra_vecchia("sincronizza")
+        if self.nuova_grafica():
+            self.mostra()
+        else:
+            self.mostra_vecchia("sincronizza")
         self.pagine["sincronizza"].avvia()
 
     # ---------------------------------------------------------------- aggiornamenti

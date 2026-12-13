@@ -1,7 +1,7 @@
 """Nuova grafica: i dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
-Statistiche, Raccolta, Controllo file, TV e streaming, Al telefono, Cosa sta facendo, Impostazioni).
+Statistiche, Raccolta, Controllo file, TV e streaming, Cinema in tasca, Cosa sta facendo, Impostazioni).
 
-La logica resta quella di sempre (moduli core e, per «Al telefono», la pagina classica che tiene il ciclo
+La logica resta quella di sempre (moduli core e, per «Cinema in tasca», la pagina classica che tiene il ciclo
 automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
 l'avanzamento («lavori»).
 """
@@ -152,7 +152,7 @@ class Pagine:
         self.controllo = None          # risultati di «Controllo file»
         self.disco = None              # chi usa il disco
         self.streaming_stato = None    # ultimo controllo di «TV e streaming»
-        self.anteprima = None          # anteprima dei nomi («Al telefono»)
+        self.anteprima = None          # anteprima dei nomi («Cinema in tasca»)
         self.agg_info = None           # aggiornamento trovato (controllo automatico o a mano)
 
     # ================================================================== GET
@@ -638,7 +638,7 @@ class Pagine:
                              "conversione al volo la fa la scheda video invece del processore, senza scatti."),
                          "pulsanti": [] if attiva else [b("Attiva la scheda video", "nvidia", True)]})
         conf.append({"n": 5, "titolo": "Se il PC non si sveglia", "stato": "riserva", "colore": "dim", "compatto": True,
-                     "testo": "Le serie sono anche sul S24 Ultra (sezione «Al telefono»): le guardi lì e, se vuoi, le "
+                     "testo": "Le serie sono anche sul S24 Ultra (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le "
                               "mandi sulla TV con Smart View."})
         # ---- Comodità
         com.append({"n": "riposo", "titolo": "Riposo automatico", "stato": "consigliato", "colore": "info",
@@ -1399,6 +1399,48 @@ class Pagine:
             pg.salva()
         principale(self.app, metti)
         return {"ok": True}
+
+    def a_tel_chiedi_visti(self, c):
+        """Notifiche «✓ L'ho visto» per i video già sul telefono (copiati prima di attivare ntfy) non ancora visti."""
+        from core import android, notifiche_tel, sincronizza, visti, visti_telefono
+        if not notifiche_tel.attive():
+            return {"ok": False, "errore": "Attiva prima le notifiche sul telefono (Impostazioni › Notifiche anche sul telefono)."}
+        pg = self._tel()
+        pc, tel, ordina, titoli = principale(self.app, lambda: (pg.pc.get(), pg.tel.get(), pg.ordina.get(), pg.titoli.get()))
+        ser = pg._telefono(avvisa=False)
+        if not ser:
+            return {"ok": False, "errore": "Non trovo il telefono: deve essere collegato (cavo o Wi-Fi)."}
+
+        def fn(log):
+            log("Guardo cosa c'è sul telefono")
+            gia = sincronizza.copiati_prima(android.id_stabile(ser), tel)
+            loc = sincronizza.elenco_locale(pc)
+            if ordina:
+                loc = catalogo.applica_a_locali(loc, titoli, pc)
+            d = visti.carica()
+            da_chiedere = []
+            for rel in sorted(gia):
+                if rel not in loc:
+                    continue
+                a = catalogo.analizza(rel)
+                if a.get("tipo") == "episodio":
+                    if (a.get("stagione"), a.get("episodio")) in visti.episodi_visti(d, a.get("serie") or ""):
+                        continue
+                elif a.get("tipo") == "film":
+                    if visti.film_visto(d, a.get("titolo") or ""):
+                        continue
+                else:
+                    continue
+                da_chiedere.append((rel, loc[rel][1]))
+            vecchia = impostazioni.carica().get("tel_chiedi_visto", True)
+            impostazioni.imposta("tel_chiedi_visto", True)
+            try:
+                n = visti_telefono.chiedi(da_chiedere)
+            finally:
+                impostazioni.imposta("tel_chiedi_visto", vecchia)
+            return (f"Inviate le notifiche per {len(da_chiedere)} video: quando ne finisci uno tocca il suo «✓»."
+                    if da_chiedere else "Sul telefono non ci sono video da segnare: risultano già tutti visti.")
+        return self._job("tel_chiedi", "Notifiche «L'ho visto» per il telefono", fn)
 
     def a_tel_scegli_pc(self, c):
         p = scegli_cartella(self.app, "Cartella del PC da copiare sul telefono")

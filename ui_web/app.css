@@ -812,3 +812,11 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   #barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a { min-height: 34px; padding: 5px 13px; }
   #barra .separatore { height: 16px; margin: 2px 8px 0; }
 }
+/* riquadri in colonne senza buchi: ognuno scorre sotto il precedente */
+.colonne { display: block; columns: 2 440px; column-gap: 18px; }
+.colonne > * { break-inside: avoid; display: block; width: 100%; margin: 0 0 18px; }
+.colonne > div > .riquadro:last-child { margin-bottom: 0; }
+.colonne.affiancate { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; columns: auto; align-items: start; }
+.colonne.affiancate > * { margin: 0; }
+.colonne > .riquadro, .colonne > section { margin: 0 0 18px; }
+.colonne.affiancate > .riquadro, .colonne.affiancate > section, .colonne.affiancate > div { margin: 0; }

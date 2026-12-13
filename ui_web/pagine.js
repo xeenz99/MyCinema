@@ -533,17 +533,18 @@ P.attivita = () => apri(async () => {
   try { d = await pagina("attivita"); } catch (e) { return; }
   if (!ancoraQui("attivita")) return;
   const primo = !$("#att-pagina");
-  const html = `<div class="colonne">
+  const html = `<div>
       <section class="riquadro"><div class="r-testa"><h3>In corso</h3>${d.in_corso.length ? etic(String(d.in_corso.length), "info") : etic("a riposo", "ok")}</div>
         <div class="righe" style="margin-top:12px">${d.in_corso.length ? d.in_corso.map((v) => `<div class="riga"><span class="rotella" style="width:20px;height:20px;margin:0 6px;border-width:2px"></span>
           <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">da ${esc(v.da)}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div></div></div>`).join("")
           : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">Niente: MyCinema è a riposo</div></div></div>`}</div></section>
       <section class="riquadro"><h3>In attesa</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">Stai guardando qualcosa</div><div class="s">Raccolta e copia sul telefono aspettano che finisci</div></div></div>` : ""}
-          ${d.attese.map((t) => `<div class="riga"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${IC.orologio}</span><div class="corpo"><div class="s" style="font-size:13.5px;color:var(--tenue)">${esc(t)}</div></div></div>`).join("")}</div></section>
+          ${d.attese.map((t) => `<div class="riga"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${IC.orologio}</span><div class="corpo"><div class="s" style="font-size:14px;color:var(--tenue)">${esc(t)}</div></div></div>`).join("")}</div></section>
+      </div><div class="colonne affiancate">
       <section class="riquadro"><h3>Finiti di recente</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : '<div class="mini-vuoto">—</div>'}</div></section>
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : '<div class="mini-vuoto">Ancora niente da quando hai aperto MyCinema.</div>'}</div></section>
       <section class="riquadro"><div class="r-testa"><h3>Chi usa il disco adesso</h3><div class="azioni">${bp(d.disco_in_corso ? "Guardo…" : IC.disco + "Controlla", `id="b-disco" ${d.disco_in_corso ? "disabled" : ""}`, "piccolo")}</div></div>
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : '<div class="mini-vuoto">Non sono riuscito a leggerlo.</div>')
           : '<div class="mini-vuoto">Premi «Controlla» per vedere i programmi che stanno leggendo o scrivendo di più sul disco (e in rete).</div>'}</div></section>
@@ -655,7 +656,7 @@ async function finestraPrecisione() {
   giro();
 }
 
-// ================================================================== Al telefono
+// ================================================================== Cinema in tasca
 P.telefono = () => apri(async () => {
   if (!ancoraQui("telefono")) return;
   let d;
@@ -664,8 +665,8 @@ P.telefono = () => apri(async () => {
   const primo = !$("#tel-pagina");
   if (primo) {
     const op = (k, t, sotto = "") => interr(k, d[k], t, sotto, "data-tel");
-    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa("Al telefono", "Gli episodi da vedere, copiati sul telefono da soli.", "", "Guarda")}
-      <div class="colonne" style="grid-template-columns:minmax(420px,1fr) minmax(420px,1fr)">
+    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa("Cinema in tasca", "Gli episodi da vedere, copiati sul telefono da soli.", "", "Guarda")}
+      <div class="colonne affiancate">
         <div>
           <section class="riquadro"><h3>Cartelle</h3>
             <label class="etichetta-campo">Cartella del PC</label>
@@ -679,6 +680,7 @@ P.telefono = () => apri(async () => {
             ${op("prossimi", "Solo i prossimi 3 episodi da vedere e i film non visti", "Man mano che guardi arrivano da soli i successivi.")}
             ${op("togli_visti", "Togli dal telefono quello che hai già visto", "Un episodio quando hai visto anche quello dopo, un film appena visto (solo i file copiati da MyCinema).")}
             ${interr("chiedi_visto", d.chiedi_visto, "Notifica «✓ L'ho visto» per ogni video copiato", "Per quando guardi con VLC o il lettore del telefono. Servono le notifiche ntfy (Impostazioni).", "data-tel")}
+            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>Video copiati prima di attivare le notifiche?</small></span>${bp(IC.campana + "Chiedi «L'ho visto» per quelli già sul telefono", 'id="b-tel-chiedi"', "piccolo")}</div>
             ${op("altrove", "Non copiare i file già presenti altrove sul telefono", "Stesso nome e dimensione.")}
             ${op("specchio", "Togli dal telefono i file che cancelli dal PC", "Solo quelli copiati da MyCinema.")}
             ${op("doppia", "Più veloce: cavo e Wi-Fi insieme", "Se il telefono è collegato in tutti e due i modi.")}
@@ -712,6 +714,7 @@ P.telefono = () => apri(async () => {
     $("#b-tel-ferma").onclick = () => fai("tel_ferma").then(() => avviso("Mi fermo dopo il file in corso"));
     $("#b-wifi").onclick = () => fai("tel_wifi").then(() => avviso("Attivo il Wi-Fi: guarda il registro"));
     $("#b-associa").onclick = associaTelefono;
+    $("#b-tel-chiedi").onclick = () => fai("tel_chiedi_visti");
     $("#b-anteprima").onclick = () => { location.hash = "#/anteprima"; };
   }
   // parte che cambia: stato, avanzamento, registro
@@ -763,15 +766,15 @@ P.anteprima = () => apri(async () => {
   if (!ancoraQui("anteprima")) return;
   let d = await pagina("anteprima");
   if (d.ferma) { await fai("anteprima"); d = { pronta: false }; }
-  const az = `${bp(ICONE.indietro + "Al telefono", 'data-torna', "fantasma")}`;
+  const az = `${bp(ICONE.indietro + "Cinema in tasca", 'data-torna', "fantasma")}`;
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "", az, "Al telefono")}${attendi("Controllo i nomi online…")}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "", az, "Cinema in tasca")}${attendi("Controllo i nomi online…")}</div>`;
     $("[data-torna]").onclick = () => { location.hash = "#/telefono"; };
     window.timerPagina = setTimeout(P.anteprima, 2000);
     return;
   }
   const tel = await pagina("telefono");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "Si rinominano SOLO i file spuntati. Sono già spuntati quelli verificati online (serie, stagione ed episodio esistono davvero); quelli «da controllare» li spunti tu se sono giusti. Il nome di una serie si corregge scrivendolo nel suo riquadro. Le scelte vengono ricordate.", az, "Al telefono")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "Si rinominano SOLO i file spuntati. Sono già spuntati quelli verificati online (serie, stagione ed episodio esistono davvero); quelli «da controllare» li spunti tu se sono giusti. Il nome di una serie si corregge scrivendolo nel suo riquadro. Le scelte vengono ricordate.", az, "Cinema in tasca")}
     <div class="riepilogo">${etic(d.sicuri + " verificati", "ok")}${etic(d.dubbi + " da controllare", "warn")}${etic(d.esclusi + " lasciati come sono", "dim")}</div>
     ${d.gruppi.map((g, gi) => `<section class="riquadro"><div class="r-testa">${g.film ? "<h3>Film</h3>" : `<span style="color:var(--tenue)">Serie</span><input class="campo" style="width:340px" data-nome-serie="${esc(g.nome)}" value="${esc(g.nome)}">`}
         ${etic(g.dubbio ? "da controllare" : "verificata online", g.dubbio ? "warn" : "ok")}</div>
@@ -799,7 +802,7 @@ P.impostazioni = () => apri(async () => {
   const sez = (titolo, html, id = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}</h3><div style="margin-top:8px">${html}</div></section>`;
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Impostazioni", `MyCinema ${esc(d.versione)}`, "", "Sistema")}
-    <div class="colonne">
+    <div class="colonne affiancate">
       <div>
         ${sez("Libreria", voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
           + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.",

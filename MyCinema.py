@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, catalogo, coordinatore, impostazioni, migrazione, sfondo, sincronizza
+from core import aggiornamenti, android, catalogo, ciclo_vita, coordinatore, impostazioni, migrazione, sfondo, sincronizza
 from core.versione import VERSIONE
 from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
@@ -168,7 +168,16 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.log = ctk.CTkTextbox(stato, fg_color=CARD2, corner_radius=10, font=("Consolas", 12), text_color=TXT)
         self.log.grid(row=3, column=0, sticky="nsew", padx=16, pady=(0, 16))
 
-        self.after(3000, self._ciclo_auto)
+        self._programma_ui(3000, self._ciclo_auto)
+
+    def _programma_ui(self, millisecondi, funzione):
+        """Aggiorna la pagina solo se l'app e il widget sono ancora attivi."""
+        return ciclo_vita.programma(self.app, self.app._chiusura, millisecondi, funzione,
+                                    valido=lambda: self.winfo_exists())
+
+    def chiudi(self):
+        """Chiede alla sincronizzazione in corso di fermarsi in modo cooperativo."""
+        self.stop.set()
 
     # ------------------------------------------------------------ utilità
     def salva(self):
@@ -181,14 +190,16 @@ class PaginaSincronizza(ctk.CTkFrame):
                                         "wifi": self.wifi[-5:]})
 
     def scrivi(self, msg):
+        if self.app._chiusura.is_set():
+            return
         self.righe.append(msg)
-        self.after(0, lambda: (self.log.insert("end", msg + "\n"), self.log.see("end")))
+        self._programma_ui(0, lambda: (self.log.insert("end", msg + "\n"), self.log.see("end")))
         self.app.stato(msg)
 
     def _avviso(self, testo):
         """Messaggio: nel registro (lo vede anche la nuova grafica) e, se la finestra classica è aperta, a video."""
         self.scrivi(testo)
-        self.after(0, lambda: messagebox.showinfo(APP, testo) if self.winfo_ismapped() else None)
+        self._programma_ui(0, lambda: messagebox.showinfo(APP, testo) if self.winfo_ismapped() else None)
 
     def _telefono(self, avvisa=True):
         try:
@@ -229,14 +240,14 @@ class PaginaSincronizza(ctk.CTkFrame):
                                   f"file {a['n']} di {a['tot_file']}  ·  {gb(a['byte'])} di "
                                        f"{gb(a['tot_byte'])} ({frazione:.0%})  ·  "
                                        f"{a['velocita'] / 1024**2:.0f} MB/s  ·  mancano circa {int(mancano // 60)} min")
-        self.after(0, aggiorna)
+        self._programma_ui(0, aggiorna)
 
     # ------------------------------------------------------------ cartella del telefono e serie TV
     def sfoglia_telefono(self):
         def lavora():
             ser = self._telefono()
             if ser:
-                self.after(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
+                self._programma_ui(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
                                                           lambda p: (self.tel.set(p), self.salva())))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -252,7 +263,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             self.wifi.remove(indirizzo)
         self.wifi.append(indirizzo)
         self.salva()
-        self.after(0, lambda: self.l_wifi.configure(text=f"attivo: {indirizzo}", text_color=ACC))
+        self._programma_ui(0, lambda: self.l_wifi.configure(text=f"attivo: {indirizzo}", text_color=ACC))
 
     def attiva_wifi(self):
         def lavora():
@@ -309,10 +320,10 @@ class PaginaSincronizza(ctk.CTkFrame):
                     if not android.connetti(k):
                         raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
                     self._ricorda_wifi(k)
-                    self.after(0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
+                    self._programma_ui(0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
                                            w.after(1500, w.destroy)))
                 except Exception as exc:
-                    self.after(0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
+                    self._programma_ui(0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
             threading.Thread(target=lavora, daemon=True).start()
         bottone(w, "Associa e collega", vai, width=200).pack(pady=(0, 16))
 
@@ -353,7 +364,7 @@ class PaginaSincronizza(ctk.CTkFrame):
         threading.Thread(target=lavora, daemon=True).start()
 
     def avvia(self, automatico=False):
-        if self.in_corso or (not automatico and not self._controlla()):
+        if self.app._chiusura.is_set() or self.in_corso or (not automatico and not self._controlla()):
             return
         self.in_corso = True
         self.avanz = None
@@ -396,7 +407,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                     self.ultimo_tel = self._telefono_id(ser)
                     self.ultimo_giro = time.time()
                     self.finito_testo = "Sincronizzato ✓"
-                    self.after(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
+                    self._programma_ui(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
                     if automatico:
                         self.app.notifica("Telefono sincronizzato", f"La cartella {os.path.basename(self.pc.get())} "
                                                                     "è aggiornata sul telefono.")
@@ -405,7 +416,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                 self.scrivi(f"Errore: {exc}")
             finally:
                 self.in_corso = False
-                self.after(0, lambda: (self.b_vai.configure(state="normal", text="🔄  Sincronizza ora"),
+                self._programma_ui(0, lambda: (self.b_vai.configure(state="normal", text="🔄  Sincronizza ora"),
                                        self.b_stop.configure(state="disabled")))
         threading.Thread(target=lavora, daemon=True).start()
 
@@ -448,8 +459,12 @@ class PaginaSincronizza(ctk.CTkFrame):
         """Ogni minuto guardo SOLO la cartella del PC (niente comandi al telefono). Sincronizzo soltanto se dall'ultima
         copia sono stati aggiunti, tolti o cambiati dei file, e solo quando hanno finito di arrivare. Il telefono
         sempre collegato in Wi-Fi non viene più disturbato se non c'è niente di nuovo."""
+        if self.app._chiusura.is_set():
+            return
         def controlla():
             try:
+                if self.app._chiusura.is_set():
+                    return
                 if not (self.auto.get() and self.pc.get() and os.path.isdir(self.pc.get())) or self.in_corso:
                     return
                 ora = time.time()
@@ -471,12 +486,14 @@ class PaginaSincronizza(ctk.CTkFrame):
                     if android.riconnetti(reversed(self.wifi)):
                         pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
                 if pronti:
-                    self.after(0, lambda: self.avvia(automatico=True))
+                    self._programma_ui(0, lambda: self.avvia(automatico=True))
             except Exception:
                 logging.exception("ciclo auto")
             finally:
-                self.after(self.CONTROLLO_S * 1000, self._ciclo_auto)
-        threading.Thread(target=controlla, daemon=True).start()
+                if not self.app._chiusura.is_set():
+                    self._programma_ui(self.CONTROLLO_S * 1000, self._ciclo_auto)
+        if not self.app._chiusura.is_set():
+            threading.Thread(target=controlla, daemon=True, name="controllo-auto-telefono").start()
 
 
 # =========================================================================== pagina questo PC
@@ -547,6 +564,8 @@ def _togli_migliora():
 
 class App(ctk.CTk):
     def __init__(self):
+        self._chiusura = threading.Event()
+        self._sentinella_stop = threading.Event()
         self.imp = impostazioni.carica()
         tema.imposta_tema(self.imp.get("tema", "Scuro"))
         super().__init__(fg_color=BG)
@@ -708,10 +727,14 @@ class App(ctk.CTk):
         self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
 
     def _correggi_sigle(self, ogni_ms=3 * 3600 * 1000):
+        if self._chiusura.is_set():
+            return
         """Ogni 3 ore (dopo le analisi di Intro Skipper): sigle riconosciute nel posto sbagliato, anche negli
         episodi appena arrivati. Mai mentre guardi qualcosa."""
         def lavora():
             try:
+                if self._chiusura.is_set():
+                    return
                 from core import attivita, impostazioni as _imp, streaming as _st
                 if not _imp.carica().get("jellyfin_token") or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
                     return
@@ -726,6 +749,8 @@ class App(ctk.CTk):
 
     def _backup_del_giorno(self):
         """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""
+        if self._chiusura.is_set():
+            return
         from core import backup
         ritardo = 3 * 3600 * 1000   # ricontrollo ogni 3 ore (se il PC resta acceso)
         try:
@@ -740,6 +765,8 @@ class App(ctk.CTk):
 
         def lavora():
             try:
+                if self._chiusura.is_set():
+                    return
                 if da_fare:
                     from core import attivita
                     with attivita.lavoro("Backup di MyCinema e Jellyfin"):
@@ -759,14 +786,17 @@ class App(ctk.CTk):
         self._battito = time.time()
 
         def battito():
+            if self._sentinella_stop.is_set():
+                return
             self._battito = time.time()
             self.after(2000, battito)
         battito()
 
         def sorveglia():
             ultimo_giro, scritto = time.time(), False
-            while True:
-                time.sleep(5)
+            while not self._sentinella_stop.wait(5):
+                if self._chiusura.is_set():
+                    return
                 ora = time.time()
                 if ora - ultimo_giro > 15:          # il PC dormiva: non è un blocco
                     self._battito = ora
@@ -935,7 +965,46 @@ class App(ctk.CTk):
         else:
             self.esci()
 
+    def after(self, ms, func=None, *args):
+        """Non accoda callback dopo la chiusura e protegge quelli già in coda."""
+        if self._chiusura.is_set():
+            return None
+        if func is None:
+            try:
+                return super().after(ms)
+            except Exception:
+                if self._chiusura.is_set():
+                    return None
+                raise
+
+        def protetta(*valori):
+            if self._chiusura.is_set():
+                return None
+            return func(*valori)
+
+        try:
+            return super().after(ms, protetta, *args)
+        except Exception:
+            if self._chiusura.is_set():
+                return None
+            raise
+
+    def _ferma_lavori(self):
+        """Blocca nuovi callback e chiede ai lavori cooperativi di terminare."""
+        if self._chiusura.is_set():
+            return
+        self._chiusura.set()
+        self._sentinella_stop.set()
+        pagina = getattr(self, "pagine", {}).get("sincronizza")
+        if pagina is not None:
+            pagina.chiudi()
+
+    def destroy(self):
+        self._ferma_lavori()
+        return super().destroy()
+
     def esci(self):
+        self._ferma_lavori()
         try:
             impostazioni.imposta("ultima_pagina", self.imp.get("ultima_pagina", "libreria"))
         except Exception:
@@ -953,6 +1022,7 @@ class App(ctk.CTk):
     def prima_di_aggiornare(self):
         """Prima di avviare l'installer: chiudo l'icona, l'istanza e la finestra della nuova grafica (usa gli stessi
         file del programma: se resta aperta l'installer non riesce a sostituirli)."""
+        self._ferma_lavori()
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()

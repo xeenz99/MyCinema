@@ -295,7 +295,10 @@ def _menu_dispositivi(app, disp, percorso, widget):
     for d in disp:
         icona = "📺" if any(k in (d["nome"] + d["app"]).lower() for k in ("tv", "tizen", "samsung tv")) else "📱"
         extra = f"  (sta guardando: {d['sta_guardando'][:30]})" if d.get("sta_guardando") else ""
-        menu.add_command(label=f"{icona}  {d['nome']}  ·  {d['app']}{extra}", command=lambda d=d: avvia(d))
+        controllabile = d.get("controllabile", True)
+        stato = "" if controllabile else "  ·  non controllabile da remoto"
+        menu.add_command(label=f"{icona}  {d['nome']}  ·  {d['app']}{extra}{stato}",
+                         command=lambda d=d: avvia(d), state="normal" if controllabile else "disabled")
     x = widget.winfo_rootx() if widget else app.winfo_pointerx()
     y = (widget.winfo_rooty() + widget.winfo_height()) if widget else app.winfo_pointery()
     menu.tk_popup(x, y)

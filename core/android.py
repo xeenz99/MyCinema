@@ -56,18 +56,43 @@ def scarica_adb(log=print):
     return p
 
 
-def adb(*args, seriale=None, timeout=30):
+def esegui_comando(cmd, timeout=30, stop=None):
+    """Esegue un comando ADB con timeout e cancellazione cooperativa."""
+    import time
+    processo = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    scadenza = time.monotonic() + timeout
+    while True:
+        if stop is not None and stop.is_set():
+            processo.terminate()
+            try:
+                processo.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                processo.kill()
+                processo.communicate()
+            raise InterruptedError("Operazione ADB interrotta.")
+        residuo = scadenza - time.monotonic()
+        if residuo <= 0:
+            processo.kill()
+            out, err = processo.communicate()
+            raise subprocess.TimeoutExpired(cmd, timeout, output=out, stderr=err)
+        try:
+            out, err = processo.communicate(timeout=min(0.2, residuo))
+            return subprocess.CompletedProcess(cmd, processo.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def adb(*args, seriale=None, timeout=30, stop=None):
     exe = percorso_adb()
     if not exe:
         raise ErroreAndroid("ADB non presente.")
     cmd = [exe] + (["-s", seriale] if seriale else []) + list(args)
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, creationflags=NO_WINDOW)
-    return r.stdout
+    return esegui_comando(cmd, timeout=timeout, stop=stop).stdout
 
 
-def shell(cmd, seriale=None, timeout=30):
-    return adb("shell", cmd, seriale=seriale, timeout=timeout)
+def shell(cmd, seriale=None, timeout=30, stop=None):
+    return adb("shell", cmd, seriale=seriale, timeout=timeout, stop=stop)
 
 
 def dispositivi(unici=False):

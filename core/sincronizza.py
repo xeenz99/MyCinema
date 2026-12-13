@@ -142,11 +142,12 @@ def _dimensione_remota(seriale, percorso):
     return int(out) if out.isdigit() else 0
 
 
-def _push(seriale, locale, remoto, timeout):
+def _push(seriale, locale, remoto, timeout, stop=None):
     exe = android.percorso_adb()
+    if not exe:
+        raise android.ErroreAndroid("ADB non presente.")
     cmd = [exe, "-s", seriale, "push", locale, remoto]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, creationflags=android.NO_WINDOW)
+    r = android.esegui_comando(cmd, timeout=timeout, stop=stop)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip()[-300:] or "copia non riuscita")
 
@@ -299,9 +300,9 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 in_corso[rel] = (strada, temp)
             dim, locale = locali[rel]
             try:
-                android.shell(f"mkdir -p {q(posixpath.dirname(finale))}", strada)
-                _push(strada, locale, temp, timeout=max(900, dim // (1024 * 1024)))  # almeno 1 MB/s
-                android.shell(f"mv -f {q(temp)} {q(finale)}", strada)
+                android.shell(f"mkdir -p {q(posixpath.dirname(finale))}", strada, stop=stop)
+                _push(strada, locale, temp, timeout=max(900, dim // (1024 * 1024)), stop=stop)
+                android.shell(f"mv -f {q(temp)} {q(finale)}", strada, stop=stop)
                 with blocco:
                     nostri.add(rel)
                     _salva_copiati(tel_id, cartella_tel, nostri)
@@ -311,9 +312,12 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 log(f"  ✓ {rel}" + (f"  ({'Wi-Fi' if android.e_wifi(strada) else 'cavo'})" if len(strade) > 1 else ""))
             except Exception as exc:
                 try:
-                    android.shell(f"rm -f {q(temp)}", strada)
+                    # La pulizia del .part non deve essere bloccata dal segnale di stop.
+                    android.shell(f"rm -f {q(temp)}", strada, timeout=30)
                 except Exception:
                     pass
+                if stop.is_set():
+                    return
                 log(f"  ✗ {rel}: {exc}")
                 if not principale:   # il Wi-Fi si è perso: lascio fare al cavo
                     with blocco:

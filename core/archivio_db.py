@@ -150,10 +150,13 @@ class Archivio(MutableMapping):
                 return 0
             c = self._c()
             n = len(self._sporchi) + len(self._tolti)
-            c.executemany(f"INSERT OR REPLACE INTO {self.tab} (k, v) VALUES (?, ?)",
-                          ((k, json.dumps(v, ensure_ascii=False)) for k, v in self._sporchi.items()))
-            c.executemany(f"DELETE FROM {self.tab} WHERE k = ?", ((k,) for k in self._tolti))
-            c.commit()
+            # Le scritture correlate devono essere un'unica transazione:
+            # se una voce non è serializzabile o SQLite segnala un errore,
+            # nessuna modifica parziale deve restare in attesa di un commit futuro.
+            with c:
+                c.executemany(f"INSERT OR REPLACE INTO {self.tab} (k, v) VALUES (?, ?)",
+                              ((k, json.dumps(v, ensure_ascii=False)) for k, v in self._sporchi.items()))
+                c.executemany(f"DELETE FROM {self.tab} WHERE k = ?", ((k,) for k in self._tolti))
             self._letti.update(self._sporchi)
             self._sporchi.clear()
             self._tolti.clear()

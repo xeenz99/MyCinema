@@ -887,6 +887,19 @@ class App(ctk.CTk):
             pass
         self.destroy()
 
+    def prima_di_aggiornare(self):
+        """Prima di avviare l'installer: chiudo l'icona, l'istanza e la finestra della nuova grafica (usa gli stessi
+        file del programma: se resta aperta l'installer non riesce a sostituirli)."""
+        if self.icona:
+            self.icona.chiudi()
+        sfondo.chiudi_istanza()
+        try:
+            if getattr(self, "ui", None) and self.ui.finestra and self.ui.finestra.poll() is None:
+                self.ui.finestra.terminate()
+                self.ui.finestra.wait(5)
+        except Exception:
+            pass
+
     def _sincronizza_ora(self):
         self.mostra_vecchia("sincronizza")
         self.pagine["sincronizza"].avvia()
@@ -907,8 +920,13 @@ class App(ctk.CTk):
                     self.after(0, lambda: messagebox.showwarning(APP, f"Non riesco a controllare gli aggiornamenti:\n{exc}"))
                 return
             if info:
-                self.after(0, lambda: (self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}", text_color=PRIM),
-                                       self._finestra_aggiornamento(info)))
+                if self.nuova_grafica():   # nella nuova grafica l'avviso compare nella sua finestra
+                    self.ui.pagine.agg_info = info
+                    self.after(0, lambda: self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}",
+                                                               text_color=PRIM))
+                else:
+                    self.after(0, lambda: (self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}",
+                                                                text_color=PRIM), self._finestra_aggiornamento(info)))
                 self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
             elif manuale:
                 try:
@@ -985,9 +1003,7 @@ class App(ctk.CTk):
                     cmd = aggiornamenti.installa(info, lambda f: self.after(0, lambda: barra_p.set(f)),
                                                  log=lambda m: self.after(0, lambda: stato.configure(text=m)))
                     self.after(0, lambda: stato.configure(text=f"Installo e riavvio {APP}…"))
-                    if self.icona:
-                        self.icona.chiudi()
-                    sfondo.chiudi_istanza()
+                    self.prima_di_aggiornare()
                     self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
                 except Exception as exc:
                     logging.exception("aggiornamento")

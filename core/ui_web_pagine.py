@@ -153,6 +153,7 @@ class Pagine:
         self.disco = None              # chi usa il disco
         self.streaming_stato = None    # ultimo controllo di «TV e streaming»
         self.anteprima = None          # anteprima dei nomi («Al telefono»)
+        self.agg_info = None           # aggiornamento trovato (controllo automatico o a mano)
 
     # ================================================================== GET
     def pagina(self, nome, q):
@@ -1504,9 +1505,52 @@ class Pagine:
         return {"ok": bool(ok), "testo": "Notifica di prova inviata: controlla il telefono." if ok else
                 "Invio non riuscito."}
 
+    @staticmethod
+    def _agg_breve(info):
+        return {"versione": info["versione"], "dimensione": gb(info["dimensione"]) if info.get("dimensione") else "",
+                "novita": (info.get("novita") or "Miglioramenti e correzioni.")}
+
+    def p_aggiornamento(self, q):
+        from core.versione import VERSIONE
+        return {"attuale": VERSIONE, "aggiornamento": self._agg_breve(self.agg_info) if self.agg_info else None,
+                "in_corso": self.lavori.in_corso("aggiornamento")}
+
     def a_aggiornamenti(self, c):
-        self.app.after(0, lambda: self.app.controlla_aggiornamenti(manuale=True))
-        return {"ok": True}
+        """Controllo a mano: c'è una versione nuova? Se no, le novità di quella che hai."""
+        from core import aggiornamenti
+        from core.versione import VERSIONE
+        if not aggiornamenti.repo():
+            return {"ok": False, "errore": "Manca il repository degli aggiornamenti."}
+        try:
+            info = aggiornamenti.controlla()
+        except Exception as exc:
+            return {"ok": False, "errore": f"Non riesco a controllare gli aggiornamenti: {exc}"}
+        if info:
+            self.agg_info = info
+            return {"ok": True, "aggiornamento": self._agg_breve(info), "attuale": VERSIONE}
+        try:
+            novita = aggiornamenti.novita_versione()
+        except Exception:
+            novita = ""
+        return {"ok": True, "aggiornamento": None, "attuale": VERSIONE, "novita": novita}
+
+    def a_installa_aggiornamento(self, c):
+        from core import aggiornamenti
+        info = self.agg_info
+        if not info:
+            return {"ok": False, "errore": "Nessun aggiornamento da installare"}
+
+        def fn(log):
+            cmd = aggiornamenti.installa(info, lambda f: log(f"Scarico la versione {info['versione']}… {f:.0%}", f),
+                                         log=log)
+            log("Installo e riavvio MyCinema…")
+
+            def chiudi():
+                self.app.prima_di_aggiornare()
+                self.app.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
+            self.app.after(0, chiudi)
+            return "Installo e riavvio MyCinema…"
+        return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
 
     def a_backup_ora(self, c):
         from core import backup

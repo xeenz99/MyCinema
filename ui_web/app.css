@@ -604,3 +604,20 @@ body.cornice.ingrandita #bordo-alto { display: none; }
 .ps-riga b { font-weight: 750; }
 .ps-riga .barra-vista { margin: 0; height: 6px; }
 .ps-dati { color: var(--tenue); font-size: 12.5px; white-space: nowrap; }
+
+.pillola.agg { cursor: pointer; color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accento), var(--accento-2)); }
+.pillola.agg .punto { background: #fff; box-shadow: 0 0 10px #fff; animation: pulsa 1.6s infinite; }
+.novita { background: rgba(0, 0, 0, .25); border: 1px solid var(--bordo); border-radius: 14px; padding: 6px 18px 12px; max-height: 46vh; overflow-y: auto; user-select: text; }
+.novita h4 { margin: 14px 0 6px; font-size: 14.5px; color: var(--accento); }
+.novita ul { margin: 0; padding-left: 18px; }
+.novita li, .novita p { color: #d9d4df; font-size: 13.5px; line-height: 1.55; margin: 4px 0; }
+
+/* finestre basse: menu più compatto */
+@media (max-height: 820px) {
+  #barra { padding: 10px 12px; gap: 2px; }
+  #barra .logo { padding-bottom: 4px; }
+  .logo-icona { width: 34px; height: 34px; }
+  #barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a { min-height: 36px; padding: 6px 13px; }
+  #barra svg { width: 20px; height: 20px; }
+  #barra .separatore { margin: 4px 8px; }
+}

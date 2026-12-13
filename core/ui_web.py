@@ -302,7 +302,9 @@ class Dati:
             except Exception:
                 in_corso, jf = [], False
             a = self.arc()
-            return {"jellyfin": jf and bool(impostazioni.carica().get("jellyfin_token")),
+            agg = getattr(self.app, "ui", None) and getattr(self.app.ui, "pagine", None)
+            return {"aggiornamento": (agg.agg_info or {}).get("versione") if agg else None,
+                    "jellyfin": jf and bool(impostazioni.carica().get("jellyfin_token")),
                     "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
                     "caricamento": bool(a.in_corso)}
         return self._cache("stato", 5, calcola)

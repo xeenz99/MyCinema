@@ -464,7 +464,13 @@ async function aggiornaStato() {
     for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>Aggiorno la libreria</span>`);
     parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>Jellyfin ${s.jellyfin ? "acceso" : "spento"}</span>`);
-    $("#stato").innerHTML = parti.join("");
+    const html = parti.join("");
+    if ($("#stato").dataset.html !== html) {   // ridisegno solo se cambia (niente lampeggi)
+      $("#stato").dataset.html = html;
+      $$("#stato > :not(#pill-agg)").forEach((x) => x.remove());
+      $("#stato").insertAdjacentHTML("beforeend", html);
+    }
+    if (window.controllaAvvisoAggiornamento) controllaAvvisoAggiornamento(s.aggiornamento);
   } catch (e) { /* il programma si sta chiudendo */ }
 }
 

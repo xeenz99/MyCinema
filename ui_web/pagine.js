@@ -802,7 +802,15 @@ P.impostazioni = () => apri(async () => {
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r = await fai("backup_cartella"); if (r.ok) { avviso("Salvato"); P.impostazioni(); } };
   $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco);
-  $("#b-agg").onclick = () => { fai("aggiornamenti"); avviso("Controllo gli aggiornamenti…"); };
+  $("#b-agg").onclick = async () => {
+    $("#b-agg").disabled = true; $("#b-agg").textContent = "Controllo…";
+    const r = await fai("aggiornamenti");
+    $("#b-agg").disabled = false; $("#b-agg").innerHTML = IC.aggiorna + "Controlla ora";
+    if (!r.ok) return;
+    if (r.aggiornamento) finestraAggiornamento(r.aggiornamento, r.attuale);
+    else apriModale("Sei aggiornato", `<p class="nota">Hai già l'ultima versione (${esc(r.attuale)}). Ecco le novità di questa versione:</p>
+      <div class="novita">${testoNovita(r.novita || "Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi", "data-chiudi", "primario")}</div>`, true);
+  };
   $("#b-classica").onclick = () => { api("/api/vecchia", {}); avviso("Apro la grafica classica"); };
 });
 function ripristina(elenco) {
@@ -816,4 +824,47 @@ function ripristina(elenco) {
     const r = await fai("backup_ripristina", { nome: n });
     if (r.ok) avviso("Fatto: MyCinema si chiude, riaprilo");
   });
+}
+
+// ================================================================== aggiornamenti (nella nuova grafica)
+function testoNovita(t) {
+  const righe = String(t || "").split(/\r?\n/);
+  let html = "", lista = false;
+  const chiudiLista = () => { if (lista) { html += "</ul>"; lista = false; } };
+  const linea = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  for (const r of righe) {
+    const x = r.trim();
+    if (!x) { chiudiLista(); continue; }
+    if (/^\*\*.+\*\*$/.test(x) || /^#+\s/.test(x)) { chiudiLista(); html += `<h4>${esc(x.replace(/^#+\s*/, "").replace(/\*\*/g, ""))}</h4>`; continue; }
+    if (/^[-*•]\s/.test(x)) { if (!lista) { html += "<ul>"; lista = true; } html += `<li>${linea(x.replace(/^[-*•]\s/, ""))}</li>`; continue; }
+    chiudiLista(); html += `<p>${linea(x)}</p>`;
+  }
+  chiudiLista();
+  return html;
+}
+let aggMostrato = null;
+window.controllaAvvisoAggiornamento = (versione) => {
+  const pill = $("#pill-agg");
+  if (!versione) { if (pill) pill.remove(); return; }
+  if (!pill) {
+    const b = document.createElement("button");
+    b.id = "pill-agg"; b.type = "button"; b.className = "pillola agg";
+    b.innerHTML = `<span class="punto"></span>Aggiorna alla ${esc(versione)}`;
+    b.onclick = async () => { const d = await pagina("aggiornamento"); if (d.aggiornamento) finestraAggiornamento(d.aggiornamento, d.attuale); };
+    $("#stato").prepend(b);
+  }
+  if (aggMostrato !== versione && $("#modale").hidden) {
+    aggMostrato = versione;
+    pagina("aggiornamento").then((d) => { if (d.aggiornamento) finestraAggiornamento(d.aggiornamento, d.attuale); });
+  }
+};
+function finestraAggiornamento(a, attuale) {
+  apriModale(`MyCinema ${a.versione} è disponibile`, `<p class="nota">Tu hai la ${esc(attuale || "")}${a.dimensione ? " · download " + esc(a.dimensione) : ""}.
+    Si installa da solo e MyCinema si riapre: impostazioni, visti e libreria restano come sono.</p>
+    <div class="novita">${testoNovita(a.novita)}</div>
+    <div class="piede">${bp("Più tardi", "data-chiudi", "fantasma")}${bp("⬆ Aggiorna ora", 'id="b-agg-ora"', "primario")}</div>`, true);
+  $("#b-agg-ora").onclick = async () => {
+    const r = await fai("installa_aggiornamento");
+    if (r.ok) { chiudiModale(); avviso("Scarico l'aggiornamento: MyCinema si riaprirà da solo"); }
+  };
 }

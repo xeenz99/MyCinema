@@ -252,7 +252,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .scheda-info { flex: 1; min-width: 0; max-width: 760px; }
 .scheda-info .tipo { color: var(--accento); font-weight: 800; letter-spacing: .14em; font-size: 12.5px; text-transform: uppercase; }
 .scheda-info h1 { margin: 8px 0 14px; font-size: clamp(36px, 4.4vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
-.scheda-info .trama { color: #d9d4df; line-height: 1.6; font-size: 15.5px; margin: 18px 0 24px; }
+.scheda-info .trama { color: #d9d4df; line-height: 1.6; font-size: 15.5px; margin: 18px 0 24px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-width: 760px; }
 .dove { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; color: var(--tenue); font-size: 13px; align-items: center; }
 .dove .servizio { padding: 5px 12px; border-radius: 999px; background: var(--vetro); border: 1px solid var(--bordo); color: var(--testo); font-weight: 600; }
 .statistiche { display: flex; gap: 26px; margin-top: 22px; }

@@ -64,7 +64,8 @@ function metaTitolo(t) {
   const parti = [];
   if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
-  if (t.tipo !== "film" && t.stagioni) parti.push(`<span>${t.stagioni} stagion${t.stagioni === 1 ? "e" : "i"}</span>`);
+  const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
+  if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt} stagion${nSt === 1 ? "e" : "i"}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
   for (const g of (t.generi || []).slice(0, 3)) parti.push(`<span class="chip">${esc(g)}</span>`);
@@ -77,7 +78,7 @@ function cardTitolo(t, opz = {}) {
   let badge = "";
   if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
   else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">Visto</span>';
-  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} da scaricare</span>`;
+  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} mancanti</span>`;
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
   if (t.tipo !== "film" && t.episodi && t.visti) {
@@ -167,7 +168,7 @@ function avviaHero(ev) {
       </div>`;
     const p = $("#hero-poster");
     p.style.backgroundImage = t.poster ? `url('${conChiave(t.poster)}')` : tinta(t.titolo);
-    p.style.display = t.sfondo && t.poster ? "block" : "none";
+    p.style.display = t.poster ? "block" : "none";
     sfondoApp(t.poster || t.sfondo);
   };
   mostra(0);

@@ -978,18 +978,20 @@ def crea_collezioni(saghe, log=print):
 
 # --------------------------------------------------------------------------- Jellyfin: guarda su un'altra app
 def dispositivi_jellyfin():
-    """Le app Jellyfin aperte adesso che si possono comandare (TV, telefoni, browser).
-    [{"sessione", "nome", "app", "sta_guardando"}]"""
+    """Restituisce le app Jellyfin attive dell'utente, anche se non dichiarano il controllo remoto.
+    Il flag «controllabile» evita di nascondere le TV che Jellyfin rileva ma non può comandare."""
     tok = _token()
     uid = _id_utente(tok)
-    sessioni = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=900", token=tok,
-                          timeout=10) or []
+    # Non usare controllableByUserId: quel filtro elimina a monte i client che non supportano
+    # il controllo remoto, quindi una TV Samsung può sparire del tutto dal menu.
+    sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=900", token=tok, timeout=10) or []
     out = []
     for s in sessioni:
-        if not s.get("SupportsRemoteControl") or s.get("Client") == "MyCinema":
+        if s.get("UserId") != uid or s.get("Client") == "MyCinema":
             continue
         out.append({"sessione": s["Id"], "nome": s.get("DeviceName") or s.get("Client") or "Dispositivo",
-                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name")})
+                    "app": s.get("Client") or "", "sta_guardando": (s.get("NowPlayingItem") or {}).get("Name"),
+                    "controllabile": bool(s.get("SupportsRemoteControl"))})
     return out
 
 

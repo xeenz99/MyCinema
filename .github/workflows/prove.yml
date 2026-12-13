@@ -47,12 +47,15 @@ jobs:
           $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')
           $sqlite = $full -or (Has-File '^(core/archivio_db\.py|prove/prove_archivio_db\.py)$')
           $ui = $full -or (Has-File '^(MyCinema\.py|ui/|ui_web/)')
-          foreach ($item in @{
-            full=$full; sync=$sync; adb=$adb; lifecycle=$lifecycle; backup=$backup
-            restore=$restore; settings=$settings; sqlite=$sqlite; ui=$ui
-          }.GetEnumerator()) {
-            "$($item.Key)=$($item.Value.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          }
+          "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "sync=$($sync.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "adb=$($adb.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "lifecycle=$($lifecycle.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "backup=$($backup.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "restore=$($restore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "settings=$($settings.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "sqlite=$($sqlite.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "ui=$($ui.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "Suite completa: $full"
           "File modificati: $($files -join ', ')"
       - run: python -m pip install -r requisiti.txt

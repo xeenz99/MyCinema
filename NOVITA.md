@@ -2,7 +2,7 @@
 - La grafica classica non c'è più: MyCinema si apre sempre con la nuova (resta nascosta solo come riserva, se la nuova finestra non riuscisse a partire).
 - Nuovo logo e nuova icona di MyCinema: un fotogramma di pellicola con il tasto play, nei colori dell'app (menu, barra di Windows, icona vicino all'orologio).
 - Tutto meno confusionario: menu più corto e ordinato (Home, Serie TV, Anime, Film · Scopri · Guarda · Strumenti; «Cerca» è la barra in alto), Home con meno file e testi brevi in cima alle pagine.
-- Menu a sinistra rifatto: quando si apre mostra le sezioni, la voce attiva ha una barretta arancione, ci stanno tutte le voci anche nelle finestre basse e con «Tieni aperto il menu» resta sempre aperto. A menu chiuso, passando su un'icona ne vedi il nome.
+- Menu a sinistra rifatto: quando si apre mostra le sezioni, la voce attiva ha una barretta arancione, ci stanno tutte le voci anche nelle finestre basse. A menu chiuso, passando su un'icona ne vedi il nome.
 - Scritte più grandi e leggibili in tutte le pagine (titoli, etichette come «SCOPRI», sottotitoli, testi piccoli).
 
 **Locandine e persone**

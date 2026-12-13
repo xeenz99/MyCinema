@@ -653,20 +653,7 @@ async function avviaCornice(tentativi = 20) {
   });
 }
 window.addEventListener("pywebviewready", () => avviaCornice());
-// menu laterale: si può tenere sempre aperto (ricordato da una volta all'altra)
-(function () {
-  let fisso = false;
-  try { fisso = localStorage.getItem("menu_fisso") === "1"; } catch (e) { /* niente */ }
-  const metti = (v) => {
-    fisso = v;
-    document.body.classList.toggle("menu-fisso", v);
-    const b = document.getElementById("b-fissa");
-    if (b) { b.setAttribute("aria-pressed", String(v)); b.querySelector("span").textContent = v ? "Riduci il menu" : "Tieni aperto il menu"; }
-    try { localStorage.setItem("menu_fisso", v ? "1" : "0"); } catch (e) { /* niente */ }
-  };
-  metti(fisso);
-  document.getElementById("b-fissa").addEventListener("click", () => metti(!fisso));
-})();
+
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);

@@ -1,0 +1,77 @@
+# Piano di sviluppo MyCinema
+
+Ramo di lavoro: `hardening/stabilita-1.7.x`
+Ramo di partenza: `sviluppo` (1.7.8)
+
+## Obiettivo
+
+Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo la compatibilità con i dati e le funzioni esistenti. La priorità è affidabilità e basso impatto sulle risorse; le nuove funzioni arrivano solo dopo aver consolidato le fondamenta.
+
+## Principi non negoziabili
+
+- Non modificare o migrare i dati dell'utente senza backup e percorso di ripristino.
+- Nessuna cancellazione automatica di contenuti multimediali.
+- Un lavoro pesante alla volta; rispettare la riproduzione e la modalità PC leggero.
+- Timeout espliciti per rete e processi esterni; errori visibili e recuperabili.
+- Modifiche piccole, isolate e verificabili; evitare riscritture estetiche o architetturali senza necessità.
+- Compatibilità Windows e mantenimento delle impostazioni esistenti.
+- Ogni nuova automazione deve essere disattivabile e spiegare cosa farà.
+
+## Fase 0 — Baseline e protezione
+
+- [x] Creare un ramo dedicato partendo da `sviluppo`.
+- [x] Esaminare i moduli principali di interfaccia, Jellyfin, database, backup e coordinamento.
+- [ ] Inventariare le prove esistenti e definire una suite ripetibile.
+- [ ] Aggiungere prove di regressione per impostazioni, backup e database.
+- [ ] Verificare che un backup incompleto non venga presentato come riuscito.
+- [ ] Documentare procedure di verifica e ripristino.
+
+## Fase 1 — Affidabilità dei dati
+
+- Backup con esito esplicito: completo, parziale o fallito.
+- Verifica dell'integrità delle copie e dei database SQLite.
+- Protezione da interruzioni durante la creazione del backup.
+- Ripristino controllato, con copia di sicurezza dello stato corrente.
+- Salvataggio atomico e recuperabile delle impostazioni.
+- Log coerenti, con errori utili e senza segreti.
+
+## Fase 2 — Stabilità e prestazioni
+
+- Inventario dei thread, timer e lavori pianificati.
+- Timeout e cancellazione controllata per operazioni lunghe.
+- Limiti a cache e memoria; evitare scansioni complete non necessarie.
+- Diagnostica del server Jellyfin e delle dipendenze.
+- Monitoraggio leggero di CPU, RAM, dischi e rete, senza polling aggressivo.
+- Gestione ordinata della chiusura dell'applicazione e dei processi figli.
+
+## Fase 3 — Centro di controllo server
+
+- Dashboard con stato del PC, dischi e Jellyfin.
+- Storico essenziale e avvisi configurabili.
+- Gestione spazio: duplicati, file non catalogati e contenuti voluminosi, inizialmente solo in modalità analisi.
+- Telecomando in rete locale, protetto e disattivabile.
+
+## Fase 4 — Esperienza cinematografica
+
+- Controllo e gestione dei sottotitoli.
+- Calendario esteso delle uscite.
+- Statistiche di visione e strumenti di organizzazione.
+- Profili solo dopo aver definito una migrazione sicura dei dati personali.
+
+## Criteri di accettazione
+
+Una modifica è pronta quando:
+1. non rompe le funzioni esistenti;
+2. ha prove automatiche o una procedura manuale ripetibile;
+3. gestisce rete/disco indisponibili e input non validi;
+4. non aumenta sensibilmente il carico in inattività;
+5. documenta eventuali nuove impostazioni e come disattivarle;
+6. è stata verificata sul ramo di lavoro prima di proporla per l'integrazione.
+
+## Prime criticità da verificare
+
+- Il backup attuale continua dopo alcuni errori di copia e può quindi produrre una cartella incompleta: va distinto chiaramente un backup completo da uno parziale.
+- Le impostazioni JSON hanno scrittura temporanea e sostituzione atomica, ma il caricamento di JSON danneggiato ricade silenziosamente sui valori predefiniti: serve un recupero conservativo che non sovrascriva il file originale.
+- Il database SQLite usa WAL e un lock condiviso: servono prove su concorrenza, chiusura e riapertura.
+- Il server HTTP locale usa loopback e token casuale; prima di estendere l'accesso alla LAN andranno progettati autenticazione, origine delle richieste e gestione dei token.
+

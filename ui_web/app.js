@@ -168,9 +168,8 @@ async function paginaHome() {
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
     ${fila("Continua a guardare", d.continua, cardContinua)}
+    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite" })}
     ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }))}
-    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }))}
-    ${fila("Da finire", d.da_finire, (t) => cardTitolo(t))}
     ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie" })}
     ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime" })}
     ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film" })}

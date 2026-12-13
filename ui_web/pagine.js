@@ -237,7 +237,7 @@ P.da_recuperare = () => apri(async () => {
   if (!ancoraQui("da_recuperare")) return;
   const d = await pagina("da_recuperare");
   sfondoApp((d.voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Da recuperare", "La tua lista: episodi mancanti, film di una saga e titoli dai Consigliati. Quando arrivano li tolgo da solo e ti avviso.", "", "Libreria")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Da recuperare", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo.", "", "Scopri")}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga" style="padding:14px 16px;align-items:flex-start">
       <span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>
       <div class="corpo"><div class="t" style="font-size:16px">${esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
@@ -307,7 +307,7 @@ P.uscite = () => apri(async () => {
         <div class="u-az">${x.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Gli episodi delle tue serie: quelli in arrivo e quelli usciti da poco che non hai ancora. Quando esce qualcosa ti avviso.", az, "Scopri")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Cosa esce delle tue serie, e cosa ti manca.", az, "Scopri")}
     <section class="riquadro"><div class="r-testa"><h3>Prossimi 14 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 14).length + " episodi", "info")}</div>${calendario}</section>
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + "Tutti in «Da recuperare»", 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
@@ -358,7 +358,7 @@ P.consigliati = () => apri(async () => {
   const nomi = { serie: "Serie TV", anime: "Anime", film: "Film" };
   const voci = d.consigli[SCHEDA_CONS] || [];
   sfondoApp((voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Consigliati", "Scelti in base a quello che guardi. Dove trovarli in Italia: dati JustWatch.", az, "Scopri")}${avvisoTmdb}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Consigliati", "Scelti in base a quello che guardi.", az, "Scopri")}${avvisoTmdb}
     <div class="schede">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
     ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => `<article class="consiglio">
       <div class="imm">${immagine(c.poster, c.titolo)}</div>
@@ -405,14 +405,14 @@ P.statistiche = () => apri(async () => {
   const d = await pagina("statistiche");
   const az = bp(IC.aggiorna + "Aggiorna", 'id="b-agg"');
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "", "", "Libreria")}${attendi("Calcolo le statistiche…")}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "", "", "Strumenti")}${attendi("Calcolo le statistiche…")}</div>`;
     window.timerPagina = setTimeout(P.statistiche, 2500);
     return;
   }
   const kpi = (v, t, spento) => `<div class="kpi ${spento ? "spento" : ""}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`;
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>Disco della libreria</h3><span class="etic">${esc(d.disco.libero)} liberi su ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "Ore guardate (da Jellyfin), le serie più viste e lo spazio occupato.", az, "Libreria")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "Quanto guardi e quanto spazio occupa la libreria.", az, "Strumenti")}
     <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, "guardate in tutto") + kpi(d.ore_30, "negli ultimi 30 giorni") : kpi("—", "ore guardate: serve Jellyfin acceso", true)}
       ${kpi(d.episodi_visti, "episodi visti")}${kpi(d.film_visti, "film visti")}</div>
     ${disco}
@@ -433,7 +433,7 @@ P.raccolta = () => apri(async () => {
   const d = await pagina("raccolta");
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">In automatico</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>Sto raccogliendo…' : IC.giu + "Raccogli ora", `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Raccolta", "Episodi, film e anime che arrivano da altre cartelle (download, torrent…) finiscono da soli nella tua cartella dei film, già catalogati.", `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "File")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Raccolta", "I download arrivano da soli nella libreria, già in ordine.", `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
     <section class="riquadro"><h3>Da dove prendo i file</h3>
       <p class="spiega">E li porto in ${d.destinazione ? `<b>${esc(d.destinazione)}</b>` : "— scegli prima la cartella dei film (Impostazioni) —"}, dentro Serie TV, Anime e Film.
       «Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
@@ -503,7 +503,7 @@ P.controllo = () => apri(async () => {
             ${v.sub ? bp("Scarica sottotitoli", `data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
     }).join("");
   }
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Controllo file", "La TV li legge senza conversioni? C'è l'audio italiano? Ci sono i sottotitoli italiani? E un clic per sistemarli.", `<div class="azioni">${az}</div>`, "File")}${corpo}</div>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Controllo file", "Audio, sottotitoli e compatibilità con la TV.", `<div class="azioni">${az}</div>`, "Strumenti")}${corpo}</div>`;
   $("#b-contr").onclick = () => fai("controlla");
   $("#b-sinc").onclick = () => fai("sincronizza_sub");
   $("#b-acc").onclick = () => accountSottotitoli(d);
@@ -548,7 +548,7 @@ P.attivita = () => apri(async () => {
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : '<div class="mini-vuoto">Non sono riuscito a leggerlo.</div>')
           : '<div class="mini-vuoto">Premi «Controlla» per vedere i programmi che stanno leggendo o scrivendo di più sul disco (e in rete).</div>'}</div></section>
     </div>`;
-  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina">${testa("Cosa sta facendo", "I lavori in corso, quelli in attesa e i programmi che stanno usando di più il disco. Si aggiorna da sola.", "", "Sistema")}<div id="att-corpo">${html}</div></div>`;
+  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina">${testa("Cosa sta facendo", "Cosa sta facendo MyCinema adesso.", "", "Strumenti")}<div id="att-corpo">${html}</div></div>`;
   else if ($("#att-corpo").innerHTML !== html) $("#att-corpo").innerHTML = html;
   $("#b-disco").onclick = () => fai("disco").then(() => P.attivita());
   clearTimeout(window.timerPagina);
@@ -590,7 +590,7 @@ P.streaming = () => apri(async () => {
   else if (!d.pronta) corpo = attendi("Controllo PC, Jellyfin e scheda di rete…");
   else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">Guarda i tuoi film dal telefono anche fuori casa, come se fossi nel Wi-Fi di casa. Si usa Tailscale (gratuito): niente porte da aprire sul router, solo i tuoi dispositivi possono entrare.</p>` : "")
     + d.schede[SCHEDA_ST].map(passo).join("");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("TV e streaming", "Guarda la tua libreria sulla TV. Il PC può stare a riposo: quando apri Jellyfin sulla TV si sveglia da solo.", az, "Guarda")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("TV e streaming", "La tua libreria sulla TV e fuori casa.", az, "Guarda")}
     ${riep}<div class="schede">${schede.map((s) => `<button type="button" data-st-scheda="${s}" class="${s === SCHEDA_ST ? "attivo" : ""}">${s}</button>`).join("")}</div>${corpo}</div>`;
   $("#b-ricontrolla").onclick = () => fai("streaming_controlla").then(() => setTimeout(P.streaming, 300));
   $$("[data-st-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.stScheda; fai("imposta", { chiave: "streaming_scheda", valore: SCHEDA_ST }); P.streaming(); });
@@ -664,7 +664,7 @@ P.telefono = () => apri(async () => {
   const primo = !$("#tel-pagina");
   if (primo) {
     const op = (k, t, sotto = "") => interr(k, d[k], t, sotto, "data-tel");
-    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa("Al telefono", "Metti film e serie in una cartella del PC: arrivano sul telefono via cavo o Wi-Fi, completi e senza doppioni.", "", "Guarda")}
+    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa("Al telefono", "Gli episodi da vedere, copiati sul telefono da soli.", "", "Guarda")}
       <div class="colonne" style="grid-template-columns:minmax(420px,1fr) minmax(420px,1fr)">
         <div>
           <section class="riquadro"><h3>Cartelle</h3>

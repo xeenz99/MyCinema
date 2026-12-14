@@ -2864,7 +2864,7 @@ class PaginaStreaming(ctk.CTkFrame):
         self.app.stato("Apro l'accesso a Tailscale nel browser…")
 
         def lavora():
-            ok = fuori_casa.accedi()
+            ok = fuori_casa.accedi(stop=self.app._chiusura)
             self.after(0, lambda: self.app.stato("Entra nel browser, poi premi «Ricontrolla»." if ok else
                                                  "Usa l'icona di Tailscale vicino all'orologio › Log in, poi "
                                                  "«Ricontrolla»."))

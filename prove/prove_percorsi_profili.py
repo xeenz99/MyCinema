@@ -191,6 +191,10 @@ class ProvePercorsiProfili(unittest.TestCase):
             "pulizia_visti.json": {"tieni": ["film-c.mkv"], "liberati": 123, "ultimo_avviso": 456},
             "sonno.json": [{"quando": 789, "titoli_avanti": ["Serie S01E03"]}],
             "tel_da_confermare.json": {"token-legacy": {"tipo": "film", "titolo": "Legacy"}},
+            "raccolta.json": {"fatti": {}, "da_controllare": {}, "ignorati": [], "storico": []},
+            "sincronizza.json": {"cartella_pc": "C:/Film", "cartella_tel": "/sdcard/Movies",
+                                 "specchio": False, "auto": False, "wifi": []},
+            "sync_device_a_sdcard_Movies.json": ["film-a.mkv"],
         }
         for nome, dati in contenuti.items():
             (self.root / nome).write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")

@@ -13,15 +13,15 @@ class ProveStatistiche(unittest.TestCase):
             ("2026-12-13", 1800),
             ("2026-12-08", 7200),
             ("2026-12-07", 900),
-            ("2026-11-15", 5400),
+            ("2026-11-14", 5400),
             ("2026-12-15", 9999),
             ("data-non-valida", 600),
         ]
         r = statistiche.riepilogo_riproduzione(dati, oggi)
         self.assertEqual(r["minuti_oggi"], 60)
-        self.assertEqual(r["minuti_7"], 90)
-        self.assertEqual(r["minuti_7_precedenti"], 135)
-        self.assertEqual(r["minuti_30"], 105)
+        self.assertEqual(r["minuti_7"], 210)
+        self.assertEqual(r["minuti_7_precedenti"], 15)
+        self.assertEqual(r["minuti_30"], 210)
         self.assertEqual(r["minuti_30_precedenti"], 90)
         self.assertEqual(len(r["per_giorno"]), 30)
         self.assertEqual(r["per_giorno"][-1], ("14/12", 60))

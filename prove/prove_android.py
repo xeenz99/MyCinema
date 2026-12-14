@@ -59,9 +59,8 @@ class ProveADB(unittest.TestCase):
 
     def test_attiva_wifi_propaga_stop_a_tutti_i_comandi(self):
         stop = threading.Event()
-        with mock.patch.object(android, "ip_telefono", return_value="192.168.1.2") as ip, \\
-             mock.patch.object(android, "adb", side_effect=["", "connected"]) as comando:
-            with mock.patch("time.sleep"):
+        with mock.patch.object(android, "ip_telefono", return_value="192.168.1.2") as ip:
+            with mock.patch.object(android, "adb", side_effect=["", "connected"]) as comando:
                 self.assertEqual(android.attiva_wifi_da_cavo("usb", stop=stop), "192.168.1.2:5555")
         self.assertIs(ip.call_args.kwargs["stop"], stop)
         self.assertIs(comando.call_args.kwargs["stop"], stop)

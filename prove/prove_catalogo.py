@@ -46,8 +46,36 @@ def main():
         assert open(percorso, "rb").read() == aggiornato
         assert not os.path.exists(percorso + ".tmp")
 
+
+    # Il registro di annullamento viene scritto prima degli spostamenti.
+    with tempfile.TemporaryDirectory() as cartella_pc:
+        origine = os.path.join(cartella_pc, "film.mkv")
+        destinazione = os.path.join(cartella_pc, "Film", "Film (2020).mkv")
+        with open(origine, "wb") as f:
+            f.write(b"video")
+        scrivi_originale = catalogo._scrivi_json_atomico
+        def errore_scrittura(percorso, dati):
+            raise OSError("disco non disponibile")
+        catalogo._scrivi_json_atomico = errore_scrittura
+        try:
+            try:
+                catalogo.riordina_pc(cartella_pc, {"film.mkv": "Film/Film (2020).mkv"})
+            except OSError:
+                pass
+            else:
+                raise AssertionError("Il riordino doveva fermarsi se il registro non è salvabile")
+            assert os.path.exists(origine) and not os.path.exists(destinazione)
+        finally:
+            catalogo._scrivi_json_atomico = scrivi_originale
+
+        assert catalogo.riordina_pc(cartella_pc, {"film.mkv": "Film/Film (2020).mkv"}) == 1
+        assert os.path.exists(destinazione) and not os.path.exists(origine)
+        assert catalogo.annulla_riordino(cartella_pc) == 1
+        assert os.path.exists(origine) and not os.path.exists(destinazione)
+
     print("OK correzioni salvate in modo atomico")
     print("OK un errore non altera il file precedente")
+    print("OK registro di annullamento scritto prima dello spostamento")
 
 
 if __name__ == "__main__":

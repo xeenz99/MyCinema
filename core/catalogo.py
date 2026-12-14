@@ -224,15 +224,12 @@ def correzioni():
     return {"serie": c.get("serie", {}), "escludi": set(c.get("escludi", [])), "conferma": set(c.get("conferma", []))}
 
 
-def salva_correzioni(c):
-    import json
-    percorso = _file_correzioni()
+def _scrivi_json_atomico(percorso, dati):
+    """Pubblica un JSON completo senza rischiare di troncare la versione precedente."""
     temporaneo = percorso + ".tmp"
-    contenuto = json.dumps({"serie": c["serie"], "escludi": sorted(c["escludi"]),
-                            "conferma": sorted(c["conferma"])}, ensure_ascii=False, indent=1)
     try:
         with open(temporaneo, "w", encoding="utf-8") as f:
-            f.write(contenuto)
+            json.dump(dati, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
         os.replace(temporaneo, percorso)
@@ -243,6 +240,13 @@ def salva_correzioni(c):
         except OSError:
             pass
         raise
+
+
+def salva_correzioni(c):
+    import json
+    _scrivi_json_atomico(_file_correzioni(),
+                         {"serie": c["serie"], "escludi": sorted(c["escludi"]),
+                          "conferma": sorted(c["conferma"])})
 
 
 def nuovi_nomi(percorsi, titoli=True, online=False):
@@ -410,23 +414,46 @@ def applica_a_locali(locali, titoli=True, cartella=None, online=False):
 
 
 def riordina_pc(cartella, mappa, log=print):
-    """Sposta davvero i file nella cartella del PC secondo la mappa. Salva l'elenco per poter annullare."""
+    """Sposta i file dopo aver salvato in modo sicuro il registro per poter annullare."""
     import json
-    fatti = []
+    pianificati = []
     for vecchio, nuovo in mappa.items():
         if vecchio == nuovo:
             continue
         da = os.path.join(cartella, *vecchio.split("/"))
         a = os.path.join(cartella, *nuovo.split("/"))
-        if os.path.exists(a) or not os.path.exists(da):
-            continue
+        if not os.path.exists(a) and os.path.exists(da):
+            pianificati.append([vecchio, nuovo])
+    if not pianificati:
+        log("Riordinati 0 file nella cartella del PC.")
+        return 0
+
+    # Prima registro le operazioni previste: se la scrittura fallisce non sposto
+    # nulla senza una traccia utilizzabile per annullare.
+    registro = os.path.join(cartella, ".devicedesk_rinomina.json")
+    prima = []
+    try:
+        with open(registro, encoding="utf-8") as f:
+            prima = json.load(f)
+    except (OSError, ValueError):
+        pass
+    _scrivi_json_atomico(registro, prima + pianificati)
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(registro, 0x02)
+    except Exception:
+        pass
+
+    fatti = 0
+    for vecchio, nuovo in pianificati:
+        da = os.path.join(cartella, *vecchio.split("/"))
+        a = os.path.join(cartella, *nuovo.split("/"))
         try:
             os.makedirs(os.path.dirname(a), exist_ok=True)
             os.rename(da, a)
+            fatti += 1
         except OSError:
             log(f"  saltato (aperto in un altro programma): {vecchio}")
-            continue
-        fatti.append([vecchio, nuovo])
     # cartelle rimaste vuote
     for radice, dirs, files in os.walk(cartella, topdown=False):
         if radice != cartella and not os.listdir(radice):
@@ -434,28 +461,8 @@ def riordina_pc(cartella, mappa, log=print):
                 os.rmdir(radice)
             except OSError:
                 pass
-    if fatti:   # si aggiunge alle volte precedenti: «Annulla» le disfa tutte, dalla più recente
-        registro = os.path.join(cartella, ".devicedesk_rinomina.json")
-        prima = []
-        try:
-            with open(registro, encoding="utf-8") as f:
-                prima = json.load(f)
-        except (OSError, ValueError):
-            pass
-        try:
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(registro, 0x80)
-        except Exception:
-            pass
-        with open(registro, "w", encoding="utf-8") as f:
-            json.dump(prima + fatti, f, ensure_ascii=False, indent=1)
-        try:   # file nascosto, per non disturbare
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(registro, 0x02)
-        except Exception:
-            pass
-    log(f"Riordinati {len(fatti)} file nella cartella del PC.")
-    return len(fatti)
+    log(f"Riordinati {fatti} file nella cartella del PC.")
+    return fatti
 
 
 def annulla_riordino(cartella, log=print):
@@ -480,8 +487,7 @@ def annulla_riordino(cartella, log=print):
     except Exception:
         pass
     if bloccati:   # restano da rimettere: riprovando più tardi si completano
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(list(reversed(bloccati)), f, ensure_ascii=False, indent=1)
+        _scrivi_json_atomico(p, list(reversed(bloccati)))
     else:
         os.remove(p)
     for radice, _, _ in os.walk(cartella, topdown=False):

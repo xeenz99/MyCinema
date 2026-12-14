@@ -45,11 +45,11 @@ jobs:
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
           $proofFiles = Has-File '^prove/'
-          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|schermo|foto_web)\.py)$'
+          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }
           $sync = $full -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
           $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')
-          $lifecycle = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming)\.py|ui/(sincronizza_ui|pagine_media)\.py|prove/prove_ciclo_vita\.py)$')
+          $lifecycle = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming)\.py|ui/(sincronizza_ui|pagine_media|impostazioni)\.py|prove/(prove_ciclo_vita|prove_ui_profili)\.py)$')
           $backup = $full -or (Has-File '^(core/backup\.py|prove/prove_backup\.py)$')
           $restore = $full -or (Has-File '^(core/(backup|archivio_db|impostazioni|migrazione)\.py|prove/prove_ripristino\.py)$')
           $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')

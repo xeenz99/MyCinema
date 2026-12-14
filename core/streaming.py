@@ -239,6 +239,24 @@ def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30):
     return json.loads(testo) if testo.strip().startswith(("{", "[")) else None
 
 
+def diagnostica_accesso(token, timeout=5):
+    """Verifica l'autenticazione Jellyfin senza esporre il token."""
+    intestazioni = {"Authorization": CLIENTE + (', Token="' + str(token) + '"' if token else "")}
+    richiesta = urllib.request.Request(INDIRIZZO + "/Users/Me", headers=intestazioni)
+    try:
+        with urllib.request.urlopen(richiesta, timeout=timeout) as risposta:
+            return {"stato": "ok"} if risposta.status == 200 else {"stato": "api_non_disponibile", "codice": risposta.status}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return {"stato": "token_non_valido", "codice": exc.code}
+        return {"stato": "api_non_disponibile", "codice": exc.code}
+    except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, OSError):
+        return {"stato": "rete_non_raggiungibile"}
+    except Exception:
+        logging.exception("diagnostica accesso Jellyfin")
+        return {"stato": "api_non_disponibile"}
+
+
 def configurato():
     info = in_esecuzione()
     return bool(info and info.get("StartupWizardCompleted"))

@@ -30,6 +30,22 @@ def main():
     assert non_pronto[1]["stato"] == "Non trovato" and not non_pronto[1]["ok"]
     assert non_pronto[2]["stato"] == "Pubblica" and not non_pronto[2]["ok"]
     assert non_pronto[4]["stato"] == "Non collegato" and not non_pronto[4]["ok"]
+
+    base = {"installato": True, "profilo": "Private", "scheda": None}
+    assert _diagnostica_server({**base, "info": None}, True)[0]["stato"] == "Non raggiungibile"
+    assert _diagnostica_server({**base, "info": {"Id": "server"}}, False)[0]["stato"] == "Token mancante"
+    errato = _diagnostica_server({**base, "info": {"Id": "server"},
+                                  "accesso": {"stato": "token_non_valido", "codice": 401}}, True)
+    assert errato[0]["stato"] == "Token non valido"
+    api = _diagnostica_server({**base, "info": {"Id": "server"},
+                               "accesso": {"stato": "api_non_disponibile", "codice": 503}}, True)
+    assert api[0]["stato"] == "API non disponibile"
+    rete_api = _diagnostica_server({**base, "info": {"Id": "server"},
+                                    "accesso": {"stato": "rete_non_raggiungibile"}}, True)
+    assert rete_api[0]["stato"] == "Connessione API fallita"
+    ok_api = _diagnostica_server({**base, "info": {"Id": "server"},
+                                  "accesso": {"stato": "ok"}}, True)
+    assert ok_api[0]["stato"] == "Attivo" and ok_api[0]["ok"]
     rete = _riepilogo_rete({
         "ip": "192.168.1.25", "profilo": "Private",
         "scheda": {"descrizione": "Ethernet Intel", "velocita": "1 Gbps"},

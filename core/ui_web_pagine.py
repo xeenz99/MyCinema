@@ -139,18 +139,38 @@ def _riepilogo_rete(st, dispositivi=None):
 
 
 def _diagnostica_server(st, token_configurato):
-    """Prepara controlli leggibili sul server senza eseguire nuove richieste di rete."""
+    """Prepara controlli leggibili sul server senza esporre credenziali."""
     st = st or {}
     info = st.get("info")
     fc = st.get("tailscale") or {}
     scheda = st.get("scheda")
+    accesso = st.get("accesso") or {}
+    if not st.get("installato"):
+        jf_stato, jf_ok = "Non installato", False
+        jf_dettaglio = "MyCinema non trova Jellyfin sul PC. Verifica l'installazione."
+    elif not info:
+        jf_stato, jf_ok = "Non raggiungibile", False
+        jf_dettaglio = "Il server non risponde su questo PC. Controlla che Jellyfin sia avviato e che la porta locale 8096 sia corretta e libera."
+    elif not token_configurato:
+        jf_stato, jf_ok = "Token mancante", False
+        jf_dettaglio = "Il server risponde, ma manca il token di accesso. Riconfigura l'accesso a Jellyfin da MyCinema."
+    elif accesso.get("stato") == "token_non_valido":
+        jf_stato, jf_ok = "Token non valido", False
+        jf_dettaglio = "Jellyfin rifiuta le credenziali salvate. Riconfigura l'accesso; il token non viene mostrato."
+    elif accesso.get("stato") == "api_non_disponibile":
+        jf_stato, jf_ok = "API non disponibile", False
+        jf_dettaglio = "Il server risponde, ma l'API di Jellyfin non è disponibile. Controlla i registri del server e riprova."
+    elif accesso.get("stato") == "rete_non_raggiungibile":
+        jf_stato, jf_ok = "Connessione API fallita", False
+        jf_dettaglio = "Il server risponde al controllo iniziale, ma la verifica dell'accesso non riesce. Controlla rete locale e porta 8096."
+    elif accesso.get("stato") == "ok":
+        jf_stato, jf_ok = "Attivo", True
+        jf_dettaglio = "Server raggiungibile e accesso API verificato."
+    else:
+        jf_stato, jf_ok = "Da verificare", False
+        jf_dettaglio = "Il server risponde, ma non è ancora stato verificato l'accesso API."
     righe = [
-        {"nome": "Jellyfin", "stato": "Attivo" if info and token_configurato else
-         "Non configurato" if not token_configurato else "Non raggiungibile",
-         "ok": bool(info and token_configurato),
-         "dettaglio": "Server raggiungibile e account configurato." if info and token_configurato else
-         "Completa la configurazione di Jellyfin." if not token_configurato else
-         "Controlla che il servizio Jellyfin sia avviato."},
+        {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
         {"nome": "Installazione", "stato": "Installato" if st.get("installato") else "Non trovato",
          "ok": bool(st.get("installato")),
          "dettaglio": "Programma presente sul PC." if st.get("installato") else
@@ -181,7 +201,6 @@ def _diagnostica_server(st, token_configurato):
                       (" gestisce la conversione video." if attiva else
                        " disponibile, ma Jellyfin non la sta usando per la conversione.")})
     return righe
-
 
 # --------------------------------------------------------------------------- lavori in sottofondo
 class Lavori:
@@ -694,6 +713,8 @@ class Pagine:
                 "tailscale": (fuori_casa.stato, {"installato": False}),
                 "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
                 "info": (streaming.in_esecuzione, None),
+                "accesso": ((lambda: streaming.diagnostica_accesso(tok)) if tok else
+                            (lambda: {"stato": "token_mancante"}), {"stato": "token_mancante"}),
                 "scheda": (streaming.scheda_di_rete, None),
                 "riposo": (streaming.stati_riposo, []),
                 "ip": (streaming.ip_locale, "127.0.0.1"),
@@ -706,7 +727,7 @@ class Pagine:
                 "anteprime": ((anteprime if tok else (lambda: False)), False),
             })
             st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
-                  "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
+                  "accesso": r["accesso"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
                   "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
                   "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
             self.streaming_stato = st

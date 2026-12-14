@@ -131,7 +131,7 @@ class Archivio:
                         self.app.after(0, fn)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, stop, lavora, nome="caricamento-libreria")
 
 
     def _leggi_jellyfin(self):
@@ -178,7 +178,7 @@ class Archivio:
                         self.app.after(0, fn)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, stop, lavora, nome="aggiornamento-visti")
 
     def segna(self, serie, st, ep, visto, tranne=None):
         """Segna a mano un episodio come visto / non visto e aggiorna le pagine (tranne quella che l'ha chiesto,
@@ -2344,7 +2344,7 @@ class PaginaStatistiche(ctk.CTkFrame):
                 ciclo_vita.programma(self, self.app._chiusura, 0, mostra,
                                      valido=lambda: self.winfo_exists())
 
-            threading.Thread(target=lavora, daemon=True, name="monitor-risorse").start()
+            ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="monitor-risorse")
         ciclo_vita.programma(self, self.app._chiusura, 5000, self._aggiorna_risorse)
 
     def _mostra(self, d):
@@ -3385,7 +3385,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             finally:
                 stato["jf_lavoro"] = False
         if not stop.is_set():
-            threading.Thread(target=riavvia, daemon=True, name="jellyfin-guardiano").start()
+            ciclo_vita.avvia_thread(app, stop, riavvia, nome="jellyfin-guardiano")
 
     blocco_ciclo = threading.Lock()
 
@@ -3492,7 +3492,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             blocco_ciclo.release()
             return
         try:
-            threading.Thread(target=lavora, daemon=True, name="guardiano-streaming").start()
+            ciclo_vita.avvia_thread(app, stop, lavora, nome="guardiano-streaming")
         except Exception:
             blocco_ciclo.release()
             raise

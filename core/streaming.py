@@ -1463,6 +1463,11 @@ def installa_plugin(nomi, log=print, riavvia=True, stop=None):
             time.sleep(5)
     return esito
 
+
+OGNI_ORE_ANTEPRIME = 2     # le anteprime si creano anche di giorno, ogni 2 ore (solo per i video che non le hanno):
+                           # mentre guardi qualcosa MyCinema le ferma, e le fa ripartire quando hai finito
+_ORA = 36_000_000_000      # un'ora in «tick» di Jellyfin
+
 def _attivita_anteprime(tok):
     for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
         if "trickplay" in (t.get("Key") or t.get("Name") or "").lower():

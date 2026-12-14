@@ -71,6 +71,14 @@ class ProveADB(unittest.TestCase):
             self.assertTrue(android.associa("192.168.1.2:1234", "123456", stop=stop))
         self.assertIs(comando.call_args.kwargs["stop"], stop)
 
+    def test_scarica_adb_gia_interrotto_non_avvia_download(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(android.urllib.request, "urlopen") as apertura:
+            with self.assertRaises(InterruptedError):
+                android.scarica_adb(stop=stop)
+        apertura.assert_not_called()
+
     def test_comando_completato_restituisce_output_e_codice(self):
         class Completato:
             returncode = 0

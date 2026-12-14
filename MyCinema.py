@@ -249,7 +249,7 @@ class PaginaSincronizza(ctk.CTkFrame):
     # ------------------------------------------------------------ cartella del telefono e serie TV
     def sfoglia_telefono(self):
         def lavora():
-            ser = self._telefono(stop=self.stop)
+            ser = self._telefono(stop=self.app._chiusura)
             if ser:
                 self._programma_ui(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
                                                           lambda p: (self.tel.set(p), self.salva())))
@@ -327,10 +327,10 @@ class PaginaSincronizza(ctk.CTkFrame):
                     if not android.connetti(k, stop=stop):
                         raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
                     self._ricorda_wifi(k)
-                    self._programma_ui(0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
+                    ciclo_vita.programma(w, stop, 0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
                                            w.after(1500, w.destroy)))
                 except Exception as exc:
-                    self._programma_ui(0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
+                    ciclo_vita.programma(w, stop, 0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
             threading.Thread(target=lavora, daemon=True).start()
         bottone(w, "Associa e collega", vai, width=200).pack(pady=(0, 16))
 
@@ -340,19 +340,19 @@ class PaginaSincronizza(ctk.CTkFrame):
             return
 
         def lavora():
-            ser = self._telefono(stop=self.stop)
+            ser = self._telefono(stop=self.app._chiusura)
             if not ser:
                 return
             try:
                 loc = sincronizza.elenco_locale(self.pc.get())
                 if self.ordina.get():
                     loc = catalogo.applica_a_locali(loc, self.titoli.get(), self.pc.get())
-                rem = sincronizza.elenco_remoto(ser, self.tel.get())
+                rem = sincronizza.elenco_remoto(ser, self.tel.get(), stop=self.app._chiusura)
                 cop, tog, _ = sincronizza.piano(loc, rem, self.specchio.get(),
-                                                sincronizza.copiati_prima(android.id_stabile(ser), self.tel.get()))
+                                                sincronizza.copiati_prima(android.id_stabile(ser, stop=self.app._chiusura), self.tel.get()))
                 self.scrivi(f"Sul PC: {len(loc)} file · sul telefono: {len(rem)} file")
                 if self.altrove.get() and cop:
-                    altrove = sincronizza.cerca_altrove(ser, [os.path.basename(r) for r in cop], self.tel.get())
+                    altrove = sincronizza.cerca_altrove(ser, [os.path.basename(r) for r in cop], self.tel.get(), stop=self.app._chiusura)
                     cop, presenti, diversi = sincronizza.filtra_gia_presenti(cop, loc, altrove)
                     for r, dove in presenti:
                         self.scrivi(f"  = già sul telefono: {r}  →  {dove}")

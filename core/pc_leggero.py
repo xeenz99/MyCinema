@@ -101,7 +101,7 @@ def stato():
 
 def sistema(log=print, stop=None):
     from core import streaming
-    if (stop is not None and stop.is_set()) or not streaming.token_attivo():
+    if (stop is not None and stop.is_set()) or not streaming.token_disponibile():
         return {}
     try:
         esito = sistema_jellyfin(log, stop=stop)

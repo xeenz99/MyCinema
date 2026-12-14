@@ -372,7 +372,7 @@ class Pagine:
                                  "titolo": seg.get("titolo"), "punto": f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}",
                                  "avanti": [t for t in seg.get("titoli_avanti", []) if t != seg.get("titolo")],
                                  "ripristinato": bool(seg.get("ripristinato"))})
-        if impostazioni.carica().get("jellyfin_token"):
+        if streaming.token_attivo():
             try:
                 out["in_onda"] = [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                                    "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60)}
@@ -742,7 +742,7 @@ class Pagine:
             logging.exception("lettura risorse Centro controllo server")
             risorse = None
         imp = impostazioni.carica()
-        token_configurato = bool(imp.get("jellyfin_token"))
+        token_configurato = bool(streaming.token_attivo())
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
         rete = _riepilogo_rete(self.streaming_stato)
         if not token_configurato:
@@ -766,7 +766,7 @@ class Pagine:
         def fn(log):
             log("Controllo PC, Jellyfin e scheda di rete")
             imp = impostazioni.carica()
-            tok = imp.get("jellyfin_token")
+            tok = streaming.token_attivo()
 
             def leggero():
                 from core import pc_leggero
@@ -816,7 +816,7 @@ class Pagine:
         conf, com, fuori = [], [], []
         # ---- riepilogo
         pezzi, problema = [], None
-        pronto = bool(info and imp.get("jellyfin_token"))
+        pronto = bool(info and streaming.token_attivo())
         pezzi.append(("Jellyfin acceso", "ok") if pronto else ("Jellyfin non pronto", "bad"))
         if not pronto:
             problema = "Configurazione"
@@ -915,7 +915,7 @@ class Pagine:
                          "testo": "Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun "
                                   "lavoro in corso, nessun gioco a schermo intero)",
                          "valore": imp.get("sospendi_da_solo", True)}]})
-        if info and imp.get("jellyfin_token"):
+        if info and streaming.token_attivo():
             sigla = st.get("sigla")
             com.append({"n": "sigla", "titolo": "Salta la sigla", "stato": "attivo" if sigla else "consigliato",
                         "colore": "ok" if sigla else "info",
@@ -1288,7 +1288,7 @@ class Pagine:
             return {"ok": False, "errore": "Scegli prima la cartella di destinazione."}
         impostazioni.imposta("cartella_media", dest)
         avviso = ""
-        token = impostazioni.carica().get("jellyfin_token")
+        token = streaming.token_attivo()
         if token and streaming.in_esecuzione():
             try:
                 streaming.aggiungi_percorso_librerie(dest, token, logging.info)
@@ -1655,7 +1655,7 @@ class Pagine:
     def a_saghe(self, c):
         from core import media, streaming, tmdb
         a = self.dati.arc()
-        if not a.film or not tmdb.attivo() or not impostazioni.carica().get("jellyfin_token"):
+        if not a.film or not tmdb.attivo() or not streaming.token_attivo():
             return {"ok": False, "errore": "Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."}
 
         def fn(log):

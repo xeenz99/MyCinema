@@ -8,11 +8,11 @@ import json
 import os
 import time
 
-from core import android, catalogo
+from core import android, catalogo, percorsi_profili
 
 
 def _file():
-    return os.path.join(android.cartella_dati(), "da_vedere.json")
+    return percorsi_profili.percorso_personale("da_vedere.json")
 
 
 def elenco():
@@ -24,8 +24,21 @@ def elenco():
 
 
 def _salva(voci):
-    with open(_file(), "w", encoding="utf-8") as f:
-        json.dump(voci, f, ensure_ascii=False, indent=1)
+    percorso = _file()
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(voci, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 def chiave_voce(v):

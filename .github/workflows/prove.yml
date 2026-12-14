@@ -6,6 +6,14 @@ on:
       - hardening/stabilita-1.7.x
     tags:
       - "v*"
+    paths:
+      - "core/**"
+      - "ui/**"
+      - "ui_web/**"
+      - "MyCinema.py"
+      - "prove/**"
+      - "requisiti.txt"
+      - ".github/workflows/**"
   workflow_dispatch:
 permissions:
   contents: write

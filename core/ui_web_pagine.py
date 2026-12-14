@@ -194,7 +194,6 @@ def _diagnostica_server(st, token_configurato):
         fw_stato, fw_ok = "Non verificabile", False
         fw_dettaglio = "Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente."
     righe = [
-        {"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio},
         {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
         {"nome": "Accesso dalla rete locale", "stato": rete_stato, "ok": rete_ok,
          "dettaglio": rete_dettaglio},
@@ -227,6 +226,7 @@ def _diagnostica_server(st, token_configurato):
                       "ok": attiva, "dettaglio": str(st.get("nvidia")) +
                       (" gestisce la conversione video." if attiva else
                        " disponibile, ma Jellyfin non la sta usando per la conversione.")})
+    righe.append({"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio})
     return righe
 
 # --------------------------------------------------------------------------- lavori in sottofondo

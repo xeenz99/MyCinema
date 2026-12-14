@@ -22,7 +22,7 @@ def main():
     assert all(r["ok"] for r in righe)
     assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
     assert righe[1]["stato"] == "Raggiungibile"
-    assert righe[0]["stato"] == "Regola TCP 8096 presente"
+    assert righe[-1]["stato"] == "Regola TCP 8096 presente"
     assert righe[3]["stato"] == "Privata"
     assert "1 Gbps" in righe[4]["dettaglio"]
     assert righe[-1]["stato"] == "Attiva"

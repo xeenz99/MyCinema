@@ -1045,8 +1045,12 @@ class App(ctk.CTk):
                 server_ok = False
         finestra_ok = ciclo_vita.termina_processo(getattr(ui, "finestra", None), timeout=5)
         # I lavori cooperativi ricevono già lo stop: li attendo al massimo 250 ms.
-        ciclo_vita.attendi_thread(self, timeout=0.25)
-        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok)
+        # Se ne resta qualcuno attivo, non avvio l'installer sopra un worker ancora in esecuzione.
+        thread_ok = ciclo_vita.arresto_thread_completo(self, timeout=0.25)
+        if not thread_ok:
+            residui = len([t for t in getattr(self, "_thread_lavori", set()) if t.is_alive()])
+            logging.error("Arresto incompleto: %d lavori in background non hanno terminato.", residui)
+        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok)
         return self._arresto_ok
 
     def destroy(self):

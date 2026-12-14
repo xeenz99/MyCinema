@@ -140,3 +140,8 @@ def attendi_thread(app, timeout=0.25):
         if thread is not threading.current_thread() and thread.ident is not None:
             thread.join(max(0, scadenza - time.monotonic()))
     return sum(1 for thread in tuple(lavori) if thread.is_alive())
+
+
+def arresto_thread_completo(app, timeout=0.25):
+    """True solo se tutti i worker registrati hanno terminato entro il limite."""
+    return attendi_thread(app, timeout=timeout) == 0

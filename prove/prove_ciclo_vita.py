@@ -322,6 +322,17 @@ class ProveCicloVita(unittest.TestCase):
         thread.join(1)
         self.assertEqual(attendi_thread(app, timeout=0.1), 0)
 
+    def test_arresto_thread_completo_rileva_worker_residui(self):
+        from core.ciclo_vita import arresto_thread_completo
+        app = AppFinto()
+        app._chiusura = threading.Event()
+        sblocca = threading.Event()
+        thread = avvia_thread(app, app._chiusura, sblocca.wait, nome="worker-lento")
+        self.assertFalse(arresto_thread_completo(app, timeout=0.01))
+        sblocca.set()
+        thread.join(1)
+        self.assertTrue(arresto_thread_completo(app, timeout=0.1))
+
     def test_timer_viene_annullato_alla_chiusura(self):
         app = AppFinto()
         chiamate = []

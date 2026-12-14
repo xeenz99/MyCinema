@@ -2,9 +2,13 @@
 
 import json
 import os
+import sys
 import tempfile
 
-from core import catalogo
+QUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(QUI))
+
+from core import catalogo  # noqa: E402
 
 
 def main():
@@ -12,8 +16,6 @@ def main():
         percorso = os.path.join(cartella, "correzioni_nomi.json")
         with open(percorso, "w", encoding="utf-8") as f:
             json.dump({"serie": {"dark": "Dark"}, "escludi": ["file1"], "conferma": []}, f)
-        originale = open(percorso, "rb").read()
-
         catalogo._file_correzioni = lambda: percorso
         catalogo.salva_correzioni({
             "serie": {"dark": "Dark", "office": "The Office"},

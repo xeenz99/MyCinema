@@ -4,7 +4,10 @@ Il profilo principale mantiene la compatibilità con i file legacy finché la
 migrazione verificata non crea la copia nella propria cartella. I file personali
 ammessi sono cronologia, lista Da vedere e stato della pulizia.
 """
+import json
 import os
+import shutil
+import tempfile
 
 from core import android, profili
 
@@ -26,3 +29,110 @@ def percorso_personale(nome_file):
         if os.path.exists(legacy):
             return legacy
     return destinazione
+
+
+FILE_PERSONALI = {
+    "visti.json": dict,
+    "da_vedere.json": list,
+    "pulizia_visti.json": dict,
+}
+
+
+def migra_principale(log=print, stop=None):
+    """Copia i dati legacy del profilo principale dopo backup verificato; conserva sempre gli originali."""
+    from core import backup
+
+    registro = profili.carica()
+    voce = next((v for v in registro["profili"] if v["id"] == "principale"), None)
+    if voce is None:
+        raise RuntimeError("Il profilo principale non esiste nel registro.")
+    if voce.get("dati_migrati", False):
+        return {"gia_migrato": True, "file": [], "backup": None}
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Migrazione interrotta prima del backup.")
+
+    radice = os.path.abspath(android.cartella_dati())
+    cartella_profili = os.path.join(radice, "profili")
+    destinazione = os.path.join(cartella_profili, "principale")
+    os.makedirs(cartella_profili, exist_ok=True)
+
+    # Prima valida le sorgenti: un JSON corrotto non deve essere copiato né attivato.
+    sorgenti = {}
+    for nome, tipo in FILE_PERSONALI.items():
+        sorgente = os.path.join(radice, nome)
+        if not os.path.exists(sorgente):
+            continue
+        if os.path.islink(sorgente) or not os.path.isfile(sorgente):
+            raise RuntimeError(f"File personale non valido: {nome}")
+        try:
+            with open(sorgente, encoding="utf-8") as f:
+                dati = json.load(f)
+        except (OSError, ValueError, UnicodeError) as exc:
+            raise RuntimeError(f"Non posso migrare {nome}: il JSON non è leggibile.") from exc
+        if not isinstance(dati, tipo):
+            raise RuntimeError(f"Non posso migrare {nome}: struttura JSON non valida.")
+        sorgenti[nome] = (sorgente, dati)
+
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Migrazione interrotta prima del backup.")
+
+    # Il backup completo è obbligatorio. La destinazione non può trovarsi
+    # dentro la cartella dati, altrimenti il backup finirebbe nella propria copia.
+    base_backup = backup.destinazione()
+    if not base_backup:
+        raise RuntimeError("Prima della migrazione scegli una cartella di backup.")
+    if backup._percorsi_sovrapposti(os.path.abspath(base_backup), radice):
+        raise RuntimeError("La cartella di backup deve essere esterna alla cartella dati di MyCinema.")
+    cart_backup = backup.fai(log=log, stop=stop)
+    backup_mycinema = os.path.join(cart_backup, "MyCinema")
+    backup._verifica_cartella_ripristino(backup_mycinema)
+    for nome, (sorgente, dati) in sorgenti.items():
+        copia = os.path.join(backup_mycinema, nome)
+        if not os.path.isfile(copia):
+            raise RuntimeError(f"Il backup verificato non contiene {nome}.")
+        with open(copia, encoding="utf-8") as f:
+            if json.load(f) != dati:
+                raise RuntimeError(f"La copia di backup di {nome} non coincide con l'originale.")
+
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Migrazione interrotta dopo il backup; i dati originali sono intatti.")
+
+    os.makedirs(destinazione, exist_ok=True)
+    staging = tempfile.mkdtemp(prefix=".migrazione-profili-", dir=cartella_profili)
+    pubblicati = []
+    try:
+        # Prepara e valida tutte le copie prima di pubblicarne anche solo una.
+        for nome, (sorgente, dati) in sorgenti.items():
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Migrazione interrotta durante la preparazione.")
+            if os.path.islink(os.path.join(destinazione, nome)):
+                raise RuntimeError(f"La destinazione contiene un collegamento non consentito: {nome}")
+            copia = os.path.join(staging, nome)
+            shutil.copy2(sorgente, copia)
+            with open(copia, encoding="utf-8") as f:
+                if json.load(f) != dati:
+                    raise RuntimeError(f"Verifica della copia fallita per {nome}.")
+
+        for nome in sorgenti:
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Migrazione interrotta durante la pubblicazione.")
+            os.replace(os.path.join(staging, nome), os.path.join(destinazione, nome))
+            pubblicati.append(nome)
+
+        # Verifica di nuovo i file pubblicati prima di cambiare il selettore del resolver.
+        for nome, (_, dati) in sorgenti.items():
+            with open(os.path.join(destinazione, nome), encoding="utf-8") as f:
+                if json.load(f) != dati:
+                    raise RuntimeError(f"Verifica finale fallita per {nome}.")
+
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Migrazione interrotta prima dell'attivazione; i file legacy restano validi.")
+
+        aggiornato = profili.carica()
+        principale = next(v for v in aggiornato["profili"] if v["id"] == "principale")
+        principale["dati_migrati"] = True
+        profili.salva(aggiornato)
+        log(f"Migrazione completata: {len(pubblicati)} archivi personali copiati. Gli originali sono conservati.")
+        return {"gia_migrato": False, "file": pubblicati, "backup": cart_backup}
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)

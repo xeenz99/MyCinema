@@ -1125,7 +1125,7 @@ class App(ctk.CTk):
                     self.after(0, lambda: self._finestra_novita(novita))
                 else:
                     self.after(0, lambda: messagebox.showinfo(APP, f"Hai già l'ultima versione ({VERSIONE}) 👍"))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="controllo-aggiornamenti")
 
     def _controllo_aggiornamenti_periodico(self):
         """Cerca aggiornamenti all'avvio e poi ogni 6 ore (il programma resta aperto in sottofondo per giorni)."""
@@ -1177,7 +1177,7 @@ class App(ctk.CTk):
                     logging.exception("aggiornamento automatico")
                     impostazioni.imposta("agg_auto_fallito", time.time())
                     self._agg_auto_in_corso = False
-            threading.Thread(target=lavora, daemon=True).start()
+            ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="installazione-automatica")
         prova()
 
     def _avviso_aggiornato(self):
@@ -1260,7 +1260,7 @@ class App(ctk.CTk):
                     logging.exception("aggiornamento")
                     self.after(0, lambda: (stato.configure(text=f"Errore: {exc}", text_color=BAD),
                                            b_si.configure(state="normal", text="Riprova")))
-            threading.Thread(target=lavora, daemon=True).start()
+            ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="installazione-manuale")
 
         b_si = bottone(bot, "⬆  Aggiorna ora", aggiorna, width=170)
         b_si.pack(side="right")

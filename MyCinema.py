@@ -1149,7 +1149,7 @@ class App(ctk.CTk):
         self.pagine["sincronizza"].avvia()
 
     # ---------------------------------------------------------------- aggiornamenti
-    def controlla_aggiornamenti(self, manuale=False):
+    def controlla_aggiornamenti(self, manuale=False, beta=False):
         if self._chiusura.is_set():
             return
         if not aggiornamenti.repo():
@@ -1161,7 +1161,7 @@ class App(ctk.CTk):
             try:
                 if self._chiusura.is_set():
                     return
-                info = aggiornamenti.controlla()
+                info = aggiornamenti.controlla(canale="beta" if beta else "stabile")
                 if self._chiusura.is_set():
                     return
             except Exception as exc:
@@ -1182,11 +1182,15 @@ class App(ctk.CTk):
                     if getattr(self, "_agg_notificato", None) != info["versione"]:
                         self._agg_notificato = info["versione"]
                         self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
-                    if impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
+                    if not info.get("beta") and impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
                             and info.get("installer") and not self._chiusura.is_set():
                         self._aggiorna_da_solo(info)
                 self.after(0, aggiorna_ui)
             elif manuale:
+                if beta:
+                    if not self._chiusura.is_set():
+                        self.after(0, lambda: messagebox.showinfo(APP, "Non ci sono versioni beta più recenti disponibili."))
+                    return
                 try:
                     if self._chiusura.is_set():
                         return
@@ -1292,6 +1296,10 @@ class App(ctk.CTk):
         nov.configure(state="disabled")
         bot = ctk.CTkFrame(w, fg_color="transparent")
         bot.pack(fill="x", padx=22, pady=16)
+        ctk.CTkButton(bot, text="Cerca versioni beta…", width=170, height=34, corner_radius=9,
+                      fg_color=CARD, text_color=TXT,
+                      command=lambda: (w.destroy(), self.controlla_aggiornamenti(manuale=True, beta=True))
+                      ).pack(side="left")
         ctk.CTkButton(bot, text="Chiudi", width=120, height=34, corner_radius=9, fg_color=PRIM, command=w.destroy
                       ).pack(side="right")
 
@@ -1303,8 +1311,8 @@ class App(ctk.CTk):
         w.transient(self)
         w.after(100, w.grab_set)
         w.after(150, lambda: colora_cornice(w, barra_classica=True))
-        ctk.CTkLabel(w, text=f"{APP} {info['versione']} è disponibile", font=font(18, True), text_color=TXT
-                     ).pack(anchor="w", padx=22, pady=(22, 2))
+        ctk.CTkLabel(w, text=f"{APP} {info['versione']} è disponibile" + (" · BETA" if info.get("beta") else ""),
+                     font=font(18, True), text_color=TXT).pack(anchor="w", padx=22, pady=(22, 2))
         ctk.CTkLabel(w, text=f"Tu hai la {VERSIONE}" + (f" · download {gb(info['dimensione'])}"
                                                        if info.get("dimensione") else ""),
                      font=font(12), text_color=DIM).pack(anchor="w", padx=22)

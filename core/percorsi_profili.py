@@ -41,6 +41,7 @@ FILE_PERSONALI = {
     "pulizia_visti.json": dict,
     "sonno.json": list,
     "tel_da_confermare.json": dict,
+    "preferenze.json": dict,
     "raccolta.json": dict,
     "sincronizza.json": dict,
 }

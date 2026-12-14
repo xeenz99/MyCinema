@@ -1025,8 +1025,13 @@ class App(ctk.CTk):
         ciclo_vita.annulla_timer(self)
         chiudi_lavori_media()
         osservatore = getattr(self, "osservatore_raccolta", None)
+        osservatore_ok = True
         if osservatore is not None:
-            osservatore.ferma.set()
+            try:
+                osservatore_ok = osservatore.chiudi(timeout=2)
+            except Exception:
+                logging.exception("chiusura osservatore raccolta")
+                osservatore_ok = False
         pagina = getattr(self, "pagine", {}).get("sincronizza")
         if pagina is not None:
             pagina.chiudi()
@@ -1041,7 +1046,7 @@ class App(ctk.CTk):
         finestra_ok = ciclo_vita.termina_processo(getattr(ui, "finestra", None), timeout=5)
         # I lavori cooperativi ricevono già lo stop: li attendo al massimo 250 ms.
         ciclo_vita.attendi_thread(self, timeout=0.25)
-        self._arresto_ok = bool(server_ok and finestra_ok)
+        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok)
         return self._arresto_ok
 
     def destroy(self):

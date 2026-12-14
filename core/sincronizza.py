@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 
-from . import android, catalogo
+from . import android, catalogo, percorsi_profili
 
 CARTELLE_TELEFONO = ["/sdcard/Movies", "/sdcard/Download", "/sdcard/Music", "/sdcard/Documents", "/sdcard/DCIM"]
 IGNORA = {"desktop.ini", "thumbs.db", ".ds_store", ".devicedesk_rinomina.json"}
@@ -75,7 +75,7 @@ def piano(locali, remoti, specchio=False, copiati_prima=()):
 
 def _file_registro(seriale, cartella_tel):
     nome = "".join(c if c.isalnum() else "_" for c in f"{seriale}{cartella_tel}")
-    return os.path.join(android.cartella_dati(), f"sync_{nome}.json")
+    return percorsi_profili.percorso_personale(f"sync_{nome}.json")
 
 
 def copiati_prima(seriale, cartella_tel):
@@ -87,8 +87,21 @@ def copiati_prima(seriale, cartella_tel):
 
 
 def _salva_copiati(seriale, cartella_tel, insieme):
-    with open(_file_registro(seriale, cartella_tel), "w", encoding="utf-8") as f:
-        json.dump(sorted(insieme), f, ensure_ascii=False)
+    percorso = _file_registro(seriale, cartella_tel)
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(sorted(insieme), f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 def cerca_altrove(seriale, nomi, escludi_cartella, radice="/sdcard", stop=None):
@@ -431,7 +444,7 @@ def crea_cartella(seriale, percorso, stop=None):
 
 # --------------------------------------------------------------------------- impostazioni salvate
 def _file_impostazioni():
-    return os.path.join(android.cartella_dati(), "sincronizza.json")
+    return percorsi_profili.percorso_personale("sincronizza.json")
 
 
 def carica_impostazioni():
@@ -444,8 +457,21 @@ def carica_impostazioni():
 
 
 def salva_impostazioni(dati):
-    with open(_file_impostazioni(), "w", encoding="utf-8") as f:
-        json.dump(dati, f, indent=2, ensure_ascii=False)
+    percorso = _file_impostazioni()
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(dati, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 def firma_cartella(cartella):

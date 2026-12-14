@@ -62,7 +62,7 @@ jobs:
           function Avvia($inst) {
             $p = Start-Process (Join-Path $inst "MyCinemaLauncher.exe") -ArgumentList "--sfondo" -PassThru
             if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "L'avviatore non ha finito entro 60 s" }
-            return @(Get-Content $env:MYCINEMA_FINTO_LOG -ErrorAction SilentlyContinue)
+            return ,@(Get-Content $env:MYCINEMA_FINTO_LOG -ErrorAction SilentlyContinue)   # resta un elenco anche con 1 riga
           }
           function Attiva($inst) { return ((Get-Content (Join-Path $inst "active.txt")) -join ",") }
           function Verifica($cond, $msg) { if (-not $cond) { throw "FALLITA: $msg" } ; "  ok  $msg" }

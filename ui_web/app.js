@@ -345,10 +345,10 @@ async function paginaSerie(id) {
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>Stagione ${st.n}</b><span class="barra-vista"><i style="width:${Math.min(100, p)}%"></i></span>
+            return `<div class="ps-riga"><b>Stagione ${st.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${st.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
           }).join("")}
-            ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati" style="grid-column:2/4">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
+            ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
           </div>
           <div class="dove" id="dove"></div>
         </div>

@@ -17,6 +17,17 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('id="episodi" aria-live="polite"', JS)
         self.assertIn('setAttribute("aria-label", `Episodi della stagione ${st.n}`)', JS)
 
+    def test_avanzamento_stagioni_esposto_come_progressbar(self):
+        self.assertIn('role="progressbar" aria-label="Avanzamento stagione ${st.n}"', JS)
+        self.assertIn('aria-valuemin="0" aria-valuemax="100"', JS)
+        self.assertIn('aria-valuenow="${Math.min(100, p)}"', JS)
+
+    def test_riepilogo_stagioni_riordinato_su_smartphone(self):
+        self.assertIn('.ps-riga .barra-vista { grid-column: 1 / -1; grid-row: 2; width: 100%; }', CSS)
+        self.assertIn('.ps-riga .ps-dati { grid-column: 2; grid-row: 1;', CSS)
+        self.assertIn('class="ps-dati prossimo"', JS)
+
+
     def test_schede_episodio_utilizzabili_da_tastiera(self):
         self.assertIn('tabindex="0" role="group" aria-label="Episodio ${e.n}', JS)
         self.assertIn('ev.key === "Enter" || ev.key === " "', JS)

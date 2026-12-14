@@ -915,8 +915,11 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .giorno { min-height: 110px; padding: 7px 3px; }
   .g-testa b { font-size: 18px; }
   #lavori { left: 10px; right: 10px; bottom: 76px; width: auto; }
-  .ps-riga { grid-template-columns: 72px 1fr; gap: 8px; }
-  .ps-dati { grid-column: 2; white-space: normal; }
+  .ps-riga { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; }
+  .ps-riga b { grid-column: 1; grid-row: 1; }
+  .ps-riga .ps-dati { grid-column: 2; grid-row: 1; max-width: 62vw; text-align: right; white-space: normal; }
+  .ps-riga .ps-dati.prossimo { grid-column: 2; }
+  .ps-riga .barra-vista { grid-column: 1 / -1; grid-row: 2; width: 100%; }
   .colonne.affiancate { grid-template-columns: minmax(0, 1fr); }
   .griglia-consigli { grid-template-columns: minmax(0, 1fr); }
   .consiglio { gap: 12px; padding: 12px; }

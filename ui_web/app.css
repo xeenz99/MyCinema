@@ -888,12 +888,13 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .stato { display: none; }
   #contenuto { inset: 0 0 66px; }
   .hero { height: 66vh; min-height: 390px; max-height: 560px; }
+  .hero { width: 100vw; max-width: 100vw; }
   .hero-testi {
     left: 20px;
-    right: 20px;
+    right: auto;
     bottom: 82px;
-    width: auto;
-    max-width: none;
+    width: calc(100vw - 40px);
+    max-width: calc(100vw - 40px);
     min-width: 0;
     overflow-wrap: anywhere;
   }

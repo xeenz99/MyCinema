@@ -1,2001 +1,239 @@
-"""Nuova grafica: i dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
-Statistiche, Raccolta, Controllo file, TV e streaming, Cinema in tasca, Cosa sta facendo, Impostazioni).
-
-La logica resta quella di sempre (moduli core e, per «Cinema in tasca», la pagina classica che tiene il ciclo
-automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
-l'avanzamento («lavori»).
-"""
-import datetime as dt
-from collections import deque
-import logging
+"""Prove del riepilogo diagnostico del Centro controllo server."""
 import os
 import sys
-import threading
-import time
-import webbrowser
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from core import catalogo, impostazioni, streaming
-
-MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
-
-
-# --------------------------------------------------------------------------- utilità
-def _img(url):
-    from core.ui_web import _img as img
-    return img(url)
-
-
-def data_it(d):
-    if not d:
-        return "data da definire"
-    return f"{d.day} {MESI[d.month - 1]} {d.year}"
-
-
-def fra_giorni(d):
-    if not d:
-        return ""
-    n = (d - dt.date.today()).days
-    return "oggi" if n == 0 else "domani" if n == 1 else f"tra {n} giorni" if n > 1 else \
-        "ieri" if n == -1 else f"{-n} giorni fa"
-
-
-def gb(byte):
-    byte = byte or 0
-    return f"{byte / 1024 ** 3:.1f} GB" if byte >= 1024 ** 3 else f"{byte / 1024 ** 2:.0f} MB"
-
-
-def cartella_media():
-    from core import sincronizza
-    return impostazioni.carica().get("cartella_media") or sincronizza.carica_impostazioni().get("cartella_pc", "")
-
-
-def principale(app, fn, attesa=30):
-    """Esegue fn nel thread della grafica classica (tkinter) e ne restituisce il risultato."""
-    if threading.current_thread() is threading.main_thread():
-        return fn()
-    fatto, box = threading.Event(), {}
-
-    def esegui():
-        try:
-            box["r"] = fn()
-        except Exception as exc:   # noqa: BLE001 - lo rilancio nel thread che aspetta
-            box["e"] = exc
-        finally:
-            fatto.set()
-    app.after(0, esegui)
-    if not fatto.wait(attesa):
-        raise TimeoutError("il programma è occupato, riprova")
-    if "e" in box:
-        raise box["e"]
-    return box.get("r")
-
-
-def scegli_cartella(app, titolo):
-    """Finestra di Windows per scegliere una cartella, davanti a tutto. Restituisce il percorso o ''."""
-    def chiedi():
-        import tkinter as tk
-        from tkinter import filedialog
-        t = tk.Toplevel(app)
-        t.overrideredirect(True)
-        t.geometry("1x1+300+200")
-        t.attributes("-topmost", True)
-        t.lift()
-        try:
-            c = filedialog.askdirectory(parent=t, title=titolo)
-        finally:
-            t.destroy()
-        return (c or "").replace("/", os.sep)
-    return principale(app, chiedi, attesa=1800)
-
-
-def _prove_insieme(compiti, tempo=25):
-    """Esegue le verifiche {nome: (funzione, valore se non risponde)} tutte insieme, aspettando al massimo
-    `tempo` secondi in tutto. Una verifica che si blocca o fallisce dà il suo valore di ripiego."""
-    risultati = {}
-
-    def esegui(nome, fn, ripiego):
-        try:
-            risultati[nome] = fn()
-        except Exception:
-            logging.exception("controllo %s", nome)
-            risultati[nome] = ripiego
-
-    fili = [threading.Thread(target=esegui, args=(n, f, d), daemon=True, name=f"controllo-{n}")
-            for n, (f, d) in compiti.items()]
-    for t in fili:
-        t.start()
-    limite = time.time() + tempo
-    for t in fili:
-        t.join(max(0.0, limite - time.time()))
-    out = {}
-    for n, (_, ripiego) in compiti.items():
-        if n in risultati:
-            out[n] = risultati[n]
-        else:
-            logging.warning("controllo %s: nessuna risposta in %s secondi, lo salto", n, tempo)
-            out[n] = ripiego
-    return out
-
-
-
-def _riepilogo_rete(st, dispositivi=None):
-    """Riepilogo rete locale e client Jellyfin attualmente collegati."""
-    st = st or {}
-    scheda = st.get("scheda") or {}
-    dispositivi = dispositivi or []
-    ip = st.get("ip")
-    return {
-        "profilo": {"Private": "Privata", "Public": "Pubblica",
-                    "DomainAuthenticated": "Dominio"}.get(st.get("profilo"), "Non rilevata"),
-        "ip": ip if ip and ip != "127.0.0.1" else "Non rilevato",
-        "scheda": scheda.get("descrizione") or scheda.get("nome") or "Non rilevata",
-        "velocita": scheda.get("velocita") or "",
-        "dispositivi_attivi": [
-            {"nome": d.get("nome") or "Dispositivo", "app": d.get("app") or "",
-             "guarda": bool(d.get("sta_guardando"))}
-            for d in dispositivi
-        ],
-        "conteggio": len(dispositivi),
-    }
-
-
-def _diagnostica_server(st, token_configurato):
-    """Prepara controlli leggibili sul server senza esporre credenziali."""
-    st = st or {}
-    info = st.get("info")
-    fc = st.get("tailscale") or {}
-    scheda = st.get("scheda")
-    accesso = st.get("accesso") or {}
-    if not st.get("installato"):
-        jf_stato, jf_ok = "Non installato", False
-        jf_dettaglio = "MyCinema non trova Jellyfin sul PC. Verifica l'installazione."
-    elif not info:
-        jf_stato, jf_ok = "Non raggiungibile", False
-        jf_dettaglio = "Il server non risponde su questo PC. Controlla che Jellyfin sia avviato e che la porta locale 8096 sia corretta e libera."
-    elif not token_configurato:
-        jf_stato, jf_ok = "Token mancante", False
-        jf_dettaglio = "Il server risponde, ma manca il token di accesso. Riconfigura l'accesso a Jellyfin da MyCinema."
-    elif accesso.get("stato") == "token_non_valido":
-        jf_stato, jf_ok = "Token non valido", False
-        jf_dettaglio = "Jellyfin rifiuta le credenziali salvate. Riconfigura l'accesso; il token non viene mostrato."
-    elif accesso.get("stato") == "api_non_disponibile":
-        jf_stato, jf_ok = "API non disponibile", False
-        jf_dettaglio = "Il server risponde, ma l'API di Jellyfin non è disponibile. Controlla i registri del server e riprova."
-    elif accesso.get("stato") == "rete_non_raggiungibile":
-        jf_stato, jf_ok = "Connessione API fallita", False
-        jf_dettaglio = "Il server risponde al controllo iniziale, ma la verifica dell'accesso non riesce. Controlla rete locale e porta 8096."
-    elif accesso.get("stato") == "ok":
-        jf_stato, jf_ok = "Attivo", True
-        jf_dettaglio = "Server raggiungibile e accesso API verificato."
-    else:
-        jf_stato, jf_ok = "Da verificare", False
-        jf_dettaglio = "Il server risponde, ma non è ancora stato verificato l'accesso API."
-    porta = st.get("porta_rete") or {}
-    if porta.get("stato") == "raggiungibile_in_rete":
-        rete_stato, rete_ok = "Raggiungibile", True
-        rete_dettaglio = "La porta 8096 risponde sia sul PC sia tramite l'indirizzo IP locale."
-    elif porta.get("stato") == "rete_non_raggiungibile":
-        rete_stato, rete_ok = "Non raggiungibile dalla rete", False
-        rete_dettaglio = ("Jellyfin risponde sul PC ma non sul suo IP locale. Controlla che ascolti anche sulla scheda di rete "
-                          "e verifica la regola firewall TCP 8096 per reti private.")
-    elif porta.get("stato") == "server_non_raggiungibile":
-        rete_stato, rete_ok = "Server non raggiungibile", False
-        rete_dettaglio = "La porta TCP 8096 non risponde nemmeno sul PC. Verifica che il servizio Jellyfin sia avviato."
-    else:
-        rete_stato, rete_ok = "Non verificabile", False
-        rete_dettaglio = "MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096."
-    ascolto = st.get("ascolto") or {}
-    if ascolto.get("stato") == "tutte_interfacce":
-        ascolto_stato, ascolto_ok = "Tutte le interfacce", True
-        ascolto_dettaglio = "Jellyfin ascolta su tutte le interfacce di rete. La connessione da altri dispositivi dipende comunque da rete e firewall."
-    elif ascolto.get("stato") == "solo_locale":
-        ascolto_stato, ascolto_ok = "Solo sul PC", False
-        ascolto_dettaglio = "Jellyfin ascolta solo su localhost: gli altri dispositivi non possono collegarsi direttamente. Verifica l'indirizzo di ascolto configurato in Jellyfin."
-    elif ascolto.get("stato") == "indirizzo_specifico":
-        ascolto_stato, ascolto_ok = "Indirizzo specifico", True
-        ascolto_dettaglio = "Jellyfin ascolta su: " + ", ".join(ascolto.get("indirizzi") or []) + ". Verifica che sia l'indirizzo della scheda di rete usata dalla TV."
-    elif ascolto.get("stato") == "nessun_ascolto":
-        ascolto_stato, ascolto_ok = "Nessuna porta in ascolto", False
-        ascolto_dettaglio = "Non risulta un processo in ascolto sulla porta TCP 8096."
-    else:
-        ascolto_stato, ascolto_ok = "Non verificabile", False
-        ascolto_dettaglio = "Windows non ha restituito le interfacce di ascolto di Jellyfin."
-    firewall = st.get("firewall") or {}
-    if firewall.get("stato") == "regola_consentita":
-        fw_stato, fw_ok = "Regola TCP 8096 compatibile", True
-        fw_dettaglio = "La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale."
-    elif firewall.get("stato") == "regola_limitata":
-        fw_stato, fw_ok = "Regola TCP 8096 con restrizioni", False
-        profili = ", ".join(firewall.get("profili") or []) or "non specificati"
-        ambiti = ", ".join(firewall.get("ambiti") or []) or "non specificati"
-        fw_dettaglio = f"La regola trovata è limitata. Profili: {profili}; indirizzi remoti: {ambiti}. Verifica che includa la rete privata e la rete locale."
-    elif firewall.get("stato") == "regola_non_trovata":
-        fw_stato, fw_ok = "Regola TCP 8096 non trovata", False
-        fw_dettaglio = "Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private."
-    else:
-        fw_stato, fw_ok = "Non verificabile", False
-        fw_dettaglio = "Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente."
-    righe = [
-        {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
-        {"nome": "Accesso dalla rete locale", "stato": rete_stato, "ok": rete_ok,
-         "dettaglio": rete_dettaglio},
-        {"nome": "Interfaccia di ascolto", "stato": ascolto_stato, "ok": ascolto_ok,
-         "dettaglio": ascolto_dettaglio},
-        {"nome": "Installazione", "stato": "Installato" if st.get("installato") else "Non trovato",
-         "ok": bool(st.get("installato")),
-         "dettaglio": "Programma presente sul PC." if st.get("installato") else
-         "MyCinema non trova l'installazione di Jellyfin."},
-        {"nome": "Rete locale", "stato": "Privata" if st.get("profilo") == "Private" else
-         "Pubblica" if st.get("profilo") == "Public" else "Non rilevata",
-         "ok": st.get("profilo") == "Private",
-         "dettaglio": "La rete privata permette ai dispositivi di casa di raggiungere il PC."
-         if st.get("profilo") == "Private" else
-         "Una rete pubblica può bloccare la connessione dalla TV." if st.get("profilo") == "Public" else
-         "Non è stato possibile leggere il profilo di rete."},
-        {"nome": "Scheda di rete", "stato": "Rilevata" if scheda else "Non rilevata",
-         "ok": bool(scheda),
-         "dettaglio": ((scheda.get("descrizione") or "Scheda collegata") +
-                       ((" · " + str(scheda.get("velocita"))) if scheda.get("velocita") else ""))
-         if scheda else "Controlla il collegamento di rete del PC."},
-        {"nome": "Accesso fuori casa", "stato": "Collegato" if fc.get("collegato") else
-         "Non collegato" if fc.get("installato") else "Non installato",
-         "ok": bool(fc.get("collegato")),
-         "dettaglio": "Tailscale è collegato." if fc.get("collegato") else
-         "Tailscale è installato ma non collegato." if fc.get("installato") else
-         "Facoltativo: installa Tailscale per accedere da fuori casa."},
-    ]
-    if st.get("nvidia"):
-        attiva = st.get("accelerazione") == "nvenc"
-        righe.append({"nome": "Accelerazione video", "stato": "Attiva" if attiva else "Da configurare",
-                      "ok": attiva, "dettaglio": str(st.get("nvidia")) +
-                      (" gestisce la conversione video." if attiva else
-                       " disponibile, ma Jellyfin non la sta usando per la conversione.")})
-    righe.append({"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio})
-    return righe
-
-# --------------------------------------------------------------------------- lavori in sottofondo
-class Lavori:
-    """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
-
-    def __init__(self):
-        self._v = {}
-        self._storico = deque(maxlen=30)
-        self._blocco = threading.RLock()
-
-    def in_corso(self, chiave):
-        with self._blocco:
-            v = self._v.get(chiave)
-            return bool(v and v["fine"] is None)
-
-    def avvia(self, chiave, titolo, fn, poi=None, silenzioso=False):
-        with self._blocco:
-            v = self._v.get(chiave)
-            if v and v["fine"] is None:
-                return False
-            voce = {"chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(),
-                    "fine": None, "esito": None, "risultato": None, "frazione": None,
-                    "silenzioso": silenzioso}
-            self._v[chiave] = voce
-
-        def log(testo, frazione=None):
-            with self._blocco:
-                voce["testo"] = str(testo)
-                voce["frazione"] = frazione
-
-        def lavora():
-            esito = "ok"
-            try:
-                r = fn(log)
-                with self._blocco:
-                    voce["risultato"] = r
-                    voce["esito"] = esito
-                    if isinstance(r, str):
-                        voce["testo"] = r
-                    elif isinstance(r, dict) and r.get("testo"):
-                        voce["testo"] = r["testo"]
-                    else:
-                        voce["testo"] = "Fatto"
-                if poi:
-                    poi(r)
-            except Exception as exc:
-                esito = "errore"
-                logging.exception("lavoro %s", chiave)
-                with self._blocco:
-                    voce["esito"] = esito
-                    voce["testo"] = f"Non riuscito: {exc}"
-            finally:
-                with self._blocco:
-                    voce["fine"] = time.time()
-                    self._storico.appendleft({
-                        "chiave": chiave, "titolo": titolo, "testo": voce["testo"],
-                        "inizio": voce["inizio"], "fine": voce["fine"], "esito": esito,
-                    })
-        threading.Thread(target=lavora, daemon=True, name=f"web-{chiave}").start()
-        return True
-
-    def risultato(self, chiave):
-        with self._blocco:
-            v = self._v.get(chiave)
-            return v["risultato"] if v and v["esito"] == "ok" else None
-
-    def elenco(self):
-        ora = time.time()
-        with self._blocco:
-            return [{k: v[k] for k in ("chiave", "titolo", "testo", "esito", "frazione")} | {
-                "attivo": v["fine"] is None, "da": int(ora - v["inizio"]),
-                "silenzioso": v.get("silenzioso", False)}
-                for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
-
-    def storico(self, limite=15):
-        with self._blocco:
-            return [dict(v) for v in list(self._storico)[:max(0, limite)]]
-
-
-# --------------------------------------------------------------------------- le pagine
-class Pagine:
-    def __init__(self, app, dati):
-        self.app = app
-        self.dati = dati
-        self.lavori = Lavori()
-        self.controllo = None          # risultati di «Controllo file»
-        self.disco = None              # chi usa il disco
-        self.streaming_stato = None    # ultimo controllo di «TV e streaming»
-        self.anteprima = None          # anteprima dei nomi («Cinema in tasca»)
-        self.agg_info = None           # aggiornamento trovato (controllo automatico o a mano)
-
-    # ================================================================== GET
-    def pagina(self, nome, q):
-        fn = getattr(self, "p_" + nome, None)
-        if not fn:
-            return {"errore": "pagina sconosciuta"}
-        return fn(q)
-
-    # ------------------------------------------------------------------ banner della home
-    def p_avvisi(self, q):
-        """Segnalibri del sonno, cosa si sta guardando adesso, file già visti da cancellare."""
-        from core import sonno, streaming
-        out = {"sonno": [], "in_onda": [], "pulizia": None}
-        for seg in sonno.segnalibri():
-            if time.time() - seg["quando"] > 18 * 3600:
-                continue
-            m, sec = divmod(int(seg.get("posizione") or 0), 60)
-            h, m = divmod(m, 60)
-            out["sonno"].append({"quando": seg["quando"], "dispositivo": seg.get("dispositivo"),
-                                 "titolo": seg.get("titolo"), "punto": f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}",
-                                 "avanti": [t for t in seg.get("titoli_avanti", []) if t != seg.get("titolo")],
-                                 "ripristinato": bool(seg.get("ripristinato"))})
-        if impostazioni.carica().get("jellyfin_token"):
-            try:
-                out["in_onda"] = [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
-                                   "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60)}
-                                  for x in streaming.in_riproduzione()]
-            except Exception:
-                pass
-        # i file già visti non stanno più nella Home: si scelgono da Impostazioni › Pulizia automatica
-        return out
-
-    def _pulizia(self):
-        from core import pulizia_visti
-        try:
-            c = pulizia_visti.candidati(cartella_media())
-        except Exception:
-            logging.exception("pulizia")
-            return None
-        if not c:
-            return None
-        sicuri = [x for x in c if x["sicuro"]]
-        return {"n": len(sicuri) or len(c), "peso": gb(sum(x["dimensione"] for x in (sicuri or c))),
-                "sicuri": bool(sicuri),
-                "voci": [{"percorso": x["percorso"], "gruppo": x["serie"], "titolo": x["titolo"],
-                          "peso": gb(x["dimensione"]), "byte": x["dimensione"], "sicuro": x["sicuro"],
-                          "fonte": x["fonte"]} for x in c],
-                "cestino": impostazioni.carica().get("pulizia_cestino", True)}
-
-    # ------------------------------------------------------------------ persone
-    def p_cast(self, q):
-        from core import tmdb
-        tipo, tid = (q.get("tipo") or [""])[0], (q.get("id") or [""])[0]
-        if not tmdb.attivo() or not tid:
-            return {"cast": []}
-        try:
-            c = self.dati._cache(f"cast:{tipo}:{tid}", 86400, lambda: tmdb.cast("tv" if tipo == "tv" else "movie", tid))
-        except Exception:
-            c = []
-        return {"cast": [dict(a, foto=_img(a.get("foto"))) for a in c]}
-
-    def p_persona(self, q):
-        from core import da_vedere, tmdb
-        pid = (q.get("id") or [""])[0]
-        if not tmdb.attivo():
-            return {"errore": "Serve la chiave TMDB (Impostazioni)"}
-        try:
-            p = self.dati._cache(f"persona:{pid}", 86400, lambda: tmdb.persona(pid))
-        except Exception as exc:
-            return {"errore": str(exc)}
-        a = self.dati.arc()
-        mie_serie = {}
-        for s in a.analisi or []:
-            i = s.get("info") or {}
-            for k in {catalogo.chiave(s["nome"]), catalogo.chiave(i.get("nome") or "")}:
-                mie_serie[k] = catalogo.chiave(s["nome"])
-            if i.get("fonte") == "tmdb" and i.get("id"):
-                mie_serie[f"id:{i['id']}"] = catalogo.chiave(s["nome"])
-        info_film = {}
-        from core import media
-        for t, an, perc in a.film or []:
-            fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
-            fid = self.dati._id_film(t, an)
-            info_film[catalogo.chiave(t)] = fid
-            if fi.get("id"):
-                info_film[f"id:{fi['id']}"] = fid
-        nella, altri = [], []
-        for t in p.get("titoli") or []:
-            if t["tipo"] == "serie":
-                mio = mie_serie.get(f"id:{t['id']}") or mie_serie.get(catalogo.chiave(t["titolo"]))
-            else:
-                mio = info_film.get(f"id:{t['id']}") or info_film.get(catalogo.chiave(t["titolo"]))
-            voce = {"tipo": t["tipo"], "nome": t["titolo"], "anno": t["anno"], "immagine": t["immagine"],
-                    "trama": t["trama"], "url": t["url"], "tmdb_id": t["id"]}
-            x = {"titolo": t["titolo"], "anno": t["anno"], "ruolo": t["ruolo"], "voto": t["voto"],
-                 "poster": _img(t["immagine"]), "tipo": t["tipo"], "trama": t["trama"], "tmdb": t["id"],
-                 "tipo_tmdb": "movie" if t["tipo"] == "film" else "tv", "url": t["url"]}
-            if mio:
-                nella.append(dict(x, link=("#/film/" if t["tipo"] == "film" else "#/serie/") + mio))
-            else:
-                altri.append(dict(x, voce=voce, in_lista=da_vedere.contiene(voce)))
-        return {"nome": p.get("nome"), "bio": p.get("bio"), "nascita": p.get("nascita"), "luogo": p.get("luogo"),
-                "foto": _img(p.get("foto")), "nella": nella, "altri": altri[:40]}
-
-    # ------------------------------------------------------------------ da recuperare
-    def p_da_recuperare(self, q):
-        from core import da_vedere
-        oggi = dt.date.today()
-        gruppi = {}
-        for v in da_vedere.elenco():
-            gruppi.setdefault((v["tipo"], v["nome"]), []).append(v)
-        out = []
-        for (tipo, nome), lista in sorted(gruppi.items(), key=lambda kv: (
-                {"episodio": 0, "serie": 1, "film": 2}.get(kv[0][0], 3), kv[0][1].lower())):
-            primo = lista[0]
-            episodi = []
-            if tipo == "episodio":
-                for v in sorted(lista, key=lambda x: (x["stagione"], x["episodio"])):
-                    try:
-                        u = dt.date.fromisoformat(v["uscita"]) if v.get("uscita") else None
-                    except ValueError:
-                        u = None
-                    episodi.append({"testo": f"S{v['stagione']:02d}E{v['episodio']:02d}",
-                                    "esce": data_it(u) if u and u > oggi else None})
-            out.append({"tipo": tipo, "nome": nome, "ids": [v["id"] for v in lista], "poster": _img(primo.get("immagine")),
-                        "sotto": {"episodio": f"{len(lista)} episod{'io' if len(lista) == 1 else 'i'}",
-                                  "serie": "Serie da iniziare", "film": f"Film · {primo.get('anno') or ''}"}.get(tipo, ""),
-                        "episodi": episodi, "trama": (primo.get("trama") or "")[:400],
-                        "tmdb": primo.get("tmdb_id"), "tipo_tmdb": "movie" if tipo == "film" else "tv",
-                        "url": primo.get("url")})
-        return {"voci": out}
-
-    # ------------------------------------------------------------------ uscite
-    def p_uscite(self, q):
-        from core import media
-        a = self.dati.arc()
-        if not cartella_media() or not os.path.isdir(cartella_media()):
-            return {"senza_cartella": True}
-        if a.analisi is None:
-            return {"pronta": False}
-        recenti, arrivo = media.uscite(a.analisi, giorni_passati=30)
-        per_nome = {s["nome"]: s for s in a.analisi}
-
-        def voce(data, serie, st, n, nome):
-            s = per_nome.get(serie) or {}
-            i = s.get("info") or {}
-            from core import da_vedere
-            voce = {"tipo": "episodio", "nome": serie, "stagione": st, "episodio": n, "titolo": nome or "",
-                    "uscita": data.isoformat() if data else None, "immagine": i.get("immagine"), "url": i.get("url"),
-                    "tmdb_id": i.get("id") if i.get("fonte") == "tmdb" else None}
-            return {"data": data_it(data), "quando": fra_giorni(data), "serie": i.get("nome") or serie,
-                    "id": catalogo.chiave(serie), "st": st, "ep": n, "titolo": nome or "",
-                    "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                    "iso": data.isoformat() if data else None,
-                    "giorni": (data - dt.date.today()).days if data else None,
-                    "giorno": data.day if data else None, "mese": MESI[data.month - 1] if data else "",
-                    "settimana": "lun mar mer gio ven sab dom".split()[data.weekday()] if data else "",
-                    "seguita": bool((per_nome.get(serie) or {}).get("n_visti")),
-                    "voce": voce, "in_lista": da_vedere.contiene(voce)}
-        return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo[:60]],
-                "attesa": [self._serie_mini(s) for s in a.analisi
-                           if (s.get("info") or {}).get("stato") == "In attesa di rinnovo"],
-                "concluse": [self._serie_mini(s) for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "Conclusa"],
-                "in_corso": [self._serie_mini(s) for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "In corso" and not (s.get("info") or {}).get("prossimo")]}
-
-    @staticmethod
-    def _serie_mini(s):
-        i = s.get("info") or {}
-        return {"titolo": i.get("nome") or s["nome"], "id": catalogo.chiave(s["nome"]), "poster": _img(i.get("immagine"))}
-
-    # ------------------------------------------------------------------ consigliati
-    def p_consigliati(self, q):
-        from core import da_vedere, tmdb
-        a = self.dati.arc()
-        if a.analisi is None:
-            return {"pronta": False, "tmdb": tmdb.attivo()}
-        c = self.lavori.risultato("consigli")
-        if c is None and not self.lavori.in_corso("consigli"):
-            self._calcola_consigli(False, silenzioso=True)
-        if c is None:
-            return {"pronta": False, "calcolo": True, "tmdb": tmdb.attivo()}
-        out = {}
-        for gruppo, voci in c.items():
-            lista = []
-            for i in voci:
-                voce = {"tipo": "film" if gruppo == "film" else "serie", "nome": i.get("nome") or i.get("titolo", ""),
-                        "anno": i.get("anno"), "immagine": i.get("immagine"), "trama": i.get("trama", ""),
-                        "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
-                lista.append({"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
-                              "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                              "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),
-                              "tmdb": voce["tmdb_id"], "tipo_tmdb": "movie" if gruppo == "film" else "tv",
-                              "url": i.get("url"), "in_lista": da_vedere.contiene(voce)})
-            out[gruppo] = lista
-        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out}
-
-    def _calcola_consigli(self, forza, silenzioso=False):
-        from core import media
-
-        def fn(log):
-            a = self.dati.arc()
-            log("Cerco titoli adatti a te")
-            return media.consigliati_divisi(a.analisi, a.film, forza=forza)
-        return self.lavori.avvia("consigli", "Cerco i consigli", fn, silenzioso=silenzioso)
-
-    # ------------------------------------------------------------------ statistiche
-    def p_statistiche(self, q):
-        r = self.lavori.risultato("statistiche")
-        if r is None and not self.lavori.in_corso("statistiche"):
-            self._calcola_statistiche(silenzioso=True)
-        if r is None:
-            return {"pronta": False}
-        return dict(r, pronta=True)
-
-    def _calcola_statistiche(self, silenzioso=False):
-        from core import statistiche, streaming
-
-        def fn(log):
-            log("Calcolo le statistiche")
-            try:
-                att = streaming.attivita_jellyfin()
-            except Exception:
-                att = None
-            d = statistiche.calcola(cartella_media(), att)
-            try:
-                rip = streaming.statistiche_riproduzione() \
-                    if "Playback Reporting" in streaming.plugin_installati() else None
-            except Exception:
-                rip = None
-            barre = lambda voci, testo: [{"nome": n, "valore": v, "testo": testo(v)} for n, v in voci]   # noqa: E731
-            out = {"jellyfin": d["jellyfin"], "ore": statistiche.ore(d["minuti"]) if d["jellyfin"] else None,
-                   "ore_30": statistiche.ore(d["minuti_30"]) if d["jellyfin"] else None,
-                   "episodi_visti": d["episodi_visti"], "film_visti": d["film_visti"],
-                   "per_serie": barre(d["per_serie"], statistiche.ore),
-                   "per_mese": barre([(statistiche.nome_mese(k), m) for k, m in d["per_mese"]], statistiche.ore),
-                   "spazio": barre([(n + (" (film)" if t == "Film" else ""), b) for n, t, b in d["spazio"]], gb),
-                   "spazio_tot": gb(d["spazio_tot"]),
-                   "episodi_per_serie": barre(d.get("episodi_per_serie") or [], str),
-                   "disco": ({"libero": gb(d["disco"]["libero"]), "totale": gb(d["disco"]["totale"]),
-                              "usato": 1 - d["disco"]["libero"] / d["disco"]["totale"] if d["disco"]["totale"] else 0}
-                             if d.get("disco") else None),
-                   "dove": None, "come": None}
-            if rip:
-                out["dove"] = barre(rip.get("dispositivi") or [], statistiche.ore)
-                m = rip.get("metodi") or {}
-                out["come"] = barre([("letti direttamente", m.get("DirectPlay", 0) + m.get("DirectStream", 0)),
-                                     ("convertiti al volo", m.get("Transcode", 0))], lambda n: f"{n} volte")
-            return out
-        return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn, silenzioso=silenzioso)
-
-    # ------------------------------------------------------------------ raccolta
-    def p_raccolta(self, q):
-        from core import raccolta
-        dest = raccolta.destinazione(cartella_media())
-        st = raccolta.stato()
-        dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
-                       key=lambda x: x["rel"].lower())[:80]
-        storico = list(reversed(st["storico"]))[:40]
-        return {"destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
-                "dest_scelta": bool(raccolta.destinazione_scelta()),
-                "auto": impostazioni.carica().get("raccolta_auto", True),
-                "cartelle": [{"percorso": c["percorso"], "esiste": os.path.isdir(c["percorso"]),
-                              "modo": c.get("modo") or "sposta"} for c in raccolta.cartelle()],
-                "suggerite": raccolta.suggerite(),
-                "dubbi": [{"sorgente": v["sorgente"], "rel": v["rel"], "nuovo": v.get("nuovo"),
-                           "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio"} for v in dubbi],
-                "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo")}
-                            for i, o in enumerate(storico)],
-                "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso()}
-
-    # ------------------------------------------------------------------ controllo file
-    def p_controllo(self, q):
-        from core import controllo_file, sottotitoli
-        out = {"cartella": bool(cartella_media() and os.path.isdir(cartella_media())),
-               "disponibile": controllo_file.disponibile(), "account": sottotitoli.configurato(),
-               "os_utente": impostazioni.carica().get("os_utente") or "",
-               "os_chiave": impostazioni.carica().get("os_chiave") or ""}
-        if self.controllo is None:
-            out["risultati"] = None
-            return out
-        gruppi = [
-            ("tv", "La TV non li legge direttamente", "bad", lambda p: p["tipo"] in ("tv_audio", "tv_video") and p["grave"],
-             "Jellyfin li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
-             "sistemarli una volta per tutte: converto solo l'audio, il video resta identico."),
-            ("ita", "Senza audio italiano", "warn", lambda p: p["tipo"] == "no_ita", ""),
-            ("sub", "Senza sottotitoli italiani", "warn", lambda p: p["tipo"] == "no_sub_ita",
-             "Solo i file senza audio italiano. Li scarico da OpenSubtitles (account gratuito)."),
-            ("occhio", "Da tenere d'occhio", "dim", lambda p: not p["grave"] and p["tipo"] != "no_sub_ita", ""),
-        ]
-        out["totale"] = len(self.controllo)
-        out["perfetti"] = sum(1 for r in self.controllo if not r["problemi"] and not r["info"].get("errore"))
-        out["gruppi"] = []
-        for chiave, titolo, colore, filtro, spiega in gruppi:
-            voci = [(x, [p for p in x["problemi"] if filtro(p)]) for x in self.controllo]
-            voci = [(x, ps) for x, ps in voci if ps]
-            if not voci:
-                continue
-            out["gruppi"].append({"chiave": chiave, "titolo": titolo, "colore": colore, "spiega": spiega,
-                                  "n": len(voci), "voci": [{"percorso": x["percorso"], "rel": x["rel"],
-                                                           "problemi": [p["testo"] for p in ps],
-                                                           "audio": any(p["tipo"] == "tv_audio" for p in ps),
-                                                           "sub": any(p["tipo"] == "no_sub_ita" for p in ps)}
-                                                          for x, ps in voci[:120]]})
-        return out
-
-    # ------------------------------------------------------------------ cosa sta facendo
-    def p_attivita(self, q):
-        from core import attivita
-        ora = time.time()
-        in_corso, finiti = attivita.adesso()
-        lavori_attivi = [v for v in self.lavori.elenco() if v["attivo"]]
-        lavori_finiti = self.lavori.storico(15)
-        attese = []
-        oss = getattr(self.app, "osservatore_raccolta", None)
-        if oss:
-            if oss.primo_evento is not None:
-                attese.append("Raccolta: sono arrivati file, aspetto che finiscano di scriversi")
-            elif oss.ricontrolla_alle:
-                attese.append(f"Raccolta: ricontrollo fra {attivita.durata(max(0, oss.ricontrolla_alle - ora))}")
-            attese.append(f"Raccolta: parte da sola quando arriva un file; controllo completo fra "
-                          f"{attivita.durata(max(0, oss.prossimo_completo - ora))}")
-        tel = self.app.pagine.get("sincronizza") if hasattr(self.app, "pagine") and hasattr(self.app.pagine, "get") \
-            else None
-        if tel is not None and getattr(tel, "auto", None) is not None and self._var(tel.auto):
-            if getattr(tel, "ultimo_giro", 0):
-                attese.append(f"Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa")
-            attese.append("Telefono: copio solo quando nella cartella arrivano file nuovi (e hanno finito di arrivare); "
-                          "se non c'è niente di nuovo non lo disturbo")
-        guardando = bool(getattr(self.app, "guardando", False))
-        attese.append("Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
-                      "fermano e ripartono quando hai finito")
-        attivi_uniti = [
-            {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
-             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema"}
-            for v in in_corso
-        ] + [
-            {"testo": v["titolo"], "da": attivita.durata(v["da"]),
-             "dettaglio": v["testo"] if v["testo"] != v["titolo"] else "",
-             "origine": "Operazione MyCinema",
-             "frazione": v.get("frazione")}
-            for v in lavori_attivi
-        ]
-        finiti_uniti = [
-            {"fine": v["fine"], "inizio": v["inizio"], "testo": v["testo"],
-             "esito": v["esito"], "origine": "Attività di sistema"}
-            for v in finiti
-        ] + lavori_finiti
-        finiti_uniti.sort(key=lambda v: v["fine"], reverse=True)
-        return {"in_corso": attivi_uniti,
-                "attese": attese, "guardando": guardando,
-                "finiti": [{"ora": dt.datetime.fromtimestamp(v["fine"]).strftime("%H:%M"), "testo": v["testo"],
-                            "durata": attivita.durata(v["fine"] - v["inizio"]), "ok": v["esito"] == "ok",
-                            "esito": v["esito"], "origine": v.get("origine", "Operazione MyCinema")} 
-                           for v in finiti_uniti[:15]],
-                "disco": [{"nome": n, "mb": round(val / 1024 ** 2, 1), "alto": val > 20 * 1024 ** 2}
-                          for n, val in self.disco] if self.disco is not None else None,
-                "disco_in_corso": self.lavori.in_corso("disco")}
-
-    # ------------------------------------------------------------------ TV e streaming
-    def p_streaming(self, q):
-        st = self.streaming_stato
-        if st is None and not self.lavori.in_corso("streaming"):
-            self._controlla_streaming(silenzioso=True)
-        out = {"scheda": impostazioni.carica().get("streaming_scheda", "Ora"),
-               "controllo": self.lavori.in_corso("streaming")}
-        if st is None:
-            out["pronta"] = False
-            return out
-        out.update(self._streaming_passi(st), pronta=True)
-        return out
-
-    def p_streaming_ora(self, q):
-        from core import diagnostica, monitor_risorse, streaming
-        errori = diagnostica.errori_recenti()
-        # Le risorse del PC sono utili anche se Jellyfin è momentaneamente spento.
-        try:
-            risorse = monitor_risorse.campiona(cartella_media())
-        except Exception:
-            logging.exception("lettura risorse Centro controllo server")
-            risorse = None
-        imp = impostazioni.carica()
-        token_configurato = bool(imp.get("jellyfin_token"))
-        diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
-        rete = _riepilogo_rete(self.streaming_stato)
-        if not token_configurato:
-            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
-        try:
-            visione = streaming.in_riproduzione()
-            disp = streaming.dispositivi_jellyfin()
-        except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
-        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp),
-                "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
-                             "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
-                             "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp
-                                       if d["sessione"] != x["sessione"]]} for x in visione],
-                "dispositivi": [{"nome": d["nome"], "app": d.get("app") or "", "guarda": bool(d.get("sta_guardando"))}
-                                for d in disp]}
-
-    def _controlla_streaming(self, silenzioso=False):
-        from core import fuori_casa, streaming
-
-        def fn(log):
-            log("Controllo PC, Jellyfin e scheda di rete")
-            imp = impostazioni.carica()
-            tok = imp.get("jellyfin_token")
-
-            def leggero():
-                from core import pc_leggero
-                return pc_leggero.stato()
-
-            def anteprime():
-                return streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive()
-
-            # le verifiche partono insieme e hanno un tempo massimo: se Windows o Jellyfin non rispondono,
-            # quella voce resta «non so» invece di lasciare il controllo appeso per sempre
-            r = _prove_insieme({
-                "tailscale": (fuori_casa.stato, {"installato": False}),
-                "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
-                "info": (streaming.in_esecuzione, None),
-                "porta_rete": (lambda: streaming.diagnostica_porta_rete(streaming.ip_locale()), {"stato": "ip_locale_non_disponibile"}),
-                "firewall": ((lambda: streaming.diagnostica_firewall(streaming.profilo_rete())), {"stato": "non_verificabile"}),
-                "ascolto": (streaming.diagnostica_ascolto_jellyfin, {"stato": "non_verificabile", "indirizzi": []}),
-                "accesso": ((lambda: streaming.diagnostica_accesso(tok)) if tok else
-                            (lambda: {"stato": "token_mancante"}), {"stato": "token_mancante"}),
-                "scheda": (streaming.scheda_di_rete, None),
-                "riposo": (streaming.stati_riposo, []),
-                "ip": (streaming.ip_locale, "127.0.0.1"),
-                "profilo": (streaming.profilo_rete, None),
-                "nvidia": (streaming.scheda_nvidia, None),
-                "accelerazione": (streaming.accelerazione_attiva, None),
-                "sigla": ((streaming.salta_sigla_attivo if tok else (lambda: False)), False),
-                "plugin": ((lambda: sorted(streaming.plugin_installati())) if tok else (lambda: []), []),
-                "leggero": (leggero, {}),
-                "anteprime": ((anteprime if tok else (lambda: False)), False),
-            })
-            st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
-                  "accesso": r["accesso"], "porta_rete": r["porta_rete"], "firewall": r["firewall"], "ascolto": r["ascolto"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
-                  "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
-                  "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
-            self.streaming_stato = st
-            return st
-        return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)
-
-    def _streaming_passi(self, st):
-        """Gli stessi passi della pagina classica, come dati da disegnare."""
-        from core import streaming, tmdb
-        imp = impostazioni.carica()
-        info = st["info"]
-        ind = f"http://{st['ip']}:{streaming.PORTA}"
-        b = (lambda testo, azione, primario=False, **kw: dict({"testo": testo, "azione": azione,   # noqa: E731
-                                                                "primario": primario}, **kw))
-        conf, com, fuori = [], [], []
-        # ---- riepilogo
-        pezzi, problema = [], None
-        pronto = bool(info and imp.get("jellyfin_token"))
-        pezzi.append(("Jellyfin acceso", "ok") if pronto else ("Jellyfin non pronto", "bad"))
-        if not pronto:
-            problema = "Configurazione"
-        if st.get("profilo") == "Public":
-            pezzi.append(("Rete pubblica: la TV non vede il PC", "bad"))
-            problema = problema or "Configurazione"
-        sc = st.get("scheda")
-        risveglio = bool(sc and (sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled"
-                                 or imp.get("risveglio_confermato")))
-        if sc:
-            pezzi.append(("Risveglio", "ok") if risveglio else ("Risveglio da attivare", "warn"))
-            if not risveglio:
-                problema = problema or "Configurazione"
-        if st.get("nvidia"):
-            pezzi.append(("Scheda video", "ok") if st.get("accelerazione") == "nvenc" else ("Scheda video spenta", "warn"))
-        pezzi.append(("Salta intro", "ok") if st.get("sigla") else ("Salta intro spento", "warn"))
-        fc = st.get("tailscale") or {}
-        pezzi.append(("Fuori casa", "ok") if fc.get("collegato") else ("Fuori casa non attivo", "dim"))
-        # ---- Configurazione
-        if pronto and info.get("StartupWizardCompleted", True):
-            conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "pronto", "colore": "ok", "compatto": True,
-                         "testo": f"Server attivo all'indirizzo {ind}  ·  utente «{imp.get('jellyfin_utente')}»  ·  "
-                                  f"password «{imp.get('jellyfin_password', '—')}»\nLibrerie: Serie TV, Anime e Film "
-                                  f"dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
-                         "pulsanti": [b("Apri Jellyfin", "apri_url", url=ind), b("Aggiorna librerie", "aggiorna_librerie")]})
-        else:
-            conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "da fare", "colore": "warn",
-                         "testo": "Jellyfin è installato ma non configurato." if st["installato"] else
-                         "Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime "
-                         "e Film. Windows chiederà una conferma come amministratore.",
-                         "pulsanti": [b("Installa e configura", "prepara", True)]})
-        testo_tv = ("Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo "
-                    f"(se no scrivi {ind}). Entra con l'utente e la password del passo 1.")
-        if st.get("profilo") == "Public":
-            conf.append({"n": 2, "titolo": "App sulla TV Samsung", "stato": "rete pubblica", "colore": "bad",
-                         "testo": "Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). "
-                                  "Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n"
-                                  + testo_tv, "pulsanti": [b("Rendi privata la rete", "rete_privata", True)]})
-        else:
-            conf.append({"n": 2, "titolo": "App sulla TV Samsung", "stato": "sulla TV", "colore": "info",
-                         "testo": testo_tv, "compatto": True})
-        if not sc:
-            conf.append({"n": 3, "titolo": "Risveglio dal riposo", "stato": "nessun cavo", "colore": "bad",
-                         "testo": "Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo "
-                                  "via cavo."})
-        else:
-            mac = (sc.get("mac") or "").replace("-", ":")
-            testo = (f"Scheda: {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}\n"
-                     + ("La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il "
-                        f"widget sulla schermata home): MAC {mac}, indirizzo {st['ip'].rsplit('.', 1)[0]}.255, porta 9. "
-                        "Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la "
-                        "routine «quando la TV si accende → sveglia il PC»." if risveglio else
-                        "Va attivato il risveglio dalla rete su questa scheda.")
-                     + "\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled "
-                       "(nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»)."
-                     + ("\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB." if sc.get("usb") else ""))
-            if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
-                testo += "\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo."
-            conf.append({"n": 3, "titolo": "Risveglio dal riposo", "stato": "attivo" if risveglio else "da attivare",
-                         "colore": "ok" if risveglio else "warn", "testo": testo, "compatto": risveglio,
-                         "pulsanti": [b("Il PC non si sospende?", "sblocca_sospensione")] if risveglio else
-                         [b("Attiva il risveglio", "prepara", True), b("Funziona già", "risveglio_ok")]})
-        if st.get("nvidia") and info:
-            attiva = st.get("accelerazione") == "nvenc"
-            conf.append({"n": 4, "titolo": "Scheda video per lo streaming", "stato": "attiva" if attiva else "consigliato",
-                         "colore": "ok" if attiva else "warn", "compatto": attiva,
-                         "testo": f"{st['nvidia']}: " + (
-                             "Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, "
-                             "browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta "
-                             "fluido e il PC fatica poco." if attiva else
-                             "attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la "
-                             "conversione al volo la fa la scheda video invece del processore, senza scatti."),
-                         "pulsanti": [] if attiva else [b("Attiva la scheda video", "nvidia", True)]})
-        conf.append({"n": 5, "titolo": "Se il PC non si sveglia", "stato": "riserva", "colore": "dim", "compatto": True,
-                     "testo": "Le serie sono anche sul S24 Ultra (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le "
-                              "mandi sulla TV con Smart View."})
-        # ---- Comodità
-        com.append({"n": "riposo", "titolo": "Riposo automatico", "stato": "consigliato", "colore": "info",
-                    "testo": "Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché "
-                             "stai guardando qualcosa sulla TV.",
-                    "opzioni": [
-                        {"tipo": "scelta", "chiave": "riposo_min", "testo": "Riposo dopo",
-                         "valori": ["15 min", "30 min", "60 min", "Mai"], "valore": imp.get("riposo_min", "30 min")},
-                        {"tipo": "si_no", "chiave": "sveglio_streaming", "testo": "Tienilo sveglio mentre guardo",
-                         "valore": imp.get("sveglio_streaming", True)},
-                        {"tipo": "si_no", "chiave": "torna_a_dormire",
-                         "testo": "Se si sveglia e nessuno lo usa, torna a dormire",
-                         "valore": imp.get("torna_a_dormire", True)},
-                        {"tipo": "scelta", "chiave": "torna_a_dormire_min", "testo": "Torna a dormire dopo",
-                         "valori": ["3 min", "5 min", "10 min"], "valore": imp.get("torna_a_dormire_min", "5 min")},
-                        {"tipo": "si_no", "chiave": "sonno_attivo",
-                         "testo": "«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto "
-                                  "metto in pausa e torno dov'eri", "valore": imp.get("sonno_attivo", True)},
-                        {"tipo": "si_no", "chiave": "sonno_film",
-                         "testo": "«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare",
-                         "valore": imp.get("sonno_film", True)},
-                        {"tipo": "si_no", "chiave": "sospendi_da_solo",
-                         "testo": "Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun "
-                                  "lavoro in corso, nessun gioco a schermo intero)",
-                         "valore": imp.get("sospendi_da_solo", True)}]})
-        if info and imp.get("jellyfin_token"):
-            sigla = st.get("sigla")
-            com.append({"n": "sigla", "titolo": "Salta la sigla", "stato": "attivo" if sigla else "consigliato",
-                        "colore": "ok" if sigla else "info",
-                        "testo": "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV "
-                                 "compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo "
-                                 "episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: "
-                                 "Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di "
-                                 "saltare», e accendi «Mostra le informazioni del prossimo video».)"
-                                 + ("" if sigla else " Lo installo io in Jellyfin (plugin Intro Skipper)."),
-                        "pulsanti": [b("Controlla la precisione", "precisione", True),
-                                     b("Rianalizza gli episodi", "salta_sigla")] if sigla else
-                        [b("Attiva «Salta intro»", "salta_sigla", True)]})
-            com.append({"n": "saghe", "titolo": "Saghe sulla TV", "stato": "con TMDB" if tmdb.attivo() else "serve TMDB",
-                        "colore": "info",
-                        "testo": "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
-                                 "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano "
-                                 "film nuovi.", "pulsanti": [b("Crea le saghe ora", "saghe", True)] if tmdb.attivo() else []})
-            righe, mancano = [], 0
-            for nome, (cosa, _) in streaming.PLUGIN_EXTRA.items():
-                ok = nome in (st.get("plugin") or [])
-                mancano += not ok
-                righe.append(("✓ " if ok else "• ") + f"{nome}: {cosa}")
-            ok = st.get("anteprime")
-            mancano += not ok
-            righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai avanti "
-                                                  "o indietro (si creano ogni 2 ore; mentre guardi si fermano)")
-            com.append({"n": "extra", "titolo": "Extra di Jellyfin", "stato": "tutti attivi" if not mancano else
-                        f"{mancano} da attivare", "colore": "ok" if not mancano else "info", "testo": "\n".join(righe),
-                        "pulsanti": [] if not mancano else [b("Attiva tutto", "extra", True)]})
-        leg = st.get("leggero") or {}
-        if leg.get("jellyfin") is not None:
-            ok = bool(leg.get("jellyfin"))
-            com.append({"n": "leggero", "titolo": "PC leggero", "stato": "a posto" if ok else "da sistemare",
-                        "colore": "ok" if ok else "warn",
-                        "testo": ("✓ " if ok else "• ") + "Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi "
-                                 "li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, "
-                                 "Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.",
-                        "pulsanti": [] if ok else [b("Sistema", "pc_leggero", True)]})
-        # ---- Fuori casa
-        fuori.append({"n": 1, "titolo": "Tailscale sul PC", "stato": "installato" if fc.get("installato") else
-                      "da installare", "colore": "ok" if fc.get("installato") else "warn",
-                      "compatto": bool(fc.get("installato")),
-                      "testo": "Installato." if fc.get("installato") else "Lo installo io (Windows chiede una conferma).",
-                      "pulsanti": [] if fc.get("installato") else [b("Installa Tailscale", "installa_ts", True)]})
-        if fc.get("installato"):
-            fuori.append({"n": 2, "titolo": "Accedi", "stato": "fatto" if fc.get("collegato") else "da fare",
-                          "colore": "ok" if fc.get("collegato") else "warn", "compatto": bool(fc.get("collegato")),
-                          "testo": ("Collegato" + (f" come «{fc.get('nome')}»" if fc.get("nome") else "") + "."
-                                    if fc.get("collegato") else
-                                    "Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO "
-                                    "account anche sul telefono."),
-                          "pulsanti": [] if fc.get("collegato") else [b("Accedi a Tailscale", "accedi_ts", True)]})
-        tel = [n for n, _ in fc.get("altri") or []]
-        fuori.append({"n": 3, "titolo": "Tailscale sul telefono", "stato": "collegato" if tel else "sul telefono",
-                      "colore": "ok" if tel else "info", "compatto": bool(tel),
-                      "testo": "Dispositivi collegati: " + ", ".join(tel) + "." if tel else
-                      "Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando "
-                      "sei fuori casa lascia Tailscale acceso sul telefono."})
-        ind_ts = f"http://{fc['ip']}:{streaming.PORTA}" if fc.get("ip") else None
-        fuori.append({"n": 4, "titolo": "Nell'app Jellyfin del telefono", "stato": "indirizzo pronto" if ind_ts else
-                      "dopo l'accesso", "colore": "info" if ind_ts else "dim",
-                      "testo": (f"Aggiungi un server con questo indirizzo: {ind_ts}\nEntra con lo stesso utente di casa. "
-                                "A casa funziona anche questo indirizzo, quindi puoi usare sempre lui." if ind_ts else
-                                "Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app."),
-                      "pulsanti": [b("Copia l'indirizzo", "copia", True, valore=ind_ts)] if ind_ts else []})
-        fuori.append({"n": "!", "titolo": "Da sapere", "stato": "importante", "colore": "warn",
-                      "testo": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci "
-                               "a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si "
-                               "collega, apri Tailscale sul PC e controlla che risulti «Connected»."})
-        return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
-                "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
-
-    # ------------------------------------------------------------------ al telefono
-    def _tel(self):
-        return principale(self.app, lambda: self.app.pagine["sincronizza"])
-
-    @staticmethod
-    def _var(v):
-        try:
-            return v.get()
-        except Exception:
-            return None
-
-    def p_telefono(self, q):
-        from core import sincronizza
-        pg = self._tel()
-
-        def leggi():
-            return {"pc": pg.pc.get(), "tel": pg.tel.get(), "auto": pg.auto.get(), "altrove": pg.altrove.get(),
-                    "prossimi": pg.prossimi.get(), "togli_visti": pg.togli_visti.get(), "specchio": pg.specchio.get(),
-                    "doppia": pg.doppia.get(), "ordina": pg.ordina.get(), "titoli": pg.titoli.get(),
-                    "ordina_pc": pg.ordina_pc.get(), "wifi": list(pg.wifi), "in_corso": pg.in_corso,
-                    "log": list(getattr(pg, "righe", []))[-200:], "avanz": dict(getattr(pg, "avanz", None) or {}) or None,
-                    "finito": getattr(pg, "finito_testo", "")}
-        d = principale(self.app, leggi)
-        d["chiedi_visto"] = impostazioni.carica().get("tel_chiedi_visto", True)
-        d["cartelle_tel"] = ["/sdcard/Movies/MyCinema"] + list(sincronizza.CARTELLE_TELEFONO)
-        d["annulla_pc"] = bool(d["pc"] and os.path.exists(os.path.join(d["pc"], ".devicedesk_rinomina.json")))
-        a = d.get("avanz")
-        if a:
-            fr = a["byte"] / a["tot_byte"] if a.get("tot_byte") else 1
-            manca = (a["tot_byte"] - a["byte"]) / a["velocita"] if a.get("velocita", 0) > 0 else 0
-            d["avanz"] = {"file": a.get("file"), "frazione": fr,
-                          "testo": ("cavo + Wi-Fi  ·  " if a.get("strade", 1) > 1 else "") +
-                          f"file {a['n']} di {a['tot_file']}  ·  {gb(a['byte'])} di {gb(a['tot_byte'])}  ·  "
-                          f"{a['velocita'] / 1024 ** 2:.0f} MB/s  ·  mancano circa {int(manca // 60)} min"}
-        return d
-
-    def p_anteprima(self, q):
-        from core import media
-        r = self.lavori.risultato("anteprima")
-        if self.lavori.in_corso("anteprima"):
-            return {"pronta": False}
-        if r is None:
-            return {"pronta": False, "ferma": True}
-        voci = r
-        gruppi = {}
-        for v in voci:
-            gruppi.setdefault(v.get("serie") or "Film", []).append(v)
-        ordine = sorted(gruppi, key=lambda g: (g == "Film", not any(x["stato"] == media.CONTROLLARE for x in gruppi[g]),
-                                               g.lower()))
-        return {"pronta": True,
-                "sicuri": sum(1 for v in voci if v["stato"] == media.SICURO),
-                "dubbi": sum(1 for v in voci if v["stato"] == media.CONTROLLARE),
-                "esclusi": sum(1 for v in voci if v["stato"] == media.ESCLUSO),
-                "gruppi": [{"nome": g, "film": g == "Film",
-                            "dubbio": any(x["stato"] == media.CONTROLLARE for x in gruppi[g]),
-                            "voci": [{"rel": v["rel"], "nuovo": v["nuovo"].split("/")[-1], "originale": v["originale"],
-                                      "motivo": v["motivo"], "spuntato": v["stato"] == media.SICURO,
-                                      "dubbio": v["stato"] == media.CONTROLLARE}
-                                     for v in sorted(gruppi[g], key=lambda x: x["nuovo"].lower())]}
-                           for g in ordine]}
-
-    # ------------------------------------------------------------------ impostazioni
-    def p_impostazioni(self, q):
-        from core import aggiornamenti, android, backup, notifiche_tel, sfondo, tmdb
-        from core.versione import VERSIONE
-        imp = impostazioni.carica()
-        try:
-            avvio = sfondo.avvio_attivo()
-        except Exception:
-            avvio = False
-        return {"versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
-                "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
-                "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
-                "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),
-                "ntfy_attivo": imp.get("ntfy_attivo", False), "ntfy_nome": notifiche_tel.argomento(),
-                "riepilogo_settimana": imp.get("riepilogo_settimana", True),
-                "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
-                "recupera_nuovi": imp.get("recupera_nuovi", True),
-                "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
-                "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
-                "cartella_dati": android.cartella_dati(),
-                "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
-                "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
-
-    def p_lavori(self, q):
-        return {"lavori": self.lavori.elenco()}
-
-    # ================================================================== POST
-    def fai(self, corpo):
-        nome = str(corpo.get("azione") or "")
-        fn = getattr(self, "a_" + nome, None)
-        if not fn:
-            return {"ok": False, "errore": "azione sconosciuta"}
-        r = fn(corpo)
-        return r if isinstance(r, dict) else {"ok": True}
-
-    def _job(self, chiave, titolo, fn, poi=None):
-        ok = self.lavori.avvia(chiave, titolo, fn, poi)
-        return {"ok": True, "lavoro": chiave} if ok else {"ok": False, "errore": "Ci sto già lavorando"}
-
-    # ------------------------------------------------------------------ generali
-    def a_imposta(self, c):
-        """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
-        permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
-                    "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
-                    "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
-                    "aggiorna_da_solo", "jellyfin_guardiano",
-                    "streaming_scheda",
-                    "riposo_min"}
-        k, v = c.get("chiave"), c.get("valore")
-        if k not in permesse:
-            return {"ok": False, "errore": "impostazione sconosciuta"}
-        impostazioni.imposta(k, v)
-        if k == "riposo_min":
-            from core import streaming
-            threading.Thread(target=lambda: streaming.imposta_riposo(0 if v == "Mai" else int(str(v).split()[0])),
-                             daemon=True).start()
-        return {"ok": True}
-
-    def a_apri_url(self, c):
-        url = str(c.get("url") or "")
-        if url.startswith(("https://", "http://")):
-            webbrowser.open(url)
-        return {"ok": True}
-
-    def a_apri_cartella(self, c):
-        p = str(c.get("percorso") or "")
-        if p and os.path.isdir(p) and hasattr(os, "startfile"):
-            os.startfile(p)   # noqa: S606 - cartella scelta dall'utente
-        return {"ok": True}
-
-    def a_apri_file(self, c):
-        """Apre un film o un episodio della libreria con il lettore del PC."""
-        p = self.dati.percorso(c)
-        if not p or not os.path.exists(p):
-            return {"ok": False, "errore": "File non trovato"}
-        if hasattr(os, "startfile"):
-            os.startfile(p)   # noqa: S606 - file della libreria
-        return {"ok": True}
-
-    def a_aggiorna_libreria(self, c):
-        a = self.dati.arc()
-        self.app.after(0, lambda: a.carica(forza=True))
-        return {"ok": True}
-
-    def a_lista_aggiungi(self, c):
-        from core import da_vedere
-        voci = c.get("voci") or []
-        if c.get("serie"):   # episodi mancanti di una stagione, dalla scheda della serie
-            s = self.dati._trova_serie(c["serie"])
-            if not s:
-                return {"ok": False}
-            i = s.get("info") or {}
-            voci = [{"tipo": "episodio", "nome": s["nome"], "stagione": int(c["st"]), "episodio": int(e["n"]),
-                     "titolo": e.get("titolo") or "", "uscita": e.get("data_iso"), "immagine": i.get("immagine"),
-                     "tmdb_id": i.get("id") if i.get("fonte") == "tmdb" else None, "url": i.get("url")}
-                    for e in c.get("episodi") or []]
-        n = da_vedere.aggiungi(*voci)
-        return {"ok": True, "n": n}
-
-    def a_lista_togli(self, c):
-        from core import da_vedere
-        da_vedere.togli(*(c.get("ids") or []))
-        return {"ok": True}
-
-    # ------------------------------------------------------------------ home: sonno, sposta, pulizia
-    def a_sonno_ignora(self, c):
-        from core import sonno
-        sonno.togli_segnalibro(c.get("quando"))
-        return {"ok": True}
-
-    def a_sonno_torna(self, c):
-        from core import sonno, streaming, visti
-        seg = next((s for s in sonno.segnalibri() if s["quando"] == c.get("quando")), None)
-        if not seg:
-            return {"ok": False, "errore": "Non c'è più"}
-
-        def fn(log):
-            tolti = streaming.torna_al_segnalibro(seg)
-            for percorso, serie, st, ep in tolti:
-                visti.togli_da_jellyfin(percorso, serie, st, ep)
-            sonno.togli_segnalibro(seg["quando"])
-            self.app.after(0, lambda: self.dati.arc().aggiorna_visti(sempre=True))
-            return f"Fatto: riprendi da {seg['titolo']}, i {len(tolti)} episodi andati avanti non sono più visti."
-        return self._job("sonno", "Torno dov'eri", fn)
-
-    def a_sposta(self, c):
-        from core import streaming
-        try:
-            x = next(v for v in streaming.in_riproduzione() if v["sessione"] == c.get("da"))
-        except StopIteration:
-            return {"ok": False, "errore": "Non sta più guardando"}
-        streaming.sposta(x, c.get("a"))
-        return {"ok": True}
-
-    def a_pulizia_cancella(self, c):
-        from core import pulizia_visti, streaming
-        scelti = set(c.get("percorsi") or [])
-        voci = [v for v in pulizia_visti.candidati(cartella_media()) if v["percorso"] in scelti]
-        cestino = bool(c.get("cestino", True))
-        impostazioni.imposta("pulizia_cestino", cestino)
-
-        def fn(log):
-            log(f"Cancello {len(voci)} file")
-            liberati, falliti = pulizia_visti.cancella(voci, cestino, cartella_media(), logging.info)
-            nomi_falliti = {f[0]["percorso"] for f in falliti}
-            streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in voci if v["percorso"] not in nomi_falliti])
-            self.dati._ricordo.pop("pulizia", None)
-            self.app.after(0, lambda: self.dati.arc().carica())
-            testo = f"Liberati {gb(liberati)}"
-            if falliti:
-                testo += f" · {len(falliti)} non cancellati (forse aperti in un lettore)"
-            if cestino and liberati:
-                testo += " · lo spazio torna libero quando svuoti il Cestino"
-            return testo
-        return self._job("pulizia", "Cancello i file già visti", fn)
-
-    def p_pulizia(self, q):
-        """File già visti ancora sul disco (Impostazioni › Pulizia automatica)."""
-        self.dati._ricordo.pop("pulizia", None)
-        return {"pulizia": self.dati._cache("pulizia", 600, self._pulizia)}
-
-    def a_pulizia_tieni(self, c):
-        from core import pulizia_visti
-        pulizia_visti.tieni(c.get("percorsi") or [])
-        self.dati._ricordo.pop("pulizia", None)
-        return {"ok": True}
-
-    # ------------------------------------------------------------------ consigliati, statistiche
-    def a_consigli(self, c):
-        self.lavori._v.pop("consigli", None)
-        return {"ok": bool(self._calcola_consigli(True))}
-
-    def a_statistiche(self, c):
-        self.lavori._v.pop("statistiche", None)
-        return {"ok": bool(self._calcola_statistiche())}
-
-    # ------------------------------------------------------------------ raccolta
-    def _voce_dubbia(self, sorgente):
-        from core import raccolta
-        return raccolta.stato()["da_controllare"].get(sorgente)
-
-    def _raccogli(self, fn_core, titolo):
-        def fn(log):
-            fatti = fn_core(log) or []
-            if fatti:
-                from ui.pagine_media import dopo_raccolta
-                self.app.after(0, lambda: dopo_raccolta(self.app, fatti, avvisa=False))
-            return (f"Fatto: {len(fatti)} file portati nella cartella dei film." if fatti else
-                    "Niente di nuovo da portare.")
-        return self._job("raccolta", titolo, fn)
-
-    def a_raccogli(self, c):
-        from core import raccolta
-        dest = raccolta.destinazione(cartella_media())
-        if not dest or not os.path.isdir(dest):
-            return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
-        if raccolta.in_corso():
-            return {"ok": False, "errore": "La Raccolta sta già lavorando"}
-        return self._raccogli(lambda log: raccolta.raccogli(dest, log)[0], "Raccolta: cerco file nuovi")
-
-    def a_raccolta_aggiungi(self, c):
-        from core import raccolta
-        p = c.get("percorso") or scegli_cartella(self.app, "Cartella da cui prendere episodi, film e anime")
-        if not p:
-            return {"ok": False}
-        errore = raccolta.conflitto(p, raccolta.destinazione(cartella_media()))
-        if errore:
-            return {"ok": False, "errore": errore}
-        raccolta.aggiungi_cartella(p, "sposta")
-        return {"ok": True}
-
-    def a_raccolta_destinazione(self, c):
-        """Sceglie dove la Raccolta porta i file (finestra di Windows se non arriva un percorso)."""
-        from core import raccolta
-        p = c.get("percorso") or scegli_cartella(self.app, "Cartella dove portare episodi, film e anime")
-        if not p:
-            return {"ok": False}
-        p = os.path.normpath(p)
-        for x in raccolta.cartelle():
-            errore = raccolta.conflitto(x["percorso"], p)
-            if errore:
-                return {"ok": False, "errore": f"{errore} (Controlla: {x['percorso']})"}
-        try:
-            os.makedirs(p, exist_ok=True)
-        except OSError as exc:
-            return {"ok": False, "errore": f"Non riesco a usare questa cartella: {exc.strerror or exc}"}
-        raccolta.imposta_destinazione(p)
-        libreria = cartella_media() or ""
-        diversa = os.path.normcase(os.path.abspath(p)) != os.path.normcase(os.path.abspath(libreria)) if libreria else True
-        return {"ok": True, "chiede_libreria": diversa}
-
-    def a_raccolta_libreria_segue(self, c):
-        """La libreria (MyCinema e Jellyfin) usa la cartella di destinazione della Raccolta."""
-        from core import raccolta, streaming
-        dest = raccolta.destinazione_scelta()
-        if not dest or not os.path.isdir(dest):
-            return {"ok": False, "errore": "Scegli prima la cartella di destinazione."}
-        impostazioni.imposta("cartella_media", dest)
-        avviso = ""
-        token = impostazioni.carica().get("jellyfin_token")
-        if token and streaming.in_esecuzione():
-            try:
-                streaming.aggiungi_percorso_librerie(dest, token, logging.info)
-            except Exception as exc:
-                logging.exception("librerie Jellyfin")
-                avviso = f"MyCinema usa la nuova cartella, ma Jellyfin no: {exc}"
-        self.app.after(0, lambda: self.dati.arc().carica(forza=True))
-        return {"ok": True, "avviso": avviso}
-
-    def a_raccolta_destinazione_predefinita(self, c):
-        """Torna a usare la cartella della libreria come destinazione."""
-        from core import raccolta
-        raccolta.imposta_destinazione("")
-        return {"ok": True}
-
-    def a_raccolta_togli(self, c):
-        from core import raccolta
-        raccolta.togli_cartella(c.get("percorso"))
-        return {"ok": True}
-
-    def a_raccolta_modo(self, c):
-        from core import raccolta
-        raccolta.aggiungi_cartella(c.get("percorso"), "copia" if c.get("modo") == "copia" else "sposta")
-        return {"ok": True}
-
-    def a_raccolta_conferma(self, c):
-        from core import raccolta
-        v = self._voce_dubbia(c.get("sorgente"))
-        if not v:
-            return {"ok": False, "errore": "Non c'è più"}
-        return self._raccogli(lambda log: raccolta.conferma(v), "Sposto il file")
-
-    def a_raccolta_ignora(self, c):
-        from core import raccolta
-        v = self._voce_dubbia(c.get("sorgente"))
-        if v:
-            raccolta.ignora(v)
-        return {"ok": True}
-
-    def a_raccolta_nome(self, c):
-        from core import raccolta
-        v = self._voce_dubbia(c.get("sorgente"))
-        nome = str(c.get("nome") or "").strip()
-        if not v or not nome:
-            return {"ok": False}
-        raccolta.rinomina_serie(v, nome)
-        return self.a_raccogli({})
-
-    def a_raccolta_annulla(self, c):
-        from core import raccolta
-        storico = list(reversed(raccolta.stato()["storico"]))[:40]
-        i = int(c.get("i", -1))
-        if not 0 <= i < len(storico) or storico[i].get("nuovo") != c.get("nuovo"):
-            return {"ok": False, "errore": "La lista è cambiata: riprova"}
-        try:
-            raccolta.annulla(storico[i])
-        except OSError as exc:
-            return {"ok": False, "errore": f"Non riesco a rimetterlo a posto: {exc}"}
-        self.app.after(0, lambda: self.dati.arc().carica())
-        return {"ok": True}
-
-    # ------------------------------------------------------------------ controllo file
-    def _voci_controllo(self, percorsi):
-        p = set(percorsi or [])
-        return [x for x in self.controllo or [] if x["percorso"] in p]
-
-    def _ricontrolla(self, voci):
-        from core import controllo_file
-        for x in voci:
-            try:
-                x["info"] = controllo_file.leggi(x["percorso"])
-                x["problemi"] = controllo_file.valuta(x["info"], controllo_file.sottotitoli_esterni(x["percorso"]))
-            except Exception:
-                pass
-
-    def a_controlla(self, c):
-        from core import controllo_file
-        if not cartella_media():
-            return {"ok": False, "errore": "Scegli prima la cartella dei film"}
-
-        def fn(log):
-            r = controllo_file.controlla_cartella(cartella_media(), lambda i, n, nome: log(
-                f"Controllo {i} di {n}: {nome}", i / n if n else None))
-            self.controllo = r
-            gravi = sum(1 for x in r if any(p["grave"] for p in x["problemi"]))
-            return f"Controllati {len(r)} file: {gravi} da sistemare."
-        return self._job("controllo", "Controllo i file", fn)
-
-    def a_sistema_audio(self, c):
-        from core import controllo_file, streaming
-        voci = self._voci_controllo(c.get("percorsi"))
-
-        def fn(log):
-            fatti, errori = 0, []
-            for i, x in enumerate(voci, 1):
-                try:
-                    nuovo = controllo_file.sistema_audio(
-                        x["percorso"], log, lambda f, i=i, x=x: log(
-                            f"Audio {i} di {len(voci)}: {os.path.basename(x['percorso'])} ({f:.0%})", f))
-                    if nuovo:
-                        x["percorso"] = nuovo
-                        fatti += 1
-                except Exception as exc:
-                    errori.append(f"{os.path.basename(x['percorso'])}: {exc}")
-            self._ricontrolla(voci)
-            streaming.aggiorna_librerie()
-            return f"Audio sistemato in {fatti} file." + (f" Non riusciti: {len(errori)} ({errori[0]})" if errori else "")
-        return self._job("controllo", "Sistemo l'audio", fn)
-
-    def _dove(self, x):
-        from core import media, tmdb
-        a = catalogo.analizza(x["rel"])
-        dove = {}
-        if a.get("tipo") == "episodio":
-            dove = {"serie": a["serie"], "stagione": a["stagione"], "episodio": a["episodio"]}
-            try:
-                sc = media.scheda_serie(a["serie"], media._carica_cache())
-                if sc and sc.get("stato_it") is not None:
-                    dove["tmdb_id"] = sc.get("id")
-            except Exception:
-                pass
-        elif a.get("tipo") == "film":
-            dove = {"titolo": a.get("titolo"), "anno": a.get("anno")}
-            if tmdb.attivo():
-                try:
-                    f = tmdb.cerca_film(a.get("titolo", ""), a.get("anno"))
-                    if f:
-                        dove["tmdb_id"] = f["id"]
-                except RuntimeError:
-                    pass
-        return dove
-
-    def a_sottotitoli(self, c):
-        from core import sottotitoli
-        if not sottotitoli.configurato():
-            return {"ok": False, "errore": "account", "account": True}
-        voci = self._voci_controllo(c.get("percorsi"))
-
-        def fn(log):
-            fatti, non_trovati, errore = 0, 0, None
-            for i, x in enumerate(voci, 1):
-                log(f"Sottotitoli {i} di {len(voci)}: {os.path.basename(x['percorso'])}", i / len(voci))
-                try:
-                    srt, _ = sottotitoli.scarica_migliore(x["percorso"], **self._dove(x))
-                except RuntimeError as exc:
-                    errore = str(exc)
-                    if "download" in errore or "non validi" in errore:
-                        break
-                    continue
-                if srt:
-                    fatti += 1
-                else:
-                    non_trovati += 1
-            self._ricontrolla(voci)
-            testo = f"Sottotitoli italiani scaricati: {fatti}."
-            if non_trovati:
-                testo += f" Non trovati: {non_trovati}."
-            if errore:
-                testo += f" {errore}"
-            return testo
-        return self._job("controllo", "Scarico i sottotitoli", fn)
-
-    def a_sincronizza_sub(self, c):
-        from core import controllo_file, sincronia_sub
-        ffmpeg = controllo_file._strumento("ffmpeg")
-        if not ffmpeg:
-            return {"ok": False, "errore": "Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming»."}
-        coppie = []
-        for radice, _, nomi in os.walk(cartella_media()):
-            for n in nomi:
-                if os.path.splitext(n)[1].lower() in catalogo.VIDEO:
-                    v = os.path.join(radice, n)
-                    for e in controllo_file.sottotitoli_esterni(v):
-                        if e["lingua"] in controllo_file.LINGUA_ITA and e["percorso"].lower().endswith(".srt"):
-                            coppie.append((v, e["percorso"]))
-        if not coppie:
-            return {"ok": False, "errore": "Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria."}
-        if not c.get("confermato"):
-            return {"ok": False, "conferma": f"Controllo e riallineo {len(coppie)} sottotitoli italiani al parlato dei "
-                                             "video (circa 20 secondi l'uno). Quelli già giusti restano come sono; degli "
-                                             "altri tengo una copia .srt.bak."}
-
-        def fn(log):
-            spostati, giusti, dubbi = 0, 0, 0
-            for i, (v, srt) in enumerate(coppie, 1):
-                log(f"Sottotitoli {i} di {len(coppie)}: {os.path.basename(v)}", i / len(coppie))
-                try:
-                    esito = sincronia_sub.sincronizza(v, srt, ffmpeg)
-                except Exception:
-                    dubbi += 1
-                    continue
-                if esito.startswith("spostato"):
-                    spostati += 1
-                elif esito.startswith("già"):
-                    giusti += 1
-                else:
-                    dubbi += 1
-            return f"Sottotitoli: {spostati} riallineati, {giusti} già giusti, {dubbi} lasciati com'erano."
-        return self._job("controllo", "Riallineo i sottotitoli", fn)
-
-    def a_account_sottotitoli(self, c):
-        from core import sottotitoli
-        imp = impostazioni.carica()
-        pw = str(c.get("password") or "").strip()
-        if not pw and imp.get("os_password"):
-            pw = sottotitoli._password()
-        sottotitoli.salva_account(str(c.get("chiave") or ""), str(c.get("utente") or ""), pw)
-        try:
-            sottotitoli.accedi(forza=True)
-        except Exception as exc:
-            return {"ok": False, "errore": str(exc)}
-        return {"ok": True}
-
-    # ------------------------------------------------------------------ cosa sta facendo
-    def a_disco(self, c):
-        from core import attivita
-
-        def fn(log):
-            log("Guardo chi sta usando il disco")
-            self.disco = attivita.chi_usa_il_disco()
-            return "Fatto"
-        return self._job("disco", "Guardo chi usa il disco", fn)
-
-    # ------------------------------------------------------------------ TV e streaming
-    def a_streaming_controlla(self, c):
-        return {"ok": bool(self._controlla_streaming())}
-
-    def _streaming_job(self, chiave, titolo, fn):
-        def poi(_):
-            self._controlla_streaming(silenzioso=True)
-        return self._job("st_" + chiave, titolo, fn, poi)
-
-    def a_aggiorna_librerie(self, c):
-        from core import streaming
-        threading.Thread(target=streaming.aggiorna_librerie, daemon=True).start()
-        return {"ok": True}
-
-    def a_risveglio_ok(self, c):
-        impostazioni.imposta("risveglio_confermato", True)
-        self._controlla_streaming()
-        return {"ok": True}
-
-    def a_prepara(self, c):
-        from core import streaming
-        cart = cartella_media()
-        if not cart or not os.path.isdir(cart):
-            return {"ok": False, "errore": "Scegli prima la cartella dei film e delle serie (Impostazioni)."}
-
-        def fn(log):
-            installer = None
-            if not streaming.percorso_jellyfin():
-                installer = streaming.scarica_installer(log)
-            sc = streaming.scheda_di_rete()
-            log("Windows ti chiede la conferma come amministratore…")
-            esito = streaming.esegui_come_amministratore(
-                streaming.script_preparazione(installer, sc.get("nome") if sc else None, cart))
-            logging.info("preparazione streaming: %s", esito)
-            log("Avvio Jellyfin…")
-            if not streaming.avvia_server():
-                raise RuntimeError("Jellyfin non parte: riavvia il PC e premi «Ricontrolla».")
-            streaming.configura(cart, log)
-            self.app.notifica("TV e streaming pronto", "Ora installa l'app Jellyfin sulla TV.")
-            return "Jellyfin pronto: ora installa l'app Jellyfin sulla TV."
-        return self._streaming_job("prepara", "Preparo Jellyfin e il risveglio", fn)
-
-    def a_rete_privata(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Segno la rete di casa come privata… conferma la richiesta di Windows")
-            esito = streaming.esegui_come_amministratore(streaming.script_rete_privata(), timeout=120)
-            return "Rete di casa: privata" if "privata=" in (esito or "") else \
-                "Non sono riuscito a cambiare il tipo di rete"
-        return self._streaming_job("rete", "Rendo privata la rete", fn)
-
-    def a_sblocca_sospensione(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Cerco chi blocca la sospensione… conferma la richiesta di Windows")
-            esito = streaming.esegui_come_amministratore(streaming.script_blocchi_sospensione(), timeout=120)
-            ignorati = [r.split("=", 1)[1] for r in (esito or "").splitlines() if r.startswith("ignorato=")]
-            return ("Sistemato: Windows ora ignora " + ", ".join(ignorati) + ". Prova a sospendere il PC." if ignorati
-                    else "Nessun programma blocca la sospensione adesso. Se le ventole restano accese, riprova "
-                         "mentre succede.")
-        return self._job("st_sospensione", "Cerco chi blocca la sospensione", fn)
-
-    def a_salta_sigla(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Installo «Salta intro» in Jellyfin (Jellyfin si riavvia, un minuto)")
-            ok = streaming.installa_salta_sigla(log)
-            return ("Fatto: Jellyfin sta analizzando gli episodi. Quando ha finito (anche qualche ora per una libreria "
-                    "grande) sulla TV compare «Salta intro»." if ok else
-                    "Il plugin non risulta installato: riprova tra poco.")
-        return self._streaming_job("sigla", "Attivo «Salta intro»", fn)
-
-    def a_precisione(self, c):
-        from core import streaming
-
-        def fn(log):
-            righe = streaming.precisione_sigle(lambda i, n: log(f"Leggo gli episodi… {i} di {n}", i / n if n else None))
-            tot = sum(r["episodi"] for r in righe)
-            return {"testo": f"{tot} episodi: sigla riconosciuta in {sum(r['sigla'] for r in righe)}, titoli di coda in "
-                             f"{sum(r['coda'] for r in righe)}. (Alcune serie non hanno una sigla vera: lì è normale "
-                             "che manchi.)", "righe": righe}
-        return self._job("precisione", "Controllo sigle e titoli di coda", fn)
-
-    def p_precisione(self, q):
-        r = self.lavori.risultato("precisione")
-        v = self.lavori._v.get("precisione")
-        return {"in_corso": self.lavori.in_corso("precisione"), "risultato": r,
-                "testo": v["testo"] if v else ""}
-
-    def a_correggi_sigle(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Controllo dove sono le sigle")
-            n = streaming.correggi_sigle(log)
-            return f"Sigle corrette in {n} episodi." if n else "Nessuna sigla da correggere."
-        return self._job("correggi_sigle", "Correggo le sigle riconosciute male", fn)
-
-    def a_analizza_sigle(self, c):
-        from core import streaming
-        try:
-            n = streaming.analizza_sigle_ora()
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non sono riuscito a farla partire: {exc}"}
-        return {"ok": True, "testo": "Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione."
-                if n else "L'analisi è già in corso."}
-
-    def a_extra(self, c):
-        from core import streaming
-
-        def fn(log):
-            note = []
-            esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), log)
-            note += [f"{n}: {'ok' if v else 'non disponibile'}" for n, v in esito.items()]
-            if esito.get("AniList"):
-                streaming.anime_con_anilist(log)
-            streaming.attiva_anteprime(log)
-            note.append("Anteprime: attivate")
-            return "Fatto. " + " · ".join(note)
-        return self._streaming_job("extra", "Installo gli extra di Jellyfin", fn)
-
-    def a_saghe(self, c):
-        from core import media, streaming, tmdb
-        a = self.dati.arc()
-        if not a.film or not tmdb.attivo() or not impostazioni.carica().get("jellyfin_token"):
-            return {"ok": False, "errore": "Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."}
-
-        def fn(log):
-            n = streaming.crea_collezioni(media.saghe_libreria(a.film), log)
-            return f"Saghe sulla TV: {n} collezioni pronte in Jellyfin." if n else \
-                "Nessuna saga con almeno due film nella libreria (o Jellyfin non ha ancora letto i film)."
-        return self._job("st_saghe", "Creo le saghe", fn)
-
-    def a_nvidia(self, c):
-        from core import streaming
-
-        def fn(log):
-            streaming.attiva_nvidia()
-            return "Fatto: Jellyfin ora usa la scheda video NVIDIA per le conversioni al volo."
-        return self._streaming_job("nvidia", "Attivo la scheda video", fn)
-
-    def a_pc_leggero(self, c):
-        from core import pc_leggero
-
-        def fn(log):
-            pc_leggero.sistema(log)
-            impostazioni.imposta("pc_leggero", True)
-            return "Scansioni di Jellyfin sistemate."
-        return self._streaming_job("leggero", "Sistemo le scansioni di Jellyfin", fn)
-
-    def a_installa_ts(self, c):
-        from core import fuori_casa
-        winget = fuori_casa.installa()
-        return {"ok": True, "testo": "Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla»."
-                if winget else "Ho aperto la pagina di Tailscale: scarica e installa, poi premi «Ricontrolla»."}
-
-    def a_accedi_ts(self, c):
-        from core import fuori_casa
-
-        def fn(log):
-            log("Apro l'accesso a Tailscale nel browser")
-            ok = fuori_casa.accedi()
-            return "Entra nel browser, poi premi «Ricontrolla»." if ok else \
-                "Usa l'icona di Tailscale vicino all'orologio › Log in, poi «Ricontrolla»."
-        return self._job("st_ts", "Accesso a Tailscale", fn)
-
-    # ------------------------------------------------------------------ al telefono
-    def a_tel_imposta(self, c):
-        """Cambia una casella o una cartella e salva, come nella pagina classica."""
-        k, v = c.get("chiave"), c.get("valore")
-        if k == "chiedi_visto":
-            impostazioni.imposta("tel_chiedi_visto", bool(v))
-            return {"ok": True}
-        if k not in ("pc", "tel", "auto", "altrove", "prossimi", "togli_visti", "specchio", "doppia", "ordina", "titoli",
-                     "ordina_pc"):
-            return {"ok": False}
-        pg = self._tel()
-
-        def metti():
-            getattr(pg, k).set(v)
-            pg.salva()
-        principale(self.app, metti)
-        return {"ok": True}
-
-    def a_tel_chiedi_visti(self, c):
-        """Notifiche «✓ L'ho visto» per i video già sul telefono (copiati prima di attivare ntfy) non ancora visti."""
-        from core import android, notifiche_tel, sincronizza, visti, visti_telefono
-        if not notifiche_tel.attive():
-            return {"ok": False, "errore": "Attiva prima le notifiche sul telefono (Impostazioni › Notifiche anche sul telefono)."}
-        pg = self._tel()
-        pc, tel, ordina, titoli = principale(self.app, lambda: (pg.pc.get(), pg.tel.get(), pg.ordina.get(), pg.titoli.get()))
-        ser = pg._telefono(avvisa=False)
-        if not ser:
-            return {"ok": False, "errore": "Non trovo il telefono: deve essere collegato (cavo o Wi-Fi)."}
-
-        def fn(log):
-            log("Guardo cosa c'è sul telefono")
-            gia = sincronizza.copiati_prima(android.id_stabile(ser), tel)
-            loc = sincronizza.elenco_locale(pc)
-            if ordina:
-                loc = catalogo.applica_a_locali(loc, titoli, pc)
-            d = visti.carica()
-            da_chiedere = []
-            for rel in sorted(gia):
-                if rel not in loc:
-                    continue
-                a = catalogo.analizza(rel)
-                if a.get("tipo") == "episodio":
-                    if (a.get("stagione"), a.get("episodio")) in visti.episodi_visti(d, a.get("serie") or ""):
-                        continue
-                elif a.get("tipo") == "film":
-                    if visti.film_visto(d, a.get("titolo") or ""):
-                        continue
-                else:
-                    continue
-                da_chiedere.append((rel, loc[rel][1]))
-            vecchia = impostazioni.carica().get("tel_chiedi_visto", True)
-            impostazioni.imposta("tel_chiedi_visto", True)
-            try:
-                n = visti_telefono.chiedi(da_chiedere)
-            finally:
-                impostazioni.imposta("tel_chiedi_visto", vecchia)
-            return (f"Inviate le notifiche per {len(da_chiedere)} video: quando ne finisci uno tocca il suo «✓»."
-                    if da_chiedere else "Sul telefono non ci sono video da segnare: risultano già tutti visti.")
-        return self._job("tel_chiedi", "Notifiche «L'ho visto» per il telefono", fn)
-
-    def a_tel_scegli_pc(self, c):
-        p = scegli_cartella(self.app, "Cartella del PC da copiare sul telefono")
-        if p:
-            self.a_tel_imposta({"chiave": "pc", "valore": p})
-        return {"ok": bool(p), "percorso": p}
-
-    def _tel_valido(self, pg):
-        pc, tel = principale(self.app, lambda: (pg.pc.get(), pg.tel.get()))
-        if not pc or not os.path.isdir(pc):
-            return "Scegli una cartella del PC valida."
-        if not tel.startswith("/sdcard/"):
-            return "La cartella del telefono deve iniziare con /sdcard/"
-        return None
-
-    def a_tel_avvia(self, c):
-        pg = self._tel()
-        errore = self._tel_valido(pg)
-        if errore:
-            return {"ok": False, "errore": errore}
-        if pg.in_corso:
-            return {"ok": False, "errore": "Sto già copiando"}
-        principale(self.app, lambda: (setattr(pg, "finito_testo", ""), pg.avvia()))
-        return {"ok": True}
-
-    def a_tel_ferma(self, c):
-        self._tel().stop.set()
-        return {"ok": True}
-
-    def a_tel_differenze(self, c):
-        pg = self._tel()
-        errore = self._tel_valido(pg)
-        if errore:
-            return {"ok": False, "errore": errore}
-        principale(self.app, pg.differenze)
-        return {"ok": True}
-
-    def a_tel_wifi(self, c):
-        pg = self._tel()
-        principale(self.app, pg.attiva_wifi)
-        return {"ok": True}
-
-    def a_tel_associa(self, c):
-        from core import android
-        pg = self._tel()
-        p, k, cod = (str(c.get(x) or "").strip() for x in ("pair", "connetti", "codice"))
-        if not (p and k and cod):
-            return {"ok": False, "errore": "Compila tutti e tre i campi."}
-        try:
-            if not android.percorso_adb():
-                android.scarica_adb(pg.scrivi)
-            android.associa(p, cod, pg.scrivi)
-            if not android.connetti(k):
-                raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
-            principale(self.app, lambda: pg._ricorda_wifi(k))
-        except Exception as exc:
-            return {"ok": False, "errore": str(exc)}
-        return {"ok": True}
-
-    def a_tel_cartelle(self, c):
-        """Sottocartelle di una cartella del telefono (per sceglierne una)."""
-        import posixpath
-        from core import sincronizza
-        pg = self._tel()
-        ser = pg._telefono(avvisa=False)
-        if not ser:
-            return {"ok": False, "errore": "Nessun telefono trovato: collegalo con il cavo (Debug USB attivo) oppure "
-                                           "configura il Wi-Fi."}
-        radice = "/sdcard"
-        p = str(c.get("percorso") or radice).rstrip("/") or radice
-        if not p.startswith(radice):
-            p = radice
-        if c.get("nuova"):
-            nome = str(c["nuova"]).replace("/", "-").strip(". ")
-            if nome:
-                p = posixpath.join(p, nome)
-                sincronizza.crea_cartella(ser, p)
-        try:
-            nomi = sincronizza.sottocartelle(ser, p)
-        except Exception as exc:
-            return {"ok": False, "errore": str(exc), "percorso": p}
-        return {"ok": True, "percorso": p, "nomi": nomi, "radice": radice}
-
-    def a_anteprima(self, c):
-        from core import media
-        pg = self._tel()
-        pc, titoli = principale(self.app, lambda: (pg.pc.get(), pg.titoli.get()))
-        if not pc or not os.path.isdir(pc):
-            return {"ok": False, "errore": "Scegli prima la cartella del PC."}
-        self.lavori._v.pop("anteprima", None)
-        return self._job("anteprima", "Controllo i nomi online", lambda log: media.verifica_nomi(pc, titoli=titoli))
-
-    def _salva_scelte(self, c):
-        from core import media
-        voci = self.lavori.risultato("anteprima") or []
-        spunte = c.get("spunte") or {}
-        nomi = c.get("nomi") or {}
-        cor = catalogo.correzioni()
-        for v in voci:
-            spuntato = bool(spunte.get(v["rel"], v["stato"] == media.SICURO))
-            o = v["originale"]
-            cor["escludi"].discard(o)
-            cor["conferma"].discard(o)
-            if not spuntato:
-                cor["escludi"].add(o)
-            elif v["stato"] != media.SICURO or v["motivo"] == "confermato da te":
-                cor["conferma"].add(o)
-        for vecchio, nuovo in nomi.items():
-            nuovo = str(nuovo).strip()
-            if nuovo and nuovo != vecchio:
-                cor["serie"][catalogo.chiave(vecchio)] = nuovo
-                for v in voci:
-                    if v.get("serie") == vecchio and spunte.get(v["rel"], v["stato"] == media.SICURO):
-                        cor["conferma"].add(v["originale"])
-                    sorgente = catalogo.analizza(v["originale"])
-                    if v.get("serie") == vecchio and sorgente.get("serie"):
-                        cor["serie"][catalogo.chiave(sorgente["serie"])] = nuovo
-        catalogo.salva_correzioni(cor)
-
-    def a_anteprima_salva(self, c):
-        self._salva_scelte(c)
-        return self.a_anteprima({})
-
-    def a_anteprima_riordina(self, c):
-        from core import media, sincronizza
-        pg = self._tel()
-        pc, titoli = principale(self.app, lambda: (pg.pc.get(), pg.titoli.get()))
-        self._salva_scelte(c)
-        mappa = media.mappa_sicura(pc, list(sincronizza.elenco_locale(pc)), titoli)
-        n = sum(1 for a, b in mappa.items() if a != b)
-        if not n:
-            return {"ok": False, "errore": "Niente da rinominare con le scelte attuali."}
-        if not c.get("confermato"):
-            return {"ok": False, "conferma": f"Rinomino e sposto {n} file (solo quelli spuntati) dentro {pc}. Potrai "
-                                             "annullare con «Annulla il riordino del PC»."}
-        try:
-            catalogo.riordina_pc(pc, mappa, pg.scrivi)
-        except OSError as exc:
-            return {"ok": False, "errore": f"Riordino non completato: {exc}"}
-        return {"ok": True, "testo": f"Riordinati {n} file sul PC."}
-
-    def a_anteprima_annulla_pc(self, c):
-        pg = self._tel()
-        pc = principale(self.app, lambda: pg.pc.get())
-        try:
-            catalogo.annulla_riordino(pc, pg.scrivi)
-        except (OSError, ValueError) as exc:
-            return {"ok": False, "errore": f"Non riesco ad annullare: {exc}"}
-        return {"ok": True}
-
-    # ------------------------------------------------------------------ impostazioni
-    def a_libreria_riprova(self, c):
-        """Riprova a leggere la libreria dopo un errore."""
-        a = self.dati.arc()
-        a.errore = ""
-        a.ultimo_tentativo = 0
-        self.app.after(0, a.carica)
-        return {"ok": True}
-
-    def a_cartella_media(self, c):
-        p = scegli_cartella(self.app, "Cartella dei film e delle serie")
-        if not p:
-            return {"ok": False}
-        impostazioni.imposta("cartella_media", p)
-        self.app.after(0, lambda: self.dati.arc().carica(forza=True))
-        return {"ok": True, "percorso": p}
-
-    def a_tmdb(self, c):
-        from core import tmdb
-        k = str(c.get("chiave") or "").strip()
-        if k and not tmdb.prova_chiave(k):
-            return {"ok": False, "errore": "La chiave non funziona: controlla di averla copiata tutta."}
-        impostazioni.imposta("tmdb_chiave", k)
-        impostazioni.imposta("nomi_italiani", bool(c.get("italiano", True)))
-        a = self.dati.arc()
-
-        def ricarica():
-            a.analisi = None
-            a.carica(forza=True)
-        self.app.after(0, ricarica)
-        self.lavori._v.pop("consigli", None)
-        return {"ok": True, "testo": "Chiave salvata: ora tutto in italiano." if k else "Chiave tolta."}
-
-    def a_avvio(self, c):
-        from core import sfondo
-        try:
-            sfondo.imposta_avvio(bool(c.get("valore")))
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non riesco a cambiarlo: {exc}"}
-        return {"ok": True}
-
-    def a_prova_ntfy(self, c):
-        from core import notifiche_tel
-        try:
-            ok = notifiche_tel.invia("MyCinema", "Prova: le notifiche arrivano anche qui 🎬", sempre=True, attendi=True)
-        except Exception as exc:
-            return {"ok": False, "errore": f"Invio non riuscito: {exc}"}
-        return {"ok": bool(ok), "testo": "Notifica di prova inviata: controlla il telefono." if ok else
-                "Invio non riuscito."}
-
-    @staticmethod
-    def _agg_breve(info):
-        return {"versione": info["versione"], "dimensione": gb(info["dimensione"]) if info.get("dimensione") else "",
-                "novita": (info.get("novita") or "Miglioramenti e correzioni.")}
-
-    def p_aggiornamento(self, q):
-        from core.versione import VERSIONE
-        return {"attuale": VERSIONE, "aggiornamento": self._agg_breve(self.agg_info) if self.agg_info else None,
-                "in_corso": self.lavori.in_corso("aggiornamento")}
-
-    def a_aggiornamenti(self, c):
-        """Controllo a mano: c'è una versione nuova? Se no, le novità di quella che hai."""
-        from core import aggiornamenti
-        from core.versione import VERSIONE
-        if not aggiornamenti.repo():
-            return {"ok": False, "errore": "Manca il repository degli aggiornamenti."}
-        try:
-            info = aggiornamenti.controlla()
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non riesco a controllare gli aggiornamenti: {exc}"}
-        if info:
-            self.agg_info = info
-            return {"ok": True, "aggiornamento": self._agg_breve(info), "attuale": VERSIONE}
-        try:
-            novita = aggiornamenti.novita_versione()
-        except Exception:
-            novita = ""
-        return {"ok": True, "aggiornamento": None, "attuale": VERSIONE, "novita": novita}
-
-    def a_installa_aggiornamento(self, c):
-        from core import aggiornamenti
-        info = self.agg_info
-        if not info:
-            return {"ok": False, "errore": "Nessun aggiornamento da installare"}
-
-        def fn(log):
-            cmd = aggiornamenti.installa(info, lambda f: log(f"Scarico la versione {info['versione']}… {f:.0%}", f),
-                                         log=log)
-            log("Installo e riavvio MyCinema…")
-
-            def chiudi():
-                self.app.prima_di_aggiornare()
-                self.app.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
-            self.app.after(0, chiudi)
-            return "Installo e riavvio MyCinema…"
-        return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
-
-    def a_backup_ora(self, c):
-        from core import backup
-
-        def fn(log):
-            cart = backup.fai(log)
-            return f"Backup fatto: {cart}"
-        return self._job("backup", "Faccio il backup", fn)
-
-    def a_backup_cartella(self, c):
-        p = scegli_cartella(self.app, "Dove salvo il backup? (meglio un disco diverso da C:)")
-        if p:
-            impostazioni.imposta("backup_cartella", p)
-        return {"ok": bool(p)}
-
-    def a_backup_ripristina(self, c):
-        from core import backup
-        nome = str(c.get("nome") or "")
-        if nome not in backup.elenco():
-            return {"ok": False, "errore": "Backup non trovato"}
-        try:
-            backup.ripristina_mycinema(nome)
-        except Exception as exc:
-            return {"ok": False, "errore": f"Ripristino non riuscito: {exc}"}
-        self.app.after(1500, self.app.esci)
-        return {"ok": True}
+from core.ui_web_pagine import _diagnostica_server, _riepilogo_rete
+
+
+def main():
+    assert streaming.interpreta_regole_firewall('[{"Profile":"Private","RemoteAddress":"LocalSubnet"}]', "Private")["stato"] == "regola_consentita"
+    limitata = streaming.interpreta_regole_firewall('[{"Profile":"Domain","RemoteAddress":"10.0.0.0/8"}]', "Private")
+    assert limitata["stato"] == "regola_limitata"
+    assert streaming.interpreta_regole_firewall("[]", "Private")["stato"] == "regola_non_trovata"
+    assert streaming.interpreta_regole_firewall("non json", "Private")["stato"] == "non_verificabile"
+    righe = _diagnostica_server({
+        "info": {"Id": "server"},
+        "accesso": {"stato": "ok"},
+        "porta_rete": {"stato": "raggiungibile_in_rete"},
+        "firewall": {"stato": "regola_consentita"},
+        "ascolto": {"stato": "tutte_interfacce", "indirizzi": ["0.0.0.0"]},
+        "installato": True,
+        "profilo": "Private",
+        "scheda": {"descrizione": "Ethernet", "velocita": "1 Gbps"},
+        "tailscale": {"installato": True, "collegato": True},
+        "nvidia": "NVIDIA GeForce",
+        "accelerazione": "nvenc",
+    }, True)
+    assert len(righe) == 9
+    assert all(r["ok"] for r in righe)
+    assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
+    assert righe[1]["stato"] == "Raggiungibile"
+    assert righe[2]["stato"] == "Tutte le interfacce"
+    assert righe[-1]["stato"] == "Regola TCP 8096 presente"
+    assert righe[4]["stato"] == "Privata"
+    assert "1 Gbps" in righe[5]["dettaglio"]
+    assert next(x for x in righe if x["nome"] == "Accelerazione video")["stato"] == "Attiva"
+
+    non_pronto = _diagnostica_server({
+        "info": None, "installato": False, "profilo": "Public",
+        "scheda": None, "tailscale": {"installato": True, "collegato": False},
+    }, False)
+    assert non_pronto[0]["stato"] == "Non installato" and not non_pronto[0]["ok"]
+    assert non_pronto[3]["stato"] == "Non trovato" and not non_pronto[3]["ok"]
+    assert non_pronto[4]["stato"] == "Pubblica" and not non_pronto[4]["ok"]
+    assert non_pronto[6]["stato"] == "Non collegato" and not non_pronto[6]["ok"]
+
+    base = {"installato": True, "profilo": "Private", "scheda": None, "firewall": {"stato": "regola_non_trovata"}}
+    assert _diagnostica_server({**base, "info": None}, True)[0]["stato"] == "Non raggiungibile"
+    assert _diagnostica_server({**base, "info": {"Id": "server"}}, False)[0]["stato"] == "Token mancante"
+    errato = _diagnostica_server({**base, "info": {"Id": "server"},
+                                  "accesso": {"stato": "token_non_valido", "codice": 401}}, True)
+    assert errato[0]["stato"] == "Token non valido"
+    api = _diagnostica_server({**base, "info": {"Id": "server"},
+                               "accesso": {"stato": "api_non_disponibile", "codice": 503}}, True)
+    assert api[0]["stato"] == "API non disponibile"
+    rete_api = _diagnostica_server({**base, "info": {"Id": "server"},
+                                    "accesso": {"stato": "rete_non_raggiungibile"}}, True)
+    assert rete_api[0]["stato"] == "Connessione API fallita"
+    ok_api = _diagnostica_server({**base, "info": {"Id": "server"},
+                                  "accesso": {"stato": "ok"}}, True)
+    assert ok_api[0]["stato"] == "Attivo" and ok_api[0]["ok"]
+    rete = _riepilogo_rete({
+        "ip": "192.168.1.25", "profilo": "Private",
+        "scheda": {"descrizione": "Ethernet Intel", "velocita": "1 Gbps"},
+    }, [{"nome": "Samsung TV", "app": "Jellyfin Tizen", "sta_guardando": "Film"}])
+    assert rete["profilo"] == "Privata"
+    assert rete["ip"] == "192.168.1.25"
+    assert rete["scheda"] == "Ethernet Intel" and rete["velocita"] == "1 Gbps"
+    assert rete["conteggio"] == 1 and rete["dispositivi_attivi"][0]["guarda"]
+    vuota = _riepilogo_rete({"ip": "127.0.0.1"}, [])
+    assert vuota["ip"] == "Non rilevato" and vuota["conteggio"] == 0
+    fw = next(x for x in righe if x["nome"] == "Firewall Windows")
+    assert "non garantisce" in fw["dettaglio"] and "limiti di profilo" in fw["dettaglio"]
+    print("OK diagnostica server: stati, rete locale e dispositivi Jellyfin")
+
+
+if __name__ == "__main__":
+    main()
+
+
+
+def prova_registro_lavori():
+    import threading
+    import time
+    from core.ui_web_pagine import Lavori
+
+    lavori = Lavori()
+    avvio, finito = threading.Event(), threading.Event()
+
+    def riuscito(log):
+        avvio.set()
+        finito.wait(3)
+        log("Elaborazione dati", 0.5)
+        return "Completato"
+
+    assert lavori.avvia("prova", "Prova registro", riuscito, poi=lambda r: None)
+    assert avvio.wait(2), "Il lavoro non è partito"
+    assert not lavori.avvia("prova", "Duplicato", riuscito)
+    finito.set()
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and lavori.in_corso("prova"):
+        threading.Event().wait(0.02)
+    assert not lavori.in_corso("prova"), "Il lavoro non si è chiuso"
+    storico = lavori.storico()
+    assert storico and storico[0]["titolo"] == "Prova registro"
+    assert storico[0]["esito"] == "ok" and storico[0]["testo"] == "Completato"
+
+    blocco_errore = threading.Event()
+    avvio_errore = threading.Event()
+    def fallito(log):
+        avvio_errore.set()
+        blocco_errore.wait(3)
+        raise RuntimeError("errore di prova")
+    assert lavori.avvia("errore", "Prova errore", fallito)
+    assert avvio_errore.wait(2), "Il lavoro di errore non è partito"
+    assert lavori.in_corso("errore")
+    blocco_errore.set()
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and lavori.in_corso("errore"):
+        threading.Event().wait(0.02)
+    assert not lavori.in_corso("errore")
+    storico = lavori.storico()
+    assert storico[0]["titolo"] == "Prova errore" and storico[0]["esito"] == "errore"
+
+
+def prova_interfacce_ascolto():
+    from core import streaming
+    assert streaming.interpreta_ascolto_jellyfin('["127.0.0.1", "::1"]')["stato"] == "solo_locale"
+    assert streaming.interpreta_ascolto_jellyfin('["0.0.0.0"]')["stato"] == "tutte_interfacce"
+    specifico = streaming.interpreta_ascolto_jellyfin('["192.168.1.25"]')
+    assert specifico["stato"] == "indirizzo_specifico" and specifico["indirizzi"] == ["192.168.1.25"]
+    assert streaming.interpreta_ascolto_jellyfin("[]")["stato"] == "nessun_ascolto"
+    print("OK interfacce di ascolto Jellyfin")
+
+
+def prova_diagnostica_accesso():
+    import io
+    import urllib.error
+    from unittest.mock import patch
+    from core import streaming
+
+    class Risposta:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    with patch("core.streaming.urllib.request.urlopen", return_value=Risposta()):
+        assert streaming.diagnostica_accesso("token-di-prova") == {"stato": "ok"}
+    errore_401 = urllib.error.HTTPError("url", 401, "Unauthorized", {}, io.BytesIO(b""))
+    with patch("core.streaming.urllib.request.urlopen", side_effect=errore_401):
+        risultato = streaming.diagnostica_accesso("token-segreto")
+        assert risultato == {"stato": "token_non_valido", "codice": 401}
+        assert "token-segreto" not in repr(risultato)
+    errore_503 = urllib.error.HTTPError("url", 503, "Unavailable", {}, io.BytesIO(b""))
+    with patch("core.streaming.urllib.request.urlopen", side_effect=errore_503):
+        assert streaming.diagnostica_accesso("token") == {"stato": "api_non_disponibile", "codice": 503}
+    with patch("core.streaming.urllib.request.urlopen",
+               side_effect=urllib.error.URLError("rete assente")):
+        assert streaming.diagnostica_accesso("token") == {"stato": "rete_non_raggiungibile"}
+
+    print("OK verifica accesso Jellyfin: autenticazione, API e rete")
+
+
+def prova_diagnostica_porta_rete():
+    from unittest.mock import patch
+    from core import streaming
+
+    class Connessione:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    with patch("core.streaming.socket.create_connection", return_value=Connessione()):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "raggiungibile_in_rete", "locale": True, "rete": True}
+
+    with patch("core.streaming.socket.create_connection",
+               side_effect=[Connessione(), OSError("connessione LAN rifiutata")]):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "rete_non_raggiungibile", "locale": True, "rete": False}
+
+    with patch("core.streaming.socket.create_connection", side_effect=OSError("server spento")):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "server_non_raggiungibile", "locale": False, "rete": False}
+
+    esito = streaming.diagnostica_porta_rete("127.0.0.1")
+    assert esito == {"stato": "ip_locale_non_disponibile", "locale": None, "rete": None}
+    print("OK controllo porta 8096: locale, rete e server spento")
+
+
+
+def prova_diagnostica_firewall():
+    from unittest.mock import patch
+    from core import streaming
+
+    with patch("core.streaming._ps", return_value="presente") as ps:
+        assert streaming.diagnostica_firewall() == {"stato": "regola_consentita"}
+        comando = ps.call_args.args[0]
+        assert "Get-NetFirewallRule" in comando
+        assert "Get-NetFirewallPortFilter" in comando
+        assert not any(x in comando for x in ("Set-NetFirewallRule", "New-NetFirewallRule",
+                                               "Remove-NetFirewallRule", "netsh advfirewall"))
+
+    with patch("core.streaming._ps", return_value="assente"):
+        assert streaming.diagnostica_firewall() == {"stato": "regola_non_trovata"}
+    with patch("core.streaming._ps", return_value=""):
+        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+    with patch("core.streaming._ps", side_effect=OSError("PowerShell non disponibile")), \
+            patch("core.streaming.logging.exception"):
+        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+
+    base = {"installato": True, "profilo": "Private", "scheda": None,
+            "firewall": {"stato": "regola_non_trovata"},
+            "ascolto": {"stato": "solo_locale", "indirizzi": ["127.0.0.1"]},
+            "porta_rete": {"stato": "rete_non_raggiungibile"},
+            "info": {"Id": "server"}, "accesso": {"stato": "ok"}}
+    righe = _diagnostica_server(base, True)
+    ascolto = next(x for x in righe if x["nome"] == "Interfaccia di ascolto")
+    firewall = next(x for x in righe if x["nome"] == "Firewall Windows")
+    rete = next(x for x in righe if x["nome"] == "Accesso dalla rete locale")
+    assert ascolto["stato"] == "Solo sul PC" and not ascolto["ok"]
+    assert firewall["stato"] == "Regola TCP 8096 non trovata" and not firewall["ok"]
+    assert rete["stato"] == "Non raggiungibile dalla rete" and not rete["ok"]
+
+    base["firewall"] = {"stato": "non_verificabile"}
+    firewall = next(x for x in _diagnostica_server(base, True) if x["nome"] == "Firewall Windows")
+    assert firewall["stato"] == "Non verificabile" and not firewall["ok"]
+    print("OK diagnostica firewall: sola lettura, esiti e suggerimenti coerenti")
+
+
+if __name__ == "__main__":
+    prova_registro_lavori()
+    print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")
+    prova_interfacce_ascolto()
+    prova_diagnostica_accesso()
+    prova_diagnostica_porta_rete()
+    prova_diagnostica_firewall()

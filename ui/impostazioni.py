@@ -442,7 +442,7 @@ class PaginaImpostazioni(ctk.CTkFrame):
                 return
             if not messagebox.askyesno(
                 "Conferma ripristino profilo",
-                f"Ripristino il profilo {scelta_profilo.get()} dal backup {nome}?\\n\\n"
+                f"Ripristino il profilo {scelta_profilo.get()} dal backup {nome}?\n\n"
                 "Verranno sostituiti solo i suoi dati personali e, se presente nel backup, il suo archivio "
                 "credenziali. Gli altri profili resteranno invariati. MyCinema si chiuderà al termine."
             ):
@@ -461,8 +461,8 @@ class PaginaImpostazioni(ctk.CTkFrame):
             w.destroy()
             messaggio = "Ripristino completato. Gli altri profili non sono stati modificati."
             if esito.get("sicurezza"):
-                messaggio += f"\\nCopia di sicurezza del profilo precedente: {esito['sicurezza']}"
-            messagebox.showinfo("MyCinema", messaggio + "\\nMyCinema si chiude: riaprilo.")
+                messaggio += f"\nCopia di sicurezza del profilo precedente: {esito['sicurezza']}"
+            messagebox.showinfo("MyCinema", messaggio + "\nMyCinema si chiude: riaprilo.")
             self.app.esci()
 
         bottone(w, "Ripristina profilo", conferma, width=180, height=34).pack(pady=(0, 14))

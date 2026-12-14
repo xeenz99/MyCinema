@@ -78,6 +78,21 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         self.assertNotIn("jellyfin_password", nuove)
         self.assertTrue(Path(self.temp.name, "credenziali", "principale.dpapi").is_file())
 
+    def test_crea_nuovo_profilo_solo_dopo_autenticazione_verificata(self):
+        voce = streaming.crea_profilo_autenticato("Profilo Alice", "alice", "password-segreta")
+        self.assertEqual(voce["jellyfin_id"], "jf-user-1")
+        self.assertNotEqual(voce["id"], "principale")
+        archivio = credenziali.carica(voce["id"])
+        self.assertEqual(archivio["token"], "token-test")
+        self.assertEqual(archivio["jellyfin_id"], "jf-user-1")
+        self.assertEqual(profili.id_attivo(), "principale")
+
+    def test_creazione_profilo_rifiuta_account_gia_usato(self):
+        profili.aggiorna_identita("principale", "jf-user-1", "alice")
+        with self.assertRaises(ValueError):
+            streaming.crea_profilo_autenticato("Duplicato", "alice", "password-segreta")
+        self.assertEqual(len(profili.elenco()), 1)
+
     def test_verifica_e_completa_un_profilo_con_id_non_ancora_registrato(self):
         credenziali.salva("principale", {"utente": "alice", "password": "pw",
                                          "token": "token-test", "jellyfin_id": "jf-user-1"})

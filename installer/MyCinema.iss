@@ -31,7 +31,7 @@ Name: "desktopicon"; Description: "Crea un'icona sul desktop"; GroupDescription:
 
 [Files]
 Source: "..\dist\MyCinema\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\dist\MyCinemaLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\MyCinemaLauncher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"

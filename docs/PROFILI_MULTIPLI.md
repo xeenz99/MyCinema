@@ -26,8 +26,8 @@ La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta
 
 Questi elementi descrivono il server o la macchina, non la persona:
 - Installazione Jellyfin, librerie, percorsi dei media e configurazione del server.
-- Cartelle di Raccolta, sorgenti monitorate e storico delle operazioni sui file (`raccolta.json`).
-- Configurazione di sincronizzazione Android e registri dei file copiati per dispositivo (`sincronizza.json`, `sync_*.json`).
+- Cartelle di Raccolta e destinazione dei file, che puntano a cartelle condivise sul PC.
+- Strumenti ADB e rilevamento dei dispositivi Android; le preferenze di sincronizzazione e i registri dei file copiati restano personali per profilo.
 - Database/cache di metadati TMDB e TVmaze (`mycinema.db` e cache correlate).
 - Strumenti ADB, log, locandine, anteprime e cache ricostruibili.
 - Impostazioni di sistema come tema, avvio, notifiche, percorsi e manutenzione.
@@ -46,7 +46,7 @@ Ogni profilo deve avere almeno:
 - Preferenze realmente personali, da separare dalle impostazioni macchina dopo una classificazione puntuale.
 - Risultati e cache in memoria di statistiche, attività, consigli e contenuti recenti.
 
-Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json`, `pulizia_visti.json`, `sonno.json` e `tel_da_confermare.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.
+Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json`, `pulizia_visti.json`, `sonno.json`, `tel_da_confermare.json`, `preferenze.json`, `raccolta.json`, `sincronizza.json` e `sync_*.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.
 
 Registro globale dei profili:
 `%LOCALAPPDATA%/MyCinema/profili.json`, con ID stabile, nome, ID Jellyfin, riferimento alla credenziale e profilo attivo. Non inserire password o token direttamente nel registro.

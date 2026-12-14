@@ -636,6 +636,35 @@ class ProveCicloVita(unittest.TestCase):
             self.assertFalse(fuori_casa.accedi(stop=stop))
         popen.assert_not_called()
 
+    def test_tailscale_interrotto_termina_il_processo_cli(self):
+        import io
+
+        class ProcessoFinto:
+            def __init__(self):
+                self.stdout = io.StringIO("")
+                self.terminato = False
+            def poll(self):
+                return 0 if self.terminato else None
+            def terminate(self):
+                self.terminato = True
+            def wait(self, timeout=None):
+                self.terminato = True
+                return 0
+            def kill(self):
+                self.terminato = True
+
+        stop = threading.Event()
+        processo = ProcessoFinto()
+
+        def avvia(*args, **kwargs):
+            stop.set()
+            return processo
+
+        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
+              mock.patch.object(fuori_casa.subprocess, "Popen", side_effect=avvia)):
+            self.assertFalse(fuori_casa.accedi(stop=stop))
+        self.assertTrue(processo.terminato)
+
     def test_tailscale_termina_il_cli_dopo_apertura_browser(self):
         import io
 

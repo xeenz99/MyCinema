@@ -101,7 +101,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('overflow-wrap: anywhere;', CSS)
         self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', CSS)
         self.assertIn('justify-content: center;', CSS)
-        self.assertIn('.hero-testi { left: 20px; right: auto; bottom: 82px; width: calc(100% - 40px); max-width: calc(100% - 40px); min-width: 0; }', CSS)
+        self.assertIn('right: 20px;', CSS)
+        self.assertIn('.hero-testi > *, .hero p.trama { max-width: 100%; min-width: 0; }', CSS)
 
 
     def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):

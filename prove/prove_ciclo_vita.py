@@ -59,14 +59,15 @@ class ProveCicloVita(unittest.TestCase):
 
     def test_server_web_chiude_server_e_thread(self):
         server = object.__new__(ui_web.Server)
-        server.httpd = mock.Mock()
+        httpd = mock.Mock()
+        server.httpd = httpd
         server._thread_server = mock.Mock()
         server._thread_server.is_alive.return_value = False
         server.porta = 12345
         server.chiave = "chiave-temporanea"
         self.assertTrue(server.chiudi())
-        server.httpd.shutdown.assert_called_once_with()
-        server.httpd.server_close.assert_called_once_with()
+        httpd.shutdown.assert_called_once_with()
+        httpd.server_close.assert_called_once_with()
         server._thread_server.join.assert_called_once_with(timeout=2)
         self.assertIsNone(server.httpd)
         self.assertIsNone(server.porta)
@@ -81,12 +82,13 @@ class ProveCicloVita(unittest.TestCase):
 
     def test_server_web_se_thread_non_si_ferma_segnala_errore(self):
         server = object.__new__(ui_web.Server)
-        server.httpd = mock.Mock()
+        httpd = mock.Mock()
+        server.httpd = httpd
         server._thread_server = mock.Mock()
         server._thread_server.is_alive.return_value = True
         self.assertFalse(server.chiudi())
-        server.httpd.shutdown.assert_called_once_with()
-        server.httpd.server_close.assert_called_once_with()
+        httpd.shutdown.assert_called_once_with()
+        httpd.server_close.assert_called_once_with()
 
     def test_chiusura_ferma_la_coda_locandine(self):
         class PoolFinto:

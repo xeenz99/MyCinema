@@ -6,6 +6,9 @@ on:
       - hardening/stabilita-1.7.x
     paths:
       - "core/streaming.py"
+      - "core/sincronizza.py"
+      - "core/android.py"
+      - "prove/prove_android.py"
       - "core/backup.py"
       - "prove/prove_backup.py"
       - "core/pc_leggero.py"
@@ -24,8 +27,10 @@ jobs:
       - name: Installa dipendenze
         run: python -m pip install -r requisiti.txt
       - name: Compila i moduli interessati
-        run: python -m py_compile MyCinema.py core/streaming.py core/pc_leggero.py core/backup.py ui/pagine_media.py prove/prove_ciclo_vita.py prove/prove_backup.py
+        run: python -m py_compile MyCinema.py core/streaming.py core/pc_leggero.py core/backup.py core/sincronizza.py core/android.py ui/pagine_media.py prove/prove_ciclo_vita.py prove/prove_backup.py prove/prove_android.py
       - name: Prove ciclo di vita e manutenzione Jellyfin
         run: python prove/prove_ciclo_vita.py
       - name: Prove di integrità e interruzione backup
         run: python prove/prove_backup.py
+      - name: Prove di timeout e arresto ADB
+        run: python prove/prove_android.py

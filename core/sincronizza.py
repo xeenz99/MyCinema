@@ -137,6 +137,15 @@ def filtra_gia_presenti(da_copiare, locali, altrove):
 
 
 # --------------------------------------------------------------------------- copia
+class _StopComposto:
+    """Segnale di stop attivo quando si chiude la sincronizzazione o il monitor."""
+    def __init__(self, *eventi):
+        self.eventi = eventi
+
+    def is_set(self):
+        return any(e.is_set() for e in self.eventi)
+
+
 def _dimensione_remota(seriale, percorso, stop=None):
     out = android.shell(f"stat -c %s {q(percorso)} 2>/dev/null", seriale, stop=stop).strip()
     return int(out) if out.isdigit() else 0
@@ -281,6 +290,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     per_strada = {s: 0 for s in strade}
     tutti_finiti = threading.Event()
     stop_osservatore = threading.Event()
+    stop_monitoraggio = _StopComposto(stop, stop_osservatore)
 
     def osserva():
         while not tutti_finiti.wait(3.0):   # ogni 3 secondi basta (ogni controllo è un comando al telefono)
@@ -289,11 +299,11 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 base = fatti_byte
             try:
                 # Ogni trasferimento può usare una strada diversa (cavo o Wi-Fi).
-                parz = sum(_dimensione_remota(strada, temp, stop=stop_osservatore)
+                parz = sum(_dimensione_remota(strada, temp, stop=stop_monitoraggio)
                            for _, (strada, temp) in attivi)
             except InterruptedError:
                 return
-            if stop_osservatore.is_set():
+            if stop_monitoraggio.is_set():
                 return
             tempo = max(time.time() - inizio, 0.1)
             if avanzamento and attivi:

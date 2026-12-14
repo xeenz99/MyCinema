@@ -58,6 +58,17 @@ class ProveADB(unittest.TestCase):
 
 
 class ProveCancellazioneScansione(unittest.TestCase):
+    def test_stop_monitoraggio_unisce_chiusura_e_fine_monitor(self):
+        chiusura = threading.Event()
+        fine_monitor = threading.Event()
+        stop = sincronizza._StopComposto(chiusura, fine_monitor)
+        self.assertFalse(stop.is_set())
+        chiusura.set()
+        self.assertTrue(stop.is_set())
+        chiusura.clear()
+        fine_monitor.set()
+        self.assertTrue(stop.is_set())
+
     def test_elenco_remoto_propaga_stop(self):
         stop = threading.Event()
         with mock.patch.object(sincronizza.android, "shell", return_value="") as chiamata:

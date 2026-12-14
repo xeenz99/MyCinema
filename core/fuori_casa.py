@@ -6,6 +6,8 @@ import json
 import os
 import shutil
 import subprocess
+import threading
+import time
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PAGINA = "https://tailscale.com/download/windows"
@@ -65,37 +67,61 @@ def installa():
     return False
 
 
-def accedi():
-    """Fa partire l'accesso a Tailscale e apre nel browser la pagina dove entri (con Google, Microsoft o Apple).
-    True se ho trovato e aperto la pagina."""
+def accedi(stop=None):
+    """Avvia l'accesso Tailscale e apre il browser; il processo CLI è interrompibile."""
     import re
-    import threading
-    import time
     import webbrowser
     exe = eseguibile()
-    if not exe:
+    if not exe or (stop is not None and stop.is_set()):
         return False
     p = subprocess.Popen([exe, "login"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
     trovato = {"url": None}
 
     def leggi():
-        for riga in p.stdout:
-            m = re.search(r"https://login\.tailscale\.com/\S+", riga)
-            if m:
-                trovato["url"] = m.group(0)
-                break
-    threading.Thread(target=leggi, daemon=True).start()
-    limite = time.time() + 20
-    while not trovato["url"] and time.time() < limite and p.poll() is None:
-        time.sleep(0.3)
-    if trovato["url"]:
-        webbrowser.open(trovato["url"])
-        return True
-    gui = os.path.join(os.path.dirname(exe), "tailscale-ipn.exe")
-    if os.path.exists(gui):   # riserva: l'app di Tailscale vicino all'orologio ha il suo «Log in»
-        subprocess.Popen([gui], creationflags=NO_WINDOW)
-    return False
+        try:
+            for riga in p.stdout:
+                m = re.search(r"https://login\\.tailscale\\.com/\\S+", riga)
+                if m:
+                    trovato["url"] = m.group(0)
+                    return
+        except (OSError, ValueError):
+            return
+
+    lettore = threading.Thread(target=leggi, name="tailscale-login-output", daemon=True)
+    lettore.start()
+    limite = time.monotonic() + 20
+    try:
+        while not trovato["url"] and time.monotonic() < limite and p.poll() is None:
+            if stop is not None and stop.wait(0.2):
+                return False
+            time.sleep(0.2) if stop is None else None
+        if stop is not None and stop.is_set():
+            return False
+        if trovato["url"]:
+            webbrowser.open(trovato["url"])
+            return True
+        gui = os.path.join(os.path.dirname(exe), "tailscale-ipn.exe")
+        if os.path.exists(gui) and (stop is None or not stop.is_set()):
+            subprocess.Popen([gui], creationflags=NO_WINDOW)
+        return False
+    finally:
+        if p.poll() is None:
+            try:
+                p.terminate()
+                p.wait(timeout=2)
+            except Exception:
+                try:
+                    p.kill()
+                    p.wait(timeout=2)
+                except Exception:
+                    pass
+        if p.stdout:
+            try:
+                p.stdout.close()
+            except OSError:
+                pass
+        lettore.join(timeout=1)
 
 
 def indirizzo_jellyfin(porta=8096):

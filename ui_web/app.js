@@ -535,14 +535,29 @@ async function paginaFilm(id) {
     ${saga}
     <div id="cast"></div>
   </div>`;
-  $("#b-visto-film").addEventListener("click", async () => {
-    f.visto = !f.visto;
+  const bottoneVisto = $("#b-visto-film");
+  const etichettaTipo = $(".scheda-info .tipo");
+  const aggiornaStatoVisto = () => {
+    bottoneVisto.setAttribute("aria-pressed", String(f.visto));
+    bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? "Visto" : "Segna come visto");
+    etichettaTipo.textContent = `Film${f.visto ? " · visto" : ""}`;
+  };
+  bottoneVisto.addEventListener("click", async () => {
+    const precedente = f.visto;
+    f.visto = !precedente;
+    bottoneVisto.disabled = true;
+    aggiornaStatoVisto();
     try {
       await api("/api/visto", { film: f.id, visto: f.visto });
-      $("#b-visto-film").innerHTML = ICONE.spunta + (f.visto ? "Visto" : "Segna come visto");
       avviso(f.visto ? "Film segnato come visto" : "Film segnato come da vedere");
       HOME = null;
-    } catch (e) { avviso("Non sono riuscito a salvarlo", "errore"); }
+    } catch (e) {
+      f.visto = precedente;
+      aggiornaStatoVisto();
+      avviso("Non sono riuscito a salvarlo", "errore");
+    } finally {
+      bottoneVisto.disabled = false;
+    }
   });
   extra("movie", f.tmdb);
   mostraCast("movie", f.tmdb);

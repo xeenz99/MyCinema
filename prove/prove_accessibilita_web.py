@@ -25,6 +25,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_griglia_episodi_adatta_agli_smartphone(self):
         self.assertIn('.episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }', CSS)
 
+    def test_stato_film_ripristinato_se_il_salvataggio_fallisce(self):
+        self.assertIn("const precedente = f.visto;", JS)
+        self.assertIn("bottoneVisto.disabled = true;", JS)
+        self.assertIn("f.visto = precedente;", JS)
+        self.assertIn("bottoneVisto.setAttribute(\"aria-pressed\", String(f.visto));", JS)
+        self.assertIn("bottoneVisto.disabled = false;", JS)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

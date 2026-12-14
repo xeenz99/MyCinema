@@ -160,7 +160,8 @@ class ProvePercorsiProfili(unittest.TestCase):
         altro.mkdir(parents=True)
         (altro / "visti.json").write_text(json.dumps({"film": {"non-toccare": {}}}), encoding="utf-8")
 
-        with patch("core.backup.destinazione", return_value=base):
+        with patch("core.backup.destinazione", return_value=base), \
+             patch("core.credenziali._decifra", return_value=json.dumps({"jellyfin_id": "jf-2"}).encode("utf-8")):
             esito = backup.ripristina_profilo("backup-uno", "secondo")
 
         self.assertEqual(esito["profilo"], "secondo")
@@ -174,6 +175,54 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual((sicurezza / "MyCinema" / "credenziali" / "secondo.dpapi").read_bytes(),
                          b"credenziale-vecchia")
 
+    def test_ripristino_selettivo_rifiuta_identita_jellyfin_diversa(self):
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        profilo_backup = cart / "profili" / "secondo"
+        profilo_backup.mkdir(parents=True)
+        (cart / "profili.json").write_text(json.dumps({
+            "versione": 1, "attivo": "principale",
+            "profili": [
+                {"id": "principale", "nome": "Principale", "jellyfin_id": None,
+                 "jellyfin_utente": None, "creato": None},
+                {"id": "secondo", "nome": "Secondo", "jellyfin_id": "jf-diverso",
+                 "jellyfin_utente": "utente", "creato": None},
+            ]}), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text("[]", encoding="utf-8")
+        cred = cart / "credenziali"
+        cred.mkdir()
+        (cred / "secondo.dpapi").write_bytes(b"credenziale")
+        attivo = self.root / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        originale = attivo / "da_vedere.json"
+        originale.write_text('[{"id":"non-toccare"}]', encoding="utf-8")
+        with patch("core.backup.destinazione", return_value=base):
+            with self.assertRaisesRegex(RuntimeError, "identità Jellyfin"):
+                backup.ripristina_profilo("backup-uno", "secondo")
+        self.assertEqual(originale.read_text(encoding="utf-8"), '[{"id":"non-toccare"}]')
+
+    def test_ripristino_selettivo_rifiuta_assenza_credenziali_collegate(self):
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        profilo_backup = cart / "profili" / "secondo"
+        profilo_backup.mkdir(parents=True)
+        (cart / "profili.json").write_text(json.dumps(profili.carica()), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text("[]", encoding="utf-8")
+        attivo = self.root / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        originale = attivo / "da_vedere.json"
+        originale.write_text('[{"id":"non-toccare"}]', encoding="utf-8")
+        with patch("core.backup.destinazione", return_value=base):
+            with self.assertRaisesRegex(RuntimeError, "non contiene le credenziali"):
+                backup.ripristina_profilo("backup-uno", "secondo")
+        self.assertEqual(originale.read_text(encoding="utf-8"), '[{"id":"non-toccare"}]')
+
     def test_ripristino_selettivo_rifiuta_profilo_non_presente_nel_backup(self):
         from core import backup
         destinazione_backup = tempfile.TemporaryDirectory()
@@ -182,7 +231,8 @@ class ProvePercorsiProfili(unittest.TestCase):
         cart = base / "backup-uno" / "MyCinema"
         cart.mkdir(parents=True)
         (cart / "profili.json").write_text(json.dumps({"versione": 1, "attivo": "principale",
-            "profili": [{"id": "principale", "nome": "Principale"}]}), encoding="utf-8")
+            "profili": [{"id": "principale", "nome": "Principale", "jellyfin_id": None,
+                         "jellyfin_utente": None, "creato": None}]}), encoding="utf-8")
         (cart / "impostazioni.json").write_text("{}", encoding="utf-8")
         profilo = self.root / "profili" / "secondo"
         profilo.mkdir(parents=True)

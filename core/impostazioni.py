@@ -217,7 +217,11 @@ def salva(dati):
         if preferenze_correnti is None:
             preferenze_correnti = ({k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
                                    if profilo_id == "principale" else {})
-        preferenze_correnti.update({k: copy.deepcopy(v) for k, v in dati.items() if k in CHIAVI_PERSONALI})
+        preferenze_correnti.update({
+            k: copy.deepcopy(v) for k, v in dati.items()
+            if k in CHIAVI_PERSONALI and
+            (k in preferenze_correnti or k not in PREDEFINITE or v != PREDEFINITE[k])
+        })
         globali = {k: copy.deepcopy(v) for k, v in dati.items() if k not in CHIAVI_PERSONALI}
 
         # Serializza entrambi prima di toccare file esistenti.

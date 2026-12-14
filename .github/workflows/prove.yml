@@ -63,7 +63,6 @@ jobs:
           $screen = $full
           $web = $full -or (Has-File '^(ui_web/.*|prove/foto_web\.py)$')
           $giro = $full
-          $giro = $full
           "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "generic_core=$($genericCore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "sync=$($sync.ToString().ToLower())" >> $env:GITHUB_OUTPUT

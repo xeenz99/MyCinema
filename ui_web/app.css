@@ -905,6 +905,9 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }
   .scheda-info .trama { font-size: 14px; -webkit-line-clamp: 4; }
   .testa-pagina h1, .pagina-elenco h1, .testa-pagina h1 { font-size: clamp(30px, 8vw, 42px); }
+  .pagina-elenco { padding: 88px 18px 24px; }
+  .pagina-elenco .griglia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .pagina-elenco .griglia .card { min-width: 0; }
   .persona-testa { gap: 18px; align-items: flex-start; flex-direction: column; }
   .persona-foto { width: 150px; }
   .calendario { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -1848,7 +1848,7 @@ def dopo_raccolta(app, fatti, avvisa=True):
     if app._chiusura.is_set():
         return
     if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
-        app.after(5 * 60_000, lambda: crea_saghe(app))
+        ciclo_vita.programma(app, app._chiusura, 5 * 60_000, lambda: crea_saghe(app))
     if avvisa:
         app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
 

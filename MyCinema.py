@@ -1094,7 +1094,9 @@ class App(ctk.CTk):
         return self._arresto_ok
 
     def destroy(self):
-        self._ferma_lavori()
+        if not self._ferma_lavori():
+            logging.error("Chiusura finestra annullata: arresto o salvataggio non completato.")
+            return False
         return super().destroy()
 
     def esci(self):

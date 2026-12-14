@@ -81,7 +81,7 @@ def accedi(stop=None):
     def leggi():
         try:
             for riga in p.stdout:
-                m = re.search(r"https://login\\.tailscale\\.com/\\S+", riga)
+                m = re.search(r"https://login\.tailscale\.com/\S+", riga)
                 if m:
                     trovato["url"] = m.group(0)
                     return

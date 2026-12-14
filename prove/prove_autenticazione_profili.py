@@ -71,6 +71,7 @@ class ProveAutenticazioneProfili(unittest.TestCase):
     def test_migra_token_legacy_solo_dopo_verifica_identita(self):
         impostazioni.salva({"jellyfin_token": "token-legacy", "jellyfin_password": "password-legacy",
                             "jellyfin_utente": "alice"})
+        self.assertEqual(streaming.migra_credenziali_legacy(), "token-legacy")
         self.assertEqual(streaming.token_attivo(), "token-legacy")
         self.assertEqual(profili.attivo()["jellyfin_id"], "jf-user-1")
         nuove = impostazioni.carica()
@@ -99,6 +100,7 @@ class ProveAutenticazioneProfili(unittest.TestCase):
                                          "token": "token-test", "jellyfin_id": "jf-user-1"})
         impostazioni.salva({"jellyfin_token": "token-legacy", "jellyfin_password": "password-legacy",
                             "jellyfin_id": "jf-user-1"})
+        self.assertEqual(streaming.migra_credenziali_legacy(), "token-test")
         self.assertEqual(streaming.token_attivo(), "token-test")
         nuove = impostazioni.carica()
         self.assertNotIn("jellyfin_token", nuove)
@@ -114,6 +116,8 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         credenziali.salva("principale", {"utente": "alice", "password": "pw",
                                          "token": "token-test", "jellyfin_id": "jf-user-1"})
         self.assertEqual(streaming.token_attivo(), "token-test")
+        self.assertIsNone(profili.attivo()["jellyfin_id"])
+        self.assertEqual(streaming.migra_credenziali_legacy(), "token-test")
         self.assertEqual(profili.attivo()["jellyfin_id"], "jf-user-1")
         self.richiesta.assert_called_once_with("GET", "/Users/Me", token="token-test", timeout=10)
 
@@ -121,7 +125,7 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         credenziali.salva("principale", {"utente": "alice", "password": "pw",
                                          "token": "token-test", "jellyfin_id": "jf-altro"})
         with self.assertRaises(RuntimeError):
-            streaming.token_attivo()
+            streaming.migra_credenziali_legacy()
         self.assertIsNone(profili.attivo()["jellyfin_id"])
 
     def test_cambio_profilo_seleziona_il_token_cifrato_corrispondente(self):

@@ -12,7 +12,8 @@ def percorso_personale(nome_file):
     if nome_file not in {"visti.json", "da_vedere.json"}:
         raise ValueError("File personale non ammesso.")
     radice = android.cartella_dati()
-    profilo = profili.attivo()\n    profilo_id = profilo["id"]
+    profilo = profili.attivo()
+    profilo_id = profilo["id"]
     cartella = os.path.join(radice, "profili", profilo_id)
     destinazione = os.path.join(cartella, nome_file)
 

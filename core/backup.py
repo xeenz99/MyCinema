@@ -222,6 +222,7 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     jellyfin_sorgente = cartella_jellyfin()
     stima_byte = None
     if metadati:
+        os.makedirs(base, exist_ok=True)
         stima_byte = _stima_dimensione_backup(dati_myc, jellyfin_sorgente)
         spazio_richiesto = int(stima_byte * 1.15) + 64 * 1024 * 1024
         try:

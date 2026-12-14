@@ -278,6 +278,45 @@ def diagnostica_firewall(timeout=8):
         logging.exception("verifica regola firewall Jellyfin")
         return {"stato": "non_verificabile"}
 
+def interpreta_ascolto_jellyfin(output):
+    """Classifica gli indirizzi locali sui quali Jellyfin risulta in ascolto."""
+    testo = (output or "").strip()
+    if not testo:
+        return {"stato": "nessun_ascolto", "indirizzi": []}
+    try:
+        indirizzi = json.loads(testo)
+    except (TypeError, ValueError):
+        indirizzi = [r.strip().strip('"') for r in testo.splitlines() if r.strip()]
+    if isinstance(indirizzi, str):
+        indirizzi = [indirizzi]
+    indirizzi = sorted({str(x).strip() for x in indirizzi if str(x).strip()})
+    if not indirizzi:
+        return {"stato": "nessun_ascolto", "indirizzi": []}
+    loopback = {"127.0.0.1", "::1"}
+    generici = {"0.0.0.0", "::", "0:0:0:0:0:0:0:0"}
+    if any(x in generici for x in indirizzi):
+        stato = "tutte_interfacce"
+    elif all(x in loopback for x in indirizzi):
+        stato = "solo_locale"
+    else:
+        stato = "indirizzo_specifico"
+    return {"stato": stato, "indirizzi": indirizzi}
+
+
+def diagnostica_ascolto_jellyfin(timeout=8):
+    """Legge in sola lettura gli indirizzi TCP in ascolto sulla porta Jellyfin."""
+    script = (
+        "$a = @(Get-NetTCPConnection -State Listen -LocalPort 8096 -ErrorAction Stop | "
+        "Select-Object -ExpandProperty LocalAddress -Unique); "
+        "ConvertTo-Json -InputObject $a -Compress"
+    )
+    try:
+        return interpreta_ascolto_jellyfin(_ps(script, timeout=timeout))
+    except Exception:
+        logging.exception("verifica interfacce di ascolto Jellyfin")
+        return {"stato": "non_verificabile", "indirizzi": []}
+
+
 def diagnostica_accesso(token, timeout=5):
     """Verifica l'autenticazione Jellyfin senza esporre il token."""
     intestazioni = {"Authorization": CLIENTE + (', Token="' + str(token) + '"' if token else "")}

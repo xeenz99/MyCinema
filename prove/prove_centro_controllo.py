@@ -11,6 +11,7 @@ def main():
         "accesso": {"stato": "ok"},
         "porta_rete": {"stato": "raggiungibile_in_rete"},
         "firewall": {"stato": "regola_consentita"},
+        "ascolto": {"stato": "tutte_interfacce", "indirizzi": ["0.0.0.0"]},
         "installato": True,
         "profilo": "Private",
         "scheda": {"descrizione": "Ethernet", "velocita": "1 Gbps"},
@@ -18,13 +19,14 @@ def main():
         "nvidia": "NVIDIA GeForce",
         "accelerazione": "nvenc",
     }, True)
-    assert len(righe) == 8
+    assert len(righe) == 9
     assert all(r["ok"] for r in righe)
     assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
     assert righe[1]["stato"] == "Raggiungibile"
+    assert righe[2]["stato"] == "Tutte le interfacce"
     assert righe[-1]["stato"] == "Regola TCP 8096 presente"
-    assert righe[3]["stato"] == "Privata"
-    assert "1 Gbps" in righe[4]["dettaglio"]
+    assert righe[4]["stato"] == "Privata"
+    assert "1 Gbps" in righe[5]["dettaglio"]
     assert next(x for x in righe if x["nome"] == "Accelerazione video")["stato"] == "Attiva"
 
     non_pronto = _diagnostica_server({
@@ -113,6 +115,16 @@ def prova_registro_lavori():
     assert storico[0]["titolo"] == "Prova errore" and storico[0]["esito"] == "errore"
 
 
+def prova_interfacce_ascolto():
+    from core import streaming
+    assert streaming.interpreta_ascolto_jellyfin('["127.0.0.1", "::1"]')["stato"] == "solo_locale"
+    assert streaming.interpreta_ascolto_jellyfin('["0.0.0.0"]')["stato"] == "tutte_interfacce"
+    specifico = streaming.interpreta_ascolto_jellyfin('["192.168.1.25"]')
+    assert specifico["stato"] == "indirizzo_specifico" and specifico["indirizzi"] == ["192.168.1.25"]
+    assert streaming.interpreta_ascolto_jellyfin("[]")["stato"] == "nessun_ascolto"
+    print("OK interfacce di ascolto Jellyfin")
+
+
 def prova_diagnostica_accesso():
     import io
     import urllib.error
@@ -174,5 +186,6 @@ def prova_diagnostica_porta_rete():
 if __name__ == "__main__":
     prova_registro_lavori()
     print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")
+    prova_interfacce_ascolto()
     prova_diagnostica_accesso()
     prova_diagnostica_porta_rete()

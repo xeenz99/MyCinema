@@ -1,3 +1,8 @@
+**Una sola versione da aprire**
+- Dopo l'aggiornamento dalla 1.7.3, la vecchia versione restava nella cartella del programma e si poteva ancora aprire da un'icona vecchia (per esempio quella fissata sulla barra delle applicazioni). Ora viene spostata tra le versioni precedenti: serve solo per «Torna indietro», e quando non serve più viene eliminata.
+- Se un'icona fissata sulla barra non si apre più: toglila e fissa di nuovo MyCinema aperto dal desktop o dal menu Start.
+- Disinstallando MyCinema vengono tolte anche le versioni precedenti.
+
 **Grafica**
 - La copertina in evidenza nella Home non si inclina più.
 - Schede di serie e film: il «Cast» non si sovrappone più agli episodi.

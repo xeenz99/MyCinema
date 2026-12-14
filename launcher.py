@@ -162,7 +162,11 @@ def da_evitare(radice, versione, fallite=None):
 def eseguibile_versione(radice, versione):
     if not versione:
         return None
-    base = radice if versione == "legacy" else radice / "versions" / versione
+    if versione == "legacy":   # vecchia installazione piatta: spostata dall'installer in versions\legacy
+        spostata = radice / "versions" / "legacy" / NOME_APP
+        base = spostata.parent if spostata.is_file() else radice
+    else:
+        base = radice / "versions" / versione
     candidato = base / NOME_APP
     try:
         candidato.resolve().relative_to(radice.resolve())

@@ -102,6 +102,14 @@ class ProveManifest(Base):
         exe.write_bytes(b"legacy")
         self.assertEqual(launcher.eseguibile_versione(self.radice, "legacy"), exe)
 
+    def test_legacy_spostata_in_versions(self):
+        """Dalla 1.7.11 l'installer sposta la vecchia installazione piatta in versions\\legacy."""
+        exe = self.radice / "versions" / "legacy" / "MyCinema.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"legacy")
+        (self.radice / "MyCinema.exe").write_bytes(b"vecchia copia")
+        self.assertEqual(launcher.eseguibile_versione(self.radice, "legacy"), exe)
+
 
 class ProveScelta(Base):
     def setUp(self):

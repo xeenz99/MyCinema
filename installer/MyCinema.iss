@@ -62,6 +62,31 @@ begin
   end;
 end;
 
+// Installazione «piatta» di prima dell'avviatore (MyCinema.exe e _internal nella cartella principale).
+// Se è la versione precedente la sposto in versions\legacy: resta per «Torna indietro», ma non si apre più per
+// sbaglio da un'icona vecchia. Se non serve più (la precedente è già una versione nuova) la elimino.
+procedure SistemaInstallazionePiatta(Precedente: String);
+var
+  Radice, Dest: String;
+begin
+  Radice := ExpandConstant('{app}');
+  if not FileExists(Radice + '\MyCinema.exe') then
+    exit;
+  if Precedente = 'legacy' then begin
+    Dest := Radice + '\versions\legacy';
+    if FileExists(Dest + '\MyCinema.exe') then
+      exit;
+    ForceDirectories(Dest);
+    if RenameFile(Radice + '\MyCinema.exe', Dest + '\MyCinema.exe') then begin
+      if DirExists(Radice + '\_internal') and not RenameFile(Radice + '\_internal', Dest + '\_internal') then
+        RenameFile(Dest + '\MyCinema.exe', Radice + '\MyCinema.exe');   // rimetto com'era: resta valida
+    end;
+  end else begin
+    DeleteFile(Radice + '\MyCinema.exe');
+    DelTree(Radice + '\_internal', True, True, True);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Righe: TArrayOfString;
@@ -90,11 +115,19 @@ begin
     RaiseException('Non riesco a preparare il registro della versione attiva.');
   if not MoveFileEx(Temporaneo, ExpandConstant('{app}\active.txt'), 9) then
     RaiseException('Non riesco ad attivare la nuova versione in modo sicuro.');
+  SistemaInstallazionePiatta(Precedente);
   PulisciVersioni('{#AppVersion}', Precedente);
   // segno di installazione: se questa versione era stata scartata, l'avviatore la riprova
   SaveStringToFile(ExpandConstant('{app}\versions\{#AppVersion}\installata.txt'),
                    GetDateTimeString('yyyy-mm-dd hh:nn:ss', '-', ':') + #13#10, False);
 end;
+
+[UninstallDelete]
+; versioni precedenti e vecchia installazione «piatta» (non registrate dall'installer)
+Type: filesandordirs; Name: "{app}\versions"
+Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{app}\MyCinema.exe"
+Type: files; Name: "{app}\active.txt"
 
 [Run]
 Filename: "{app}\MyCinemaLauncher.exe"; Description: "Avvia {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser

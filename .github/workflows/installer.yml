@@ -210,10 +210,13 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "aggiornamento fallito: $($p.ExitCode)" }
           $righe = @(Get-Content "$dir\active.txt")
           if ($righe[0] -ne $env:VERSIONE -or $righe[1] -ne "legacy") { throw "manifest errato: $($righe -join ',')" }
-          foreach ($f in "MyCinemaLauncher.exe", "versions\$env:VERSIONE\MyCinema.exe", "MyCinema.exe") {
+          foreach ($f in "MyCinemaLauncher.exe", "versions\$env:VERSIONE\MyCinema.exe", "versions\legacy\MyCinema.exe", "versions\legacy\_internal") {
             if (-not (Test-Path "$dir\$f")) { throw "manca $f" }
           }
-          "  ok  manifest $($righe -join ' -> ') e 1.7.3 conservata per il ritorno"
+          foreach ($f in "MyCinema.exe", "_internal") {
+            if (Test-Path "$dir\$f") { throw "la 1.7.3 è ancora apribile dalla cartella principale: $f" }
+          }
+          "  ok  manifest $($righe -join ' -> '); 1.7.3 spostata in versions\legacy per il ritorno"
           $trovata = $null
           for ($i = 0; $i -lt 60 -and -not $trovata; $i++) {
             Start-Sleep -Seconds 1
@@ -226,6 +229,19 @@ jobs:
           # il registro dell'avviatore esiste solo se è successo qualcosa di insolito
           if ((Test-Path $log) -and (Select-String -Path $log -Pattern "avvio fallito|torno alla versione" -Quiet)) { Get-Content $log; throw "l'avviatore ha dovuto ripiegare" }
           Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
+          # aggiornamento successivo: la 1.7.3 non serve più come precedente e va eliminata
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSIONE-dopo" "/O$env:RUNNER_TEMP\extra" installer\MyCinema.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC (versione successiva) fallito" }
+          $p = Start-Process "$env:RUNNER_TEMP\extra\MyCinema_Setup_$env:VERSIONE-dopo.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "aggiornamento successivo bloccato" }
+          Start-Sleep -Seconds 8
+          Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
+          $righe = @(Get-Content "$dir\active.txt")
+          if ($righe[0] -ne "$env:VERSIONE-dopo" -or $righe[1] -ne $env:VERSIONE) { throw "manifest errato dopo il secondo aggiornamento: $($righe -join ',')" }
+          $rimaste = @(Get-ChildItem "$dir\versions" -Directory | ForEach-Object Name | Sort-Object)
+          if (($rimaste -join ",") -ne "$env:VERSIONE,$env:VERSIONE-dopo") { throw "versioni rimaste: $($rimaste -join ',')" }
+          if ((Test-Path "$dir\MyCinema.exe") -or (Test-Path "$dir\_internal")) { throw "file della 1.7.3 rimasti" }
+          "  ok  al secondo aggiornamento la 1.7.3 è stata eliminata; restano $($rimaste -join ' e ')"
           "Aggiornamento da 1.7.3: OK"
       - uses: actions/upload-artifact@v4
         if: always()

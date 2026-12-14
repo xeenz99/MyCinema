@@ -123,6 +123,23 @@ jobs:
           Copy-Item finto\MyCinema.exe dist\MyCinema\
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=9.9.9" installer\MyCinema.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC fallito" }
+          # vecchia installazione «piatta» (prima dell'avviatore): spostata in versions\legacy, poi eliminata
+          $piatta = Join-Path $env:RUNNER_TEMP "inst_piatta"
+          New-Item -ItemType Directory -Force "$piatta\_internal" | Out-Null
+          Copy-Item finto\MyCinema.exe $piatta; Set-Content "$piatta\_internal\dati.txt" "x"
+          $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$piatta","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "installazione bloccata" }
+          Start-Sleep -Seconds 3
+          if ((Test-Path "$piatta\MyCinema.exe") -or (Test-Path "$piatta\_internal")) { throw "la versione piatta è ancora nella cartella principale" }
+          if (-not (Test-Path "$piatta\versions\legacy\_internal\dati.txt")) { throw "versione piatta non spostata in versions\legacy" }
+          if ((@(Get-Content "$piatta\active.txt") -join ",") -ne "9.9.9,legacy") { throw "manifest errato" }
+          "  ok  versione piatta spostata in versions\legacy (resta per il ritorno)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=9.9.10" "/O$env:RUNNER_TEMP\extra" installer\MyCinema.iss
+          $p = Start-Process "$env:RUNNER_TEMP\extra\MyCinema_Setup_9.9.10.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$piatta","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "secondo aggiornamento bloccato" }
+          $rimaste = @(Get-ChildItem "$piatta\versions" -Directory | ForEach-Object Name | Sort-Object)
+          if (($rimaste -join ",") -ne "9.9.10,9.9.9") { throw "versioni rimaste: $($rimaste -join ',')" }
+          "  ok  al secondo aggiornamento la versione piatta è stata eliminata"
           $dir = Join-Path $env:RUNNER_TEMP "inst_reale"
           # installazione esistente con tre versioni: dopo l'installazione devono restare solo 9.9.9 e la precedente (3.0)
           foreach ($v in "1.0", "2.0", "3.0") { New-Item -ItemType Directory -Force (Join-Path $dir "versions\$v") | Out-Null; Copy-Item finto\MyCinema.exe (Join-Path $dir "versions\$v") }

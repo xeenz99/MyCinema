@@ -48,8 +48,11 @@ def _leggi_manifest(radice):
 def _eseguibile(radice, versione):
     if not _nome_valido(versione):
         return None
-    base = radice if versione == "legacy" else os.path.join(radice, "versions", versione)
-    exe = os.path.join(base, "MyCinema.exe")
+    if versione == "legacy":
+        spostata = os.path.join(radice, "versions", "legacy", "MyCinema.exe")
+        exe = spostata if os.path.isfile(spostata) else os.path.join(radice, "MyCinema.exe")
+    else:
+        exe = os.path.join(radice, "versions", versione, "MyCinema.exe")
     return exe if os.path.isfile(exe) else None
 
 

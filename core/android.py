@@ -95,24 +95,26 @@ def shell(cmd, seriale=None, timeout=30, stop=None):
     return adb("shell", cmd, seriale=seriale, timeout=timeout, stop=stop)
 
 
-def dispositivi(unici=False):
+def dispositivi(unici=False, stop=None):
     """Elenco dei telefoni collegati: [{seriale, stato, modello}].
 
     unici=True: lo stesso telefono collegato sia via cavo sia via Wi-Fi compare una volta sola (via cavo)."""
-    lista = _dispositivi()
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Ricerca dispositivi interrotta.")
+    lista = _dispositivi(stop=stop)
     if not unici:
         return lista
     cavo = [d for d in lista if d["stato"] == "device" and not e_wifi(d["seriale"])]
     wifi = [d for d in lista if e_wifi(d["seriale"])]
     if not cavo or not wifi:
         return lista
-    id_cavo = {id_stabile(d["seriale"]) for d in cavo}
-    doppi = {d["seriale"] for d in wifi if d["stato"] == "device" and id_stabile(d["seriale"]) in id_cavo}
+    id_cavo = {id_stabile(d["seriale"], stop=stop) for d in cavo}
+    doppi = {d["seriale"] for d in wifi if d["stato"] == "device" and id_stabile(d["seriale"], stop=stop) in id_cavo}
     return [d for d in lista if d["seriale"] not in doppi]
 
 
-def _dispositivi():
-    out = adb("devices", "-l")
+def _dispositivi(stop=None):
+    out = adb("devices", "-l", stop=stop)
     lista = []
     for riga in out.splitlines()[1:]:
         parti = riga.split()
@@ -348,22 +350,24 @@ def associa(indirizzo_associazione, codice, log=print):
     return True
 
 
-def connetti(indirizzo):
-    out = adb("connect", indirizzo.strip(), timeout=15)
+def connetti(indirizzo, stop=None):
+    out = adb("connect", indirizzo.strip(), timeout=15, stop=stop)
     return "connected" in out and "cannot" not in out and "failed" not in out
 
 
-def servizi_wifi():
+def servizi_wifi(stop=None):
     """Telefoni con debug wireless attivo trovati sulla rete (mDNS): ['192.168.1.23:37123', ...]."""
-    out = adb("mdns", "services", timeout=10)
+    out = adb("mdns", "services", timeout=10, stop=stop)
     return re.findall(r"_adb-tls-connect\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)", out)
 
 
-def riconnetti(indirizzi_salvati=(), log=None):
+def riconnetti(indirizzi_salvati=(), log=None, stop=None):
     """Prova a ricollegare via Wi-Fi: prima gli indirizzi salvati, poi quelli trovati in rete."""
-    for ind in list(indirizzi_salvati) + servizi_wifi():
+    for ind in list(indirizzi_salvati) + servizi_wifi(stop=stop):
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Riconnessione Wi-Fi interrotta.")
         try:
-            if connetti(ind):
+            if connetti(ind, stop=stop):
                 if log:
                     log(f"Ricollegato via Wi-Fi: {ind}")
                 return ind

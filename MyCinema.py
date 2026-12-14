@@ -201,14 +201,18 @@ class PaginaSincronizza(ctk.CTkFrame):
         self.scrivi(testo)
         self._programma_ui(0, lambda: messagebox.showinfo(APP, testo) if self.winfo_ismapped() else None)
 
-    def _telefono(self, avvisa=True):
+    def _telefono(self, avvisa=True, stop=None):
         try:
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Ricerca telefono interrotta.")
             if not android.percorso_adb():
                 android.scarica_adb(self.scrivi)
-            pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+            pronti = [x["seriale"] for x in android.dispositivi(stop=stop) if x["stato"] == "device"]
             if not pronti and (self.wifi or avvisa):
-                if android.riconnetti(reversed(self.wifi), self.scrivi):
-                    pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                if android.riconnetti(reversed(self.wifi), self.scrivi, stop=stop):
+                    pronti = [x["seriale"] for x in android.dispositivi(stop=stop) if x["stato"] == "device"]
+        except InterruptedError:
+            return None
         except Exception:
             pronti = []
         if pronti:
@@ -245,7 +249,7 @@ class PaginaSincronizza(ctk.CTkFrame):
     # ------------------------------------------------------------ cartella del telefono e serie TV
     def sfoglia_telefono(self):
         def lavora():
-            ser = self._telefono()
+            ser = self._telefono(stop=self.stop)
             if ser:
                 self._programma_ui(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
                                                           lambda p: (self.tel.set(p), self.salva())))
@@ -333,7 +337,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             return
 
         def lavora():
-            ser = self._telefono()
+            ser = self._telefono(stop=self.stop)
             if not ser:
                 return
             try:
@@ -376,7 +380,7 @@ class PaginaSincronizza(ctk.CTkFrame):
 
         def lavora():
             try:
-                ser = self._telefono(avvisa=not automatico)
+                ser = self._telefono(avvisa=not automatico, stop=self.stop)
                 if ser:
                     if automatico:
                         self.scrivi("Sincronizzazione automatica…")

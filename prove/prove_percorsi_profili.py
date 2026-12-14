@@ -285,10 +285,12 @@ class ProvePercorsiProfili(unittest.TestCase):
                 raise OSError("errore simulato durante la pubblicazione credenziali")
             return replace_reale(sorgente, destinazione)
 
-        with patch("core.backup.destinazione", return_value=base), \\
-             patch("core.credenziali._decifra", return_value=json.dumps(
-                 {"jellyfin_id": "jf-2"}).encode("utf-8")), \\
-             patch("core.backup.os.replace", side_effect=replace_controllato):
+        with (
+            patch("core.backup.destinazione", return_value=base),
+            patch("core.credenziali._decifra", return_value=json.dumps(
+                {"jellyfin_id": "jf-2"}).encode("utf-8")),
+            patch("core.backup.os.replace", side_effect=replace_controllato),
+        ):
             with self.assertRaisesRegex(RuntimeError, "dati precedenti sono stati conservati"):
                 backup.ripristina_profilo("backup-uno", "secondo")
 

@@ -7,6 +7,7 @@ Non copia film, locandine, anteprime e file temporanei (si ricreano da soli).
 I database si copiano con il metodo di SQLite che dà una copia coerente anche mentre il programma è aperto.
 """
 import datetime as dt
+import hashlib
 import json
 import logging
 import os
@@ -132,6 +133,80 @@ def _verifica_sqlite_backup(cartella):
                     conn.close()
 
 
+def _stima_dimensione_backup(dati, jellyfin=None):
+    """Stima i byte che saranno copiati, rispettando le esclusioni del backup."""
+    totale = 0
+
+    def somma(cartella, salta_cartelle=(), solo_db=False):
+        nonlocal totale
+        if not os.path.isdir(cartella):
+            return
+        for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+            dirs[:] = [d for d in dirs if d not in salta_cartelle]
+            for nome in nomi:
+                if nome.lower().endswith(SALTA_FILE) or (solo_db and not nome.lower().endswith(".db")):
+                    continue
+                percorso = os.path.join(radice, nome)
+                try:
+                    if not os.path.islink(percorso) and os.path.isfile(percorso):
+                        totale += os.path.getsize(percorso)
+                except OSError as exc:
+                    raise RuntimeError(f"Non riesco a stimare lo spazio necessario per {percorso}: {exc}") from exc
+
+    somma(dati, SALTA_MYCINEMA)
+    if jellyfin:
+        for sotto in ("config", os.path.join("plugins", "configurations")):
+            somma(os.path.join(jellyfin, sotto))
+        somma(os.path.join(jellyfin, "data"), solo_db=True)
+    return totale
+
+
+def _inventario_hash_backup(cartella, stop=None):
+    """Calcola dimensione e SHA-256 di ogni file del backup prima della pubblicazione."""
+    elementi = []
+    for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+        dirs.sort()
+        nomi.sort()
+        for nome in nomi:
+            if nome == "manifest-beta.json":
+                continue
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Verifica hash del backup interrotta")
+            percorso = os.path.join(radice, nome)
+            if os.path.islink(percorso) or not os.path.isfile(percorso):
+                raise RuntimeError(f"Elemento non regolare nel backup: {percorso}")
+            digest = hashlib.sha256()
+            dimensione = 0
+            with open(percorso, "rb") as sorgente:
+                while True:
+                    blocco = sorgente.read(1024 * 1024)
+                    if not blocco:
+                        break
+                    digest.update(blocco)
+                    dimensione += len(blocco)
+            elementi.append({"percorso": os.path.relpath(percorso, cartella).replace(os.sep, "/"),
+                             "dimensione": dimensione, "sha256": digest.hexdigest()})
+    return elementi
+
+
+def _verifica_hash_backup(cartella, elementi, stop=None):
+    """Ricalcola gli hash e rifiuta file mancanti, aggiunti o alterati."""
+    if not isinstance(elementi, list) or not elementi:
+        raise RuntimeError("Manifest backup privo dell'inventario dei file.")
+    attesi = {x.get("percorso"): x for x in elementi if isinstance(x, dict)}
+    if len(attesi) != len(elementi):
+        raise RuntimeError("Inventario hash del backup non valido.")
+    trovati = _inventario_hash_backup(cartella, stop=stop)
+    reali = {x["percorso"]: x for x in trovati}
+    if set(attesi) != set(reali):
+        raise RuntimeError("I file presenti nel backup non corrispondono al manifest.")
+    for percorso, atteso in attesi.items():
+        reale = reali[percorso]
+        if atteso.get("dimensione") != reale["dimensione"] or atteso.get("sha256") != reale["sha256"]:
+            raise RuntimeError(f"Verifica hash fallita per il file {percorso}.")
+    return sum(x["dimensione"] for x in trovati)
+
+
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False):
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione."""
     base = destinazione()
@@ -143,8 +218,24 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
         raise RuntimeError("scegli prima dove salvare il backup")
     if stop is not None and stop.is_set():
         raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+    dati_myc = android.cartella_dati()
+    jellyfin_sorgente = cartella_jellyfin()
+    stima_byte = None
+    if metadati:
+        stima_byte = _stima_dimensione_backup(dati_myc, jellyfin_sorgente)
+        spazio_richiesto = int(stima_byte * 1.15) + 64 * 1024 * 1024
+        try:
+            spazio_libero = shutil.disk_usage(base).free
+        except OSError as exc:
+            raise RuntimeError(f"Non riesco a verificare lo spazio libero sul disco di backup: {exc}") from exc
+        if spazio_libero < spazio_richiesto:
+            raise RuntimeError(
+                f"Spazio insufficiente per il backup pre-beta: disponibili {spazio_libero} byte, "
+                f"necessari circa {spazio_richiesto} byte."
+            )
+        log(f"Spazio verificato: {spazio_libero} byte liberi; stima backup {stima_byte} byte.")
     if os.path.splitdrive(os.path.abspath(base))[0].lower() == \
-            os.path.splitdrive(os.path.abspath(android.cartella_dati()))[0].lower():
+            os.path.splitdrive(os.path.abspath(dati_myc))[0].lower():
         log("Attenzione: il backup è sullo stesso disco dei dati (se si rompe il disco, si perdono entrambi)")
     # I secondi evitano collisioni se un backup manuale segue quello automatico nello stesso minuto.
     timestamp = dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
@@ -160,11 +251,11 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
             shutil.rmtree(tmp, ignore_errors=True)
             raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
 
-    n = _copia_cartella(android.cartella_dati(), os.path.join(tmp, "MyCinema"),
+    n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
                         SALTA_MYCINEMA, errori=errori, stop=stop)
     verifica_stop()
     log(f"Backup di MyCinema: {n} file")
-    j = cartella_jellyfin()
+    j = jellyfin_sorgente
     if j:
         nj = 0
         for sotto in ("config", os.path.join("plugins", "configurations")):
@@ -208,6 +299,14 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
             _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
             _verifica_json_backup(tmp)
             _verifica_sqlite_backup(tmp)
+            inventario = _inventario_hash_backup(tmp, stop=stop)
+            byte_copiati = sum(x["dimensione"] for x in inventario)
+            metadati.update({"verifica_hash": "sha256", "file_verificati": len(inventario),
+                             "byte_verificati": byte_copiati, "stima_byte_iniziale": stima_byte,
+                             "file": inventario})
+            with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                json.dump(metadati, f, ensure_ascii=False, indent=2)
+            _verifica_hash_backup(tmp, inventario, stop=stop)
         except Exception:
             shutil.rmtree(tmp, ignore_errors=True)
             raise

@@ -10,14 +10,14 @@ import json
 import os
 import time
 
-from core import android, impostazioni
+from core import impostazioni, percorsi_profili
 
 TICK = 10_000_000   # tick Jellyfin per secondo
 ATTESA = 75         # secondi per rispondere a «Sei sveglio?» prima della pausa
 
 
 def _file():
-    return os.path.join(android.cartella_dati(), "sonno.json")
+    return percorsi_profili.percorso_personale("sonno.json")
 
 
 def segnalibri():
@@ -29,8 +29,21 @@ def segnalibri():
 
 
 def _salva(voci):
-    with open(_file(), "w", encoding="utf-8") as f:
-        json.dump(voci[-10:], f, ensure_ascii=False, indent=1)
+    percorso = _file()
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(voci[-10:], f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 def aggiorna_segnalibro(seg):

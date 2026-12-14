@@ -169,8 +169,24 @@ def _diagnostica_server(st, token_configurato):
     else:
         jf_stato, jf_ok = "Da verificare", False
         jf_dettaglio = "Il server risponde, ma non è ancora stato verificato l'accesso API."
+    porta = st.get("porta_rete") or {}
+    if porta.get("stato") == "raggiungibile_in_rete":
+        rete_stato, rete_ok = "Raggiungibile", True
+        rete_dettaglio = "La porta 8096 risponde sia sul PC sia tramite l'indirizzo IP locale."
+    elif porta.get("stato") == "rete_non_raggiungibile":
+        rete_stato, rete_ok = "Non raggiungibile dalla rete", False
+        rete_dettaglio = ("Jellyfin risponde sul PC ma non sul suo IP locale. Controlla che ascolti anche sulla scheda di rete "
+                          "e verifica la regola firewall TCP 8096 per reti private.")
+    elif porta.get("stato") == "server_non_raggiungibile":
+        rete_stato, rete_ok = "Server non raggiungibile", False
+        rete_dettaglio = "La porta TCP 8096 non risponde nemmeno sul PC. Verifica che il servizio Jellyfin sia avviato."
+    else:
+        rete_stato, rete_ok = "Non verificabile", False
+        rete_dettaglio = "MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096."
     righe = [
         {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
+        {"nome": "Accesso dalla rete locale", "stato": rete_stato, "ok": rete_ok,
+         "dettaglio": rete_dettaglio},
         {"nome": "Installazione", "stato": "Installato" if st.get("installato") else "Non trovato",
          "ok": bool(st.get("installato")),
          "dettaglio": "Programma presente sul PC." if st.get("installato") else
@@ -713,6 +729,7 @@ class Pagine:
                 "tailscale": (fuori_casa.stato, {"installato": False}),
                 "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
                 "info": (streaming.in_esecuzione, None),
+                "porta_rete": (lambda: streaming.diagnostica_porta_rete(streaming.ip_locale()), {"stato": "ip_locale_non_disponibile"}),
                 "accesso": ((lambda: streaming.diagnostica_accesso(tok)) if tok else
                             (lambda: {"stato": "token_mancante"}), {"stato": "token_mancante"}),
                 "scheda": (streaming.scheda_di_rete, None),
@@ -727,7 +744,7 @@ class Pagine:
                 "anteprime": ((anteprime if tok else (lambda: False)), False),
             })
             st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
-                  "accesso": r["accesso"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
+                  "accesso": r["accesso"], "porta_rete": r["porta_rete"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
                   "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
                   "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
             self.streaming_stato = st

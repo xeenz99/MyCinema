@@ -16,14 +16,14 @@ import re
 import time
 import urllib.parse
 
-from core import android, catalogo, media, visti
+from core import catalogo, media, percorsi_profili, visti
 
 # segni di un lettore che non ha ancora finito il file
 SOGLIA_GIORNI_LETTORI = 14
 
 
 def _file_stato():
-    return os.path.join(android.cartella_dati(), "pulizia_visti.json")
+    return percorsi_profili.percorso_personale("pulizia_visti.json")
 
 
 def stato():
@@ -39,8 +39,21 @@ def stato():
 
 
 def salva(s):
-    with open(_file_stato(), "w", encoding="utf-8") as f:
-        json.dump(s, f, ensure_ascii=False, indent=1)
+    percorso = _file_stato()
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 # --------------------------------------------------------------------------- lettori del PC

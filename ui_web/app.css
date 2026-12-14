@@ -931,6 +931,21 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .ep .tr { -webkit-line-clamp: 3; }
   .persona .faccia { width: 92px; height: 92px; }
   .modale-scatola { width: calc(100vw - 24px); max-height: 88vh; padding: 20px; }
+
+  /* Evita che intestazioni, pulsanti e pannelli del Centro controllo escano dal viewport. */
+  #testata { width: 100%; min-width: 0; }
+  .cerca-veloce { flex: 1 1 0; min-width: 0; width: auto; max-width: 100%; }
+  .pagina { min-width: 0; max-width: 100%; }
+  .testa-pagina { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .testa-pagina .azioni { width: 100%; margin-left: 0; }
+  .testa-pagina .azioni > * { max-width: 100%; white-space: normal; }
+  .riquadro { min-width: 0; max-width: 100%; }
+  .riquadro .r-testa { flex-wrap: wrap; }
+  .riquadro .r-testa .azioni { margin-left: 0; }
+  .kpi-fila { grid-template-columns: minmax(0, 1fr); }
+  .etic { max-width: 100%; white-space: normal; }
+  .scheda-info { min-width: 0; }
+  .scheda-info .trama { overflow-wrap: anywhere; }
 }
 
 @media (hover: none) {

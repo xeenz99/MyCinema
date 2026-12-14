@@ -171,6 +171,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .fila:first-of-type { margin-top: -70px; z-index: 3; }
 .fila-testa { display: flex; align-items: baseline; gap: 14px; padding: 0 56px 12px; }
 .fila-testa h2 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
+.fila-intestazione { min-width: 0; }
+.fila-descrizione { margin: 4px 0 0; color: var(--tenue); font-size: 12.5px; line-height: 1.4; }
 .fila-testa .conta { color: var(--debole); font-size: 13.5px; font-weight: 600; }
 .fila-testa a { margin-left: auto; color: var(--tenue); font-size: 13.5px; font-weight: 600; }
 .fila-testa a:hover { color: var(--testo); }

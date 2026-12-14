@@ -129,7 +129,7 @@ function fila(titolo, elementi, html, opz = {}) {
   const id = "f" + Math.random().toString(36).slice(2, 8);
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><h2 id="${id}">${esc(titolo)}</h2><span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span>
+    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)}</h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div><span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span>
       ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || "Vedi tutto")}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
@@ -176,12 +176,12 @@ async function paginaHome() {
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.titolo)}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    ${fila("Continua a guardare", d.continua, cardContinua)}
-    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite" })}
-    ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }))}
-    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie" })}
-    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime" })}
-    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film" })}
+    ${fila("Continua a guardare", d.continua, cardContinua, { descrizione: "Riprendi film ed episodi dal punto in cui ti eri fermato" })}
+    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: "Le prossime novità in arrivo" })}
+    ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: "Gli ultimi titoli aggiunti alla libreria" })}
+    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: "Esplora tutte le serie disponibili" })}
+    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: "Animazione e storie da scoprire" })}
+    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: "Tutti i film della tua raccolta" })}
     ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>La libreria è vuota</h2>Scegli la cartella dei film in Impostazioni.</div>` : ""}
   </div>`;
   if (ev.length) avviaHero(ev);

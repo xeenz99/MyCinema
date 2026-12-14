@@ -473,9 +473,17 @@ def ripristina_profilo(nome, profilo_id):
         if os.path.isfile(credenziali_backup):
             os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
             shutil.copy2(credenziali_backup, cred_tmp)
-            if os.path.getsize(cred_tmp) != os.path.getsize(credenziali_backup):
+            with open(cred_tmp, "rb") as f:
+                copia_cred = f.read()
+            with open(credenziali_backup, "rb") as f:
+                originale_cred = f.read()
+            if copia_cred != originale_cred:
                 raise RuntimeError("Verifica della copia delle credenziali non riuscita.")
             os.replace(cred_tmp, credenziali_attive)
+            credenziale_preparata = True
+        elif os.path.isfile(credenziali_attive):
+            # Il backup non prevede credenziali: elimina eventuali segreti residui.
+            os.remove(credenziali_attive)
             credenziale_preparata = True
 
         return {"profilo": profilo_id, "sicurezza": sicurezza if os.path.isdir(sicurezza) else None}
@@ -490,6 +498,8 @@ def ripristina_profilo(nome, profilo_id):
                 os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
                 shutil.copy2(copia_credenziale, cred_tmp)
                 os.replace(cred_tmp, credenziali_attive)
+            elif credenziale_preparata and os.path.exists(credenziali_attive):
+                os.remove(credenziali_attive)
         except Exception as rollback:
             raise RuntimeError(
                 f"Ripristino del profilo non riuscito ({errore}); rollback non completato ({rollback}). "

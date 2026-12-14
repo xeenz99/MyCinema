@@ -735,5 +735,31 @@ class ProvePercorsiProfili(unittest.TestCase):
             self.assertTrue(staging.is_dir())
 
 
+    def test_recupero_conserva_staging_senza_journal_se_contiene_file(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-sconosciuto"
+        staging.mkdir(parents=True)
+        importante = staging / "dato-da-verificare.bin"
+        importante.write_bytes(b"contenuto da non cancellare")
+
+        with self.assertRaisesRegex(RuntimeError, "senza journal"):
+            backup.recupera_ripristini_profili_interrotti(dati)
+
+        self.assertEqual(importante.read_bytes(), b"contenuto da non cancellare")
+        self.assertTrue(staging.is_dir())
+
+    def test_recupero_rimuove_staging_vuoto_senza_journal(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-vuoto"
+        staging.mkdir(parents=True)
+
+        self.assertEqual(backup.recupera_ripristini_profili_interrotti(dati), [])
+        self.assertFalse(staging.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

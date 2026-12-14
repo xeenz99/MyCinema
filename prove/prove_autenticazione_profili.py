@@ -93,6 +93,23 @@ class ProveAutenticazioneProfili(unittest.TestCase):
             streaming.crea_profilo_autenticato("Duplicato", "alice", "password-segreta")
         self.assertEqual(len(profili.elenco()), 1)
 
+    def test_rimuove_i_segreti_legacy_se_esiste_gia_larchivio_cifrato(self):
+        profili.aggiorna_identita("principale", "jf-user-1", "alice")
+        credenziali.salva("principale", {"utente": "alice", "password": "pw",
+                                         "token": "token-test", "jellyfin_id": "jf-user-1"})
+        impostazioni.salva({"jellyfin_token": "token-legacy", "jellyfin_password": "password-legacy",
+                            "jellyfin_id": "jf-user-1"})
+        self.assertEqual(streaming.token_attivo(), "token-test")
+        nuove = impostazioni.carica()
+        self.assertNotIn("jellyfin_token", nuove)
+        self.assertNotIn("jellyfin_password", nuove)
+        self.assertNotIn("jellyfin_id", nuove)
+        self.richiesta.assert_not_called()
+
+    def test_disponibilita_token_non_esegue_chiamate_di_rete(self):
+        self.assertFalse(streaming.token_disponibile())
+        self.richiesta.assert_not_called()
+
     def test_verifica_e_completa_un_profilo_con_id_non_ancora_registrato(self):
         credenziali.salva("principale", {"utente": "alice", "password": "pw",
                                          "token": "token-test", "jellyfin_id": "jf-user-1"})

@@ -49,6 +49,10 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn("bottoneVisto.disabled = false;", JS)
 
 
+    def test_focus_programmatico_del_titolo_non_mostra_un_bordo_decorativo(self):
+        self.assertIn('#contenuto h1[tabindex="-1"]:focus { outline: none; }', CSS)
+
+
     def test_navigazione_porta_il_focus_al_titolo_della_pagina(self):
         self.assertIn('const titolo = contenuto.querySelector("h1");', JS)
         self.assertIn('titolo.setAttribute("tabindex", "-1");', JS)

@@ -84,7 +84,7 @@ La procedura è implementata in `core.percorsi_profili.migra_principale()` e nel
 
 Se backup, copia, verifica o aggiornamento del registro falliscono, il flag resta falso e il resolver continua a usare i file originali. Eventuali copie parziali restano inattive. L'interfaccia riavvia MyCinema dopo il tentativo per ripartire con cache e archivi puliti.
 
-La procedura è coperta da prove automatiche di backup riuscito, backup fallito, JSON corrotto, preferenze legacy e conservazione dei file originali. Deve ancora essere eseguita sull'installazione reale dell'utente.
+La procedura è coperta da prove automatiche di backup riuscito, backup fallito, JSON corrotto, preferenze legacy e conservazione dei file originali. Deve ancora essere eseguita sull'installazione reale dell'utente. Le prove Windows automatizzate coprono inoltre i flussi UI di cambio profilo (verifica account, arresto lavori, riavvio e ripristino del profilo precedente se il riavvio fallisce) e migrazione guidata (backup richiesto, consenso, arresto lavori e avvio della migrazione).
 
 ## 7. Backup e test richiesti
 
@@ -107,6 +107,6 @@ Il backup completo include tutte le cartelle profilo e le credenziali DPAPI. È 
 5. ✓ Gestione account e cambio profilo dall'interfaccia, con arresto controllato e riavvio del processo.
 6. ✓ Procedura e pulsante UI per migrare i dati legacy dopo backup verificato; esecuzione sull'installazione reale ancora da fare.
 7. ✓ Audit dei dati persistenti, isolamento di Raccolta/sincronizzazione e prove automatiche di ripristino selettivo; da fare la prova end-to-end sull'installazione Windows reale.
-8. Da fare: prove pratiche UI di login, creazione account, cambio profilo, migrazione e ripristino selettivo su Windows.
+8. ✓ Prove automatiche Windows dei flussi UI di cambio profilo e migrazione guidata; da fare ancora le prove pratiche sull'installazione reale: login, creazione account, cambio profilo, migrazione e ripristino selettivo.
 
 I file legacy non vengono cancellati: la migrazione li copia nella cartella del profilo principale dopo backup verificato e conserva gli originali per il rollback. La migrazione non è ancora stata eseguita sull'installazione reale.

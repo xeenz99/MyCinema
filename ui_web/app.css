@@ -1163,4 +1163,10 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .stagioni #b-lista, .stagioni #b-stagione-vista { flex: 1 1 100%; justify-content: center; }
   .episodi { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ep .corpo .t { min-height: 0; }
+
+/* ================================================================ aperta dal telefono (accesso con PIN) */
+#barra-sotto { display: none !important; }
+.telefono [data-apri-pc], .telefono [data-apri-cartella], .telefono #b-cart, .telefono #b-tel-pc, .telefono #b-bk-cart,
+.telefono #b-bk-ripr, .telefono #b-agg-cart, .telefono #b-tel-sfoglia, .telefono #sez-telefono-web, .telefono #b-ritorno,
+.telefono #b-prof-agg, .telefono #b-prof-migra, .telefono [data-prof-attiva], .telefono #comandi-finestra { display: none !important; }
 }

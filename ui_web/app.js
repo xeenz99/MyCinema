@@ -2,6 +2,12 @@
 "use strict";
 
 const CHIAVE = new URLSearchParams(location.search).get("t") || "";
+const TELEFONO = !CHIAVE;   // aperta da un altro dispositivo (telefono): accesso con il PIN, niente chiave
+if (TELEFONO) document.documentElement.classList.add("telefono");
+// gli indirizzi (trailer, siti) si aprono sul dispositivo che stai usando
+function apriUrl(url) {
+  if (TELEFONO) window.open(url, "_blank", "noopener"); else api("/api/apri", { url });
+}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto");
@@ -485,7 +491,7 @@ async function extra(tipo, id) {
     const x = await api(`/api/extra?tipo=${tipo}&id=${id}`);
     if (x.trailer) {
       const b = $("#b-trailer");
-      if (b) { b.hidden = false; b.onclick = () => api("/api/apri", { url: x.trailer }); }
+      if (b) { b.hidden = false; b.onclick = () => apriUrl(x.trailer); }
     }
     const el = $("#dove");
     if (el && x.dove) {
@@ -817,6 +823,8 @@ async function avviaCornice(tentativi = 20) {
   });
 }
 window.addEventListener("pywebviewready", () => avviaCornice());
+// telefono: menu completo da «Altro», e si chiude scegliendo una pagina
+if (TELEFONO && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);

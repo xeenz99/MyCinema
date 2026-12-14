@@ -117,7 +117,7 @@ document.addEventListener("click", (ev) => {
     fai("imposta", { chiave: s.dataset.segmento, valore: s.dataset.valore }).then((r) => { if (r.ok) avviso("Salvato"); });
   }
   const u = ev.target.closest("[data-url]");
-  if (u) { ev.preventDefault(); api("/api/apri", { url: u.dataset.url }); }
+  if (u) { ev.preventDefault(); apriUrl(u.dataset.url); }
   const c = ev.target.closest("[data-apri-cartella]");
   if (c) fai("apri_cartella", { percorso: c.dataset.apriCartella });
 });
@@ -269,7 +269,7 @@ P.da_recuperare = () => apri(async () => {
 async function extraRiga(tipo, id, dove, trailer) {
   try {
     const x = await api(`/api/extra?tipo=${tipo}&id=${id}`);
-    if (x.trailer && trailer) { trailer.hidden = false; trailer.onclick = () => api("/api/apri", { url: x.trailer }); }
+    if (x.trailer && trailer) { trailer.hidden = false; trailer.onclick = () => apriUrl(x.trailer); }
     if (dove && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 5);
       dove.innerHTML = s.length ? `<span>Dove guardarlo</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
@@ -640,7 +640,7 @@ P.streaming = () => apri(async () => {
   else if (!d.pronta) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); }
 });
 async function azioneStreaming(b) {
-  if (b.azione === "apri_url") return api("/api/apri", { url: b.url });
+  if (b.azione === "apri_url") return apriUrl(b.url);
   if (b.azione === "copia") {
     try { await navigator.clipboard.writeText(b.valore); avviso("Indirizzo copiato"); } catch (e) { await chiedi("Copia l'indirizzo", "Selezionalo e copialo:", [{ testo: "Indirizzo", valore: b.valore }], "Fatto"); }
     return;
@@ -899,6 +899,7 @@ P.impostazioni = () => apri(async () => {
       </div>
       <div>
         ${sezProfili(d.profili, sez)}
+        <section class="riquadro" id="sez-telefono-web"><h3>MyCinema sul telefono</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>
         ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo: ${esc(d.backup_ultimo)}`)
           + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
             ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
@@ -911,6 +912,7 @@ P.impostazioni = () => apri(async () => {
     </div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(); } };
   $("#b-tmdb").onclick = finestraTmdb;
+  telefonoWeb();
   pagina("pulizia").then((x) => {
     const p = x.pulizia, info = $("#pul-info"), b = $("#b-pulizia");
     if (!info) return;
@@ -1096,3 +1098,31 @@ P.persona = (id) => apri(async () => {
     avviso(`${t.titolo} aggiunto a «Da recuperare»`);
   });
 });
+
+// ------------------------------------------------------------------ MyCinema sul telefono (Impostazioni)
+async function telefonoWeb() {
+  const el = $("#tw-corpo");
+  if (!el) return;
+  let d;
+  try { d = await pagina("telefono_web"); } catch (e) { return; }
+  el.innerHTML = interr("telefono_web", d.attivo, "Usa MyCinema anche dal telefono",
+      "Sul S24 e sull'iPhone, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN.", "data-tw")
+    + (d.attivo ? `
+      <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">PIN</b><small>Lo chiede una volta sola per ogni telefono.</small></span>
+        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp("Nuovo PIN", 'id="tw-pin"', "fantasma piccolo")}</div>
+      ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
+        ${bp(IC.copia + "Copia", `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
+      <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + "Manda il link al telefono", 'id="tw-link"', "primario piccolo")}</div>
+      <p class="spiega" style="margin:10px 0 4px">Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi: <b>Android</b> › menu del browser › «Aggiungi a schermata Home»; <b>iPhone</b> › Condividi › «Aggiungi alla schermata Home». Avrai l'icona di MyCinema come un'app.</p>
+      ${d.dispositivi.length ? `<div class="gruppo-titolo">Telefoni collegati</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
+        <div class="corpo"><div class="t">${esc(/iphone/i.test(x.nome) ? "iPhone" : /android/i.test(x.nome) ? "Android" : "Dispositivo")}</div><div class="s">dal ${esc(x.creato)}</div></div>
+        <div class="fine">${bp("Scollega", `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
+  $("[data-tw]", el).addEventListener("change", async (e) => {
+    const r = await fai("telefono_web", { valore: e.target.checked });
+    if (r.lavoro || r.ok) setTimeout(telefonoWeb, r.lavoro ? 4000 : 300);
+  });
+  if ($("#tw-pin")) $("#tw-pin").onclick = async () => { await fai("telefono_pin"); telefonoWeb(); };
+  if ($("#tw-link")) $("#tw-link").onclick = () => fai("telefono_link");
+  $$("[data-copia]", el).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); avviso("Copiato"); } catch (e) { avviso(b.dataset.copia); } });
+  $$("[data-tw-togli]", el).forEach((b) => b.onclick = async () => { await fai("telefono_togli", { id: b.dataset.twTogli }); telefonoWeb(); });
+}

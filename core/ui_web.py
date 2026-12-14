@@ -5,6 +5,7 @@ il programma vero (Raccolta, telefono, Jellyfin, icona vicino all'orologio…) r
 Le richieste che cambiano qualcosa nel programma passano dal thread principale (app.after), come prima.
 """
 import datetime as dt
+import hashlib
 import json
 import logging
 import mimetypes
@@ -395,6 +396,64 @@ class Server:
         self._thread_server = None
         self.porta = None
         self.finestra = None   # il processo della finestra
+        self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
+        self._tentativi = []    # tentativi di PIN sbagliati (contro chi prova a indovinarlo)
+
+    # ------------------------------------------------------------------ MyCinema sul telefono
+    PORTA_TELEFONO = 47672
+
+    def _sessione_ok(self, cookie):
+        tok = ""
+        for parte in (cookie or "").split(";"):
+            k, _, v = parte.strip().partition("=")
+            if k == "mc":
+                tok = v
+        if not tok:
+            return False
+        impronta = hashlib.sha256(tok.encode()).hexdigest()
+        sessioni = impostazioni.carica().get("web_sessioni") or {}
+        return any(secrets.compare_digest(impronta, k) for k in sessioni)
+
+    def accedi(self, pin, nome):
+        ora = time.time()
+        self._tentativi = [t for t in self._tentativi if ora - t < 600]
+        if len(self._tentativi) >= 6:
+            return None, "Troppi tentativi: riprova fra qualche minuto."
+        giusto = str(impostazioni.carica().get("web_pin") or "")
+        if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
+            self._tentativi.append(ora)
+            return None, "PIN sbagliato."
+        tok = secrets.token_urlsafe(32)
+        sessioni = dict(impostazioni.carica().get("web_sessioni") or {})
+        # nel file delle impostazioni resta solo l'impronta: chi lo legge non può entrare
+        sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:80],
+                                                              "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M")}
+        impostazioni.imposta("web_sessioni", sessioni)
+        return tok, None
+
+    def avvia_telefono(self):
+        """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""
+        if self.httpd_tel:
+            return True
+        try:
+            self.httpd_tel = ThreadingHTTPServer(("0.0.0.0", self.PORTA_TELEFONO), self._gestore)
+        except OSError:
+            logging.exception("MyCinema sul telefono: porta occupata")
+            self.httpd_tel = None
+            return False
+        self.httpd_tel.daemon_threads = True
+        self.httpd_tel.remoto = True
+        threading.Thread(target=self.httpd_tel.serve_forever, daemon=True, name="ui-web-telefono").start()
+        return True
+
+    def ferma_telefono(self):
+        if self.httpd_tel:
+            try:
+                self.httpd_tel.shutdown()
+                self.httpd_tel.server_close()
+            except Exception:
+                pass
+            self.httpd_tel = None
 
     @property
     def indirizzo(self):
@@ -422,7 +481,13 @@ class Server:
                 except OSError:
                     pass
 
+            @property
+            def remoto(self):
+                return getattr(self.server, "remoto", False)
+
             def _ok(self, q):
+                if self.remoto:
+                    return server._sessione_ok(self.headers.get("Cookie"))
                 return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
 
             def do_GET(self):
@@ -433,6 +498,8 @@ class Server:
                         if not self._ok(q):
                             return self._manda(403, {"errore": "chiave"})
                         return self._api_get(u.path, q)
+                    if self.remoto and u.path in ("", "/", "/index.html") and not self._ok(q):
+                        return self._statico("/accedi.html")
                     return self._statico(u.path)
                 except Exception as exc:
                     logging.exception("ui web GET %s", u.path)
@@ -441,11 +508,30 @@ class Server:
             def do_POST(self):
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
+                if self.remoto and u.path == "/api/accedi":
+                    try:
+                        n = int(self.headers.get("Content-Length") or 0)
+                        corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                    except Exception:
+                        corpo = {}
+                    tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120])
+                    if not tok:
+                        return self._manda(200, {"ok": False, "errore": errore})
+                    corpo = json.dumps({"ok": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(corpo)))
+                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax")
+                    self.end_headers()
+                    self.wfile.write(corpo)
+                    return None
                 if not self._ok(q):
                     return self._manda(403, {"errore": "chiave"})
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                    if self.remoto:
+                        corpo["_remoto"] = True
                     return self._manda(200, server.azione(u.path, corpo))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
@@ -466,6 +552,8 @@ class Server:
 
             def _api_get(self, percorso, q):
                 from core import media, streaming
+                if self.remoto:
+                    q["_remoto"] = ["1"]
                 arg = (lambda k: (q.get(k) or [""])[0])
                 if percorso == "/img":
                     p = media.locandina(arg("u"))
@@ -492,15 +580,19 @@ class Server:
                         return self._manda(200, {"dispositivi": [], "errore": str(exc)})
                 return self._manda(404, {"errore": "non trovato"})
 
+        self._gestore = Gestore
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Gestore)
         self.httpd.daemon_threads = True
         self.porta = self.httpd.server_address[1]
         self._thread_server = threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ui-web")
         self._thread_server.start()
+        if impostazioni.carica().get("web_telefono"):
+            self.avvia_telefono()
         return self
 
     def chiudi(self):
         """Arresta il server locale e libera la porta usata dalla nuova grafica."""
+        self.ferma_telefono()
         httpd, self.httpd = self.httpd, None
         if httpd is None:
             return True
@@ -550,6 +642,8 @@ class Server:
             return {"ok": True}
         if percorso == "/api/fai":
             return self.pagine.fai(corpo)
+        if corpo.get("_remoto") and percorso in ("/api/apri", "/api/vecchia", "/api/pagina_vecchia", "/api/ricarica"):
+            return {"ok": False, "errore": "Si fa dal PC"}
         if percorso == "/api/apri":
             import webbrowser
             url = str(corpo.get("url") or "")

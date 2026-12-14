@@ -236,6 +236,8 @@ with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
 
 if "--resta" in sys.argv:   # solo per provarla a mano: il server resta acceso
     app.ui = srv
+    impostazioni.imposta("web_pin", "123456")
+    srv.avvia_telefono()
     srv.pagine.agg_info = {"versione": "9.9.9", "dimensione": 98_000_000,
                            "novita": "**Nuova grafica**\n- Prima cosa con **grassetto**\n- Seconda cosa\n\n**Correzioni**\n- Terza"}
     with open(os.path.join(USCITA, "indirizzo.txt"), "w") as f:

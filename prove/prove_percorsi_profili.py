@@ -436,6 +436,47 @@ class ProvePercorsiProfili(unittest.TestCase):
             self.assertEqual(json.loads(nuovo.read_text(encoding="utf-8")), dati)
             self.assertEqual(Path(percorsi_profili.percorso_personale(nome)), nuovo)
 
+    def test_migrazione_rollback_se_fallisce_la_seconda_pubblicazione(self):
+        import os
+        from core import percorsi_profili
+        backup_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(backup_temp.cleanup)
+        legacy_visti = {"serie": {}, "film": {"legacy": {"nome": "Legacy"}}, "tolti": {}}
+        legacy_lista = [{"id": "nuovo", "tipo": "film", "nome": "Nuovo"}]
+        (self.root / "visti.json").write_text(json.dumps(legacy_visti), encoding="utf-8")
+        (self.root / "da_vedere.json").write_text(json.dumps(legacy_lista), encoding="utf-8")
+        cartella_profilo = self.root / "profili" / "principale"
+        cartella_profilo.mkdir(parents=True)
+        preesistente = cartella_profilo / "visti.json"
+        contenuto_precedente = {"serie": {}, "film": {"precedente": {"nome": "Precedente"}}, "tolti": {}}
+        preesistente.write_text(json.dumps(contenuto_precedente), encoding="utf-8")
+        replace_reale = os.replace
+        pubblicazioni = 0
+
+        def replace_con_errore(sorgente, destinazione):
+            nonlocal pubblicazioni
+            if (".migrazione-profili-" in str(sorgente)
+                    and os.path.normcase(os.path.dirname(str(sorgente))) != os.path.normcase(str(cartella_profilo / ".non-esiste"))):
+                pubblicazioni += 1
+                if pubblicazioni == 2:
+                    raise OSError("errore simulato alla seconda pubblicazione")
+            return replace_reale(sorgente, destinazione)
+
+        with (
+            patch("core.backup.destinazione", return_value=backup_temp.name),
+            patch("core.backup.cartella_jellyfin", return_value=None),
+            patch("core.percorsi_profili.os.replace", side_effect=replace_con_errore),
+        ):
+            with self.assertRaisesRegex(OSError, "seconda pubblicazione"):
+                percorsi_profili.migra_principale()
+
+        self.assertEqual(json.loads(preesistente.read_text(encoding="utf-8")), contenuto_precedente)
+        self.assertFalse((cartella_profilo / "da_vedere.json").exists())
+        self.assertFalse(profili.attivo().get("dati_migrati", False))
+        self.assertEqual(json.loads((self.root / "visti.json").read_text(encoding="utf-8")), legacy_visti)
+        self.assertEqual(json.loads((self.root / "da_vedere.json").read_text(encoding="utf-8")), legacy_lista)
+        self.assertFalse(list((self.root / "profili").glob(".migrazione-profili-*")))
+
     def test_migrazione_estrare_preferenze_dal_json_globale_senza_modificarlo(self):
         from core import impostazioni, percorsi_profili
         backup_temp = tempfile.TemporaryDirectory()

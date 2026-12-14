@@ -2292,6 +2292,39 @@ class PaginaStatistiche(ctk.CTkFrame):
             etichetta(r, testo_valore(valore), DIM, 11, width=90, anchor="e").pack(side="right")
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
 
+    def _pannello_risorse(self):
+        """Mostra l’uso attuale del PC senza bloccare la finestra."""
+        f = card(self.area, corner_radius=12)
+        f.grid(row=5, column=0, columnspan=4, sticky="ew", padx=4, pady=4)
+        etichetta(f, "Risorse del PC", TXT, 14, True).pack(anchor="w", padx=16, pady=(12, 4))
+        r = ctk.CTkFrame(f, fg_color="transparent")
+        r.pack(fill="x", padx=12, pady=(0, 12))
+        self._risorse_testi = {}
+        for i, (chiave, titolo) in enumerate((("cpu", "Processore"), ("ram", "Memoria RAM"),
+                                              ("disco", "Disco della libreria"), ("rete", "Rete"))):
+            r.grid_columnconfigure(i, weight=1)
+            cella = ctk.CTkFrame(r, fg_color="transparent")
+            cella.grid(row=0, column=i, sticky="ew", padx=4)
+            etichetta(cella, titolo, DIM, 11).pack(anchor="w")
+            self._risorse_testi[chiave] = etichetta(cella, "Lettura…", TXT, 13, True)
+            self._risorse_testi[chiave].pack(anchor="w", pady=(2, 0))
+
+    def _aggiorna_risorse(self):
+        if self.app._chiusura.is_set() or not self.winfo_exists():
+            return
+        if self.winfo_ismapped():
+            try:
+                from core import monitor_risorse, pulizia_visti
+                d = monitor_risorse.campiona(cartella_media())
+                self._risorse_testi["cpu"].configure(text=f"CPU {d['cpu']:.0f}%")
+                self._risorse_testi["ram"].configure(text=f"{d['ram_percent']:.0f}% · {pulizia_visti.gb(d['ram_usata'])} / {pulizia_visti.gb(d['ram_totale'])}")
+                self._risorse_testi["disco"].configure(text=f"{d['disco_percent']:.0f}% usato · {pulizia_visti.gb(d['disco_libero'])} liberi")
+                self._risorse_testi["rete"].configure(text=f"↓ {d['rete_rx_mbps']:.1f} · ↑ {d['rete_tx_mbps']:.1f} Mbps")
+            except Exception:
+                logging.exception("monitoraggio risorse PC")
+                for voce in self._risorse_testi.values():
+                    voce.configure(text="Non disponibile")
+        ciclo_vita.programma(self, self.app._chiusura, 5000, self._aggiorna_risorse)
     def _mostra(self, d):
         from core import pulizia_visti, statistiche
         if not self.winfo_exists():
@@ -2323,6 +2356,8 @@ class PaginaStatistiche(ctk.CTkFrame):
             convertiti = metodi.get("Transcode", 0)
             self._barre(4, 2, "Come arrivano i video", [("letti direttamente", diretti), ("convertiti al volo", convertiti)],
                         max(diretti, convertiti, 1), lambda n: f"{n} volte")
+        self._pannello_risorse()
+        self._aggiorna_risorse()
         if d.get("disco"):
             f = card(self.area, corner_radius=12)
             f.grid(row=3, column=0, columnspan=4, sticky="ew", padx=4, pady=4)

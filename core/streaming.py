@@ -477,6 +477,21 @@ def verifica_profilo(profilo_id):
     return True
 
 
+def token_disponibile():
+    """Controlla localmente se il profilo ha un token salvato, senza chiamare Jellyfin."""
+    try:
+        profilo = profili.attivo()
+        archivio = credenziali.carica(profilo["id"])
+        if archivio is not None:
+            token = archivio.get("token")
+            uid = archivio.get("jellyfin_id")
+            return bool(isinstance(token, str) and token and
+                        (not uid or not profilo.get("jellyfin_id") or uid == profilo.get("jellyfin_id")))
+        return profilo["id"] == "principale" and bool(impostazioni.carica().get("jellyfin_token"))
+    except Exception:
+        return False
+
+
 def token_attivo():
     """Token del profilo attivo; migra il token legacy solo dopo aver verificato /Users/Me."""
     profilo = profili.attivo()

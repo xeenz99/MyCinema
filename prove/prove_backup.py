@@ -107,5 +107,32 @@ class ProveBackup(unittest.TestCase):
             self.assertFalse(any("(in corso)" in nome for nome in os.listdir(destinazione)))
 
 
+
+    def test_backup_interrotto_elimina_la_cartella_temporanea(self):
+        import threading
+        stop = threading.Event()
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            for nome in ("uno.json", "due.json"):
+                with open(os.path.join(sorgente, nome), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            copia_originale = backup.shutil.copy2
+            def copia_e_interrompi(src, dst, *args, **kwargs):
+                risultato = copia_originale(src, dst, *args, **kwargs)
+                stop.set()
+                return risultato
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.shutil, "copy2", side_effect=copia_e_interrompi), \
+                 mock.patch.object(backup.impostazioni, "imposta") as salva_impostazione:
+                with self.assertRaises(InterruptedError):
+                    backup.fai(log=lambda *_: None, stop=stop)
+            self.assertEqual(os.listdir(destinazione), [])
+            salva_impostazione.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

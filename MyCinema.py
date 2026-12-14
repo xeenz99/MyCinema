@@ -785,7 +785,7 @@ class App(ctk.CTk):
                 if da_fare:
                     from core import attivita
                     with attivita.lavoro("Backup di MyCinema e Jellyfin"):
-                        backup.fai(logging.info)
+                        backup.fai(logging.info, stop=self._chiusura)
             except Exception:
                 logging.exception("backup automatico")
         if da_fare:

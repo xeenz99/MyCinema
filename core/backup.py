@@ -57,7 +57,7 @@ def _copia_db(da, a):
         sorgente.close()
 
 
-def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None):
+def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None):
     """Copia una cartella. Gli errori vengono raccolti per impedire backup falsamente completi."""
     errori = errori if errori is not None else []
     if not os.path.isdir(da):
@@ -69,8 +69,12 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None):
 
     n = 0
     for radice, dirs, nomi in os.walk(da, onerror=segnala_errore):
+        if stop is not None and stop.is_set():
+            return n
         dirs[:] = [d for d in dirs if d not in salta_cartelle and not (radice == da and solo and d not in solo)]
         for nome in nomi:
+            if stop is not None and stop.is_set():
+                return n
             if nome.lower().endswith(SALTA_FILE):
                 continue
             if radice == da and solo and nome not in solo and not any(nome.endswith(x) for x in (".json", ".db")):
@@ -91,11 +95,13 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None):
     return n
 
 
-def fai(log=print):
+def fai(log=print, stop=None):
     """Fa un backup adesso. Restituisce la cartella creata."""
     base = destinazione()
     if not base:
         raise RuntimeError("scegli prima dove salvare il backup")
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
     if os.path.splitdrive(os.path.abspath(base))[0].lower() == \
             os.path.splitdrive(os.path.abspath(android.cartella_dati()))[0].lower():
         log("Attenzione: il backup è sullo stesso disco dei dati (se si rompe il disco, si perdono entrambi)")
@@ -106,23 +112,34 @@ def fai(log=print):
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
     errori = []
+
+    def verifica_stop():
+        if stop is not None and stop.is_set():
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+
     n = _copia_cartella(android.cartella_dati(), os.path.join(tmp, "MyCinema"),
-                        SALTA_MYCINEMA, errori=errori)
+                        SALTA_MYCINEMA, errori=errori, stop=stop)
+    verifica_stop()
     log(f"Backup di MyCinema: {n} file")
     j = cartella_jellyfin()
     if j:
         nj = 0
         for sotto in ("config", os.path.join("plugins", "configurations")):
+            verifica_stop()
             if os.path.isdir(os.path.join(j, sotto)):
                 nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
-                                       errori=errori)
+                                       errori=errori, stop=stop)
+                verifica_stop()
         dati = os.path.join(j, "data")
         if os.path.isdir(dati):
             for nome_db in os.listdir(dati):
+                verifica_stop()
                 if nome_db.lower().endswith(".db"):
                     os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
                     try:
                         _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db))
+                        verifica_stop()
                         nj += 1
                     except Exception as exc:
                         errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
@@ -136,11 +153,13 @@ def fai(log=print):
         primo = errori[0]
         raise RuntimeError(f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}")
 
+    verifica_stop()
     with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
         f.write("Backup di MyCinema e Jellyfin del " + nome + ".\n\n"
                 "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"
                 "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
                 + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
+    verifica_stop()
     os.replace(tmp, cart)
     # tengo solo gli ultimi
     # La rotazione riguarda solo i backup ordinari: le copie di sicurezza

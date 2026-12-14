@@ -8,8 +8,8 @@ on:
       - "core/streaming.py"
       - "core/statistiche.py"
       - "core/credenziali.py"
-      - "core/profili.py",
-      - "core/percorsi_profili.py",
+      - "core/profili.py"
+      - "core/percorsi_profili.py"
       - "prove/prove_percorsi_profili.py"
       - "core/visti.py"
       - "core/da_vedere.py"

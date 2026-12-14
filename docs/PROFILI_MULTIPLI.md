@@ -1,6 +1,6 @@
 # Profili multipli: audit e decisioni architetturali
 
-Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei file personali e cambio profilo nell'interfaccia implementati e coperti da prove mirate. Restano migrazione fisica del profilo principale, audit dei dati personali residui e backup/ripristino selettivo.
+Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei file personali e cambio profilo nell'interfaccia implementati e coperti da prove mirate. È stata aggiunta anche la migrazione guidata del profilo principale con backup verificato; non è ancora stata eseguita sull'installazione dell'utente. Restano audit finale dei dati personali residui e backup/ripristino selettivo per singolo profilo.
 Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con account Jellyfin distinti, senza mescolare cronologia, lista personale, credenziali e consigli.
 
 ## 1. Stato attuale verificato
@@ -66,16 +66,18 @@ Se la verifica fallisce, il profilo attivo non cambia. Se il riavvio non parte, 
 
 ## 6. Migrazione dell'installazione esistente
 
-L'installazione attuale diventerà il primo profilo, senza perdere la cronologia già presente:
-1. Creare un backup completo verificato prima della migrazione.
-2. Preparare una nuova cartella profilo in staging.
-3. Copiare `visti.json` e `da_vedere.json` senza alterare gli originali.
-4. Validare i JSON e confrontare il contenuto copiato.
-5. Registrare il profilo principale e l'identità Jellyfin verificata.
-6. Attivare la nuova struttura solo dopo tutte le verifiche.
-7. Conservare i file legacy e il backup per il rollback; non cancellare automaticamente le vecchie copie.
+La procedura è implementata in `core.percorsi_profili.migra_principale()` e nella sezione Impostazioni:
+1. Ferma MyCinema e attende la conclusione dei lavori e il salvataggio degli archivi.
+2. Richiede una destinazione backup esterna alla cartella dati.
+3. Crea un backup completo tramite il sistema esistente e verifica la cartella risultante, i database SQLite e la copia esatta dei JSON personali.
+4. Valida `visti.json`, `da_vedere.json` e `pulizia_visti.json`; un JSON corrotto blocca la procedura prima del backup.
+5. Prepara tutte le copie in staging, le valida e le pubblica nella cartella del profilo principale.
+6. Attiva il nuovo percorso solo impostando `dati_migrati=true` dopo la verifica finale.
+7. Conserva sempre i file legacy e il backup; non li cancella.
 
-Se la migrazione si interrompe, MyCinema deve continuare a usare i dati precedenti e poter riprovare.
+Se backup, copia, verifica o aggiornamento del registro falliscono, il flag resta falso e il resolver continua a usare i file originali. Eventuali copie parziali restano inattive. L'interfaccia riavvia MyCinema dopo il tentativo per ripartire con cache e archivi puliti.
+
+La procedura è coperta da prove automatiche di backup riuscito, backup fallito e JSON corrotto; deve ancora essere eseguita sull'installazione reale dell'utente.
 
 ## 7. Backup e test richiesti
 
@@ -96,8 +98,8 @@ Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anch
 3. ✓ Percorsi separati per `visti.json`, `da_vedere.json` e `pulizia_visti.json`; il profilo principale conserva i file legacy.
 4. ✓ Risoluzione del token e dell'ID Jellyfin in base al profilo attivo; controlli locali senza chiamate di rete.
 5. ✓ Gestione account e cambio profilo dall'interfaccia, con arresto controllato e riavvio del processo.
-6. Da fare: migrazione fisica verificata dei dati legacy nella cartella del profilo principale.
+6. ✓ Procedura e pulsante UI per migrare i dati legacy dopo backup verificato; esecuzione sull'installazione reale ancora da fare.
 7. Da fare: completare l'audit di cache/dati personali e testare backup/ripristino con più profili.
-8. Da fare: prove pratiche UI di login, creazione account e cambio profilo su Windows.
+8. Da fare: prove pratiche UI di login, creazione account, cambio profilo e migrazione su Windows.
 
 I file legacy non vengono spostati né cancellati: il profilo principale li continua a usare finché esistono. La migrazione fisica in una cartella profilo dedicata resta una fase successiva, protetta da backup verificato.

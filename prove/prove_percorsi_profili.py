@@ -75,6 +75,37 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertNotIn("tel_da_confermare", impostazioni.carica())
         self.assertTrue((self.root / "profili" / "principale" / "tel_da_confermare.json").is_file())
 
+    def test_preferenze_personali_non_condivise_tra_profili(self):
+        from core import impostazioni
+        impostazioni._cache.update({"firma": None, "dati": None})
+        impostazioni.salva({"tema": "Scuro", "sonno_attivo": False, "auto_cancella": False})
+        self.assertFalse(impostazioni.carica()["sonno_attivo"])
+        self.assertFalse(impostazioni.carica()["auto_cancella"])
+        globali = json.loads((self.root / "impostazioni.json").read_text(encoding="utf-8"))
+        self.assertNotIn("sonno_attivo", globali)
+        self.assertNotIn("auto_cancella", globali)
+        profili.imposta_attivo("secondo")
+        self.assertTrue(impostazioni.carica()["sonno_attivo"])
+        self.assertTrue(impostazioni.carica()["auto_cancella"])
+        impostazioni.imposta("sonno_attivo", False)
+        profili.imposta_attivo("principale")
+        self.assertFalse(impostazioni.carica()["sonno_attivo"])
+        profili.imposta_attivo("secondo")
+        self.assertFalse(impostazioni.carica()["sonno_attivo"])
+
+    def test_preferenze_legacy_principale_migrate_al_primo_salvataggio(self):
+        from core import impostazioni
+        legacy = {"tema": "Scuro", "sonno_attivo": False, "sonno_attesa_s": 50}
+        (self.root / "impostazioni.json").write_text(json.dumps(legacy), encoding="utf-8")
+        impostazioni._cache.update({"firma": None, "dati": None})
+        self.assertFalse(impostazioni.carica()["sonno_attivo"])
+        impostazioni.imposta("tema", "Chiaro")
+        globali = json.loads((self.root / "impostazioni.json").read_text(encoding="utf-8"))
+        personali = json.loads((self.root / "profili" / "principale" / "preferenze.json").read_text(encoding="utf-8"))
+        self.assertNotIn("sonno_attivo", globali)
+        self.assertFalse(personali["sonno_attivo"])
+        self.assertEqual(personali["sonno_attesa_s"], 50)
+
     def test_conferme_visto_da_telefono_separate_tra_profili(self):
         from core import visti_telefono
         visti_telefono._salva_attesa({"token-a": {"tipo": "film", "titolo": "Solo A"}})

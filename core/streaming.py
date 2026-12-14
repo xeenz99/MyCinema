@@ -1745,10 +1745,16 @@ def statistiche_riproduzione():
         disp = query("SELECT DeviceName, SUM(PlayDuration) FROM PlaybackActivity GROUP BY DeviceName "
                      "ORDER BY 2 DESC LIMIT 8")
         metodi = query("SELECT PlaybackMethod, COUNT(*) FROM PlaybackActivity GROUP BY PlaybackMethod")
+        totale = query("SELECT SUM(PlayDuration) FROM PlaybackActivity")
+        giorni = query("SELECT date(DateCreated), SUM(PlayDuration) FROM PlaybackActivity "
+                       "WHERE DateCreated >= datetime('now', '-179 days') "
+                       "GROUP BY date(DateCreated) ORDER BY date(DateCreated)")
     except RuntimeError:
         return None
     return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
-            "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi}}
+            "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi},
+            "secondi_totali": float(totale[0][0] or 0) if totale and totale[0] else 0,
+            "giorni": [(str(r[0]), float(r[1] or 0)) for r in giorni if r and r[0]]}
 
 
 # --------------------------------------------------------------------------- lavori pesanti: pausa mentre guardi

@@ -32,11 +32,59 @@ def _dimensioni(cartella):
     return out
 
 
-def calcola(cartella, attivita=None, oggi=None):
+def riepilogo_riproduzione(giorni, oggi=None):
+    """Aggrega secondi reali di Playback Reporting in periodi giornalieri e comparabili."""
+    oggi = oggi or dt.date.today()
+    secondi = collections.Counter()
+    for data, durata in giorni or []:
+        try:
+            giorno = dt.date.fromisoformat(str(data)[:10])
+            valore = max(0, int(float(durata or 0)))
+        except (TypeError, ValueError):
+            continue
+        if giorno <= oggi and (oggi - giorno).days < 180:
+            secondi[giorno] += valore
+
+    def minuti_da(a, b):
+        return round(sum(v for g, v in secondi.items() if a <= g <= b) / 60)
+
+    per_giorno = []
+    per_mese = collections.Counter()
+    for offset in range(179, -1, -1):
+        giorno = oggi - dt.timedelta(days=offset)
+        valore = secondi.get(giorno, 0)
+        if offset < 30:
+            per_giorno.append((giorno.strftime("%d/%m"), round(valore / 60)))
+        per_mese[giorno.strftime("%Y-%m")] += valore
+
+    mesi = []
+    anno, mese = oggi.year, oggi.month
+    for _ in range(6):
+        chiave = f"{anno:04d}-{mese:02d}"
+        mesi.insert(0, (chiave, round(per_mese.get(chiave, 0) / 60)))
+        mese -= 1
+        if mese == 0:
+            anno, mese = anno - 1, 12
+
+    return {
+        "minuti_oggi": minuti_da(oggi, oggi),
+        "minuti_7": minuti_da(oggi - dt.timedelta(days=6), oggi),
+        "minuti_7_precedenti": minuti_da(oggi - dt.timedelta(days=13), oggi - dt.timedelta(days=7)),
+        "minuti_30": minuti_da(oggi - dt.timedelta(days=29), oggi),
+        "minuti_30_precedenti": minuti_da(oggi - dt.timedelta(days=59), oggi - dt.timedelta(days=30)),
+        "per_giorno": per_giorno,
+        "per_mese": mesi,
+        "disponibile": True,
+    }
+
+
+def calcola(cartella, attivita=None, oggi=None, riproduzione=None):
     oggi = oggi or dt.date.today()
     d = visti.carica()
     st = {"episodi_visti": sum(len(v.get("episodi", {})) for v in d["serie"].values()),
-          "film_visti": len(d["film"]), "minuti": 0, "minuti_30": 0, "per_serie": [], "per_mese": [],
+          "film_visti": len(d["film"]), "minuti": 0, "minuti_30": None, "per_serie": [], "per_mese": [],
+          "periodi_disponibili": False, "totale_esatto": False, "minuti_oggi": None, "minuti_7": None,
+          "minuti_7_precedenti": None, "minuti_30_precedenti": None, "per_giorno": [],
           "spazio": [], "spazio_tot": 0, "disco": None, "jellyfin": attivita is not None}
     minuti_serie = collections.Counter()
     mesi = collections.Counter()
@@ -50,10 +98,17 @@ def calcola(cartella, attivita=None, oggi=None):
         except ValueError:
             giorno = None
         if giorno:
-            if (oggi - giorno).days <= 30:
-                st["minuti_30"] += m
             mesi[giorno.strftime("%Y-%m")] += m
     st["per_serie"] = minuti_serie.most_common(10)
+    # Le sessioni Playback Reporting sono durate effettive; non stimiamo la visione
+    # moltiplicando la durata completa del contenuto per il contatore di riproduzione.
+    if riproduzione is not None and riproduzione.get("giorni") is not None:
+        periodi = riepilogo_riproduzione(riproduzione.get("giorni"), oggi)
+        st.update(periodi)
+        st["periodi_disponibili"] = True
+        if riproduzione.get("secondi_totali") is not None:
+            st["minuti"] = round(max(0, float(riproduzione["secondi_totali"])) / 60)
+            st["totale_esatto"] = True
     # ultimi 6 mesi, anche quelli a zero
     anno, mese = oggi.year, oggi.month
     for _ in range(6):
@@ -62,6 +117,8 @@ def calcola(cartella, attivita=None, oggi=None):
         mese -= 1
         if mese == 0:
             anno, mese = anno - 1, 12
+    if st["periodi_disponibili"]:
+        st["per_mese"] = periodi["per_mese"]
     if cartella and os.path.isdir(cartella):
         dim = _dimensioni(cartella)
         st["spazio_tot"] = sum(dim.values())

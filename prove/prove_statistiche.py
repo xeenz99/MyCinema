@@ -1,0 +1,41 @@
+"""Prove sulle statistiche di visione basate sulle sessioni Playback Reporting."""
+import datetime as dt
+import unittest
+
+from core import statistiche
+
+
+class ProveStatistiche(unittest.TestCase):
+    def test_periodi_giornalieri_e_confronti_sono_calcolati_sui_secondi_reali(self):
+        oggi = dt.date(2026, 12, 14)
+        dati = [
+            ("2026-12-14", 3600),
+            ("2026-12-13", 1800),
+            ("2026-12-08", 7200),
+            ("2026-12-07", 900),
+            ("2026-11-15", 5400),
+            ("2026-12-15", 9999),
+            ("data-non-valida", 600),
+        ]
+        r = statistiche.riepilogo_riproduzione(dati, oggi)
+        self.assertEqual(r["minuti_oggi"], 60)
+        self.assertEqual(r["minuti_7"], 90)
+        self.assertEqual(r["minuti_7_precedenti"], 135)
+        self.assertEqual(r["minuti_30"], 105)
+        self.assertEqual(r["minuti_30_precedenti"], 90)
+        self.assertEqual(len(r["per_giorno"]), 30)
+        self.assertEqual(r["per_giorno"][-1], ("14/12", 60))
+        self.assertEqual(len(r["per_mese"]), 6)
+        self.assertTrue(r["disponibile"])
+
+    def test_riproduzioni_future_e_dati_non_validi_non_inquinano_i_periodi(self):
+        oggi = dt.date(2026, 12, 14)
+        r = statistiche.riepilogo_riproduzione([
+            ("2026-12-15", 7200), ("non-una-data", 300), ("2026-12-14", -100)
+        ], oggi)
+        self.assertEqual(r["minuti_oggi"], 0)
+        self.assertEqual(r["minuti_30"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

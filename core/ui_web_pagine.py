@@ -571,15 +571,21 @@ class Pagine:
                 att = streaming.attivita_jellyfin()
             except Exception:
                 att = None
-            d = statistiche.calcola(cartella_media(), att)
             try:
                 rip = streaming.statistiche_riproduzione() \
                     if "Playback Reporting" in streaming.plugin_installati() else None
             except Exception:
                 rip = None
+            d = statistiche.calcola(cartella_media(), att, riproduzione=rip)
             barre = lambda voci, testo: [{"nome": n, "valore": v, "testo": testo(v)} for n, v in voci]   # noqa: E731
             out = {"jellyfin": d["jellyfin"], "ore": statistiche.ore(d["minuti"]) if d["jellyfin"] else None,
-                   "ore_30": statistiche.ore(d["minuti_30"]) if d["jellyfin"] else None,
+                   "totale_esatto": d["totale_esatto"], "periodi_disponibili": d["periodi_disponibili"],
+                   "ore_oggi": statistiche.ore(d["minuti_oggi"]) if d["periodi_disponibili"] else None,
+                   "ore_7": statistiche.ore(d["minuti_7"]) if d["periodi_disponibili"] else None,
+                   "ore_7_precedenti": statistiche.ore(d["minuti_7_precedenti"]) if d["periodi_disponibili"] else None,
+                   "ore_30": statistiche.ore(d["minuti_30"]) if d["periodi_disponibili"] else None,
+                   "ore_30_precedenti": statistiche.ore(d["minuti_30_precedenti"]) if d["periodi_disponibili"] else None,
+                   "per_giorno": barre(d["per_giorno"], statistiche.ore),
                    "episodi_visti": d["episodi_visti"], "film_visti": d["film_visti"],
                    "per_serie": barre(d["per_serie"], statistiche.ore),
                    "per_mese": barre([(statistiche.nome_mese(k), m) for k, m in d["per_mese"]], statistiche.ore),

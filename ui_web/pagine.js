@@ -415,8 +415,17 @@ P.statistiche = () => apri(async () => {
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>Disco della libreria</h3><span class="etic">${esc(d.disco.libero)} liberi su ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "Quanto guardi e quanto spazio occupa la libreria.", az, "Strumenti")}
-    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, "guardate in tutto") + kpi(d.ore_30, "negli ultimi 30 giorni") : kpi("—", "ore guardate: serve Jellyfin acceso", true)}
+    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? "ore guardate in tutto" : "stima complessiva") : kpi("—", "ore guardate: serve Jellyfin acceso", true)}
       ${kpi(d.episodi_visti, "episodi visti")}${kpi(d.film_visti, "film visti")}</div>
+    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>La tua attività di visione</h3>${etic("dati reali Jellyfin", "ok")}</div>
+      <div class="kpi-fila" style="margin-top:14px">${kpi(d.ore_oggi, "oggi")}${kpi(d.ore_7, "ultimi 7 giorni")}${kpi(d.ore_30, "ultimi 30 giorni")}</div>
+      <div class="colonne" style="margin-top:12px">
+        <div><b>Confronto 7 giorni</b><div class="nota">Periodo precedente: ${esc(d.ore_7_precedenti)}</div></div>
+        <div><b>Confronto 30 giorni</b><div class="nota">Periodo precedente: ${esc(d.ore_30_precedenti)}</div></div>
+      </div>
+      <div style="margin-top:18px"><b>Attività giorno per giorno · ultimi 30 giorni</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
+    </section>` : `<section class="riquadro"><div class="r-testa"><h3>Statistiche dettagliate</h3>${etic("non disponibili", "warn")}</div>
+      <p class="nota">Per calcolare con precisione le ore di ogni giorno e i confronti tra periodi serve il plugin Jellyfin «Playback Reporting». Senza il plugin mostriamo soltanto una stima basata sulla durata dei contenuti e sul numero di riproduzioni.</p></section>`}
     ${disco}
     <div class="colonne">
       <section class="riquadro"><h3>Le serie che guardi di più</h3><div style="margin-top:16px">${barre(d.per_serie)}</div></section>

@@ -47,6 +47,11 @@ FILE_PERSONALI = {
 }
 
 
+def _percorso_preferenze():
+    from core import percorsi_profili
+    return percorsi_profili.percorso_personale("preferenze.json")
+
+
 def migra_principale(log=print, stop=None):
     """Copia i dati legacy del profilo principale dopo backup verificato; conserva sempre gli originali."""
     from core import backup
@@ -109,6 +114,18 @@ def migra_principale(log=print, stop=None):
         with open(copia, encoding="utf-8") as f:
             if json.load(f) != dati:
                 raise RuntimeError(f"La copia di backup di {nome} non coincide con l'originale.")
+
+    # Dopo aver messo al sicuro il JSON globale, trasferisce le preferenze personali
+    # legacy nell'archivio del profilo principale. La copia originale è nel backup.
+    from core import impostazioni
+    impostazioni.salva(impostazioni.carica())
+    percorso_pref = os.path.abspath(_percorso_preferenze())
+    if os.path.dirname(percorso_pref) == radice and os.path.isfile(percorso_pref):
+        with open(percorso_pref, encoding="utf-8") as f:
+            dati_pref = json.load(f)
+        if not isinstance(dati_pref, dict):
+            raise RuntimeError("Preferenze legacy non valide dopo la migrazione.")
+        sorgenti["preferenze.json"] = (percorso_pref, dati_pref)
 
     if stop is not None and stop.is_set():
         raise InterruptedError("Migrazione interrotta dopo il backup; i dati originali sono intatti.")

@@ -895,7 +895,8 @@ P.impostazioni = () => apri(async () => {
           + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
             ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
         ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo"))
-          + interr("aggiorna_da_solo", d.aggiorna_da_solo, "Installa da solo gli aggiornamenti", "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))}
+          + interr("aggiorna_da_solo", d.aggiorna_da_solo, "Installa da solo gli aggiornamenti", "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.")
+          + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `Se questa versione ti dà problemi. ${d.ritorno.backup ? "Puoi anche rimettere i dati com'erano prima di installarla." : "I tuoi visti e le liste restano."}`, bp(IC.annulla + "Torna indietro…", 'id="b-ritorno"', "piccolo")) : ""))}
         ${sez("Dati", voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
           + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")))}
       </div>
@@ -917,6 +918,7 @@ P.impostazioni = () => apri(async () => {
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r = await fai("backup_cartella"); if (r.ok) { avviso("Salvato"); P.impostazioni(); } };
   $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco);
+  if ($("#b-ritorno")) $("#b-ritorno").onclick = () => finestraRitorno(d.ritorno);
   $("#b-agg").onclick = async () => {
     $("#b-agg").disabled = true; $("#b-agg").textContent = "Controllo…";
     const r = await fai("aggiornamenti");
@@ -927,6 +929,22 @@ P.impostazioni = () => apri(async () => {
       <div class="novita">${testoNovita(r.novita || "Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi", "data-chiudi", "primario")}</div>`, true);
   };
 });
+function finestraRitorno(r) {
+  const bk = r.backup;
+  apriModale(`Torna alla versione ${esc(r.precedente)}`, `<p class="nota">MyCinema si chiude e si riapre con la versione ${esc(r.precedente)}. La versione ${esc(r.versione)} resta installata: se la reinstalli, torna quella in uso.</p>
+    <div class="righe">
+      <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>Solo il programma</b><small>Visti, liste e telefono restano come adesso. Consigliato.</small></span></label>
+      ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>Programma e dati di prima</b><small>Rimette i dati com'erano il ${esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))}, prima di installare la ${esc(r.versione)}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.</small></span></label>` : ""}
+    </div>
+    <div class="piede">${bp("Annulla", "data-chiudi", "fantasma")}${bp(IC.annulla + "Torna indietro", 'id="b-rit-ok"', "primario")}</div>`, true);
+  $("#b-rit-ok").onclick = async () => {
+    const conDati = ($("input[name=rit]:checked") || {}).value === "1";
+    if (conDati && !(await conferma("Rimetto i dati di prima dell'aggiornamento? Quelli di adesso finiscono in una copia di sicurezza.", "Rimetti i dati"))) return;
+    chiudiModale();
+    const r2 = await fai("torna_indietro", { con_dati: conDati });
+    if (r2.ok) avviso("Preparo il ritorno: MyCinema si riapre da solo");
+  };
+}
 function ripristina(elenco) {
   if (!elenco.length) return avviso("Non trovo backup nella cartella scelta", "errore");
   apriModale("Ripristina da un backup", `<p class="nota">Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto (poi MyCinema si chiude: riaprilo). Per Jellyfin c'è un file LEGGIMI dentro ogni backup.</p>

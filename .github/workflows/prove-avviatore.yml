@@ -9,6 +9,8 @@ on:
       - "launcher.py"
       - "core/sfondo.py"
       - "core/segnale_launcher.py"
+      - "core/rollback.py"
+      - "prove/prove_rollback.py"
       - "installer/**"
       - "prove/prove_launcher.py"
       - "prove/prove_avvio_windows.py"
@@ -33,6 +35,9 @@ jobs:
           python -m unittest discover -s prove -p "prove_launcher.py" -v
           if ($LASTEXITCODE -ne 0) { exit 1 }
           python -m unittest discover -s prove -p "prove_avvio_windows.py" -v
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -m pip install -q -r requisiti.txt
+          python prove/prove_rollback.py -v
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Compila avviatore e programma finto
         run: |
@@ -119,6 +124,9 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=9.9.9" installer\MyCinema.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC fallito" }
           $dir = Join-Path $env:RUNNER_TEMP "inst_reale"
+          # installazione esistente con tre versioni: dopo l'installazione devono restare solo 9.9.9 e la precedente (3.0)
+          foreach ($v in "1.0", "2.0", "3.0") { New-Item -ItemType Directory -Force (Join-Path $dir "versions\$v") | Out-Null; Copy-Item finto\MyCinema.exe (Join-Path $dir "versions\$v") }
+          Set-Content (Join-Path $dir "active.txt") "3.0`n2.0`n" -NoNewline
           $env:MYCINEMA_FINTO_LOG = Join-Path $env:RUNNER_TEMP "finto_installer.log"
           $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "installazione fallita: $($p.ExitCode)" }
@@ -126,7 +134,11 @@ jobs:
             if (-not (Test-Path (Join-Path $dir $f))) { throw "manca $f" }
           }
           if (Test-Path (Join-Path $dir "_internal")) { throw "l'avviatore non deve creare _internal nella radice" }
-          if ((Get-Content (Join-Path $dir "active.txt"))[0] -ne "9.9.9") { throw "versione attiva errata" }
+          $righe = @(Get-Content (Join-Path $dir "active.txt"))
+          if ($righe[0] -ne "9.9.9" -or $righe[1] -ne "3.0") { throw "manifest errato: $($righe -join ',')" }
+          $rimaste = @(Get-ChildItem (Join-Path $dir "versions") -Directory | ForEach-Object Name | Sort-Object)
+          if (($rimaste -join ",") -ne "3.0,9.9.9") { throw "pulizia versioni errata: $($rimaste -join ',')" }
+          "  ok  restano solo 9.9.9 e la precedente 3.0"
           python prove/controlla_pe.py (Join-Path $dir "MyCinemaLauncher.exe")
           if ($LASTEXITCODE -ne 0) { throw "console visibile" }
           Start-Sleep -Seconds 5

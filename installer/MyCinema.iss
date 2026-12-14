@@ -42,6 +42,26 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"; Tasks:
 function MoveFileEx(lpExistingFileName, lpNewFileName: String; dwFlags: LongWord): Boolean;
   external 'MoveFileExW@kernel32.dll stdcall';
 
+// Tiene SOLO la versione appena installata e quella precedente (per il ritorno indietro): le altre cartelle
+// in versions\ si eliminano. Una cartella ancora in uso resta a metà ma non viene mai scelta dall'avviatore.
+procedure PulisciVersioni(Tieni1, Tieni2: String);
+var
+  Trovato: TFindRec;
+  Base: String;
+begin
+  Base := ExpandConstant('{app}\versions\');
+  if FindFirst(Base + '*', Trovato) then
+  try
+    repeat
+      if ((Trovato.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and (Trovato.Name <> '.') and (Trovato.Name <> '..')
+         and (CompareText(Trovato.Name, Tieni1) <> 0) and (CompareText(Trovato.Name, Tieni2) <> 0) then
+        DelTree(Base + Trovato.Name, True, True, True);
+    until not FindNext(Trovato);
+  finally
+    FindClose(Trovato);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Righe: TArrayOfString;
@@ -70,6 +90,7 @@ begin
     RaiseException('Non riesco a preparare il registro della versione attiva.');
   if not MoveFileEx(Temporaneo, ExpandConstant('{app}\active.txt'), 9) then
     RaiseException('Non riesco ad attivare la nuova versione in modo sicuro.');
+  PulisciVersioni('{#AppVersion}', Precedente);
 end;
 
 [Run]

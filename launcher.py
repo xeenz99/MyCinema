@@ -10,6 +10,7 @@ Regole (vedi docs/ARCHITETTURA_BETA_ROLLBACK.md):
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -157,6 +158,59 @@ def eseguibile_versione(radice, versione):
     return candidato if candidato.is_file() else None
 
 
+# --------------------------------------------------------------------------- dati leggibili dalla versione precedente
+# Stesso elenco di core/percorsi_profili.FILE_PERSONALI (lo verifica prove_launcher).
+FILE_PERSONALI = ("visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json", "tel_da_confermare.json",
+                  "preferenze.json", "raccolta.json", "sincronizza.json")
+SEGNO_RITORNO = "ritorno_versione.json"
+
+
+def cartella_dati():
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "MyCinema"
+
+
+def esporta_dati_per_ripiego(da_versione, a_versione):
+    """Prima di ripiegare: le versioni senza profili leggono gli archivi nella cartella dati, quindi ci copio quelli
+    del profilo principale (gli originali vanno in «prima del ritorno <data>») e lascio il segno che la versione
+    nuova userà per riprendere le modifiche fatte nel frattempo (core/rollback.riallinea_dopo_ritorno)."""
+    radice = cartella_dati()
+    try:
+        registro = json.loads((radice / "profili.json").read_text(encoding="utf-8"))
+        principale = next(v for v in registro["profili"] if v.get("id") == "principale")
+    except (OSError, ValueError, KeyError, TypeError, StopIteration):
+        return []
+    if not principale.get("dati_migrati"):
+        return []
+    cartella = radice / "profili" / "principale"
+    try:
+        nomi = set(FILE_PERSONALI) | {p.name for p in cartella.glob("sync_*.json")}
+    except OSError:
+        return []
+    segno = radice / (SEGNO_RITORNO + ".nuovo")
+    segno.write_text(json.dumps({"quando": time.time(), "da": da_versione, "a": a_versione}), encoding="utf-8")
+    os.replace(segno, radice / SEGNO_RITORNO)
+    copia = radice / ("prima del ritorno " + time.strftime("%Y-%m-%d %H.%M.%S"))
+    copiati = []
+    for nome in sorted(nomi):
+        sorgente = cartella / nome
+        if not sorgente.is_file():
+            continue
+        try:
+            json.loads(sorgente.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        dest = radice / nome
+        if dest.is_file():
+            copia.mkdir(exist_ok=True)
+            shutil.copy2(dest, copia / nome)
+        tmp = dest.with_name(nome + ".nuovo")
+        shutil.copy2(sorgente, tmp)
+        os.replace(tmp, dest)
+        copiati.append(nome)
+    return copiati
+
+
 # --------------------------------------------------------------------------- avvio e attesa del segnale
 def _timeout():
     try:
@@ -249,6 +303,12 @@ def main():
     if fallback is None or precedente == attiva:
         return 4
     prova_scrivere_manifest(manifest, precedente, attiva)
+    try:
+        copiati = esporta_dati_per_ripiego(attiva, precedente)
+        if copiati:
+            _log(f"archivi del profilo principale resi leggibili alla {precedente}: {', '.join(copiati)}")
+    except OSError as exc:
+        _log(f"esportazione dati per il ripiego non riuscita: {exc}")
     _log(f"torno alla versione {precedente}")
     processo, esito = _esegui(fallback, argomenti, {ENV_RIPIEGO: attiva})
     if esito in (PRONTO, ISTANZA):

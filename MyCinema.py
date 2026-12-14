@@ -1492,6 +1492,11 @@ if __name__ == "__main__":
         from core import ui_web
         ui_web.finestra(sys.argv[sys.argv.index("--finestra") + 1])
         sys.exit(0)
+    try:   # di ritorno da una versione precedente: prima di leggere qualsiasi archivio riprendo nel profilo
+        from core import rollback   # quello che la versione precedente ha cambiato nel frattempo
+        rollback.riallinea_dopo_ritorno()
+    except Exception:
+        logging.exception("riallineamento dopo il ritorno a una versione precedente")
     app = App()
     # L'avviatore versionato considera riuscito l'avvio solo dopo che la UI ha
     # completato la fase iniziale; in caso contrario può tornare alla versione precedente.

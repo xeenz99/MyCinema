@@ -1070,7 +1070,19 @@ class Pagine:
                 "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
-                "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30]}
+                "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30],
+                "ritorno": self._ritorno()}
+
+    @staticmethod
+    def _ritorno():
+        from core import rollback
+        try:
+            st = rollback.stato()
+        except Exception:   # noqa: BLE001 - la pagina delle impostazioni deve aprirsi comunque
+            logging.exception("stato del ritorno alla versione precedente")
+            return {"disponibile": False}
+        st.pop("radice", None)
+        return st
 
     def p_lavori(self, q):
         return {"lavori": self.lavori.elenco()}
@@ -2002,6 +2014,37 @@ class Pagine:
             self.app.after(0, chiudi)
             return "Installo e riavvio MyCinema…"
         return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
+
+    def a_torna_indietro(self, c):
+        """Torna alla versione precedente (e, se chiesto, ai dati di prima della beta), poi riapre MyCinema.
+        Come per gli aggiornamenti: prima si fermano tutti i lavori, poi si tocca qualcosa, poi si esce senza
+        salvare altro (os._exit), così i dati ripristinati non vengono sovrascritti."""
+        from core import aggiornamenti, rollback
+        con_dati = bool(c.get("con_dati"))
+        st = rollback.stato()
+        if not st["disponibile"]:
+            return {"ok": False, "errore": st["motivo"]}
+        if con_dati and not st.get("backup"):
+            return {"ok": False, "errore": "Non trovo il backup fatto prima di installare questa versione."}
+
+        def esegui():
+            if self.app.prima_di_aggiornare() is False:
+                logging.error("Ritorno annullato: i lavori non si sono fermati in sicurezza.")
+                return
+            try:
+                cmd = rollback.torna_indietro(con_dati, logging.info)
+            except Exception:
+                # niente è stato cambiato in modo irreversibile (il ripristino dei dati è reversibile):
+                # riapro la versione attuale tramite l'avviatore
+                logging.exception("Ritorno alla versione precedente non riuscito")
+                cmd = [os.path.join(st["radice"], "MyCinemaLauncher.exe")]
+            aggiornamenti.avvia_e_chiudi(cmd)
+
+        def fn(log):
+            log("Fermo i lavori in corso e torno alla versione precedente…")
+            self.app.after(500, esegui)
+            return f"Torno alla versione {st['precedente']}: MyCinema si riapre da solo"
+        return self._job("ritorno", f"Torno alla versione {st['precedente']}", fn)
 
     def a_backup_ora(self, c):
         from core import backup

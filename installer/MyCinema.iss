@@ -91,6 +91,9 @@ begin
   if not MoveFileEx(Temporaneo, ExpandConstant('{app}\active.txt'), 9) then
     RaiseException('Non riesco ad attivare la nuova versione in modo sicuro.');
   PulisciVersioni('{#AppVersion}', Precedente);
+  // segno di installazione: se questa versione era stata scartata, l'avviatore la riprova
+  SaveStringToFile(ExpandConstant('{app}\versions\{#AppVersion}\installata.txt'),
+                   GetDateTimeString('yyyy-mm-dd hh:nn:ss', '-', ':') + #13#10, False);
 end;
 
 [Run]

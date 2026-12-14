@@ -130,7 +130,7 @@ jobs:
           $env:MYCINEMA_FINTO_LOG = Join-Path $env:RUNNER_TEMP "finto_installer.log"
           $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "installazione fallita: $($p.ExitCode)" }
-          foreach ($f in "MyCinemaLauncher.exe", "_launcher", "versions\9.9.9\MyCinema.exe", "active.txt") {
+          foreach ($f in "MyCinemaLauncher.exe", "_launcher", "versions\9.9.9\MyCinema.exe", "versions\9.9.9\installata.txt", "active.txt") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "manca $f" }
           }
           if (Test-Path (Join-Path $dir "_internal")) { throw "l'avviatore non deve creare _internal nella radice" }

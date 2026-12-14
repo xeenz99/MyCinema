@@ -134,16 +134,29 @@ def segna_riuscita(versione):
         _salva_fallite(dati)
 
 
+SEGNO_INSTALLAZIONE = "installata.txt"   # scritto dall'installer a ogni installazione della versione
+MARGINE_S = 2.0
+
+
+def istante_installazione(exe):
+    """Quando è stata installata (o reinstallata) la versione. L'installer conserva le date originali dei file,
+    quindi conta soprattutto il segno che scrive accanto all'eseguibile."""
+    istanti = []
+    for percorso in (exe, exe.parent / SEGNO_INSTALLAZIONE):
+        try:
+            istanti.append(percorso.stat().st_mtime)
+        except OSError:
+            pass
+    return max(istanti) if istanti else 0.0
+
+
 def da_evitare(radice, versione, fallite=None):
-    """Una versione fallita si evita finché qualcuno non la reinstalla (eseguibile più recente del guasto)."""
+    """Una versione fallita si evita finché qualcuno non la reinstalla (installata dopo il guasto)."""
     fallite = leggi_fallite() if fallite is None else fallite
     if versione not in fallite:
         return False
     exe = eseguibile_versione(radice, versione)
-    try:
-        return exe is None or exe.stat().st_mtime <= fallite[versione]
-    except OSError:
-        return True
+    return exe is None or istante_installazione(exe) <= fallite[versione] + MARGINE_S
 
 
 def eseguibile_versione(radice, versione):

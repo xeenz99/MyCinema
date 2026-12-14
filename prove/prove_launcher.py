@@ -163,10 +163,20 @@ class ProveScelta(Base):
     def test_versione_fallita_si_riprova_se_reinstallata(self):
         launcher.segna_fallita("2.0")
         self.assertTrue(launcher.da_evitare(self.radice, "2.0"))
-        exe = self.radice / "versions" / "2.0" / "MyCinema.exe"
+        # l'installer conserva la data originale dell'eseguibile: conta il segno «installata.txt»
+        segno = self.radice / "versions" / "2.0" / launcher.SEGNO_INSTALLAZIONE
+        segno.write_text("reinstallata", encoding="utf-8")
         futuro = time.time() + 60
-        os.utime(exe, (futuro, futuro))
+        os.utime(segno, (futuro, futuro))
         self.assertFalse(launcher.da_evitare(self.radice, "2.0"))
+
+    def test_eseguibile_con_data_vecchia_resta_evitato(self):
+        """Come dopo l'installer: data dell'eseguibile = data della compilazione, nel passato."""
+        exe = self.radice / "versions" / "2.0" / "MyCinema.exe"
+        passato = time.time() - 86400
+        os.utime(exe, (passato, passato))
+        launcher.segna_fallita("2.0")
+        self.assertTrue(launcher.da_evitare(self.radice, "2.0"))
 
     def test_registro_corrotto_viene_ignorato(self):
         launcher.cartella_utente().mkdir(parents=True)

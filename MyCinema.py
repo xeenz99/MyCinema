@@ -397,7 +397,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                                                 togli_visti=self.togli_visti.get())
                     try:   # per ogni video copiato: notifica con «✓ L'ho visto» (per i lettori del telefono)
                         from core import visti_telefono
-                        visti_telefono.chiedi((esito_sync or {}).get("copiati_info") or [])
+                        visti_telefono.chiedi((esito_sync or {}).get("copiati_info") or [], app=self.app, stop=self.stop)
                     except Exception:
                         logging.exception("chiedi visto")
                     mancano = (esito_sync or {}).get("non_ci_stanno") or []
@@ -846,7 +846,7 @@ class App(ctk.CTk):
                     self._blocco_da = ora - fermo
                     try:   # avviso sul telefono, con la causa già scritta
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}", stop=self._chiusura)
+                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}", stop=self._chiusura, app=self)
                     except Exception:
                         pass
                 elif fermo < 5 and scritto:
@@ -957,7 +957,7 @@ class App(ctk.CTk):
     def notifica(self, titolo, testo):
         self.stato(f"{titolo}: {testo}")
         from core import notifiche_tel
-        notifiche_tel.invia(titolo, testo, stop=self._chiusura)   # anche sul telefono, se attive
+        notifiche_tel.invia(titolo, testo, stop=self._chiusura, app=self)   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 

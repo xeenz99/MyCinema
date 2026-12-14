@@ -7,5 +7,8 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Verifica avvio GitHub Actions
-        run: echo "GitHub Actions avviato correttamente"
+      - uses: actions/checkout@v4
+      - name: Controlla la sintassi dei workflow
+        uses: raven-actions/actionlint@v2
+        with:
+          files: ".github/workflows/prove.yml"

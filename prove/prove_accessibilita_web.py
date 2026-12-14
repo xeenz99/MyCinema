@@ -1,0 +1,30 @@
+"""Controlli di regressione per accessibilità e layout delle schede serie."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+JS = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+CSS = (ROOT / "ui_web" / "app.css").read_text(encoding="utf-8")
+
+
+class ProveAccessibilitaWeb(unittest.TestCase):
+    def test_selettore_stagioni_esposto_ai_lettori_di_schermo(self):
+        self.assertIn('id="stagioni" role="group" aria-label="Selezione stagione"', JS)
+        self.assertIn('aria-pressed="${st.n === STAGIONE.n}"', JS)
+        self.assertIn('id="b-stagione-vista" aria-pressed=', JS)
+
+    def test_cambio_stagione_annunciato(self):
+        self.assertIn('id="episodi" aria-live="polite"', JS)
+        self.assertIn('setAttribute("aria-label", `Episodi della stagione ${st.n}`)', JS)
+
+    def test_schede_episodio_utilizzabili_da_tastiera(self):
+        self.assertIn('tabindex="0" role="group" aria-label="Episodio ${e.n}', JS)
+        self.assertIn('ev.key === "Enter" || ev.key === " "', JS)
+        self.assertIn('Nessun episodio disponibile', JS)
+
+    def test_griglia_episodi_adatta_agli_smartphone(self):
+        self.assertIn('.episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }', CSS)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

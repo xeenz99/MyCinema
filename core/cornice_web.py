@@ -107,9 +107,11 @@ class Cornice:
         user32.GetCursorPos(ctypes.byref(pt))
         return (pt.y << 16) | (pt.x & 0xFFFF)
 
-    def trascina(self, bordo_alto=False):
+    def trascina(self, bordo_alto=False, punto=None):
+        """Avvia il trascinamento usando il punto catturato all'inizio del gesto."""
         user32.ReleaseCapture()
-        user32.PostMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTTOP if bordo_alto else HTCAPTION, self._punto())
+        user32.PostMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTTOP if bordo_alto else HTCAPTION,
+                            self._punto() if punto is None else punto)
 
     def ingrandita(self):
         return bool(user32.IsZoomed(self.hwnd))
@@ -145,11 +147,15 @@ class ApiFinestra:
 
     def trascina(self):
         if self._cornice:
-            self._nel_thread(self._cornice.trascina)
+            # Catturo il punto prima di accodare il comando al thread WinForms:
+            # altrimenti il cursore può essersi già mosso quando il comando parte.
+            punto = self._cornice._punto()
+            self._nel_thread(lambda: self._cornice.trascina(punto=punto))
 
     def bordo_alto(self):
         if self._cornice and not self._cornice.ingrandita():
-            self._nel_thread(lambda: self._cornice.trascina(bordo_alto=True))
+            punto = self._cornice._punto()
+            self._nel_thread(lambda: self._cornice.trascina(bordo_alto=True, punto=punto))
 
     def riduci(self):
         if self._cornice:

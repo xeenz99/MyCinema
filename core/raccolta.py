@@ -15,7 +15,7 @@ import secrets
 import threading
 import time
 
-from core import attivita, analisi_video, android, catalogo, impostazioni, media, tmdb
+from core import attivita, analisi_video, android, catalogo, impostazioni, media, tmdb, percorsi_profili
 
 # file ancora in scaricamento (qBittorrent, browser, uTorrent, Transmission…)
 IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".partial", ".opdownload", ".dd_parziale")
@@ -75,7 +75,7 @@ def conflitto(sorgente, dest):
 
 
 def _file_stato():
-    return os.path.join(android.cartella_dati(), "raccolta.json")
+    return percorsi_profili.percorso_personale("raccolta.json")
 
 
 def stato():
@@ -94,10 +94,12 @@ def stato():
 def salva_stato(s):
     s["storico"] = s["storico"][-500:]
     with _blocco:
-        tmp = _file_stato() + ".tmp"
+        percorso = _file_stato()
+        os.makedirs(os.path.dirname(percorso), exist_ok=True)
+        tmp = percorso + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(s, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, _file_stato())
+        os.replace(tmp, percorso)
 
 
 def suggerite():

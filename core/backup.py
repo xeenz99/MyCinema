@@ -415,8 +415,9 @@ def ripristina_profilo(nome, profilo_id):
     if voce_backup.get("jellyfin_id"):
         from core import credenziali
         try:
-            archivio_decifrato = json.loads(credenziali._decifra(
-                open(credenziali_backup, "rb").read()).decode("utf-8"))
+            with open(credenziali_backup, "rb") as f:
+                dati_cifrati = f.read()
+            archivio_decifrato = json.loads(credenziali._decifra(dati_cifrati).decode("utf-8"))
         except Exception as exc:
             raise RuntimeError("Le credenziali del backup non sono leggibili con questo account Windows.") from exc
         if not isinstance(archivio_decifrato, dict) or archivio_decifrato.get("jellyfin_id") != voce_backup["jellyfin_id"]:

@@ -8,7 +8,7 @@ from unittest import mock
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
-from core.ciclo_vita import programma, programma_timer, annulla_timer
+from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
@@ -167,6 +167,36 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(richiesta.call_count, 1)
         salva.assert_not_called()
 
+
+
+    def test_thread_registrato_e_rimosso_alla_fine(self):
+        app = AppFinto()
+        app._chiusura = threading.Event()
+        finito = threading.Event()
+        thread = avvia_thread(app, app._chiusura, finito.set, nome="prova-lavoro")
+        self.assertIsNotNone(thread)
+        self.assertIn(thread, app._thread_lavori)
+        thread.join(1)
+        self.assertTrue(finito.is_set())
+        self.assertNotIn(thread, app._thread_lavori)
+
+    def test_thread_non_parte_dopo_chiusura(self):
+        app = AppFinto()
+        app._chiusura = threading.Event()
+        app._chiusura.set()
+        lavoro = mock.Mock()
+        self.assertIsNone(avvia_thread(app, app._chiusura, lavoro))
+        lavoro.assert_not_called()
+
+    def test_attendi_thread_rispetta_il_limite_di_tempo(self):
+        app = AppFinto()
+        app._chiusura = threading.Event()
+        sblocca = threading.Event()
+        thread = avvia_thread(app, app._chiusura, sblocca.wait)
+        self.assertEqual(attendi_thread(app, timeout=0.01), 1)
+        sblocca.set()
+        thread.join(1)
+        self.assertEqual(attendi_thread(app, timeout=0.1), 0)
 
     def test_timer_viene_annullato_alla_chiusura(self):
         app = AppFinto()

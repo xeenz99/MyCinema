@@ -1,6 +1,7 @@
 """Piccoli strumenti per non eseguire callback UI dopo la chiusura dell'app."""
 
 import threading
+import time
 
 
 def programma(widget, evento_chiusura, millisecondi, funzione, valido=None):
@@ -68,3 +69,51 @@ def annulla_timer(app):
     for timer in da_fermare:
         timer.cancel()
     return len(da_fermare)
+
+ 
+def avvia_thread(app, evento_chiusura, funzione, args=(), kwargs=None, nome=None):
+    """Avvia e registra un lavoro in background, impedendo nuove partenze dopo la chiusura."""
+    if evento_chiusura.is_set():
+        return None
+    lavori = getattr(app, "_thread_lavori", None)
+    if lavori is None:
+        lavori = set()
+        app._thread_lavori = lavori
+    blocco = getattr(app, "_thread_lavori_lock", None)
+    if blocco is None:
+        blocco = threading.Lock()
+        app._thread_lavori_lock = blocco
+    kwargs = kwargs or {}
+    thread = None
+
+    def esegui():
+        try:
+            if not evento_chiusura.is_set():
+                funzione(*args, **kwargs)
+        finally:
+            with blocco:
+                lavori.discard(thread)
+
+    thread = threading.Thread(target=esegui, daemon=True, name=nome)
+    with blocco:
+        if evento_chiusura.is_set():
+            return None
+        lavori.add(thread)
+        try:
+            thread.start()
+        except Exception:
+            lavori.discard(thread)
+            raise
+    return thread
+
+
+def attendi_thread(app, timeout=0.25):
+    """Attende brevemente i lavori registrati, senza bloccare a lungo la chiusura."""
+    lavori = getattr(app, "_thread_lavori", None)
+    if not lavori:
+        return 0
+    scadenza = time.monotonic() + max(0, timeout)
+    for thread in tuple(lavori):
+        if thread is not threading.current_thread() and thread.ident is not None:
+            thread.join(max(0, scadenza - time.monotonic()))
+    return sum(1 for thread in tuple(lavori) if thread.is_alive())

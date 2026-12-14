@@ -672,5 +672,49 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertFalse(staging.exists())
 
 
+    def test_recupero_ripetibile_se_si_interrompe_anche_il_recupero(self):
+        import os
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-doppio-crash"
+        attivo = dati / "profili" / "secondo"
+        precedente = staging / "precedente"
+        cred = dati / "credenziali" / "secondo.dpapi"
+        attivo.mkdir(parents=True)
+        precedente.mkdir(parents=True)
+        staging.mkdir(exist_ok=True)
+        (attivo / "da_vedere.json").write_text('[{"id":"nuovo"}]', encoding="utf-8")
+        (precedente / "da_vedere.json").write_text('[{"id":"precedente"}]', encoding="utf-8")
+        cred.parent.mkdir(parents=True)
+        cred.write_bytes(b"credenziale-nuova")
+        (staging / "credenziale-precedente.dpapi").write_bytes(b"credenziale-precedente")
+        (staging / "ripristino.json").write_text(json.dumps({
+            "versione": 1, "profilo_id": "secondo",
+            "aveva_profilo": True, "aveva_credenziale": True,
+            "confermato": False,
+        }), encoding="utf-8")
+
+        replace_reale = os.replace
+
+        def interrompi_cred(sorgente, destinazione):
+            if os.path.normcase(str(destinazione)) == os.path.normcase(str(cred)):
+                raise OSError("spegnimento simulato durante il recupero credenziali")
+            return replace_reale(sorgente, destinazione)
+
+        with patch("core.backup.os.replace", side_effect=interrompi_cred):
+            with self.assertRaisesRegex(RuntimeError, "recupero automatico non è riuscito"):
+                backup.recupera_ripristini_profili_interrotti(dati)
+
+        self.assertTrue(precedente.is_dir())
+        self.assertTrue((staging / "ripristino.json").is_file())
+        self.assertEqual(json.loads((attivo / "da_vedere.json").read_text(encoding="utf-8"))[0]["id"],
+                         "precedente")
+
+        self.assertEqual(backup.recupera_ripristini_profili_interrotti(dati), ["secondo"])
+        self.assertEqual(cred.read_bytes(), b"credenziale-precedente")
+        self.assertFalse(staging.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

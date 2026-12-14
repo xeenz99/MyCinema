@@ -73,30 +73,48 @@ def _salva_cache(cache):
         logging.exception("salvataggio archivio tvmaze")
 
 
-def _scarica(percorso, timeout=12):
+def _controlla_stop(stop):
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Verifica interrotta")
+
+
+def _scarica(percorso, timeout=12, stop=None):
     req = urllib.request.Request(API + percorso, headers={"User-Agent": "MyCinema"})
     for tentativo in range(3):
+        _controlla_stop(stop)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read().decode("utf-8", "replace"))
+                dati = json.loads(r.read().decode("utf-8", "replace"))
+                _controlla_stop(stop)
+                return dati
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return None
-            if exc.code == 429:   # troppe richieste: TVmaze chiede di aspettare un attimo
-                time.sleep(2 + tentativo * 2)
+            if exc.code == 429:
+                attesa = 2 + tentativo * 2
+                if stop is not None:
+                    if stop.wait(attesa):
+                        raise InterruptedError("Verifica interrotta")
+                else:
+                    time.sleep(attesa)
                 continue
             raise
     return None
 
 
-def _ottieni(cache, chiave_cache, percorso, durata=DURATA_CACHE, forza=False):
+def _ottieni(cache, chiave_cache, percorso, durata=DURATA_CACHE, forza=False, stop=None):
+    _controlla_stop(stop)
     voce = cache.get(chiave_cache)
     if voce and not forza and time.time() - voce.get("t", 0) < durata:
         return voce["dati"]
     try:
-        dati = _scarica(percorso)
+        dati = _scarica(percorso, stop=stop)
+    except InterruptedError:
+        raise
     except Exception:
-        return voce["dati"] if voce else None   # offline: uso quello che ho
+        _controlla_stop(stop)
+        return voce["dati"] if voce else None
+    _controlla_stop(stop)
     cache[chiave_cache] = {"t": time.time(), "dati": dati}
     return dati
 
@@ -106,19 +124,21 @@ def italiano():
     return tmdb.attivo() and impostazioni.carica().get("nomi_italiani", True)
 
 
-def scheda_serie(nome, cache, forza=False):
+def scheda_serie(nome, cache, forza=False, stop=None):
     """Dati della serie con tutti gli episodi. None se non trovata o senza internet e senza cache.
     Con la chiave TMDB i testi sono in italiano; altrimenti TVmaze (in inglese)."""
+    _controlla_stop(stop)
     if tmdb.attivo():
         try:
             sc = tmdb.scheda_serie(nome)
+            _controlla_stop(stop)
             if sc:
                 return sc
-        except RuntimeError:   # chiave non valida: si continua con TVmaze
-            pass
+        except RuntimeError:
+            _controlla_stop(stop)
     q = urllib.parse.quote(nome)
     return _ottieni(cache, f"serie:{catalogo.chiave(nome)}", f"/singlesearch/shows?q={q}&embed[]=episodes"
-                                                             f"&embed[]=nextepisode", forza=forza)
+                                                             f"&embed[]=nextepisode", forza=forza, stop=stop)
 
 
 def _testo(html_breve):
@@ -375,11 +395,12 @@ def _episodi_online(scheda):
     return out
 
 
-def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False):
+def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
     """Per ogni file riconosciuto: nome nuovo e quanto è sicuro.
 
     «sicuro» solo se la serie esiste online e quella stagione e quell'episodio esistono davvero
     (oppure se l'hai confermato tu). Tutto il resto è «da controllare» e non viene rinominato da solo."""
+    _controlla_stop(stop)
     if percorsi is None:
         percorsi = list(elenco_locale(cartella))
     orig = catalogo.originali(cartella)
@@ -389,6 +410,7 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False):
     schede = {}
     voci = []
     for rel in sorted(percorsi):
+        _controlla_stop(stop)
         sorgente = orig.get(rel, rel)
         nuovo = mappa[rel]
         a = catalogo.analizza(sorgente)
@@ -402,7 +424,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False):
             primo, ultimo = int(m.group(5)), int(m.group(6) or m.group(5))
             voce.update(serie=serie, stagione=st, episodio=primo)
             if serie not in schede:
-                schede[serie] = scheda_serie(serie, cache, forza)
+                schede[serie] = scheda_serie(serie, cache, forza, stop=stop)
+                _controlla_stop(stop)
             sc = schede[serie]
             ep_online = _episodi_online(sc)
             if sc is None:
@@ -427,10 +450,13 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False):
                 voce["serie"] = catalogo._sicuro(sc.get("name") or serie)
         elif a["tipo"] == "film":
             voce.update(serie="Film")
+            _controlla_stop(stop)
             if italiano():
                 try:
                     f = tmdb.cerca_film(a["titolo"], a["anno"])
+                    _controlla_stop(stop)
                 except RuntimeError:
+                    _controlla_stop(stop)
                     f = None
                 if f and f["titolo"]:
                     nome = catalogo._sicuro(f"{f['titolo']} ({a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
@@ -441,8 +467,10 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False):
         if sorgente in corr["escludi"]:
             voce.update(stato=ESCLUSO, motivo="lasciato com'è per tua scelta")
         voci.append(voce)
+    _controlla_stop(stop)
     _salva_cache(cache)
-    tmdb.salva_cache()
+    if tmdb.attivo():
+        tmdb.salva_cache()
     # i sottotitoli seguono il loro video
     per_base = {os.path.splitext(v["nuovo"])[0].lower(): v["stato"] for v in voci if not v["sottotitolo"]}
     for v in voci:

@@ -150,8 +150,12 @@ class FinestraAnteprima(ctk.CTkToplevel):
     def _calcola(self):
         from core import media
         try:
-            voci = media.verifica_nomi(self.cartella, titoli=self.titoli)
+            voci = media.verifica_nomi(self.cartella, titoli=self.titoli, stop=self._chiusura)
+        except InterruptedError:
+            return
         except Exception as exc:
+            if self._chiusura.is_set():
+                return
             logging.exception("verifica nomi")
             return self._programma_ui(0, lambda m=str(exc): self.l_ries.configure(text=f"Controllo non riuscito: {m}"))
         self._programma_ui(0, lambda: self._mostra(voci))

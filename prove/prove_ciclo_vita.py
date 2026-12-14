@@ -9,7 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
-from core import streaming, aggiornamenti
+from core import streaming, aggiornamenti, media
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -115,6 +115,40 @@ class ProveCicloVita(unittest.TestCase):
         self.assertIsNotNone(app.callback)
         app.callback()
         self.assertEqual(app.stati, [])
+
+
+    def test_verifica_nomi_non_avvia_rete_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(media, "_carica_cache") as cache:
+            with self.assertRaises(InterruptedError):
+                media.verifica_nomi(".", percorsi=[], stop=stop)
+        cache.assert_not_called()
+
+    def test_verifica_nomi_si_ferma_dopo_la_richiesta_in_corso(self):
+        stop = threading.Event()
+        percorsi = ["SerieA.S01E01.mkv", "SerieB.S01E01.mkv"]
+        mappa = {
+            percorsi[0]: "Serie TV/SerieA/Stagione 01/SerieA - S01E01.mkv",
+            percorsi[1]: "Serie TV/SerieB/Stagione 01/SerieB - S01E01.mkv",
+        }
+        def scheda(nome, cache, forza=False, stop=None):
+            stop.set()
+            return None
+        with mock.patch.object(media.catalogo, "originali", return_value={}), \\
+             mock.patch.object(media.catalogo, "correzioni", return_value={"serie": {}, "conferma": set(), "escludi": set()}), \\
+             mock.patch.object(media.catalogo, "nuovi_nomi_cartella", return_value=mappa), \\
+             mock.patch.object(media, "_carica_cache", return_value={}), \\
+             mock.patch.object(media.catalogo, "analizza", side_effect=[
+                 {"tipo": "episodio", "serie": "SerieA", "sottotitolo": False, "titolo": "", "lingua": "", "est": ".mkv"},
+                 {"tipo": "episodio", "serie": "SerieB", "sottotitolo": False, "titolo": "", "lingua": "", "est": ".mkv"},
+             ]), \\
+             mock.patch.object(media, "scheda_serie", side_effect=scheda) as richiesta, \\
+             mock.patch.object(media, "_salva_cache") as salva:
+            with self.assertRaises(InterruptedError):
+                media.verifica_nomi(".", percorsi=percorsi, stop=stop)
+        self.assertEqual(richiesta.call_count, 1)
+        salva.assert_not_called()
 
     def test_programma_pagina_non_accoda_se_app_chiusa(self):
         app = AppFinto()

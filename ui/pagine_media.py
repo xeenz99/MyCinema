@@ -2874,6 +2874,8 @@ class PaginaStreaming(ctk.CTkFrame):
         """Finestra: per ogni serie e stagione, quanti episodi hanno sigla e titoli di coda riconosciuti."""
         from core import streaming
         fin = ctk.CTkToplevel(self.app)
+        stop = threading.Event()
+        fin.bind("<Destroy>", lambda e: stop.set() if e.widget is fin else None)
         fin.title("Salta intro e prossimo episodio: precisione")
         fin.geometry("760x560")
         fin.configure(fg_color=tema.BG)
@@ -2892,12 +2894,14 @@ class PaginaStreaming(ctk.CTkFrame):
         def rianalizza():
             def lavora():
                 try:
-                    n = streaming.analizza_sigle_ora()
+                    if stop.is_set() or self.app._chiusura.is_set():
+                        return
+                    n = streaming.analizza_sigle_ora(stop=stop)
                     testo = "Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione." \
                         if n else "L'analisi è già in corso."
                 except Exception as exc:
                     testo = f"Non sono riuscito a farla partire: {exc}"
-                fin.after(0, lambda: stato.configure(text=testo) if fin.winfo_exists() else None)
+                ciclo_vita.programma(fin, stop, 0, lambda: stato.configure(text=testo))
             threading.Thread(target=lavora, daemon=True).start()
         bottone_c(sotto, "Analizza adesso gli episodi che mancano", rianalizza, width=300).pack(side="left")
 
@@ -2920,12 +2924,15 @@ class PaginaStreaming(ctk.CTkFrame):
 
         def lavora():
             try:
-                righe = streaming.precisione_sigle(lambda i, n: fin.after(0, lambda: stato.configure(
-                    text=f"Leggo gli episodi… {i} di {n}") if fin.winfo_exists() and i % 20 == 0 else None))
-                fin.after(0, lambda: mostra(righe))
+                righe = streaming.precisione_sigle(
+                    lambda i, n: ciclo_vita.programma(
+                        fin, stop, 0, lambda: stato.configure(text=f"Leggo gli episodi… {i} di {n}"))
+                    if i % 20 == 0 else None, stop=stop)
+                ciclo_vita.programma(fin, stop, 0, lambda: mostra(righe))
+            except InterruptedError:
+                return
             except Exception as exc:
-                fin.after(0, lambda: stato.configure(text=f"Non riesco a leggerlo: {exc}") if fin.winfo_exists()
-                          else None)
+                ciclo_vita.programma(fin, stop, 0, lambda: stato.configure(text=f"Non riesco a leggerlo: {exc}"))
         threading.Thread(target=lavora, daemon=True).start()
 
     def extra(self):

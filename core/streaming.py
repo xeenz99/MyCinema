@@ -830,16 +830,24 @@ def analizza_sigle_ora(tok=None, stop=None):
     return partite
 
 
-def precisione_sigle(avanzamento=None):
+def precisione_sigle(avanzamento=None, stop=None):
     """Per ogni stagione: quanti episodi hanno la sigla e i titoli di coda riconosciuti.
     [{"serie", "stagione", "episodi", "sigla", "coda"}], le stagioni con più buchi prima."""
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Analisi interrotta")
     tok = _token()
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Analisi interrotta")
     uid = _id_utente(tok)
     q = urllib.parse.urlencode({"IncludeItemTypes": "Episode", "Recursive": "true", "Fields": "ParentId",
                                 "LocationTypes": "FileSystem"})
     episodi = (_richiesta("GET", f"/Users/{uid}/Items?{q}", token=tok, timeout=60) or {}).get("Items") or []
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Analisi interrotta")
     stagioni = {}
     for i, e in enumerate(episodi, 1):
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Analisi interrotta")
         if avanzamento:
             avanzamento(i, len(episodi))
         chiave = (e.get("SeriesName") or "?", e.get("ParentIndexNumber") or 0)
@@ -850,7 +858,11 @@ def precisione_sigle(avanzamento=None):
             r = _richiesta("GET", f"/MediaSegments/{e['Id']}?includeSegmentTypes=Intro&includeSegmentTypes=Outro",
                            token=tok, timeout=10) or {}
         except Exception:
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Analisi interrotta")
             continue
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Analisi interrotta")
         tipi = {str(x.get("Type", "")).lower() for x in r.get("Items") or []}
         v["sigla"] += "intro" in tipi
         v["coda"] += "outro" in tipi

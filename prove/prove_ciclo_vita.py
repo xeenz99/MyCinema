@@ -117,6 +117,14 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(app.stati, [])
 
 
+    def test_precisione_sigle_non_avvia_rete_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token") as token:
+            with self.assertRaises(InterruptedError):
+                streaming.precisione_sigle(stop=stop)
+        token.assert_not_called()
+
     def test_verifica_nomi_non_avvia_rete_se_chiuso(self):
         stop = threading.Event()
         stop.set()

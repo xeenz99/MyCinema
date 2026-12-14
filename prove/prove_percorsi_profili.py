@@ -67,6 +67,18 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(set(visti.carica()["film"]), {"b"})
         self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
 
+    def test_conferme_visto_da_telefono_separate_tra_profili(self):
+        from core import visti_telefono
+        visti_telefono._salva_attesa({"token-a": {"tipo": "film", "titolo": "Solo A"}})
+        self.assertIn("token-a", visti_telefono._attesa())
+        profili.imposta_attivo("secondo")
+        self.assertEqual(visti_telefono._attesa(), {})
+        visti_telefono._salva_attesa({"token-b": {"tipo": "film", "titolo": "Solo B"}})
+        profili.imposta_attivo("principale")
+        self.assertEqual(visti_telefono._attesa()["token-a"]["titolo"], "Solo A")
+        profili.imposta_attivo("secondo")
+        self.assertEqual(visti_telefono._attesa()["token-b"]["titolo"], "Solo B")
+
     def test_segnalibri_sonno_separati_tra_profili(self):
         from core import sonno
         seg = {"quando": 123, "titoli_avanti": ["Serie S01E02"]}

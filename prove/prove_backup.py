@@ -195,6 +195,20 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(info["backup_pre_beta"], backup_beta)
             self.assertTrue(os.path.isfile(comando[0]))
 
+    def test_verifica_sqlite_backup_controlla_anche_i_database_jellyfin(self):
+        with tempfile.TemporaryDirectory() as base:
+            valido = os.path.join(base, "jellyfin.db")
+            conn = __import__("sqlite3").connect(valido)
+            conn.execute("CREATE TABLE prova (id INTEGER PRIMARY KEY)")
+            conn.commit()
+            conn.close()
+            backup._verifica_sqlite_backup(base)
+            corrotto = os.path.join(base, "jellyfin-corrotto.db")
+            with open(corrotto, "wb") as f:
+                f.write(b"non e un database SQLite")
+            with self.assertRaises(Exception):
+                backup._verifica_sqlite_backup(base)
+
     def test_backup_pre_beta_rifiuta_stesso_volume(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

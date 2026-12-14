@@ -80,7 +80,7 @@ jobs:
           name: MyCinema-Installer-and-Diagnostics
           path: |
             dist/MyCinema_Setup_*.exe
-            \${{ runner.temp }}\controllo\
+            ${{ runner.temp }}\controllo\
           if-no-files-found: ignore
       - name: Pubblica la Release
         if: env.NUOVA == 'true' && (github.ref_name == 'main' || (github.ref_type == 'tag' && !contains(github.ref_name, '-')))

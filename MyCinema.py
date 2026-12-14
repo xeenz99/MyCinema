@@ -716,7 +716,7 @@ class App(ctk.CTk):
                 if self._chiusura.is_set():
                     return
                 from core import impostazioni as _imp, streaming as _st
-                if _st.token_attivo() and _st.in_esecuzione():
+                if _st.token_disponibile() and _st.in_esecuzione():
                     _st.sistema_anteprime_vecchie(lambda *_: None, stop=self._chiusura)
             except Exception:
                 pass
@@ -764,7 +764,7 @@ class App(ctk.CTk):
                 if self._chiusura.is_set():
                     return
                 from core import attivita, impostazioni as _imp, streaming as _st
-                if not _st.token_attivo() or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
+                if not _st.token_disponibile() or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
                     return
                 with attivita.lavoro("Jellyfin: controllo dove sono le sigle"):
                     n = _st.correggi_sigle(logging.info, stop=self._chiusura)

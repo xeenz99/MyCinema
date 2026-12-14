@@ -14,6 +14,7 @@ I dati personali sono oggi condivisi:
 - `visti.json`: film ed episodi visti, modifiche manuali e contenuti rimossi dai visti.
 - `da_vedere.json`: lista personale di film, serie ed episodi da recuperare.
 - `pulizia_visti.json`: file tenuti, spazio liberato e ultimo avviso della pulizia automatica.
+- `sonno.json`: segnalibri e titoli degli episodi andati avanti mentre l’utente dormiva.
 - Statistiche Playback Reporting: le query usano il token corrente e `ReplaceUserId=True`; il plugin può quindi applicare il filtro dell'utente Jellyfin autenticato. Token e profilo devono sempre corrispondere.
 
 La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta la durata del processo: dopo un cambio profilo vanno invalidati e non devono mostrare risultati del profilo precedente.
@@ -42,7 +43,7 @@ Ogni profilo deve avere almeno:
 - Preferenze realmente personali, da separare dalle impostazioni macchina dopo una classificazione puntuale.
 - Risultati e cache in memoria di statistiche, attività, consigli e contenuti recenti.
 
-Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json` e `pulizia_visti.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.
+Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json`, `pulizia_visti.json` e `sonno.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.
 
 Registro globale dei profili:
 `%LOCALAPPDATA%/MyCinema/profili.json`, con ID stabile, nome, ID Jellyfin, riferimento alla credenziale e profilo attivo. Non inserire password o token direttamente nel registro.
@@ -70,7 +71,7 @@ La procedura è implementata in `core.percorsi_profili.migra_principale()` e nel
 1. Ferma MyCinema e attende la conclusione dei lavori e il salvataggio degli archivi.
 2. Richiede una destinazione backup esterna alla cartella dati.
 3. Crea un backup completo tramite il sistema esistente e verifica la cartella risultante, i database SQLite e la copia esatta dei JSON personali.
-4. Valida `visti.json`, `da_vedere.json` e `pulizia_visti.json`; un JSON corrotto blocca la procedura prima del backup.
+4. Valida `visti.json`, `da_vedere.json`, `pulizia_visti.json` e `sonno.json`; un JSON corrotto blocca la procedura prima del backup.
 5. Prepara tutte le copie in staging, le valida e le pubblica nella cartella del profilo principale.
 6. Attiva il nuovo percorso solo impostando `dati_migrati=true` dopo la verifica finale.
 7. Conserva sempre i file legacy e il backup; non li cancella.

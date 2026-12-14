@@ -573,13 +573,19 @@ async function paginaElenco(tipo) {
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
     <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${lista.length} di ${tutti.length} nella libreria</div>
     <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
-    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto"><h2>Niente qui</h2>Prova un altro filtro.</div>`}
+    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? "Nessun titolo con questo filtro" : "La libreria è vuota"}</h2>${tutti.length ? `Prova un altro filtro.${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>Mostra tutti</button>` : ""}` : "Quando aggiungerai film o serie, li troverai qui."}</div>`}
   </div>`;
   $("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
     await paginaElenco(tipo);
     contenuto.querySelector(`[data-filtro="${FILTRI_ELENCO[tipo]}"]`)?.focus();
   }));
+  const reset = $("[data-filtro-reset]");
+  if (reset) reset.addEventListener("click", async () => {
+    FILTRI_ELENCO[tipo] = "tutti";
+    await paginaElenco(tipo);
+    contenuto.querySelector(`[data-filtro="tutti"]`)?.focus();
+  });
 }
 
 // ------------------------------------------------------------------ ricerca

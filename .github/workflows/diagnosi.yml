@@ -11,4 +11,4 @@ jobs:
       - name: Controlla la sintassi dei workflow
         uses: raven-actions/actionlint@v2
         with:
-          files: ".github/workflows/prove.yml"
+          files: ".github/workflows/*.yml"

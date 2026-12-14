@@ -49,6 +49,9 @@ function interr(chiave, valore, testo, sotto = "", attr = "data-imposta") {
 function segmenti(chiave, valori, valore, attr = "data-segmento") {
   return `<span class="segmenti" role="group">${valori.map((v) => `<button type="button" ${attr}="${esc(chiave)}" data-valore="${esc(v)}" class="${v === valore ? "attivo" : ""}">${esc(v)}</button>`).join("")}</span>`;
 }
+function kpi(v, t, spento = false) {
+  return `<div class="kpi ${spento ? "spento" : ""}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`;
+}
 function barre(voci, vuoto = "Ancora niente da mostrare.") {
   if (!voci || !voci.length) return `<div class="mini-vuoto">${esc(vuoto)}</div>`;
   const max = Math.max(...voci.map((v) => v.valore), 1);
@@ -409,7 +412,6 @@ P.statistiche = () => apri(async () => {
     window.timerPagina = setTimeout(P.statistiche, 2500);
     return;
   }
-  const kpi = (v, t, spento) => `<div class="kpi ${spento ? "spento" : ""}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`;
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>Disco della libreria</h3><span class="etic">${esc(d.disco.libero)} liberi su ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "Quanto guardi e quanto spazio occupa la libreria.", az, "Strumenti")}

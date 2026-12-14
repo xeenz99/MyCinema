@@ -28,7 +28,7 @@ def attive():
     return bool(imp.get("ntfy_attivo") and imp.get("ntfy_argomento"))
 
 
-def invia(titolo, testo, sempre=False, attendi=False, stop=None):
+def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None):
     """Manda la notifica (in sottofondo). sempre=True la manda anche se spente (per la prova)."""
     if (stop is not None and stop.is_set()) or not (attive() or sempre):
         return False
@@ -46,8 +46,20 @@ def invia(titolo, testo, sempre=False, attendi=False, stop=None):
             return r.status
     if attendi:
         return lavora() == 200
-    threading.Thread(target=lambda: _prova(lavora), daemon=True).start()
+    _avvia(lambda: _prova(lavora), app, stop, "notifica-telefono")
     return True
+
+
+def _avvia(funzione, app=None, stop=None, nome="notifica-telefono"):
+    """Registra il lavoro nell'app quando disponibile; mantiene il fallback autonomo."""
+    if stop is not None and stop.is_set():
+        return None
+    if app is not None:
+        from core import ciclo_vita
+        return ciclo_vita.avvia_thread(app, stop or getattr(app, "_chiusura", None), funzione, nome=nome)
+    thread = threading.Thread(target=funzione, daemon=True, name=nome)
+    thread.start()
+    return thread
 
 
 def _prova(fn):
@@ -63,7 +75,7 @@ def argomento_risposte():
     return argomento() + "-r"
 
 
-def invia_con_pulsanti(titolo, testo, pulsanti, stop=None):
+def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None):
     """Notifica con fino a 3 pulsanti [(etichetta, risposta)]: toccandone uno il telefono manda la risposta a
     MyCinema (anche fuori casa). Con un solo pulsante, toccarlo toglie anche la notifica."""
     if (stop is not None and stop.is_set()) or not attive():
@@ -84,7 +96,7 @@ def invia_con_pulsanti(titolo, testo, pulsanti, stop=None):
             return
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status
-    threading.Thread(target=lambda: _prova(lavora), daemon=True).start()
+    _avvia(lambda: _prova(lavora), app, stop, "notifica-pulsanti-telefono")
     return True
 
 

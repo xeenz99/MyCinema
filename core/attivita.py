@@ -65,24 +65,48 @@ def durata(secondi):
     return f"{secondi // 3600} h {secondi % 3600 // 60:02d} min"
 
 
-def chi_usa_il_disco(quanti=7):
-    """I programmi che in questo momento leggono e scrivono di più (disco e rete), solo su Windows.
-    [(nome, byte_al_secondo)]. Usa i contatori di Windows (nomi non tradotti, funziona anche in italiano)."""
+def chi_usa_il_disco(quanti=7, stop=None):
+    """I programmi che leggono e scrivono di più, con processo PowerShell interrompibile."""
     import subprocess
     import sys
-    if sys.platform != "win32":
+    if sys.platform != "win32" or (stop is not None and stop.is_set()):
         return []
     cmd = ("Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | "
            "Where-Object { $_.Name -ne '_Total' -and $_.Name -ne 'Idle' } | "
            "Sort-Object IODataBytesPersec -Descending | Select-Object -First " + str(int(quanti)) + " | "
            "ForEach-Object { \"$($_.Name)|$($_.IODataBytesPersec)\" }")
+    processo = None
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True,
-                           text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        processo = subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        scadenza = time.monotonic() + 30
+        while processo.poll() is None:
+            if stop is not None and stop.is_set():
+                from core.ciclo_vita import termina_processo
+                termina_processo(processo, timeout=2)
+                return []
+            if time.monotonic() >= scadenza:
+                from core.ciclo_vita import termina_processo
+                termina_processo(processo, timeout=2)
+                return []
+            if stop is not None:
+                stop.wait(0.2)
+            else:
+                time.sleep(0.2)
+        stdout, _ = processo.communicate(timeout=1)
     except Exception:
+        if processo is not None and processo.poll() is None:
+            try:
+                from core.ciclo_vita import termina_processo
+                termina_processo(processo, timeout=2)
+            except Exception:
+                pass
+        return []
+    if stop is not None and stop.is_set():
         return []
     out = []
-    for riga in (r.stdout or "").splitlines():
+    for riga in (stdout or "").splitlines():
         nome, _, val = riga.strip().rpartition("|")
         if nome and val.isdigit():
             out.append((nome.split("#")[0], int(val)))

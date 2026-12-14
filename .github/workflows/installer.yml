@@ -219,8 +219,8 @@ jobs:
           "  ok  dopo l'aggiornamento parte la $env:VERSIONE tramite l'avviatore"
           Start-Sleep -Seconds 10
           $log = Join-Path $env:LOCALAPPDATA "MyCinema\launcher\launcher.log"
-          if (Test-Path $log) { Get-Content $log }
-          if (Select-String -Path $log -Pattern "avvio fallito|torno alla versione" -Quiet -ErrorAction SilentlyContinue) { throw "l'avviatore ha dovuto ripiegare" }
+          # il registro dell'avviatore esiste solo se è successo qualcosa di insolito
+          if ((Test-Path $log) -and (Select-String -Path $log -Pattern "avvio fallito|torno alla versione" -Quiet)) { Get-Content $log; throw "l'avviatore ha dovuto ripiegare" }
           Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
           "Aggiornamento da 1.7.3: OK"
       - uses: actions/upload-artifact@v4

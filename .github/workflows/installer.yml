@@ -187,18 +187,22 @@ jobs:
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" installer\MyCinema.iss'
       - name: Aggiornamento da una 1.7.3 già installata (installazione «piatta» → avviatore)
         shell: pwsh
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
           $dir = Join-Path $env:RUNNER_TEMP "aggiornamento"
           gh release download v1.7.3 --repo "${{ github.repository }}" --pattern "MyCinema_Setup_1.7.3.exe" --dir $env:RUNNER_TEMP
-          $p = Start-Process "$env:RUNNER_TEMP\MyCinema_Setup_1.7.3.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          # -Wait aspetterebbe anche MyCinema avviato dall'installer: aspetto solo l'installer
+          $p = Start-Process "$env:RUNNER_TEMP\MyCinema_Setup_1.7.3.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "installazione 1.7.3 bloccata" }
           if ($p.ExitCode -ne 0) { throw "installazione 1.7.3 fallita" }
           Start-Sleep -Seconds 8
           Get-Process MyCinema -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path "$dir\MyCinema.exe")) { throw "la 1.7.3 non è installata come previsto" }
-          $p = Start-Process "dist\MyCinema_Setup_$env:VERSIONE.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          $p = Start-Process "dist\MyCinema_Setup_$env:VERSIONE.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "aggiornamento bloccato" }
           if ($p.ExitCode -ne 0) { throw "aggiornamento fallito: $($p.ExitCode)" }
           $righe = @(Get-Content "$dir\active.txt")
           if ($righe[0] -ne $env:VERSIONE -or $righe[1] -ne "legacy") { throw "manifest errato: $($righe -join ',')" }

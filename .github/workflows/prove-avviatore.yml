@@ -128,7 +128,8 @@ jobs:
           foreach ($v in "1.0", "2.0", "3.0") { New-Item -ItemType Directory -Force (Join-Path $dir "versions\$v") | Out-Null; Copy-Item finto\MyCinema.exe (Join-Path $dir "versions\$v") }
           Set-Content (Join-Path $dir "active.txt") "3.0`n2.0`n" -NoNewline
           $env:MYCINEMA_FINTO_LOG = Join-Path $env:RUNNER_TEMP "finto_installer.log"
-          $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "installazione bloccata" }
           if ($p.ExitCode -ne 0) { throw "installazione fallita: $($p.ExitCode)" }
           foreach ($f in "MyCinemaLauncher.exe", "_launcher", "versions\9.9.9\MyCinema.exe", "versions\9.9.9\installata.txt", "active.txt") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "manca $f" }

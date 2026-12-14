@@ -350,13 +350,12 @@ def prova_finestra():
         x, y = out["area_app"][0] + 640, out["area_app"][1] + 20
         u.SetCursorPos(x, y)
         time.sleep(.2)
+        # WM_NCLBUTTONDOWN deve ricevere le coordinate schermo del puntatore,
+        # proprio come il metodo CorniceSenzaBarra.trascina dell'applicazione.
+        punto = wintypes.POINT(x, y)
+        posizione = (punto.x & 0xFFFF) | ((punto.y & 0xFFFF) << 16)
         u.ReleaseCapture()
-        # SendMessage viene eseguito su un thread dedicato: DefWindowProc entra
-        # nel ciclo nativo di spostamento e il thread principale può muovere il mouse.
-        spostamento = threading.Thread(
-            target=lambda: u.SendMessageW(h, 0x00A1, 2, 0), daemon=True
-        )
-        spostamento.start()
+        u.PostMessageW(h, 0x00A1, 2, posizione)
         time.sleep(.3)
         for i in range(1, 21):
             time.sleep(.05)

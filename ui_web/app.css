@@ -1039,3 +1039,44 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .scorri { scroll-behavior: auto !important; }
 }
+
+/* Schede film e serie: titoli completi, griglia adattabile e focus evidente */
+.episodi {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.ep .corpo .t {
+  display: -webkit-box;
+  min-height: 2.6em;
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ep:focus-visible, .stagioni button:focus-visible, .scheda-info .azioni .b:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .scheda-info { width: 100%; max-width: none; }
+  .scheda-info .azioni { gap: 9px; }
+  .scheda-info .azioni .b { min-height: 44px; }
+  .stagioni { gap: 7px; }
+  .stagioni button[data-st] {
+    min-height: 44px;
+    height: auto;
+    min-width: 0;
+    flex: 1 1 138px;
+    padding: 8px 12px;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    text-align: left;
+  }
+  .stagioni button[data-st] .mini { font-size: 11px; line-height: 1.3; }
+  .stagioni .spazio { display: none; }
+  .stagioni #b-lista, .stagioni #b-stagione-vista { flex: 1 1 100%; justify-content: center; }
+  .episodi { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ep .corpo .t { min-height: 0; }
+}

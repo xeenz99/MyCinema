@@ -730,7 +730,7 @@ body { font-size: 15.5px; }
 .mini-vuoto { color: var(--tenue); font-size: 14.5px; padding: 8px 2px; }
 
 /* uscite */
-.calendario { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .giorno { border-radius: 14px; padding: 10px 6px; background: rgba(255, 255, 255, .03); border: 1px solid transparent; min-height: 150px; display: flex; flex-direction: column; gap: 8px; }
 .giorno.pieno { background: rgba(255, 122, 61, .07); border-color: rgba(255, 122, 61, .25); }
 .giorno.oggi { border-color: rgba(255, 255, 255, .35); }

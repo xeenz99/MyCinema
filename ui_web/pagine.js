@@ -283,7 +283,7 @@ P.uscite = () => apri(async () => {
   }
   // calendario dei prossimi 14 giorni
   const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
-  const giorni = Array.from({ length: 14 }, (_, k) => { const g = new Date(oggi); g.setDate(g.getDate() + k); return g; });
+  const giorni = Array.from({ length: 30 }, (_, k) => { const g = new Date(oggi); g.setDate(g.getDate() + k); return g; });
   const iso = (g) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, "0")}-${String(g.getDate()).padStart(2, "0")}`;
   const nomiG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
   const perGiorno = {};
@@ -311,7 +311,7 @@ P.uscite = () => apri(async () => {
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Cosa esce delle tue serie, e cosa ti manca.", az, "Scopri")}
-    <section class="riquadro"><div class="r-testa"><h3>Prossimi 14 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 14).length + " episodi", "info")}</div>${calendario}</section>
+    <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi", "info")}</div>${calendario}</section>
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + "Tutti in «Da recuperare»", 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`

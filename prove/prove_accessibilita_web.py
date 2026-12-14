@@ -149,6 +149,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('aria-label="Sistema audio per ${esc(v.rel)}" data-audio=', pagine)
         self.assertIn('aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub=', pagine)
 
+    def test_calendario_uscite_mostra_trenta_giorni_e_sette_colonne(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIn("Array.from({ length: 30 }", pagine)
+        self.assertIn("Prossimi 30 giorni", pagine)
+        self.assertIn("x.giorni < 30", pagine)
+        self.assertIn(".calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));", CSS)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

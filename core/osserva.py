@@ -32,6 +32,13 @@ class Osservatore(threading.Thread):
         self.ferma = threading.Event()
         self.avvisi = 0
 
+    def chiudi(self, timeout=2):
+        """Ferma l'osservatore e attende che rilasci le risorse del sistema."""
+        self.ferma.set()
+        if self.is_alive() and self is not threading.current_thread():
+            self.join(timeout=max(0, timeout))
+        return not self.is_alive()
+
     # ---------------------------------------------------------------- decisione (uguale su tutti i sistemi)
     def _cambiato(self, ora=None):
         ora = ora or time.time()
@@ -112,14 +119,15 @@ class Osservatore(threading.Thread):
                     osservate = elenco   # anche se una non si apre, non ci riprovo a ogni giro
                 if maniglie:
                     arr = (wintypes.HANDLE * len(maniglie))(*maniglie)
-                    r = k32.WaitForMultipleObjects(len(maniglie), arr, False, 15_000)
-                    if r < len(maniglie):
+                    r = k32.WaitForMultipleObjects(len(maniglie), arr, False, 500)
+                    if r < len(maniglie) and not self.ferma.is_set():
                         self._cambiato()
                         k32.FindNextChangeNotification(maniglie[r])
                 else:
-                    self.ferma.wait(15)
+                    self.ferma.wait(0.5)
                 if self._da_fare():
-                    self._chiama()
+                    if not self.ferma.is_set():
+                self._chiama()
         finally:
             chiudi()
 

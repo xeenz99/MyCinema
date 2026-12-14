@@ -557,7 +557,7 @@ class PaginaLibreria(ctk.CTkFrame):
     def _in_onda(self):
         """«Ora in riproduzione su TV: …  [Sposta su…]» — il passaggio al volo tra TV e telefono."""
         from core import streaming
-        if not streaming.token_attivo():
+        if not streaming.token_disponibile():
             return
 
         def lavora():
@@ -1882,7 +1882,7 @@ def crea_saghe(app, avvisa=False):
         return
     from core import streaming
     arc = archivio(app)
-    if not arc.film or not tmdb.attivo() or not streaming.token_attivo():
+    if not arc.film or not tmdb.attivo() or not streaming.token_disponibile():
         if avvisa and (stop is None or not stop.is_set()):
             app.after(0, lambda: app.stato("Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."))
         return
@@ -2604,12 +2604,12 @@ class PaginaStreaming(ctk.CTkFrame):
                      "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
                      "ip": streaming.ip_locale(), "profilo": streaming.profilo_rete(),
                      "nvidia": streaming.scheda_nvidia(), "accelerazione": streaming.accelerazione_attiva(),
-                     "sigla": streaming.salta_sigla_attivo() if streaming.token_attivo() else False,
-                     "plugin": set(streaming.plugin_installati()) if streaming.token_attivo()
+                     "sigla": streaming.salta_sigla_attivo() if streaming.token_disponibile() else False,
+                     "plugin": set(streaming.plugin_installati()) if streaming.token_disponibile()
                      else set(),
                      "leggero": _stato_leggero(),
                      "anteprime": (streaming.sistema_anteprime_vecchie(self.app.stato) or
-                                   streaming.anteprime_attive()) if streaming.token_attivo()
+                                   streaming.anteprime_attive()) if streaming.token_disponibile()
                      else False}
             if not self.app._chiusura.is_set():
                 _programma_pagina(self, self.app, lambda: self._mostra(stato))
@@ -2636,7 +2636,7 @@ class PaginaStreaming(ctk.CTkFrame):
         # ----- Configurazione: i passi da fare una volta (quelli fatti restano su una riga)
         self._dove = self.aree["Configurazione"]
         # 1. server
-        if info and info.get("StartupWizardCompleted") and streaming.token_attivo():
+        if info and info.get("StartupWizardCompleted") and streaming.token_disponibile():
             self._passo(0, 1, "Jellyfin sul PC", "pronto", ACC, compatto=True, testo=
                         f"Server attivo all'indirizzo {indirizzo}  ·  utente «{profilo_attivo.get('jellyfin_utente') or profilo_attivo['nome']}»  ·  password "
                         f"«{password_tv}»\nLibrerie: Serie TV, Anime e Film dalla cartella "
@@ -2689,7 +2689,7 @@ class PaginaStreaming(ctk.CTkFrame):
         # ----- Comodità
         self._dove = self.aree["Comodità"]
         # extra sulla TV: salta la sigla, saghe come collezioni
-        if info and streaming.token_attivo():
+        if info and streaming.token_disponibile():
             sigla = st.get("sigla")
             self._passo(1, "⏭", "Salta la sigla", "attivo" if sigla else "consigliato", ACC if sigla else CINEMA,
                         "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare "
@@ -2705,7 +2705,7 @@ class PaginaStreaming(ctk.CTkFrame):
                         "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
                         "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.",
                         [("Crea le saghe ora", self.saghe, True)] if tmdb.attivo() else [])
-        if info and streaming.token_attivo():
+        if info and streaming.token_disponibile():
             righe, mancano = [], 0
             for nome, (cosa, _) in streaming.PLUGIN_EXTRA.items():
                 ok = nome in st.get("plugin", set())
@@ -2811,7 +2811,7 @@ class PaginaStreaming(ctk.CTkFrame):
         from core import streaming
         imp = impostazioni.carica()
         pezzi, problema = [], None
-        if st.get("info") and streaming.token_attivo():
+        if st.get("info") and streaming.token_disponibile():
             pezzi.append("✓ Jellyfin acceso")
         else:
             pezzi.append("✗ Jellyfin non pronto")
@@ -3326,7 +3326,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     blocco_sonno = threading.Lock()
 
     def controlla_sonno(svelto=False):
-        if stop.is_set() or not streaming.token_attivo():
+        if stop.is_set() or not streaming.token_disponibile():
             return
         try:
             with blocco_sonno:
@@ -3418,7 +3418,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if stop.is_set():
             return
         imp = impostazioni.carica()
-        if not streaming.token_attivo() or not imp.get("jellyfin_guardiano", True):
+        if not streaming.token_disponibile() or not imp.get("jellyfin_guardiano", True):
             return
         adesso = time.time()
         if adesso - stato.get("jf_ultimo", adesso) > 150:   # il controllo è saltato: il PC dormiva

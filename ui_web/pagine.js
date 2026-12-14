@@ -362,7 +362,7 @@ P.consigliati = () => apri(async () => {
   const voci = d.consigli[SCHEDA_CONS] || [];
   sfondoApp((voci[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Consigliati", "Scelti in base a quello che guardi.", az, "Scopri")}${avvisoTmdb}
-    <div class="schede">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
+    <div class="schede" role="group" aria-label="Categoria consigliati">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
     ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => `<article class="consiglio">
       <div class="imm">${immagine(c.poster, c.titolo)}</div>
       <div class="corpo"><h3>${esc(c.titolo)}</h3>
@@ -610,7 +610,7 @@ P.streaming = () => apri(async () => {
   else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">Guarda i tuoi film dal telefono anche fuori casa, come se fossi nel Wi-Fi di casa. Si usa Tailscale (gratuito): niente porte da aprire sul router, solo i tuoi dispositivi possono entrare.</p>` : "")
     + d.schede[SCHEDA_ST].map(passo).join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("TV e streaming", "La tua libreria sulla TV e fuori casa.", az, "Guarda")}
-    ${riep}<div class="schede">${schede.map((s) => `<button type="button" data-st-scheda="${s}" class="${s === SCHEDA_ST ? "attivo" : ""}">${s}</button>`).join("")}</div>${corpo}</div>`;
+    ${riep}<div class="schede" role="group" aria-label="Sezione TV e streaming">${schede.map((s) => `<button type="button" data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}" class="${s === SCHEDA_ST ? "attivo" : ""}">${s}</button>`).join("")}</div>${corpo}</div>`;
   $("#b-ricontrolla").onclick = () => fai("streaming_controlla").then(() => setTimeout(P.streaming, 300));
   $$("[data-st-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.stScheda; fai("imposta", { chiave: "streaming_scheda", valore: SCHEDA_ST }); P.streaming(); });
   $$("[data-vai-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.vaiScheda; P.streaming(); });

@@ -134,6 +134,16 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
         self.assertIn('aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
 
+    def test_selettore_consigliati_comunica_categoria_attiva(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Categoria consigliati"', pagine)
+        self.assertIn('data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}"', pagine)
+
+    def test_selettore_streaming_comunica_sezione_attiva(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Sezione TV e streaming"', pagine)
+        self.assertIn('data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}"', pagine)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

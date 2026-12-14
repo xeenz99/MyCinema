@@ -25,7 +25,7 @@ def main():
     assert righe[-1]["stato"] == "Regola TCP 8096 presente"
     assert righe[3]["stato"] == "Privata"
     assert "1 Gbps" in righe[4]["dettaglio"]
-    assert righe[-1]["stato"] == "Attiva"
+    assert next(x for x in righe if x["nome"] == "Accelerazione video")["stato"] == "Attiva"
 
     non_pronto = _diagnostica_server({
         "info": None, "installato": False, "profilo": "Public",

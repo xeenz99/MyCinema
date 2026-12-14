@@ -9,6 +9,7 @@ def main():
     righe = _diagnostica_server({
         "info": {"Id": "server"},
         "accesso": {"stato": "ok"},
+        "porta_rete": {"stato": "raggiungibile_in_rete"},
         "installato": True,
         "profilo": "Private",
         "scheda": {"descrizione": "Ethernet", "velocita": "1 Gbps"},
@@ -16,11 +17,12 @@ def main():
         "nvidia": "NVIDIA GeForce",
         "accelerazione": "nvenc",
     }, True)
-    assert len(righe) == 6
+    assert len(righe) == 7
     assert all(r["ok"] for r in righe)
     assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
-    assert righe[2]["stato"] == "Privata"
-    assert "1 Gbps" in righe[3]["dettaglio"]
+    assert righe[1]["stato"] == "Raggiungibile"
+    assert righe[3]["stato"] == "Privata"
+    assert "1 Gbps" in righe[4]["dettaglio"]
     assert righe[-1]["stato"] == "Attiva"
 
     non_pronto = _diagnostica_server({

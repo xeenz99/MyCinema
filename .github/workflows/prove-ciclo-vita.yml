@@ -5,7 +5,7 @@ on:
     branches:
       - hardening/stabilita-1.7.x
     paths:
-      - "core/streaming.py",
+      - "core/streaming.py"
       - "prove/prove_autenticazione_profili.py"
       - "core/statistiche.py"
       - "core/credenziali.py"

@@ -44,13 +44,30 @@ class ProveCambioProfiloUI(unittest.TestCase):
             patch("tkinter.messagebox.askyesno", return_value=True),
             patch("tkinter.messagebox.showinfo") as info,
             patch("core.percorsi_profili.migra_principale",
-                  return_value={"file": ["visti.json", "da_vedere.json"], "backup": "backup-verificato"}),
+                  return_value={"file": ["visti.json", "da_vedere.json"], "backup": "backup-verificato"}) as migra,
             patch("ui.impostazioni.subprocess.Popen", side_effect=lambda *a, **k: eventi.append("riavvio")),
         ):
             PaginaImpostazioni._migra_dati_principale(pagina)
         info.assert_called_once()
+        migra.assert_called_once()
         self.assertIn("arresto", eventi)
         self.assertEqual(eventi[-2:], ["riavvio", "uscita"])
+
+    def test_migrazione_non_parte_se_i_lavori_non_si_arrestano(self):
+        pagina, eventi = self.crea_contesto(arresto=False)
+        with (
+            patch("core.profili.attivo", return_value={"id": "principale", "dati_migrati": False}),
+            patch("core.backup.destinazione", return_value="D:/Backup"),
+            patch("tkinter.messagebox.askyesno", return_value=True),
+            patch("tkinter.messagebox.showerror") as errore,
+            patch("core.percorsi_profili.migra_principale") as migra,
+            patch("ui.impostazioni.subprocess.Popen") as avvio,
+        ):
+            PaginaImpostazioni._migra_dati_principale(pagina)
+        errore.assert_called_once()
+        migra.assert_not_called()
+        avvio.assert_not_called()
+        self.assertEqual(eventi, ["arresto"])
 
     def test_verifica_account_prima_di_conferma_e_cambio(self):
         pagina, eventi = self.crea_contesto()

@@ -183,7 +183,18 @@ def _diagnostica_server(st, token_configurato):
     else:
         rete_stato, rete_ok = "Non verificabile", False
         rete_dettaglio = "MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096."
+    firewall = st.get("firewall") or {}
+    if firewall.get("stato") == "regola_consentita":
+        fw_stato, fw_ok = "Regola TCP 8096 presente", True
+        fw_dettaglio = "Windows Firewall contiene una regola di ingresso che consente TCP 8096. La raggiungibilità effettiva è verificata separatamente."
+    elif firewall.get("stato") == "regola_non_trovata":
+        fw_stato, fw_ok = "Regola TCP 8096 non trovata", False
+        fw_dettaglio = "Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private."
+    else:
+        fw_stato, fw_ok = "Non verificabile", False
+        fw_dettaglio = "Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente."
     righe = [
+        {"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio},
         {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
         {"nome": "Accesso dalla rete locale", "stato": rete_stato, "ok": rete_ok,
          "dettaglio": rete_dettaglio},
@@ -730,6 +741,7 @@ class Pagine:
                 "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
                 "info": (streaming.in_esecuzione, None),
                 "porta_rete": (lambda: streaming.diagnostica_porta_rete(streaming.ip_locale()), {"stato": "ip_locale_non_disponibile"}),
+                "firewall": (streaming.diagnostica_firewall, {"stato": "non_verificabile"}),
                 "accesso": ((lambda: streaming.diagnostica_accesso(tok)) if tok else
                             (lambda: {"stato": "token_mancante"}), {"stato": "token_mancante"}),
                 "scheda": (streaming.scheda_di_rete, None),
@@ -744,7 +756,7 @@ class Pagine:
                 "anteprime": ((anteprime if tok else (lambda: False)), False),
             })
             st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
-                  "accesso": r["accesso"], "porta_rete": r["porta_rete"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
+                  "accesso": r["accesso"], "porta_rete": r["porta_rete"], "firewall": r["firewall"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
                   "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
                   "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
             self.streaming_stato = st

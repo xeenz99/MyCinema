@@ -259,6 +259,25 @@ def diagnostica_porta_rete(ip, timeout=2):
     return {"stato": "rete_non_raggiungibile", "locale": True, "rete": False}
 
 
+def diagnostica_firewall(timeout=8):
+    """Controlla in sola lettura se Windows Firewall ha una regola TCP in ingresso per 8096."""
+    script = (
+        "$r = Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow -ErrorAction Stop | "
+        "Get-NetFirewallPortFilter -ErrorAction Stop | "
+        "Where-Object { $_.Protocol -eq 'TCP' -and $_.LocalPort -match '(^|,)\\s*8096(,|$)' }; "
+        "if ($r) { 'presente' } else { 'assente' }"
+    )
+    try:
+        esito = _ps(script, timeout=timeout).strip().lower()
+        if esito == "presente":
+            return {"stato": "regola_consentita"}
+        if esito == "assente":
+            return {"stato": "regola_non_trovata"}
+        return {"stato": "non_verificabile"}
+    except Exception:
+        logging.exception("verifica regola firewall Jellyfin")
+        return {"stato": "non_verificabile"}
+
 def diagnostica_accesso(token, timeout=5):
     """Verifica l'autenticazione Jellyfin senza esporre il token."""
     intestazioni = {"Authorization": CLIENTE + (', Token="' + str(token) + '"' if token else "")}

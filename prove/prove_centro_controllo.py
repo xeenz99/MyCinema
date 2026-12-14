@@ -10,6 +10,7 @@ def main():
         "info": {"Id": "server"},
         "accesso": {"stato": "ok"},
         "porta_rete": {"stato": "raggiungibile_in_rete"},
+        "firewall": {"stato": "regola_consentita"},
         "installato": True,
         "profilo": "Private",
         "scheda": {"descrizione": "Ethernet", "velocita": "1 Gbps"},
@@ -17,10 +18,11 @@ def main():
         "nvidia": "NVIDIA GeForce",
         "accelerazione": "nvenc",
     }, True)
-    assert len(righe) == 7
+    assert len(righe) == 8
     assert all(r["ok"] for r in righe)
     assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
     assert righe[1]["stato"] == "Raggiungibile"
+    assert righe[0]["stato"] == "Regola TCP 8096 presente"
     assert righe[3]["stato"] == "Privata"
     assert "1 Gbps" in righe[4]["dettaglio"]
     assert righe[-1]["stato"] == "Attiva"
@@ -34,7 +36,7 @@ def main():
     assert non_pronto[3]["stato"] == "Pubblica" and not non_pronto[3]["ok"]
     assert non_pronto[5]["stato"] == "Non collegato" and not non_pronto[5]["ok"]
 
-    base = {"installato": True, "profilo": "Private", "scheda": None}
+    base = {"installato": True, "profilo": "Private", "scheda": None, "firewall": {"stato": "regola_non_trovata"}}
     assert _diagnostica_server({**base, "info": None}, True)[0]["stato"] == "Non raggiungibile"
     assert _diagnostica_server({**base, "info": {"Id": "server"}}, False)[0]["stato"] == "Token mancante"
     errato = _diagnostica_server({**base, "info": {"Id": "server"},

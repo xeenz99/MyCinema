@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
-from core import ui_web, fuori_casa
+from core import ui_web, fuori_casa, sfondo
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -627,6 +627,22 @@ class ProveCicloVita(unittest.TestCase):
             eventi[1][2]()
             avvia.assert_called_once_with(comando)
 
+
+    def test_listener_istanza_unica_viene_chiuso_e_atteso(self):
+        server = mock.Mock()
+        thread = mock.Mock()
+        thread.is_alive.return_value = False
+        stop = threading.Event()
+        sfondo._server = server
+        sfondo._thread_server = thread
+        sfondo._stop_server = stop
+        self.assertTrue(sfondo.chiudi_istanza())
+        self.assertTrue(stop.is_set())
+        server.close.assert_called_once_with()
+        thread.join.assert_called_once_with(timeout=1)
+        self.assertIsNone(sfondo._server)
+        self.assertIsNone(sfondo._thread_server)
+        self.assertIsNone(sfondo._stop_server)
 
     def test_tailscale_non_parte_se_app_chiusa(self):
         stop = threading.Event()

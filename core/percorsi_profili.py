@@ -13,7 +13,7 @@ from core import android, profili
 
 
 def percorso_personale(nome_file):
-    if nome_file not in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json"}:
+    if nome_file not in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json", "tel_da_confermare.json"}:
         raise ValueError("File personale non ammesso.")
     radice = android.cartella_dati()
     profilo = profili.attivo()
@@ -36,6 +36,7 @@ FILE_PERSONALI = {
     "da_vedere.json": list,
     "pulizia_visti.json": dict,
     "sonno.json": list,
+    "tel_da_confermare.json": dict,
 }
 
 

@@ -134,6 +134,7 @@ class ProvePercorsiProfili(unittest.TestCase):
             "visti.json": {"serie": {}, "film": {"film-a": {"nome": "Film A"}}, "tolti": {}},
             "da_vedere.json": [{"id": "film-b", "tipo": "film", "nome": "Film B"}],
             "pulizia_visti.json": {"tieni": ["film-c.mkv"], "liberati": 123, "ultimo_avviso": 456},
+            "sonno.json": [{"quando": 789, "titoli_avanti": ["Serie S01E03"]}],
         }
         for nome, dati in contenuti.items():
             (self.root / nome).write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")

@@ -31,6 +31,8 @@ PREDEFINITE = {
     "sonno_film": True,
     "sonno_attesa_s": 75,
     "tel_chiedi_visto": True,
+    "recupera_nuovi": True,       # episodi nuovi delle serie seguite in «Da recuperare»
+    "ntfy_attivo": False,
     "riepilogo_settimana": True,
     "riepilogo_ultimo": "",
     "uscite_extra": True,         # Uscite: anche serie e film che non hai (consigliati e in arrivo)
@@ -44,6 +46,8 @@ CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
     "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
+    # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
+    "ntfy_attivo", "ntfy_argomento", "ntfy_ultima_risposta", "recupera_nuovi",
 })
 
 
@@ -183,12 +187,15 @@ def carica():
         preferenze = _carica_preferenze(percorso_pref)
         if preferenze is None and profilo_id == "principale":
             preferenze = _carica_preferenze(_file_preferenze_legacy())
-        if preferenze is None:
-            preferenze = ({k: dati[k] for k in CHIAVI_PERSONALI if k in dati}
-                          if profilo_id == "principale" else {})
+        if profilo_id == "principale":
+            # chiavi diventate personali in una versione successiva: il principale continua a usare
+            # i valori che aveva nel file globale finché non li salva nel proprio profilo
+            preferenze = {**{k: dati[k] for k in CHIAVI_PERSONALI if k in dati}, **(preferenze or {})}
+        elif preferenze is None:
+            preferenze = {}
         for chiave in CHIAVI_PERSONALI:
             risultato.pop(chiave, None)
-        risultato.update({k: PREDEFINITE[k] for k in CHIAVI_PERSONALI})
+        risultato.update({k: PREDEFINITE[k] for k in CHIAVI_PERSONALI if k in PREDEFINITE})
         risultato.update(preferenze)
 
         _ultimo_recupero = recupero
@@ -200,6 +207,22 @@ def stato_recupero():
     """Restituisce l'ultimo esito di recupero, senza esporre valori o segreti."""
     with _blocco:
         return copy.deepcopy(_ultimo_recupero)
+
+
+def _porta_nel_principale(valori):
+    percorso = os.path.join(android.cartella_dati(), "profili", "principale", "preferenze.json")
+    esistenti = _carica_preferenze(percorso)
+    if esistenti is None:
+        esistenti = _carica_preferenze(_file_preferenze_legacy()) or {}
+    mancanti = {k: v for k, v in valori.items() if k not in esistenti}
+    if not mancanti:
+        return
+    esistenti.update(copy.deepcopy(mancanti))
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    if os.path.isfile(percorso):
+        with open(percorso, "r", encoding="utf-8", newline="") as f:
+            _scrivi_atomico(percorso + ".bak", f.read())
+    _scrivi_atomico(percorso, json.dumps(esistenti, indent=2, ensure_ascii=False) + "\n")
 
 
 def salva(dati):
@@ -218,15 +241,22 @@ def salva(dati):
         preferenze_correnti = _carica_preferenze(percorso_pref)
         if preferenze_correnti is None and profilo_id == "principale":
             preferenze_correnti = _carica_preferenze(_file_preferenze_legacy())
-        if preferenze_correnti is None:
-            preferenze_correnti = ({k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
-                                   if profilo_id == "principale" else {})
+        if profilo_id == "principale":
+            preferenze_correnti = {**{k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente},
+                                   **(preferenze_correnti or {})}
+        elif preferenze_correnti is None:
+            preferenze_correnti = {}
         preferenze_correnti.update({
             k: copy.deepcopy(v) for k, v in dati.items()
             if k in CHIAVI_PERSONALI and
             (k in preferenze_correnti or k not in PREDEFINITE or v != PREDEFINITE[k])
         })
         globali = {k: copy.deepcopy(v) for k, v in dati.items() if k not in CHIAVI_PERSONALI}
+        legacy_personali = {k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
+        if legacy_personali and profilo_id != "principale":
+            # valori personali rimasti nel file globale da una versione precedente: appartengono al profilo
+            # principale. Prima di toglierli dal file globale li porto nelle sue preferenze (senza sovrascrivere).
+            _porta_nel_principale(legacy_personali)
 
         # Serializza entrambi prima di toccare file esistenti.
         contenuto = json.dumps(globali, indent=2, ensure_ascii=False) + "\n"

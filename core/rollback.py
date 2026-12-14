@@ -180,9 +180,77 @@ def esporta_per_versione_precedente(log=print):
         shutil.copy2(sorgente, tmp)
         os.replace(tmp, dest)
         copiati.append(nome)
+    if _impostazioni_nel_globale(radice, cartella, copia):
+        copiati.append("impostazioni.json")
     if copiati:
         log(f"Archivi del profilo principale pronti per la versione precedente: {len(copiati)}")
     return copiati
+
+
+def _impostazioni_nel_globale(radice, cartella, copia):
+    """Le preferenze personali del principale (es. l'argomento ntfy del telefono) nel file globale, dove le cerca
+    una versione senza profili. Le versioni con i profili le ignorano lì e le riprendono al riallineamento."""
+    try:
+        with open(os.path.join(cartella, "preferenze.json"), encoding="utf-8") as f:
+            pref = json.load(f)
+        globale_p = os.path.join(radice, "impostazioni.json")
+        with open(globale_p, encoding="utf-8") as f:
+            globale = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(pref, dict) or not isinstance(globale, dict) or not pref:
+        return False
+    os.makedirs(copia, exist_ok=True)
+    shutil.copy2(globale_p, os.path.join(copia, "impostazioni.json"))
+    globale.update(pref)
+    tmp = globale_p + ".nuovo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(globale, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, globale_p)
+    # stesso istante del segno: non risulta «cambiato dopo il ritorno»
+    segno = _leggi_segno(radice)
+    if segno:
+        os.utime(globale_p, (segno, segno))
+    return True
+
+
+def _riprendi_impostazioni(radice, cartella, segno, log):
+    """Al ritorno sulla versione con i profili: le preferenze personali cambiate dalla versione precedente nel file
+    globale tornano nel profilo principale e spariscono dal file globale."""
+    from core import impostazioni
+    globale_p = os.path.join(radice, "impostazioni.json")
+    try:
+        with open(globale_p, encoding="utf-8") as f:
+            globale = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(globale, dict):
+        return False
+    trovate = {k: globale.pop(k) for k in list(globale) if k in impostazioni.CHIAVI_PERSONALI}
+    if not trovate:
+        return False
+    pref_p = os.path.join(cartella, "preferenze.json")
+    try:
+        with open(pref_p, encoding="utf-8") as f:
+            pref = json.load(f)
+        if not isinstance(pref, dict):
+            pref = {}
+    except (OSError, ValueError):
+        pref = {}
+    if os.path.getmtime(globale_p) > segno:
+        pref.update(trovate)          # cambiate dalla versione precedente: valgono quelle
+    else:
+        for k, v in trovate.items():  # solo la copia fatta al ritorno: tengo quelle del profilo
+            pref.setdefault(k, v)
+    os.makedirs(cartella, exist_ok=True)
+    for percorso, dati in ((pref_p, pref), (globale_p, globale)):
+        tmp = percorso + ".nuovo"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dati, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, percorso)
+    impostazioni._cache.update({"firma": None, "dati": None})
+    log("Impostazioni personali riprese nel profilo principale")
+    return True
 
 
 def riallinea_dopo_ritorno(log=logging.info):
@@ -221,6 +289,11 @@ def riallinea_dopo_ritorno(log=logging.info):
         shutil.copy2(legacy, tmp)
         os.replace(tmp, mio)
         ripresi.append(nome)
+    try:
+        if _riprendi_impostazioni(radice, cartella, segno, log):
+            ripresi.append("impostazioni.json")
+    except OSError as exc:
+        log(f"riallineamento impostazioni non riuscito: {exc}")
     try:
         os.remove(os.path.join(radice, SEGNO_RITORNO))
     except OSError:

@@ -225,6 +225,23 @@ def esporta_dati_per_ripiego(da_versione, a_versione):
         shutil.copy2(sorgente, tmp)
         os.replace(tmp, dest)
         copiati.append(nome)
+    # preferenze personali (es. argomento ntfy) nel file globale, dove le cerca una versione senza profili
+    try:
+        pref = json.loads((cartella / "preferenze.json").read_text(encoding="utf-8"))
+        globale_p = radice / "impostazioni.json"
+        globale = json.loads(globale_p.read_text(encoding="utf-8"))
+        if isinstance(pref, dict) and pref and isinstance(globale, dict):
+            copia.mkdir(exist_ok=True)
+            shutil.copy2(globale_p, copia / "impostazioni.json")
+            globale.update(pref)
+            tmp = globale_p.with_name("impostazioni.json.nuovo")
+            tmp.write_text(json.dumps(globale, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, globale_p)
+            quando = json.loads((radice / SEGNO_RITORNO).read_text(encoding="utf-8"))["quando"]
+            os.utime(globale_p, (quando, quando))
+            copiati.append("impostazioni.json")
+    except (OSError, ValueError, KeyError):
+        pass
     return copiati
 
 

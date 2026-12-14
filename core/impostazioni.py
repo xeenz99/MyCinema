@@ -177,7 +177,7 @@ def carica():
                           if profilo_id == "principale" else {})
         for chiave in CHIAVI_PERSONALI:
             risultato.pop(chiave, None)
-        risultato.update(PREDEFINITE)
+        risultato.update({k: PREDEFINITE[k] for k in CHIAVI_PERSONALI})
         risultato.update(preferenze)
 
         _ultimo_recupero = recupero

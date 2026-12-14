@@ -146,6 +146,29 @@ class ProveBackup(unittest.TestCase):
 
 
 
+    def test_ordinamento_versioni_beta_e_stabili(self):
+        chiave = aggiornamenti._chiave_versione
+        self.assertLess(chiave("1.8.0-beta.2"), chiave("1.8.0-beta.10"))
+        self.assertLess(chiave("1.8.0-beta.10"), chiave("1.8.0"))
+        self.assertLess(chiave("1.7.9"), chiave("1.8.0-beta.1"))
+
+    def test_controllo_beta_seleziona_solo_prerelease_piu_recente(self):
+        releases = [
+            {"tag_name": "v1.8.0-beta.3", "prerelease": True, "draft": False,
+             "body": "Prova beta", "assets": [{"name": "MyCinema_Setup.exe",
+             "browser_download_url": "https://esempio.invalid/setup.exe", "size": 123}]},
+            {"tag_name": "v9.0.0", "prerelease": False, "draft": False, "assets": []},
+        ]
+        risposta = mock.MagicMock()
+        risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
+        with mock.patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"), \
+             mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta) as apri:
+            info = aggiornamenti.controlla(canale="beta")
+        self.assertEqual(info["versione"], "1.8.0-beta.3")
+        self.assertTrue(info["beta"])
+        self.assertEqual(info["installer"], "https://esempio.invalid/setup.exe")
+        self.assertIn("/releases?per_page=30", apri.call_args.args[0].full_url)
+
     def test_aggiornamento_beta_si_blocca_se_backup_fallisce(self):
         info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
         with mock.patch.object(backup, "fai_pre_beta", side_effect=RuntimeError("disco non disponibile")) as fai, \

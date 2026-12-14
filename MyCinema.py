@@ -854,7 +854,7 @@ class App(ctk.CTk):
                     logging.warning("la finestra ha ripreso a rispondere dopo %.0f s", durata)
                     try:
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.", stop=self._chiusura)
+                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.", stop=self._chiusura, app=self)
                     except Exception:
                         pass
                     scritto = False

@@ -2,6 +2,7 @@
 
 Eseguire dalla cartella principale: python prove/prove_backup.py
 """
+import json
 import os
 import sys
 import tempfile
@@ -143,6 +144,69 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(os.listdir(destinazione), [])
             salva_impostazione.assert_not_called()
 
+
+
+    def test_backup_pre_beta_rifiuta_stesso_volume(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione):
+                with self.assertRaisesRegex(RuntimeError, "disco diverso"):
+                    backup.fai_pre_beta("1.7.8", "1.8.0-beta.1")
+
+    def test_backup_pre_beta_verifica_manifest_e_non_ruota_le_copie(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write('{"tema": "Scuro"}')
+            for giorno in range(1, 8):
+                cartella = os.path.join(destinazione, f"2026-12-{giorno:02d}", "MyCinema")
+                os.makedirs(cartella, exist_ok=True)
+                with open(os.path.join(cartella, "impostazioni.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+
+            with open(os.path.join(cartella, "manifest-beta.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+            self.assertEqual(manifest["tipo"], "backup-pre-beta")
+            self.assertEqual(manifest["versione_corrente"], "1.7.8")
+            self.assertEqual(manifest["versione_destinazione"], "1.8.0-beta.1")
+            self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
+            self.assertEqual(len([d for d in os.listdir(destinazione)
+                                  if d.startswith("2026-12-") and os.path.isdir(os.path.join(destinazione, d, "MyCinema"))]), 7)
+            self.assertFalse(any("(in corso)" in d for d in os.listdir(destinazione)))
+
+    def test_backup_pre_beta_json_non_valido_non_viene_pubblicato(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{ JSON rotto")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                with self.assertRaisesRegex(RuntimeError, "JSON non verificabile"):
+                    backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+
+            self.assertEqual(os.listdir(destinazione), [])
+
+    def test_backup_pre_beta_rifiuta_versione_non_valida(self):
+        with self.assertRaises(ValueError):
+            backup.fai_pre_beta("../dati", "1.8.0-beta.1")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

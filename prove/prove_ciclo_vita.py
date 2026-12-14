@@ -8,7 +8,7 @@ from unittest import mock
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
-from core.ciclo_vita import programma
+from core.ciclo_vita import programma, programma_timer, annulla_timer
 from core import streaming, aggiornamenti, media, notifiche_tel
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
@@ -166,6 +166,38 @@ class ProveCicloVita(unittest.TestCase):
                 media.verifica_nomi(".", percorsi=percorsi, stop=stop)
         self.assertEqual(richiesta.call_count, 1)
         salva.assert_not_called()
+
+
+    def test_timer_viene_annullato_alla_chiusura(self):
+        app = AppFinto()
+        chiamate = []
+
+        class TimerFinto:
+            def __init__(self, secondi, funzione):
+                self.funzione = funzione
+                self.avviato = False
+                self.annullato = False
+            def start(self):
+                self.avviato = True
+            def cancel(self):
+                self.annullato = True
+
+        with mock.patch("core.ciclo_vita.threading.Timer", TimerFinto):
+            timer = programma_timer(app, app._chiusura, 5000, lambda: chiamate.append(True))
+            self.assertTrue(timer.avviato)
+            self.assertIn(timer, app._timer_lavori)
+            self.assertEqual(annulla_timer(app), 1)
+            self.assertTrue(timer.annullato)
+            self.assertEqual(app._timer_lavori, set())
+            timer.funzione()
+        self.assertEqual(chiamate, [])
+
+    def test_timer_non_viene_creato_se_app_chiusa(self):
+        app = AppFinto()
+        app._chiusura.set()
+        with mock.patch("core.ciclo_vita.threading.Timer") as timer:
+            self.assertIsNone(programma_timer(app, app._chiusura, 5000, lambda: None))
+        timer.assert_not_called()
 
     def test_programma_pagina_non_accoda_se_app_chiusa(self):
         app = AppFinto()

@@ -3298,12 +3298,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 if n > 0 and not stop.is_set():
                     controlla_sonno(svelto=True)
                     if n > 1 and not stop.is_set():
-                        timer = threading.Timer(5, lambda: giro(n - 1))
-                        timer.daemon = True
-                        timer.start()
-            timer = threading.Timer(5, lambda: giro(18))
-            timer.daemon = True
-            timer.start()
+                        ciclo_vita.programma_timer(app, stop, 5000, lambda: giro(n - 1))
+            ciclo_vita.programma_timer(app, stop, 5000, lambda: giro(18))
 
     def sospendi_se_fermo():
         """Il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro, niente a schermo intero) da quanto

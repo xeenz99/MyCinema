@@ -1022,6 +1022,7 @@ class App(ctk.CTk):
             return
         self._chiusura.set()
         self._sentinella_stop.set()
+        ciclo_vita.annulla_timer(self)
         chiudi_lavori_media()
         osservatore = getattr(self, "osservatore_raccolta", None)
         if osservatore is not None:

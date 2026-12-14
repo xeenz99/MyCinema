@@ -5,7 +5,7 @@ import webbrowser
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, impostazioni, sfondo
+from core import aggiornamenti, android, ciclo_vita, impostazioni, sfondo
 from core.versione import VERSIONE
 from ui import tema
 from ui.tema import DIM, TXT, bottone, card, etichetta, interruttore, schede, sezione
@@ -157,7 +157,7 @@ class PaginaImpostazioni(ctk.CTkFrame):
             except Exception as exc:
                 if not self.app._chiusura.is_set():
                     self.app.stato(f"Backup non riuscito: {exc}")
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="backup-manuale-ui")
 
     def _backup_cartella(self):
         from tkinter import filedialog

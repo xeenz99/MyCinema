@@ -165,7 +165,7 @@ def prova_diagnostica_porta_rete():
         assert esito == {"stato": "server_non_raggiungibile", "locale": False, "rete": False}
 
     esito = streaming.diagnostica_porta_rete("127.0.0.1")
-    assert esito["stato"] == "ip_locale_non_disponibile"
+    assert esito == {"stato": "ip_locale_non_disponibile", "locale": None, "rete": None}
     print("OK controllo porta 8096: locale, rete e server spento")
 
 

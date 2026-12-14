@@ -549,6 +549,21 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(len([x for x in chiamate if x[0] == "POST"]), 1)
         self.assertFalse(any("/Items/" in x[1] for x in chiamate))
 
+    def test_programma_avvio_non_lancia_installer_se_chiusura_fallisce(self):
+        class Radice:
+            def __init__(self):
+                self.callback = None
+            def after(self, ms, callback):
+                self.callback = callback
+                return "id"
+
+        root = Radice()
+        differiti = []
+        aggiornamenti.programma_avvio(root, ["setup.exe"], lambda: False,
+                                      lambda ms, callback: differiti.append((ms, callback)))
+        root.callback()
+        self.assertEqual(differiti, [])
+
     def test_programma_avvio_prepara_solo_sul_thread_ui_e_schedula_dopo_chiusura(self):
         class Radice:
             def __init__(self):

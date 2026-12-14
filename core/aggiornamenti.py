@@ -128,7 +128,10 @@ def installa(info, avanzamento=None, log=print):
 def programma_avvio(root, comando, prepara_chiusura, programma_differito):
     """Prepara la chiusura sul thread UI e pianifica l'installer senza il wrapper che blocca after."""
     def prepara():
-        prepara_chiusura()
+        risultato = prepara_chiusura()
+        # Se una risorsa non si chiude, non avviare l'installer su file ancora in uso.
+        if risultato is False:
+            return
         programma_differito(800, lambda: avvia_e_chiudi(comando))
     root.after(0, prepara)
 

@@ -1061,6 +1061,8 @@ class App(ctk.CTk):
         # la chiusura del processo grafico prima di proseguire.
         if not ciclo_vita.termina_processo(getattr(getattr(self, "ui", None), "finestra", None), timeout=5):
             logging.error("La finestra della nuova grafica non si è chiusa prima dell'aggiornamento.")
+            return False
+        return True
 
     def _sincronizza_ora(self):
         if self.nuova_grafica():

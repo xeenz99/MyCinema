@@ -838,8 +838,7 @@ class Pagine:
         # ---- Configurazione
         if pronto and info.get("StartupWizardCompleted", True):
             conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "pronto", "colore": "ok", "compatto": True,
-                         "testo": f"Server attivo all'indirizzo {ind}  ·  {riepilogo_credenziali_jellyfin(imp.get('jellyfin_utente'))}\\nLibrerie: Serie TV, Anime e Film dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
-                                  f"dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
+                         "testo": f"Server attivo all'indirizzo {ind}  ·  {riepilogo_credenziali_jellyfin(imp.get('jellyfin_utente'))}\nLibrerie: Serie TV, Anime e Film dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
                          "pulsanti": [b("Apri Jellyfin", "apri_url", url=ind), b("Aggiorna librerie", "aggiorna_librerie")]})
         else:
             conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "da fare", "colore": "warn",

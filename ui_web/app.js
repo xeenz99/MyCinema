@@ -259,10 +259,55 @@ function avviaHero(ev) {
   riparti();
 }
 function collegaFile() {
+  const movimentoRidotto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
   $$(".fila").forEach((f) => {
     const s = $(".scorri", f);
-    $(".freccia.sx", f)?.addEventListener("click", () => s.scrollBy({ left: -s.clientWidth * .85, behavior: "smooth" }));
-    $(".freccia.dx", f)?.addEventListener("click", () => s.scrollBy({ left: s.clientWidth * .85, behavior: "smooth" }));
+    if (!s) return;
+    const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
+    s.tabIndex = 0;
+    s.setAttribute("aria-label", "Elenco scorrevole di titoli");
+    const aggiornaFrecce = () => {
+      const max = Math.max(0, s.scrollWidth - s.clientWidth);
+      const posizione = Math.max(0, Math.min(max, s.scrollLeft));
+      if (sx) sx.disabled = posizione <= 2;
+      if (dx) dx.disabled = max <= 2 || posizione >= max - 2;
+    };
+    const scorri = (direzione) => {
+      s.scrollBy({
+        left: direzione * s.clientWidth * .85,
+        behavior: movimentoRidotto ? "auto" : "smooth"
+      });
+    };
+    sx?.addEventListener("click", () => scorri(-1));
+    dx?.addEventListener("click", () => scorri(1));
+    let aggiornamentoInCoda = false;
+    s.addEventListener("scroll", () => {
+      if (aggiornamentoInCoda) return;
+      aggiornamentoInCoda = true;
+      requestAnimationFrame(() => {
+        aggiornamentoInCoda = false;
+        aggiornaFrecce();
+      });
+    }, { passive: true });
+    s.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      if (e.key === "Home") {
+        s.scrollTo({ left: 0, behavior: movimentoRidotto ? "auto" : "smooth" });
+      } else if (e.key === "End") {
+        s.scrollTo({ left: s.scrollWidth, behavior: movimentoRidotto ? "auto" : "smooth" });
+      } else {
+        scorri(e.key === "ArrowRight" ? 1 : -1);
+      }
+    });
+    if ("ResizeObserver" in window) {
+      const osservatore = new ResizeObserver(aggiornaFrecce);
+      osservatore.observe(s);
+    } else {
+      window.addEventListener("resize", aggiornaFrecce, { passive: true });
+    }
+    aggiornaFrecce();
   });
   $$(".card[data-sfondo]").forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
 }

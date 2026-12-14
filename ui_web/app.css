@@ -1020,3 +1020,22 @@ body.menu-fisso #barra:hover { box-shadow: none; }
     transition: none !important;
   }
 }
+
+/* File cinematografiche: scorrimento accessibile e controlli coerenti ai bordi */
+.scorri {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.scorri:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.freccia:disabled {
+  opacity: 0 !important;
+  pointer-events: none;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scorri { scroll-behavior: auto !important; }
+}

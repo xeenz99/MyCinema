@@ -8,6 +8,7 @@ from core.ui_web_pagine import _diagnostica_server, _riepilogo_rete
 def main():
     righe = _diagnostica_server({
         "info": {"Id": "server"},
+        "accesso": {"stato": "ok"},
         "installato": True,
         "profilo": "Private",
         "scheda": {"descrizione": "Ethernet", "velocita": "1 Gbps"},
@@ -26,7 +27,7 @@ def main():
         "info": None, "installato": False, "profilo": "Public",
         "scheda": None, "tailscale": {"installato": True, "collegato": False},
     }, False)
-    assert non_pronto[0]["stato"] == "Non configurato" and not non_pronto[0]["ok"]
+    assert non_pronto[0]["stato"] == "Non installato" and not non_pronto[0]["ok"]
     assert non_pronto[1]["stato"] == "Non trovato" and not non_pronto[1]["ok"]
     assert non_pronto[2]["stato"] == "Pubblica" and not non_pronto[2]["ok"]
     assert non_pronto[4]["stato"] == "Non collegato" and not non_pronto[4]["ok"]

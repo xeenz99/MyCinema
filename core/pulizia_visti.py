@@ -257,7 +257,9 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None):
         if stop is not None and stop.is_set():
             break
         percorso = v["percorso"]
-        tutti = [percorso] + _compagni(percorso)
+        if not os.path.exists(percorso):
+            continue   # già andato via insieme a un altro (es. sottotitolo dello stesso episodio)
+        tutti = [percorso] + [x for x in _compagni(percorso) if os.path.exists(x)]
         dim = sum(os.path.getsize(x) for x in tutti if os.path.exists(x))
         try:
             # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
@@ -288,6 +290,71 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None):
     s["liberati"] = s.get("liberati", 0) + liberati
     salva(s)
     return liberati, falliti
+
+
+# --------------------------------------------------------------------------- avanzi delle serie finite
+# Quando di una serie non resta più nessun video, nella sua cartella possono restare sottotitoli, immagini, file
+# .nfo, «sample» e simili. Li tolgo SOLO se sono tutti di questi tipi: se c'è qualcos'altro la cartella resta com'è.
+RESIDUI = catalogo.SOTTOTITOLI | {".nfo", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".txt", ".url", ".sfv", ".md5",
+                                  ".nzb", ".xml", ".bif", ".db", ".ini", ".srr", ".lnk", ".log"}
+SAMPLE_MAX = 300 * 1024 ** 2   # un «sample» è un video di pochi secondi
+
+
+def _e_sample(nome, percorso):
+    import re
+    if not re.search(r"(?:^|[\W_])sample(?:[\W_]|$)", nome.lower()):
+        return False
+    try:
+        return os.path.getsize(percorso) <= SAMPLE_MAX
+    except OSError:
+        return False
+
+
+def residui_serie_finite(cartella):
+    """File rimasti nelle cartelle delle serie (e degli anime) di cui hai già visto qualcosa e che non hanno più
+    nessun episodio. Restituisce voci come quelle di da_cancellare_in_automatico."""
+    if not cartella or not os.path.isdir(cartella):
+        return []
+    tieni = {os.path.normcase(p) for p in stato()["tieni"]}
+    d = visti.carica()
+    viste = {k for k, v in (d.get("serie") or {}).items() if (v or {}).get("episodi")}
+    out = []
+    for gruppo in (catalogo.CARTELLA_SERIE, catalogo.CARTELLA_ANIME, "Serie"):
+        base = os.path.join(cartella, gruppo)
+        try:
+            nomi = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for nome in nomi:
+            dir_serie = os.path.join(base, nome)
+            if not os.path.isdir(dir_serie) or os.path.islink(dir_serie) or catalogo.chiave(nome) not in viste:
+                continue
+            file, sicura = [], True
+            for radice, _, files in os.walk(dir_serie):
+                for f in files:
+                    pf = os.path.join(radice, f)
+                    est = os.path.splitext(f)[1].lower()
+                    if est in catalogo.VIDEO and not _e_sample(f, pf):
+                        sicura = False   # c'è ancora un episodio: la serie non è finita sul disco
+                    elif est in RESIDUI or (est in catalogo.VIDEO and _e_sample(f, pf)):
+                        file.append(pf)
+                    else:
+                        sicura = False   # un file che non conosco: non tocco niente
+                if not sicura:
+                    break
+            if not sicura:
+                continue
+            for pf in file:
+                if os.path.normcase(os.path.abspath(pf)) in tieni:
+                    continue
+                try:
+                    dim = os.path.getsize(pf)
+                except OSError:
+                    continue
+                out.append({"percorso": pf, "dimensione": dim, "serie": nome, "stagione": None, "episodio": None,
+                            "titolo": f"{nome}: {os.path.relpath(pf, dir_serie)}", "sicuro": True,
+                            "fonte": "rimasto nella cartella di una serie finita"})
+    return out
 
 
 def gb(byte):

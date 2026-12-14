@@ -164,13 +164,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .hero-poster {
   position: absolute; z-index: 2; right: 64px; bottom: 96px; width: 220px; aspect-ratio: 2/3; border-radius: 16px;
   background-size: cover; background-position: center; box-shadow: var(--ombra), 0 0 0 1px rgba(255, 255, 255, .1);
-  transform: rotate(3deg); transition: transform .5s;
 }
-.hero:hover .hero-poster { transform: rotate(0) translateY(-6px); }
 
 /* ---------------------------------------------------------------- file di titoli */
 .fila { position: relative; margin-top: 34px; }
-.fila:first-of-type { margin-top: -70px; z-index: 3; }
+.hero + .fila { margin-top: -70px; z-index: 3; }
 .fila-testa { display: flex; align-items: baseline; gap: 14px; padding: 0 56px 12px; }
 .fila-testa h2 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
 .fila-intestazione { min-width: 0; }
@@ -907,7 +905,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .hero-punti button { width: 20px; }
   .hero-punti button.attivo { width: 38px; }
   .fila { margin-top: 24px; }
-  .fila:first-of-type { margin-top: -38px; }
+  .hero + .fila { margin-top: -38px; }
   .fila-testa { padding: 0 18px 9px; gap: 9px; }
   .fila-testa h2 { font-size: 19px; }
   .scorri { gap: 12px; padding: 8px 18px 22px; scroll-padding: 18px; }

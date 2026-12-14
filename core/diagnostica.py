@@ -1,6 +1,7 @@
 """Registrazione degli eventi con spazio su disco limitato."""
 
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 
 
@@ -11,11 +12,10 @@ def configura_log(percorso, max_bytes=2 * 1024 * 1024, backup_count=3):
     """
     logger = logging.getLogger()
     logger.setLevel(logging.INFO)
-    percorso = str(percorso)
+    percorso = os.path.abspath(os.fspath(percorso))
 
     for handler in logger.handlers:
-        if isinstance(handler, RotatingFileHandler) and handler.baseFilename == RotatingFileHandler(
-                percorso, maxBytes=max_bytes, backupCount=backup_count).baseFilename:
+        if isinstance(handler, RotatingFileHandler) and handler.baseFilename == percorso:
             return handler
 
     handler = RotatingFileHandler(

@@ -5,6 +5,8 @@ on:
       - hardening/stabilita-1.7.x
     paths:
       - ".github/workflows/prove-ui-once.yml"
+      - "ui_web/pagine.js"
+      - "prove/prove_accessibilita_web.py"
 permissions:
   contents: read
 jobs:

@@ -408,6 +408,36 @@ def autentica_profilo(utente, password, profilo_id=None):
     return {"utente": str(nome_verificato or utente).strip(), "id": uid, "token": token}
 
 
+def crea_profilo_autenticato(nome, utente, password):
+    """Crea un nuovo profilo solo dopo autenticazione e verifica dell'ID restituito da Jellyfin."""
+    if not isinstance(nome, str) or not nome.strip():
+        raise ValueError("Inserisci un nome per il profilo.")
+    if not isinstance(utente, str) or not utente.strip() or not isinstance(password, str) or not password:
+        raise ValueError("Inserisci nome utente e password Jellyfin.")
+    accesso = _richiesta("POST", "/Users/AuthenticateByName",
+                         {"Username": utente.strip(), "Pw": password})
+    token = accesso.get("AccessToken") if isinstance(accesso, dict) else None
+    if not isinstance(token, str) or not token:
+        raise RuntimeError("Jellyfin non ha restituito un token di accesso valido.")
+    identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+    uid = identita.get("Id") if isinstance(identita, dict) else None
+    nome_verificato = identita.get("Name") if isinstance(identita, dict) else None
+    id_accesso = (accesso.get("User") or {}).get("Id") if isinstance(accesso, dict) else None
+    if not isinstance(uid, str) or not uid or (id_accesso and id_accesso != uid):
+        raise RuntimeError("Jellyfin non ha confermato un'identità utente coerente.")
+    registro_precedente = profili.carica()
+    if any(v.get("jellyfin_id") == uid for v in registro_precedente["profili"]):
+        raise ValueError("Questo account Jellyfin è già associato a un profilo MyCinema.")
+    try:
+        voce = profili.crea(nome.strip(), uid, str(nome_verificato or utente).strip())
+        credenziali.salva(voce["id"], {"utente": utente.strip(), "password": password,
+                                       "token": token, "jellyfin_id": uid})
+    except Exception:
+        profili.salva(registro_precedente)
+        raise
+    return voce
+
+
 def token_attivo():
     """Token del profilo attivo; migra il token legacy solo dopo aver verificato /Users/Me."""
     profilo = profili.attivo()

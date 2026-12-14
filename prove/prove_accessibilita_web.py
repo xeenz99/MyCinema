@@ -70,6 +70,15 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}"', JS)
 
 
+    def test_selettori_multipli_usano_queryselectorall(self):
+        import re
+        self.assertIsNone(re.search(r'(?<!\\$)\\$\\([^)]*\\)\\.forEach', JS))
+        self.assertIn('$("#barra a[data-pagina]").forEach', JS)
+        self.assertIn('$("#stagioni [data-st]").forEach', JS)
+        self.assertIn('$("#episodi .ep").forEach', JS)
+        self.assertIn('$("[data-filtro]").forEach', JS)
+
+
     def test_caroselli_conservano_nome_specifico_della_sezione(self):
         self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
         self.assertIn('aria-label="Titoli nella sezione ${esc(titolo)}"', JS)

@@ -372,7 +372,10 @@ def apri_trailer(tipo, id_tmdb, app=None):
             webbrowser.open(url)
         elif app:
             app.stato("Trailer non trovato per questo titolo.")
-    ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="ricerca-trailer")
+    if app is not None and hasattr(app, "_chiusura"):
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="ricerca-trailer")
+    else:
+        threading.Thread(target=lavora, daemon=True).start()
 
 
 def cartella_vuota(master, app, poi):

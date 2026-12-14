@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import threading
 import webbrowser
 
 import customtkinter as ctk
@@ -223,9 +222,6 @@ class PaginaImpostazioni(ctk.CTkFrame):
                     pass
 
             ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="autenticazione-profilo-jellyfin")
-            # Il thread gestito dal ciclo di vita aggiorna la finestra al termine.
-            # Il callback viene accodato senza trasferire password o token nei log.
-            threading.Thread(target=lambda: None, daemon=True)
 
         bottone(riga, "Annulla", w.destroy, primario=False, width=110).pack(side="right", padx=(8, 0))
         conferma = bottone(riga, "Verifica e aggiungi", collega, width=150)

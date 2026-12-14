@@ -59,7 +59,7 @@ jobs:
           name: MyCinema-Installer
           path: dist/MyCinema_Setup_*.exe
       - name: Pubblica la Release
-        if: env.NUOVA == 'true' && (github.ref_type == 'tag' || github.ref_name == 'main')
+        if: env.NUOVA == 'true' && (github.ref_name == 'main' || (github.ref_type == 'tag' && !contains(github.ref_name, '-')))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSIONE }}

@@ -2,10 +2,39 @@
 quindi quando copia un episodio o un film sull'S24 manda una notifica ntfy con il pulsante «✓ L'ho visto».
 Toccandolo, MyCinema lo segna visto (anche in Jellyfin): così lo toglie dal telefono e copia il successivo.
 """
+import json
 import logging
+import os
 import secrets
 
-from core import catalogo, impostazioni, notifiche_tel, visti
+from core import catalogo, impostazioni, notifiche_tel, percorsi_profili, visti
+
+def _attesa():
+    try:
+        with open(percorsi_profili.percorso_personale("tel_da_confermare.json"), encoding="utf-8") as f:
+            dati = json.load(f)
+        return dati if isinstance(dati, dict) else {}
+    except (OSError, ValueError, UnicodeError):
+        return {}
+
+
+def _salva_attesa(dati):
+    percorso = percorsi_profili.percorso_personale("tel_da_confermare.json")
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    temporaneo = percorso + ".tmp"
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            json.dump(dati, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    finally:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
+
 
 
 def chiedi(copiati, app=None, stop=None):
@@ -13,7 +42,7 @@ def chiedi(copiati, app=None, stop=None):
     con un pulsante «✓» per ognuno."""
     if not notifiche_tel.attive() or not impostazioni.carica().get("tel_chiedi_visto", True):
         return 0
-    attesa = impostazioni.carica().get("tel_da_confermare") or {}
+    attesa = _attesa()
     voci = []
     for rel, percorso in copiati:
         if stop is not None and stop.is_set():
@@ -46,7 +75,7 @@ def chiedi(copiati, app=None, stop=None):
                                          testo, pulsanti, stop=stop, app=app)
     if len(attesa) > 200:   # tengo solo le ultime 200 richieste
         attesa = dict(list(attesa.items())[-200:])
-    impostazioni.imposta("tel_da_confermare", attesa)
+    _salva_attesa(attesa)
     return len(voci)
 
 

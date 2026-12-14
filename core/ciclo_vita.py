@@ -99,11 +99,14 @@ def avvia_thread(app, evento_chiusura, funzione, args=(), kwargs=None, nome=None
         if evento_chiusura.is_set():
             return None
         lavori.add(thread)
-        try:
-            thread.start()
-        except Exception:
+    # Non tenere il lock durante start(): un worker può terminare subito e
+    # deve poter rimuovere sé stesso senza restare bloccato sullo stesso lock.
+    try:
+        thread.start()
+    except Exception:
+        with blocco:
             lavori.discard(thread)
-            raise
+        raise
     return thread
 
 

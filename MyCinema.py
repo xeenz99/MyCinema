@@ -252,7 +252,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             if ser:
                 self._programma_ui(0, lambda: FinestraCartelleTel(self, ser, self.tel.get(),
                                                           lambda p: (self.tel.set(p), self.salva())))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="sfoglia-telefono")
 
     def anteprima(self):
         if not self.pc.get() or not os.path.isdir(self.pc.get()):
@@ -283,7 +283,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             except Exception as exc:
                 logging.exception("wifi")
                 self.scrivi(f"Wi-Fi non attivato: {exc}")
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="attiva-wifi")
 
     def associa_dialogo(self):
         w = ctk.CTkToplevel(self)
@@ -330,7 +330,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                                            w.after(1500, w.destroy)))
                 except Exception as exc:
                     ciclo_vita.programma(w, stop, 0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
-            threading.Thread(target=lavora, daemon=True).start()
+            ciclo_vita.avvia_thread(self.app, stop, lavora, nome="associa-telefono-wifi")
         bottone(w, "Associa e collega", vai, width=200).pack(pady=(0, 16))
 
     # ------------------------------------------------------------ azioni
@@ -367,7 +367,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             except Exception as exc:
                 logging.exception("differenze")
                 self.scrivi(f"Errore: {exc}")
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="differenze-telefono")
 
     def avvia(self, automatico=False):
         if self.app._chiusura.is_set() or self.in_corso or (not automatico and not self._controlla()):
@@ -424,7 +424,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                 self.in_corso = False
                 self._programma_ui(0, lambda: (self.b_vai.configure(state="normal", text="🔄  Sincronizza ora"),
                                        self.b_stop.configure(state="disabled")))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.stop, lavora, nome="sincronizzazione-telefono")
 
     # sincronizzazione automatica: non troppo spesso
     CONTROLLO_S = 60          # ogni quanto guardo se c'è il telefono e se ci sono novità
@@ -505,7 +505,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                 if not self.app._chiusura.is_set():
                     self._programma_ui(self.CONTROLLO_S * 1000, self._ciclo_auto)
         if not self.app._chiusura.is_set():
-            threading.Thread(target=controlla, daemon=True, name="controllo-auto-telefono").start()
+            ciclo_vita.avvia_thread(self.app, self.app._chiusura, controlla, nome="controllo-auto-telefono")
 
 
 # =========================================================================== pagina questo PC

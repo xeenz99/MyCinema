@@ -125,9 +125,8 @@ class Osservatore(threading.Thread):
                         k32.FindNextChangeNotification(maniglie[r])
                 else:
                     self.ferma.wait(0.5)
-                if self._da_fare():
-                    if not self.ferma.is_set():
-                self._chiama()
+                if self._da_fare() and not self.ferma.is_set():
+                    self._chiama()
         finally:
             chiudi()
 

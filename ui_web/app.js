@@ -699,8 +699,19 @@ async function vai() {
   $("#barra a[data-pagina]").forEach((a) => {
     const attiva = a.dataset.pagina === voceAttiva;
     a.classList.toggle("attiva", attiva);
-    if (attiva) a.setAttribute("aria-current", "page");
-    else a.removeAttribute("aria-current");
+    if (attiva) {
+      a.setAttribute("aria-current", "page");
+      // Su smartphone porta in vista la voce attiva nella barra orizzontale.
+      if (window.matchMedia?.("(max-width: 640px)").matches) {
+        const nav = a.closest(".voci");
+        if (nav) {
+          const voce = a.getBoundingClientRect();
+          const area = nav.getBoundingClientRect();
+          if (voce.left < area.left) nav.scrollBy({ left: voce.left - area.left, behavior: "auto" });
+          else if (voce.right > area.right) nav.scrollBy({ left: voce.right - area.right, behavior: "auto" });
+        }
+      }
+    } else a.removeAttribute("aria-current");
   });
   contenuto.scrollTop = 0;
   if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) return window.PAGINE_EXTRA[pagina](arg);

@@ -1709,6 +1709,22 @@ def segna_visto(item):
     return False
 
 
+def film_finito(posizione_s, durata_s, coda_s=None):
+    """Un film fermato sui titoli di coda va considerato visto anche sotto il 90% di Jellyfin: i titoli dei film
+    (per esempio i Marvel) durano anche 13-15 minuti e il plugin riconosce spesso solo la parte che scorre.
+    Mai prima dell'85%; poi basta essere a 5 minuti dai titoli riconosciuti, oppure a meno di 15 minuti
+    (e meno del 12%) dalla fine."""
+    if not posizione_s:
+        return False
+    if not durata_s:
+        return bool(coda_s and coda_s > 60 and posizione_s >= coda_s - 15)
+    if posizione_s < 0.85 * durata_s:
+        return False
+    if coda_s and coda_s > 0.5 * durata_s and posizione_s >= coda_s - 300:
+        return True
+    return durata_s - posizione_s <= min(15 * 60, 0.12 * durata_s)
+
+
 def visti_ai_titoli_di_coda(attivita, log=print):
     """Episodi e film lasciati «a metà» ma già arrivati ai titoli di coda: li segno come visti.
     Restituisce quanti ne ha segnati."""
@@ -1717,10 +1733,13 @@ def visti_ai_titoli_di_coda(attivita, log=print):
         if not v.get("id") or not v.get("posizione_s"):
             continue
         coda = inizio_titoli_coda(v["id"])
-        if coda and coda > 60 and v["posizione_s"] >= coda - 15:
-            if segna_visto(v["id"]):
-                fatti += 1
-                log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}")
+        if v.get("tipo") == "film":
+            finito = film_finito(v["posizione_s"], v.get("durata_s"), coda)
+        else:
+            finito = bool(coda and coda > 60 and v["posizione_s"] >= coda - 15)
+        if finito and segna_visto(v["id"]):
+            fatti += 1
+            log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}".replace("  ", " "))
     return fatti
 
 

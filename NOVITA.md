@@ -1,3 +1,8 @@
+**Visti e pulizia più precisi**
+- Film fermati sui titoli di coda: ora risultano visti anche su Jellyfin (e sulla TV), subito dopo che chiudi il film. Prima restavano in «Continua a guardare» perché i titoli dei film (per esempio i Marvel) durano più del 10% che Jellyfin si aspetta.
+- Serie finita: quando hai visto tutti gli episodi che hai sul disco, vengono cancellati anche gli ultimi (il finale dal giorno dopo, come i film). Prima l'ultimo episodio restava.
+- «✓ L'ho visto» dalle notifiche del telefono segna di nuovo l'episodio o il film.
+
 **Più sicuro negli aggiornamenti**
 - MyCinema ora si installa con un piccolo «avviatore»: ogni versione sta in una cartella sua e la precedente resta installata. Se una versione nuova non riesce ad aprirsi, MyCinema torna da solo a quella di prima, senza perdere visti e liste.
 - Impostazioni › Aggiornamenti › «Torna indietro…»: se una versione ti dà problemi, torni alla precedente con un clic.

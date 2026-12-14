@@ -944,7 +944,10 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   #testata { width: 100%; min-width: 0; }
   .cerca-veloce { flex: 1 1 0; min-width: 0; width: auto; max-width: 100%; }
   .pagina-std { padding: 88px 18px 24px; }
-  .riepilogo, .schede { flex-wrap: wrap; }
+  .riepilogo, .schede { flex-wrap: wrap; min-width: 0; }
+  .riepilogo > .etic { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+  .riepilogo > .bp { flex: 1 1 100%; }
+  .schede button { flex: 1 1 130px; min-width: 0; }
   .bp { max-width: 100%; height: auto; min-height: 38px; padding: 8px 14px; white-space: normal; text-align: center; }
   .etic { height: auto; min-height: 26px; padding: 5px 11px; }
   .pagina { min-width: 0; max-width: 100%; }

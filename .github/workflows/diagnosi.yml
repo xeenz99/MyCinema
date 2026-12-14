@@ -1,0 +1,11 @@
+name: Diagnostica workflow MyCinema
+on:
+  push:
+    branches:
+      - hardening/stabilita-1.7.x
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifica avvio GitHub Actions
+        run: echo "GitHub Actions avviato correttamente"

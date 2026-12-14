@@ -8,7 +8,7 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
-from core import catalogo, sincronizza
+from core import catalogo, ciclo_vita, sincronizza
 from core.ciclo_vita import programma
 from ui import tema
 from ui.tema import ACC, CARD, CARD2, DIM, LINE2, PRIM, TXT, WARN, bottone, campo, card, etichetta, font, sezione
@@ -70,7 +70,7 @@ class FinestraCartelleTel(ctk.CTkToplevel):
             except Exception as exc:
                 logging.exception("cartelle telefono")
                 self._programma_ui(0, lambda m=str(exc): self._mostra([], m))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.master.winfo_toplevel(), self._chiusura, lavora, nome="sfoglia-cartelle-telefono")
 
     def _mostra(self, nomi, errore=None):
         if not self.winfo_exists():
@@ -94,8 +94,10 @@ class FinestraCartelleTel(ctk.CTkToplevel):
         if not nome:
             return
         p = posixpath.join(self.percorso, nome)
-        threading.Thread(target=lambda: (sincronizza.crea_cartella(self.seriale, p, stop=self._chiusura),
-                                              self._programma_ui(0, lambda: self.vai(p))), daemon=True).start()
+        def lavora():
+            sincronizza.crea_cartella(self.seriale, p, stop=self._chiusura)
+            self._programma_ui(0, lambda: self.vai(p))
+        ciclo_vita.avvia_thread(self.master.winfo_toplevel(), self._chiusura, lavora, nome="crea-cartella-telefono")
 
     def usa(self):
         self.scegli(self.percorso)
@@ -135,7 +137,7 @@ class FinestraAnteprima(ctk.CTkToplevel):
             bottone(sotto, "Annulla il riordino del PC", self.annulla_pc, stile="fantasma", width=200
                     ).pack(side="left")
         self._programma_ui(200, self.lift)
-        threading.Thread(target=self._calcola, daemon=True).start()
+        ciclo_vita.avvia_thread(self.master.winfo_toplevel(), self._chiusura, self._calcola, nome="analizza-nomi-anteprima")
 
     def _programma_ui(self, millisecondi, funzione):
         return programma(self, self._chiusura, millisecondi, funzione)
@@ -239,7 +241,7 @@ class FinestraAnteprima(ctk.CTkToplevel):
     def salva(self):
         self._salva_scelte()
         self.l_ries.configure(text="Scelte salvate. Ricontrollo…")
-        threading.Thread(target=self._calcola, daemon=True).start()
+        ciclo_vita.avvia_thread(self.master.winfo_toplevel(), self._chiusura, self._calcola, nome="riaggiorna-nomi-anteprima")
 
     def riordina_pc(self):
         from core import media

@@ -355,8 +355,8 @@ async function paginaSerie(id) {
       </div>
     </div>
     <section class="sezione">
-      <div class="stagioni" id="stagioni"></div>
-      <div class="episodi" id="episodi"></div>
+      <div class="stagioni" id="stagioni" role="group" aria-label="Selezione stagione"></div>
+      <div class="episodi" id="episodi" aria-live="polite"></div>
     </section>
     <div id="cast"></div>
   </div>`;
@@ -366,16 +366,17 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}">
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="Stagione ${st.n}, ${st.visti} di ${st.totale} episodi visti">
       Stagione ${st.n}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
-       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista">${ICONE.spunta}Segna la stagione come vista</button>`;
-  $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); }));
+       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
+  $("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
   $("#b-stagione-vista").addEventListener("click", () => {
     const st = s.stagioni.find((x) => x.n === STAGIONE.n);
-    const tutti = st.episodi.filter((e) => !e.arrivo).map((e) => e.n);
-    const giaTutti = st.episodi.filter((e) => !e.arrivo).every((e) => e.visto);
+    const episodi = st.episodi.filter((e) => !e.arrivo);
+    const tutti = episodi.map((e) => e.n);
+    const giaTutti = episodi.length > 0 && episodi.every((e) => e.visto);
     segnaVisto(STAGIONE.n, tutti, !giaTutti);
   });
   const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
@@ -396,12 +397,13 @@ function disegnaEpisodi() {
   const st = s.stagioni.find((x) => x.n === STAGIONE.n);
   if (!st) { $("#episodi").innerHTML = ""; return; }
   const pr = s.prossimo_da_vedere;
-  $("#episodi").innerHTML = st.episodi.map((e) => {
+  $("#episodi").setAttribute("aria-label", `Episodi della stagione ${st.n}`);
+  $("#episodi").innerHTML = st.episodi.length ? st.episodi.map((e) => {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
       : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
-    return `<article class="${cls}" data-n="${e.n}" tabindex="0" aria-label="Dettagli episodio ${e.n}: ${esc(e.titolo || "")}">
+    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}. Premi Invio per aprire i dettagli.">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
@@ -415,8 +417,8 @@ function disegnaEpisodi() {
         ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}
       </div>
     </article>`;
-  }).join("");
-  $$("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
+  }).join("") : `<div class="vuoto" role="status"><h2>Nessun episodio disponibile</h2>Non ci sono episodi registrati per questa stagione.</div>`;
+  $("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
     if (ev.target.closest("button")) return;
     schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
   }));

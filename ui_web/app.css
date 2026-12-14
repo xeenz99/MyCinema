@@ -921,6 +921,9 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .consiglio { gap: 12px; padding: 12px; }
   .consiglio .imm { width: 92px; }
   .persona { width: 112px; }
+  .episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ep .corpo { padding: 14px; }
+  .ep .tr { -webkit-line-clamp: 3; }
   .persona .faccia { width: 92px; height: 92px; }
   .modale-scatola { width: calc(100vw - 24px); max-height: 88vh; padding: 20px; }
 }

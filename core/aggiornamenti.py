@@ -93,7 +93,16 @@ def _scarica(url, avanzamento=None):
 
 
 def installa(info, avanzamento=None, log=print):
-    """Scarica e installa. Restituisce il comando da lanciare dopo aver chiuso MyCinema."""
+    """Scarica e installa. Le beta richiedono un backup verificato prima di qualsiasi modifica."""
+    if info.get("beta"):
+        # Import locale: il backup usa moduli dell'app e non serve per aggiornamenti stabili.
+        from . import backup
+        log("Creo il backup obbligatorio prima della beta…")
+        cartella_backup = backup.fai_pre_beta(VERSIONE, info["versione"], log=log)
+        if not cartella_backup or not os.path.isfile(os.path.join(cartella_backup, "manifest-beta.json")):
+            raise RuntimeError("Backup pre-beta non verificato: aggiornamento annullato.")
+        info["backup_pre_beta"] = cartella_backup
+        log(f"Backup pre-beta verificato: {cartella_backup}")
     if installato():
         if not info.get("installer"):
             raise RuntimeError("In questa versione manca l'installer: riprova più tardi.")

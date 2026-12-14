@@ -341,11 +341,17 @@ def prova_finestra():
         dopo = rett()
         out["dopo_trascinamento"] = dopo
         out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40
-        # pulsante «Ingrandisci» (il secondo dei tre in alto a destra)
+        # Riporto la finestra nell'area visibile: dopo il trascinamento il bordo
+        # destro può essere fuori schermo, soprattutto sui runner da 1024 px.
+        # Mantengo la dimensione minima prevista dall'app (1000 x 640).
+        u.SetWindowPos(h, None, 0, 0, 1000, 640, 0x0004)
+        time.sleep(1)
+        # Pulsante «Ingrandisci» al centro del controllo centrale della barra integrata.
         c = client()
-        u.SetCursorPos(c[0] + c[2] - 72, c[1] + 18)
+        u.SetCursorPos(c[0] + c[2] - 69, c[1] + 19)
         time.sleep(.3)
         u.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(.15)
         u.mouse_event(0x0004, 0, 0, 0, 0)
         time.sleep(2)
         out["si_ingrandisce"] = bool(u.IsZoomed(h))
@@ -372,5 +378,12 @@ errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if r
 if errori:
     dettagli = "; ".join(f"{nome}: {righe[0]}" for nome, righe in errori.items())
     raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)
+
+if sys.platform == "win32":
+    finestra = esiti.get("finestra_vera", {})
+    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
+    mancanti = [nome for nome in richiesti if not finestra.get(nome)]
+    if mancanti:
+        raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))
 
 print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])

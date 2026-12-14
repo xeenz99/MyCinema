@@ -532,7 +532,7 @@ def annulla(operazione):
 
 
 # --------------------------------------------------------------------------- «da controllare» sul telefono
-def avvisa_telefono(dubbi, massimo=3):
+def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
     """Per i file «da controllare» manda sul telefono (ntfy) una notifica con «Va bene» e «Lascia stare», una sola
     volta per file e al massimo `massimo` per giro. Restituisce quante ne ha mandate."""
     from core import notifiche_tel
@@ -544,6 +544,8 @@ def avvisa_telefono(dubbi, massimo=3):
     gia = set(attesa.values())
     mandate = 0
     for v in dubbi:
+        if _interrotto(stop):
+            break
         if mandate >= massimo:
             break
         if v["sorgente"] in gia:
@@ -554,13 +556,13 @@ def avvisa_telefono(dubbi, massimo=3):
             f"\n{v.get('motivo', '')}"
         pulsanti = ([("✓ Va bene", f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
             [("Lascia stare", f"racc:no:{codice}")]
-        notifiche_tel.invia_con_pulsanti("Raccolta: da controllare 📥", testo, pulsanti)
+        notifiche_tel.invia_con_pulsanti("Raccolta: da controllare 📥", testo, pulsanti, stop=stop, app=app)
         mandate += 1
     impostazioni.imposta("racc_da_confermare", dict(list(attesa.items())[-100:]))
     return mandate
 
 
-def gestisci_risposte(risposte, dopo=None):
+def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
     """Le risposte toccate sul telefono: «racc:ok:<codice>» porta il file, «racc:no:<codice>» lo lascia stare.
     `dopo(file portati)` serve per aggiornare libreria e Jellyfin. Restituisce quante risposte ha gestito."""
     attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
@@ -583,11 +585,19 @@ def gestisci_risposte(risposte, dopo=None):
     if da_portare:
         def lavora():
             for v in da_portare:
+                if _interrotto(stop):
+                    return
                 try:
-                    riusciti = conferma(v)
-                    if riusciti and dopo:
+                    riusciti = conferma(v, stop=stop)
+                    if riusciti and dopo and not _interrotto(stop):
                         dopo(riusciti)
+                except InterruptedError:
+                    return
                 except Exception:
                     logging.exception("raccolta dal telefono")
-        threading.Thread(target=lavora, daemon=True, name="raccolta-telefono").start()
+        if app is not None:
+            from core import ciclo_vita
+            ciclo_vita.avvia_thread(app, stop or app._chiusura, lavora, nome="raccolta-telefono")
+        elif not _interrotto(stop):
+            threading.Thread(target=lavora, daemon=True, name="raccolta-telefono").start()
     return gestite

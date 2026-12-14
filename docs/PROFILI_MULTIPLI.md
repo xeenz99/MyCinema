@@ -1,6 +1,6 @@
 # Profili multipli: audit e decisioni architetturali
 
-Stato: audit del codice completato; implementazione non ancora iniziata.
+Stato: audit completato; fondamenta del multi-profilo in sviluppo, senza ancora cambio account nell'interfaccia.
 Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con account Jellyfin distinti, senza mescolare cronologia, lista personale, credenziali e consigli.
 
 ## 1. Stato attuale verificato
@@ -46,8 +46,7 @@ Ogni profilo deve avere almeno:
 - Preferenze realmente personali, da separare dalle impostazioni macchina dopo una classificazione puntuale.
 - Risultati e cache in memoria di statistiche, attività, consigli e contenuti recenti.
 
-Percorso proposto:
-`%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`.
+Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` mantiene temporaneamente i file legacy del profilo principale se esistono; gli altri profili ricevono cartelle separate.
 
 Registro globale dei profili:
 `%LOCALAPPDATA%/MyCinema/profili.json`, con ID stabile, nome, ID Jellyfin, riferimento alla credenziale e profilo attivo. Non inserire password o token direttamente nel registro.
@@ -112,4 +111,4 @@ Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anch
 7. Estendere backup/ripristino e aggiungere i test multi-profilo.
 8. Solo dopo i test, aggiungere la gestione profili nell'interfaccia.
 
-Nessun dato viene spostato o cancellato durante il solo audit. La migrazione reale deve avvenire in una fase dedicata, protetta da backup verificato.
+I file legacy non vengono spostati né cancellati: il profilo principale li continua a usare finché esistono. La migrazione fisica in una cartella profilo dedicata resta una fase successiva, protetta da backup verificato.

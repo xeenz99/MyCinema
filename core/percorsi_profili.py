@@ -18,7 +18,8 @@ def percorso_personale(nome_file):
 
     # Compatibilità temporanea: soltanto il profilo legacy principale può
     # leggere i vecchi file condivisi. Gli altri profili partono isolati.
-    profilo = profili.attivo()\n    if profilo_id == "principale" and not profilo.get("dati_migrati", False):
+    profilo = profili.attivo()
+    if profilo_id == "principale" and not profilo.get("dati_migrati", False):
         legacy = os.path.join(radice, nome_file)
         if os.path.exists(legacy):
             return legacy

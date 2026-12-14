@@ -812,7 +812,7 @@ async function avviaCornice(tentativi = 20) {
   // la parte alta vuota dell'app fa da barra: trascina per spostare, doppio clic per ingrandire
   const testata = $("#testata");
   testata.addEventListener("mousedown", (ev) => {
-    if (ev.button !== 0 || !(ev.target === testata || ev.target.id === "stato")) return;
+    if (ev.button !== 0 || !(ev.target === testata || (ev.target instanceof Element && ev.target.closest("#stato")))) return;
     if (ev.detail >= 2) f.ingrandisci().then(icona); else f.trascina();
   });
 }

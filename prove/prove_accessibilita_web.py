@@ -8,6 +8,10 @@ CSS = (ROOT / "ui_web" / "app.css").read_text(encoding="utf-8")
 
 
 class ProveAccessibilitaWeb(unittest.TestCase):
+    def test_trascinamento_finestra_accetta_i_discendenti_dello_stato(self):
+        self.assertIn('ev.target.closest("#stato")', JS)
+        self.assertIn('ev.target === testata ||', JS)
+
     def test_selettore_stagioni_esposto_ai_lettori_di_schermo(self):
         self.assertIn('id="stagioni" role="group" aria-label="Selezione stagione"', JS)
         self.assertIn('aria-pressed="${st.n === STAGIONE.n}"', JS)

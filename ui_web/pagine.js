@@ -640,7 +640,10 @@ async function oraStreaming() {
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
   const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
     o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";
-  const html = pannelloRisorse + pannelloDiagnostica + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
+  const pannelloErrori = '<section class="riquadro"><div class="r-testa"><h3>Storico errori</h3>' + etic((o.errori || []).length ? (o.errori.length + " recenti") : "Nessun errore", (o.errori || []).length ? "warn" : "ok") + '</div>' +
+    ((o.errori || []).length ? '<div class="righe" style="margin-top:10px">' + o.errori.map((e) => '<div class="riga"><span class="ic-riga">' + IC.ferma + '</span><div class="corpo"><div class="t">' + esc(e.descrizione) + ' · ' + esc(e.livello) + '</div><div class="s">' + esc(e.quando) + '<br>' + esc(e.suggerimento) + '</div></div></div>').join("") + '</div>'
+      : '<p class="spiega" style="margin-top:10px">Non risultano avvisi o errori recenti nei registri.</p>') + '</section>';
+  const html = pannelloRisorse + pannelloDiagnostica + pannelloErrori + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
     : `<section class="riquadro"><div class="r-testa"><h3>In riproduzione</h3>${o.visione.length ? etic(o.visione.length + " ora", "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">su ${esc(x.dove)} · al minuto ${x.minuto}</div></div>

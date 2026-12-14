@@ -29,6 +29,21 @@ def main():
         logger.removeHandler(handler)
         handler.close()
 
+    # Il riepilogo mostra messaggi comprensibili, ma non il testo grezzo del registro.
+    percorso = os.path.join(cartella, "errori.log")
+    with open(percorso, "w", encoding="utf-8") as f:
+        f.write("2026-12-14 09:30:00,000 ERROR connessione Jellyfin non riuscita\\n")
+        f.write("2026-12-14 09:31:00,000 WARNING errore SQLite database locked\\n")
+        f.write("2026-12-14 09:32:00,000 INFO avvio completato\\n")
+    eventi = diagnostica.errori_recenti(percorso, limite=5)
+    assert len(eventi) == 2, eventi
+    assert eventi[0]["livello"] == "WARNING" and "archivio" in eventi[0]["descrizione"].lower()
+    assert "spazio libero" in eventi[0]["suggerimento"]
+    assert eventi[1]["livello"] == "ERROR" and "Jellyfin" in eventi[1]["suggerimento"]
+    assert all("connessione Jellyfin non riuscita" not in str(x) for x in eventi)
+    assert diagnostica.errori_recenti(percorso, limite=0) == []
+    print("OK storico errori: data, spiegazione e suggerimento senza testo grezzo")
+
 
 if __name__ == "__main__":
     main()

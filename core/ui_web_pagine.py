@@ -583,7 +583,8 @@ class Pagine:
         return out
 
     def p_streaming_ora(self, q):
-        from core import monitor_risorse, streaming
+        from core import diagnostica, monitor_risorse, streaming
+        errori = diagnostica.errori_recenti()
         # Le risorse del PC sono utili anche se Jellyfin è momentaneamente spento.
         try:
             risorse = monitor_risorse.campiona(cartella_media())
@@ -594,13 +595,13 @@ class Pagine:
         token_configurato = bool(imp.get("jellyfin_token"))
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
         if not token_configurato:
-            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi}
+            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori}
         try:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi}
-        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi,
+            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori}
+        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori,
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp

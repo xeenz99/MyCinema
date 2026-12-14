@@ -2,8 +2,12 @@
 name: Prove MyCinema
 on:
   push:
-    branches-ignore: ["main", "risultati-prove"]
-    tags: ["v*"]
+    branches:
+      - "**"
+      - "!main"
+      - "!risultati-prove"
+    tags:
+      - "v*"
     paths:
       - "core/**"
       - "ui/**"

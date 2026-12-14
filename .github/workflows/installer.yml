@@ -56,8 +56,17 @@ jobs:
           MYCINEMA_FOTO: ${{ runner.temp }}\controllo
           MYCINEMA_FOTO_RAPIDO: "1"
         run: |
+          New-Item -ItemType Directory -Force $env:MYCINEMA_FOTO | Out-Null
           $p = Start-Process dist\MyCinema\MyCinema.exe -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "MyCinema.exe non si è chiuso da solo" }
+          if (-not $p.WaitForExit(180000)) {
+            "TIMEOUT PID=$($p.Id)" | Out-File "$env:MYCINEMA_FOTO\diagnostica.txt" -Encoding utf8
+            $log = Join-Path $env:LOCALAPPDATA "MyCinema\mycinema.log"
+            if (Test-Path $log) { Copy-Item $log "$env:MYCINEMA_FOTO\mycinema.log" -Force; Get-Content $log -Tail 100 }
+            $foto = @(Get-ChildItem "$env:MYCINEMA_FOTO\*.png" -ErrorAction SilentlyContinue)
+            "schermate: $($foto.Count)" | Out-File "$env:MYCINEMA_FOTO\diagnostica.txt" -Append -Encoding utf8
+            if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
+            throw "MyCinema.exe non si è chiuso entro 180 secondi; diagnostica allegata"
+          }
           $foto = @(Get-ChildItem "$env:MYCINEMA_FOTO\*.png" -ErrorAction SilentlyContinue)
           $err = Get-Content "$env:MYCINEMA_FOTO\errori.txt" -Raw -ErrorAction SilentlyContinue
           "schermate: $($foto.Count)"; $err
@@ -66,9 +75,13 @@ jobs:
       - run: choco install innosetup -y --no-progress
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" installer\MyCinema.iss'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: MyCinema-Installer
-          path: dist/MyCinema_Setup_*.exe
+          name: MyCinema-Installer-and-Diagnostics
+          path: |
+            dist/MyCinema_Setup_*.exe
+            \${{ runner.temp }}\controllo\
+          if-no-files-found: ignore
       - name: Pubblica la Release
         if: env.NUOVA == 'true' && (github.ref_name == 'main' || (github.ref_type == 'tag' && !contains(github.ref_name, '-')))
         uses: softprops/action-gh-release@v2

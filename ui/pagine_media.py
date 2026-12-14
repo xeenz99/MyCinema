@@ -558,13 +558,18 @@ class PaginaLibreria(ctk.CTkFrame):
                                                     "riparte dallo stesso punto.")
                 m = tk.Menu(self, tearoff=0)
                 for d in disp:
-                    m.add_command(label=f"{d['nome']}  ·  {d['app']}", command=lambda d=d: threading.Thread(
-                        target=lambda: (streaming.sposta(x, d["sessione"]),
-                                        self.app.stato(f"Passato su {d['nome']}: {x['titolo']}")),
-                        daemon=True).start())
+                    def sposta(d=d):
+                        def esegui():
+                            if self.app._chiusura.is_set():
+                                return
+                            streaming.sposta(x, d["sessione"])
+                            if not self.app._chiusura.is_set():
+                                self.app.stato(f"Passato su {d['nome']}: {x['titolo']}")
+                        ciclo_vita.avvia_thread(self.app, self.app._chiusura, esegui, nome="sposta-riproduzione")
+                    m.add_command(label=f"{d['nome']}  ·  {d['app']}", command=sposta)
                 m.tk_popup(widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height())
-            self.after(0, menu)
-        threading.Thread(target=lavora, daemon=True).start()
+            _programma_pagina(self, self.app, menu)
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="seleziona-dispositivo-riproduzione")
 
     def _sonno(self):
         """«Ti sei addormentato?» con «Torna dove eri», per le ultime 18 ore."""
@@ -3078,25 +3083,37 @@ class PaginaStreaming(ctk.CTkFrame):
 
         def lavora():
             try:
+                if self.app._chiusura.is_set():
+                    return
                 installer = None
                 if not streaming.percorso_jellyfin():
                     installer = streaming.scarica_installer(self.app.stato)
+                if self.app._chiusura.is_set():
+                    return
                 sc = streaming.scheda_di_rete()
+                if self.app._chiusura.is_set():
+                    return
                 self.app.stato("Windows ti chiede la conferma come amministratore…")
                 esito = streaming.esegui_come_amministratore(
                     streaming.script_preparazione(installer, sc.get("nome") if sc else None, cart))
+                if self.app._chiusura.is_set():
+                    return
                 logging.info("preparazione streaming: %s", esito)
                 self.app.stato("Avvio Jellyfin…")
                 if not streaming.avvia_server():
                     raise RuntimeError("Jellyfin non parte: riavvia il PC e premi «Ricontrolla».")
+                if self.app._chiusura.is_set():
+                    return
                 streaming.configura(cart, self.app.stato)
-                self.app.notifica("TV e streaming pronto", "Ora installa l'app Jellyfin sulla TV.")
+                if not self.app._chiusura.is_set():
+                    self.app.notifica("TV e streaming pronto", "Ora installa l'app Jellyfin sulla TV.")
             except Exception as exc:
-                logging.exception("prepara streaming")
-                self.app.stato(f"Non completato: {exc}")
+                if not self.app._chiusura.is_set():
+                    logging.exception("prepara streaming")
+                    self.app.stato(f"Non completato: {exc}")
             finally:
-                self.after(0, self.controlla)
-        threading.Thread(target=lavora, daemon=True).start()
+                _programma_pagina(self, self.app, self.controlla)
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="prepara-server-streaming")
 
 
 # =========================================================================== cosa sta facendo

@@ -544,5 +544,57 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual((self.root / "da_vedere.json").read_text(encoding="utf-8"), "{rotto")
 
 
+    def test_ripristino_selettivo_rollback_se_fallisce_pubblicazione_profilo(self):
+        import os
+        from core import backup
+
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        profilo_backup = cart / "profili" / "secondo"
+        cred_backup = cart / "credenziali"
+        profilo_backup.mkdir(parents=True)
+        cred_backup.mkdir(parents=True)
+        registro = profili.carica()
+        (cart / "profili.json").write_text(json.dumps(registro), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text('[{"id":"nuovo"}]', encoding="utf-8")
+        (cred_backup / "secondo.dpapi").write_bytes(b"credenziale-nuova")
+
+        attivo = self.root / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        archivio = attivo / "da_vedere.json"
+        archivio.write_text('[{"id":"precedente"}]', encoding="utf-8")
+        cred_attive = self.root / "credenziali" / "secondo.dpapi"
+        cred_attive.parent.mkdir(parents=True)
+        cred_attive.write_bytes(b"credenziale-precedente")
+
+        replace_reale = os.replace
+        errore_iniettato = False
+
+        def replace_controllato(sorgente, destinazione):
+            nonlocal errore_iniettato
+            if (not errore_iniettato
+                    and str(sorgente).endswith(os.path.join("profilo", "da_vedere.json"))
+                    and os.path.normcase(str(destinazione)) == os.path.normcase(str(attivo))):
+                errore_iniettato = True
+                raise OSError("errore simulato pubblicazione profilo")
+            return replace_reale(sorgente, destinazione)
+
+        with (
+            patch("core.backup.destinazione", return_value=base),
+            patch("core.credenziali._decifra", return_value=json.dumps(
+                {"jellyfin_id": "jf-2"}).encode("utf-8")),
+            patch("core.backup.os.replace", side_effect=replace_controllato),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "dati precedenti sono stati conservati"):
+                backup.ripristina_profilo("backup-uno", "secondo")
+
+        self.assertTrue(errore_iniettato)
+        self.assertEqual(json.loads(archivio.read_text(encoding="utf-8"))[0]["id"], "precedente")
+        self.assertEqual(cred_attive.read_bytes(), b"credenziale-precedente")
+        self.assertFalse(list(attivo.parent.glob(".mycinema-profilo-*")))
+
+
 if __name__ == "__main__":
     unittest.main()

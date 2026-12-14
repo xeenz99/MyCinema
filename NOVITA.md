@@ -1,3 +1,20 @@
+**Più sicuro negli aggiornamenti**
+- MyCinema ora si installa con un piccolo «avviatore»: ogni versione sta in una cartella sua e la precedente resta installata. Se una versione nuova non riesce ad aprirsi, MyCinema torna da solo a quella di prima, senza perdere visti e liste.
+- Impostazioni › Aggiornamenti › «Torna indietro…»: se una versione ti dà problemi, torni alla precedente con un clic.
+- L'avvio con Windows apre sempre la versione giusta, anche dopo un aggiornamento.
+- Niente più finestra nera all'avvio.
+
+**Dati più protetti**
+- I backup vengono controllati prima di essere considerati riusciti: se manca anche un solo file, quel backup non conta e quelli di prima restano intatti. I database vengono verificati.
+- Impostazioni salvate in modo sicuro: se il file si rovina (per esempio per uno spegnimento improvviso) MyCinema riparte dalla copia precedente e conserva quello rovinato.
+- Ripristino da backup reversibile: prima di rimettere i dati vecchi, MyCinema salva una copia di quelli attuali.
+- Le password di Jellyfin sono cifrate con Windows.
+
+**Più stabile**
+- Chiusura e aggiornamenti aspettano che i lavori in corso finiscano e salvano tutto prima di uscire.
+- Tempi massimi per Jellyfin, il telefono e la rete: niente più attese infinite.
+- Nuova pagina di diagnostica: rete, firewall, Jellyfin, dispositivi e spazio su disco, con spiegazioni e consigli.
+
 **Jellyfin e MyCinema sempre allineati**
 - Quello che segni a mano in MyCinema («visto» / «togli visto», un episodio, una stagione o un film) ora arriva anche su Jellyfin, in sottofondo: sulla TV e sul telefono lo vedi uguale, e «Continua a guardare» non ti ripropone cose già viste.
 - Il contrario vale anche per i «togli visto»: se togli un episodio dai visti sulla TV o sul telefono, MyCinema lo toglie dai suoi (quelli segnati a mano restano). Così non ti propone di cancellare file che in realtà non hai finito.

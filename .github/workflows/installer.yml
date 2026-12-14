@@ -185,6 +185,40 @@ jobs:
           if ($err) { throw "errori nel programma compilato" }
       - run: choco install innosetup -y --no-progress
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" installer\MyCinema.iss'
+      - name: Aggiornamento da una 1.7.3 già installata (installazione «piatta» → avviatore)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "aggiornamento"
+          gh release download v1.7.3 --repo "${{ github.repository }}" --pattern "MyCinema_Setup_1.7.3.exe" --dir $env:RUNNER_TEMP
+          $p = Start-Process "$env:RUNNER_TEMP\MyCinema_Setup_1.7.3.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "installazione 1.7.3 fallita" }
+          Start-Sleep -Seconds 8
+          Get-Process MyCinema -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not (Test-Path "$dir\MyCinema.exe")) { throw "la 1.7.3 non è installata come previsto" }
+          $p = Start-Process "dist\MyCinema_Setup_$env:VERSIONE.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "aggiornamento fallito: $($p.ExitCode)" }
+          $righe = @(Get-Content "$dir\active.txt")
+          if ($righe[0] -ne $env:VERSIONE -or $righe[1] -ne "legacy") { throw "manifest errato: $($righe -join ',')" }
+          foreach ($f in "MyCinemaLauncher.exe", "versions\$env:VERSIONE\MyCinema.exe", "MyCinema.exe") {
+            if (-not (Test-Path "$dir\$f")) { throw "manca $f" }
+          }
+          "  ok  manifest $($righe -join ' -> ') e 1.7.3 conservata per il ritorno"
+          $trovata = $null
+          for ($i = 0; $i -lt 60 -and -not $trovata; $i++) {
+            Start-Sleep -Seconds 1
+            $trovata = Get-CimInstance Win32_Process -Filter "Name='MyCinema.exe'" | Where-Object { $_.ExecutablePath -like "*\versions\$env:VERSIONE\*" } | Select-Object -First 1
+          }
+          if (-not $trovata) { throw "dopo l'aggiornamento non è partita la versione nuova" }
+          "  ok  dopo l'aggiornamento parte la $env:VERSIONE tramite l'avviatore"
+          Start-Sleep -Seconds 10
+          $log = Join-Path $env:LOCALAPPDATA "MyCinema\launcher\launcher.log"
+          if (Test-Path $log) { Get-Content $log }
+          if (Select-String -Path $log -Pattern "avvio fallito|torno alla versione" -Quiet -ErrorAction SilentlyContinue) { throw "l'avviatore ha dovuto ripiegare" }
+          Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
+          "Aggiornamento da 1.7.3: OK"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

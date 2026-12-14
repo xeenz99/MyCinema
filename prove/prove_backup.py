@@ -37,6 +37,16 @@ class ProveBackup(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 backup._copia_cartella(os.path.join(base, "inesistente"), os.path.join(base, "dest"))
 
+    def test_backup_gia_interrotto_non_inizia(self):
+        import threading
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(backup, "destinazione", return_value="backup-test"), \
+             mock.patch.object(backup.android, "cartella_dati") as dati:
+            with self.assertRaises(InterruptedError):
+                backup.fai(log=lambda *_: None, stop=stop)
+        dati.assert_not_called()
+
     def test_backup_incompleto_viene_interrotto_e_non_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

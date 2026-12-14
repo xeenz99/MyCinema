@@ -149,10 +149,14 @@ class PaginaImpostazioni(ctk.CTkFrame):
 
         def lavora():
             try:
-                cart = backup.fai(self.app.stato)
-                self.app.stato(f"Backup fatto: {cart}")
+                cart = backup.fai(self.app.stato, stop=self.app._chiusura)
+                if not self.app._chiusura.is_set():
+                    self.app.stato(f"Backup fatto: {cart}")
+            except InterruptedError:
+                return
             except Exception as exc:
-                self.app.stato(f"Backup non riuscito: {exc}")
+                if not self.app._chiusura.is_set():
+                    self.app.stato(f"Backup non riuscito: {exc}")
         threading.Thread(target=lavora, daemon=True).start()
 
     def _backup_cartella(self):

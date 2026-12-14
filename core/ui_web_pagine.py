@@ -202,7 +202,9 @@ def _diagnostica_server(st, token_configurato):
     firewall = st.get("firewall") or {}
     if firewall.get("stato") == "regola_consentita":
         fw_stato, fw_ok = "Regola TCP 8096 presente", True
-        fw_dettaglio = "Windows Firewall contiene una regola di ingresso che consente TCP 8096. La raggiungibilità effettiva è verificata separatamente."
+        fw_dettaglio = ("Windows Firewall contiene una regola di ingresso che consente TCP 8096. " 
+                         "La regola potrebbe però avere limiti di profilo o indirizzi: la sua presenza non garantisce " 
+                         "che la TV possa collegarsi. La raggiungibilità effettiva va verificata separatamente.")
     elif firewall.get("stato") == "regola_non_trovata":
         fw_stato, fw_ok = "Regola TCP 8096 non trovata", False
         fw_dettaglio = "Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private."

@@ -63,6 +63,8 @@ def main():
     assert rete["conteggio"] == 1 and rete["dispositivi_attivi"][0]["guarda"]
     vuota = _riepilogo_rete({"ip": "127.0.0.1"}, [])
     assert vuota["ip"] == "Non rilevato" and vuota["conteggio"] == 0
+    fw = next(x for x in righe if x["nome"] == "Firewall Windows")
+    assert "non garantisce" in fw["dettaglio"] and "limiti di profilo" in fw["dettaglio"]
     print("OK diagnostica server: stati, rete locale e dispositivi Jellyfin")
 
 

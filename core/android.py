@@ -66,6 +66,37 @@ def scarica_adb(log=print, stop=None):
     return p
 
 
+def _chiudi_processo(processo, timeout=2):
+    """Termina il processo e limita anche l'attesa di chiusura delle pipe."""
+    try:
+        processo.terminate()
+    except Exception:
+        pass
+    try:
+        return processo.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as primo:
+        try:
+            processo.kill()
+        except Exception:
+            pass
+        try:
+            return processo.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # Un processo figlio può lasciare aperte le pipe: non bloccare MyCinema
+            # all'infinito durante la chiusura o quando scade il timeout.
+            for stream in (getattr(processo, "stdout", None), getattr(processo, "stderr", None)):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except Exception:
+                    pass
+            try:
+                processo.wait(timeout=timeout)
+            except Exception:
+                pass
+            return primo.output or "", primo.stderr or ""
+
+
 def esegui_comando(cmd, timeout=30, stop=None):
     """Esegue un comando ADB con timeout e cancellazione cooperativa."""
     import time
@@ -74,17 +105,11 @@ def esegui_comando(cmd, timeout=30, stop=None):
     scadenza = time.monotonic() + timeout
     while True:
         if stop is not None and stop.is_set():
-            processo.terminate()
-            try:
-                processo.communicate(timeout=2)
-            except subprocess.TimeoutExpired:
-                processo.kill()
-                processo.communicate()
+            _chiudi_processo(processo)
             raise InterruptedError("Operazione ADB interrotta.")
         residuo = scadenza - time.monotonic()
         if residuo <= 0:
-            processo.kill()
-            out, err = processo.communicate()
+            out, err = _chiudi_processo(processo)
             raise subprocess.TimeoutExpired(cmd, timeout, output=out, stderr=err)
         try:
             out, err = processo.communicate(timeout=min(0.2, residuo))

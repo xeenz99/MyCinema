@@ -43,6 +43,53 @@ class ProveADB(unittest.TestCase):
         self.assertTrue(processo.terminato)
         self.assertFalse(processo.ucciso)
 
+    def test_timeout_termina_e_forza_kill_senza_attesa_infinita(self):
+        class Bloccato:
+            def __init__(self):
+                self.returncode = None
+                self.terminato = False
+                self.ucciso = False
+                self.stdout = mock.Mock()
+                self.stderr = mock.Mock()
+                self.chiamate = 0
+
+            def communicate(self, timeout=None):
+                self.chiamate += 1
+                if self.ucciso:
+                    self.returncode = -9
+                    return "", ""
+                raise android.subprocess.TimeoutExpired("adb", timeout)
+
+            def terminate(self):
+                self.terminato = True
+
+            def kill(self):
+                self.ucciso = True
+
+        processo = Bloccato()
+        with mock.patch.object(android.subprocess, "Popen", return_value=processo):
+            with self.assertRaises(android.subprocess.TimeoutExpired):
+                android.esegui_comando(["adb", "devices"], timeout=0)
+        self.assertTrue(processo.terminato)
+        self.assertTrue(processo.ucciso)
+
+    def test_interruzione_usa_kill_se_terminate_non_basta(self):
+        class Bloccato(ProcessoFinto):
+            def communicate(self, timeout=None):
+                if self.ucciso:
+                    self.returncode = -9
+                    return "", ""
+                raise android.subprocess.TimeoutExpired("adb", timeout)
+
+        stop = threading.Event()
+        stop.set()
+        processo = Bloccato()
+        with mock.patch.object(android.subprocess, "Popen", return_value=processo):
+            with self.assertRaises(InterruptedError):
+                android.esegui_comando(["adb", "push"], timeout=10, stop=stop)
+        self.assertTrue(processo.terminato)
+        self.assertTrue(processo.ucciso)
+
     def test_dispositivi_propaga_stop_al_comando_adb(self):
         stop = threading.Event()
         with mock.patch.object(android, "adb", return_value="List of devices attached\\n") as comando:

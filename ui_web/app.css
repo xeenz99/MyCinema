@@ -960,11 +960,11 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .riepilogo > .bp { flex: 1 1 100%; }
   .schede {
     display: grid;
-    width: 100%;
-    max-width: 100%;
+    width: calc(100vw - 36px);
+    max-width: calc(100vw - 36px);
     min-width: 0;
     box-sizing: border-box;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .schede button {

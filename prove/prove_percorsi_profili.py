@@ -1,0 +1,81 @@
+"""Regressione: cronologia e lista da vedere isolate tra profili."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from core import da_vedere, profili, visti
+
+
+class ProvePercorsiProfili(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.patch = patch("core.android.cartella_dati", return_value=self.temp.name)
+        self.patch.start()
+        profili.salva({
+            "versione": 1,
+            "attivo": "principale",
+            "profili": [
+                {"id": "principale", "nome": "Principale", "jellyfin_id": None,
+                 "jellyfin_utente": None, "creato": None},
+                {"id": "secondo", "nome": "Secondo", "jellyfin_id": "jf-2",
+                 "jellyfin_utente": "utente2", "creato": None},
+            ],
+        })
+
+    def tearDown(self):
+        self.patch.stop()
+        self.temp.cleanup()
+
+    def test_principale_usa_file_legacy_finche_non_migrati(self):
+        legacy = self.root / "visti.json"
+        legacy.write_text(json.dumps({"film": {"film-a": {"nome": "Film A"}}}),
+                          encoding="utf-8")
+        self.assertEqual(visti._file(), str(legacy))
+        self.assertIn("film-a", visti.carica()["film"])
+
+    def test_profili_secondari_non_leggono_i_file_legacy(self):
+        (self.root / "visti.json").write_text(
+            json.dumps({"film": {"privato-a": {"nome": "Privato A"}}}), encoding="utf-8")
+        (self.root / "da_vedere.json").write_text(
+            json.dumps([{"id": "privato-a", "tipo": "film", "nome": "Privato A"}]),
+            encoding="utf-8")
+        profili.imposta_attivo("secondo")
+        self.assertEqual(visti.carica()["film"], {})
+        self.assertEqual(da_vedere.elenco(), [])
+        self.assertEqual(visti._file(), str(self.root / "profili" / "secondo" / "visti.json"))
+
+    def test_scritture_e_letture_restano_separate_dopo_cambio_profilo(self):
+        profili.imposta_attivo("principale")
+        visti.salva({"serie": {}, "film": {"a": {"nome": "Solo A"}}, "tolti": {}})
+        da_vedere._salva([{"id": "lista-a", "tipo": "film", "nome": "Lista A"}])
+
+        profili.imposta_attivo("secondo")
+        visti.salva({"serie": {}, "film": {"b": {"nome": "Solo B"}}, "tolti": {}})
+        da_vedere._salva([{"id": "lista-b", "tipo": "film", "nome": "Lista B"}])
+
+        profili.imposta_attivo("principale")
+        self.assertEqual(set(visti.carica()["film"]), {"a"})
+        self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-a"])
+        profili.imposta_attivo("secondo")
+        self.assertEqual(set(visti.carica()["film"]), {"b"})
+        self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
+
+    def test_scrittura_crea_cartella_e_non_lascia_temporanei(self):
+        profili.imposta_attivo("secondo")
+        visti.salva({"serie": {}, "film": {}, "tolti": {}})
+        da_vedere._salva([])
+        cartella = self.root / "profili" / "secondo"
+        self.assertTrue((cartella / "visti.json").is_file())
+        self.assertTrue((cartella / "da_vedere.json").is_file())
+        self.assertFalse(list(cartella.glob("*.tmp")))
+
+
+if __name__ == "__main__":
+    unittest.main()

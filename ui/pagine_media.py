@@ -349,7 +349,7 @@ def _menu_dispositivi(app, disp, percorso, widget):
                 app.stato(f"▶ Parte su {d['nome']}: {os.path.basename(percorso)}")
             except Exception as exc:
                 app.after(0, lambda: messagebox.showerror(APP, f"Non sono riuscito ad avviarlo: {exc}"))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="avvio-su-dispositivo")
     menu = tk.Menu(app, tearoff=0)
     for d in disp:
         icona = "📺" if any(k in (d["nome"] + d["app"]).lower() for k in ("tv", "tizen", "samsung tv")) else "📱"
@@ -440,7 +440,7 @@ def finestra_chiave(app, poi=None):
                     poi()
                 fin.after(900, fin.destroy)
             fin.after(0, fatto)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="verifica-chiave-tmdb")
     bottone_c(fin, "Salva", salva, width=120).pack(anchor="e", padx=20, pady=10)
     fin.after(200, fin.lift)
 
@@ -916,8 +916,8 @@ class PaginaLibreria(ctk.CTkFrame):
                     etichetta(c, p["titolo"], TXT, 11, True, wraplength=100, justify="center").pack(padx=4)
                     etichetta(c, f"{p['anno']}  ·  " + ("✓ ce l'hai" if ce else "manca"), ACC if ce else BAD,
                               10).pack(pady=(0, 6))
-            self.after(0, metti)
-        threading.Thread(target=lavora, daemon=True).start()
+            _programma_pagina(self, self.app, metti)
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="calcola-saghe")
 
     def scegli(self, s):
         self.scelta = s
@@ -2971,7 +2971,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 except Exception as exc:
                     testo = f"Non sono riuscito a farla partire: {exc}"
                 ciclo_vita.programma(fin, stop, 0, lambda: stato.configure(text=testo))
-            threading.Thread(target=lavora, daemon=True).start()
+            ciclo_vita.avvia_thread(self.app, stop, lavora, nome="riavvia-analisi-sigle")
         bottone_c(sotto, "Analizza adesso gli episodi che mancano", rianalizza, width=300).pack(side="left")
 
         def mostra(righe):
@@ -3002,7 +3002,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 return
             except Exception as exc:
                 ciclo_vita.programma(fin, stop, 0, lambda: stato.configure(text=f"Non riesco a leggerlo: {exc}"))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, stop, lavora, nome="leggi-precisione-sigle")
 
     def extra(self):
         if self.app._chiusura.is_set():

@@ -42,6 +42,9 @@ class AppFinto:
         self.callback = funzione
         return "after-id"
 
+    def winfo_exists(self):
+        return True
+
 
 class ProveCicloVita(unittest.TestCase):
     def test_notifica_non_invia_se_app_chiusa(self):

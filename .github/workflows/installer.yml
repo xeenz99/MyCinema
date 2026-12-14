@@ -9,6 +9,11 @@ on:
     paths:
       - "installer/**"
       - "crea_installer.bat"
+      - "MyCinema.py"
+      - "core/**"
+      - "ui/**"
+      - "ui_web/**"
+      - "requisiti.txt"
       - ".github/workflows/installer.yml"
   workflow_dispatch:
 permissions:

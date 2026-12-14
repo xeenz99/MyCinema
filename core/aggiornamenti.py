@@ -46,21 +46,49 @@ def installato():
     return getattr(sys, "frozen", False)
 
 
-def controlla(timeout=10):
-    """None se non c'è niente di nuovo, altrimenti un dizionario con versione, novità e link."""
+def _chiave_versione(valore):
+    """Ordina versioni stabili e beta: 1.8.0-beta.2 < 1.8.0-beta.10 < 1.8.0."""
+    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", valore or "", re.I)
+    if not m:
+        return (0, 0, 0, 0, 0)
+    major, minor, patch, beta = m.groups()
+    return (int(major), int(minor), int(patch), 0 if beta else 1, int(beta or 0))
+
+
+def _info_release(rel, beta=False):
+    nuova = (rel.get("tag_name") or "").lstrip("vV")
+    setup = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".exe")), None)
+    return {"versione": nuova, "novita": (rel.get("body") or "").strip(),
+            "installer": setup and setup["browser_download_url"], "dimensione": setup and setup.get("size"),
+            "codice": rel.get("zipball_url"), "beta": bool(beta)}
+
+
+def controlla(timeout=10, canale="stabile"):
+    """Cerca solo stabili per default; le beta richiedono una richiesta esplicita."""
     r = repo()
     if not r:
         raise RuntimeError("Repository degli aggiornamenti non impostato.")
-    req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
+    if canale == "stabile":
+        req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            rel = json.loads(resp.read().decode())
+        if _chiave_versione((rel.get("tag_name") or "").lstrip("vV")) <= _chiave_versione(VERSIONE):
+            return None
+        return _info_release(rel)
+    if canale != "beta":
+        raise ValueError("Canale aggiornamenti non riconosciuto.")
+    req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases?per_page=30", headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        rel = json.loads(resp.read().decode())
-    nuova = rel.get("tag_name", "")
-    if numero(nuova) <= numero(VERSIONE):
-        return None
-    setup = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".exe")), None)
-    return {"versione": nuova.lstrip("vV"), "novita": (rel.get("body") or "").strip(),
-            "installer": setup and setup["browser_download_url"], "dimensione": setup and setup.get("size"),
-            "codice": rel.get("zipball_url")}
+        releases = json.loads(resp.read().decode())
+    attuale = _chiave_versione(VERSIONE)
+    for rel in releases:
+        if not rel.get("prerelease") or rel.get("draft"):
+            continue
+        versione = (rel.get("tag_name") or "").lstrip("vV")
+        chiave = _chiave_versione(versione)
+        if chiave > attuale:
+            return _info_release(rel, beta=True)
+    return None
 
 
 def novita_versione(versione=VERSIONE, timeout=10):

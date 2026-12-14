@@ -246,6 +246,28 @@ class ProvePercorsiProfili(unittest.TestCase):
             self.assertEqual(json.loads(nuovo.read_text(encoding="utf-8")), dati)
             self.assertEqual(Path(percorsi_profili.percorso_personale(nome)), nuovo)
 
+    def test_migrazione_non_sovrascrive_preferenze_gia_attive(self):
+        from core import impostazioni, percorsi_profili
+        backup_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(backup_temp.cleanup)
+        principale = self.root / "profili" / "principale"
+        principale.mkdir(parents=True)
+        (principale / "preferenze.json").write_text(
+            json.dumps({"sonno_attivo": True}), encoding="utf-8")
+        (self.root / "preferenze.json").write_text(
+            json.dumps({"sonno_attivo": False}), encoding="utf-8")
+        (self.root / "visti.json").write_text(
+            json.dumps({"serie": {}, "film": {}, "tolti": {}}), encoding="utf-8")
+        impostazioni._cache.update({"firma": None, "dati": None})
+        with patch("core.backup.destinazione", return_value=backup_temp.name), \
+             patch("core.backup.cartella_jellyfin", return_value=None):
+            percorsi_profili.migra_principale()
+        self.assertEqual(json.loads((principale / "preferenze.json").read_text(encoding="utf-8")),
+                         {"sonno_attivo": True})
+        self.assertEqual(json.loads((self.root / "preferenze.json").read_text(encoding="utf-8")),
+                         {"sonno_attivo": False})
+        self.assertTrue(profili.attivo()["dati_migrati"])
+
     def test_migrazione_non_cambia_percorso_se_backup_fallisce(self):
         from core import percorsi_profili
         legacy = self.root / "visti.json"

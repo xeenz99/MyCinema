@@ -1346,6 +1346,8 @@ class App(ctk.CTk):
 
         b_si = bottone(bot, "⬆  Aggiorna ora", aggiorna, width=170)
         b_si.pack(side="right")
+        bottone(bot, "Cerca beta…", lambda: (w.destroy(), self.controlla_aggiornamenti(manuale=True, beta=True)),
+                primario=False, width=110).pack(side="left")
         bottone(bot, "Più tardi", w.destroy, primario=False, width=110).pack(side="right", padx=8)
 
 

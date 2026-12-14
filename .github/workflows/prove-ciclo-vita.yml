@@ -16,6 +16,8 @@ on:
       - "ui/sincronizza_ui.py"
       - "ui/impostazioni.py"
       - "core/media.py"
+      - "core/diagnostica.py"
+      - "prove/prove_diagnostica.py"
       - "core/archivio_db.py"
       - "prove/prove_archivio_db.py"
       - "MyCinema.py"
@@ -32,7 +34,9 @@ jobs:
       - name: Installa dipendenze
         run: python -m pip install -r requisiti.txt
       - name: Compila i moduli interessati
-        run: python -m py_compile MyCinema.py ui/impostazioni.py core/streaming.py core/pc_leggero.py core/backup.py core/sincronizza.py core/android.py core/media.py ui/pagine_media.py ui/sincronizza_ui.py prove/prove_ciclo_vita.py prove/prove_backup.py prove/prove_android.py core/archivio_db.py prove/prove_archivio_db.py
+        run: python -m py_compile MyCinema.py ui/impostazioni.py core/streaming.py core/pc_leggero.py core/backup.py core/sincronizza.py core/android.py core/media.py ui/pagine_media.py ui/sincronizza_ui.py prove/prove_ciclo_vita.py prove/prove_backup.py prove/prove_android.py core/archivio_db.py prove/prove_archivio_db.py core/diagnostica.py prove/prove_diagnostica.py
+      - name: Prove rotazione registri diagnostici
+        run: python prove/prove_diagnostica.py
       - name: Prove archivio SQLite e cache LRU
         run: python prove/prove_archivio_db.py
       - name: Prove ciclo di vita e manutenzione Jellyfin

@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, catalogo, ciclo_vita, coordinatore, impostazioni, migrazione, sfondo, sincronizza
+from core import aggiornamenti, android, catalogo, ciclo_vita, coordinatore, diagnostica, impostazioni, migrazione, sfondo, sincronizza
 from core.versione import VERSIONE
 from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
@@ -30,8 +30,7 @@ from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, 
 APP = "MyCinema"
 migrazione.da_devicedesk()   # la prima volta porta qui libreria, impostazioni e chiavi che erano in DeviceDesk
 DATI = android.cartella_dati()
-logging.basicConfig(filename=os.path.join(DATI, "mycinema.log"), level=logging.INFO,
-                    format="%(asctime)s %(levelname)s %(message)s")
+diagnostica.configura_log(os.path.join(DATI, "mycinema.log"))
 
 
 def svuota(w):

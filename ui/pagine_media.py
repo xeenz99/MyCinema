@@ -3240,7 +3240,7 @@ class PaginaAttivita(ctk.CTkFrame):
         def lavora():
             if self.app._chiusura.is_set():
                 return
-            dati = attivita.chi_usa_il_disco()
+            dati = attivita.chi_usa_il_disco(stop=self.app._chiusura)
             if self.app._chiusura.is_set():
                 return
             self.dati_disco = dati

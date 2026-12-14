@@ -9,11 +9,14 @@ import datetime as dt
 from collections import deque
 import logging
 import os
+import sys
 import threading
 import time
 import webbrowser
 
-from core import catalogo, impostazioni
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core import catalogo, impostazioni, streaming
 
 MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 

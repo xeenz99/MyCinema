@@ -548,18 +548,23 @@ def _finestre_libere():
 _finestre_libere()
 
 
-def _togli_migliora():
-    """«Migliora qualità» non c'è più: tolgo quello che aveva lasciato (Real-ESRGAN, coda, pezzi temporanei)."""
+def _togli_migliora(stop=None):
+    """Rimuove i soli residui della vecchia funzione, senza iniziare o proseguire durante la chiusura."""
     import shutil as _sh
     from core import android as _an
+    if stop is not None and stop.is_set():
+        return
     base = _an.cartella_dati()
     for nome in ("realesrgan", "migliora_lavoro", "migliora_anteprima"):
+        if stop is not None and stop.is_set():
+            return
         _sh.rmtree(os.path.join(base, nome), ignore_errors=True)
-    for nome in ("migliora.json",):
-        try:
-            os.remove(os.path.join(base, nome))
-        except OSError:
-            pass
+    if stop is not None and stop.is_set():
+        return
+    try:
+        os.remove(os.path.join(base, "migliora.json"))
+    except OSError:
+        pass
 
 
 class App(ctk.CTk):
@@ -729,7 +734,8 @@ class App(ctk.CTk):
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
-        self.after(t(60, 10), lambda: threading.Thread(target=_togli_migliora, daemon=True).start())
+        self.after(t(60, 10), lambda: threading.Thread(target=_togli_migliora,
+                                                       args=(self._chiusura,), daemon=True).start())
         self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
 
     def _correggi_sigle(self, ogni_ms=3 * 3600 * 1000):
@@ -1055,38 +1061,51 @@ class App(ctk.CTk):
 
     # ---------------------------------------------------------------- aggiornamenti
     def controlla_aggiornamenti(self, manuale=False):
+        if self._chiusura.is_set():
+            return
         if not aggiornamenti.repo():
-            if manuale:
+            if manuale and not self._chiusura.is_set():
                 self._imposta_repo()
             return
 
         def lavora():
             try:
+                if self._chiusura.is_set():
+                    return
                 info = aggiornamenti.controlla()
+                if self._chiusura.is_set():
+                    return
             except Exception as exc:
                 logging.warning("aggiornamenti: %s", exc)
-                if manuale:
+                if manuale and not self._chiusura.is_set():
                     self.after(0, lambda: messagebox.showwarning(APP, f"Non riesco a controllare gli aggiornamenti:\n{exc}"))
                 return
             if info:
-                if self.nuova_grafica():   # nella nuova grafica l'avviso compare nella sua finestra
-                    self.ui.pagine.agg_info = info
-                    self.after(0, lambda: self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}",
-                                                               text_color=PRIM))
-                else:
-                    self.after(0, lambda: (self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}",
-                                                                text_color=PRIM), self._finestra_aggiornamento(info)))
-                if getattr(self, "_agg_notificato", None) != info["versione"]:   # un avviso solo per versione
-                    self._agg_notificato = info["versione"]
-                    self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
-                if impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
-                        and info.get("installer"):
-                    self.after(0, lambda: self._aggiorna_da_solo(info))
+                def aggiorna_ui():
+                    if self._chiusura.is_set():
+                        return
+                    if self.nuova_grafica():
+                        self.ui.pagine.agg_info = info
+                        self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}", text_color=PRIM)
+                    else:
+                        self.b_agg.configure(text=f"⬆ Aggiorna alla {info['versione']}", text_color=PRIM)
+                        self._finestra_aggiornamento(info)
+                    if getattr(self, "_agg_notificato", None) != info["versione"]:
+                        self._agg_notificato = info["versione"]
+                        self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
+                    if impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
+                            and info.get("installer") and not self._chiusura.is_set():
+                        self._aggiorna_da_solo(info)
+                self.after(0, aggiorna_ui)
             elif manuale:
                 try:
+                    if self._chiusura.is_set():
+                        return
                     novita = aggiornamenti.novita_versione()
                 except Exception:
                     novita = ""
+                if self._chiusura.is_set():
+                    return
                 if novita:
                     self.after(0, lambda: self._finestra_novita(novita))
                 else:
@@ -1095,8 +1114,11 @@ class App(ctk.CTk):
 
     def _controllo_aggiornamenti_periodico(self):
         """Cerca aggiornamenti all'avvio e poi ogni 6 ore (il programma resta aperto in sottofondo per giorni)."""
+        if self._chiusura.is_set():
+            return
         self.controlla_aggiornamenti()
-        self.after(6 * 3600 * 1000, self._controllo_aggiornamenti_periodico)
+        if not self._chiusura.is_set():
+            self.after(6 * 3600 * 1000, self._controllo_aggiornamenti_periodico)
 
     def _aggiorna_da_solo(self, info):
         """«Installa da solo gli aggiornamenti»: la versione nuova si installa quando nessuno usa il PC (da 10 minuti)
@@ -1107,6 +1129,9 @@ class App(ctk.CTk):
         self._agg_auto_in_corso = True
 
         def prova():
+            if self._chiusura.is_set():
+                self._agg_auto_in_corso = False
+                return
             imp = impostazioni.carica()
             if not imp.get("aggiorna_da_solo", False) or time.time() - (imp.get("agg_auto_fallito") or 0) < 24 * 3600:
                 self._agg_auto_in_corso = False
@@ -1117,8 +1142,14 @@ class App(ctk.CTk):
 
             def lavora():
                 try:
+                    if self._chiusura.is_set():
+                        self._agg_auto_in_corso = False
+                        return
                     logging.info("aggiornamento automatico alla %s", info["versione"])
                     cmd = aggiornamenti.installa(info, log=logging.info)
+                    if self._chiusura.is_set():
+                        self._agg_auto_in_corso = False
+                        return
                     impostazioni.imposta("aggiornato_da_solo", info["versione"])
                     self.prima_di_aggiornare()
                     self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))

@@ -575,7 +575,7 @@ class ProvePercorsiProfili(unittest.TestCase):
         def replace_controllato(sorgente, destinazione):
             nonlocal errore_iniettato
             if (not errore_iniettato
-                    and str(sorgente).endswith(os.path.join("profilo", "da_vedere.json"))
+                    and os.path.basename(str(sorgente)) == "profilo"
                     and os.path.normcase(str(destinazione)) == os.path.normcase(str(attivo))):
                 errore_iniettato = True
                 raise OSError("errore simulato pubblicazione profilo")

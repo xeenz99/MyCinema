@@ -345,16 +345,18 @@ def prova_finestra():
         from PIL import ImageGrab
         ImageGrab.grab(bbox=tuple(out["finestra"])).save(os.path.join(USCITA, "23_finestra.png"))
         # trascino dalla parte alta vuota
-        x, y = out["area_app"][0] + 640, out["area_app"][1] + 30
+        # Usa lo stesso messaggio nativo inviato da CorniceSenzaBarra. In questo
+        # modo la prova non dipende dal click sintetico di Tk nei runner virtuali.
+        x, y = out["area_app"][0] + 640, out["area_app"][1] + 20
         u.SetCursorPos(x, y)
-        time.sleep(.3)
-        u.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(.2)
+        u.ReleaseCapture()
+        u.PostMessageW(h, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
+        time.sleep(.2)
         for i in range(1, 21):
             time.sleep(.04)
             u.SetCursorPos(x + i * 8, y + i * 5)
-        time.sleep(.3)
-        u.mouse_event(0x0004, 0, 0, 0, 0)
-        time.sleep(1)
+        time.sleep(.5)
         dopo = rett()
         out["dopo_trascinamento"] = dopo
         out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40

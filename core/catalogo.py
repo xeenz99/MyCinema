@@ -226,9 +226,23 @@ def correzioni():
 
 def salva_correzioni(c):
     import json
-    with open(_file_correzioni(), "w", encoding="utf-8") as f:
-        json.dump({"serie": c["serie"], "escludi": sorted(c["escludi"]), "conferma": sorted(c["conferma"])}, f,
-                  ensure_ascii=False, indent=1)
+    percorso = _file_correzioni()
+    temporaneo = percorso + ".tmp"
+    contenuto = json.dumps({"serie": c["serie"], "escludi": sorted(c["escludi"]),
+                            "conferma": sorted(c["conferma"])}, ensure_ascii=False, indent=1)
+    try:
+        with open(temporaneo, "w", encoding="utf-8") as f:
+            f.write(contenuto)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporaneo, percorso)
+    except Exception:
+        try:
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
+        raise
 
 
 def nuovi_nomi(percorsi, titoli=True, online=False):

@@ -33,11 +33,22 @@ def carica():
 
 
 def salva(d):
+    percorso = _file()
     with _blocco:
-        tmp = _file() + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, _file())
+        os.makedirs(os.path.dirname(percorso), exist_ok=True)
+        tmp = percorso + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False, indent=1)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, percorso)
+        finally:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except OSError:
+                pass
 
 
 def _ep(st, ep):

@@ -596,5 +596,81 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertFalse(list(attivo.parent.glob(".mycinema-profilo-*")))
 
 
+    def test_recupera_ripristino_interrotto_da_spegnimento(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-crash"
+        attivo = dati / "profili" / "secondo"
+        precedente = staging / "precedente"
+        cred = dati / "credenziali" / "secondo.dpapi"
+        cred_precedente = staging / "credenziale-precedente.dpapi"
+        attivo.mkdir(parents=True)
+        staging.mkdir(parents=True)
+        (attivo / "da_vedere.json").write_text('[{"id":"nuovo"}]', encoding="utf-8")
+        precedente.mkdir()
+        (precedente / "da_vedere.json").write_text('[{"id":"precedente"}]', encoding="utf-8")
+        cred.parent.mkdir(parents=True)
+        cred.write_bytes(b"credenziale-nuova")
+        cred_precedente.write_bytes(b"credenziale-precedente")
+        (staging / "ripristino.json").write_text(json.dumps({
+            "versione": 1, "profilo_id": "secondo",
+            "aveva_profilo": True, "aveva_credenziale": True,
+            "confermato": False,
+        }), encoding="utf-8")
+
+        recuperati = backup.recupera_ripristini_profili_interrotti(dati)
+
+        self.assertEqual(recuperati, ["secondo"])
+        self.assertEqual(json.loads((attivo / "da_vedere.json").read_text(encoding="utf-8"))[0]["id"],
+                         "precedente")
+        self.assertEqual(cred.read_bytes(), b"credenziale-precedente")
+        self.assertFalse(staging.exists())
+
+    def test_recupero_rimuove_profilo_nuovo_se_prima_non_esisteva(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-nuovo"
+        attivo = dati / "profili" / "secondo"
+        cred = dati / "credenziali" / "secondo.dpapi"
+        attivo.mkdir(parents=True)
+        staging.mkdir(parents=True)
+        (attivo / "da_vedere.json").write_text("[]", encoding="utf-8")
+        cred.parent.mkdir(parents=True)
+        cred.write_bytes(b"credenziale-nuova")
+        (staging / "ripristino.json").write_text(json.dumps({
+            "versione": 1, "profilo_id": "secondo",
+            "aveva_profilo": False, "aveva_credenziale": False,
+            "confermato": False,
+        }), encoding="utf-8")
+
+        backup.recupera_ripristini_profili_interrotti(dati)
+
+        self.assertFalse(attivo.exists())
+        self.assertFalse(cred.exists())
+        self.assertFalse(staging.exists())
+
+    def test_recupero_pulisce_journal_confermato_senza_rollback(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-confermato"
+        attivo = dati / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        staging.mkdir(parents=True)
+        (attivo / "da_vedere.json").write_text('[{"id":"nuovo"}]', encoding="utf-8")
+        (staging / "ripristino.json").write_text(json.dumps({
+            "versione": 1, "profilo_id": "secondo",
+            "aveva_profilo": True, "aveva_credenziale": False,
+            "confermato": True,
+        }), encoding="utf-8")
+
+        self.assertEqual(backup.recupera_ripristini_profili_interrotti(dati), [])
+        self.assertEqual(json.loads((attivo / "da_vedere.json").read_text(encoding="utf-8"))[0]["id"],
+                         "nuovo")
+        self.assertFalse(staging.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

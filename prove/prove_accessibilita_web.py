@@ -89,6 +89,14 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('const pannelloRete =', pagine)
 
 
+    def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):
+        foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
+        self.assertIn('("mobile_home", "#/home")', foto)
+        self.assertIn('("mobile_serie", f"#/serie/{sid}")', foto)
+        self.assertIn('("mobile_film", f"#/film/{fid}")', foto)
+        self.assertIn('"--window-size=390,844"', foto)
+
+
     def test_screenshot_web_falliscono_se_il_browser_registra_errori_js(self):
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
         self.assertIn('errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if righe}', foto)

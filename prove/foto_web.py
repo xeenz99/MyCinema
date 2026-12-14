@@ -257,6 +257,26 @@ for nome, hash_ in pagine:
     esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
 
 
+# Verifica responsive su smartphone: Home, scheda serie e scheda film.
+# La larghezza ridotta attiva i breakpoint mobile senza dipendere dallo user-agent.
+pagine_mobile = [
+    ("mobile_home", "#/home"),
+    ("mobile_serie", f"#/serie/{sid}"),
+    ("mobile_film", f"#/film/{fid}"),
+]
+for nome, hash_ in pagine_mobile:
+    dest = os.path.join(USCITA, f"{nome}.png")
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+           f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
+           "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    errori_js = [riga for riga in (r.stderr or "").splitlines()
+                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    print(nome, os.path.exists(dest), errori_js[:5])
+    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+
+
 def prova_finestra():
     """La finestra vera (pywebview + WebView2): si apre, la barra è integrata, si trascina e si ingrandisce."""
     import ctypes

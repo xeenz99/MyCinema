@@ -1071,8 +1071,9 @@ class App(ctk.CTk):
         # Se ne resta qualcuno attivo, non avvio l'installer sopra un worker ancora in esecuzione.
         thread_ok = ciclo_vita.arresto_thread_completo(self, timeout=0.25)
         if not thread_ok:
-            residui = len([t for t in getattr(self, "_thread_lavori", set()) if t.is_alive()])
-            logging.error("Arresto incompleto: %d lavori in background non hanno terminato.", residui)
+            residui = [t.name for t in getattr(self, "_thread_lavori", set()) if t.is_alive()]
+            logging.error("Arresto incompleto: %d lavori in background non hanno terminato: %s",
+                          len(residui), ", ".join(residui) or "nome non disponibile")
         istanza_ok = True
         try:
             istanza_ok = sfondo.chiudi_istanza()
@@ -1384,7 +1385,8 @@ def giro_di_prova(app, cartella):
             errori.flush()
         # Dopo il primo tentativo _chiusura è già attivo: uso il metodo
         # Tk originale perché App.after blocca correttamente nuove callback.
-        super(App, app).after(1000, chiudi_prova)
+        import tkinter as tk
+        tk.Misc.after(app, 1000, chiudi_prova)
 
     def passo():
         if stato["i"] >= len(passi):

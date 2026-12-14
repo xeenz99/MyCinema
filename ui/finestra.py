@@ -134,8 +134,14 @@ class CorniceSenzaBarra:
 
     # azioni della barra
     def trascina(self, bordo_alto=False):
+        # WM_NCLBUTTONDOWN richiede nel parametro l'ultima posizione del cursore
+        # in coordinate schermo; LPARAM=0 può impedire a Windows di avviare il drag.
+        punto = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(punto))
+        posizione = (punto.x & 0xFFFF) | ((punto.y & 0xFFFF) << 16)
         user32.ReleaseCapture()
-        user32.PostMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTTOP if bordo_alto else HTCAPTION, 0)
+        user32.PostMessageW(self.hwnd, WM_NCLBUTTONDOWN,
+                            HTTOP if bordo_alto else HTCAPTION, posizione)
 
     def massimizzata(self):
         return bool(user32.IsZoomed(self.hwnd))

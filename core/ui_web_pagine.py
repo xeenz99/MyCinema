@@ -538,15 +538,21 @@ class Pagine:
         return out
 
     def p_streaming_ora(self, q):
-        from core import streaming
+        from core import monitor_risorse, streaming
+        # Le risorse del PC sono utili anche se Jellyfin è momentaneamente spento.
+        try:
+            risorse = monitor_risorse.campiona(cartella_media())
+        except Exception:
+            logging.exception("lettura risorse Centro controllo server")
+            risorse = None
         if not impostazioni.carica().get("jellyfin_token"):
-            return {"jellyfin": False}
+            return {"jellyfin": False, "risorse": risorse}
         try:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc)}
-        return {"jellyfin": True,
+            return {"jellyfin": False, "errore": str(exc), "risorse": risorse}
+        return {"jellyfin": True, "risorse": risorse,
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp

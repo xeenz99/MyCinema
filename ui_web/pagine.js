@@ -633,7 +633,12 @@ async function oraStreaming() {
   try { o = await pagina("streaming_ora"); } catch (e) { return; }
   const el = $("#st-ora");
   if (!el) return;
-  const html = !o.jellyfin ? `<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>`
+  const r = o.risorse;
+  const gb = (n) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : (n / 1024 ** 2).toFixed(0) + " MB";
+  const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>Risorse del PC</h3><span class="etic ok">Aggiornamento ogni 10 s</span></div>' +
+    '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", "Disco · liberi " + gb(r.disco_libero)) + '</div>' +
+    '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
+  const html = pannelloRisorse + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
     : `<section class="riquadro"><div class="r-testa"><h3>In riproduzione</h3>${o.visione.length ? etic(o.visione.length + " ora", "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">su ${esc(x.dove)} · al minuto ${x.minuto}</div></div>
@@ -643,7 +648,7 @@ async function oraStreaming() {
         <div class="righe" style="margin-top:12px">${o.dispositivi.length ? o.dispositivi.map((d) => `<div class="riga"><span class="ic-riga">${/tv|tizen|samsung|webos/i.test(d.nome + d.app) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(d.nome + d.app) ? ICONE.tel : ICONE.pc)}</span>
           <div class="corpo"><div class="t">${esc(d.nome)}</div><div class="s">${esc(d.app)}${d.guarda ? " · sta guardando" : ""}</div></div></div>`).join("")
           : '<div class="mini-vuoto">Nessuna app Jellyfin aperta (TV, telefono o browser).</div>'}</div>
-        <p class="spiega" style="margin-top:14px">Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».</p></section>`;
+        <p class="spiega" style="margin-top:14px">Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».</p></section>`);
   if (el.innerHTML !== html) {
     el.innerHTML = html;
     $$("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso("Spostato"); }));

@@ -723,17 +723,16 @@ class ProvePercorsiProfili(unittest.TestCase):
         staging = base / ".mycinema-profilo-versione-futura"
         staging.mkdir(parents=True)
         journal = staging / "ripristino.json"
-        journal.write_text(json.dumps({
-            "versione": 99, "profilo_id": "secondo",
-            "aveva_profilo": True, "aveva_credenziale": True,
-            "confermato": False,
-        }), encoding="utf-8")
-
-        with self.assertRaisesRegex(RuntimeError, "Versione o struttura del journal"):
-            backup.recupera_ripristini_profili_interrotti(dati)
-
-        self.assertTrue(journal.is_file())
-        self.assertTrue(staging.is_dir())
+        for versione in (99, True):
+            journal.write_text(json.dumps({
+                "versione": versione, "profilo_id": "secondo",
+                "aveva_profilo": True, "aveva_credenziale": True,
+                "confermato": False,
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "Versione o struttura del journal"):
+                backup.recupera_ripristini_profili_interrotti(dati)
+            self.assertTrue(journal.is_file())
+            self.assertTrue(staging.is_dir())
 
 
 if __name__ == "__main__":

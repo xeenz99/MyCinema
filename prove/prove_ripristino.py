@@ -53,6 +53,42 @@ class ProveRipristino(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.base, sicurezza[0], "MyCinema", "vecchio.json")))
         self.assertEqual(backup.elenco(), ["2026-12-13 12.00.00"])
 
+    def test_ripristino_sqlite_svuota_cache_e_riapre_i_dati_del_backup(self):
+        import json
+
+        self.scrivi(self.cart_backup, "impostazioni.json", '{"tema":"Backup"}')
+        db_backup = os.path.join(self.cart_backup, "mycinema.db")
+        with sqlite3.connect(db_backup) as conn:
+            conn.execute("CREATE TABLE a_test (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+            conn.execute("INSERT INTO a_test VALUES (?, ?)",
+                         ("voce", json.dumps({"valore": "backup"})))
+
+        db_attivo = os.path.join(self.attiva, "mycinema.db")
+        with sqlite3.connect(db_attivo) as conn:
+            conn.execute("CREATE TABLE a_test (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+            conn.execute("INSERT INTO a_test VALUES (?, ?)",
+                         ("voce", json.dumps({"valore": "attuale"})))
+
+        # Rimuove il mock del setUp: qui serve verificare la vera chiusura SQLite.
+        self.p_chiudi.stop()
+        cache = archivio_db.archivio("test")
+        self.assertEqual(cache["voce"], {"valore": "attuale"})
+        cache["voce"] = {"valore": "modifica_da_salvare"}
+
+        self.assertTrue(backup.ripristina_mycinema("2026-12-13 12.00.00"))
+        nuova_cache = archivio_db.archivio("test")
+        self.assertIsNot(nuova_cache, cache)
+        self.assertEqual(nuova_cache["voce"], {"valore": "backup"})
+
+        # La copia di sicurezza deve invece contenere anche la modifica in cache
+        # che era ancora in memoria prima del ripristino.
+        sicurezza = next(n for n in os.listdir(self.base) if n.startswith("Sicurezza ripristino "))
+        db_sicurezza = os.path.join(self.base, sicurezza, "MyCinema", "mycinema.db")
+        with sqlite3.connect(db_sicurezza) as conn:
+            valore = conn.execute("SELECT v FROM a_test WHERE k='voce'").fetchone()[0]
+        self.assertEqual(json.loads(valore), {"valore": "modifica_da_salvare"})
+        archivio_db.chiudi()
+
     def test_database_corrotto_blocca_prima_di_modificare_i_dati(self):
         self.scrivi(self.attiva, "impostazioni.json", "stato attuale")
         self.scrivi(self.cart_backup, "impostazioni.json", "stato backup")

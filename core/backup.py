@@ -241,6 +241,12 @@ def _sincronizza_ripristino(sorgente, attiva):
             dst = os.path.join(attiva, relativo)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if nome.lower().endswith(".db"):
+                # I sidecar appartengono alla vecchia versione del DB: non devono
+                # essere riutilizzati quando SQLite apre il database ripristinato.
+                for suffisso in ("-wal", "-shm"):
+                    sidecar = dst + suffisso
+                    if os.path.exists(sidecar):
+                        os.remove(sidecar)
                 _copia_db(src, dst)
             else:
                 shutil.copy2(src, dst)

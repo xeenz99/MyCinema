@@ -211,10 +211,18 @@ def salva_tutti():
 
 
 def chiudi():
-    """Chiude SQLite e invalida tutti gli archivi in memoria (usato prima di un ripristino)."""
+    """Salva, checkpointa e chiude SQLite prima di sostituire il database."""
     global _conn, _percorso
     with _blocco:
+        # Non perdere modifiche ancora presenti nelle cache Python.
+        esito = salva_tutti()
+        if not esito.get("ok"):
+            raise RuntimeError(f"Impossibile chiudere SQLite in sicurezza: {esito}")
         if _conn is not None:
+            # Porta i dati dal WAL al database principale prima di copiarlo o sostituirlo.
+            checkpoint = _conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            if checkpoint and checkpoint[0] != 0:
+                raise RuntimeError(f"Checkpoint SQLite occupato: {checkpoint}")
             _conn.close()
         _conn = None
         _percorso = None

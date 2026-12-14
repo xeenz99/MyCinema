@@ -96,9 +96,34 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None)
     return n
 
 
-def fai(log=print, stop=None):
-    """Fa un backup adesso. Restituisce la cartella creata."""
+def _valida_volume_backup_beta(base, dati):
+    """Le copie pre-beta devono stare su un volume diverso dai dati attivi."""
+    volume_backup = os.path.splitdrive(os.path.abspath(base))[0].casefold()
+    volume_dati = os.path.splitdrive(os.path.abspath(dati))[0].casefold()
+    if not volume_backup or not volume_dati or volume_backup == volume_dati:
+        raise RuntimeError("Per una beta scegli un disco diverso da quello dei dati di MyCinema.")
+
+
+def _verifica_json_backup(cartella):
+    """Controlla che i file JSON copiati siano leggibili prima di autorizzare la beta."""
+    for radice, _, nomi in os.walk(cartella):
+        for nome in nomi:
+            if nome.lower().endswith(".json"):
+                percorso = os.path.join(radice, nome)
+                try:
+                    with open(percorso, encoding="utf-8-sig") as f:
+                        json.load(f)
+                except Exception as exc:
+                    raise RuntimeError(f"Archivio JSON non verificabile ({percorso}): {exc}") from exc
+
+
+def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False):
+    """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione."""
     base = destinazione()
+    if not base:
+        raise RuntimeError("scegli prima dove salvare il backup")
+    if richiedi_volume_diverso:
+        _valida_volume_backup_beta(base, android.cartella_dati())
     if not base:
         raise RuntimeError("scegli prima dove salvare il backup")
     if stop is not None and stop.is_set():
@@ -107,7 +132,8 @@ def fai(log=print, stop=None):
             os.path.splitdrive(os.path.abspath(android.cartella_dati()))[0].lower():
         log("Attenzione: il backup è sullo stesso disco dei dati (se si rompe il disco, si perdono entrambi)")
     # I secondi evitano collisioni se un backup manuale segue quello automatico nello stesso minuto.
-    nome = dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
+    timestamp = dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
+    nome = f"{prefisso} {timestamp}" if prefisso else timestamp
     cart = os.path.join(base, nome)
     tmp = cart + " (in corso)"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -160,6 +186,11 @@ def fai(log=print, stop=None):
                 "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"
                 "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
                 + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
+    if metadati:
+        with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
+            json.dump(metadati, f, ensure_ascii=False, indent=2)
+        _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
+        _verifica_json_backup(os.path.join(tmp, "MyCinema"))
     verifica_stop()
     os.replace(tmp, cart)
     # tengo solo gli ultimi
@@ -167,7 +198,7 @@ def fai(log=print, stop=None):
     # create prima di un ripristino non devono mai essere eliminate qui.
     vecchi = sorted(
         d for d in os.listdir(base)
-        if not d.startswith("Sicurezza ripristino ")
+        if not d.startswith(("Sicurezza ripristino ", "Beta pre-release "))
         and os.path.isdir(os.path.join(base, d, "MyCinema"))
         and "(in corso)" not in d
     )
@@ -175,6 +206,22 @@ def fai(log=print, stop=None):
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     impostazioni.imposta("backup_ultimo", nome)
     return cart
+
+
+def fai_pre_beta(versione_corrente, versione_nuova, log=print, stop=None):
+    """Crea e verifica un backup completo su un altro volume, conservato fuori rotazione."""
+    for versione in (versione_corrente, versione_nuova):
+        if not versione or not re.fullmatch(r"[A-Za-z0-9._-]+", str(versione)):
+            raise ValueError("Versione beta non valida")
+    metadati = {
+        "tipo": "backup-pre-beta",
+        "schema": 1,
+        "versione_corrente": str(versione_corrente),
+        "versione_destinazione": str(versione_nuova),
+        "creato": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    return fai(log, stop, prefisso=f"Beta pre-release {versione_nuova}",
+               metadati=metadati, richiedi_volume_diverso=True)
 
 
 def elenco():

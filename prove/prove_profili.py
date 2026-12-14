@@ -40,21 +40,35 @@ class ProveProfili(unittest.TestCase):
         self.assertNotIn("token", testo.lower())
 
     def test_file_personali_separati_e_legacy_invariato(self):
+        import json
         from core import da_vedere, visti
+        # I file legacy esistenti restano collegati al profilo principale.
+        legacy_visti = {"serie": {"legacy": {"nome": "Legacy", "episodi": {"1x1": "manuale"}}},
+                        "film": {}, "tolti": {}}
+        legacy_lista = [{"id": "film|legacy|", "tipo": "film", "nome": "Legacy"}]
+        Path(self.temp.name, "visti.json").write_text(json.dumps(legacy_visti), encoding="utf-8")
+        Path(self.temp.name, "da_vedere.json").write_text(json.dumps(legacy_lista), encoding="utf-8")
         principale_visti = visti._file()
         principale_lista = da_vedere._file()
         profilo_a = profili.crea("Profilo A", "jf-id-a", "utente-a")
         profilo_b = profili.crea("Profilo B", "jf-id-b", "utente-b")
         profili.imposta_attivo(profilo_a["id"])
+        visti.salva({"serie": {"a": {"nome": "A", "episodi": {"1x1": "manuale"}}}, "film": {}, "tolti": {}})
+        da_vedere._salva([{"id": "solo-a", "tipo": "film", "nome": "Solo A"}])
         a_visti, a_lista = visti._file(), da_vedere._file()
         profili.imposta_attivo(profilo_b["id"])
+        visti.salva({"serie": {"b": {"nome": "B", "episodi": {"1x2": "manuale"}}}, "film": {}, "tolti": {}})
+        da_vedere._salva([{"id": "solo-b", "tipo": "film", "nome": "Solo B"}])
         b_visti, b_lista = visti._file(), da_vedere._file()
         self.assertEqual(os.path.normcase(os.path.abspath(principale_visti)), os.path.normcase(os.path.abspath(os.path.join(self.temp.name, "visti.json"))))
         self.assertEqual(os.path.normcase(os.path.abspath(principale_lista)), os.path.normcase(os.path.abspath(os.path.join(self.temp.name, "da_vedere.json"))))
         self.assertNotEqual(a_visti, b_visti)
         self.assertNotEqual(a_lista, b_lista)
-        self.assertTrue(Path(a_visti).parent.is_dir())
-        self.assertTrue(Path(b_visti).parent.is_dir())
+        self.assertNotEqual(Path(a_visti).read_text(encoding="utf-8"), Path(b_visti).read_text(encoding="utf-8"))
+        self.assertNotEqual(Path(a_lista).read_text(encoding="utf-8"), Path(b_lista).read_text(encoding="utf-8"))
+        profili.imposta_attivo("principale")
+        self.assertEqual(visti.carica(), legacy_visti)
+        self.assertEqual(da_vedere.elenco(), legacy_lista)
 
     def test_rifiuta_duplicati_e_profili_attivi_inesistenti(self):
         profili.crea("Profilo A", "jf-id-a", "utente-a")

@@ -1372,10 +1372,22 @@ def giro_di_prova(app, cartella):
         except Exception:
             segnala(*sys.exc_info())
 
+    def chiudi_prova():
+        # Il controllo di sicurezza può trovare un worker ancora attivo al primo
+        # tentativo. In prova automatica riprovo senza mostrare finestre modali:
+        # l'app si chiude soltanto quando il normale arresto protetto riesce.
+        if app._ferma_lavori():
+            app.destroy()
+            return
+        if not errori.closed:
+            errori.write("Arresto ancora in corso: nuovo controllo tra un secondo.\\n")
+            errori.flush()
+        app.after(1000, chiudi_prova)
+
     def passo():
         if stato["i"] >= len(passi):
             errori.close()
-            app.esci()
+            chiudi_prova()
             return
         tipo, val = passi[stato["i"]]
         stato["i"] += 1

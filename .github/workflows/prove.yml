@@ -45,7 +45,7 @@ jobs:
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
           $proofFiles = Has-File '^prove/'
-          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|schermo|foto_web)\.py)$'
+          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }
           $sync = $full -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
           $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')
@@ -93,6 +93,9 @@ jobs:
         run: |
           python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py prove/prove_ciclo_vita.py
           python prove/prove_ciclo_vita.py
+          python -m py_compile core/profili.py core/percorsi_profili.py core/visti.py core/da_vedere.py prove/prove_profili.py prove/prove_percorsi_profili.py
+          python prove/prove_profili.py
+          python prove/prove_percorsi_profili.py
       - name: Prove di integrità dei backup
         id: backup
         if: steps.changes.outputs.backup == 'true'

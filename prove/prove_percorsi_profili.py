@@ -67,6 +67,27 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(set(visti.carica()["film"]), {"b"})
         self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
 
+    def test_stato_pulizia_visti_separato_tra_profili(self):
+        from core import pulizia_visti
+        legacy = self.root / "pulizia_visti.json"
+        legacy.write_text(json.dumps({"tieni": ["legacy.mkv"], "liberati": 10, "ultimo_avviso": 1}),
+                          encoding="utf-8")
+        self.assertEqual(pulizia_visti.stato()["tieni"], ["legacy.mkv"])
+        secondo = {"versione": 1, "attivo": "secondo", "profili": [
+            {"id": "principale", "nome": "Principale", "jellyfin_id": None,
+             "jellyfin_utente": None, "creato": None, "dati_migrati": False},
+            {"id": "secondo", "nome": "Secondo", "jellyfin_id": "jf-2",
+             "jellyfin_utente": "utente2", "creato": None, "dati_migrati": False},
+        ]}
+        profili.salva(secondo)
+        self.assertEqual(pulizia_visti.stato()["tieni"], [])
+        pulizia_visti.salva({"tieni": ["solo-secondo.mkv"], "liberati": 20, "ultimo_avviso": 2})
+        self.assertEqual(json.loads(legacy.read_text(encoding="utf-8"))["tieni"], ["legacy.mkv"])
+        profili.imposta_attivo("principale")
+        self.assertEqual(pulizia_visti.stato()["tieni"], ["legacy.mkv"])
+        profili.imposta_attivo("secondo")
+        self.assertEqual(pulizia_visti.stato()["tieni"], ["solo-secondo.mkv"])
+
     def test_principale_passa_al_percorso_nuovo_solo_con_migrazione_confermata(self):
         legacy = self.root / "visti.json"
         legacy.write_text(json.dumps({"film": {"legacy": {"nome": "Legacy"}}}),

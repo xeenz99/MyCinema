@@ -23,6 +23,7 @@ on:
       - "core/archivio_db.py"
       - "prove/prove_archivio_db.py"
       - "MyCinema.py"
+      - "core/ciclo_vita.py"
       - "prove/prove_ciclo_vita.py"
       - ".github/workflows/prove-ciclo-vita.yml"
 jobs:

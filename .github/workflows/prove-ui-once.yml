@@ -1,5 +1,6 @@
-name: Verifica UI MyCinema (una tantum)
+name: Verifica visiva UI MyCinema
 on:
+  workflow_dispatch:
   push:
     branches:
       - hardening/stabilita-1.7.x

@@ -638,6 +638,24 @@ async function oraStreaming() {
   const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>Risorse del PC</h3><span class="etic ok">Aggiornamento ogni 10 s</span></div>' +
     '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", "Disco · liberi " + gb(r.disco_libero)) + '</div>' +
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
+  const aSpazio = o.analisi_spazio;
+  const pannelloSpazio = '<section class="riquadro"><div class="r-testa"><h3>Spazio della libreria</h3>' +
+    bp(o.spazio_in_corso ? "Analisi in corso…" : "Analizza spazio", 'id="b-spazio-analizza" ' + (o.spazio_in_corso ? "disabled" : ""), "piccolo") +
+    '</div>' + (aSpazio ? (aSpazio.errore ? '<p class="spiega">' + esc(aSpazio.errore) + '</p>' :
+      '<div class="kpi-fila" style="margin-top:12px">' + kpi(gb(aSpazio.totale_byte), "Libreria occupata") +
+      kpi(String(aSpazio.file_analizzati), "File analizzati") +
+      kpi(aSpazio.disco ? gb(aSpazio.disco.libero) : "—", "Spazio libero sul disco") + '</div>' +
+      '<p class="spiega" style="margin-top:10px">Analisi in sola lettura: nessun file viene spostato, modificato o eliminato.' +
+      (aSpazio.errori ? ' Alcuni elementi non erano leggibili: ' + aSpazio.errori + '.' : '') + '</p>' +
+      (aSpazio.cartelle.length ? '<h4 style="margin-top:14px">Spazio per cartella</h4><div class="righe">' +
+        aSpazio.cartelle.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
+          '</div></div><div class="fine">' + gb(x.byte) + '</div></div>').join("") + '</div>' : '') +
+      (aSpazio.file_grandi.length ? '<h4 style="margin-top:14px">File più grandi</h4><div class="righe">' +
+        aSpazio.file_grandi.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
+          '</div><div class="s">' + esc(x.percorso) + '</div></div><div class="fine">' + gb(x.byte) +
+          '</div></div>').join("") + '</div>' : '')) :
+      '<p class="spiega" style="margin-top:12px">Avvia una scansione per vedere quanto spazio occupa la libreria, quali cartelle pesano di più e i file più grandi. La scansione non cambia i tuoi contenuti.</p>') +
+    '</section>';
   const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
     o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";
   const n = o.rete || {};
@@ -650,7 +668,7 @@ async function oraStreaming() {
   const pannelloErrori = '<section class="riquadro"><div class="r-testa"><h3>Storico errori</h3>' + etic((o.errori || []).length ? (o.errori.length + " recenti") : "Nessun errore", (o.errori || []).length ? "warn" : "ok") + '</div>' +
     ((o.errori || []).length ? '<div class="righe" style="margin-top:10px">' + o.errori.map((e) => '<div class="riga"><span class="ic-riga">' + IC.ferma + '</span><div class="corpo"><div class="t">' + esc(e.descrizione) + ' · ' + esc(e.livello) + '</div><div class="s">' + esc(e.quando) + '<br>' + esc(e.suggerimento) + '</div></div></div>').join("") + '</div>'
       : '<p class="spiega" style="margin-top:10px">Non risultano avvisi o errori recenti nei registri.</p>') + '</section>';
-  const html = pannelloRisorse + pannelloDiagnostica + pannelloRete + pannelloErrori + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
+  const html = pannelloRisorse + pannelloSpazio + pannelloDiagnostica + pannelloRete + pannelloErrori + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
     : `<section class="riquadro"><div class="r-testa"><h3>In riproduzione</h3>${o.visione.length ? etic(o.visione.length + " ora", "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">su ${esc(x.dove)} · al minuto ${x.minuto}</div></div>
@@ -663,7 +681,11 @@ async function oraStreaming() {
         <p class="spiega" style="margin-top:14px">Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».</p></section>`);
   if (el.innerHTML !== html) {
     el.innerHTML = html;
-    $$("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso("Spostato"); }));
+    $("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso("Spostato"); }));
+    $("#b-spazio-analizza")?.addEventListener("click", async () => {
+      const r = await fai("analizza_spazio");
+      if (r && r.ok === false) avviso(r.errore || "Non riesco ad avviare l'analisi", "errore");
+    });
   }
   clearTimeout(window.timerPagina);
   window.timerPagina = setTimeout(oraStreaming, 10000);

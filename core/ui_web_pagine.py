@@ -342,6 +342,7 @@ class Pagine:
         self.lavori = Lavori()
         self.controllo = None          # risultati di «Controllo file»
         self.disco = None              # chi usa il disco
+        self.analisi_spazio = None     # ultima analisi dello spazio multimediale
         self.streaming_stato = None    # ultimo controllo di «TV e streaming»
         self.anteprima = None          # anteprima dei nomi («Cinema in tasca»)
         self.agg_info = None           # aggiornamento trovato (controllo automatico o a mano)
@@ -721,6 +722,8 @@ class Pagine:
     def p_streaming_ora(self, q):
         from core import diagnostica, monitor_risorse, streaming
         errori = diagnostica.errori_recenti()
+        spazio = {"analisi_spazio": self.analisi_spazio,
+                  "spazio_in_corso": self.lavori.in_corso("analisi_spazio")}
         # Le risorse del PC sono utili anche se Jellyfin è momentaneamente spento.
         try:
             risorse = monitor_risorse.campiona(cartella_media())
@@ -732,13 +735,13 @@ class Pagine:
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
         rete = _riepilogo_rete(self.streaming_stato)
         if not token_configurato:
-            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
+            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete, **spazio}
         try:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
-        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp),
+            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete, **spazio}
+        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp), **spazio,
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp
@@ -1491,6 +1494,22 @@ class Pagine:
         return {"ok": True}
 
     # ------------------------------------------------------------------ cosa sta facendo
+    def a_analizza_spazio(self, c):
+        from core import analisi_spazio
+
+        cartella = cartella_media()
+        if not cartella or not os.path.isdir(cartella):
+            return {"ok": False, "errore": "Scegli prima una cartella della libreria valida."}
+
+        def fn(log):
+            log("Analizzo lo spazio della libreria; non modifico né elimino file")
+            risultato = analisi_spazio.analizza(
+                cartella, avanzamento=lambda n: log(f"Analizzati {n} file"))
+            self.analisi_spazio = risultato
+            return f"Analizzati {risultato['file_analizzati']} file; spazio occupato {risultato['totale_byte']} byte."
+
+        return self._job("analisi_spazio", "Analizzo lo spazio della libreria", fn)
+
     def a_disco(self, c):
         from core import attivita
 

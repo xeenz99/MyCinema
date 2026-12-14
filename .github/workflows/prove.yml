@@ -63,6 +63,7 @@ jobs:
           $screen = $full
           $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(ui_web/.*|prove/foto_web\.py|prove/prove_accessibilita_web\.py)$')
           $giro = $full -or (Has-File '^(ui_web/app\.js|prove/foto_web\.py)$')
+          "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "generic_core=$($genericCore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "sync=$($sync.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "adb=$($adb.ToString().ToLower())" >> $env:GITHUB_OUTPUT

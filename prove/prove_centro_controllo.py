@@ -30,7 +30,7 @@ def main():
     assert righe[0]["nome"] == "Jellyfin" and righe[0]["stato"] == "Attivo"
     assert righe[1]["stato"] == "Raggiungibile"
     assert righe[2]["stato"] == "Tutte le interfacce"
-    assert righe[-1]["stato"] == "Regola TCP 8096 presente"
+    assert righe[-1]["stato"] == "Regola TCP 8096 compatibile"
     assert righe[4]["stato"] == "Privata"
     assert "1 Gbps" in righe[5]["dettaglio"]
     assert next(x for x in righe if x["nome"] == "Accelerazione video")["stato"] == "Attiva"

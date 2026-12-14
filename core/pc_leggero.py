@@ -100,7 +100,8 @@ def stato():
 
 
 def sistema(log=print, stop=None):
-    if (stop is not None and stop.is_set()) or not impostazioni.carica().get("jellyfin_token"):
+    from core import streaming
+    if (stop is not None and stop.is_set()) or not streaming.token_attivo():
         return {}
     try:
         esito = sistema_jellyfin(log, stop=stop)

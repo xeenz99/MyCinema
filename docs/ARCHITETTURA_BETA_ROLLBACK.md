@@ -10,6 +10,12 @@ La distribuzione Windows attuale usa:
 
 Questa struttura non conserva una versione applicativa ripristinabile. Il backup esistente protegge i dati, ma non il programma installato.
 
+## Stato implementazione (14 dicembre 2026)
+
+Il prototipo presente nel branch usa attualmente `active.txt` (due righe: versione attiva e precedente), non `active.json`. Il launcher legge questo file e lo aggiorna con sostituzione atomica. Il pacchetto Windows e l'installer sono già stati aggiornati per includere il launcher e le cartelle versione, ma restano da chiudere i problemi P0 emersi nell'audit: istanza già aperta, avvio automatico Windows, permessi del manifest, console del launcher e timeout durante avvii lunghi.
+
+Il backup pre-beta controlla già i JSON e l'integrità SQLite. È stato inoltre aggiunto il controllo preventivo dello spazio e l'inventario SHA-256 dei file copiati, registrato nel manifest e verificato prima della pubblicazione del backup. Il ripristino completo dei dati pre-beta non è ancora implementato.
+
 ## Decisione architetturale raccomandata
 
 Per le beta progressive non sovrascrivere più la versione attiva. Introdurre un piccolo avviatore stabile e cartelle versione affiancate:
@@ -17,7 +23,7 @@ Per le beta progressive non sovrascrivere più la versione attiva. Introdurre un
 ```text
 Installazione MyCinema/
   MyCinemaLauncher.exe
-  active.json
+  active.txt
   versions/
     1.7.8/
       MyCinema.exe

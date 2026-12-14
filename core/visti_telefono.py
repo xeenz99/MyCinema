@@ -10,12 +10,31 @@ import secrets
 from core import catalogo, impostazioni, notifiche_tel, percorsi_profili, visti
 
 def _attesa():
+    percorso = percorsi_profili.percorso_personale("tel_da_confermare.json")
     try:
-        with open(percorsi_profili.percorso_personale("tel_da_confermare.json"), encoding="utf-8") as f:
+        with open(percorso, encoding="utf-8") as f:
             dati = json.load(f)
-        return dati if isinstance(dati, dict) else {}
-    except (OSError, ValueError, UnicodeError):
+        if not isinstance(dati, dict):
+            raise RuntimeError("Archivio delle conferme dal telefono non valido.")
+        return dati
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise RuntimeError("Archivio delle conferme dal telefono danneggiato.") from exc
+
+    # Migrazione compatibile del vecchio stato globale: solo il profilo principale
+    # può acquisirlo, così le conferme non vengono attribuite a un altro utente.
+    from core import profili
+    if profili.id_attivo() != "principale":
         return {}
+    imp = impostazioni.carica()
+    legacy = imp.get("tel_da_confermare")
+    if not isinstance(legacy, dict):
+        return {}
+    _salva_attesa(legacy)
+    imp.pop("tel_da_confermare", None)
+    impostazioni.salva(imp)
+    return legacy
 
 
 def _salva_attesa(dati):

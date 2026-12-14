@@ -382,9 +382,6 @@ def autentica_profilo(utente, password, profilo_id=None):
     id_accesso = (accesso.get("User") or {}).get("Id") if isinstance(accesso, dict) else None
     if not isinstance(uid, str) or not uid or (id_accesso and id_accesso != uid):
         raise RuntimeError("Jellyfin non ha confermato un'identità utente coerente.")
-    if voce.get("jellyfin_id") and voce["jellyfin_id"] != uid:
-        # È consentito associare un altro account solo dopo una nuova autenticazione esplicita.
-        pass
     nuovo = dict(registro_precedente)
     profilo = next(v for v in nuovo["profili"] if v["id"] == profilo_id)
     if any(v["id"] != profilo_id and v.get("jellyfin_id") == uid for v in nuovo["profili"]):
@@ -444,6 +441,32 @@ def verifica_profilo(profilo_id):
     if voce is None:
         raise KeyError("Profilo MyCinema non trovato.")
     archivio = credenziali.carica(profilo_id)
+    if archivio is None and profilo_id == "principale":
+        # Se il profilo principale conserva ancora le vecchie impostazioni globali,
+        # migra il token soltanto dopo averne verificato l'identità sul server.
+        imp = impostazioni.carica()
+        token_legacy = imp.get("jellyfin_token")
+        if token_legacy:
+            identita_legacy = _richiesta("GET", "/Users/Me", token=token_legacy, timeout=10)
+            uid_legacy = identita_legacy.get("Id") if isinstance(identita_legacy, dict) else None
+            if not isinstance(uid_legacy, str) or not uid_legacy:
+                raise RuntimeError("Non posso verificare il vecchio account Jellyfin del profilo principale.")
+            if voce.get("jellyfin_id") and voce["jellyfin_id"] != uid_legacy:
+                raise RuntimeError("Il vecchio token non corrisponde al profilo principale registrato.")
+            nome_legacy = str(identita_legacy.get("Name") or imp.get("jellyfin_utente") or "Utente")
+            registro_precedente = profili.carica()
+            try:
+                profili.aggiorna_identita("principale", uid_legacy, nome_legacy)
+                credenziali.salva("principale", {"utente": nome_legacy,
+                                                 "password": str(imp.get("jellyfin_password") or ""),
+                                                 "token": token_legacy, "jellyfin_id": uid_legacy})
+            except Exception:
+                profili.salva(registro_precedente)
+                raise
+            for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
+                imp.pop(chiave, None)
+            impostazioni.salva(imp)
+            archivio = credenziali.carica("principale")
     if not isinstance(archivio, dict) or not isinstance(archivio.get("token"), str):
         raise RuntimeError("Questo profilo non ha credenziali Jellyfin salvate.")
     identita = _richiesta("GET", "/Users/Me", token=archivio["token"], timeout=10)

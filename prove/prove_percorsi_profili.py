@@ -278,10 +278,14 @@ class ProvePercorsiProfili(unittest.TestCase):
         cred_attive.parent.mkdir(parents=True)
         cred_attive.write_bytes(b"credenziale-precedente")
         replace_reale = os.replace
+        errore_iniettato = False
 
         def replace_controllato(sorgente, destinazione):
-            if str(sorgente).endswith(".dpapi.ripristino-tmp") and os.path.normcase(
-                    str(destinazione)) == os.path.normcase(str(cred_attive)):
+            nonlocal errore_iniettato
+            if (not errore_iniettato and
+                    str(sorgente).endswith(".dpapi.ripristino-tmp") and
+                    os.path.normcase(str(destinazione)) == os.path.normcase(str(cred_attive))):
+                errore_iniettato = True
                 raise OSError("errore simulato durante la pubblicazione credenziali")
             return replace_reale(sorgente, destinazione)
 

@@ -877,14 +877,14 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   #barra .testo, #barra a span, #barra button span { opacity: 1; }
 
   #testata { left: 0; right: 0; height: 62px; padding: 0 14px; gap: 8px; }
-  .cerca-veloce { width: min(100%, 420px); height: 40px; }
+  .cerca-veloce { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; height: 40px; }
   .stato { display: none; }
   #contenuto { inset: 0 0 66px; }
   .hero { height: 66vh; min-height: 390px; max-height: 560px; }
-  .hero-testi { left: 20px; right: 20px; bottom: 82px; width: auto; }
+  .hero-testi { left: 20px; right: 20px; bottom: 82px; width: auto; min-width: 0; }
   .hero h1 { font-size: clamp(34px, 9vw, 52px); }
   .hero p.trama { font-size: 14px; line-height: 1.45; margin: 12px 0 18px; -webkit-line-clamp: 3; }
-  .hero-poster { display: none; }
+  .hero-poster { display: none !important; }
   .hero-punti { left: 20px; bottom: 34px; }
   .hero-punti button { width: 20px; }
   .hero-punti button.attivo { width: 38px; }
@@ -907,6 +907,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }
   .scheda-info .trama { font-size: 14px; -webkit-line-clamp: 4; }
   .testa-pagina h1, .pagina-elenco h1, .testa-pagina h1 { font-size: clamp(30px, 8vw, 42px); }
+  .pagina-std { padding: 88px 18px 24px; }
   .pagina-elenco { padding: 88px 18px 24px; }
   .pagina-elenco .griglia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
   .pagina-elenco .griglia .card { min-width: 0; }
@@ -1086,7 +1087,8 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   outline-offset: 3px;
 }
 @media (max-width: 640px) {
-  .scheda-info { width: 100%; max-width: none; }
+  .scheda-info { width: 100%; min-width: 0; max-width: none; }
+  .scheda-info .trama, .scheda-info .meta { max-width: 100%; overflow-wrap: anywhere; }
   .scheda-info .azioni { gap: 9px; }
   .scheda-info .azioni .b { min-height: 44px; }
   .stagioni { gap: 7px; }

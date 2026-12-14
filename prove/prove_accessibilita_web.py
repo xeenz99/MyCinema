@@ -89,6 +89,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('const pannelloRete =', pagine)
 
 
+    def test_home_e_pagine_standard_non_sforano_su_mobile(self):
+        self.assertIn('.hero-poster { display: none !important; }', CSS)
+        self.assertIn('.pagina-std { padding: 88px 18px 24px; }', CSS)
+        self.assertIn('.cerca-veloce { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; height: 40px; }', CSS)
+        self.assertIn('.scheda-info { width: 100%; min-width: 0; max-width: none; }', CSS)
+
+
     def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
         self.assertIn('("mobile_home", "#/home")', foto)

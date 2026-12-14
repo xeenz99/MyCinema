@@ -379,7 +379,21 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
         if os.path.islink(journal):
             raise RuntimeError(f"Journal di recupero non sicuro: {journal}")
         if not os.path.isfile(journal):
-            shutil.rmtree(staging_root, ignore_errors=True)
+            # Senza journal non possiamo dimostrare che la cartella contenga
+            # soltanto staging sacrificabile: non cancellare dati alla cieca.
+            try:
+                contenuto = os.listdir(staging_root)
+            except OSError as exc:
+                raise RuntimeError(
+                    f"Cartella temporanea di ripristino non leggibile: {staging_root}. "
+                    "Il contenuto è stato conservato."
+                ) from exc
+            if contenuto:
+                raise RuntimeError(
+                    f"Cartella temporanea senza journal: {staging_root}. "
+                    "Il contenuto è stato conservato per controllo manuale."
+                )
+            os.rmdir(staging_root)
             continue
         try:
             with open(journal, encoding="utf-8") as f:

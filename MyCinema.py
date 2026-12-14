@@ -1383,6 +1383,8 @@ def giro_di_prova(app, cartella):
         # tentativo. In prova automatica riprovo senza mostrare finestre modali:
         # l'app si chiude soltanto quando il normale arresto protetto riesce.
         if app._ferma_lavori():
+            if app.icona:
+                app.icona.chiudi()
             app.destroy()
             return
         if not errori.closed:

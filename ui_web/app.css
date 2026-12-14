@@ -951,6 +951,10 @@ body.menu-fisso #barra:hover { box-shadow: none; }
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.35;
     overflow-wrap: anywhere;
   }
   .riepilogo > .bp { flex: 1 1 100%; }

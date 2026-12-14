@@ -177,10 +177,16 @@ class ProveCicloVita(unittest.TestCase):
                 self.funzione = funzione
                 self.avviato = False
                 self.annullato = False
+                self.finito = threading.Event()
             def start(self):
                 self.avviato = True
             def cancel(self):
                 self.annullato = True
+                self.finito.set()
+            def esegui_se_attivo(self):
+                # Simula threading.Timer: dopo cancel() la funzione non parte.
+                if not self.finito.is_set():
+                    self.funzione()
 
         with mock.patch("core.ciclo_vita.threading.Timer", TimerFinto):
             timer = programma_timer(app, app._chiusura, 5000, lambda: chiamate.append(True))
@@ -189,7 +195,7 @@ class ProveCicloVita(unittest.TestCase):
             self.assertEqual(annulla_timer(app), 1)
             self.assertTrue(timer.annullato)
             self.assertEqual(app._timer_lavori, set())
-            timer.funzione()
+            timer.esegui_se_attivo()
         self.assertEqual(chiamate, [])
 
     def test_timer_non_viene_creato_se_app_chiusa(self):

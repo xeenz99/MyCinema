@@ -105,7 +105,7 @@ Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anch
 
 1. Separare le credenziali e rimuovere l'esposizione della password nella UI.
 2. Introdurre registro profili, credenziali protette e contesto profilo immutabile.
-3. Rendere personali i percorsi di `visti.json` e `da_vedere.json`; mantenere i dati macchina condivisi.
+3. Introdurre il registro `profili.json` (ID Jellyfin verificato, nome, profilo attivo, nessun segreto). È stato aggiunto il modulo iniziale `core/profili.py`, con salvataggio atomico e rifiuto di identità duplicate; non è ancora collegato al cambio account nell'interfaccia. Rendere poi personali i percorsi di `visti.json` e `da_vedere.json`, mantenendo i dati macchina condivisi.
 4. Rendere per-profilo token, ID Jellyfin, statistiche e cache.
 5. Implementare cambio profilo con blocco/attesa dei worker e invalidazione cache.
 6. Migrare l'installazione esistente in modo reversibile.

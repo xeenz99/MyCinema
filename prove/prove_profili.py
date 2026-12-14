@@ -1,4 +1,5 @@
 """Prove del registro profili e della separazione dalle credenziali."""
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -48,8 +49,8 @@ class ProveProfili(unittest.TestCase):
         a_visti, a_lista = visti._file(), da_vedere._file()
         profili.imposta_attivo(profilo_b["id"])
         b_visti, b_lista = visti._file(), da_vedere._file()
-        self.assertEqual(principale_visti, Path(self.temp.name, "visti.json").as_posix())
-        self.assertEqual(principale_lista, Path(self.temp.name, "da_vedere.json").as_posix())
+        self.assertEqual(os.path.normcase(os.path.abspath(principale_visti)), os.path.normcase(os.path.abspath(os.path.join(self.temp.name, "visti.json"))))
+        self.assertEqual(os.path.normcase(os.path.abspath(principale_lista)), os.path.normcase(os.path.abspath(os.path.join(self.temp.name, "da_vedere.json"))))
         self.assertNotEqual(a_visti, b_visti)
         self.assertNotEqual(a_lista, b_lista)
         self.assertTrue(Path(a_visti).parent.is_dir())

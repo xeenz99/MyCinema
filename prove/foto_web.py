@@ -350,18 +350,18 @@ def prova_finestra():
         x, y = out["area_app"][0] + 640, out["area_app"][1] + 20
         u.SetCursorPos(x, y)
         time.sleep(.2)
-        # WM_NCLBUTTONDOWN deve ricevere le coordinate schermo del puntatore,
-        # proprio come il metodo CorniceSenzaBarra.trascina dell'applicazione.
-        punto = wintypes.POINT(x, y)
-        posizione = (punto.x & 0xFFFF) | ((punto.y & 0xFFFF) << 16)
-        u.ReleaseCapture()
-        u.PostMessageW(h, 0x00A1, 2, posizione)
+        # Click reale sulla zona vuota della barra: l'app riceve ButtonPress
+        # e invoca CorniceSenzaBarra.trascina con le coordinate del puntatore.
+        u.SetCursorPos(x, y)
         time.sleep(.3)
+        u.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(.2)
         for i in range(1, 21):
             time.sleep(.05)
             u.SetCursorPos(x + i * 8, y + i * 5)
-        spostamento.join(timeout=3)
-        time.sleep(.5)
+        time.sleep(.3)
+        u.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(1)
         dopo = rett()
         out["dopo_trascinamento"] = dopo
         out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40

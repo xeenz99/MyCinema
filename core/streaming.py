@@ -493,10 +493,9 @@ def token_disponibile():
 
 
 def token_attivo():
-    """Token del profilo attivo; migra il token legacy solo dopo aver verificato /Users/Me."""
+    """Legge il token del profilo attivo senza rete e senza modificare dati o credenziali."""
     profilo = profili.attivo()
-    profilo_id = profilo["id"]
-    archivio = credenziali.carica(profilo_id)
+    archivio = credenziali.carica(profilo["id"])
     if archivio is not None:
         token = archivio.get("token")
         if not isinstance(token, str) or not token:
@@ -504,6 +503,28 @@ def token_attivo():
         uid = archivio.get("jellyfin_id")
         if uid and profilo.get("jellyfin_id") and profilo.get("jellyfin_id") != uid:
             raise RuntimeError("L'identità dell'archivio credenziali non coincide con il profilo attivo.")
+        return token
+    # Compatibilità in sola lettura: il vecchio token globale appartiene solo al profilo principale.
+    if profilo["id"] != "principale":
+        return None
+    token = impostazioni.carica().get("jellyfin_token")
+    if token is not None and (not isinstance(token, str) or not token):
+        raise RuntimeError("Il token Jellyfin legacy non è valido.")
+    return token
+
+
+def migra_credenziali_legacy():
+    """Migra esplicitamente le credenziali legacy dopo verifica Jellyfin; non è una funzione di lettura."""
+    profilo = profili.attivo()
+    profilo_id = profilo["id"]
+    archivio = credenziali.carica(profilo_id)
+    imp = impostazioni.carica()
+
+    if archivio is not None:
+        token = archivio.get("token")
+        if not isinstance(token, str) or not token:
+            raise RuntimeError("Archivio credenziali del profilo privo di un token valido.")
+        uid = archivio.get("jellyfin_id")
         if not profilo.get("jellyfin_id"):
             identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
             verificato = identita.get("Id") if isinstance(identita, dict) else None
@@ -511,17 +532,14 @@ def token_attivo():
                 raise RuntimeError("Non posso associare il token all'identità del profilo: verifica Jellyfin non riuscita.")
             profili.aggiorna_identita(profilo_id, verificato,
                                       str(identita.get("Name") or archivio.get("utente") or profilo["nome"]))
-        if profilo_id == "principale":
-            imp = impostazioni.carica()
-            if any(k in imp for k in ("jellyfin_password", "jellyfin_token", "jellyfin_id")):
-                for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
-                    imp.pop(chiave, None)
-                impostazioni.salva(imp)
+        if profilo_id == "principale" and any(k in imp for k in ("jellyfin_password", "jellyfin_token", "jellyfin_id")):
+            for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
+                imp.pop(chiave, None)
+            impostazioni.salva(imp)
         return token
-    # Il vecchio token globale appartiene esclusivamente al profilo principale.
+
     if profilo_id != "principale":
         return None
-    imp = impostazioni.carica()
     token = imp.get("jellyfin_token")
     if not token:
         return None
@@ -530,9 +548,9 @@ def token_attivo():
     if not isinstance(uid, str) or not uid:
         raise RuntimeError("Non posso migrare il vecchio token: Jellyfin non ha verificato l'identità.")
     registro_precedente = profili.carica()
+    nome = str(identita.get("Name") or imp.get("jellyfin_utente") or "Utente")
     try:
-        profili.aggiorna_identita("principale", uid,
-                                  str(identita.get("Name") or imp.get("jellyfin_utente") or "Utente"))
+        profili.aggiorna_identita("principale", uid, nome)
         credenziali.salva("principale", {"utente": str(identita.get("Name") or imp.get("jellyfin_utente") or ""),
                                          "password": str(imp.get("jellyfin_password") or ""),
                                          "token": token, "jellyfin_id": uid})

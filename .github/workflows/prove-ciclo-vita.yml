@@ -21,6 +21,7 @@ on:
       - "core/ui_web_pagine.py"
       - "ui_web/pagine.js"
       - "ui_web/app.css"
+      - "ui_web/app.js"
       - "core/monitor_risorse.py"
       - "prove/prove_monitor_risorse.py"
       - "prove/prove_centro_controllo.py"
@@ -54,7 +55,9 @@ jobs:
       - name: Compila i moduli interessati
         run: python -m py_compile MyCinema.py ui/impostazioni.py core/streaming.py core/osserva.py core/sfondo.py core/fuori_casa.py core/notifiche_tel.py core/visti_telefono.py core/raccolta.py core/attivita.py core/sincronia_sub.py core/pc_leggero.py core/backup.py core/sincronizza.py core/android.py core/media.py ui/pagine_media.py ui/sincronizza_ui.py prove/prove_ciclo_vita.py prove/prove_backup.py prove/prove_ripristino.py prove/prove_android.py core/archivio_db.py prove/prove_archivio_db.py core/catalogo.py prove/prove_catalogo.py core/diagnostica.py prove/prove_diagnostica.py core/monitor_risorse.py prove/prove_monitor_risorse.py prove/prove_centro_controllo.py
       - name: Verifica sintassi JavaScript nuova grafica
-        run: node --check ui_web/pagine.js
+        run: |
+          node --check ui_web/pagine.js
+          node --check ui_web/app.js
       - name: Prove diagnostica Centro controllo server
         run: python prove/prove_centro_controllo.py
       - name: Prove monitoraggio risorse PC

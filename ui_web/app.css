@@ -935,3 +935,23 @@ body.menu-fisso #barra:hover { box-shadow: none; }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Home cinematografica: controlli hero accessibili e interazione chiara */
+.hero-punti button:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
+.hero-testi .azioni { margin-top: 2px; }
+.hero-testi .b-play { min-width: 142px; justify-content: center; }
+.hero-slide[aria-hidden="true"] { pointer-events: none; }
+@media (max-width: 640px) {
+  .hero-slide::after {
+    background:
+      linear-gradient(0deg, rgba(7, 7, 11, .98) 0%, rgba(7, 7, 11, .72) 48%, rgba(7, 7, 11, .18) 100%),
+      linear-gradient(180deg, rgba(7, 7, 11, .35), transparent 28%);
+  }
+  .hero-motivo { font-size: 11px; margin-bottom: 8px; }
+  .hero h1 { line-height: 1.02; margin-bottom: 10px; }
+  .hero p.trama { margin: 10px 0 15px; }
+  .hero-testi .azioni { gap: 8px; }
+  .hero-testi .azioni .b { height: 42px; padding: 0 16px; font-size: 13.5px; }
+  .hero-punti { bottom: 24px; }
+}

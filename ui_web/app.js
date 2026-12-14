@@ -188,11 +188,24 @@ async function paginaHome() {
   if (window.avvisiHome) avvisiHome();
 }
 function avviaHero(ev) {
-  let i = 0;
+  let i = 0, toccoX = null;
+  const hero = $(".hero");
+  const punti = $$(".hero-punti button");
+  const movimentoRidotto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mostra = (n) => {
     i = (n + ev.length) % ev.length;
-    $$(".hero-slide").forEach((s, k) => s.classList.toggle("attiva", k === i));
-    $$(".hero-punti button").forEach((b, k) => { b.classList.toggle("attivo", k === i); b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; });
+    $$(".hero-slide").forEach((s, k) => {
+      const attiva = k === i;
+      s.classList.toggle("attiva", attiva);
+      s.setAttribute("aria-hidden", String(!attiva));
+    });
+    punti.forEach((b, k) => {
+      const attivo = k === i;
+      b.classList.toggle("attivo", attivo);
+      b.setAttribute("aria-selected", String(attivo));
+      b.setAttribute("tabindex", attivo ? "0" : "-1");
+      b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
+    });
     const t = ev[i];
     const guarda = t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
     $("#hero-testi").innerHTML = `
@@ -209,17 +222,40 @@ function avviaHero(ev) {
     p.style.display = t.poster ? "block" : "none";
     sfondoApp(t.poster || t.sfondo);
   };
-  mostra(0);
-  $$(".hero-punti button").forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
-  const hero = $(".hero");
   const riparti = () => {
     clearInterval(timerHero);
     hero.classList.remove("in-pausa");
-    timerHero = setInterval(() => { if (!hero.classList.contains("in-pausa")) mostra(i + 1); }, 9000);
-    $$(".hero-punti button").forEach((b) => { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; });
+    if (movimentoRidotto || ev.length < 2) return;
+    timerHero = setInterval(() => {
+      if (!hero.classList.contains("in-pausa") && !document.hidden && !hero.contains(document.activeElement)) mostra(i + 1);
+    }, 9000);
   };
+  mostra(0);
+  punti.forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
   hero.addEventListener("mouseenter", () => hero.classList.add("in-pausa"));
-  hero.addEventListener("mouseleave", () => riparti());
+  hero.addEventListener("mouseleave", () => { if (!hero.contains(document.activeElement)) riparti(); });
+  hero.addEventListener("focusin", () => hero.classList.add("in-pausa"));
+  hero.addEventListener("focusout", (e) => { if (!hero.contains(e.relatedTarget)) riparti(); });
+  hero.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    mostra(i + (e.key === "ArrowRight" ? 1 : -1));
+    punti[i]?.focus();
+    riparti();
+  });
+  hero.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    toccoX = e.clientX;
+    hero.classList.add("in-pausa");
+  }, { passive: true });
+  hero.addEventListener("pointerup", (e) => {
+    if (toccoX === null) return;
+    const delta = e.clientX - toccoX;
+    toccoX = null;
+    if (Math.abs(delta) > 45) mostra(i + (delta < 0 ? 1 : -1));
+    riparti();
+  }, { passive: true });
+  hero.addEventListener("pointercancel", () => { toccoX = null; riparti(); }, { passive: true });
   riparti();
 }
 function collegaFile() {

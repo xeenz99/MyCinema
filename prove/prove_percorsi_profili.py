@@ -223,6 +223,38 @@ class ProvePercorsiProfili(unittest.TestCase):
                 backup.ripristina_profilo("backup-uno", "secondo")
         self.assertEqual(originale.read_text(encoding="utf-8"), '[{"id":"non-toccare"}]')
 
+    def test_ripristino_selettivo_rimuove_credenziali_non_presenti_nel_backup(self):
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        profilo_backup = cart / "profili" / "secondo"
+        profilo_backup.mkdir(parents=True)
+        registro = profili.carica()
+        for voce in registro["profili"]:
+            if voce["id"] == "secondo":
+                voce["jellyfin_id"] = None
+                voce["jellyfin_utente"] = None
+        profili.salva(registro)
+        (cart / "profili.json").write_text(json.dumps(registro), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text("[]", encoding="utf-8")
+
+        attivo = self.root / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        (attivo / "da_vedere.json").write_text('[{"id":"precedente"}]', encoding="utf-8")
+        cred_attive = self.root / "credenziali" / "secondo.dpapi"
+        cred_attive.parent.mkdir(parents=True)
+        cred_attive.write_bytes(b"segreto-residuo")
+
+        with patch("core.backup.destinazione", return_value=base):
+            esito = backup.ripristina_profilo("backup-uno", "secondo")
+
+        self.assertEqual(json.loads((attivo / "da_vedere.json").read_text(encoding="utf-8")), [])
+        self.assertFalse(cred_attive.exists())
+        copia_sicurezza = Path(esito["sicurezza"]) / "MyCinema" / "credenziali" / "secondo.dpapi"
+        self.assertEqual(copia_sicurezza.read_bytes(), b"segreto-residuo")
+
     def test_ripristino_selettivo_rifiuta_profilo_non_presente_nel_backup(self):
         from core import backup
         destinazione_backup = tempfile.TemporaryDirectory()

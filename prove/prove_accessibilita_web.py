@@ -96,6 +96,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('.scheda-info { width: 100%; min-width: 0; max-width: none; }', CSS)
         self.assertIn('.pagina-std { width: 100%; padding: 88px 18px 24px; }', CSS)
         self.assertIn('.riepilogo { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }', CSS)
+        self.assertIn('.riepilogo > .etic {', CSS)
+        self.assertIn('flex: 1 1 100%;', CSS)
+        self.assertIn('overflow-wrap: anywhere;', CSS)
         self.assertIn('.hero-testi { left: 20px; right: auto; bottom: 82px; width: calc(100% - 40px); max-width: calc(100% - 40px); min-width: 0; }', CSS)
 
 

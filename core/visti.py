@@ -10,14 +10,14 @@ import os
 import re
 import threading
 
-from core import android, catalogo
+from core import android, catalogo, percorsi_profili
 
 _blocco = threading.Lock()
 RE_CARTELLA = re.compile(r"[\\/](?:Serie TV|Anime)[\\/]([^\\/]+)[\\/]", re.I)
 
 
 def _file():
-    return os.path.join(android.cartella_dati(), "visti.json")
+    return percorsi_profili.percorso_personale("visti.json")
 
 
 def carica():

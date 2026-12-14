@@ -29,7 +29,6 @@ from ui.tema import (ACC, BAD, BG, CARD, CARD2, DIM, LINE, LINE2, PRIM, PRIM_H, 
                      font, intestazione, sezione)
 
 APP = "MyCinema"
-migrazione.da_devicedesk()   # la prima volta porta qui libreria, impostazioni e chiavi che erano in DeviceDesk
 DATI = android.cartella_dati()
 diagnostica.configura_log(os.path.join(DATI, "mycinema.log"))
 
@@ -50,7 +49,7 @@ except Exception as errore_recupero:
     raise SystemExit(1)
 
 
-def svuota(w):
+# La migrazione legacy parte solo dopo aver recuperato eventuali transazioni interrotte.\nmigrazione.da_devicedesk()\n\n\ndef svuota(w):
     for c in w.winfo_children():
         c.destroy()
 

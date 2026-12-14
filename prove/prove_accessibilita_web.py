@@ -99,6 +99,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('.riepilogo > .etic {', CSS)
         self.assertIn('flex: 1 1 100%;', CSS)
         self.assertIn('overflow-wrap: anywhere;', CSS)
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', CSS)
+        self.assertIn('justify-content: center;', CSS)
         self.assertIn('.hero-testi { left: 20px; right: auto; bottom: 82px; width: calc(100% - 40px); max-width: calc(100% - 40px); min-width: 0; }', CSS)
 
 

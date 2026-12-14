@@ -203,17 +203,16 @@ def archivio(app):
 
 
 _pool_locandine = None
+_locandine_futures = set()
 _locandine_mem = collections.OrderedDict()   # (url, lato) -> immagine già rimpicciolita (le ultime 300)
 _blocco_loc = threading.Lock()
 _blocco_pool_loc = threading.Lock()
 _locandine_stop = threading.Event()
 
 
-def chiudi_lavori_media():
-    """Ferma la coda delle locandine quando MyCinema si chiude."""
+def chiudi_lavori_media(timeout=15):
+    """Ferma la coda locandine e attende i download attivi entro un limite."""
     global _pool_locandine
-    if _locandine_stop.is_set():
-        return
     _locandine_stop.set()
     with _blocco_pool_loc:
         if _pool_locandine is not None:
@@ -221,6 +220,20 @@ def chiudi_lavori_media():
                 _pool_locandine.shutdown(wait=False, cancel_futures=True)
             except Exception:
                 logging.exception("chiusura worker locandine")
+                return False
+        futures = tuple(_locandine_futures)
+    if not futures:
+        return True
+    try:
+        from concurrent.futures import wait
+        _, pendenti = wait(futures, timeout=max(0, timeout))
+        if pendenti:
+            logging.error("Arresto incompleto: %d download locandine ancora attivi.", len(pendenti))
+            return False
+        return True
+    except Exception:
+        logging.exception("attesa worker locandine")
+        return False
 
 
 def _miniatura(url, lato, stop=None):
@@ -295,7 +308,8 @@ def mostra_locandina(widget, url, lato=(120, 170)):
             import concurrent.futures
             _pool_locandine = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="locandine")
         try:
-            _pool_locandine.submit(lavora)
+            futuro = _pool_locandine.submit(lavora)
+            _locandine_futures.add(futuro)
         except RuntimeError:
             if not _locandine_stop.is_set():
                 logging.exception("avvio worker locandina")

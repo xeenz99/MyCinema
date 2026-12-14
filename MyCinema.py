@@ -1023,7 +1023,7 @@ class App(ctk.CTk):
         self._chiusura.set()
         self._sentinella_stop.set()
         ciclo_vita.annulla_timer(self)
-        chiudi_lavori_media()
+        locandine_ok = chiudi_lavori_media(timeout=15)
         osservatore = getattr(self, "osservatore_raccolta", None)
         osservatore_ok = True
         if osservatore is not None:
@@ -1058,7 +1058,8 @@ class App(ctk.CTk):
             istanza_ok = False
         if not istanza_ok:
             logging.error("Arresto incompleto: il listener dell'istanza unica è ancora attivo.")
-        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok and istanza_ok)
+        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok and istanza_ok
+                                and locandine_ok)
         return self._arresto_ok
 
     def destroy(self):

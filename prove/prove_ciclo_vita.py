@@ -158,12 +158,28 @@ class ProveCicloVita(unittest.TestCase):
         pagine_media._locandine_stop.clear()
         pagine_media._pool_locandine = pool
         try:
-            pagine_media.chiudi_lavori_media()
-            pagine_media.chiudi_lavori_media()
+            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
+            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
             self.assertTrue(pagine_media._locandine_stop.is_set())
-            self.assertEqual(pool.chiusure, [{"wait": False, "cancel_futures": True}])
+            self.assertEqual(pool.chiusure, [{"wait": False, "cancel_futures": True},
+                                             {"wait": False, "cancel_futures": True}])
         finally:
             pagine_media._pool_locandine = None
+            pagine_media._locandine_futures.clear()
+            pagine_media._locandine_stop.clear()
+
+    def test_chiusura_attende_worker_locandine_e_segnala_timeout(self):
+        from concurrent.futures import Future
+        futuro = Future()
+        pagine_media._locandine_stop.clear()
+        pagine_media._locandine_futures = {futuro}
+        pagine_media._pool_locandine = None
+        try:
+            self.assertFalse(pagine_media.chiudi_lavori_media(timeout=0.01))
+            futuro.set_result(None)
+            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
+        finally:
+            pagine_media._locandine_futures.clear()
             pagine_media._locandine_stop.clear()
 
     def test_locandina_non_accoda_lavori_dopo_chiusura(self):

@@ -754,6 +754,10 @@ class App(ctk.CTk):
                 logging.exception("pc leggero")
         self.after(t(10 * 60, 20), lambda: ciclo_vita.avvia_thread(self, self._chiusura, _anteprime, nome="manutenzione-jellyfin"))
         self.after(t(12 * 60, 60), self._correggi_sigle)
+        try:   # dopo un aggiornamento l'avvio con Windows deve passare dall'avviatore, non da una versione vecchia
+            sfondo.ripara_avvio()
+        except Exception:
+            logging.exception("riallineamento avvio con Windows")
         if not self.imp.get("avvio_impostato"):
             # MyCinema lavora in sottofondo (raccolta, PC sveglio mentre guardi): di base parte con Windows
             try:
@@ -1492,16 +1496,11 @@ if __name__ == "__main__":
     # L'avviatore versionato considera riuscito l'avvio solo dopo che la UI ha
     # completato la fase iniziale; in caso contrario può tornare alla versione precedente.
     def _segnala_avvio_launcher():
-        marker = os.environ.get("MYCINEMA_LAUNCHER_READY")
-        if not marker:
-            return
-        try:
-            temporaneo = marker + ".tmp"
-            with open(temporaneo, "w", encoding="utf-8") as f:
-                f.write(VERSIONE)
-            os.replace(temporaneo, marker)
-        except OSError:
-            logging.exception("Impossibile segnalare l'avvio al launcher")
+        from core import segnale_launcher
+        segnale_launcher.segnala(segnale_launcher.PRONTO, VERSIONE)
+        scartata = segnale_launcher.versione_scartata()
+        if scartata:
+            logging.warning("L'avviatore è tornato a questa versione perché la %s non partiva", scartata)
     app.after(5000, _segnala_avvio_launcher)
     if os.environ.get("MYCINEMA_FOTO"):
         giro_di_prova(app, os.environ["MYCINEMA_FOTO"])

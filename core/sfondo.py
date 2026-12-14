@@ -11,10 +11,32 @@ ARG_SFONDO = "--sfondo"
 
 
 # --------------------------------------------------------------------------- avvio con Windows
+NOME_LAUNCHER = "MyCinemaLauncher.exe"
+
+
+def percorso_launcher(eseguibile=None):
+    """L'avviatore dell'installazione a cui appartiene questo eseguibile, o None.
+
+    Layout: <installazione>\\MyCinemaLauncher.exe e <installazione>\\versions\\<versione>\\MyCinema.exe
+    (oppure l'installazione «piatta» di prima, con l'eseguibile accanto all'avviatore)."""
+    exe = os.path.abspath(eseguibile or sys.executable)
+    cartella = os.path.dirname(exe)
+    candidati = [cartella]
+    if os.path.basename(os.path.dirname(cartella)).lower() == "versions":
+        candidati.insert(0, os.path.dirname(os.path.dirname(cartella)))
+    for radice in candidati:
+        launcher = os.path.join(radice, NOME_LAUNCHER)
+        if os.path.isfile(launcher):
+            return launcher
+    return None
+
+
 def comando_avvio():
-    """Comando che Windows esegue all'accesso: parte nascosto, solo con l'icona vicino all'orologio."""
+    """Comando che Windows esegue all'accesso: parte nascosto, solo con l'icona vicino all'orologio.
+    Nel programma installato passa SEMPRE dall'avviatore, così dopo un aggiornamento parte la versione attiva."""
     if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" {ARG_SFONDO}'
+        launcher = percorso_launcher()
+        return f'"{launcher or sys.executable}" {ARG_SFONDO}'
     pyw = sys.executable.replace("python.exe", "pythonw.exe")
     script = os.path.abspath(sys.argv[0])
     return f'"{pyw}" "{script}" {ARG_SFONDO}'
@@ -30,6 +52,34 @@ def avvio_attivo():
             return bool(valore)
     except OSError:
         return False
+
+
+def _leggi_run():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHIAVE_RUN) as k:
+            return winreg.QueryValueEx(k, NOME_RUN)[0]
+    except OSError:
+        return None
+
+
+def ripara_avvio(leggi=None, scrivi=None):
+    """Se l'avvio con Windows è attivo ma punta a un altro eseguibile (es. una versione vecchia in versions\\,
+    oppure direttamente al programma invece che all'avviatore), lo riallinea. Restituisce True se l'ha cambiato."""
+    if leggi is None:
+        if os.name != "nt":
+            return False
+        leggi = _leggi_run
+    scrivi = scrivi or (lambda: imposta_avvio(True))
+    attuale = leggi()
+    if not attuale:
+        return False   # avvio con Windows spento: lo decide l'utente
+    atteso = comando_avvio()
+    if attuale.strip() == atteso:
+        return False
+    scrivi()
+    logging.info("avvio con Windows riallineato: %s -> %s", attuale, atteso)
+    return True
 
 
 def imposta_avvio(attivo):
@@ -114,6 +164,9 @@ def istanza_unica(mostra):
     try:
         with socket.create_connection(("127.0.0.1", PORTA), timeout=0.5) as c:
             c.sendall(b"mostra")
+        # Non è un guasto: l'avviatore non deve tornare alla versione precedente.
+        from core import segnale_launcher
+        segnale_launcher.segnala(segnale_launcher.ISTANZA)
         os._exit(0)
     except OSError:
         pass

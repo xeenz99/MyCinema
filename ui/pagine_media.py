@@ -1922,7 +1922,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
             app.after(0, lambda: app.notifica("Raccolta: da controllare",
                                               f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
             try:   # sul telefono, con «Va bene» e «Lascia stare»
-                raccolta.avvisa_telefono(dubbi)
+                raccolta.avvisa_telefono(dubbi, app=app, stop=app._chiusura)
             except Exception:
                 logging.exception("raccolta: avviso sul telefono")
         if pg and (fatti or len(dubbi) != prima):
@@ -3426,7 +3426,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 from core import notifiche_tel
                 notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
                                     "Non rispondeva da qualche minuto: l'ho fatto ripartire." if ok else
-                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.", stop=stop)
+                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.", stop=stop, app=app)
             except Exception:
                 logging.exception("riavvio Jellyfin")
             finally:
@@ -3482,7 +3482,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 try:
                     from core import visti_telefono
                     fatti = visti_telefono.gestisci_risposte(
-                        lambda portati: app.after(0, lambda: dopo_raccolta(app, portati, avvisa=False)))
+                        lambda portati: app.after(0, lambda: dopo_raccolta(app, portati, avvisa=False)),
+                        app=app, stop=stop)
                     if fatti:
                         logging.info("visti dal telefono: %s", ", ".join(fatti))
                         app.after(0, lambda: app.notifica("Visto dal telefono ✓", ", ".join(fatti)))

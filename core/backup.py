@@ -376,13 +376,15 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
         if os.path.dirname(staging_root) != parent or os.path.islink(staging_root):
             continue
         journal = os.path.join(staging_root, "ripristino.json")
+        if os.path.islink(journal):
+            raise RuntimeError(f"Journal di recupero non sicuro: {journal}")
         if not os.path.isfile(journal):
             shutil.rmtree(staging_root, ignore_errors=True)
             continue
         try:
             with open(journal, encoding="utf-8") as f:
                 dati = json.load(f)
-            if not isinstance(dati, dict) or dati.get("versione") != 1:
+            if not isinstance(dati, dict) or type(dati.get("versione")) is not int or dati.get("versione") != 1:
                 raise ValueError("Versione o struttura del journal non supportata")
             profilo_id = dati.get("profilo_id")
             if not isinstance(profilo_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", profilo_id):

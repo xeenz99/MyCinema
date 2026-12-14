@@ -44,6 +44,8 @@ def _valida(dati):
         if not isinstance(nome, str) or not nome.strip() or len(nome) > 80:
             raise ValueError("Nome profilo non valido.")
         ids.add(pid)
+        if "dati_migrati" in voce and not isinstance(voce["dati_migrati"], bool):
+            raise ValueError("Stato di migrazione profilo non valido.")
         uid = voce.get("jellyfin_id")
         if uid:
             if not isinstance(uid, str) or len(uid) > 128:

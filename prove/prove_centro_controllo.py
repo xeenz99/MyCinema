@@ -109,6 +109,36 @@ def prova_registro_lavori():
     assert storico[0]["titolo"] == "Prova errore" and storico[0]["esito"] == "errore"
 
 
+def prova_diagnostica_accesso():
+    import io
+    import urllib.error
+    from unittest.mock import patch
+    from core import streaming
+
+    class Risposta:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    with patch("core.streaming.urllib.request.urlopen", return_value=Risposta()):
+        assert streaming.diagnostica_accesso("token-di-prova") == {"stato": "ok"}
+    errore_401 = urllib.error.HTTPError("url", 401, "Unauthorized", {}, io.BytesIO(b""))
+    with patch("core.streaming.urllib.request.urlopen", side_effect=errore_401):
+        risultato = streaming.diagnostica_accesso("token-segreto")
+        assert risultato == {"stato": "token_non_valido", "codice": 401}
+        assert "token-segreto" not in repr(risultato)
+    errore_503 = urllib.error.HTTPError("url", 503, "Unavailable", {}, io.BytesIO(b""))
+    with patch("core.streaming.urllib.request.urlopen", side_effect=errore_503):
+        assert streaming.diagnostica_accesso("token") == {"stato": "api_non_disponibile", "codice": 503}
+    with patch("core.streaming.urllib.request.urlopen",
+               side_effect=urllib.error.URLError("rete assente")):
+        assert streaming.diagnostica_accesso("token") == {"stato": "rete_non_raggiungibile"}
+    print("OK verifica accesso Jellyfin: autenticazione, API e rete")
+
+
 if __name__ == "__main__":
     prova_registro_lavori()
     print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")
+    prova_diagnostica_accesso()

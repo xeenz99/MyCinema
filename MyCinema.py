@@ -33,6 +33,22 @@ migrazione.da_devicedesk()   # la prima volta porta qui libreria, impostazioni e
 DATI = android.cartella_dati()
 diagnostica.configura_log(os.path.join(DATI, "mycinema.log"))
 
+# Prima di caricare profili e credenziali, annulla eventuali ripristini interrotti
+# da arresto forzato o perdita di alimentazione.
+try:
+    from core import backup
+    PROFILI_RECUPERATI = backup.recupera_ripristini_profili_interrotti(DATI)
+except Exception as errore_recupero:
+    logging.exception("recupero ripristino profilo interrotto")
+    messagebox.showerror(
+        "Recupero profilo necessario",
+        "MyCinema ha trovato un ripristino interrotto e non è riuscito a completare "
+        "il recupero automatico. I file temporanei sono stati conservati. "
+        "Non eliminare le cartelle di backup o di recupero.\\n\\n"
+        + str(errore_recupero)
+    )
+    raise SystemExit(1)
+
 
 def svuota(w):
     for c in w.winfo_children():

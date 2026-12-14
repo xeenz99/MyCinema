@@ -1,6 +1,9 @@
 """Pagina Impostazioni."""
 
 import os
+import subprocess
+import sys
+import threading
 import webbrowser
 
 import customtkinter as ctk
@@ -117,9 +120,152 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "📂  Apri", lambda: os.startfile(android.cartella_dati()) if os.name == "nt" else None,
                 primario=False, width=100).pack()
         self._backup_sezione(area, riquadro, imp)
+
+        # Profili personali Jellyfin: i segreti restano nell'archivio DPAPI.
+        from core import profili
+        sezione(area, "Profili").grid(row=20, column=0, sticky="w", pady=(14, 4))
+        voci_profili = profili.elenco()
+        self._profili_mappa = {}
+        for voce in voci_profili:
+            account = voce.get("jellyfin_utente") or "account non collegato"
+            etichetta_profilo = f"{voce['nome']} · {account} · {voce['id'][:6]}"
+            self._profili_mappa[etichetta_profilo] = voce["id"]
+        attivo = profili.attivo()
+        attivo_label = next((k for k, v in self._profili_mappa.items() if v == attivo["id"]),
+                            attivo["nome"])
+        dx = riquadro(21, "Profilo attivo", "Ogni profilo usa il proprio account Jellyfin, la propria cronologia e la propria lista Da vedere. "
+                                               "Il cambio profilo riavvia MyCinema in modo controllato.")
+        self.profilo_scelta = ctk.StringVar(value=attivo_label)
+        self.profilo_menu = ctk.CTkOptionMenu(dx, values=list(self._profili_mappa) or [attivo_label],
+                                               variable=self.profilo_scelta, width=220, height=28)
+        self.profilo_menu.pack(pady=(0, 5))
+        bottone(dx, "Attiva profilo", self._attiva_profilo, width=145, height=28).pack(pady=(3, 0))
+        bottone(dx, "Aggiungi account Jellyfin", self._aggiungi_profilo,
+                primario=False, width=190, height=28).pack(pady=(5, 0))
         dx = riquadro(13, "Progetto su GitHub", "Codice, novità e segnalazioni.")
         bottone(dx, "Apri pagina", lambda: webbrowser.open(f"https://github.com/{aggiornamenti.repo()}"),
                 primario=False, width=120).pack()
+
+
+    def _aggiorna_menu_profili(self, selezionato=None):
+        from core import profili
+        voci = profili.elenco()
+        self._profili_mappa = {}
+        for voce in voci:
+            account = voce.get("jellyfin_utente") or "account non collegato"
+            etichetta_profilo = f"{voce['nome']} · {account} · {voce['id'][:6]}"
+            self._profili_mappa[etichetta_profilo] = voce["id"]
+        attivo = selezionato or profili.id_attivo()
+        etichetta_attiva = next((k for k, v in self._profili_mappa.items() if v == attivo),
+                                next(iter(self._profili_mappa), "Nessun profilo"))
+        self.profilo_menu.configure(values=list(self._profili_mappa) or [etichetta_attiva])
+        self.profilo_scelta.set(etichetta_attiva)
+
+    def _aggiungi_profilo(self):
+        from tkinter import messagebox
+        w = ctk.CTkToplevel(self.app)
+        w.title("Aggiungi account Jellyfin")
+        w.geometry("430x360")
+        w.resizable(False, False)
+        w.configure(fg_color=tema.BG)
+        w.transient(self.app)
+        w.grab_set()
+        etichetta(w, "Nuovo profilo", TXT, 17, True).pack(anchor="w", padx=20, pady=(18, 4))
+        etichetta(w, "Accedi con l'account Jellyfin da associare. La password e il token saranno cifrati con Windows.",
+                  DIM, 12, anchor="w", justify="left", wraplength=380).pack(anchor="w", padx=20, pady=(0, 14))
+
+        campi = {}
+        for chiave, testo, segreto in (("nome", "Nome del profilo", False),
+                                       ("utente", "Nome utente Jellyfin", False),
+                                       ("password", "Password Jellyfin", True)):
+            etichetta(w, testo, TXT, 12).pack(anchor="w", padx=20, pady=(7, 3))
+            campo = ctk.CTkEntry(w, width=380, height=34, show="*" if segreto else "")
+            campo.pack(padx=20, fill="x")
+            campi[chiave] = campo
+        stato = etichetta(w, "", DIM, 11)
+        stato.pack(anchor="w", padx=20, pady=(8, 0))
+        riga = ctk.CTkFrame(w, fg_color="transparent")
+        riga.pack(fill="x", padx=20, pady=14)
+
+        def collega():
+            nome = campi["nome"].get().strip()
+            utente = campi["utente"].get().strip()
+            password = campi["password"].get()
+            if not nome or not utente or not password:
+                messagebox.showwarning("MyCinema", "Compila tutti e tre i campi.", parent=w)
+                return
+            conferma.configure(state="disabled")
+            stato.configure(text="Verifico l'account con Jellyfin…")
+            from core import ciclo_vita, streaming
+
+            def lavora():
+                try:
+                    voce = streaming.crea_profilo_autenticato(nome, utente, password)
+                    errore = None
+                except Exception as exc:
+                    voce, errore = None, str(exc)
+
+                def concluso():
+                    if not w.winfo_exists():
+                        return
+                    conferma.configure(state="normal")
+                    if errore:
+                        stato.configure(text="Accesso non riuscito.")
+                        messagebox.showerror("MyCinema", errore, parent=w)
+                        return
+                    self._aggiorna_menu_profili()
+                    w.destroy()
+                    self.app.stato(f"Profilo «{voce['nome']}» aggiunto. Puoi attivarlo dalle Impostazioni.")
+                    messagebox.showinfo("MyCinema", "Account verificato e salvato in modo cifrato. Il profilo è pronto.")
+                try:
+                    self.app.after(0, concluso)
+                except Exception:
+                    pass
+
+            ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="autenticazione-profilo-jellyfin")
+            # Il thread gestito dal ciclo di vita aggiorna la finestra al termine.
+            # Il callback viene accodato senza trasferire password o token nei log.
+            threading.Thread(target=lambda: None, daemon=True)
+
+        bottone(riga, "Annulla", w.destroy, primario=False, width=110).pack(side="right", padx=(8, 0))
+        conferma = bottone(riga, "Verifica e aggiungi", collega, width=150)
+        conferma.pack(side="right")
+
+    def _attiva_profilo(self):
+        from tkinter import messagebox
+        from core import profili, streaming
+        scelto = self._profili_mappa.get(self.profilo_scelta.get())
+        precedente = profili.id_attivo()
+        if not scelto or scelto == precedente:
+            return
+        try:
+            streaming.verifica_profilo(scelto)
+        except Exception as exc:
+            messagebox.showerror("MyCinema", f"Non posso attivare questo profilo: {exc}")
+            return
+        nome = next((v["nome"] for v in profili.elenco() if v["id"] == scelto), "profilo")
+        if not messagebox.askyesno("Cambio profilo", f"Attivo «{nome}»? MyCinema fermerà i lavori in sicurezza e si riavvierà."):
+            return
+        if not self.app._ferma_lavori():
+            messagebox.showerror("MyCinema", "Cambio annullato: alcuni lavori o salvataggi non sono terminati.")
+            return
+        try:
+            profili.imposta_attivo(scelto)
+            if getattr(sys, "frozen", False):
+                comando = [sys.executable, *sys.argv[1:]]
+            else:
+                comando = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+            subprocess.Popen(comando, cwd=os.path.dirname(os.path.abspath(sys.argv[0])) or None,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as exc:
+            try:
+                profili.imposta_attivo(precedente)
+            except Exception:
+                pass
+            messagebox.showerror("MyCinema", f"Non sono riuscito a riavviare MyCinema: {exc}. Il profilo precedente è stato ripristinato; riapri l'applicazione.")
+            self.app.esci()
+            return
+        self.app.esci()
 
     def _backup_sezione(self, area, riquadro, imp):
         from core import backup

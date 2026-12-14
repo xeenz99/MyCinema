@@ -135,10 +135,40 @@ def prova_diagnostica_accesso():
     with patch("core.streaming.urllib.request.urlopen",
                side_effect=urllib.error.URLError("rete assente")):
         assert streaming.diagnostica_accesso("token") == {"stato": "rete_non_raggiungibile"}
+
     print("OK verifica accesso Jellyfin: autenticazione, API e rete")
+
+
+def prova_diagnostica_porta_rete():
+    from unittest.mock import patch
+    from core import streaming
+
+    class Connessione:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    with patch("core.streaming.socket.create_connection", return_value=Connessione()):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "raggiungibile_in_rete", "locale": True, "rete": True}
+
+    with patch("core.streaming.socket.create_connection",
+               side_effect=[Connessione(), OSError("connessione LAN rifiutata")]):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "rete_non_raggiungibile", "locale": True, "rete": False}
+
+    with patch("core.streaming.socket.create_connection", side_effect=OSError("server spento")):
+        esito = streaming.diagnostica_porta_rete("192.168.1.20")
+        assert esito == {"stato": "server_non_raggiungibile", "locale": False, "rete": False}
+
+    esito = streaming.diagnostica_porta_rete("127.0.0.1")
+    assert esito["stato"] == "ip_locale_non_disponibile"
+    print("OK controllo porta 8096: locale, rete e server spento")
 
 
 if __name__ == "__main__":
     prova_registro_lavori()
     print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")
     prova_diagnostica_accesso()
+    prova_diagnostica_porta_rete()

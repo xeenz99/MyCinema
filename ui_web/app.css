@@ -557,6 +557,21 @@ a.riga { cursor: pointer; }
 .consiglio .dove { margin-top: 8px; font-size: 12px; }
 .consiglio .dove .servizio { padding: 2px 9px; }
 .consiglio .az { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; flex-wrap: wrap; }
+.consiglio { position: relative; }
+.consiglio .scarta { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .06); color: var(--debole); cursor: pointer; opacity: .7; transition: opacity .2s, background .2s, color .2s; }
+.consiglio .scarta svg { width: 15px; height: 15px; }
+.consiglio:hover .scarta, .consiglio .scarta:focus-visible { opacity: 1; }
+.consiglio .scarta:hover { background: rgba(255, 77, 109, .18); color: #ff8fa3; }
+.consiglio h3 { padding-right: 32px; }
+.filtri-consigli { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: -6px 0 20px; }
+.filtri-consigli select { width: auto; min-width: 150px; }
+.chip-generi { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-generi button { border: 1px solid var(--bordo); background: rgba(255, 255, 255, .04); color: var(--tenue); border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 650; cursor: pointer; }
+.chip-generi button:hover { color: var(--testo); border-color: rgba(255, 255, 255, .25); }
+.chip-generi button.attivo { background: #fff; color: #0b0b10; border-color: #fff; }
+.righe-consigli { margin: 10px -56px 0; }
+.righe-consigli button.card { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 
 .lista-ep { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .lista-ep span { padding: 3px 9px; border-radius: 8px; background: rgba(255, 122, 61, .12); color: #ffa173; font-size: 12px; font-weight: 700; }
@@ -916,6 +931,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .avvisi-home { padding: 0 18px; margin-top: -28px; margin-bottom: 36px; }
   .avviso-home { gap: 10px; padding: 11px 12px; }
   .sezione { padding: 18px 18px 0; }
+  .righe-consigli { margin: 10px -18px 0; }
   .scheda-testa { align-items: flex-start; gap: 16px; padding: 84px 18px 16px; flex-direction: column; }
   .scheda-sfondo, .scheda-sfondo .img, .scheda-sfondo::after { min-height: 0; height: auto; }
   .scheda-sfondo .img, .scheda-sfondo::after { height: 460px; }

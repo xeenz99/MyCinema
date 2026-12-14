@@ -203,6 +203,65 @@ def _serie_breve(r):
             "url": f"https://www.themoviedb.org/tv/{r['id']}?language=it-IT", "tipo": "serie"}
 
 
+def generi(tipo):
+    """{id: nome} dei generi TMDB in italiano. tipo: "tv" o "movie"."""
+    d = chiama(f"/genre/{tipo}/list", durata=30 * 24 * 3600) or {}
+    return {g["id"]: g["name"] for g in d.get("genres") or [] if g.get("id")}
+
+
+def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
+    """Consigli di TMDB pesati su quanto ti è piaciuta ogni sorgente.
+
+    sorgenti: [{"tipo": "tv"|"movie", "id", "nome", "peso"}] (peso alto = finita, vista di recente, guardata molto).
+    Ogni consiglio porta «perche» (i nomi delle sorgenti che lo hanno suggerito, la più pesante prima), «generi»,
+    «punteggio» e «popolarita». In più «righe»: per le sorgenti più pesanti, i loro consigli («Perché hai visto…»)."""
+    visti = set(gia_visti)
+    punti, dati, motivi, per_sorgente = {}, {}, {}, []
+    nomi_generi = {"tv": generi("tv"), "movie": generi("movie")}
+    for s in sorted(sorgenti, key=lambda x: -x["peso"]):
+        if s["peso"] <= 0:
+            continue
+        risultati = (chiama(f"/{s['tipo']}/{s['id']}/recommendations") or {}).get("results", [])[:20]
+        suoi = []
+        for pos, r in enumerate(risultati):
+            k = (s["tipo"], r["id"])
+            if k in visti:
+                continue
+            # più in alto nella lista della sorgente = più simile
+            punti[k] = punti.get(k, 0) + s["peso"] * (1 + (r.get("vote_average") or 0) / 10) * (1 - pos / 40)
+            dati[k] = r
+            motivi.setdefault(k, [])
+            if s["nome"] not in motivi[k]:
+                motivi[k].append(s["nome"])
+            suoi.append(k)
+        per_sorgente.append((s, suoi))
+
+    def voce(k):
+        tipo, rid = k
+        r = dati[k]
+        v = _film(r) if tipo == "movie" else _serie_breve(r)
+        v.update({"perche": motivi.get(k, [])[:3], "punteggio": round(punti.get(k, 0), 3),
+                  "popolarita": r.get("popularity") or 0, "chiave": f"{tipo}:{rid}",
+                  "generi": [nomi_generi[tipo].get(g) for g in r.get("genre_ids") or [] if nomi_generi[tipo].get(g)]})
+        return v
+
+    out = {"serie": [], "anime": [], "film": [], "righe": []}
+    for k, _ in sorted(punti.items(), key=lambda kv: -kv[1]):
+        v = voce(k)
+        if not v["trama"]:
+            continue
+        gruppo = "anime" if v["anime"] else "film" if k[0] == "movie" else "serie"
+        if len(out[gruppo]) < quanti:
+            out[gruppo].append(v)
+    for s, suoi in per_sorgente[:righe]:
+        voci = [voce(k) for k in suoi if dati[k].get("overview")][:per_riga]
+        if len(voci) >= 4:
+            anime = sum(1 for v in voci if v["anime"]) * 2 > len(voci)
+            gruppo = "anime" if anime else "film" if s["tipo"] == "movie" else "serie"
+            out["righe"].append({"sorgente": s["nome"], "gruppo": gruppo, "voci": voci})
+    return out
+
+
 def consigli(ids_serie, ids_film, gia_visti=(), quanti=30):
     """Consigli veri di TMDB («chi ha guardato questa ha guardato anche…»), in italiano.
     Restituisce {"serie": [...], "anime": [...], "film": [...]} ordinati per quante volte sono consigliati."""

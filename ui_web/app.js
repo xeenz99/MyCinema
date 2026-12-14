@@ -196,6 +196,7 @@ function avviaHero(ev) {
   const punti = $$(".hero-punti button");
   const movimentoRidotto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mostra = (n) => {
+    if (!document.body.contains(hero)) return;
     i = (n + ev.length) % ev.length;
     $$(".hero-slide").forEach((s, k) => {
       const attiva = k === i;
@@ -230,6 +231,8 @@ function avviaHero(ev) {
     hero.classList.remove("in-pausa");
     if (movimentoRidotto || ev.length < 2) return;
     timerHero = setInterval(() => {
+      // pagina cambiata: il carosello della Home si ferma (prima cambiava lo sfondo delle altre pagine)
+      if (!document.body.contains(hero)) { clearInterval(timerHero); return; }
       if (!hero.classList.contains("in-pausa") && !document.hidden && !hero.contains(document.activeElement)) mostra(i + 1);
     }, 9000);
   };

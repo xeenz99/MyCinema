@@ -541,20 +541,30 @@ class Pagine:
             self._calcola_consigli(False, silenzioso=True)
         if c is None:
             return {"pronta": False, "calcolo": True, "tmdb": tmdb.attivo()}
+        scartati = set(impostazioni.carica().get("consigli_scartati") or [])
+
+        def scheda(i, gruppo):
+            voce = {"tipo": "film" if gruppo == "film" else "serie", "nome": i.get("nome") or i.get("titolo", ""),
+                    "anno": i.get("anno"), "immagine": i.get("immagine"), "trama": i.get("trama", ""),
+                    "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
+            return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
+                    "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
+                    "perche_generi": bool(i.get("perche_generi")), "generi": (i.get("generi") or [])[:4],
+                    "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
+                    "chiave": i.get("chiave") or f"n:{voce['nome']}",
+                    "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),
+                    "tmdb": voce["tmdb_id"], "tipo_tmdb": "movie" if gruppo == "film" else "tv",
+                    "url": i.get("url"), "in_lista": da_vedere.contiene(voce)}
+
         out = {}
-        for gruppo, voci in c.items():
-            lista = []
-            for i in voci:
-                voce = {"tipo": "film" if gruppo == "film" else "serie", "nome": i.get("nome") or i.get("titolo", ""),
-                        "anno": i.get("anno"), "immagine": i.get("immagine"), "trama": i.get("trama", ""),
-                        "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
-                lista.append({"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
-                              "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                              "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),
-                              "tmdb": voce["tmdb_id"], "tipo_tmdb": "movie" if gruppo == "film" else "tv",
-                              "url": i.get("url"), "in_lista": da_vedere.contiene(voce)})
-            out[gruppo] = lista
-        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out}
+        for gruppo in ("serie", "anime", "film"):
+            out[gruppo] = [scheda(i, gruppo) for i in c.get(gruppo) or [] if i.get("chiave") not in scartati]
+        righe = []
+        for r in c.get("righe") or []:
+            voci = [scheda(i, r["gruppo"]) for i in r["voci"] if i.get("chiave") not in scartati]
+            if len(voci) >= 4:
+                righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
+        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati)}
 
     def _calcola_consigli(self, forza, silenzioso=False):
         from core import media
@@ -1239,6 +1249,21 @@ class Pagine:
         return {"ok": True}
 
     # ------------------------------------------------------------------ consigliati, statistiche
+    def a_consigli_scarta(self, c):
+        """«Non mi interessa»: il titolo non viene più consigliato (per questo profilo)."""
+        k = str(c.get("chiave") or "")[:80]
+        if not k:
+            return {"ok": False, "errore": "titolo sconosciuto"}
+        scartati = list(impostazioni.carica().get("consigli_scartati") or [])
+        if k not in scartati:
+            scartati.append(k)
+            impostazioni.imposta("consigli_scartati", scartati[-2000:])
+        return {"ok": True}
+
+    def a_consigli_ripristina(self, c):
+        impostazioni.imposta("consigli_scartati", [])
+        return {"ok": True}
+
     def a_consigli(self, c):
         self.lavori._v.pop("consigli", None)
         return {"ok": bool(self._calcola_consigli(True))}

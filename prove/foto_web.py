@@ -231,6 +231,23 @@ for chiave in ("streaming", "statistiche", "consigli", "anteprima"):
         time.sleep(1)
     v = srv.pagine.lavori._v.get(chiave) or {}
     esiti["lavoro_" + chiave] = [v.get("esito"), v.get("testo")]
+# senza internet i consigli sono vuoti: per le schermate ne metto di finti (stessa forma di tmdb.consigli_pesati)
+_c = (srv.pagine.lavori._v.get("consigli") or {})
+if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):
+    def _finto(n, gruppo, generi, perche):
+        return {"id": 1000 + n, "nome": f"Consiglio {n}", "titolo": f"Consiglio {n}", "anno": str(2010 + n % 15),
+                "trama": "Una storia avvincente che ti terrà incollato allo schermo episodio dopo episodio.",
+                "immagine": None, "voto": round(6 + (n % 40) / 10, 1), "anime": gruppo == "anime",
+                "tipo": "film" if gruppo == "film" else "serie", "perche": perche, "generi": generi,
+                "punteggio": 100 - n, "popolarita": n, "chiave": f"{'movie' if gruppo == 'film' else 'tv'}:{1000 + n}"}
+    _gen = [["Dramma", "Crime"], ["Fantascienza", "Mistero"], ["Azione", "Avventura"], ["Commedia"]]
+    _ris = {g: [_finto(i + k * 100, g, _gen[i % 4], ["Breaking Bad", "Dark"][: 1 + i % 2]) for i in range(30)]
+            for k, g in enumerate(("serie", "anime", "film"))}
+    _ris["righe"] = [{"sorgente": "Breaking Bad", "gruppo": "serie", "voci": _ris["serie"][5:15]},
+                     {"sorgente": "Dark", "gruppo": "serie", "voci": _ris["serie"][10:20]}]
+    srv.pagine.lavori._v["consigli"] = {"chiave": "consigli", "titolo": "Cerco i consigli", "testo": "", "inizio": time.time(),
+                                        "fine": time.time(), "esito": "ok", "risultato": _ris, "frazione": None,
+                                        "silenzioso": True}
 with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
 

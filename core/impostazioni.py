@@ -22,7 +22,8 @@ PREDEFINITE = {
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
     "mentre_guardi": "basso",     # lavori pesanti mentre guardi: "basso" (a basso regime) o "pausa"
-    "cancella_finiti": "giorno",  # film finiti e finale di una serie: "subito" o "giorno" (dal giorno dopo)
+    "cancella_finiti": "giorno",
+    "consigli_scartati": [],      # titoli segnati «Non mi interessa» nei Consigliati (per profilo)  # film finiti e finale di una serie: "subito" o "giorno" (dal giorno dopo)
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente
     "auto_cancella": True,
     "pulizia_cestino": True,
@@ -39,7 +40,7 @@ _blocco = threading.RLock()
 _ultimo_recupero = None
 
 CHIAVI_PERSONALI = frozenset({
-    "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti",
+    "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
     "riepilogo_settimana", "riepilogo_ultimo",
 })

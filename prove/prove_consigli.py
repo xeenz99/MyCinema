@@ -1,0 +1,98 @@
+"""Consigliati: pesi delle sorgenti, motivazioni, righe «Perché hai visto…», titoli scartati."""
+import datetime as dt
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core import impostazioni, media, tmdb, ui_web_pagine  # noqa: E402
+
+OGGI = dt.date(2026, 12, 15)
+
+
+def serie(visti, hai=10, mancano=0):
+    return {"n_visti": visti, "stagioni": {1: {"hai": list(range(hai)), "_mancano_tutti": list(range(mancano))}}}
+
+
+class ProvePesi(unittest.TestCase):
+    def test_finita_di_recente_pesa_di_piu(self):
+        finita = media.peso_serie(serie(10), ["2026-12-10"], OGGI)
+        a_meta = media.peso_serie(serie(5), ["2026-12-10"], OGGI)
+        mai = media.peso_serie(serie(0), [], OGGI)
+        mollata = media.peso_serie(serie(2), ["2026-06-01"], OGGI)
+        vecchia = media.peso_serie(serie(10), ["2024-01-01"], OGGI)
+        self.assertGreater(finita, a_meta)
+        self.assertGreater(a_meta, mai)
+        self.assertGreater(finita, vecchia)
+        self.assertLess(mollata, 1)
+        self.assertLess(mai, 1)
+
+    def test_date_non_valide_ignorate(self):
+        self.assertGreater(media.peso_serie(serie(10), ["manuale", "telefono"], OGGI), 1)
+
+    def test_film(self):
+        self.assertGreater(media.peso_film(True, "2026-12-14", OGGI), media.peso_film(True, "2025-01-01", OGGI))
+        self.assertLess(media.peso_film(False), 1)
+
+
+class ProveConsigliPesati(unittest.TestCase):
+    def chiama(self, percorso, **k):
+        if percorso.startswith("/genre/"):
+            return {"genres": [{"id": 18, "name": "Dramma"}, {"id": 80, "name": "Crime"}]}
+        dati = {"/tv/1/recommendations": [10, 11, 12, 13, 14], "/tv/2/recommendations": [11, 20, 21, 22, 1],
+                "/movie/5/recommendations": [50, 51, 52, 53]}
+        return {"results": [{"id": i, "name": f"S{i}", "title": f"F{i}", "overview": "trama", "vote_average": 7,
+                             "genre_ids": [18], "popularity": i} for i in dati.get(percorso, [])]}
+
+    def test_motivi_punteggio_righe(self):
+        sorgenti = [{"tipo": "tv", "id": 1, "nome": "Dark", "peso": 4},
+                    {"tipo": "tv", "id": 2, "nome": "Lost", "peso": 0.4},
+                    {"tipo": "movie", "id": 5, "nome": "Dune", "peso": 2}]
+        with patch.object(tmdb, "chiama", side_effect=self.chiama):
+            out = tmdb.consigli_pesati(sorgenti, gia_visti={("tv", 1), ("tv", 2), ("movie", 5)})
+        nomi = [v["nome"] for v in out["serie"]]
+        self.assertEqual(nomi[0], "S11")                     # consigliato da entrambe
+        self.assertNotIn("S1", nomi)                         # già visto
+        s11 = out["serie"][0]
+        self.assertEqual(s11["perche"], ["Dark", "Lost"])    # prima la sorgente più pesante
+        self.assertEqual(s11["generi"], ["Dramma"])
+        self.assertLess(nomi.index("S10"), nomi.index("S20"))   # Dark pesa più di Lost
+        self.assertEqual([r["sorgente"] for r in out["righe"]], ["Dark", "Dune", "Lost"])
+        self.assertEqual(out["righe"][1]["gruppo"], "film")
+
+
+class ProveScartati(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
+        self._env.start()
+        impostazioni._cache.update({"firma": None, "dati": None})
+
+    def tearDown(self):
+        self._env.stop()
+        self.tmp.cleanup()
+
+    def test_non_mi_interessa_e_rimetti(self):
+        v = lambda n: {"nome": n, "chiave": f"tv:{n}", "tipo": "serie", "id": n, "trama": "t", "perche": ["Dark"]}
+        risultato = {"serie": [v(1), v(2)], "anime": [], "film": [], "righe": [{"sorgente": "Dark", "gruppo": "serie",
+                                                                              "voci": [v(1), v(2), v(3), v(4), v(5)]}]}
+        pag = SimpleNamespace(dati=SimpleNamespace(arc=lambda: SimpleNamespace(analisi=[])),
+                              lavori=SimpleNamespace(risultato=lambda k: risultato, in_corso=lambda k: False))
+        P = ui_web_pagine.Pagine
+        with patch("core.da_vedere.contiene", return_value=False):
+            self.assertTrue(P.a_consigli_scarta(pag, {"chiave": "tv:1"})["ok"])
+            d = P.p_consigliati(pag, {})
+        self.assertEqual([c["titolo"] for c in d["consigli"]["serie"]], [2])
+        self.assertEqual(len(d["righe"][0]["voci"]), 4)
+        self.assertEqual(d["scartati"], 1)
+        P.a_consigli_ripristina(pag, {})
+        with patch("core.da_vedere.contiene", return_value=False):
+            self.assertEqual(len(P.p_consigliati(pag, {})["consigli"]["serie"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

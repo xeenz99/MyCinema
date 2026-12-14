@@ -345,6 +345,34 @@ function paginaSenzaCartella(titolo) {
 
 // ================================================================== Consigliati
 let SCHEDA_CONS = "serie";
+const CONS = { ordine: "per_te", genere: "", inizio: {} };   // inizio: da quale consiglio parte la pagina, per scheda
+const PER_PAGINA = 12;
+function perche(c) {
+  if (!c.perche.length) return "";
+  if (c.perche_generi) return `Come le tue: ${c.perche.join(", ")}`;
+  const nomi = c.perche.slice(0, 2);
+  return `Perché hai visto ${nomi.join(" e ")}${c.perche.length > 2 ? " e altri" : ""}`;
+}
+function ordinaConsigli(voci) {
+  const v = [...voci];
+  if (CONS.ordine === "voto") v.sort((a, b) => (b.voto || 0) - (a.voto || 0));
+  else if (CONS.ordine === "recenti") v.sort((a, b) => String(b.anno || "").localeCompare(String(a.anno || "")));
+  else v.sort((a, b) => (b.punteggio || 0) - (a.punteggio || 0));
+  return v;
+}
+function schedaConsiglio(c, i, gruppo) {
+  return `<article class="consiglio" data-chiave="${esc(c.chiave)}">
+      <button type="button" class="scarta" data-scarta="${gruppo}-${i}" aria-label="Non mi interessa: ${esc(c.titolo)}" title="Non mi interessa">${IC.x}</button>
+      <div class="imm">${immagine(c.poster, c.titolo)}</div>
+      <div class="corpo"><h3>${esc(c.titolo)}</h3>
+        <div class="meta">${c.voto ? `<span class="voto">★ ${esc(c.voto)}</span>` : ""}${c.anno ? `<span>${esc(c.anno)}</span>` : ""}${c.generi.length ? `<span>${esc(c.generi.slice(0, 2).join(" · "))}</span>` : ""}${c.stato ? `<span>${esc(c.stato)}</span>` : ""}</div>
+        ${perche(c) ? `<div class="perche">${esc(perche(c))}</div>` : ""}
+        <div class="tr">${esc(c.trama)}</div>
+        <div class="dove" data-dove="${gruppo}-${i}"></div>
+        <div class="az">${c.in_lista ? bp(TICK + "In lista", "disabled") : bp(IC.piu + "Da vedere", `data-lista="${gruppo}-${i}"`, "primario")}
+          ${c.tmdb ? bp(ICONE.trailer + "Trailer", `data-trailer="${gruppo}-${i}" hidden`) : (c.url ? bp("Scheda", `data-url="${esc(c.url)}"`) : "")}</div>
+      </div></article>`;
+}
 P.consigliati = () => apri(async () => {
   if (!ancoraQui("consigliati")) return;
   const d = await pagina("consigliati");
@@ -359,33 +387,75 @@ P.consigliati = () => apri(async () => {
     return;
   }
   const nomi = { serie: "Serie TV", anime: "Anime", film: "Film" };
-  const voci = d.consigli[SCHEDA_CONS] || [];
+  const tutte = d.consigli[SCHEDA_CONS] || [];
+  // generi più frequenti nella scheda, per i filtri
+  const conta = {};
+  tutte.forEach((c) => c.generi.forEach((g) => { conta[g] = (conta[g] || 0) + 1; }));
+  const generi = Object.keys(conta).sort((a, b) => conta[b] - conta[a]).slice(0, 9);
+  if (CONS.genere && !generi.includes(CONS.genere)) CONS.genere = "";
+  const filtrate = ordinaConsigli(tutte.filter((c) => !CONS.genere || c.generi.includes(CONS.genere)));
+  let inizio = CONS.inizio[SCHEDA_CONS] || 0;
+  if (inizio >= filtrate.length) inizio = 0;
+  const voci = filtrate.slice(inizio, inizio + PER_PAGINA);
+  const righe = (d.righe || []).filter((r) => r.gruppo === SCHEDA_CONS && !CONS.genere);
   sfondoApp((voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Consigliati", "Scelti in base a quello che guardi.", az, "Scopri")}${avvisoTmdb}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Consigliati", "Scelti in base a quello che guardi: contano di più le serie che hai finito o che stai guardando.", az, "Scopri")}${avvisoTmdb}
     <div class="schede" role="group" aria-label="Categoria consigliati">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
-    ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => `<article class="consiglio">
-      <div class="imm">${immagine(c.poster, c.titolo)}</div>
-      <div class="corpo"><h3>${esc(c.titolo)}</h3>
-        <div class="meta">${c.voto ? `<span class="voto">★ ${esc(c.voto)}</span>` : ""}${c.anno ? `<span>${esc(c.anno)}</span>` : ""}${c.stato ? `<span>${esc(c.stato)}</span>` : ""}</div>
-        ${c.perche.length ? `<div class="perche">Come le tue: ${esc(c.perche.join(", "))}</div>` : ""}
-        <div class="tr">${esc(c.trama)}</div>
-        <div class="dove" data-dove="${i}"></div>
-        <div class="az">${c.in_lista ? bp(TICK + "In lista", `data-lista="${i}" disabled`) : bp(IC.piu + "Da vedere", `data-lista="${i}"`, "primario")}
-          ${c.tmdb ? bp(ICONE.trailer + "Trailer", `data-trailer="${i}" hidden`) : (c.url ? bp("Scheda", `data-url="${esc(c.url)}"`) : "")}</div>
-      </div></article>`).join("")}</div>`
-      : `<div class="vuoto"><h2>Nessun consiglio in «${nomi[SCHEDA_CONS]}»</h2>${SCHEDA_CONS === "film" && !d.tmdb ? "Per i film serve la chiave TMDB." : "Servono titoli riconosciuti online nella libreria e la connessione a internet."}</div>`}
+    <div class="filtri-consigli">
+      <select class="campo" id="cons-ordine" aria-label="Ordina i consigli">
+        <option value="per_te"${CONS.ordine === "per_te" ? " selected" : ""}>Per te</option>
+        <option value="voto"${CONS.ordine === "voto" ? " selected" : ""}>Più votati</option>
+        <option value="recenti"${CONS.ordine === "recenti" ? " selected" : ""}>Più recenti</option></select>
+      ${generi.length ? `<div class="chip-generi" role="group" aria-label="Filtra per genere">${["", ...generi].map((g) => `<button type="button" data-genere="${esc(g)}" class="${g === CONS.genere ? "attivo" : ""}" aria-pressed="${g === CONS.genere}">${g ? esc(g) : "Tutti"}</button>`).join("")}</div>` : ""}
+    </div>
+    ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => schedaConsiglio(c, i, "p")).join("")}</div>
+      <p class="spiega" style="margin-top:12px">${filtrate.length > PER_PAGINA ? `Consigli ${inizio + 1}–${inizio + voci.length} di ${filtrate.length}: «Altri consigli» mostra i successivi.` : ""}</p>`
+      : `<div class="vuoto"><h2>Nessun consiglio in «${nomi[SCHEDA_CONS]}»${CONS.genere ? ` per «${esc(CONS.genere)}»` : ""}</h2>${SCHEDA_CONS === "film" && !d.tmdb ? "Per i film serve la chiave TMDB." : "Servono titoli riconosciuti online nella libreria e la connessione a internet."}</div>`}
+    <div class="righe-consigli">${righe.map((r, ri) => fila(`Perché hai visto ${r.sorgente}`, r.voci, (c, i) => `<button type="button" class="card" data-riga="${ri}" data-i="${i}">
+        <div class="imm">${immagine(c.poster, c.titolo)}${c.voto ? `<span class="voto-angolo">★ ${esc(c.voto)}</span>` : ""}</div>
+        <div class="titolo">${esc(c.titolo)}</div><div class="sotto">${esc([c.anno, c.generi[0]].filter(Boolean).join(" · "))}</div></button>`)).join("")}</div>
+    ${d.scartati ? `<p class="spiega" style="margin-top:26px">Hai scartato ${d.scartati} ${d.scartati === 1 ? "titolo" : "titoli"} con «Non mi interessa». ${bp("Rimettili tra i consigli", 'id="b-rimetti"', "fantasma piccolo")}</p>` : ""}
   </div>`;
-  $$("[data-scheda]").forEach((b) => b.onclick = () => { SCHEDA_CONS = b.dataset.scheda; P.consigliati(); });
-  $$("[data-lista]").forEach((b) => b.onclick = async () => {
-    const c = voci[+b.dataset.lista];
+  collegaFile();
+  const trova = (rif) => { const [g, i] = rif.split("-"); return g === "p" ? voci[+i] : null; };
+  const scarta = async (c, el) => {
+    const r = await fai("consigli_scarta", { chiave: c.chiave });
+    if (!r.ok) return;
+    avviso(`«${c.titolo}» non ti verrà più consigliato`);
+    if (el) { el.style.transition = "opacity .25s"; el.style.opacity = "0"; }
+    setTimeout(P.consigliati, 260);
+  };
+  const metti = async (c, b) => {
     await fai("lista_aggiungi", { voci: [c.voce] });
-    c.in_lista = true; b.outerHTML = bp(TICK + "In lista", "disabled");
+    c.in_lista = true; if (b) b.outerHTML = bp(TICK + "In lista", "disabled");
     avviso(`${c.titolo} aggiunto a «Da recuperare»`);
-  });
-  $("#b-altri").onclick = async () => { await fai("consigli"); P.consigliati(); };
+  };
+  $$("[data-scheda]").forEach((b) => b.onclick = () => { SCHEDA_CONS = b.dataset.scheda; P.consigliati(); });
+  $$("[data-genere]").forEach((b) => b.onclick = () => { CONS.genere = b.dataset.genere; CONS.inizio[SCHEDA_CONS] = 0; P.consigliati(); });
+  $("#cons-ordine").onchange = (e) => { CONS.ordine = e.target.value; CONS.inizio[SCHEDA_CONS] = 0; P.consigliati(); };
+  $$("[data-lista]").forEach((b) => b.onclick = () => metti(trova(b.dataset.lista), b));
+  $$("[data-scarta]").forEach((b) => b.onclick = () => scarta(trova(b.dataset.scarta), b.closest(".consiglio")));
+  $$("[data-riga]").forEach((b) => b.onclick = () => dettaglioConsiglio(righe[+b.dataset.riga].voci[+b.dataset.i], metti, scarta));
+  $("#b-altri").onclick = async () => {
+    const prossimo = inizio + PER_PAGINA;
+    if (prossimo < filtrate.length) { CONS.inizio[SCHEDA_CONS] = prossimo; P.consigliati(); contenuto.scrollTo?.({ top: 0, behavior: "smooth" }); return; }
+    // visti tutti: ne cerco di nuovi (e ricomincio dall'inizio)
+    CONS.inizio[SCHEDA_CONS] = 0;
+    avviso("Hai visto tutti i consigli: ne cerco di nuovi");
+    await fai("consigli"); P.consigliati();
+  };
   if ($("#b-tmdb")) $("#b-tmdb").onclick = finestraTmdb;
-  voci.forEach((c, i) => { if (c.tmdb && i < 24) extraRiga(c.tipo_tmdb, c.tmdb, $(`[data-dove="${i}"]`), $(`[data-trailer="${i}"]`)); });
+  if ($("#b-rimetti")) $("#b-rimetti").onclick = async () => { await fai("consigli_ripristina"); avviso("Titoli scartati rimessi tra i consigli"); P.consigliati(); };
+  voci.forEach((c, i) => { if (c.tmdb) extraRiga(c.tipo_tmdb, c.tmdb, $(`[data-dove="p-${i}"]`), $(`[data-trailer="p-${i}"]`)); });
 });
+function dettaglioConsiglio(c, metti, scarta) {
+  apriModale(c.titolo, `<div class="griglia-consigli" style="grid-template-columns:1fr">${schedaConsiglio(c, 0, "m")}</div>`, true);
+  const corpo = $("#modale-corpo");
+  const lista = $("[data-lista]", corpo), via = $("[data-scarta]", corpo);
+  if (lista) lista.onclick = () => metti(c, lista);
+  if (via) via.onclick = () => { chiudiModale(); scarta(c, null); };
+  if (c.tmdb) extraRiga(c.tipo_tmdb, c.tmdb, $("[data-dove]", corpo), $("[data-trailer]", corpo));
+}
 async function finestraTmdb() {
   const imp = await pagina("impostazioni");
   apriModale("Tutto in italiano con TMDB", `<p class="nota">1. Registrati su themoviedb.org (gratis)<br>2. Impostazioni › API: chiedi una chiave «Developer» (uso personale)<br>

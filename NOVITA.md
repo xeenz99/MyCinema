@@ -1,3 +1,14 @@
+**Consigliati rinnovati**
+- Consigli più azzeccati: contano di più le serie che hai finito o che stai guardando e quelle viste di recente; poco quelle mai iniziate o lasciate a metà da tempo.
+- Sotto ogni titolo c'è il perché: «Perché hai visto Dark e The Last of Us».
+- Righe «Perché hai visto…» per le serie e i film che ti sono piaciuti di più, come su Netflix.
+- «✕ Non mi interessa»: il titolo non ti viene più consigliato (in fondo alla pagina puoi rimettere quelli scartati).
+- Filtri per genere e ordine «Per te», «Più votati», «Più recenti».
+- «Altri consigli» mostra davvero titoli nuovi: i successivi della lista e, quando li hai visti tutti, ne cerca altri.
+
+**Correzioni**
+- Home: il carosello in evidenza non cambia più lo sfondo delle altre pagine dopo che sei uscito dalla Home.
+
 **Correzioni importanti**
 - «Aggiorna ora» nella grafica nuova chiudeva MyCinema senza installare l'aggiornamento. Ora l'installazione parte davvero.
 - Aprendo MyCinema più volte di fila (per esempio cliccando di nuovo l'icona perché non si apriva subito) potevano restare aperte più copie insieme, ognuna con il suo backup. Ora ne resta sempre una sola.

@@ -274,32 +274,85 @@ def uscite(analisi, giorni_passati=14, oggi=None):
 
 
 # --------------------------------------------------------------------------- consigli
+def _ultima_data(date):
+    """Il giorno più recente tra quelli dei visti ("2026-12-14"; "manuale" e simili non contano)."""
+    giorni = []
+    for v in date:
+        try:
+            giorni.append(dt.date.fromisoformat(str(v)[:10]))
+        except ValueError:
+            pass
+    return max(giorni) if giorni else None
+
+
+def peso_serie(s, date_visti=(), oggi=None):
+    """Quanto conta una serie per i consigli: finita o guardata molto e di recente pesa di più;
+    mai iniziata poco; iniziata e mollata da tempo pochissimo."""
+    oggi = oggi or dt.date.today()
+    visti_n = s.get("n_visti", 0)
+    if not visti_n:
+        return 0.3
+    usciti = sum(len(v.get("hai") or []) + len(v.get("_mancano_tutti", v.get("mancano")) or [])
+                 for v in (s.get("stagioni") or {}).values())
+    frazione = min(1.0, visti_n / max(usciti, visti_n, 1))
+    ultima = _ultima_data(date_visti)
+    giorni = (oggi - ultima).days if ultima else None
+    if frazione < 0.3 and giorni is not None and giorni > 60:
+        return 0.4                       # iniziata e lasciata lì
+    peso = 1 + 2 * frazione + (1 if frazione >= 0.9 else 0)
+    if giorni is not None:
+        peso += 1 if giorni <= 30 else 0.5 if giorni <= 180 else 0
+    return round(peso, 2)
+
+
+def peso_film(visto, data=None, oggi=None):
+    oggi = oggi or dt.date.today()
+    if not visto:
+        return 0.3
+    ultima = _ultima_data([data])
+    return 2 + (1 if ultima and (oggi - ultima).days <= 60 else 0)
+
+
 def consigliati_divisi(analisi, film=(), forza=False):
-    """{"serie": [...], "anime": [...], "film": [...]} di schede da mostrare.
-    Con TMDB: consigli veri e in italiano. Senza: serie in onda con i tuoi generi (TVmaze, in inglese)."""
+    """{"serie": [...], "anime": [...], "film": [...], "righe": [...]} di schede da mostrare.
+    Con TMDB: consigli veri e in italiano, pesati su quanto ti sono piaciuti i titoli che hai.
+    Senza: serie in onda con i tuoi generi (TVmaze, in inglese)."""
     if tmdb.attivo():
         try:
-            # prima le serie che guardi di più (episodi visti), poi quelle che hai solo nella cartella
-            ordinate = sorted(analisi, key=lambda s: -s.get("n_visti", 0))
-            ids_serie = [s["info"]["id"] for s in ordinate if s["info"].get("fonte") == "tmdb" and s["info"].get("id")]
-            info_film = getattr(analizza_libreria, "film_info", {})
-            ids_film = [f["id"] for f in info_film.values()]
-            visti = {("tv", i) for i in ids_serie} | {("movie", i) for i in ids_film}
-            out = tmdb.consigli(ids_serie, ids_film, visti)
+            from core import visti as modulo_visti
+            d = modulo_visti.carica()
+            sorgenti, gia = [], set()
+            for s in analisi:
+                i = s["info"]
+                if i.get("fonte") != "tmdb" or not i.get("id"):
+                    continue
+                voce_visti = (d.get("serie") or {}).get(catalogo.chiave(s["nome"])) or {}
+                sorgenti.append({"tipo": "tv", "id": i["id"], "nome": i.get("nome") or s["nome"],
+                                 "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values())})
+                gia.add(("tv", i["id"]))
+            for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
+                titolo = f.get("titolo") or ""
+                v = (d.get("film") or {}).get(catalogo.chiave(titolo))
+                sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo,
+                                 "peso": peso_film(bool(v), (v or {}).get("data"))})
+                gia.add(("movie", f["id"]))
+            out = tmdb.consigli_pesati(sorgenti, gia)
             tmdb.salva_cache()
             return out
         except RuntimeError:
             pass
-    out = {"serie": [], "anime": [], "film": []}
+    out = {"serie": [], "anime": [], "film": [], "righe": []}
     for c in consigliati(analisi, forza=forza):
         i = c["info"]
         voce = {"nome": i["nome"], "anno": i.get("anno"), "trama": i.get("trama", ""), "immagine": i.get("immagine"),
-                "voto": i.get("voto"), "url": i.get("url"), "stato": i.get("stato"), "perche": c["perche"]}
+                "voto": i.get("voto"), "url": i.get("url"), "stato": i.get("stato"), "perche": c["perche"],
+                "perche_generi": True, "generi": i.get("generi") or [], "punteggio": c.get("punteggio", 0),
+                "chiave": "n:" + catalogo.chiave(i["nome"])}
         out["anime" if "Anime" in i.get("generi", []) else "serie"].append(voce)
     return out
 
 
-def consigliati(analisi, quanti=24, forza=False):
+def consigliati(analisi, quanti=60, forza=False):
     """Serie simili a quelle che hai: stessi generi, buon voto, ancora in corso o recenti.
     Candidati: le serie in onda in questi giorni (TVmaze) più quelle collegate per genere."""
     cache = _carica_cache()
@@ -335,7 +388,7 @@ def consigliati(analisi, quanti=24, forza=False):
             + min(2, (show.get("weight") or 0) / 50)
         out.append((punteggio, info(show), [g for g in generi if g in pesi]))
     out.sort(key=lambda x: -x[0])
-    return [{"info": i, "perche": comuni} for _, i, comuni in out[:quanti]]
+    return [{"info": i, "perche": comuni, "punteggio": round(p, 3)} for p, i, comuni in out[:quanti]]
 
 
 # --------------------------------------------------------------------------- locandine

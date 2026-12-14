@@ -52,5 +52,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('role="group" aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
 
 
+    def test_hero_collega_tab_e_slide_con_ruoli_accessibili(self):
+        self.assertIn('id="hero-slide-${i}" role="group" aria-roledescription="slide"', JS)
+        self.assertIn('aria-labelledby="hero-tab-${i}"', JS)
+        self.assertIn('id="hero-tab-${i}" aria-controls="hero-slide-${i}"', JS)
+        self.assertIn('aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}"', JS)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

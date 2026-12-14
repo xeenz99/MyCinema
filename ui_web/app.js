@@ -170,12 +170,12 @@ async function paginaHome() {
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
     ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="In evidenza">
-      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" data-i="${i}">
+      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} di ${ev.length}" aria-labelledby="hero-tab-${i}" data-i="${i}">
         <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
-      <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.titolo)}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
+      <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
     ${fila("Continua a guardare", d.continua, cardContinua, { descrizione: "Riprendi film ed episodi dal punto in cui ti eri fermato" })}

@@ -2312,19 +2312,41 @@ class PaginaStatistiche(ctk.CTkFrame):
     def _aggiorna_risorse(self):
         if self.app._chiusura.is_set() or not self.winfo_exists():
             return
-        if self.winfo_ismapped():
-            try:
-                from core import monitor_risorse, pulizia_visti
-                d = monitor_risorse.campiona(cartella_media())
-                self._risorse_testi["cpu"].configure(text=f"CPU {d['cpu']:.0f}%")
-                self._risorse_testi["ram"].configure(text=f"{d['ram_percent']:.0f}% · {pulizia_visti.gb(d['ram_usata'])} / {pulizia_visti.gb(d['ram_totale'])}")
-                self._risorse_testi["disco"].configure(text=f"{d['disco_percent']:.0f}% usato · {pulizia_visti.gb(d['disco_libero'])} liberi")
-                self._risorse_testi["rete"].configure(text=f"↓ {d['rete_rx_mbps']:.1f} · ↑ {d['rete_tx_mbps']:.1f} Mbps")
-            except Exception:
-                logging.exception("monitoraggio risorse PC")
-                for voce in self._risorse_testi.values():
-                    voce.configure(text="Non disponibile")
+        if self.winfo_ismapped() and not getattr(self, "_risorse_in_corso", False):
+            self._risorse_in_corso = True
+
+            def lavora():
+                try:
+                    from core import monitor_risorse
+                    dati = monitor_risorse.campiona(cartella_media())
+                    errore = None
+                except Exception as exc:
+                    dati, errore = None, exc
+                    logging.exception("monitoraggio risorse PC")
+
+                def mostra():
+                    self._risorse_in_corso = False
+                    if self.app._chiusura.is_set() or not self.winfo_exists():
+                        return
+                    if errore is not None:
+                        for voce in self._risorse_testi.values():
+                            voce.configure(text="Non disponibile")
+                        return
+                    from core import pulizia_visti
+                    self._risorse_testi["cpu"].configure(text=f"CPU {dati['cpu']:.0f}%")
+                    self._risorse_testi["ram"].configure(
+                        text=f"{dati['ram_percent']:.0f}% · {pulizia_visti.gb(dati['ram_usata'])} / {pulizia_visti.gb(dati['ram_totale'])}")
+                    self._risorse_testi["disco"].configure(
+                        text=f"{dati['disco_percent']:.0f}% usato · {pulizia_visti.gb(dati['disco_libero'])} liberi")
+                    self._risorse_testi["rete"].configure(
+                        text=f"↓ {dati['rete_rx_mbps']:.1f} · ↑ {dati['rete_tx_mbps']:.1f} Mbps")
+
+                ciclo_vita.programma(self, self.app._chiusura, 0, mostra,
+                                     valido=lambda: self.winfo_exists())
+
+            threading.Thread(target=lavora, daemon=True, name="monitor-risorse").start()
         ciclo_vita.programma(self, self.app._chiusura, 5000, self._aggiorna_risorse)
+
     def _mostra(self, d):
         from core import pulizia_visti, statistiche
         if not self.winfo_exists():

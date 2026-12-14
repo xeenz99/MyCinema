@@ -187,10 +187,14 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                 "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
                 + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
     if metadati:
-        with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
-            json.dump(metadati, f, ensure_ascii=False, indent=2)
-        _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
-        _verifica_json_backup(os.path.join(tmp, "MyCinema"))
+        try:
+            with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                json.dump(metadati, f, ensure_ascii=False, indent=2)
+            _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
+            _verifica_json_backup(os.path.join(tmp, "MyCinema"))
+        except Exception:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
     verifica_stop()
     os.replace(tmp, cart)
     # tengo solo gli ultimi

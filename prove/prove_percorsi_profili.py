@@ -222,6 +222,7 @@ class ProvePercorsiProfili(unittest.TestCase):
             "pulizia_visti.json": {"tieni": ["film-c.mkv"], "liberati": 123, "ultimo_avviso": 456},
             "sonno.json": [{"quando": 789, "titoli_avanti": ["Serie S01E03"]}],
             "tel_da_confermare.json": {"token-legacy": {"tipo": "film", "titolo": "Legacy"}},
+            "preferenze.json": {"auto_cancella": False, "sonno_attivo": False},
             "raccolta.json": {"fatti": {}, "da_controllare": {}, "ignorati": [], "storico": []},
             "sincronizza.json": {"cartella_pc": "C:/Film", "cartella_tel": "/sdcard/Movies",
                                  "specchio": False, "auto": False, "wifi": []},

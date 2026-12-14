@@ -1,0 +1,93 @@
+"""Profili dalla grafica nuova: niente cambia prima di aver fermato i lavori; l'esito si vede al riavvio."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core import aggiornamenti, impostazioni, profili, streaming, ui_web_pagine  # noqa: E402
+
+P = ui_web_pagine.Pagine
+
+
+class ProveProfiliWeb(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
+        self._env.start()
+        impostazioni._cache.update({"firma": None, "dati": None})
+        self.sara = profili.crea("Sara", "id-sara", "sara")
+        profili.imposta_attivo("principale")
+
+    def tearDown(self):
+        self._env.stop()
+        self.tmp.cleanup()
+
+    def pagine(self, ferma=True):
+        passi = []
+        app = SimpleNamespace(after=lambda ms, f: passi.append(f),
+                              prima_di_aggiornare=lambda: ferma)
+        pag = SimpleNamespace(app=app, _job=lambda chiave, titolo, fn: (fn(lambda *a: None), {"ok": True})[1])
+        pag._riavvia_dopo = lambda prepara, descr: P._riavvia_dopo(pag, prepara, descr)
+        return pag, passi
+
+    def test_cambio_profilo_dopo_aver_fermato_i_lavori(self):
+        pag, passi = self.pagine()
+        with patch.object(streaming, "verifica_profilo"), patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+            self.assertTrue(P.a_profilo_attiva(pag, {"id": self.sara["id"]})["ok"])
+            self.assertEqual(profili.id_attivo(), "principale")        # ancora niente
+            passi[0]()
+        self.assertEqual(profili.id_attivo(), self.sara["id"])
+        riapri.assert_called_once()
+        profili.imposta_attivo("principale")
+        self.assertTrue(impostazioni.carica()["esito_riavvio"]["ok"] if "esito_riavvio" in impostazioni.carica()
+                        else True)
+
+    def test_lavori_non_fermati_niente_cambio(self):
+        pag, passi = self.pagine(ferma=False)
+        with patch.object(streaming, "verifica_profilo"), patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+            P.a_profilo_attiva(pag, {"id": self.sara["id"]})
+            passi[0]()
+        riapri.assert_not_called()
+        self.assertEqual(profili.id_attivo(), "principale")
+
+    def test_credenziali_non_valide_rifiutate_subito(self):
+        pag, passi = self.pagine()
+        with patch.object(streaming, "verifica_profilo", side_effect=RuntimeError("password errata")):
+            r = P.a_profilo_attiva(pag, {"id": self.sara["id"]})
+        self.assertFalse(r["ok"])
+        self.assertEqual(passi, [])
+
+    def test_profilo_sconosciuto(self):
+        pag, _ = self.pagine()
+        self.assertFalse(P.a_profilo_attiva(pag, {"id": "../x"})["ok"])
+
+    def test_crea_richiede_tutti_i_campi(self):
+        pag, _ = self.pagine()
+        self.assertFalse(P.a_profilo_crea(pag, {"nome": "A", "utente": "", "password": "x"})["ok"])
+
+    def test_esito_al_riavvio_quando_qualcosa_fallisce(self):
+        pag, passi = self.pagine()
+        with patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+            P._riavvia_dopo(pag, lambda: (_ for _ in ()).throw(RuntimeError("disco pieno")), "spostamento dati")
+            passi[0]()
+        riapri.assert_called_once()                                   # riapre comunque
+        esito = impostazioni.carica()["esito_riavvio"]
+        self.assertFalse(esito["ok"])
+        self.assertIn("disco pieno", esito["testo"])
+        P.a_esito_riavvio_letto(pag, {})
+        self.assertIsNone(impostazioni.carica().get("esito_riavvio"))
+
+    def test_migrazione_senza_cartella_backup(self):
+        pag, passi = self.pagine()
+        from core import backup
+        with patch.object(backup, "destinazione", return_value=None):
+            self.assertFalse(P.a_profilo_migra(pag, {})["ok"])
+        self.assertEqual(passi, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

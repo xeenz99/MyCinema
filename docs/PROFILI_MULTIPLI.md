@@ -1,6 +1,6 @@
 # Profili multipli: audit e decisioni architetturali
 
-Stato: audit completato; fondamenta del multi-profilo in sviluppo, senza ancora cambio account nell'interfaccia.
+Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei file personali e cambio profilo nell'interfaccia implementati e coperti da prove mirate. Restano migrazione fisica del profilo principale, audit dei dati personali residui e backup/ripristino selettivo.
 Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con account Jellyfin distinti, senza mescolare cronologia, lista personale, credenziali e consigli.
 
 ## 1. Stato attuale verificato
@@ -8,17 +8,12 @@ Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con accou
 MyCinema usa una sola cartella dati, restituita da `core.android.cartella_dati()`:
 `%LOCALAPPDATA%/MyCinema`.
 
-L'identità Jellyfin è singola e risiede in `impostazioni.json`:
-- `jellyfin_utente`
-- `jellyfin_password`
-- `jellyfin_token`
-- `jellyfin_id`
-
-Il token viene letto da `core.streaming._token()`. L'ID utente viene memorizzato globalmente da `core.streaming._id_utente()`. Se non trova l'utente previsto, il codice attuale può ripiegare sul primo utente restituito da Jellyfin: questo comportamento non è sicuro per un sistema multi-profilo e dovrà essere rimosso.
+L'identità è ora registrata in `profili.json`; password e token sono custoditi separatamente in file DPAPI per profilo tramite `core/credenziali.py`. Le vecchie chiavi globali vengono migrate al profilo principale solo dopo verifica di `/Users/Me`, poi eliminate dalle impostazioni. Il token è risolto da `streaming.token_attivo()`; `_id_utente()` verifica l'ID effettivo restituito da Jellyfin e blocca le operazioni se non coincide con il profilo attivo. Non esiste più il ripiego sul primo utente della lista.
 
 I dati personali sono oggi condivisi:
 - `visti.json`: film ed episodi visti, modifiche manuali e contenuti rimossi dai visti.
 - `da_vedere.json`: lista personale di film, serie ed episodi da recuperare.
+- `pulizia_visti.json`: file tenuti, spazio liberato e ultimo avviso della pulizia automatica.
 - Statistiche Playback Reporting: le query usano il token corrente e `ReplaceUserId=True`; il plugin può quindi applicare il filtro dell'utente Jellyfin autenticato. Token e profilo devono sempre corrispondere.
 
 La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta la durata del processo: dopo un cambio profilo vanno invalidati e non devono mostrare risultati del profilo precedente.
@@ -43,37 +38,31 @@ Ogni profilo deve avere almeno:
 - Token di accesso custodito separatamente; non password in chiaro nel file profilo.
 - `visti.json` personale.
 - `da_vedere.json` personale.
+- `pulizia_visti.json` personale.
 - Preferenze realmente personali, da separare dalle impostazioni macchina dopo una classificazione puntuale.
 - Risultati e cache in memoria di statistiche, attività, consigli e contenuti recenti.
 
-Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` mantiene temporaneamente i file legacy del profilo principale se esistono; gli altri profili ricevono cartelle separate.
+Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json` e `pulizia_visti.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.
 
 Registro globale dei profili:
 `%LOCALAPPDATA%/MyCinema/profili.json`, con ID stabile, nome, ID Jellyfin, riferimento alla credenziale e profilo attivo. Non inserire password o token direttamente nel registro.
 
 ## 4. Credenziali e privacy: requisiti obbligatori
 
-L'audit aveva rilevato che la schermata di configurazione Jellyfin preparava un testo contenente nome utente e password e lo inviava alla UI. La prima correzione ha rimosso la password dalla schermata e aggiunto una prova di regressione; la custodia sicura dei token/password nel sistema resta da implementare. Prima del multi-profilo:
-1. Non restituire più password o token alle API della UI e non mostrarli in schermata.
-2. Custodire le credenziali tramite Windows Credential Manager o protezione DPAPI legata all'utente Windows. È stato aggiunto il modulo iniziale `core/credenziali.py`: cifra JSON con DPAPI, salva in modo atomico e non offre modalità in chiaro; deve ancora essere collegato al login Jellyfin e al registro profili.
-3. Verificare che ogni token restituito da Jellyfin corrisponda esattamente all'ID utente previsto tramite `/Users/Me`.
-4. Non ripiegare mai sul primo utente Jellyfin se l'identità non è verificabile.
-5. Se la credenziale manca, è scaduta o l'ID non coincide, bloccare le operazioni personali e chiedere una nuova autenticazione; non usare un altro profilo come ripiego.
+La schermata di configurazione usa ora le credenziali del profilo attivo custodite con DPAPI. Il modulo `core/credenziali.py` è collegato al login Jellyfin e al registro profili; la UI mostra le credenziali necessarie per accedere dalla TV recuperandole dall'archivio cifrato locale. L'autenticazione controlla `/Users/Me`, rifiuta ID incoerenti e impedisce di associare lo stesso account a due profili. Se le credenziali non sono disponibili o non coincidono, l'operazione viene bloccata senza ripiegare su un altro account.
 
 Le impostazioni server-globali e le credenziali dei singoli profili devono avere confini distinti.
 
 ## 5. Cambio profilo sicuro
 
-Il cambio profilo non deve essere un semplice aggiornamento del nome visualizzato:
-1. Bloccare nuovi lavori che leggono o modificano dati personali.
-2. Attendere la conclusione o l'annullamento controllato dei lavori personali attivi.
-3. Salvare i dati del profilo corrente e chiudere eventuali archivi collegati.
-4. Cambiare l'identità attiva e i percorsi dei dati personali.
-5. Svuotare cache, risultati e dati temporanei legati all'utente precedente.
-6. Verificare token e ID Jellyfin del nuovo profilo.
-7. Ricaricare le pagine e i dati dal nuovo spazio personale.
+Il cambio profilo è implementato come riavvio controllato dell'applicazione:
+1. Verificare in anticipo credenziali DPAPI e identità Jellyfin del profilo di destinazione.
+2. Chiedere conferma all'utente.
+3. Fermare worker, listener, servizi e archivi SQLite tramite il normale percorso di arresto sicuro.
+4. Salvare il nuovo ID profilo attivo.
+5. Avviare una nuova istanza di MyCinema, che ricarica percorsi e cache in un processo pulito.
 
-Se una fase fallisce, mantenere il profilo precedente attivo e non esporre dati parziali del nuovo profilo. Nessun worker deve leggere il token "corrente" dopo essere partito se nel frattempo è cambiato profilo: deve ricevere un contesto immutabile con ID e token del profilo che lo ha avviato.
+Se la verifica fallisce, il profilo attivo non cambia. Se il riavvio non parte, il registro viene riportato al profilo precedente e l'applicazione si chiude in sicurezza. Il riavvio del processo evita che cache e callback del vecchio utente restino in memoria.
 
 ## 6. Migrazione dell'installazione esistente
 
@@ -102,13 +91,13 @@ Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anch
 
 ## 8. Sequenza di implementazione
 
-1. Separare le credenziali e rimuovere l'esposizione della password nella UI.
-2. Introdurre registro profili, credenziali protette e contesto profilo immutabile.
-3. Introdurre il registro `profili.json` (ID Jellyfin verificato, nome, profilo attivo, nessun segreto). È stato aggiunto il modulo iniziale `core/profili.py`, con salvataggio atomico e rifiuto di identità duplicate; non è ancora collegato al cambio account nell'interfaccia. Rendere poi personali i percorsi di `visti.json` e `da_vedere.json`, mantenendo i dati macchina condivisi.
-4. Rendere per-profilo token, ID Jellyfin, statistiche e cache.
-5. Implementare cambio profilo con blocco/attesa dei worker e invalidazione cache.
-6. Migrare l'installazione esistente in modo reversibile.
-7. Estendere backup/ripristino e aggiungere i test multi-profilo.
-8. Solo dopo i test, aggiungere la gestione profili nell'interfaccia.
+1. ✓ Archivio credenziali DPAPI e autenticazione Jellyfin con verifica dell'ID utente.
+2. ✓ Registro `profili.json` con rifiuto di account duplicati e nessun segreto in chiaro.
+3. ✓ Percorsi separati per `visti.json`, `da_vedere.json` e `pulizia_visti.json`; il profilo principale conserva i file legacy.
+4. ✓ Risoluzione del token e dell'ID Jellyfin in base al profilo attivo; controlli locali senza chiamate di rete.
+5. ✓ Gestione account e cambio profilo dall'interfaccia, con arresto controllato e riavvio del processo.
+6. Da fare: migrazione fisica verificata dei dati legacy nella cartella del profilo principale.
+7. Da fare: completare l'audit di cache/dati personali e testare backup/ripristino con più profili.
+8. Da fare: prove pratiche UI di login, creazione account e cambio profilo su Windows.
 
 I file legacy non vengono spostati né cancellati: il profilo principale li continua a usare finché esistono. La migrazione fisica in una cartella profilo dedicata resta una fase successiva, protetta da backup verificato.

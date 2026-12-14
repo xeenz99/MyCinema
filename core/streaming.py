@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import impostazioni
+from core import credenziali, impostazioni, profili
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PORTA = 8096
@@ -362,6 +362,86 @@ def diagnostica_accesso(token, timeout=5):
         return {"stato": "api_non_disponibile"}
 
 
+def autentica_profilo(utente, password, profilo_id=None):
+    """Autentica un account Jellyfin, verifica l'ID server e salva i segreti con DPAPI."""
+    if not isinstance(utente, str) or not utente.strip() or not isinstance(password, str) or not password:
+        raise ValueError("Inserisci nome utente e password Jellyfin.")
+    profilo_id = profilo_id or profili.id_attivo()
+    registro_precedente = profili.carica()
+    voce = next((v for v in registro_precedente["profili"] if v["id"] == profilo_id), None)
+    if voce is None:
+        raise KeyError("Profilo MyCinema non trovato.")
+    accesso = _richiesta("POST", "/Users/AuthenticateByName",
+                         {"Username": utente.strip(), "Pw": password})
+    token = accesso.get("AccessToken") if isinstance(accesso, dict) else None
+    if not isinstance(token, str) or not token:
+        raise RuntimeError("Jellyfin non ha restituito un token di accesso valido.")
+    identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+    uid = identita.get("Id") if isinstance(identita, dict) else None
+    nome_verificato = identita.get("Name") if isinstance(identita, dict) else None
+    id_accesso = (accesso.get("User") or {}).get("Id") if isinstance(accesso, dict) else None
+    if not isinstance(uid, str) or not uid or (id_accesso and id_accesso != uid):
+        raise RuntimeError("Jellyfin non ha confermato un'identità utente coerente.")
+    if voce.get("jellyfin_id") and voce["jellyfin_id"] != uid:
+        # È consentito associare un altro account solo dopo una nuova autenticazione esplicita.
+        pass
+    nuovo = dict(registro_precedente)
+    profilo = next(v for v in nuovo["profili"] if v["id"] == profilo_id)
+    if any(v["id"] != profilo_id and v.get("jellyfin_id") == uid for v in nuovo["profili"]):
+        raise ValueError("Questo account Jellyfin è già associato a un altro profilo MyCinema.")
+    profilo["jellyfin_id"] = uid
+    profilo["jellyfin_utente"] = str(nome_verificato or utente).strip()
+    try:
+        profili.salva(nuovo)
+        credenziali.salva(profilo_id, {"utente": utente.strip(), "password": password,
+                                       "token": token, "jellyfin_id": uid})
+    except Exception:
+        # Se la cifratura fallisce, ripristina il registro precedente: niente profilo
+        # associato a un account per il quale non è stato salvato il segreto.
+        profili.salva(registro_precedente)
+        raise
+    if profilo_id == "principale":
+        imp = impostazioni.carica()
+        for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
+            imp.pop(chiave, None)
+        impostazioni.salva(imp)
+    return {"utente": str(nome_verificato or utente).strip(), "id": uid, "token": token}
+
+
+def token_attivo():
+    """Token del profilo attivo; migra il token legacy solo dopo aver verificato /Users/Me."""
+    profilo = profili.attivo()
+    profilo_id = profilo["id"]
+    archivio = credenziali.carica(profilo_id)
+    if archivio is not None:
+        token = archivio.get("token")
+        if not isinstance(token, str) or not token:
+            raise RuntimeError("Archivio credenziali del profilo privo di un token valido.")
+        uid = archivio.get("jellyfin_id")
+        if uid and profilo.get("jellyfin_id") != uid:
+            raise RuntimeError("L'identità dell'archivio credenziali non coincide con il profilo attivo.")
+        return token
+    # Il vecchio token globale appartiene esclusivamente al profilo principale.
+    if profilo_id != "principale":
+        return None
+    imp = impostazioni.carica()
+    token = imp.get("jellyfin_token")
+    if not token:
+        return None
+    identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+    uid = identita.get("Id") if isinstance(identita, dict) else None
+    if not isinstance(uid, str) or not uid:
+        raise RuntimeError("Non posso migrare il vecchio token: Jellyfin non ha verificato l'identità.")
+    credenziali.salva("principale", {"utente": str(identita.get("Name") or imp.get("jellyfin_utente") or ""),
+                                    "password": str(imp.get("jellyfin_password") or ""),
+                                    "token": token, "jellyfin_id": uid})
+    profili.aggiorna_identita("principale", uid, str(identita.get("Name") or imp.get("jellyfin_utente") or "Utente"))
+    for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
+        imp.pop(chiave, None)
+    impostazioni.salva(imp)
+    return token
+
+
 def configurato():
     info = in_esecuzione()
     return bool(info and info.get("StartupWizardCompleted"))
@@ -394,12 +474,10 @@ def configura(cartella_media, log=print):
             pass
         _richiesta("POST", "/Startup/Complete")
         impostazioni.imposta("jellyfin_utente", utente)
-        impostazioni.imposta("jellyfin_password", password)
-    accesso = _richiesta("POST", "/Users/AuthenticateByName", {"Username": utente, "Pw": password})
-    token = accesso["AccessToken"]
-    impostazioni.imposta("jellyfin_token", token)
+    accesso = autentica_profilo(utente, password, "principale")
+    token = accesso["token"]
     librerie(cartella_media, token, log)
-    return {"utente": utente, "password": password, "token": token}
+    return {"utente": accesso["utente"], "password": password, "token": token}
 
 
 def librerie(cartella_media, token, log=print):
@@ -498,7 +576,7 @@ def aggiorna_librerie(percorsi=None, stop=None):
     minuto: più richieste ravvicinate (Raccolta, pulizia, audio…) diventano una sola lettura."""
     if stop is not None and stop.is_set():
         return
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token or not in_esecuzione():
         return
     if percorsi:
@@ -527,7 +605,7 @@ def aggiorna_librerie(percorsi=None, stop=None):
 
 def in_visione():
     """Gli id di quello che si sta guardando adesso da Jellyfin (anche in pausa)."""
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token:
         return set()
     try:
@@ -665,7 +743,7 @@ def secondi_inattivo():
 
 def qualcuno_su_jellyfin(secondi=180):
     """True se un'app Jellyfin (TV, telefono, browser) è aperta e collegata, anche senza guardare niente."""
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token:
         return False
     try:
@@ -868,7 +946,7 @@ NOME_PLUGIN_SIGLA = "Intro Skipper"
 
 
 def _token():
-    t = impostazioni.carica().get("jellyfin_token")
+    t = token_attivo()
     if not t:
         raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
     return t
@@ -1304,7 +1382,7 @@ def rifletti_visto(voci, visto=True):
     """Porta su Jellyfin quello che hai segnato (o tolto) a mano in MyCinema, così la TV e il telefono lo vedono
     uguale. voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}].
     Restituisce quanti ne ha aggiornati (0 se Jellyfin non c'è: non è un errore)."""
-    if not impostazioni.carica().get("jellyfin_token") or not in_esecuzione():
+    if not token_attivo() or not in_esecuzione():
         return 0
     fatti = 0
     for v in voci:

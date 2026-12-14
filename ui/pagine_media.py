@@ -210,6 +210,11 @@ _blocco_pool_loc = threading.Lock()
 _locandine_stop = threading.Event()
 
 
+def _rimuovi_futuro_locandina(futuro):
+    with _blocco_pool_loc:
+        _locandine_futures.discard(futuro)
+
+
 def chiudi_lavori_media(timeout=15):
     """Ferma la coda locandine e attende i download attivi entro un limite."""
     global _pool_locandine
@@ -300,6 +305,7 @@ def mostra_locandina(widget, url, lato=(120, 170)):
                 pass
 
     # Serializza submit e shutdown: nessun worker può essere accodato dopo la chiusura.
+    futuro = None
     with _blocco_pool_loc:
         if _locandine_stop.is_set():
             return
@@ -313,6 +319,8 @@ def mostra_locandina(widget, url, lato=(120, 170)):
         except RuntimeError:
             if not _locandine_stop.is_set():
                 logging.exception("avvio worker locandina")
+    if futuro is not None:
+        futuro.add_done_callback(_rimuovi_futuro_locandina)
 
 
 def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):

@@ -132,6 +132,67 @@ class ProvePercorsiProfili(unittest.TestCase):
         profili.imposta_attivo("secondo")
         self.assertEqual(sonno.segnalibri(), [altro])
 
+    def test_ripristino_selettivo_sostituisce_solo_il_profilo_scelto(self):
+        import shutil
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno"
+        root_backup = cart / "MyCinema"
+        profilo_backup = root_backup / "profili" / "secondo"
+        cred_backup = root_backup / "credenziali"
+        profilo_backup.mkdir(parents=True)
+        cred_backup.mkdir(parents=True)
+        profili_backup = profili.carica()
+        (root_backup / "profili.json").write_text(json.dumps(profili_backup), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text(
+            json.dumps([{"id": "nuovo", "tipo": "film", "nome": "Nuovo"}]), encoding="utf-8")
+        (cred_backup / "secondo.dpapi").write_bytes(b"credenziale-nuova")
+        attivo = self.root / "profili" / "secondo"
+        attivo.mkdir(parents=True)
+        (attivo / "da_vedere.json").write_text(
+            json.dumps([{"id": "vecchio", "tipo": "film", "nome": "Vecchio"}]), encoding="utf-8")
+        cred_attive = self.root / "credenziali" / "secondo.dpapi"
+        cred_attive.parent.mkdir(parents=True)
+        cred_attive.write_bytes(b"credenziale-vecchia")
+        altro = self.root / "profili" / "principale"
+        altro.mkdir(parents=True)
+        (altro / "visti.json").write_text(json.dumps({"film": {"non-toccare": {}}}), encoding="utf-8")
+
+        with patch("core.backup.destinazione", return_value=base):
+            esito = backup.ripristina_profilo("backup-uno", "secondo")
+
+        self.assertEqual(esito["profilo"], "secondo")
+        self.assertEqual(json.loads((attivo / "da_vedere.json").read_text(encoding="utf-8"))[0]["id"], "nuovo")
+        self.assertEqual(cred_attive.read_bytes(), b"credenziale-nuova")
+        self.assertEqual(json.loads((altro / "visti.json").read_text(encoding="utf-8"))["film"].keys(),
+                         {"non-toccare"})
+        sicurezza = Path(esito["sicurezza"])
+        self.assertEqual(json.loads((sicurezza / "MyCinema" / "profili" / "secondo" /
+                                     "da_vedere.json").read_text(encoding="utf-8"))[0]["id"], "vecchio")
+        self.assertEqual((sicurezza / "MyCinema" / "credenziali" / "secondo.dpapi").read_bytes(),
+                         b"credenziale-vecchia")
+
+    def test_ripristino_selettivo_rifiuta_profilo_non_presente_nel_backup(self):
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        cart.mkdir(parents=True)
+        (cart / "profili.json").write_text(json.dumps({"versione": 1, "attivo": "principale",
+            "profili": [{"id": "principale", "nome": "Principale"}]}), encoding="utf-8")
+        (cart / "impostazioni.json").write_text("{}", encoding="utf-8")
+        profilo = self.root / "profili" / "secondo"
+        profilo.mkdir(parents=True)
+        originale = profilo / "da_vedere.json"
+        originale.write_text("[]", encoding="utf-8")
+        with patch("core.backup.destinazione", return_value=base):
+            with self.assertRaisesRegex(RuntimeError, "non contiene questo profilo"):
+                backup.ripristina_profilo("backup-uno", "secondo")
+        self.assertEqual(originale.read_text(encoding="utf-8"), "[]")
+
     def test_raccolta_separata_tra_profili(self):
         from core import raccolta
         stato_a = {"fatti": {"a.mkv": {"dimensione": 10}}, "da_controllare": {},

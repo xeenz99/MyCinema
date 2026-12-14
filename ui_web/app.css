@@ -864,7 +864,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   #barra .voci a span, #barra .basso a span { display: none; }
   #barra .voci a svg, #barra .basso a svg { width: 22px; height: 22px; }
   #barra .voci a.attiva::before, #barra .basso a.attiva::before {
-    left: 12px; right: 12px; top: auto; bottom: -5px; width: auto; height: 3px;
+    left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 3px;
     border-radius: 3px 3px 0 0;
   }
   #barra .separatore { display: none; }

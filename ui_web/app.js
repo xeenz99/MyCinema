@@ -553,25 +553,30 @@ async function paginaFilm(id) {
 
 // ------------------------------------------------------------------ elenchi
 const NOMI = { serie: "Serie TV", anime: "Anime", film: "Film" };
-let FILTRO = "tutti";
+const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
 async function paginaElenco(tipo) {
   if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
   if (!HOME.pronta) return paginaHome();
   const tutti = HOME[tipo] || [];
   const filtri = tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
     : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]];
+  const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
+  FILTRI_ELENCO[tipo] = filtro;
   const passa = (t) => ({
     tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < (t.totale || t.episodi),
     da_iniziare: !t.visti, finite: (t.totale || t.episodi) && t.visti >= (t.totale || t.episodi), mancano: t.mancanti > 0,
-  }[FILTRO]);
+  }[filtro]);
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${tutti.length} nella libreria</div>
-    <div class="filtri" role="group" aria-label="Filtra">${filtri.map(([k, n]) => `<button type="button" class="${k === FILTRO ? "attivo" : ""}" data-filtro="${k}">${n}</button>`).join("")}</div>
+    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${lista.length} di ${tutti.length} nella libreria</div>
+    <div class="filtri" role="group" aria-label="Filtra">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
     ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto"><h2>Niente qui</h2>Prova un altro filtro.</div>`}
   </div>`;
-  $$("[data-filtro]").forEach((b) => b.addEventListener("click", () => { FILTRO = b.dataset.filtro; paginaElenco(tipo); }));
+  $("[data-filtro]").forEach((b) => b.addEventListener("click", () => {
+    FILTRI_ELENCO[tipo] = b.dataset.filtro;
+    paginaElenco(tipo);
+  }));
 }
 
 // ------------------------------------------------------------------ ricerca

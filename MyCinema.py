@@ -1479,6 +1479,20 @@ if __name__ == "__main__":
         ui_web.finestra(sys.argv[sys.argv.index("--finestra") + 1])
         sys.exit(0)
     app = App()
+    # L'avviatore versionato considera riuscito l'avvio solo dopo che la UI ha
+    # completato la fase iniziale; in caso contrario può tornare alla versione precedente.
+    def _segnala_avvio_launcher():
+        marker = os.environ.get("MYCINEMA_LAUNCHER_READY")
+        if not marker:
+            return
+        try:
+            temporaneo = marker + ".tmp"
+            with open(temporaneo, "w", encoding="utf-8") as f:
+                f.write(VERSIONE)
+            os.replace(temporaneo, marker)
+        except OSError:
+            logging.exception("Impossibile segnalare l'avvio al launcher")
+    app.after(5000, _segnala_avvio_launcher)
     if os.environ.get("MYCINEMA_FOTO"):
         giro_di_prova(app, os.environ["MYCINEMA_FOTO"])
     app.mainloop()

@@ -3326,7 +3326,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 from core import notifiche_tel
                 notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
                                     "Non rispondeva da qualche minuto: l'ho fatto ripartire." if ok else
-                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.")
+                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.", stop=stop)
             except Exception:
                 logging.exception("riavvio Jellyfin")
             finally:

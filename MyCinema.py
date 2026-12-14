@@ -847,7 +847,7 @@ class App(ctk.CTk):
                     self._blocco_da = ora - fermo
                     try:   # avviso sul telefono, con la causa già scritta
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}")
+                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}", stop=self._chiusura)
                     except Exception:
                         pass
                 elif fermo < 5 and scritto:
@@ -855,7 +855,7 @@ class App(ctk.CTk):
                     logging.warning("la finestra ha ripreso a rispondere dopo %.0f s", durata)
                     try:
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.")
+                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.", stop=self._chiusura)
                     except Exception:
                         pass
                     scritto = False
@@ -958,7 +958,7 @@ class App(ctk.CTk):
     def notifica(self, titolo, testo):
         self.stato(f"{titolo}: {testo}")
         from core import notifiche_tel
-        notifiche_tel.invia(titolo, testo)   # anche sul telefono, se attive
+        notifiche_tel.invia(titolo, testo, stop=self._chiusura)   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 

@@ -9,7 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
-from core import streaming, aggiornamenti, media
+from core import streaming, aggiornamenti, media, notifiche_tel
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -44,6 +44,15 @@ class AppFinto:
 
 
 class ProveCicloVita(unittest.TestCase):
+    def test_notifica_non_invia_se_app_chiusa(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(notifiche_tel, "attive", return_value=True), \
+             mock.patch.object(notifiche_tel.urllib.request, "urlopen") as urlopen:
+            self.assertFalse(notifiche_tel.invia("Titolo", "Testo", stop=stop))
+            self.assertFalse(notifiche_tel.invia_con_pulsanti("Titolo", "Testo", [("Ok", "ok")], stop=stop))
+        urlopen.assert_not_called()
+
     def test_chiusura_ferma_la_coda_locandine(self):
         class PoolFinto:
             def __init__(self):

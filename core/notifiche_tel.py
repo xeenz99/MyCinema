@@ -28,16 +28,20 @@ def attive():
     return bool(imp.get("ntfy_attivo") and imp.get("ntfy_argomento"))
 
 
-def invia(titolo, testo, sempre=False, attendi=False):
+def invia(titolo, testo, sempre=False, attendi=False, stop=None):
     """Manda la notifica (in sottofondo). sempre=True la manda anche se spente (per la prova)."""
-    if not (attive() or sempre):
+    if (stop is not None and stop.is_set()) or not (attive() or sempre):
         return False
 
     def lavora():
+        if stop is not None and stop.is_set():
+            return 0
         dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["clapper"],
                            "priority": 3}).encode("utf-8")
         req = urllib.request.Request(SERVER, data=dati, method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
+        if stop is not None and stop.is_set():
+            return 0
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status
     if attendi:
@@ -59,14 +63,16 @@ def argomento_risposte():
     return argomento() + "-r"
 
 
-def invia_con_pulsanti(titolo, testo, pulsanti):
+def invia_con_pulsanti(titolo, testo, pulsanti, stop=None):
     """Notifica con fino a 3 pulsanti [(etichetta, risposta)]: toccandone uno il telefono manda la risposta a
     MyCinema (anche fuori casa). Con un solo pulsante, toccarlo toglie anche la notifica."""
-    if not attive():
+    if (stop is not None and stop.is_set()) or not attive():
         return False
     pulsanti = list(pulsanti)[:3]
 
     def lavora():
+        if stop is not None and stop.is_set():
+            return
         dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["tv"], "priority": 3,
                            "actions": [{"action": "http", "label": etichetta,
                                         "url": f"{SERVER}/{argomento_risposte()}", "method": "POST",
@@ -74,6 +80,8 @@ def invia_con_pulsanti(titolo, testo, pulsanti):
                                        for etichetta, risposta in pulsanti]}).encode("utf-8")
         req = urllib.request.Request(SERVER, data=dati, method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
+        if stop is not None and stop.is_set():
+            return
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status
     threading.Thread(target=lambda: _prova(lavora), daemon=True).start()

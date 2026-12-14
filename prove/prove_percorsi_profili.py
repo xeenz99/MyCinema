@@ -111,5 +111,56 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertFalse(list(cartella.glob("*.tmp")))
 
 
+    def test_migrazione_principale_con_backup_verificato_conserva_legacy(self):
+        import shutil
+        from core import percorsi_profili
+        backup_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(backup_temp.cleanup)
+        contenuti = {
+            "visti.json": {"serie": {}, "film": {"film-a": {"nome": "Film A"}}, "tolti": {}},
+            "da_vedere.json": [{"id": "film-b", "tipo": "film", "nome": "Film B"}],
+            "pulizia_visti.json": {"tieni": ["film-c.mkv"], "liberati": 123, "ultimo_avviso": 456},
+        }
+        for nome, dati in contenuti.items():
+            (self.root / nome).write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
+        with patch("core.backup.destinazione", return_value=backup_temp.name), \
+             patch("core.backup.cartella_jellyfin", return_value=None):
+            esito = percorsi_profili.migra_principale()
+        self.assertFalse(esito["gia_migrato"])
+        self.assertEqual(set(esito["file"]), set(contenuti))
+        self.assertTrue(Path(esito["backup"], "MyCinema", "visti.json").is_file())
+        self.assertTrue(profili.attivo()["dati_migrati"])
+        for nome, dati in contenuti.items():
+            legacy = self.root / nome
+            nuovo = self.root / "profili" / "principale" / nome
+            self.assertTrue(legacy.is_file())
+            self.assertTrue(nuovo.is_file())
+            self.assertEqual(json.loads(legacy.read_text(encoding="utf-8")), dati)
+            self.assertEqual(json.loads(nuovo.read_text(encoding="utf-8")), dati)
+            self.assertEqual(Path(percorsi_profili.percorso_personale(nome)), nuovo)
+
+    def test_migrazione_non_cambia_percorso_se_backup_fallisce(self):
+        from core import percorsi_profili
+        legacy = self.root / "visti.json"
+        legacy.write_text(json.dumps({"serie": {}, "film": {}, "tolti": {}}), encoding="utf-8")
+        with patch("core.backup.destinazione", return_value=self.temp.name + "-backup"), \
+             patch("core.backup.fai", side_effect=RuntimeError("backup non riuscito")):
+            with self.assertRaises(RuntimeError):
+                percorsi_profili.migra_principale()
+        self.assertFalse(profili.attivo().get("dati_migrati", False))
+        self.assertEqual(Path(percorsi_profili.percorso_personale("visti.json")), legacy)
+        self.assertFalse((self.root / "profili" / "principale" / "visti.json").exists())
+
+    def test_migrazione_rifiuta_json_corrotto_prima_del_backup(self):
+        from core import percorsi_profili
+        (self.root / "da_vedere.json").write_text("{rotto", encoding="utf-8")
+        with patch("core.backup.fai") as backup_fai:
+            with self.assertRaises(RuntimeError):
+                percorsi_profili.migra_principale()
+        backup_fai.assert_not_called()
+        self.assertFalse(profili.attivo().get("dati_migrati", False))
+        self.assertEqual((self.root / "da_vedere.json").read_text(encoding="utf-8"), "{rotto")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -26,7 +26,7 @@ class ProveStatistiche(unittest.TestCase):
         self.assertEqual(r["minuti_oggi"], 60)
         self.assertEqual(r["minuti_7"], 210)
         self.assertEqual(r["minuti_7_precedenti"], 15)
-        self.assertEqual(r["minuti_30"], 210)
+        self.assertEqual(r["minuti_30"], 225)
         self.assertEqual(r["minuti_30_precedenti"], 90)
         self.assertEqual(len(r["per_giorno"]), 30)
         self.assertEqual(r["per_giorno"][-1], ("14/12", 60))

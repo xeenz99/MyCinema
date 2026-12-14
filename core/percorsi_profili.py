@@ -176,7 +176,7 @@ def migra_principale(log=print, stop=None):
                 raise RuntimeError(f"La destinazione contiene un collegamento non consentito: {nome}")
             copia = os.path.join(staging, nome)
             if sorgente is None:
-                with open(copia, "w", encoding="utf-8", newline="\\n") as f:
+                with open(copia, "w", encoding="utf-8", newline="\n") as f:
                     json.dump(dati, f, ensure_ascii=False, indent=2)
                     f.flush()
                     os.fsync(f.fileno())

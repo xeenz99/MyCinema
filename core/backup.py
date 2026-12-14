@@ -412,6 +412,15 @@ def ripristina_profilo(nome, profilo_id):
                                                 or not os.path.isfile(credenziali_backup)
                                                 or os.path.getsize(credenziali_backup) == 0):
         raise RuntimeError("Archivio credenziali del backup non valido.")
+    if voce_backup.get("jellyfin_id"):
+        from core import credenziali
+        try:
+            archivio_decifrato = json.loads(credenziali._decifra(
+                open(credenziali_backup, "rb").read()).decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError("Le credenziali del backup non sono leggibili con questo account Windows.") from exc
+        if not isinstance(archivio_decifrato, dict) or archivio_decifrato.get("jellyfin_id") != voce_backup["jellyfin_id"]:
+            raise RuntimeError("Le credenziali del backup non corrispondono all'identità Jellyfin del profilo.")
 
     # I file JSON del profilo devono essere leggibili prima di iniziare la sostituzione.
     for radice, _, nomi in os.walk(sorgente_profilo, followlinks=False):

@@ -43,7 +43,7 @@ except Exception as errore_recupero:
         "Recupero profilo necessario",
         "MyCinema ha trovato un ripristino interrotto e non è riuscito a completare "
         "il recupero automatico. I file temporanei sono stati conservati. "
-        "Non eliminare le cartelle di backup o di recupero.\\n\\n"
+        "Non eliminare le cartelle di backup o di recupero.\n\n"
         + str(errore_recupero)
     )
     raise SystemExit(1)

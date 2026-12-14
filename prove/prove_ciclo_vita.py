@@ -631,8 +631,8 @@ class ProveCicloVita(unittest.TestCase):
     def test_tailscale_non_parte_se_app_chiusa(self):
         stop = threading.Event()
         stop.set()
-        with mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"), \\
-             mock.patch.object(fuori_casa.subprocess, "Popen") as popen:
+        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
+              mock.patch.object(fuori_casa.subprocess, "Popen") as popen):
             self.assertFalse(fuori_casa.accedi(stop=stop))
         popen.assert_not_called()
 
@@ -654,9 +654,9 @@ class ProveCicloVita(unittest.TestCase):
                 self.terminato = True
 
         processo = ProcessoFinto()
-        with mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"), \\
-             mock.patch.object(fuori_casa.subprocess, "Popen", return_value=processo), \\
-             mock.patch("webbrowser.open", return_value=True) as browser:
+        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
+              mock.patch.object(fuori_casa.subprocess, "Popen", return_value=processo),
+              mock.patch("webbrowser.open", return_value=True) as browser):
             self.assertTrue(fuori_casa.accedi())
         browser.assert_called_once_with("https://login.tailscale.com/aBc123")
         self.assertTrue(processo.terminato)

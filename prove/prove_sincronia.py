@@ -11,12 +11,13 @@ import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="mycinema_prova_")
 
-from core import impostazioni, streaming, visti  # noqa: E402
+from core import credenziali, impostazioni, profili, streaming, visti  # noqa: E402
 
 # ----------------------------------------------------------------------------- Jellyfin finto
 BIB = [  # id, tipo, nome, serie, stagione, episodio, anno, percorso
@@ -223,6 +224,32 @@ def main():
             assert time.time() - t < 5
         finally:
             streaming.INDIRIZZO = vecchio
+
+    @prova("lettura token di profilo non effettua richieste o salvataggi")
+    def _():
+        profilo = {"id": "secondario", "jellyfin_id": None, "nome": "Secondario"}
+        archivio = {"token": "token-profilo", "jellyfin_id": None}
+        with mock.patch.object(profili, "attivo", return_value=profilo), \
+             mock.patch.object(credenziali, "carica", return_value=archivio), \
+             mock.patch.object(streaming, "_richiesta") as richiesta, \
+             mock.patch.object(profili, "aggiorna_identita") as aggiorna, \
+             mock.patch.object(impostazioni, "salva") as salva:
+            assert streaming.token_attivo() == "token-profilo"
+            richiesta.assert_not_called()
+            aggiorna.assert_not_called()
+            salva.assert_not_called()
+
+    @prova("lettura token legacy è compatibile ma non migra né salva")
+    def _():
+        profilo = {"id": "principale", "jellyfin_id": None, "nome": "Casa"}
+        with mock.patch.object(profili, "attivo", return_value=profilo), \
+             mock.patch.object(credenziali, "carica", return_value=None), \
+             mock.patch.object(impostazioni, "carica", return_value={"jellyfin_token": "token-legacy"}), \
+             mock.patch.object(streaming, "_richiesta") as richiesta, \
+             mock.patch.object(credenziali, "salva") as salva:
+            assert streaming.token_attivo() == "token-legacy"
+            richiesta.assert_not_called()
+            salva.assert_not_called()
 
     server.shutdown()
     bocciate = [e for e in esiti if not e[1]]

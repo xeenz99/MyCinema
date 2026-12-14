@@ -809,7 +809,7 @@ async function avviaCornice(tentativi = 20) {
   $("#cf-ingrandisci").onclick = () => f.ingrandisci().then(icona);
   $("#cf-chiudi").onclick = () => f.chiudi();
   $("#bordo-alto").addEventListener("mousedown", (ev) => { if (ev.button === 0) f.bordo_alto(); });
-  // Anche i badge dentro #stato sono zona trascinabile; input e controlli restano esclusi.
+  // I badge dentro #stato sono trascinabili; la ricerca e gli altri controlli non lo sono.
   const testata = $("#testata");
   testata.addEventListener("mousedown", (ev) => {
     if (ev.button !== 0 || !(ev.target === testata || (ev.target instanceof Element && ev.target.closest("#stato")))) return;

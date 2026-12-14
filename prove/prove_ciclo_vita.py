@@ -641,7 +641,7 @@ class ProveCicloVita(unittest.TestCase):
 
         class ProcessoFinto:
             def __init__(self):
-                self.stdout = io.StringIO("Apri https://login.tailscale.com/aBc123\\n")
+                self.stdout = io.StringIO("Apri https://login.tailscale.com/aBc123\n")
                 self.terminato = False
             def poll(self):
                 return 0 if self.terminato else None

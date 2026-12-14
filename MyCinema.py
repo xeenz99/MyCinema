@@ -15,7 +15,8 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, catalogo, ciclo_vita, coordinatore, diagnostica, impostazioni, migrazione, sfondo, sincronizza
+from core import (aggiornamenti, android, archivio_db, catalogo, ciclo_vita, coordinatore, diagnostica,
+                  impostazioni, migrazione, sfondo, sincronizza)
 from core.versione import VERSIONE
 from ui import tema
 from ui.finestra import BarraTitolo, colora_cornice, integra
@@ -1019,7 +1020,29 @@ class App(ctk.CTk):
     def _ferma_lavori(self):
         """Blocca callback, server locale, processi figli e lavori in background."""
         if self._chiusura.is_set():
-            return getattr(self, "_arresto_ok", True)
+            if getattr(self, "_arresto_ok", True):
+                return True
+            # Un worker può aver terminato dopo il primo controllo: riprovo
+            # l'attesa e il salvataggio prima di autorizzare l'uscita.
+            thread_ok = ciclo_vita.arresto_thread_completo(self, timeout=5)
+            locandine_ok = chiudi_lavori_media(timeout=5)
+            osservatore = getattr(self, "osservatore_raccolta", None)
+            osservatore_ok = True
+            if osservatore is not None:
+                try:
+                    osservatore_ok = osservatore.chiudi(timeout=2)
+                except Exception:
+                    logging.exception("secondo tentativo chiusura osservatore raccolta")
+                    osservatore_ok = False
+            db_ok = False
+            if thread_ok and locandine_ok and osservatore_ok:
+                esito_db = archivio_db.salva_tutti()
+                db_ok = bool(esito_db.get("ok"))
+                if not db_ok:
+                    logging.error("Salvataggio SQLite non completato: %s", esito_db)
+            self._arresto_ok = bool(getattr(self, "_arresto_componenti_ok", False)
+                                    and thread_ok and locandine_ok and osservatore_ok and db_ok)
+            return self._arresto_ok
         self._chiusura.set()
         self._sentinella_stop.set()
         ciclo_vita.annulla_timer(self)
@@ -1058,8 +1081,16 @@ class App(ctk.CTk):
             istanza_ok = False
         if not istanza_ok:
             logging.error("Arresto incompleto: il listener dell'istanza unica è ancora attivo.")
-        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok and istanza_ok
-                                and locandine_ok)
+        db_ok = False
+        if thread_ok and osservatore_ok and locandine_ok:
+            esito_db = archivio_db.salva_tutti()
+            db_ok = bool(esito_db.get("ok"))
+            if not db_ok:
+                logging.error("Salvataggio SQLite non completato: %s", esito_db)
+        else:
+            logging.error("Salvataggio SQLite rinviato: ci sono ancora lavori in esecuzione.")
+        self._arresto_componenti_ok = bool(server_ok and finestra_ok and osservatore_ok and istanza_ok)
+        self._arresto_ok = bool(self._arresto_componenti_ok and thread_ok and locandine_ok and db_ok)
         return self._arresto_ok
 
     def destroy(self):
@@ -1067,7 +1098,10 @@ class App(ctk.CTk):
         return super().destroy()
 
     def esci(self):
-        self._ferma_lavori()
+        if not self._ferma_lavori():
+            messagebox.showerror(APP, "Non posso chiudere MyCinema in sicurezza: alcuni lavori o salvataggi non sono terminati.\n"
+                                      "Attendi qualche secondo e riprova.")
+            return False
         try:
             impostazioni.imposta("ultima_pagina", self.imp.get("ultima_pagina", "libreria"))
         except Exception:

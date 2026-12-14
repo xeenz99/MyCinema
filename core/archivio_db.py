@@ -9,6 +9,7 @@ Si usa come un dizionario:
     cache.salva()
 """
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -191,6 +192,22 @@ def verifica_integrita():
             return {"ok": dettagli == ["ok"], "dettagli": dettagli}
         except sqlite3.DatabaseError as exc:
             return {"ok": False, "dettagli": [f"{type(exc).__name__}: {exc}"]}
+
+
+def salva_tutti():
+    """Salva tutte le cache SQLite aperte e verifica il database prima della chiusura."""
+    with _blocco:
+        risultati = {}
+        for nome, archivio_aperto in tuple(_aperti.items()):
+            try:
+                risultati[nome] = {"ok": True, "modifiche": archivio_aperto.salva()}
+            except Exception as exc:
+                risultati[nome] = {"ok": False, "errore": f"{type(exc).__name__}: {exc}"}
+                logging.exception("salvataggio archivio SQLite %s", nome)
+        if any(not esito["ok"] for esito in risultati.values()):
+            return {"ok": False, "archivi": risultati, "integrita": None}
+        integrita = verifica_integrita()
+        return {"ok": bool(integrita.get("ok")), "archivi": risultati, "integrita": integrita}
 
 
 def chiudi():

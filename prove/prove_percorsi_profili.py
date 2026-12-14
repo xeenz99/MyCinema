@@ -761,5 +761,27 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertFalse(staging.exists())
 
 
+    def test_ripristino_rifiuta_profilo_attivo_che_non_e_cartella(self):
+        from core import backup
+        destinazione_backup = tempfile.TemporaryDirectory()
+        self.addCleanup(destinazione_backup.cleanup)
+        base = Path(destinazione_backup.name)
+        cart = base / "backup-uno" / "MyCinema"
+        profilo_backup = cart / "profili" / "secondo"
+        profilo_backup.mkdir(parents=True)
+        (cart / "profili.json").write_text(json.dumps(profili.carica()), encoding="utf-8")
+        (profilo_backup / "da_vedere.json").write_text("[]", encoding="utf-8")
+
+        attivo = self.root / "profili" / "secondo"
+        attivo.parent.mkdir(parents=True, exist_ok=True)
+        attivo.write_text("file estraneo da conservare", encoding="utf-8")
+
+        with patch("core.backup.destinazione", return_value=base):
+            with self.assertRaisesRegex(RuntimeError, "non è una cartella sicura"):
+                backup.ripristina_profilo("backup-uno", "secondo")
+
+        self.assertEqual(attivo.read_text(encoding="utf-8"), "file estraneo da conservare")
+
+
 if __name__ == "__main__":
     unittest.main()

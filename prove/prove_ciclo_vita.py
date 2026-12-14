@@ -61,14 +61,15 @@ class ProveCicloVita(unittest.TestCase):
         server = object.__new__(ui_web.Server)
         httpd = mock.Mock()
         server.httpd = httpd
-        server._thread_server = mock.Mock()
-        server._thread_server.is_alive.return_value = False
+        thread = mock.Mock()
+        thread.is_alive.return_value = False
+        server._thread_server = thread
         server.porta = 12345
         server.chiave = "chiave-temporanea"
         self.assertTrue(server.chiudi())
         httpd.shutdown.assert_called_once_with()
         httpd.server_close.assert_called_once_with()
-        server._thread_server.join.assert_called_once_with(timeout=2)
+        thread.join.assert_called_once_with(timeout=2)
         self.assertIsNone(server.httpd)
         self.assertIsNone(server.porta)
         self.assertNotEqual(server.chiave, "chiave-temporanea")
@@ -84,8 +85,9 @@ class ProveCicloVita(unittest.TestCase):
         server = object.__new__(ui_web.Server)
         httpd = mock.Mock()
         server.httpd = httpd
-        server._thread_server = mock.Mock()
-        server._thread_server.is_alive.return_value = True
+        thread = mock.Mock()
+        thread.is_alive.return_value = True
+        server._thread_server = thread
         self.assertFalse(server.chiudi())
         httpd.shutdown.assert_called_once_with()
         httpd.server_close.assert_called_once_with()

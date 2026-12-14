@@ -47,9 +47,25 @@ def main():
     assert archivio["valida"] == {"ok": True}
     assert archivio_db.verifica_integrita()["ok"] is True
 
+    # La cache in RAM resta limitata anche con molte letture senza salvataggi.
+    archivio_db._connessione().executemany(
+        f"INSERT OR REPLACE INTO {archivio.tab} (k, v) VALUES (?, ?)",
+        ((f"voce-{i}", '{"n": 1}') for i in range(archivio_db.MAX_VOCI_MEMORIA + 2)),
+    )
+    archivio._letti.clear()
+    for i in range(archivio_db.MAX_VOCI_MEMORIA + 2):
+        archivio[f"voce-{i}"]
+    assert len(archivio._letti) == archivio_db.MAX_VOCI_MEMORIA
+    assert "voce-0" not in archivio._letti
+    archivio["voce-1"]  # il recupero aggiorna la priorità LRU
+    assert "voce-1" in archivio._letti
+    assert "voce-2" not in archivio._letti
+    assert archivio_db.verifica_integrita()["ok"] is True
+
     print("OK integrità SQLite:", esito)
     print("OK lettura dei dati dopo il controllo")
     print("OK rollback delle scritture parziali")
+    print("OK cache LRU limitata a", archivio_db.MAX_VOCI_MEMORIA, "voci")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import json
 import os
 import sqlite3
 import threading
+from collections import OrderedDict
 from collections.abc import MutableMapping
 
 from core import android
@@ -19,6 +20,7 @@ from core import android
 _blocco = threading.RLock()
 _conn = None
 _aperti = {}
+MAX_VOCI_MEMORIA = 5000
 
 
 def _file():
@@ -50,7 +52,7 @@ def _connessione():
 class Archivio(MutableMapping):
     def __init__(self, nome, vecchio_json=None):
         self.tab = "a_" + "".join(c for c in nome if c.isalnum())
-        self._letti = {}      # voci già lette (non le rileggo né le ridecodifico)
+        self._letti = OrderedDict()  # cache LRU delle voci lette
         self._sporchi = {}    # voci cambiate, da scrivere
         self._tolti = set()
         self._json = vecchio_json
@@ -101,13 +103,19 @@ class Archivio(MutableMapping):
             if k in self._tolti:
                 raise KeyError(k)
             if k in self._letti:
+                self._letti.move_to_end(k)
                 return self._letti[k]
             r = self._c().execute(f"SELECT v FROM {self.tab} WHERE k = ?", (k,)).fetchone()
             if r is None:
                 raise KeyError(k)
             v = json.loads(r[0])
             self._letti[k] = v
+            self._limita_letti()
             return v
+
+    def _limita_letti(self):
+        while len(self._letti) > MAX_VOCI_MEMORIA:
+            self._letti.popitem(last=False)
 
     def __setitem__(self, k, v):
         k = str(k)
@@ -158,11 +166,9 @@ class Archivio(MutableMapping):
                               ((k, json.dumps(v, ensure_ascii=False)) for k, v in self._sporchi.items()))
                 c.executemany(f"DELETE FROM {self.tab} WHERE k = ?", ((k,) for k in self._tolti))
             self._letti.update(self._sporchi)
+            self._limita_letti()
             self._sporchi.clear()
             self._tolti.clear()
-            # la memoria non cresce senza limite: tengo solo un po' di voci lette
-            if len(self._letti) > 5000:
-                self._letti.clear()
             return n
 
 

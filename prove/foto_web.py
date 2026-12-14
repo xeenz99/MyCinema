@@ -16,6 +16,18 @@ USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
 
+
+def verifica_screenshot(percorso, nome):
+    """Controlla che la cattura esista, non sia vuota e sia un PNG leggibile."""
+    if not os.path.isfile(percorso) or os.path.getsize(percorso) < 1024:
+        raise SystemExit(f"Screenshot mancante o vuoto: {nome}")
+    from PIL import Image
+    try:
+        with Image.open(percorso) as immagine:
+            immagine.verify()
+    except Exception as exc:
+        raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
+
 from core import impostazioni, media, ui_web, visti  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
@@ -252,8 +264,7 @@ for nome, hash_ in pagine:
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
            f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    if not os.path.isfile(dest) or os.path.getsize(dest) < 1024:
-        raise SystemExit(f"Screenshot mancante o vuoto: {nome}")
+    verifica_screenshot(dest, nome)
     errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
     print(nome, os.path.exists(dest), errori_js[:5])
     esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
@@ -276,8 +287,7 @@ for nome, hash_ in pagine_mobile:
            f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
            "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    if not os.path.isfile(dest) or os.path.getsize(dest) < 1024:
-        raise SystemExit(f"Screenshot smartphone mancante o vuoto: {nome}")
+    verifica_screenshot(dest, nome)
     errori_js = [riga for riga in (r.stderr or "").splitlines()
                  if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
     print(nome, os.path.exists(dest), errori_js[:5])

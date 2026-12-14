@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
-from core import ui_web, fuori_casa, sfondo, osserva, raccolta
+from core import ui_web, fuori_casa, sfondo, osserva, raccolta, attivita
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -56,6 +56,31 @@ class ProveCicloVita(unittest.TestCase):
             self.assertFalse(notifiche_tel.invia("Titolo", "Testo", stop=stop))
             self.assertFalse(notifiche_tel.invia_con_pulsanti("Titolo", "Testo", [("Ok", "ok")], stop=stop))
         urlopen.assert_not_called()
+
+    def test_controllo_disco_termina_powershell_quando_app_si_chiude(self):
+        stop = threading.Event()
+        class ProcessoFinto:
+            def __init__(self):
+                self.terminato = False
+                self.stdout = None
+                self.stderr = None
+            def poll(self):
+                if not self.terminato:
+                    stop.set()
+                    return None
+                return 0
+            def terminate(self):
+                self.terminato = True
+            def wait(self, timeout=None):
+                self.terminato = True
+                return 0
+            def kill(self):
+                self.terminato = True
+        processo = ProcessoFinto()
+        with (mock.patch("sys.platform", "win32"),
+              mock.patch.object(attivita.subprocess, "Popen", return_value=processo)):
+            self.assertEqual(attivita.chi_usa_il_disco(stop=stop), [])
+        self.assertTrue(processo.terminato)
 
     def test_notifica_usa_worker_registrato_nell_app(self):
         app = AppFinto()

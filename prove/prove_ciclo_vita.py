@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
-from core import ui_web, fuori_casa, sfondo, osserva
+from core import ui_web, fuori_casa, sfondo, osserva, raccolta
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -56,6 +56,35 @@ class ProveCicloVita(unittest.TestCase):
             self.assertFalse(notifiche_tel.invia("Titolo", "Testo", stop=stop))
             self.assertFalse(notifiche_tel.invia_con_pulsanti("Titolo", "Testo", [("Ok", "ok")], stop=stop))
         urlopen.assert_not_called()
+
+    def test_notifica_usa_worker_registrato_nell_app(self):
+        app = AppFinto()
+        iniziato = threading.Event()
+        sblocca = threading.Event()
+        thread = notifiche_tel._avvia(lambda: (iniziato.set(), sblocca.wait(2)), app, app._chiusura)
+        self.assertTrue(iniziato.wait(1))
+        self.assertIn(thread, app._thread_lavori)
+        sblocca.set()
+        thread.join(1)
+        self.assertNotIn(thread, app._thread_lavori)
+
+    def test_raccolta_da_telefono_usa_worker_registrato(self):
+        app = AppFinto()
+        iniziato = threading.Event()
+        sblocca = threading.Event()
+        voce = {"nuovo": True, "sorgente": "file-origine"}
+        stato = {"da_controllare": {"file-origine": voce}}
+        with (mock.patch.object(raccolta.impostazioni, "carica", return_value={"racc_da_confermare": {"codice": "file-origine"}}),
+              mock.patch.object(raccolta.impostazioni, "imposta"),
+              mock.patch.object(raccolta, "stato", return_value=stato),
+              mock.patch.object(raccolta, "conferma", side_effect=lambda v, stop=None: (iniziato.set(), sblocca.wait(2), [v])[2])):
+            self.assertEqual(raccolta.gestisci_risposte(["racc:ok:codice"], app=app, stop=app._chiusura), 1)
+            thread = next(t for t in app._thread_lavori if t.name == "raccolta-telefono")
+            self.assertTrue(iniziato.wait(1))
+            self.assertIn(thread, app._thread_lavori)
+            sblocca.set()
+            thread.join(1)
+            self.assertNotIn(thread, app._thread_lavori)
 
     def test_server_web_chiude_server_e_thread(self):
         server = object.__new__(ui_web.Server)

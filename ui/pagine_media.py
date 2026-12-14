@@ -1427,9 +1427,9 @@ def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
                         logging.exception("controllo uscite")
             ciclo_vita.avvia_thread(app, stop, lavora, nome="controllo-uscite-libreria")
         if not chiusa():
-            app.after(ogni, controlla)
+            ciclo_vita.programma(app, stop, ogni, controlla)
     if not chiusa():
-        app.after(primo, controlla)
+        ciclo_vita.programma(app, stop, primo, controlla)
 
 
 class FinestraPulizia(ctk.CTkToplevel):
@@ -3439,7 +3439,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         if not blocco_ciclo.acquire(blocking=False):
             if not stop.is_set():
-                app.after(60_000, controlla)
+                ciclo_vita.programma(app, stop, 60_000, controlla)
             return
 
         def lavora_davvero():
@@ -3542,6 +3542,6 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             blocco_ciclo.release()
             raise
         if not stop.is_set():
-            app.after(60_000, controlla)
+            ciclo_vita.programma(app, stop, 60_000, controlla)
     if not stop.is_set():
-        app.after(primo, controlla)
+        ciclo_vita.programma(app, stop, primo, controlla)

@@ -127,12 +127,13 @@ function cardContinua(c) {
 function fila(titolo, elementi, html, opz = {}) {
   if (!elementi || !elementi.length) return "";
   const id = "f" + Math.random().toString(36).slice(2, 8);
+  const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><h2 id="${id}">${esc(titolo)}</h2><span class="conta">${elementi.length}</span>
-      ${opz.tutti ? `<a href="${opz.tutti}">Vedi tutto</a>` : ""}</div>
-    <button type="button" class="freccia sx" aria-label="Scorri a sinistra">${ICONE.sx}</button>
-    <div class="scorri">${elementi.map(html).join("")}</div>
-    <button type="button" class="freccia dx" aria-label="Scorri a destra">${ICONE.dx}</button>
+    <div class="fila-testa"><h2 id="${id}">${esc(titolo)}</h2><span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span>
+      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || "Vedi tutto")}</a>` : ""}</div>
+    <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
+    <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
+    <button type="button" class="freccia dx" aria-label="Scorri a destra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
   </section>`;
 }
 

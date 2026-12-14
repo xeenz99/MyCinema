@@ -31,7 +31,8 @@ Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo l
 
 - Backup con esito esplicito: completo, parziale o fallito.
 - [x] Aggiunto controllo non distruttivo `PRAGMA integrity_check` per SQLite, con esito esplicito.
-- [ ] Verifica dimensioni/hash delle copie dei file nei backup.
+- [x] Verifica dimensioni e SHA-256 delle copie nei backup pre-beta, con inventario nel manifest.
+- [x] Controllo preventivo dello spazio libero con margine prima di avviare la copia pre-beta.
 - Protezione da interruzioni durante la creazione del backup.
 - Ripristino controllato, con copia di sicurezza dello stato corrente.
 - [x] Salvataggio atomico e recuperabile delle impostazioni: copia .bak, preservazione dei JSON corrotti e recupero senza sovrascrittura durante la lettura.

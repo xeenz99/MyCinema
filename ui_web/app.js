@@ -679,7 +679,17 @@ async function vai() {
   clearInterval(timerHero);
   clearInterval(window.timerPagina);
   const { pagina, arg } = rotta();
-  $$("#barra a[data-pagina]").forEach((a) => a.classList.toggle("attiva", a.dataset.pagina === (pagina === "elenco" ? arg : pagina)));
+  // Le schede di dettaglio mantengono evidenziata la relativa sezione del menu.
+  const voceAttiva = pagina === "elenco" ? arg
+    : pagina === "film" ? "film"
+    : pagina === "serie" ? "serie"
+    : pagina;
+  $("#barra a[data-pagina]").forEach((a) => {
+    const attiva = a.dataset.pagina === voceAttiva;
+    a.classList.toggle("attiva", attiva);
+    if (attiva) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
   contenuto.scrollTop = 0;
   if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) return window.PAGINE_EXTRA[pagina](arg);
   if (pagina === "serie") return paginaSerie(arg);

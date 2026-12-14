@@ -3,7 +3,13 @@
 name: Installer MyCinema
 on:
   push:
+    branches:
+      - hardening/stabilita-1.7.x
     tags: ["v*"]
+    paths:
+      - "installer/**"
+      - "crea_installer.bat"
+      - ".github/workflows/installer.yml"
   workflow_dispatch:
 permissions:
   contents: write

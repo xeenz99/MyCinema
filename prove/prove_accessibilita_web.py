@@ -94,6 +94,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('("mobile_home", "#/home")', foto)
         self.assertIn('("mobile_serie", f"#/serie/{sid}")', foto)
         self.assertIn('("mobile_film", f"#/film/{fid}")', foto)
+        self.assertIn('("mobile_streaming", "#/streaming")', foto)
         self.assertIn('"--window-size=390,844"', foto)
 
 

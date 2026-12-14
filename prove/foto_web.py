@@ -265,8 +265,11 @@ pagine_mobile = [
     ("mobile_home", "#/home"),
     ("mobile_serie", f"#/serie/{sid}"),
     ("mobile_film", f"#/film/{fid}"),
+    ("mobile_streaming", "#/streaming"),
 ]
 for nome, hash_ in pagine_mobile:
+    if nome == "mobile_streaming":
+        impostazioni.imposta("streaming_scheda", "Ora")
     dest = os.path.join(USCITA, f"{nome}.png")
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
            "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",

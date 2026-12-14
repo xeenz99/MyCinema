@@ -6,6 +6,7 @@ ammessi sono cronologia, lista Da vedere, stato della pulizia e segnalibri della
 """
 import json
 import os
+import re
 import shutil
 import tempfile
 
@@ -13,7 +14,10 @@ from core import android, profili
 
 
 def percorso_personale(nome_file):
-    if nome_file not in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json", "tel_da_confermare.json"}:
+    ammesso = nome_file in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json",
+                            "tel_da_confermare.json", "raccolta.json", "sincronizza.json"}
+    ammesso = ammesso or bool(re.fullmatch(r"sync_[A-Za-z0-9_-]{1,240}\\.json", nome_file))
+    if not ammesso:
         raise ValueError("File personale non ammesso.")
     radice = android.cartella_dati()
     profilo = profili.attivo()
@@ -37,6 +41,8 @@ FILE_PERSONALI = {
     "pulizia_visti.json": dict,
     "sonno.json": list,
     "tel_da_confermare.json": dict,
+    "raccolta.json": dict,
+    "sincronizza.json": dict,
 }
 
 
@@ -60,7 +66,14 @@ def migra_principale(log=print, stop=None):
 
     # Prima valida le sorgenti: un JSON corrotto non deve essere copiato né attivato.
     sorgenti = {}
-    for nome, tipo in FILE_PERSONALI.items():
+    tipi = dict(FILE_PERSONALI)
+    try:
+        for nome in os.listdir(radice):
+            if re.fullmatch(r"sync_[A-Za-z0-9_-]{1,240}\\.json", nome):
+                tipi[nome] = list
+    except OSError as exc:
+        raise RuntimeError("Non riesco a leggere la cartella dati per la migrazione.") from exc
+    for nome, tipo in tipi.items():
         sorgente = os.path.join(radice, nome)
         if not os.path.exists(sorgente):
             continue

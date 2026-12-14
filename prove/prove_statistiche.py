@@ -1,6 +1,11 @@
 """Prove sulle statistiche di visione basate sulle sessioni Playback Reporting."""
 import datetime as dt
+from pathlib import Path
+import sys
 import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from core import statistiche
 

@@ -456,7 +456,7 @@ class ProvePercorsiProfili(unittest.TestCase):
         def replace_con_errore(sorgente, destinazione):
             nonlocal pubblicazioni
             if (".migrazione-profili-" in str(sorgente)
-                    and os.path.normcase(os.path.dirname(str(sorgente))) != os.path.normcase(str(cartella_profilo / ".non-esiste"))):
+                    and os.path.normcase(os.path.dirname(str(destinazione))) == os.path.normcase(str(cartella_profilo))):
                 pubblicazioni += 1
                 if pubblicazioni == 2:
                     raise OSError("errore simulato alla seconda pubblicazione")

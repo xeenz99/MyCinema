@@ -382,12 +382,16 @@ def ripristina_profilo(nome, profilo_id):
             registro_backup = json.load(f)
     except (OSError, ValueError, UnicodeError) as exc:
         raise RuntimeError("Il backup non contiene un registro profili valido.") from exc
-    if not isinstance(registro_backup, dict) or not isinstance(registro_backup.get("profili"), list):
-        raise RuntimeError("Registro profili nel backup non valido.")
+    try:
+        profili._valida(registro_backup)
+    except (AttributeError, ValueError) as exc:
+        raise RuntimeError("Registro profili nel backup non valido.") from exc
     voce_backup = next((v for v in registro_backup["profili"]
                         if isinstance(v, dict) and v.get("id") == profilo_id), None)
     if voce_backup is None:
         raise RuntimeError("Il backup selezionato non contiene questo profilo.")
+    if voce_backup.get("jellyfin_id") != voce_attiva.get("jellyfin_id"):
+        raise RuntimeError("L'identità Jellyfin del profilo nel backup è diversa da quella attiva.")
     if profilo_id == "principale" and not voce_backup.get("dati_migrati", False):
         raise RuntimeError("Il backup contiene il profilo principale in formato legacy: ripristino selettivo non sicuro.")
 
@@ -400,10 +404,28 @@ def ripristina_profilo(nome, profilo_id):
     destinazione_profilo = os.path.join(attiva, "profili", profilo_id)
     credenziali_backup = os.path.join(backup_root, "credenziali", profilo_id + ".dpapi")
     credenziali_attive = os.path.join(attiva, "credenziali", profilo_id + ".dpapi")
+    if voce_backup.get("jellyfin_id") and not os.path.isfile(credenziali_backup):
+        raise RuntimeError("Il backup non contiene le credenziali del profilo associato a Jellyfin.")
+    if not voce_backup.get("jellyfin_id") and os.path.exists(credenziali_backup):
+        raise RuntimeError("Il backup contiene credenziali senza un'identità Jellyfin associata.")
     if os.path.exists(credenziali_backup) and (os.path.islink(credenziali_backup)
                                                 or not os.path.isfile(credenziali_backup)
                                                 or os.path.getsize(credenziali_backup) == 0):
         raise RuntimeError("Archivio credenziali del backup non valido.")
+
+    # I file JSON del profilo devono essere leggibili prima di iniziare la sostituzione.
+    for radice, _, nomi in os.walk(sorgente_profilo, followlinks=False):
+        for nome in nomi:
+            if not nome.lower().endswith(".json"):
+                continue
+            percorso = os.path.join(radice, nome)
+            try:
+                with open(percorso, encoding="utf-8") as f:
+                    valore = json.load(f)
+            except (OSError, ValueError, UnicodeError) as exc:
+                raise RuntimeError(f"Archivio JSON del profilo danneggiato: {nome}") from exc
+            if not isinstance(valore, (dict, list)):
+                raise RuntimeError(f"Struttura JSON del profilo non valida: {nome}")
 
     parent = os.path.dirname(attiva)
     os.makedirs(parent, exist_ok=True)

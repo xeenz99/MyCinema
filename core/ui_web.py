@@ -361,14 +361,14 @@ class Dati:
 
         def calcola():
             try:
-                in_corso = streaming.in_riproduzione() if streaming.token_attivo() else []
+                in_corso = streaming.in_riproduzione() if streaming.token_disponibile() else []
                 jf = True
             except Exception:
                 in_corso, jf = [], False
             a = self.arc()
             agg = getattr(self.app, "ui", None) and getattr(self.app.ui, "pagine", None)
             return {"aggiornamento": (agg.agg_info or {}).get("versione") if agg else None,
-                    "jellyfin": jf and bool(streaming.token_attivo()),
+                    "jellyfin": jf and bool(streaming.token_disponibile()),
                     "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
                     "caricamento": bool(a.in_corso)}
         return self._cache("stato", 5, calcola)

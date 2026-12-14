@@ -8,7 +8,7 @@ import secrets
 from core import catalogo, impostazioni, notifiche_tel, visti
 
 
-def chiedi(copiati):
+def chiedi(copiati, app=None, stop=None):
     """copiati: [(rel sul telefono, percorso sul PC)] appena copiati. Una notifica ogni 3 video al massimo,
     con un pulsante «✓» per ognuno."""
     if not notifiche_tel.attive() or not impostazioni.carica().get("tel_chiedi_visto", True):
@@ -16,6 +16,8 @@ def chiedi(copiati):
     attesa = impostazioni.carica().get("tel_da_confermare") or {}
     voci = []
     for rel, percorso in copiati:
+        if stop is not None and stop.is_set():
+            return 0
         a = catalogo.analizza(rel)
         if a.get("sottotitolo") or a.get("tipo") not in ("episodio", "film"):
             continue
@@ -41,16 +43,18 @@ def chiedi(copiati):
             testo = "\n".join(n for n, _, _ in gruppo) + "\nQuando ne finisci uno, tocca il suo «✓»."
             pulsanti = [(f"✓ {b[:20]}", f"visto:{t}") for _, b, t in gruppo]
         notifiche_tel.invia_con_pulsanti("Pronti sul telefono 📲" if len(gruppo) > 1 else "Pronto sul telefono 📲",
-                                         testo, pulsanti)
+                                         testo, pulsanti, stop=stop, app=app)
     if len(attesa) > 200:   # tengo solo le ultime 200 richieste
         attesa = dict(list(attesa.items())[-200:])
     impostazioni.imposta("tel_da_confermare", attesa)
     return len(voci)
 
 
-def gestisci_risposte(dopo_raccolta=None):
+def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):
     """Legge i «✓ L'ho visto» arrivati e li segna (e le risposte sui file della Raccolta da controllare).
     Restituisce i titoli segnati come visti."""
+    if stop is not None and stop.is_set():
+        return []
     try:
         arrivate = notifiche_tel.risposte()
     except Exception:
@@ -59,12 +63,14 @@ def gestisci_risposte(dopo_raccolta=None):
         return []
     try:   # «Va bene» / «Lascia stare» sui file della Raccolta
         from core import raccolta
-        raccolta.gestisci_risposte(arrivate, dopo_raccolta)
+        raccolta.gestisci_risposte(arrivate, dopo_raccolta, app=app, stop=stop)
     except Exception:
         logging.exception("raccolta dal telefono")
     attesa = impostazioni.carica().get("tel_da_confermare") or {}
     fatti = []
     for testo in arrivate:
+        if stop is not None and stop.is_set():
+            break
         if not testo.startswith("visto:"):
             continue
         voce = attesa.pop(testo.split(":", 1)[1].strip(), None)

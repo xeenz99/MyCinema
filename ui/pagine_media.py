@@ -2519,7 +2519,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 return
             impostazioni.imposta("pc_leggero", True)
             _programma_pagina(self, self.app, self.controlla)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="configura-pc-leggero")
 
     def rete_privata(self):
         if self.app._chiusura.is_set():
@@ -2536,7 +2536,7 @@ class PaginaStreaming(ctk.CTkFrame):
             _programma_pagina(self, self.app, lambda: (self.app.stato("Rete di casa: privata" if "privata=" in (esito or "")
                                                   else "Non sono riuscito a cambiare il tipo di rete"),
                                    self.controlla()))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="configura-rete-privata")
 
     def controlla(self):
         if self.app._chiusura.is_set():
@@ -2568,7 +2568,7 @@ class PaginaStreaming(ctk.CTkFrame):
                      else False}
             if not self.app._chiusura.is_set():
                 _programma_pagina(self, self.app, lambda: self._mostra(stato))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="controllo-configurazione-pc")
 
     def _mostra(self, st):
         from core import streaming
@@ -2845,7 +2845,7 @@ class PaginaStreaming(ctk.CTkFrame):
             self.after(0, lambda: self.app.stato("Entra nel browser, poi premi «Ricontrolla»." if ok else
                                                  "Usa l'icona di Tailscale vicino all'orologio › Log in, poi "
                                                  "«Ricontrolla»."))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="accesso-tailscale")
 
     # ------------------------------------------------------------------ Ora: cosa si guarda e dove
     def _aggiorna_ora(self, una_volta=False):
@@ -2929,7 +2929,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 testo = f"Non sono riuscito a installarlo: {exc}"
             if not self.app._chiusura.is_set():
                 self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="installa-salta-sigla")
 
     def precisione(self):
         """Finestra: per ogni serie e stagione, quanti episodi hanno sigla e titoli di coda riconosciuti."""
@@ -3022,7 +3022,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 testo = f"Non sono riuscito a finire: {exc}\n\n" + "\n".join(note)
             if not self.app._chiusura.is_set():
                 self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="installa-extra-jellyfin")
 
     def saghe(self):
         crea_saghe(self.app, avvisa=True)
@@ -3042,7 +3042,7 @@ class PaginaStreaming(ctk.CTkFrame):
                 testo = f"Non sono riuscito ad attivarla: {exc}"
             if not self.app._chiusura.is_set():
                 self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="attiva-nvidia-jellyfin")
 
     def sblocca_sospensione(self):
         """Se «Sospendi» spegne solo lo schermo: trovo il programma che la blocca e dico a Windows di ignorarlo."""
@@ -3059,7 +3059,7 @@ class PaginaStreaming(ctk.CTkFrame):
                      else "Nessun programma blocca la sospensione adesso. Se le ventole restano accese, riprova "
                           "mentre succede.")
             self.after(0, lambda: messagebox.showinfo(APP, testo))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="controlla-sospensione-pc")
 
     def prepara(self):
         from core import streaming
@@ -3202,7 +3202,7 @@ class PaginaAttivita(ctk.CTkFrame):
                 return
             self.dati_disco = dati
             _programma_pagina(self, self.app, lambda: self.app.stato("Fatto: vedi in fondo alla pagina"))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="analisi-uso-disco")
 
 
 def _stato_leggero():

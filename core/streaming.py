@@ -438,6 +438,21 @@ def crea_profilo_autenticato(nome, utente, password):
     return voce
 
 
+def verifica_profilo(profilo_id):
+    """Verifica le credenziali cifrate di un profilo senza cambiarlo in quello attivo."""
+    voce = next((v for v in profili.elenco() if v["id"] == profilo_id), None)
+    if voce is None:
+        raise KeyError("Profilo MyCinema non trovato.")
+    archivio = credenziali.carica(profilo_id)
+    if not isinstance(archivio, dict) or not isinstance(archivio.get("token"), str):
+        raise RuntimeError("Questo profilo non ha credenziali Jellyfin salvate.")
+    identita = _richiesta("GET", "/Users/Me", token=archivio["token"], timeout=10)
+    uid = identita.get("Id") if isinstance(identita, dict) else None
+    if not isinstance(uid, str) or not uid or uid != voce.get("jellyfin_id") or uid != archivio.get("jellyfin_id"):
+        raise RuntimeError("L'account autenticato non coincide con l'identità registrata per questo profilo.")
+    return True
+
+
 def token_attivo():
     """Token del profilo attivo; migra il token legacy solo dopo aver verificato /Users/Me."""
     profilo = profili.attivo()

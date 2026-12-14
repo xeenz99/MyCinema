@@ -345,4 +345,12 @@ if sys.platform == "win32":
     esiti["finestra_vera"] = prova_finestra()
 with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
+
+# Le schermate non bastano se il browser ha registrato errori JavaScript:
+# il workflow deve fallire, così non si archivia una UI apparentemente acquisita ma inutilizzabile.
+errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if righe}
+if errori:
+    dettagli = "; ".join(f"{nome}: {righe[0]}" for nome, righe in errori.items())
+    raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)
+
 print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])

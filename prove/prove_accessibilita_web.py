@@ -70,6 +70,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}"', JS)
 
 
+    def test_screenshot_web_falliscono_se_il_browser_registra_errori_js(self):
+        foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
+        self.assertIn('errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if righe}', foto)
+        self.assertIn('raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)', foto)
+
+
     def test_selettori_multipli_usano_queryselectorall(self):
         import re
         self.assertIsNone(re.search(r'(?<!\$)\$\([^)]*\)\.forEach', JS))

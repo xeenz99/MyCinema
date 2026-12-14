@@ -35,6 +35,7 @@ FILE_PERSONALI = {
     "visti.json": dict,
     "da_vedere.json": list,
     "pulizia_visti.json": dict,
+    "sonno.json": list,
 }
 
 

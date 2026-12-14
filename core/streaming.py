@@ -418,8 +418,15 @@ def token_attivo():
         if not isinstance(token, str) or not token:
             raise RuntimeError("Archivio credenziali del profilo privo di un token valido.")
         uid = archivio.get("jellyfin_id")
-        if uid and profilo.get("jellyfin_id") != uid:
+        if uid and profilo.get("jellyfin_id") and profilo.get("jellyfin_id") != uid:
             raise RuntimeError("L'identità dell'archivio credenziali non coincide con il profilo attivo.")
+        if not profilo.get("jellyfin_id"):
+            identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+            verificato = identita.get("Id") if isinstance(identita, dict) else None
+            if not isinstance(verificato, str) or not verificato or (uid and verificato != uid):
+                raise RuntimeError("Non posso associare il token all'identità del profilo: verifica Jellyfin non riuscita.")
+            profili.aggiorna_identita(profilo_id, verificato,
+                                      str(identita.get("Name") or archivio.get("utente") or profilo["nome"]))
         return token
     # Il vecchio token globale appartiene esclusivamente al profilo principale.
     if profilo_id != "principale":
@@ -458,8 +465,17 @@ def configura(cartella_media, log=print):
     Restituisce {utente, password, token}."""
     imp = impostazioni.carica()
     utente = imp.get("jellyfin_utente") or "casa"
-    password = imp.get("jellyfin_password") or secrets.token_urlsafe(9)
+    archivio = credenziali.carica("principale")
+    password = imp.get("jellyfin_password") or (archivio or {}).get("password") or ""
     info = in_esecuzione() or {}
+    if info.get("StartupWizardCompleted") and not password and archivio and archivio.get("token"):
+        token = token_attivo()
+        librerie(cartella_media, token, log)
+        return {"utente": archivio.get("utente") or utente, "password": "", "token": token}
+    if info.get("StartupWizardCompleted") and not password:
+        raise RuntimeError("Jellyfin è già configurato ma manca una credenziale salvata. Accedi al profilo Jellyfin.")
+    if not password:
+        password = secrets.token_urlsafe(9)
     if not info.get("StartupWizardCompleted"):
         log("Prima configurazione di Jellyfin (in italiano)…")
         for _ in range(10):   # appena installato il server può non essere ancora pronto

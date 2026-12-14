@@ -295,6 +295,15 @@ def gb(byte):
 
 
 # --------------------------------------------------------------------------- cancellazione automatica
+def _dal_giorno_dopo(data):
+    """Visto in un giorno precedente a oggi (o segnato a mano/senza data: vale subito)."""
+    import datetime as dt
+    try:
+        return dt.date.fromisoformat(str(data or "")[:10]) < dt.date.today()
+    except ValueError:
+        return True
+
+
 def da_cancellare_in_automatico(cartella, avanti=1):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni) e i film visti fino alla fine, dal giorno dopo.
@@ -326,6 +335,20 @@ def da_cancellare_in_automatico(cartella, avanti=1):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
+        # serie finita: hai visto TUTTI gli episodi che hai sul disco. Va via anche l'ultimo (che non ha un
+        # successivo), come per i film dal giorno dopo, così se vuoi rivedere il finale hai tempo.
+        if locali <= gia:
+            date = (d.get("serie", {}).get(catalogo.chiave(nome)) or {}).get("episodi", {})
+            gia_in_lista = {(x["stagione"], x["episodio"]) for x in out if x["serie"] == nome}
+            for st, ep in sorted(locali - gia_in_lista):
+                p = stagioni[st][ep]
+                titolo = f"{nome} S{st:02d}E{ep:02d}"
+                if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):
+                    continue
+                if not _dal_giorno_dopo(date.get(f"{st}x{ep}")):
+                    continue
+                out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
+                            "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "serie finita"})
     # film: quando l'hai visto fino alla fine, dal giorno dopo (se vuoi rivedere una scena hai tempo)
     import datetime as dt
     oggi = dt.date.today()

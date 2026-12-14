@@ -33,7 +33,11 @@ def prova_soglia_predefinita_un_episodio():
     return "eliminabile solo dopo aver visto l'episodio successivo"
 
 def prova_soglia_personalizzata():
-    cartella, _ = prepara()
+    cartella, percorsi = prepara()
+    quarto = os.path.join(cartella, "episodio_4.mkv")
+    open(quarto, "wb").close()
+    serie = {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3], 4: quarto}}   # il 4 non è ancora visto
+    pulizia_visti.media.libreria = lambda _: ({"Serie": serie}, [])
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
     trovati = pulizia_visti.da_cancellare_in_automatico(cartella, avanti=2)
     assert [v["episodio"] for v in trovati] == [1], trovati
@@ -100,6 +104,49 @@ def prova_cancellazione_si_ferma_tra_file():
         assert os.path.isfile(percorsi[1])
 
 
+def prova_serie_finita_cancella_anche_l_ultimo():
+    """Hai visto tutti gli episodi sul disco: vanno via tutti, anche l'ultimo (dal giorno dopo)."""
+    import datetime as dt
+    cartella, percorsi = prepara()
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
+    ieri = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x3": ieri}}}}
+    trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
+    assert [v["episodio"] for v in trovati] == [1, 2, 3], trovati
+    assert trovati[-1]["fonte"] == "serie finita"
+    return "serie finita: cancellati tutti gli episodi"
+
+
+def prova_serie_finita_oggi_ultimo_resta_fino_a_domani():
+    import datetime as dt
+    cartella, _ = prepara()
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
+    oggi = dt.date.today().isoformat()
+    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x3": oggi}}}}
+    trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
+    assert [v["episodio"] for v in trovati] == [1, 2], trovati
+    return "finale visto oggi: resta fino a domani"
+
+
+def prova_serie_finita_rispetta_tieni_e_sonno():
+    import core.sonno
+    cartella, percorsi = prepara()
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
+    pulizia_visti.stato = lambda: {"tieni": [percorsi[3]]}
+    assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1, 2]
+    pulizia_visti.stato = lambda: {"tieni": []}
+    core.sonno.titoli_recenti = lambda: {"Serie S01E03"}
+    assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1, 2]
+    return "serie finita: rispetta «tieni» e «ti eri addormentato»"
+
+
+def prova_serie_non_finita_l_ultimo_resta():
+    cartella, _ = prepara()
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2)}   # il 3 non visto
+    assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1]
+    return "serie non finita: nessuna cancellazione in più"
+
+
 if __name__ == "__main__":
     prova_soglia_predefinita_un_episodio()
     prova_soglia_personalizzata()
@@ -107,4 +154,8 @@ if __name__ == "__main__":
     prova_rispetta_episodio_andato_avanti_durante_il_sonno()
     prova_cancellazione_non_inizia_se_stop_attivo()
     prova_cancellazione_si_ferma_tra_file()
-    print("6 prove pulizia automatica e arresto sicuro superate")
+    prova_serie_finita_cancella_anche_l_ultimo()
+    prova_serie_finita_oggi_ultimo_resta_fino_a_domani()
+    prova_serie_finita_rispetta_tieni_e_sonno()
+    prova_serie_non_finita_l_ultimo_resta()
+    print("10 prove pulizia automatica e arresto sicuro superate")

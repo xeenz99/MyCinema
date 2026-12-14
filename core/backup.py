@@ -350,6 +350,88 @@ def ripristina_mycinema(nome):
 
 
 
+
+def _scrivi_journal_ripristino(percorso, dati):
+    """Scrive il journal in modo atomico prima di modificare un profilo."""
+    temporaneo = percorso + ".tmp"
+    with open(temporaneo, "w", encoding="utf-8", newline="\\n") as f:
+        json.dump(dati, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temporaneo, percorso)
+
+
+def recupera_ripristini_profili_interrotti(radice_dati=None):
+    """Annulla al prossimo avvio i ripristini profilo interrotti da crash o spegnimento."""
+    radice_dati = os.path.abspath(radice_dati or android.cartella_dati())
+    parent = os.path.dirname(radice_dati)
+    if not os.path.isdir(parent):
+        return []
+    recuperati = []
+    for nome in os.listdir(parent):
+        if not nome.startswith(".mycinema-profilo-"):
+            continue
+        staging_root = os.path.abspath(os.path.join(parent, nome))
+        if os.path.dirname(staging_root) != parent or os.path.islink(staging_root):
+            continue
+        journal = os.path.join(staging_root, "ripristino.json")
+        if not os.path.isfile(journal):
+            shutil.rmtree(staging_root, ignore_errors=True)
+            continue
+        try:
+            with open(journal, encoding="utf-8") as f:
+                dati = json.load(f)
+            profilo_id = dati["profilo_id"]
+            if not isinstance(profilo_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", profilo_id):
+                raise ValueError("ID profilo non valido nel journal")
+            destinazione = os.path.abspath(os.path.join(radice_dati, "profili", profilo_id))
+            if os.path.commonpath([radice_dati, destinazione]) != radice_dati:
+                raise ValueError("Destinazione fuori dalla cartella dati")
+            precedente = os.path.abspath(os.path.join(staging_root, "precedente"))
+            credenziali_attive = os.path.abspath(os.path.join(radice_dati, "credenziali", profilo_id + ".dpapi"))
+            cred_precedenti = os.path.abspath(os.path.join(staging_root, "credenziale-precedente.dpapi"))
+            if dati.get("confermato") is True:
+                shutil.rmtree(staging_root, ignore_errors=True)
+                continue
+            if dati.get("aveva_profilo"):
+                if not os.path.isdir(precedente):
+                    raise RuntimeError("Copia precedente del profilo mancante")
+                if os.path.lexists(destinazione):
+                    if os.path.islink(destinazione):
+                        raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
+                    shutil.rmtree(destinazione)
+                os.makedirs(os.path.dirname(destinazione), exist_ok=True)
+                os.replace(precedente, destinazione)
+            elif os.path.lexists(destinazione):
+                if os.path.islink(destinazione):
+                    raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
+                shutil.rmtree(destinazione)
+            if dati.get("aveva_credenziale"):
+                if not os.path.isfile(cred_precedenti):
+                    raise RuntimeError("Copia precedente delle credenziali mancante")
+                os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
+                cred_tmp = credenziali_attive + ".recupero-tmp"
+                shutil.copy2(cred_precedenti, cred_tmp)
+                with open(cred_tmp, "rb") as f:
+                    copia = f.read()
+                with open(cred_precedenti, "rb") as f:
+                    originale = f.read()
+                if copia != originale:
+                    raise RuntimeError("Verifica credenziali recuperate non riuscita")
+                os.replace(cred_tmp, credenziali_attive)
+            elif os.path.lexists(credenziali_attive):
+                if os.path.islink(credenziali_attive):
+                    raise RuntimeError("Archivio credenziali inatteso: collegamento simbolico")
+                os.remove(credenziali_attive)
+            shutil.rmtree(staging_root)
+            recuperati.append(profilo_id)
+        except Exception as exc:
+            raise RuntimeError(
+                f"È stato trovato un ripristino interrotto per il profilo nella cartella {staging_root}, "
+                f"ma il recupero automatico non è riuscito: {exc}. I file temporanei sono stati conservati."
+            ) from exc
+    return recuperati
+
 def ripristina_profilo(nome, profilo_id):
     """Ripristina un solo profilo senza toccare gli altri o le impostazioni macchina."""
     import re

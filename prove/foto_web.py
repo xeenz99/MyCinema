@@ -252,6 +252,8 @@ for nome, hash_ in pagine:
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
            f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    if not os.path.isfile(dest) or os.path.getsize(dest) < 1024:
+        raise SystemExit(f"Screenshot mancante o vuoto: {nome}")
     errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
     print(nome, os.path.exists(dest), errori_js[:5])
     esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
@@ -271,6 +273,8 @@ for nome, hash_ in pagine_mobile:
            f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
            "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    if not os.path.isfile(dest) or os.path.getsize(dest) < 1024:
+        raise SystemExit(f"Screenshot smartphone mancante o vuoto: {nome}")
     errori_js = [riga for riga in (r.stderr or "").splitlines()
                  if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
     print(nome, os.path.exists(dest), errori_js[:5])

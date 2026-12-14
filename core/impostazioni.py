@@ -22,23 +22,51 @@ PREDEFINITE = {
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente
+    "auto_cancella": True,
+    "pulizia_cestino": True,
+    "sonno_attivo": True,
+    "sonno_film": True,
+    "sonno_attesa_s": 75,
+    "tel_chiedi_visto": True,
+    "riepilogo_settimana": True,
+    "riepilogo_ultimo": "",
 }
 
 _cache = {"firma": None, "dati": None}
 _blocco = threading.RLock()
 _ultimo_recupero = None
 
+CHIAVI_PERSONALI = frozenset({
+    "auto_cancella", "auto_cancella_dopo", "pulizia_cestino",
+    "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
+    "riepilogo_settimana", "riepilogo_ultimo",
+})
+
 
 def _file():
     return os.path.join(android.cartella_dati(), "impostazioni.json")
 
 
-def _firma():
+def _profilo_id():
+    from core import profili
+    return profili.id_attivo()
+
+
+def _file_preferenze():
+    from core import percorsi_profili
+    return percorsi_profili.percorso_personale("preferenze.json")
+
+
+def _firma_file(percorso):
     try:
-        st = os.stat(_file())
+        st = os.stat(percorso)
         return (st.st_mtime_ns, st.st_size)
     except OSError:
         return None
+
+
+def _firma():
+    return (_firma_file(_file()), _profilo_id(), _firma_file(_file_preferenze()))
 
 
 def _leggi_json(percorso):
@@ -98,11 +126,24 @@ def _carica_da_file(percorso):
         return None
 
 
-def carica():
-    """Carica le impostazioni, recuperando dalla copia .bak se il JSON è danneggiato.
+def _carica_preferenze(percorso):
+    if not os.path.isfile(percorso):
+        return None
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            dati = json.load(f)
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise RuntimeError("Preferenze personali del profilo danneggiate: nessuna modifica applicata.") from exc
+    if not isinstance(dati, dict):
+        raise RuntimeError("Preferenze personali del profilo non valide.")
+    return {k: v for k, v in dati.items() if k in CHIAVI_PERSONALI}
 
-    Il file originale danneggiato non viene mai sovrascritto durante la lettura.
-    Se non esiste una copia valida, restituisce i valori predefiniti in memoria.
+
+def carica():
+    """Carica le impostazioni macchina e sovrappone le preferenze del profilo attivo.
+
+    Il vecchio profilo principale legge temporaneamente le preferenze legacy dal
+    JSON globale; gli altri profili partono dai valori predefiniti.
     """
     global _ultimo_recupero
     firma = _firma()
@@ -111,23 +152,36 @@ def carica():
             return copy.deepcopy(_cache["dati"])
 
         percorso = _file()
-        dati = _carica_da_file(percorso) if firma is not None else None
+        firma_globale = firma[0]
+        dati = _carica_da_file(percorso) if firma_globale is not None else None
         recupero = None
         if dati is None:
-            preservato = _preserva_corrotto(percorso) if firma is not None else None
+            preservato = _preserva_corrotto(percorso) if firma_globale is not None else None
             backup = _carica_da_file(percorso + ".bak")
             if backup is not None:
                 dati = backup
                 recupero = {"esito": "backup", "copia_corrotta": preservato}
-            elif firma is not None:
+            elif firma_globale is not None:
                 recupero = {"esito": "predefinite", "copia_corrotta": preservato}
 
         if dati is None:
             dati = {}
         risultato = dict(PREDEFINITE)
         risultato.update(dati)
+
+        profilo_id = firma[1]
+        percorso_pref = _file_preferenze()
+        preferenze = _carica_preferenze(percorso_pref)
+        if preferenze is None:
+            preferenze = ({k: dati[k] for k in CHIAVI_PERSONALI if k in dati}
+                          if profilo_id == "principale" else {})
+        for chiave in CHIAVI_PERSONALI:
+            risultato.pop(chiave, None)
+        risultato.update(PREDEFINITE)
+        risultato.update(preferenze)
+
         _ultimo_recupero = recupero
-        _cache["firma"], _cache["dati"] = firma, risultato
+        _cache["firma"], _cache["dati"] = _firma(), risultato
         return copy.deepcopy(risultato)
 
 
@@ -138,41 +192,59 @@ def stato_recupero():
 
 
 def salva(dati):
-    """Salva le impostazioni senza lasciare file JSON parziali."""
+    """Salva separatamente le impostazioni macchina e le preferenze del profilo attivo."""
     global _ultimo_recupero
     if not isinstance(dati, dict):
         raise TypeError("Le impostazioni devono essere un dizionario")
 
-    # Serializza prima di toccare file esistenti: valori non JSON-validi non
-    # devono compromettere né il file corrente né la copia di sicurezza.
-    contenuto = json.dumps(dati, indent=2, ensure_ascii=False) + "\n"
     percorso = _file()
     backup = percorso + ".bak"
+    percorso_pref = _file_preferenze()
+    profilo_id = _profilo_id()
 
     with _blocco:
+        corrente = _carica_da_file(percorso) or {}
+        preferenze_correnti = _carica_preferenze(percorso_pref)
+        if preferenze_correnti is None:
+            preferenze_correnti = ({k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
+                                   if profilo_id == "principale" else {})
+        preferenze_correnti.update({k: copy.deepcopy(v) for k, v in dati.items() if k in CHIAVI_PERSONALI})
+        globali = {k: copy.deepcopy(v) for k, v in dati.items() if k not in CHIAVI_PERSONALI}
+
+        # Serializza entrambi prima di toccare file esistenti.
+        contenuto = json.dumps(globali, indent=2, ensure_ascii=False) + "\n"
+        contenuto_pref = json.dumps(preferenze_correnti, indent=2, ensure_ascii=False) + "\n"
+        salva_pref = bool(preferenze_correnti or os.path.isfile(percorso_pref)
+                          or any(k in corrente for k in CHIAVI_PERSONALI))
+
+        if salva_pref:
+            os.makedirs(os.path.dirname(percorso_pref), exist_ok=True)
+            precedente_pref = _carica_preferenze(percorso_pref)
+            if precedente_pref is not None and os.path.isfile(percorso_pref):
+                with open(percorso_pref, "r", encoding="utf-8", newline="") as f:
+                    _scrivi_atomico(percorso_pref + ".bak", f.read())
+            elif os.path.isfile(percorso_pref):
+                if _preserva_corrotto(percorso_pref) is None:
+                    raise OSError("Impossibile conservare le preferenze personali danneggiate")
+            _scrivi_atomico(percorso_pref, contenuto_pref)
+
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
-        corrente = _carica_da_file(percorso)
         backup_valido = _carica_da_file(backup)
-        if corrente is not None:
-            # La copia .bak viene aggiornata solo partendo da un JSON valido.
+        if corrente:
             with open(percorso, "r", encoding="utf-8", newline="") as f:
                 precedente = f.read()
             _scrivi_atomico(backup, precedente)
         else:
             if os.path.isfile(percorso):
-                # Anche un salvataggio diretto (senza una precedente carica())
-                # deve preservare il JSON corrotto prima di sostituirlo.
                 if _preserva_corrotto(percorso) is None:
                     raise OSError("Impossibile conservare la copia delle impostazioni danneggiate")
             if backup_valido is None:
-                # Al primo avvio (o senza alcuna copia valida) prepara prima il
-                # backup: un'interruzione durante il salvataggio non lascia entrambi
-                # i file assenti o incompleti.
                 _scrivi_atomico(backup, contenuto)
 
         _scrivi_atomico(percorso, contenuto)
         d = dict(PREDEFINITE)
-        d.update(copy.deepcopy(dati))
+        d.update(globali)
+        d.update(preferenze_correnti)
         _cache["firma"], _cache["dati"] = _firma(), d
         _ultimo_recupero = None
 

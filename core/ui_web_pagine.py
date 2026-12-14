@@ -728,7 +728,7 @@ class Pagine:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori}
+            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
         return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp),
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),

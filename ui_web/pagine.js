@@ -644,7 +644,9 @@ async function oraStreaming() {
   const pannelloRete = '<section class="riquadro"><div class="r-testa"><h3>Rete e dispositivi</h3>' + etic(n.profilo || "Non rilevata", n.profilo === "Privata" ? "ok" : "warn") + '</div>' +
     '<div class="kpi-fila" style="margin-top:12px">' + kpi(esc(n.ip || "—"), "IP locale") + kpi(String(n.conteggio || 0), "Dispositivi Jellyfin collegati") + '</div>' +
     '<p class="spiega" style="margin-top:10px">Scheda: ' + esc(n.scheda || "Non rilevata") + (n.velocita ? " · " + esc(n.velocita) : "") +
-    '<br>I dispositivi mostrati sono quelli con una sessione attiva su Jellyfin; non viene effettuata una scansione della rete.</p></section>';
+    '<br>I dispositivi mostrati sono quelli con una sessione attiva su Jellyfin; non viene effettuata una scansione della rete.' +
+    (n.ip && n.ip !== "Non rilevato" ? '<br>Prova dalla TV o da un altro dispositivo sulla stessa rete: apri http://' + esc(n.ip) + ':8096. Se la pagina Jellyfin si apre, il collegamento di rete funziona.' : '') +
+    '</p></section>';
   const pannelloErrori = '<section class="riquadro"><div class="r-testa"><h3>Storico errori</h3>' + etic((o.errori || []).length ? (o.errori.length + " recenti") : "Nessun errore", (o.errori || []).length ? "warn" : "ok") + '</div>' +
     ((o.errori || []).length ? '<div class="righe" style="margin-top:10px">' + o.errori.map((e) => '<div class="riga"><span class="ic-riga">' + IC.ferma + '</span><div class="corpo"><div class="t">' + esc(e.descrizione) + ' · ' + esc(e.livello) + '</div><div class="s">' + esc(e.quando) + '<br>' + esc(e.suggerimento) + '</div></div></div>').join("") + '</div>'
       : '<p class="spiega" style="margin-top:10px">Non risultano avvisi o errori recenti nei registri.</p>') + '</section>';

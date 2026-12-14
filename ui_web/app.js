@@ -502,12 +502,9 @@ async function mostraCast(tipo, id) {
   try { r = await api(`/api/pagina?nome=cast&tipo=${tipo}&id=${id}`); } catch (e) { return; }
   const el = $("#cast");
   if (!el || !r.cast || !r.cast.length) return;
-  el.innerHTML = `<section class="fila" style="margin-top:34px"><div class="fila-testa"><h2>Cast</h2><span class="conta">${r.cast.length}</span></div>
-    <button type="button" class="freccia sx" aria-label="Scorri a sinistra">${ICONE.sx}</button>
-    <div class="scorri">${r.cast.map((a) => `<a class="persona" href="#/persona/${a.id}">
-      <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
-      <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`).join("")}</div>
-    <button type="button" class="freccia dx" aria-label="Scorri a destra">${ICONE.dx}</button></section>`;
+  el.innerHTML = fila("Cast", r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
+    <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
+    <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: "Attori e persone coinvolte nel titolo" });
   collegaFile();
 }
 

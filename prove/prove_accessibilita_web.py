@@ -45,5 +45,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('if (pagina === "cerca") { $("#cerca-input").focus();', JS)
 
 
+    def test_cast_usa_carosello_condiviso_accessibile(self):
+        self.assertIn('el.innerHTML = fila("Cast", r.cast', JS)
+        self.assertIn('Attori e persone coinvolte nel titolo', JS)
+        self.assertIn('aria-controls="${listaId}"', JS)
+        self.assertIn('role="group" aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

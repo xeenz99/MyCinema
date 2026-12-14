@@ -144,6 +144,11 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('role="group" aria-label="Sezione TV e streaming"', pagine)
         self.assertIn('data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}"', pagine)
 
+    def test_azioni_controllo_file_identificano_il_file_interessato(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Sistema audio per ${esc(v.rel)}" data-audio=', pagine)
+        self.assertIn('aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub=', pagine)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

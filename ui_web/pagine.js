@@ -517,8 +517,8 @@ P.controllo = () => apri(async () => {
         ${g.spiega ? `<p class="spiega">${esc(g.spiega)}</p>` : ""}
         <div class="righe" style="margin-top:10px">${g.voci.map((v) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.rel)}</div>
           <div class="s ${g.colore === "dim" ? "" : "warn"}">${esc(v.problemi.join("  ·  "))}</div></div>
-          <div class="fine">${g.chiave === "tv" && v.audio ? bp("Sistema audio", `data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
-            ${v.sub ? bp("Scarica sottotitoli", `data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
+          <div class="fine">${g.chiave === "tv" && v.audio ? bp("Sistema audio", `aria-label="Sistema audio per ${esc(v.rel)}" data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
+            ${v.sub ? bp("Scarica sottotitoli", `aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
     }).join("");
   }
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Controllo file", "Audio, sottotitoli e compatibilità con la TV.", `<div class="azioni">${az}</div>`, "Strumenti")}${corpo}</div>`;

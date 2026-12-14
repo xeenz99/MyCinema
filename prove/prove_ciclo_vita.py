@@ -78,7 +78,7 @@ class ProveCicloVita(unittest.TestCase):
                 self.terminato = True
         processo = ProcessoFinto()
         with (mock.patch("sys.platform", "win32"),
-              mock.patch.object(attivita.subprocess, "Popen", return_value=processo)):
+              mock.patch("subprocess.Popen", return_value=processo)):
             self.assertEqual(attivita.chi_usa_il_disco(stop=stop), [])
         self.assertTrue(processo.terminato)
 

@@ -63,8 +63,7 @@ def scrivi_srt(percorso, blocchi):
 
 # --------------------------------------------------------------------------- segnali
 def parlato(video, ffmpeg, stop=None, timeout=4 * 60 * 60):
-    """Estrae l'audio. Si interrompe alla chiusura o dopo il limite massimo."""
-    """Per ogni 10 ms: 1 se nell'audio c'è voce/suono forte, 0 se no."""
+    """Estrae l'audio, interrompendo FFmpeg alla chiusura o dopo il limite massimo."""
     cmd = [ffmpeg, "-v", "error", "-i", video, "-map", "0:a:0", "-ac", "1", "-ar", str(FREQ), "-af",
            "highpass=f=200,lowpass=f=3500", "-f", "s16le", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
@@ -103,13 +102,13 @@ def parlato(video, ffmpeg, stop=None, timeout=4 * 60 * 60):
             if stop is not None and stop.is_set():
                 motivo["valore"] = "interrotto"
                 break
-            pezzo = p.stdout.read(campioni * 2 * 6000)   # circa 1 minuto alla volta
+            pezzo = p.stdout.read(campioni * 2 * 6000)  # circa 1 minuto alla volta
             if not pezzo:
                 break
-        pezzo = resto + pezzo
-        n = len(pezzo) // (campioni * 2)
-        resto = pezzo[n * campioni * 2:]
-        a = np.frombuffer(pezzo[:n * campioni * 2], dtype=np.int16).astype(np.float32).reshape(n, campioni)
+            pezzo = resto + pezzo
+            n = len(pezzo) // (campioni * 2)
+            resto = pezzo[n * campioni * 2:]
+            a = np.frombuffer(pezzo[:n * campioni * 2], dtype=np.int16).astype(np.float32).reshape(n, campioni)
             energie.append(np.sqrt((a * a).mean(axis=1)) + 1e-3)
     finally:
         if motivo["valore"] or (stop is not None and stop.is_set()):
@@ -125,6 +124,11 @@ def parlato(video, ffmpeg, stop=None, timeout=4 * 60 * 60):
                 p.wait(timeout=2)
             except Exception:
                 pass
+        if p.stdout:
+            try:
+                p.stdout.close()
+            except OSError:
+                pass
     if motivo["valore"] == "interrotto" or (stop is not None and stop.is_set()):
         raise InterruptedError("Allineamento sottotitoli interrotto.")
     if motivo["valore"] == "timeout":
@@ -136,11 +140,8 @@ def parlato(video, ffmpeg, stop=None, timeout=4 * 60 * 60):
     e = 20 * np.log10(np.concatenate(energie))
     soglia = np.percentile(e, 35) + 6
     v = (e > soglia).astype(np.float32)
-    # chiudo i buchi brevi tra le parole (≤ 300 ms)
     k = np.ones(31, np.float32)
     return (np.convolve(v, k, "same") > 0).astype(np.float32)
-
-
 def battute(blocchi, lunghezza, rapporto=1.0, spostamento=0.0):
     s = np.zeros(lunghezza, np.float32)
     for a, b, _ in blocchi:

@@ -333,7 +333,7 @@ class ProveCicloVita(unittest.TestCase):
             with self.assertRaises(InterruptedError):
                 modulo_media.locandina("https://esempio.test/copertina.jpg", stop=stop)
             apri.assert_not_called()
-            self.assertEqual(os.listdir(os.path.join(cartella, "locandine")), [])
+            self.assertFalse(os.path.exists(os.path.join(cartella, "locandine")))
 
     def test_locandina_completa_viene_pubblicata_solo_a_fine_download(self):
         import tempfile

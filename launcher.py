@@ -1,5 +1,14 @@
-"""Avviatore stabile di MyCinema: seleziona la versione attiva e ripiega su quella precedente."""
+"""Avviatore stabile di MyCinema: seleziona la versione attiva e ripiega su quella precedente.
 
+Regole (vedi docs/ARCHITETTURA_BETA_ROLLBACK.md):
+- si torna alla versione precedente SOLO se il programma termina con un errore prima di dirsi pronto;
+- «MyCinema è già aperto» (segnale «istanza») e un'uscita pulita (codice 0) non sono guasti;
+- un avvio lento non viene mai interrotto: potrebbe star migrando dati;
+- se il manifest nell'installazione non è scrivibile (es. Programmi), la scelta resta valida lo stesso grazie a
+  un registro per utente in %LOCALAPPDATA%\\MyCinema\\launcher.
+"""
+
+import json
 import os
 import subprocess
 import sys
@@ -9,12 +18,41 @@ from pathlib import Path
 
 NOME_APP = "MyCinema.exe"
 NOME_MANIFEST = "active.txt"
-TIMEOUT_AVVIO = 35.0
+TIMEOUT_AVVIO = 35.0          # dopo questo tempo l'avvio è «lento»: si registra, ma il programma non si chiude
 INTERVALLO = 0.25
+ENV_PRONTO = "MYCINEMA_LAUNCHER_READY"
+ENV_RIPIEGO = "MYCINEMA_LAUNCHER_FALLBACK"
+ENV_TIMEOUT = "MYCINEMA_LAUNCHER_TIMEOUT"   # solo per le prove automatiche
+LOG_MAX = 256 * 1024
+
+PRONTO, ISTANZA, USCITO, GUASTO, NON_AVVIATO = "pronto", "istanza", "uscito", "guasto", "non_avviato"
 
 
 def radice_installazione():
     return Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+
+
+def cartella_utente():
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "MyCinema" / "launcher"
+
+
+def _log(messaggio):
+    """Registro per utente; non deve mai impedire l'avvio."""
+    try:
+        cartella = cartella_utente()
+        cartella.mkdir(parents=True, exist_ok=True)
+        log = cartella / "launcher.log"
+        if log.is_file() and log.stat().st_size > LOG_MAX:
+            os.replace(log, cartella / "launcher.log.1")
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + messaggio + "\n")
+    except OSError:
+        pass
+
+
+def _nome_valido(valore):
+    return not valore or valore == "legacy" or (Path(valore).name == valore and valore not in (".", ".."))
 
 
 def leggi_manifest(percorso):
@@ -26,21 +64,85 @@ def leggi_manifest(percorso):
     valori = [(r.strip()) for r in righe[:2]]
     while len(valori) < 2:
         valori.append("")
-    for valore in valori:
-        if valore and valore != "legacy" and (Path(valore).name != valore or valore in (".", "..")):
-            return "", ""
+    if not all(_nome_valido(v) for v in valori):
+        return "", ""
     return valori[0], valori[1]
 
 
 def scrivi_manifest(percorso, attiva, precedente):
-    """Aggiorna il manifest con sostituzione atomica."""
-    for valore in (attiva, precedente):
-        if valore and valore != "legacy" and (Path(valore).name != valore or valore in (".", "..")):
-            raise ValueError("Nome versione non valido")
+    """Aggiorna il manifest con sostituzione atomica. Solleva OSError se la cartella non è scrivibile."""
+    if not (_nome_valido(attiva) and _nome_valido(precedente)):
+        raise ValueError("Nome versione non valido")
     destinazione = Path(percorso)
     temporaneo = destinazione.with_name(destinazione.name + ".nuovo")
-    temporaneo.write_text(f"{attiva}\n{precedente}\n", encoding="utf-8")
-    os.replace(temporaneo, destinazione)
+    try:
+        temporaneo.write_text(f"{attiva}\n{precedente}\n", encoding="utf-8")
+        os.replace(temporaneo, destinazione)
+    except OSError:
+        try:
+            temporaneo.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def prova_scrivere_manifest(percorso, attiva, precedente):
+    """Come scrivi_manifest, ma un errore di permessi non ferma l'avvio: restituisce True/False."""
+    try:
+        scrivi_manifest(percorso, attiva, precedente)
+        return True
+    except OSError as exc:
+        _log(f"manifest non scrivibile ({exc}); uso il registro per utente")
+        return False
+
+
+# --------------------------------------------------------------------------- versioni che non partono (per utente)
+def _file_fallite():
+    return cartella_utente() / "versioni_fallite.json"
+
+
+def leggi_fallite():
+    try:
+        dati = json.loads(_file_fallite().read_text(encoding="utf-8"))
+        return {str(k): float(v) for k, v in dati.items() if _nome_valido(str(k))} if isinstance(dati, dict) else {}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _salva_fallite(dati):
+    try:
+        cartella_utente().mkdir(parents=True, exist_ok=True)
+        tmp = _file_fallite().with_name("versioni_fallite.json.nuovo")
+        tmp.write_text(json.dumps(dati), encoding="utf-8")
+        os.replace(tmp, _file_fallite())
+    except OSError as exc:
+        _log(f"registro versioni non scrivibile: {exc}")
+
+
+def segna_fallita(versione):
+    if versione:
+        dati = leggi_fallite()
+        dati[versione] = time.time()
+        _salva_fallite(dati)
+
+
+def segna_riuscita(versione):
+    dati = leggi_fallite()
+    if versione in dati:
+        dati.pop(versione)
+        _salva_fallite(dati)
+
+
+def da_evitare(radice, versione, fallite=None):
+    """Una versione fallita si evita finché qualcuno non la reinstalla (eseguibile più recente del guasto)."""
+    fallite = leggi_fallite() if fallite is None else fallite
+    if versione not in fallite:
+        return False
+    exe = eseguibile_versione(radice, versione)
+    try:
+        return exe is None or exe.stat().st_mtime <= fallite[versione]
+    except OSError:
+        return True
 
 
 def eseguibile_versione(radice, versione):
@@ -55,29 +157,46 @@ def eseguibile_versione(radice, versione):
     return candidato if candidato.is_file() else None
 
 
-def _avvia_e_attendi(eseguibile, radice, argomenti):
+# --------------------------------------------------------------------------- avvio e attesa del segnale
+def _timeout():
+    try:
+        return max(0.1, float(os.environ.get(ENV_TIMEOUT, TIMEOUT_AVVIO)))
+    except ValueError:
+        return TIMEOUT_AVVIO
+
+
+def _avvia_e_attendi(comando, cartella, ambiente_extra=None, timeout=None):
+    """Avvia e aspetta finché il programma è pronto o termina. Non lo chiude MAI per lentezza.
+
+    Restituisce (processo, esito): pronto | istanza (c'era già una copia aperta) | uscito (codice 0 prima del
+    segnale: es. installazione di un aggiornamento) | guasto (codice diverso da 0) | non_avviato."""
+    timeout = _timeout() if timeout is None else timeout
     marker = Path(tempfile.gettempdir()) / f"mycinema-ready-{os.getpid()}-{time.time_ns()}.flag"
     ambiente = os.environ.copy()
-    ambiente["MYCINEMA_LAUNCHER_READY"] = str(marker)
-    processo = None
+    ambiente.pop(ENV_RIPIEGO, None)
+    ambiente.update(ambiente_extra or {})
+    ambiente[ENV_PRONTO] = str(marker)
     try:
-        processo = subprocess.Popen([str(eseguibile), *argomenti], cwd=str(eseguibile.parent),
-                                    env=ambiente, close_fds=True)
-        limite = time.monotonic() + TIMEOUT_AVVIO
-        while time.monotonic() < limite:
+        try:
+            processo = subprocess.Popen([str(x) for x in comando], cwd=str(cartella), env=ambiente, close_fds=True)
+        except OSError as exc:
+            _log(f"impossibile avviare {comando[0]}: {exc}")
+            return None, NON_AVVIATO
+        inizio, lento = time.monotonic(), False
+        while True:
             if marker.is_file():
-                return processo, True
-            if processo.poll() is not None:
-                return processo, False
+                try:
+                    stato = marker.read_text(encoding="utf-8").strip().lower()
+                except OSError:
+                    stato = PRONTO
+                return processo, ISTANZA if stato.startswith(ISTANZA) else PRONTO
+            codice = processo.poll()
+            if codice is not None:
+                return processo, USCITO if codice == 0 else GUASTO
+            if not lento and time.monotonic() - inizio > timeout:
+                lento = True
+                _log(f"avvio lento (oltre {timeout:.0f} s): attendo senza interrompere")
             time.sleep(INTERVALLO)
-        if processo.poll() is None:
-            processo.terminate()
-            try:
-                processo.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                processo.kill()
-                processo.wait(timeout=5)
-        return processo, False
     finally:
         try:
             marker.unlink(missing_ok=True)
@@ -85,39 +204,61 @@ def _avvia_e_attendi(eseguibile, radice, argomenti):
             pass
 
 
+def _esegui(exe, argomenti, ambiente_extra=None):
+    return _avvia_e_attendi([exe, *argomenti], exe.parent, ambiente_extra)
+
+
 def main():
     radice = radice_installazione()
     manifest = radice / NOME_MANIFEST
+    argomenti = sys.argv[1:]
     attiva, precedente = leggi_manifest(manifest)
     if not attiva:
         # Compatibilità con l'installazione piatta precedente al launcher.
         if (radice / NOME_APP).is_file():
             attiva, precedente = "legacy", ""
         else:
+            _log("nessuna versione installata")
             return 2
 
+    fallite = leggi_fallite()
     exe = eseguibile_versione(radice, attiva)
-    if exe is None:
+    if exe is None or (da_evitare(radice, attiva, fallite) and eseguibile_versione(radice, precedente)):
+        motivo = "mancante" if exe is None else "fallita in precedenza"
         exe = eseguibile_versione(radice, precedente)
         if exe is None:
+            _log(f"versione {attiva} {motivo} e nessuna precedente utilizzabile")
             return 3
-        scrivi_manifest(manifest, precedente, attiva)
+        _log(f"versione {attiva} {motivo}: uso {precedente}")
+        prova_scrivere_manifest(manifest, precedente, attiva)
         attiva, precedente = precedente, attiva
 
-    processo, pronto = _avvia_e_attendi(exe, radice, sys.argv[1:])
-    if pronto:
+    processo, esito = _esegui(exe, argomenti)
+    if esito in (PRONTO, ISTANZA):
+        segna_riuscita(attiva)
         return processo.wait()
+    if esito == USCITO:
+        _log(f"{attiva}: uscito normalmente prima di essere pronto (nessun ripiego)")
+        return 0
 
+    # Guasto vero: il programma si è chiuso con un errore prima di essere pronto.
+    codice = processo.returncode if processo is not None else "n/d"
+    _log(f"{attiva}: avvio fallito ({esito}, codice {codice})")
+    segna_fallita(attiva)
     fallback = eseguibile_versione(radice, precedente)
     if fallback is None or precedente == attiva:
         return 4
-
-    # Cambia versione attiva solo dopo aver verificato che il fallback esiste.
-    scrivi_manifest(manifest, precedente, attiva)
-    processo, pronto = _avvia_e_attendi(fallback, radice, sys.argv[1:])
-    if not pronto:
-        return 5
-    return processo.wait()
+    prova_scrivere_manifest(manifest, precedente, attiva)
+    _log(f"torno alla versione {precedente}")
+    processo, esito = _esegui(fallback, argomenti, {ENV_RIPIEGO: attiva})
+    if esito in (PRONTO, ISTANZA):
+        segna_riuscita(precedente)
+        return processo.wait()
+    if esito == USCITO:
+        return 0
+    segna_fallita(precedente)
+    _log(f"anche {precedente} non parte ({esito})")
+    return 5
 
 
 if __name__ == "__main__":

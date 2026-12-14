@@ -156,6 +156,11 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn("x.giorni < 30", pagine)
         self.assertIn(".calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));", CSS)
 
+    def test_calendario_uscite_espone_date_e_episodi_ai_lettori_di_schermo(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}"', pagine)
+        self.assertIn('aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}"', pagine)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

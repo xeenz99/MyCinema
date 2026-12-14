@@ -290,9 +290,9 @@ P.uscite = () => apri(async () => {
   for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
-    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.length ? "pieno" : ""}">
+    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.length ? "pieno" : ""}" role="group" aria-label="${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}">
       <div class="g-testa"><span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></div>
-      <div class="g-voci">${voci.slice(0, 3).map((x) => `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}">
+      <div class="g-voci">${voci.slice(0, 3).map((x) => `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}" aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}">
         ${immagine(x.poster, x.serie)}<span>${sxey(x.st, x.ep)}</span></a>`).join("")}${voci.length > 3 ? `<span class="g-altri">+${voci.length - 3}</span>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi

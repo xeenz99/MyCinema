@@ -147,6 +147,26 @@ def prova_serie_non_finita_l_ultimo_resta():
     return "serie non finita: nessuna cancellazione in più"
 
 
+def prova_subito_cancella_finale_e_film_visti_oggi():
+    """Impostazione «Subito»: finale della serie e film visti oggi vanno via senza aspettare domani."""
+    import datetime as dt
+    cartella, percorsi = prepara()
+    film = os.path.join(cartella, "Dune (2021).mkv")
+    with open(film, "wb") as f:
+        f.write(b"x")
+    serie = {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3]}}
+    pulizia_visti.media.libreria = lambda _: ({"Serie": serie}, [("Dune", 2021, film)])
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
+    oggi = dt.date.today().isoformat()
+    pulizia_visti.visti.carica = lambda: {"film": {"dune": {"nome": "Dune", "data": oggi}},
+                                          "serie": {"serie": {"episodi": {"1x3": oggi}}}}
+    giorno_dopo = pulizia_visti.da_cancellare_in_automatico(cartella)
+    assert [v["titolo"] for v in giorno_dopo] == ["Serie S01E01", "Serie S01E02"], giorno_dopo
+    subito = pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
+    assert [v["titolo"] for v in subito] == ["Serie S01E01", "Serie S01E02", "Serie S01E03", "Dune (2021)"], subito
+    return "«Subito»: finale e film visti oggi cancellati subito; «Il giorno dopo»: aspettano"
+
+
 if __name__ == "__main__":
     prova_soglia_predefinita_un_episodio()
     prova_soglia_personalizzata()
@@ -158,4 +178,5 @@ if __name__ == "__main__":
     prova_serie_finita_oggi_ultimo_resta_fino_a_domani()
     prova_serie_finita_rispetta_tieni_e_sonno()
     prova_serie_non_finita_l_ultimo_resta()
-    print("10 prove pulizia automatica e arresto sicuro superate")
+    prova_subito_cancella_finale_e_film_visti_oggi()
+    print("11 prove pulizia automatica e arresto sicuro superate")

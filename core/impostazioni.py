@@ -21,6 +21,7 @@ PREDEFINITE = {
     "notifiche": True,
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
+    "cancella_finiti": "giorno",  # film finiti e finale di una serie: "subito" o "giorno" (dal giorno dopo)
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente
     "auto_cancella": True,
     "pulizia_cestino": True,
@@ -37,7 +38,7 @@ _blocco = threading.RLock()
 _ultimo_recupero = None
 
 CHIAVI_PERSONALI = frozenset({
-    "auto_cancella", "auto_cancella_dopo", "pulizia_cestino",
+    "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti",
     "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
     "riepilogo_settimana", "riepilogo_ultimo",
 })

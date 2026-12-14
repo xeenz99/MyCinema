@@ -1065,6 +1065,7 @@ class Pagine:
                 "ntfy_attivo": imp.get("ntfy_attivo", False), "ntfy_nome": notifiche_tel.argomento(),
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
+                "cancella_finiti": imp.get("cancella_finiti", "giorno"),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
@@ -1106,7 +1107,7 @@ class Pagine:
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
-                    "aggiorna_da_solo", "jellyfin_guardiano",
+                    "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti",
                     "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")

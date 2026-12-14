@@ -304,7 +304,7 @@ def _dal_giorno_dopo(data):
         return True
 
 
-def da_cancellare_in_automatico(cartella, avanti=1):
+def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni) e i film visti fino alla fine, dal giorno dopo.
     Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
@@ -345,7 +345,7 @@ def da_cancellare_in_automatico(cartella, avanti=1):
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
                 if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):
                     continue
-                if not _dal_giorno_dopo(date.get(f"{st}x{ep}")):
+                if not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}")):
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                             "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "serie finita"})
@@ -361,7 +361,7 @@ def da_cancellare_in_automatico(cartella, avanti=1):
             giorno = dt.date.fromisoformat(v.get("data") or "")
         except ValueError:
             giorno = None   # segnato a mano: vale subito
-        if giorno and giorno >= oggi:
+        if giorno and giorno >= oggi and not subito:
             continue
         out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
                     "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": True, "fonte": "film visto"})

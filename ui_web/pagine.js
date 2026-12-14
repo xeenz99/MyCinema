@@ -886,7 +886,12 @@ P.impostazioni = () => apri(async () => {
         ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: <b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
           + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo")}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
           + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."))}
-        ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche i 2 dopo. Film: il giorno dopo averli finiti. Mai gli episodi andati avanti mentre dormivi.")
+        ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi.")
+          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Film finiti e finale di una serie</b><small>Quando li cancello dopo che li hai finiti.</small></span>
+            <select class="campo" style="width:auto;min-width:190px" data-sel="cancella_finiti">
+              <option value="subito"${d.cancella_finiti === "subito" ? " selected" : ""}>Subito</option>
+              <option value="giorno"${d.cancella_finiti !== "subito" ? " selected" : ""}>Il giorno dopo</option>
+            </select></div>`
           + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Già visti ancora sul disco</b><small id="pul-info">Controllo…</small></span>${bp(IC.scopa + "Scegli cosa cancellare…", 'id="b-pulizia" disabled', "piccolo")}</div>`
           + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
       </div>
@@ -903,11 +908,15 @@ P.impostazioni = () => apri(async () => {
     </div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(); } };
   $("#b-tmdb").onclick = finestraTmdb;
+  $$("[data-sel]").forEach((s) => s.addEventListener("change", async () => {
+    const r = await fai("imposta", { chiave: s.dataset.sel, valore: s.value });
+    if (r.ok) avviso("Salvato");
+  }));
   pagina("pulizia").then((x) => {
     const p = x.pulizia, info = $("#pul-info"), b = $("#b-pulizia");
     if (!info) return;
     if (!p) { info.textContent = "Niente: non ci sono file già visti da cancellare."; return; }
-    info.textContent = p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche i 2 episodi dopo.`
+    info.textContent = p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche l'episodio dopo.`
       : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
     b.disabled = false;
     b.onclick = () => finestraPulizia(p);

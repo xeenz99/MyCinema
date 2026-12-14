@@ -1,6 +1,7 @@
 **Visti e pulizia più precisi**
 - Film fermati sui titoli di coda: ora risultano visti anche su Jellyfin (e sulla TV), subito dopo che chiudi il film. Prima restavano in «Continua a guardare» perché i titoli dei film (per esempio i Marvel) durano più del 10% che Jellyfin si aspetta.
-- Serie finita: quando hai visto tutti gli episodi che hai sul disco, vengono cancellati anche gli ultimi (il finale dal giorno dopo, come i film). Prima l'ultimo episodio restava.
+- Serie finita: quando hai visto tutti gli episodi che hai sul disco, vengono cancellati anche gli ultimi. Prima l'ultimo episodio restava.
+- Impostazioni › Pulizia automatica › «Film finiti e finale di una serie»: scegli tu se cancellarli «Subito» o «Il giorno dopo» (come prima).
 - «✓ L'ho visto» dalle notifiche del telefono segna di nuovo l'episodio o il film.
 
 **Più sicuro negli aggiornamenti**

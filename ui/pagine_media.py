@@ -1561,7 +1561,8 @@ def cancella_in_automatico(app, stop=None):
         return
     try:
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
-        voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti)
+        voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
+                                                         subito=imp.get("cancella_finiti") == "subito")
     except Exception:
         if stop is None or not stop.is_set():
             logging.exception("cancellazione automatica")

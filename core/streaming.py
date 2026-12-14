@@ -511,6 +511,12 @@ def token_attivo():
                 raise RuntimeError("Non posso associare il token all'identità del profilo: verifica Jellyfin non riuscita.")
             profili.aggiorna_identita(profilo_id, verificato,
                                       str(identita.get("Name") or archivio.get("utente") or profilo["nome"]))
+        if profilo_id == "principale":
+            imp = impostazioni.carica()
+            if any(k in imp for k in ("jellyfin_password", "jellyfin_token", "jellyfin_id")):
+                for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
+                    imp.pop(chiave, None)
+                impostazioni.salva(imp)
         return token
     # Il vecchio token globale appartiene esclusivamente al profilo principale.
     if profilo_id != "principale":

@@ -246,6 +246,25 @@ class ProvePercorsiProfili(unittest.TestCase):
             self.assertEqual(json.loads(nuovo.read_text(encoding="utf-8")), dati)
             self.assertEqual(Path(percorsi_profili.percorso_personale(nome)), nuovo)
 
+    def test_migrazione_estrare_preferenze_dal_json_globale_senza_modificarlo(self):
+        from core import impostazioni, percorsi_profili
+        backup_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(backup_temp.cleanup)
+        originali = {"tema": "Scuro", "sonno_attivo": False, "auto_cancella": False}
+        impostazioni_path = self.root / "impostazioni.json"
+        impostazioni_path.write_text(json.dumps(originali), encoding="utf-8")
+        impostazioni._cache.update({"firma": None, "dati": None})
+        with patch("core.backup.destinazione", return_value=backup_temp.name), \
+             patch("core.backup.cartella_jellyfin", return_value=None):
+            esito = percorsi_profili.migra_principale()
+        preferenze = json.loads((self.root / "profili" / "principale" / "preferenze.json").read_text(encoding="utf-8"))
+        self.assertFalse(preferenze["sonno_attivo"])
+        self.assertFalse(preferenze["auto_cancella"])
+        self.assertEqual(json.loads(impostazioni_path.read_text(encoding="utf-8")), originali)
+        backup_settings = Path(esito["backup"], "MyCinema", "impostazioni.json")
+        self.assertEqual(json.loads(backup_settings.read_text(encoding="utf-8")), originali)
+        self.assertTrue(profili.attivo()["dati_migrati"])
+
     def test_migrazione_non_sovrascrive_preferenze_gia_attive(self):
         from core import impostazioni, percorsi_profili
         backup_temp = tempfile.TemporaryDirectory()

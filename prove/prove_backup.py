@@ -325,6 +325,26 @@ class ProveBackup(unittest.TestCase):
                     backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
                 copia.assert_not_called()
 
+    def test_ripristino_backup_beta_verifica_hash_prima_di_toccare_dati_attivi(self):
+        with tempfile.TemporaryDirectory() as base:
+            destinazione = os.path.join(base, "backup")
+            cartella_beta = os.path.join(destinazione, "beta")
+            os.makedirs(os.path.join(cartella_beta, "MyCinema"))
+            with open(os.path.join(cartella_beta, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                json.dump({"tipo": "backup-pre-beta", "verifica_hash": "sha256", "file": []}, f)
+            dati_attivi = os.path.join(base, "dati-attivi")
+            os.makedirs(dati_attivi)
+            with mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup.android, "cartella_dati", return_value=dati_attivi), \
+                 mock.patch.object(backup, "_verifica_cartella_ripristino"), \
+                 mock.patch.object(backup, "_verifica_hash_backup",
+                                   side_effect=RuntimeError("hash non valida")) as verifica_hash, \
+                 mock.patch.object(backup, "_copia_per_ripristino") as copia:
+                with self.assertRaisesRegex(RuntimeError, "hash non valida"):
+                    backup.ripristina_mycinema("beta")
+                verifica_hash.assert_called_once()
+                copia.assert_not_called()
+
     def test_backup_pre_beta_rifiuta_versione_non_valida(self):
         with self.assertRaises(ValueError):
             backup.fai_pre_beta("../dati", "1.8.0-beta.1")

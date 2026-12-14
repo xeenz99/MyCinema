@@ -486,13 +486,19 @@ class PaginaSincronizza(ctk.CTkFrame):
                     return                                    # copia fatta da poco, o c'è altro in corso / stai guardando
                 if not android.percorso_adb():
                     return
-                pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
+                pronti = [x["seriale"] for x in android.dispositivi(stop=self.app._chiusura)
+                          if x["stato"] == "device"]
+                if self.app._chiusura.is_set():
+                    return
                 # in Wi-Fi provo a ricollegarmi al massimo ogni 10 minuti (ogni tentativo aspetta la rete)
                 if not pronti and self.wifi and ora - self._ultimo_wifi >= 600:
                     self._ultimo_wifi = ora
-                    if android.riconnetti(reversed(self.wifi)):
-                        pronti = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device"]
-                if pronti:
+                    if android.riconnetti(reversed(self.wifi), stop=self.app._chiusura):
+                        if self.app._chiusura.is_set():
+                            return
+                        pronti = [x["seriale"] for x in android.dispositivi(stop=self.app._chiusura)
+                                  if x["stato"] == "device"]
+                if pronti and not self.app._chiusura.is_set():
                     self._programma_ui(0, lambda: self.avvia(automatico=True))
             except Exception:
                 logging.exception("ciclo auto")

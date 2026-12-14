@@ -397,12 +397,14 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
             if dati.get("aveva_profilo"):
                 if not os.path.isdir(precedente):
                     raise RuntimeError("Copia precedente del profilo mancante")
+                ripristino_tmp = destinazione + ".recupero-tmp"
                 if os.path.lexists(destinazione):
                     if os.path.islink(destinazione):
                         raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
                     shutil.rmtree(destinazione)
-                os.makedirs(os.path.dirname(destinazione), exist_ok=True)
-                os.replace(precedente, destinazione)
+                shutil.rmtree(ripristino_tmp, ignore_errors=True)
+                shutil.copytree(precedente, ripristino_tmp)
+                os.replace(ripristino_tmp, destinazione)
             elif os.path.lexists(destinazione):
                 if os.path.islink(destinazione):
                     raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")

@@ -150,6 +150,6 @@ class Osservatore(threading.Thread):
             if firma is not None and nuova != firma:
                 self._cambiato()
             firma = nuova
-            if self._da_fare():
+            if self._da_fare() and not self.ferma.is_set():
                 self._chiama()
             self.ferma.wait(20)

@@ -1,0 +1,92 @@
+"""Prove dell'autenticazione Jellyfin associata ai profili."""
+import base64
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from core import credenziali, impostazioni, profili, streaming
+
+
+class ProveAutenticazioneProfili(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.patch_dati = patch("core.android.cartella_dati", return_value=self.temp.name)
+        self.patch_dati.start()
+        self.patch_proteggi = patch.object(credenziali, "_proteggi",
+                                           side_effect=lambda dati: b"ENC:" + base64.b64encode(dati))
+        self.patch_decifra = patch.object(credenziali, "_decifra",
+                                          side_effect=lambda dati: base64.b64decode(dati[4:]))
+        self.patch_proteggi.start()
+        self.patch_decifra.start()
+        self.patch_richiesta = patch("core.streaming._richiesta")
+        self.richiesta = self.patch_richiesta.start()
+        self.richiesta.side_effect = self.rispondi
+
+    def tearDown(self):
+        self.patch_richiesta.stop()
+        self.patch_decifra.stop()
+        self.patch_proteggi.stop()
+        self.patch_dati.stop()
+        self.temp.cleanup()
+
+    def rispondi(self, metodo, percorso, corpo=None, token=None, timeout=30):
+        if percorso == "/Users/AuthenticateByName":
+            return {"AccessToken": "token-test", "User": {"Id": "jf-user-1"}}
+        if percorso == "/Users/Me":
+            return {"Id": "jf-user-1", "Name": "alice"}
+        raise AssertionError(f"Richiesta inattesa: {metodo} {percorso}")
+
+    def test_autenticazione_verifica_identita_e_salva_segreti_cifrati(self):
+        esito = streaming.autentica_profilo("alice", "password-segreta")
+        self.assertEqual(esito["id"], "jf-user-1")
+        self.assertEqual(profili.attivo()["jellyfin_id"], "jf-user-1")
+        self.assertEqual(streaming.token_attivo(), "token-test")
+        archivio = Path(self.temp.name, "credenziali", "principale.dpapi").read_bytes()
+        self.assertNotIn(b"password-segreta", archivio)
+        self.assertNotIn(b"token-test", archivio)
+        self.assertNotIn("jellyfin_token", impostazioni.carica())
+        self.assertNotIn("jellyfin_password", impostazioni.carica())
+
+    def test_rifiuta_id_diversi_tra_risposta_e_utente_corrente(self):
+        self.richiesta.side_effect = lambda metodo, percorso, corpo=None, token=None, timeout=30: (
+            {"AccessToken": "token-test", "User": {"Id": "jf-user-1"}}
+            if percorso == "/Users/AuthenticateByName" else {"Id": "jf-user-diverso", "Name": "alice"})
+        with self.assertRaises(RuntimeError):
+            streaming.autentica_profilo("alice", "password-segreta")
+        self.assertFalse(Path(self.temp.name, "credenziali", "principale.dpapi").exists())
+        self.assertIsNone(profili.attivo()["jellyfin_id"])
+
+    def test_rifiuta_account_gia_associato_a_un_altro_profilo(self):
+        profili.crea("Secondo", "jf-user-1", "alice")
+        with self.assertRaises(ValueError):
+            streaming.autentica_profilo("alice", "password-segreta", "principale")
+        self.assertFalse(Path(self.temp.name, "credenziali", "principale.dpapi").exists())
+
+    def test_migra_token_legacy_solo_dopo_verifica_identita(self):
+        impostazioni.salva({"jellyfin_token": "token-legacy", "jellyfin_password": "password-legacy",
+                            "jellyfin_utente": "alice"})
+        self.assertEqual(streaming.token_attivo(), "token-legacy")
+        self.assertEqual(profili.attivo()["jellyfin_id"], "jf-user-1")
+        nuove = impostazioni.carica()
+        self.assertNotIn("jellyfin_token", nuove)
+        self.assertNotIn("jellyfin_password", nuove)
+        self.assertTrue(Path(self.temp.name, "credenziali", "principale.dpapi").is_file())
+
+    def test_non_riutilizza_il_token_legacy_del_principale_su_un_altro_profilo(self):
+        secondo = profili.crea("Secondo", "jf-user-2", "bob")
+        profili.imposta_attivo(secondo["id"])
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+        self.richiesta.reset_mock()
+        self.assertIsNone(streaming.token_attivo())
+        self.richiesta.assert_not_called()
+        self.assertFalse(Path(self.temp.name, "credenziali", secondo["id"] + ".dpapi").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

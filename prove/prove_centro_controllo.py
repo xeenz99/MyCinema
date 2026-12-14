@@ -200,7 +200,8 @@ def prova_diagnostica_firewall():
         assert streaming.diagnostica_firewall() == {"stato": "regola_non_trovata"}
     with patch("core.streaming._ps", return_value=""):
         assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
-    with patch("core.streaming._ps", side_effect=OSError("PowerShell non disponibile")):
+    with patch("core.streaming._ps", side_effect=OSError("PowerShell non disponibile")), \
+            patch("core.streaming.logging.exception"):
         assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
 
     base = {"installato": True, "profilo": "Private", "scheda": None,
@@ -210,14 +211,14 @@ def prova_diagnostica_firewall():
             "info": {"Id": "server"}, "accesso": {"stato": "ok"}}
     righe = _diagnostica_server(base, True)
     ascolto = next(x for x in righe if x["nome"] == "Interfaccia di ascolto")
-    firewall = next(x for x in righe if x["nome"] == "Firewall")
+    firewall = next(x for x in righe if x["nome"] == "Firewall Windows")
     rete = next(x for x in righe if x["nome"] == "Accesso dalla rete locale")
     assert ascolto["stato"] == "Solo sul PC" and not ascolto["ok"]
     assert firewall["stato"] == "Regola TCP 8096 non trovata" and not firewall["ok"]
     assert rete["stato"] == "Non raggiungibile dalla rete" and not rete["ok"]
 
     base["firewall"] = {"stato": "non_verificabile"}
-    firewall = next(x for x in _diagnostica_server(base, True) if x["nome"] == "Firewall")
+    firewall = next(x for x in _diagnostica_server(base, True) if x["nome"] == "Firewall Windows")
     assert firewall["stato"] == "Non verificabile" and not firewall["ok"]
     print("OK diagnostica firewall: sola lettura, esiti e suggerimenti coerenti")
 

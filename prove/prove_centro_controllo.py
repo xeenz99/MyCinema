@@ -183,9 +183,49 @@ def prova_diagnostica_porta_rete():
     print("OK controllo porta 8096: locale, rete e server spento")
 
 
+
+def prova_diagnostica_firewall():
+    from unittest.mock import patch
+    from core import streaming
+
+    with patch("core.streaming._ps", return_value="presente") as ps:
+        assert streaming.diagnostica_firewall() == {"stato": "regola_consentita"}
+        comando = ps.call_args.args[0]
+        assert "Get-NetFirewallRule" in comando
+        assert "Get-NetFirewallPortFilter" in comando
+        assert not any(x in comando for x in ("Set-NetFirewallRule", "New-NetFirewallRule",
+                                               "Remove-NetFirewallRule", "netsh advfirewall"))
+
+    with patch("core.streaming._ps", return_value="assente"):
+        assert streaming.diagnostica_firewall() == {"stato": "regola_non_trovata"}
+    with patch("core.streaming._ps", return_value=""):
+        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+    with patch("core.streaming._ps", side_effect=OSError("PowerShell non disponibile")):
+        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+
+    base = {"installato": True, "profilo": "Private", "scheda": None,
+            "firewall": {"stato": "regola_non_trovata"},
+            "ascolto": {"stato": "solo_locale", "indirizzi": ["127.0.0.1"]},
+            "porta_rete": {"stato": "rete_non_raggiungibile"},
+            "info": {"Id": "server"}, "accesso": {"stato": "ok"}}
+    righe = _diagnostica_server(base, True)
+    ascolto = next(x for x in righe if x["nome"] == "Interfaccia di ascolto")
+    firewall = next(x for x in righe if x["nome"] == "Firewall")
+    rete = next(x for x in righe if x["nome"] == "Accesso dalla rete locale")
+    assert ascolto["stato"] == "Solo sul PC" and not ascolto["ok"]
+    assert firewall["stato"] == "Regola TCP 8096 non trovata" and not firewall["ok"]
+    assert rete["stato"] == "Non raggiungibile dalla rete" and not rete["ok"]
+
+    base["firewall"] = {"stato": "non_verificabile"}
+    firewall = next(x for x in _diagnostica_server(base, True) if x["nome"] == "Firewall")
+    assert firewall["stato"] == "Non verificabile" and not firewall["ok"]
+    print("OK diagnostica firewall: sola lettura, esiti e suggerimenti coerenti")
+
+
 if __name__ == "__main__":
     prova_registro_lavori()
     print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")
     prova_interfacce_ascolto()
     prova_diagnostica_accesso()
     prova_diagnostica_porta_rete()
+    prova_diagnostica_firewall()

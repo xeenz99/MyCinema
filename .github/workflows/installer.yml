@@ -77,12 +77,61 @@ jobs:
             }
             $dati = Invoke-RestMethod -Uri "$base/api/home?t=$($tokenMatch.Groups[1].Value)" -TimeoutSec 30
             if ($null -eq $dati) { throw "L'API della Home non restituisce dati" }
-            Start-Sleep -Seconds 3
-            python -c "from PIL import ImageGrab; ImageGrab.grab().save(r'$env:RUNNER_TEMP\controllo\nuova_grafica.png')"
-            if (-not (Test-Path "$env:RUNNER_TEMP\controllo\nuova_grafica.png")) {
-              throw "Non è stato possibile acquisire la schermata della nuova grafica"
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -TypeDefinition @"
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class MyCinemaWindow {
+            public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+            public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr extra);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
+            public static IntPtr Find(int pid) {
+              IntPtr found = IntPtr.Zero;
+              EnumWindows(delegate(IntPtr h, IntPtr extra) {
+                uint owner;
+                GetWindowThreadProcessId(h, out owner);
+                if (owner == (uint)pid && IsWindowVisible(h)) {
+                  StringBuilder title = new StringBuilder(256);
+                  GetWindowText(h, title, title.Capacity);
+                  if (title.ToString().Contains("MyCinema")) { found = h; return false; }
+                }
+                return true;
+              }, IntPtr.Zero);
+              return found;
             }
-            "Nuova grafica compilata: finestra, server, pagina, JavaScript, API e screenshot OK"
+          }
+"@
+            $hwnd = [MyCinemaWindow]::Find([int]$figlia.ProcessId)
+            if ($hwnd -eq [IntPtr]::Zero) { throw "La finestra MyCinema non è visibile sul desktop" }
+            [MyCinemaWindow]::ShowWindow($hwnd, 9) | Out-Null
+            [MyCinemaWindow]::SetForegroundWindow($hwnd) | Out-Null
+            Start-Sleep -Seconds 4
+            $rettangolo = New-Object MyCinemaWindow+RECT
+            if (-not [MyCinemaWindow]::GetWindowRect($hwnd, [ref]$rettangolo)) { throw "Non leggo le dimensioni della finestra" }
+            $larghezza = $rettangolo.Right - $rettangolo.Left
+            $altezza = $rettangolo.Bottom - $rettangolo.Top
+            if ($larghezza -lt 900 -or $altezza -lt 550) { throw "La finestra nuova grafica ha dimensioni inattese: $larghezza x $altezza" }
+            $immagine = New-Object System.Drawing.Bitmap($larghezza, $altezza)
+            $grafica = [System.Drawing.Graphics]::FromImage($immagine)
+            $hdc = $grafica.GetHdc()
+            try { $catturata = [MyCinemaWindow]::PrintWindow($hwnd, $hdc, 2) }
+            finally { $grafica.ReleaseHdc($hdc) }
+            if (-not $catturata) {
+              $grafica.CopyFromScreen($rettangolo.Left, $rettangolo.Top, 0, 0, $immagine.Size)
+            }
+            $percorsoFoto = "$env:RUNNER_TEMP\controllo\nuova_grafica.png"
+            $immagine.Save($percorsoFoto, [System.Drawing.Imaging.ImageFormat]::Png)
+            $grafica.Dispose(); $immagine.Dispose()
+            python -c "from PIL import Image,ImageStat; im=Image.open(r'$env:RUNNER_TEMP\controllo\nuova_grafica.png').convert('RGB'); s=ImageStat.Stat(im); print('Schermata nuova grafica:', im.size, 'variazione:', max(s.stddev)); assert max(s.stddev) > 10, 'schermata vuota o nera'"
+            "Nuova grafica compilata: finestra visibile, server, pagina, JavaScript, API e screenshot OK"
           }
           finally {
             if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) {

@@ -117,6 +117,21 @@ def _verifica_json_backup(cartella):
                     raise RuntimeError(f"Archivio JSON non verificabile ({percorso}): {exc}") from exc
 
 
+def _verifica_sqlite_backup(cartella):
+    """Controlla ogni database SQLite incluso, compresi quelli di Jellyfin."""
+    for radice, _, nomi in os.walk(cartella, followlinks=False):
+        for nome in nomi:
+            if nome.lower().endswith(".db"):
+                percorso = os.path.join(radice, nome)
+                conn = sqlite3.connect(f"file:{percorso}?mode=ro", uri=True, timeout=15)
+                try:
+                    esito = [r[0] for r in conn.execute("PRAGMA integrity_check").fetchall()]
+                    if esito != ["ok"]:
+                        raise RuntimeError(f"Database SQLite non integro nel backup ({percorso}): {esito[:3]}")
+                finally:
+                    conn.close()
+
+
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False):
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione."""
     base = destinazione()
@@ -191,7 +206,8 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
             with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
                 json.dump(metadati, f, ensure_ascii=False, indent=2)
             _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
-            _verifica_json_backup(os.path.join(tmp, "MyCinema"))
+            _verifica_json_backup(tmp)
+            _verifica_sqlite_backup(tmp)
         except Exception:
             shutil.rmtree(tmp, ignore_errors=True)
             raise

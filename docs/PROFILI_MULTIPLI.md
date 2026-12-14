@@ -56,7 +56,7 @@ Registro globale dei profili:
 
 L'audit aveva rilevato che la schermata di configurazione Jellyfin preparava un testo contenente nome utente e password e lo inviava alla UI. La prima correzione ha rimosso la password dalla schermata e aggiunto una prova di regressione; la custodia sicura dei token/password nel sistema resta da implementare. Prima del multi-profilo:
 1. Non restituire più password o token alle API della UI e non mostrarli in schermata.
-2. Custodire le credenziali tramite Windows Credential Manager o protezione DPAPI legata all'utente Windows.
+2. Custodire le credenziali tramite Windows Credential Manager o protezione DPAPI legata all'utente Windows. È stato aggiunto il modulo iniziale `core/credenziali.py`: cifra JSON con DPAPI, salva in modo atomico e non offre modalità in chiaro; deve ancora essere collegato al login Jellyfin e al registro profili.
 3. Verificare che ogni token restituito da Jellyfin corrisponda esattamente all'ID utente previsto tramite `/Users/Me`.
 4. Non ripiegare mai sul primo utente Jellyfin se l'identità non è verificabile.
 5. Se la credenziale manca, è scaduta o l'ID non coincide, bloccare le operazioni personali e chiedere una nuova autenticazione; non usare un altro profilo come ripiego.

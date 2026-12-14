@@ -185,10 +185,19 @@ class PaginaImpostazioni(ctk.CTkFrame):
             if not messagebox.askyesno("MyCinema", f"Ripristino i dati di MyCinema del {nome}?\n\nQuelli di adesso "
                                                    "vengono sostituiti. Poi MyCinema si chiude: riaprilo."):
                 return
+            # Prima del ripristino arresta worker e servizi: nessun processo deve
+            # leggere o scrivere il database mentre viene sostituito.
+            if not self.app._ferma_lavori():
+                return messagebox.showerror(
+                    "MyCinema", "Non posso ripristinare in sicurezza: alcuni lavori o salvataggi sono ancora attivi. "
+                    "Attendi e riprova."
+                )
             try:
                 backup.ripristina_mycinema(nome)
             except Exception as exc:
-                return messagebox.showerror("MyCinema", f"Ripristino non riuscito: {exc}")
+                messagebox.showerror("MyCinema", f"Ripristino non riuscito: {exc}")
+                self.app.esci()
+                return
             w.destroy()
             # Il ripristino ha sostituito il JSON: aggiorno anche lo stato
             # in memoria prima che esci() salvi l'ultima pagina visitata.

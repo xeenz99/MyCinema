@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
-from core import ui_web, fuori_casa, sfondo
+from core import ui_web, fuori_casa, sfondo, osserva
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -627,6 +627,13 @@ class ProveCicloVita(unittest.TestCase):
             eventi[1][2]()
             avvia.assert_called_once_with(comando)
 
+
+    def test_osservatore_raccolta_viene_fermato_e_atteso(self):
+        osservatore = osserva.Osservatore(lambda: [], lambda: self.fail("callback dopo chiusura"))
+        with mock.patch.object(osservatore, "_run_semplice", side_effect=lambda: osservatore.ferma.wait(10)):
+            osservatore.start()
+            self.assertTrue(osservatore.chiudi(timeout=1))
+        self.assertFalse(osservatore.is_alive())
 
     def test_listener_istanza_unica_viene_chiuso_e_atteso(self):
         server = mock.Mock()

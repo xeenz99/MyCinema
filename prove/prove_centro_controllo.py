@@ -30,9 +30,9 @@ def main():
         "scheda": None, "tailscale": {"installato": True, "collegato": False},
     }, False)
     assert non_pronto[0]["stato"] == "Non installato" and not non_pronto[0]["ok"]
-    assert non_pronto[1]["stato"] == "Non trovato" and not non_pronto[1]["ok"]
-    assert non_pronto[2]["stato"] == "Pubblica" and not non_pronto[2]["ok"]
-    assert non_pronto[4]["stato"] == "Non collegato" and not non_pronto[4]["ok"]
+    assert non_pronto[2]["stato"] == "Non trovato" and not non_pronto[2]["ok"]
+    assert non_pronto[3]["stato"] == "Pubblica" and not non_pronto[3]["ok"]
+    assert non_pronto[5]["stato"] == "Non collegato" and not non_pronto[5]["ok"]
 
     base = {"installato": True, "profilo": "Private", "scheda": None}
     assert _diagnostica_server({**base, "info": None}, True)[0]["stato"] == "Non raggiungibile"

@@ -716,5 +716,25 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertFalse(staging.exists())
 
 
+    def test_recupero_non_cancella_journal_con_versione_sconosciuta(self):
+        from core import backup
+        base = self.root / "Ambiente" / "LocalAppData"
+        dati = base / "MyCinema"
+        staging = base / ".mycinema-profilo-versione-futura"
+        staging.mkdir(parents=True)
+        journal = staging / "ripristino.json"
+        journal.write_text(json.dumps({
+            "versione": 99, "profilo_id": "secondo",
+            "aveva_profilo": True, "aveva_credenziale": True,
+            "confermato": False,
+        }), encoding="utf-8")
+
+        with self.assertRaisesRegex(RuntimeError, "Versione o struttura del journal"):
+            backup.recupera_ripristini_profili_interrotti(dati)
+
+        self.assertTrue(journal.is_file())
+        self.assertTrue(staging.is_dir())
+
+
 if __name__ == "__main__":
     unittest.main()

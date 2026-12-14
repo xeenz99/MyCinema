@@ -242,7 +242,9 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     timestamp = dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
     nome = f"{prefisso} {timestamp}" if prefisso else timestamp
     cart = os.path.join(base, nome)
-    tmp = cart + " (in corso)"
+    if os.path.exists(cart):   # un altro backup nello stesso secondo
+        cart = f"{cart} ({os.getpid()})"
+    tmp = f"{cart} (in corso {os.getpid()})"   # mai condivisa con un altro backup in corso
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
     errori = []
@@ -320,7 +322,7 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
         d for d in os.listdir(base)
         if not d.startswith(("Sicurezza ripristino ", "Beta pre-release "))
         and os.path.isdir(os.path.join(base, d, "MyCinema"))
-        and "(in corso)" not in d
+        and "(in corso" not in d
     )
     for d in vecchi[:-TENERE]:
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
@@ -348,7 +350,8 @@ def elenco():
     base = destinazione()
     if not base or not os.path.isdir(base):
         return []
-    return sorted((d for d in os.listdir(base) if not d.startswith("Sicurezza ripristino ") and os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
+    return sorted((d for d in os.listdir(base) if not d.startswith("Sicurezza ripristino ") and "(in corso" not in d
+                   and os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
 
 
 def _verifica_cartella_ripristino(cartella):

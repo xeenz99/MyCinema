@@ -1,3 +1,8 @@
+**Correzioni importanti**
+- «Aggiorna ora» nella grafica nuova chiudeva MyCinema senza installare l'aggiornamento. Ora l'installazione parte davvero.
+- Aprendo MyCinema più volte di fila (per esempio cliccando di nuovo l'icona perché non si apriva subito) potevano restare aperte più copie insieme, ognuna con il suo backup. Ora ne resta sempre una sola.
+- Due backup nello stesso secondo non usano più la stessa cartella.
+
 **Mentre guardi, i lavori continuano piano**
 - Raccolta, backup e controlli non si fermano più quando guardi qualcosa: continuano con la priorità più bassa di Windows (processore e disco), così la riproduzione ha sempre la precedenza.
 - La copia sul telefono continua a 3 MB/s per non togliere banda al video; quando smetti di guardare torna a piena velocità.

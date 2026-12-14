@@ -2017,11 +2017,14 @@ class Pagine:
             cmd = aggiornamenti.installa(info, lambda f: log(f"Scarico la versione {info['versione']}… {f:.0%}", f),
                                          log=log)
             log("Installo e riavvio MyCinema…")
-
-            def chiudi():
-                self.app.prima_di_aggiornare()
-                self.app.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
-            self.app.after(0, chiudi)
+            # Dopo prima_di_aggiornare() il programma è «in chiusura» e app.after ignora i nuovi comandi:
+            # _avvia_aggiornamento usa il vero after di Tk (altrimenti MyCinema si chiudeva senza installare).
+            avvia = getattr(self.app, "_avvia_aggiornamento", None)
+            if avvia is not None:
+                self.app.after(0, lambda: avvia(cmd))
+            else:
+                self.app.after(0, lambda: aggiornamenti.programma_avvio(
+                    self.app, cmd, self.app.prima_di_aggiornare, lambda ms, f: self.app.after(ms, f)))
             return "Installo e riavvio MyCinema…"
         return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
 

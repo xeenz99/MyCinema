@@ -160,23 +160,45 @@ def istanza_unica(mostra):
     """Se MyCinema è già aperto (es. partito con Windows) e lo riapri, la nuova copia chiede alla prima di
     mostrarsi e si chiude. Restituisce False se un'altra copia era già aperta."""
     import socket
+    import time
     global _server, _thread_server, _stop_server
-    try:
-        with socket.create_connection(("127.0.0.1", PORTA), timeout=0.5) as c:
-            c.sendall(b"mostra")
-        # Non è un guasto: l'avviatore non deve tornare alla versione precedente.
-        from core import segnale_launcher
-        segnale_launcher.segnala(segnale_launcher.ISTANZA)
-        os._exit(0)
-    except OSError:
-        pass
-    try:
-        _server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        _server.settimeout(0.5)
-        _server.bind(("127.0.0.1", PORTA))
-        _server.listen(2)
-    except OSError:
-        _server = None
+
+    def gia_aperto():
+        try:
+            with socket.create_connection(("127.0.0.1", PORTA), timeout=0.5) as c:
+                c.sendall(b"mostra")
+            return True
+        except OSError:
+            return False
+
+    def prenota():
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):   # Windows: nessun altro può prendere la stessa porta
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            s.settimeout(0.5)
+            s.bind(("127.0.0.1", PORTA))
+            s.listen(2)
+            return s
+        except OSError:
+            s.close()
+            return None
+
+    # Più copie aperte insieme (doppio clic ripetuto): una sola prenota la porta, le altre la trovano occupata.
+    # Prima si chiudevano solo se la prima era già pronta: ora riprovano per qualche secondo e poi si chiudono.
+    _server = None
+    for _ in range(20):
+        if gia_aperto():
+            # Non è un guasto: l'avviatore non deve tornare alla versione precedente.
+            from core import segnale_launcher
+            segnale_launcher.segnala(segnale_launcher.ISTANZA)
+            os._exit(0)
+        _server = prenota()
+        if _server is not None:
+            break
+        time.sleep(0.3)
+    if _server is None:
+        logging.warning("istanza unica: porta %s occupata da un altro programma, continuo comunque", PORTA)
         return True
 
     server = _server

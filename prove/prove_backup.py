@@ -115,7 +115,7 @@ class ProveBackup(unittest.TestCase):
 
             self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
             self.assertTrue(os.path.isfile(os.path.join(cartella, "LEGGIMI.txt")))
-            self.assertFalse(any("(in corso)" in nome for nome in os.listdir(destinazione)))
+            self.assertFalse(any("(in corso" in nome for nome in os.listdir(destinazione)))
 
 
 
@@ -247,7 +247,7 @@ class ProveBackup(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
             self.assertEqual(len([d for d in os.listdir(destinazione)
                                   if d.startswith("2026-12-") and os.path.isdir(os.path.join(destinazione, d, "MyCinema"))]), 7)
-            self.assertFalse(any("(in corso)" in d for d in os.listdir(destinazione)))
+            self.assertFalse(any("(in corso" in d for d in os.listdir(destinazione)))
 
     def test_backup_pre_beta_json_non_valido_non_viene_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:

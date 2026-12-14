@@ -586,6 +586,7 @@ class Pagine:
                    "ore_30": statistiche.ore(d["minuti_30"]) if d["periodi_disponibili"] else None,
                    "ore_30_precedenti": statistiche.ore(d["minuti_30_precedenti"]) if d["periodi_disponibili"] else None,
                    "per_giorno": barre(d["per_giorno"], statistiche.ore),
+                   "cronologia": statistiche.normalizza_cronologia(rip.get("cronologia") or []) if rip else [],
                    "episodi_visti": d["episodi_visti"], "film_visti": d["film_visti"],
                    "per_serie": barre(d["per_serie"], statistiche.ore),
                    "per_mese": barre([(statistiche.nome_mese(k), m) for k, m in d["per_mese"]], statistiche.ore),

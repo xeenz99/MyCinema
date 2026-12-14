@@ -426,6 +426,10 @@ P.statistiche = () => apri(async () => {
       <div style="margin-top:18px"><b>Attività giorno per giorno · ultimi 30 giorni</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
     </section>` : `<section class="riquadro"><div class="r-testa"><h3>Statistiche dettagliate</h3>${etic("non disponibili", "warn")}</div>
       <p class="nota">Per calcolare con precisione le ore di ogni giorno e i confronti tra periodi serve il plugin Jellyfin «Playback Reporting». Senza il plugin mostriamo soltanto una stima basata sulla durata dei contenuti e sul numero di riproduzioni.</p></section>`}
+    ${d.cronologia && d.cronologia.length ? `<section class="riquadro"><div class="r-testa"><h3>Ultime riproduzioni</h3>${etic(d.cronologia.length + " registrate", "info")}</div>
+      <div class="righe" style="margin-top:12px">${d.cronologia.map((x) => `<div class="riga"><span class="ic-riga">${x.tipo === "Film" ? IC.film : IC.episodio}</span>
+        <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${esc(x.tipo)} · ${esc(x.data)} · ${esc(x.dispositivo)}</div></div><div class="fine">${esc(x.durata)}</div></div>`).join("")}</div>
+    </section>` : ""}
     ${disco}
     <div class="colonne">
       <section class="riquadro"><h3>Le serie che guardi di più</h3><div style="margin-top:16px">${barre(d.per_serie)}</div></section>

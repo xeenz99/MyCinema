@@ -1749,12 +1749,15 @@ def statistiche_riproduzione():
         giorni = query("SELECT date(DateCreated), SUM(PlayDuration) FROM PlaybackActivity "
                        "WHERE DateCreated >= datetime('now', '-179 days') "
                        "GROUP BY date(DateCreated) ORDER BY date(DateCreated)")
+        cronologia = query("SELECT DateCreated, ItemName, ItemType, DeviceName, PlayDuration "
+                           "FROM PlaybackActivity ORDER BY DateCreated DESC LIMIT 30")
     except RuntimeError:
         return None
     return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
             "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi},
             "secondi_totali": float(totale[0][0] or 0) if totale and totale[0] else 0,
-            "giorni": [(str(r[0]), float(r[1] or 0)) for r in giorni if r and r[0]]}
+            "giorni": [(str(r[0]), float(r[1] or 0)) for r in giorni if r and r[0]],
+            "cronologia": [tuple(r) for r in cronologia if r and len(r) >= 5]}
 
 
 # --------------------------------------------------------------------------- lavori pesanti: pausa mentre guardi

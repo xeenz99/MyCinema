@@ -33,6 +33,18 @@ class ProveStatistiche(unittest.TestCase):
         self.assertEqual(len(r["per_mese"]), 6)
         self.assertTrue(r["disponibile"])
 
+    def test_cronologia_normalizza_data_tipo_durata_e_campi_mancanti(self):
+        righe = statistiche.normalizza_cronologia([
+            ("2026-12-14T18:30:00Z", "Film di prova", "Movie", "Samsung S24", 3600),
+            ("data-non-valida", None, "Episode", None, 90),
+        ])
+        self.assertEqual(righe[0]["titolo"], "Film di prova")
+        self.assertEqual(righe[0]["tipo"], "Film")
+        self.assertEqual(righe[0]["durata"], "1 h 00 min")
+        self.assertEqual(righe[1]["tipo"], "Episodio")
+        self.assertEqual(righe[1]["dispositivo"], "Dispositivo non indicato")
+        self.assertEqual(righe[1]["durata"], "2 min")
+
     def test_riproduzioni_future_e_dati_non_validi_non_inquinano_i_periodi(self):
         oggi = dt.date(2026, 12, 14)
         r = statistiche.riepilogo_riproduzione([

@@ -78,6 +78,25 @@ def riepilogo_riproduzione(giorni, oggi=None):
     }
 
 
+def normalizza_cronologia(voci):
+    """Converte le sessioni recenti del plugin in righe pronte per l'interfaccia."""
+    out = []
+    for data, titolo, tipo, dispositivo, secondi in voci or []:
+        try:
+            istante = dt.datetime.fromisoformat(str(data).replace("Z", "+00:00"))
+            data_it = istante.astimezone().strftime("%d/%m/%Y %H:%M")
+        except (TypeError, ValueError):
+            data_it = str(data or "")[:16]
+        out.append({
+            "data": data_it,
+            "titolo": str(titolo or "Contenuto senza titolo"),
+            "tipo": "Film" if str(tipo).lower() == "movie" else "Episodio" if str(tipo).lower() == "episode" else str(tipo or "Video"),
+            "dispositivo": str(dispositivo or "Dispositivo non indicato"),
+            "durata": ore(round(max(0, float(secondi or 0)) / 60)),
+        })
+    return out
+
+
 def calcola(cartella, attivita=None, oggi=None, riproduzione=None):
     oggi = oggi or dt.date.today()
     d = visti.carica()

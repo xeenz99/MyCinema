@@ -267,6 +267,64 @@ class ProveBackup(unittest.TestCase):
 
             self.assertEqual(os.listdir(destinazione), [])
 
+    def test_backup_pre_beta_manifest_contiene_hash_sha256_verificabili(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write('{"tema":"Scuro"}')
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+            with open(os.path.join(cartella, "manifest-beta.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+            self.assertEqual(manifest["verifica_hash"], "sha256")
+            self.assertGreaterEqual(manifest["file_verificati"], 2)
+            self.assertEqual(backup._verifica_hash_backup(cartella, manifest["file"]), manifest["byte_verificati"])
+
+    def test_backup_pre_beta_rileva_file_alterato_dopo_hash(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write('{"tema":"Scuro"}')
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+            with open(os.path.join(cartella, "manifest-beta.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+            file_dati = os.path.join(cartella, "MyCinema", "preferenze.json")
+            with open(file_dati, "a", encoding="utf-8") as f:
+                f.write(" ")
+            with self.assertRaisesRegex(RuntimeError, "hash fallita"):
+                backup._verifica_hash_backup(cartella, manifest["file"])
+
+    def test_backup_pre_beta_blocca_spazio_insufficiente_prima_della_copia(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "file.bin"), "wb") as f:
+                f.write(b"x" * 1024)
+            spazio = type("Spazio", (), {"total": 1000, "used": 900, "free": 100})()
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"), \
+                 mock.patch.object(backup.shutil, "disk_usage", return_value=spazio), \
+                 mock.patch.object(backup, "_copia_cartella") as copia:
+                with self.assertRaisesRegex(RuntimeError, "Spazio insufficiente"):
+                    backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+                copia.assert_not_called()
+
     def test_backup_pre_beta_rifiuta_versione_non_valida(self):
         with self.assertRaises(ValueError):
             backup.fai_pre_beta("../dati", "1.8.0-beta.1")

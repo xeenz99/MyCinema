@@ -467,6 +467,7 @@ def verifica_profilo(profilo_id):
                 imp.pop(chiave, None)
             impostazioni.salva(imp)
             archivio = credenziali.carica("principale")
+            voce = next(v for v in profili.elenco() if v["id"] == "principale")
     if not isinstance(archivio, dict) or not isinstance(archivio.get("token"), str):
         raise RuntimeError("Questo profilo non ha credenziali Jellyfin salvate.")
     identita = _richiesta("GET", "/Users/Me", token=archivio["token"], timeout=10)

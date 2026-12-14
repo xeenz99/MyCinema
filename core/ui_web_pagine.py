@@ -372,7 +372,7 @@ class Pagine:
                                  "titolo": seg.get("titolo"), "punto": f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}",
                                  "avanti": [t for t in seg.get("titoli_avanti", []) if t != seg.get("titolo")],
                                  "ripristinato": bool(seg.get("ripristinato"))})
-        if streaming.token_attivo():
+        if streaming.token_disponibile():
             try:
                 out["in_onda"] = [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                                    "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60)}
@@ -742,7 +742,7 @@ class Pagine:
             logging.exception("lettura risorse Centro controllo server")
             risorse = None
         imp = impostazioni.carica()
-        token_configurato = bool(streaming.token_attivo())
+        token_configurato = bool(streaming.token_disponibile())
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
         rete = _riepilogo_rete(self.streaming_stato)
         if not token_configurato:
@@ -816,7 +816,7 @@ class Pagine:
         conf, com, fuori = [], [], []
         # ---- riepilogo
         pezzi, problema = [], None
-        pronto = bool(info and streaming.token_attivo())
+        pronto = bool(info and streaming.token_disponibile())
         pezzi.append(("Jellyfin acceso", "ok") if pronto else ("Jellyfin non pronto", "bad"))
         if not pronto:
             problema = "Configurazione"
@@ -915,7 +915,7 @@ class Pagine:
                          "testo": "Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun "
                                   "lavoro in corso, nessun gioco a schermo intero)",
                          "valore": imp.get("sospendi_da_solo", True)}]})
-        if info and streaming.token_attivo():
+        if info and streaming.token_disponibile():
             sigla = st.get("sigla")
             com.append({"n": "sigla", "titolo": "Salta la sigla", "stato": "attivo" if sigla else "consigliato",
                         "colore": "ok" if sigla else "info",
@@ -1655,7 +1655,7 @@ class Pagine:
     def a_saghe(self, c):
         from core import media, streaming, tmdb
         a = self.dati.arc()
-        if not a.film or not tmdb.attivo() or not streaming.token_attivo():
+        if not a.film or not tmdb.attivo() or not streaming.token_disponibile():
             return {"ok": False, "errore": "Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."}
 
         def fn(log):

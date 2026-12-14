@@ -680,7 +680,10 @@ class App(ctk.CTk):
         self.pagine = Pagine(self, corpo)
         self.attuale = None
         if os.environ.get("MYCINEMA_FOTO"):   # la grafica classica serve solo alle prove automatiche
-            self.vai(self.imp.get("ultima_pagina") if self.imp.get("ultima_pagina") in PAGINE else "libreria")
+            # La prova rapida parte da una schermata neutra: non deve ereditare
+            # l'ultima pagina dell'utente né avviare diagnostiche di rete inattese.
+            iniziale = "libreria" if os.environ.get("MYCINEMA_FOTO_RAPIDO") else self.imp.get("ultima_pagina")
+            self.vai(iniziale if iniziale in PAGINE else "libreria")
 
         # ---- sottofondo
         self.protocol("WM_DELETE_WINDOW", self.chiudi_finestra)

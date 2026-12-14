@@ -2930,11 +2930,11 @@ class PaginaStreaming(ctk.CTkFrame):
         def lavora():
             note = []
             try:
-                esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), self.app.stato)
+                esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), self.app.stato, stop=self.app._chiusura)
                 note += [f"{n}: {'ok' if v else 'non disponibile'}" for n, v in esito.items()]
                 if esito.get("AniList"):
-                    streaming.anime_con_anilist(self.app.stato)
-                streaming.attiva_anteprime(self.app.stato)
+                    streaming.anime_con_anilist(self.app.stato, stop=self.app._chiusura)
+                streaming.attiva_anteprime(self.app.stato, stop=self.app._chiusura)
                 note.append("Anteprime: attivate (si creano ogni 2 ore, in pausa mentre guardi)")
                 testo = "Fatto.\n\n" + "\n".join(note)
             except Exception as exc:
@@ -2950,7 +2950,7 @@ class PaginaStreaming(ctk.CTkFrame):
 
         def lavora():
             try:
-                streaming.attiva_nvidia()
+                streaming.attiva_nvidia(stop=self.app._chiusura)
                 testo = "Fatto: Jellyfin ora usa la scheda video NVIDIA per le conversioni al volo."
             except Exception as exc:
                 testo = f"Non sono riuscito ad attivarla: {exc}"

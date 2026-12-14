@@ -345,6 +345,20 @@ class ProveCicloVita(unittest.TestCase):
         self.assertEqual(risultato, [])
         self.assertEqual(chiamate, ["/primo"])
 
+    def test_installa_plugin_non_modifica_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token", return_value="token"), mock.patch.object(streaming, "plugin_installati", return_value=set()), mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertEqual(streaming.installa_plugin(["Plugin"], stop=stop), {})
+        richiesta.assert_not_called()
+
+    def test_attiva_nvidia_non_modifica_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertIsNone(streaming.attiva_nvidia(stop=stop))
+        richiesta.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

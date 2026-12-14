@@ -709,9 +709,11 @@ def accelerazione_attiva():
     return str(conf.get("HardwareAccelerationType") or "none").lower()
 
 
-def attiva_nvidia():
+def attiva_nvidia(stop=None):
     """Dice a Jellyfin di usare la scheda NVIDIA per convertire al volo i video che la TV non legge
     (decodifica e codifica, anche HEVC 10 bit e HDR→SDR). Restituisce la configurazione nuova."""
+    if stop is not None and stop.is_set():
+        return None
     token = impostazioni.carica().get("jellyfin_token")
     if not token:
         raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
@@ -731,6 +733,8 @@ def attiva_nvidia():
         "EnableTonemapping": True,        # film HDR: colori giusti anche quando va convertito
         "TonemappingAlgorithm": conf.get("TonemappingAlgorithm") or "bt2390",
     })
+    if stop is not None and stop.is_set():
+        return None
     _richiesta("POST", "/System/Configuration/encoding", conf, token=token, timeout=15)
     return conf
 
@@ -1343,14 +1347,18 @@ PLUGIN_EXTRA = {   # nome nel catalogo: (a cosa serve, catalogo; None = quello u
 }
 
 
-def installa_plugin(nomi, log=print, riavvia=True):
+def installa_plugin(nomi, log=print, riavvia=True, stop=None):
     """Installa dal catalogo i plugin mancanti (tra quelli in nomi) e riavvia Jellyfin una volta sola.
     Restituisce {nome: True/False}."""
+    if stop is not None and stop.is_set():
+        return {}
     tok = _token()
     gia = plugin_installati()
     pacchetti = None
     esito, nuovi = {}, False
     for nome in nomi:
+        if stop is not None and stop.is_set():
+            return esito
         if nome in gia:
             esito[nome] = True
             continue
@@ -1366,13 +1374,18 @@ def installa_plugin(nomi, log=print, riavvia=True):
                                     "repositoryUrl": v.get("repositoryUrl") or ""})
         log(f"Installo {nome} {v.get('version', '')}…")
         try:
+            if stop is not None and stop.is_set():
+                return esito
             _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
             esito[nome], nuovi = True, True
         except RuntimeError as exc:
             log(f"{nome}: {exc}")
             esito[nome] = False
     if nuovi and riavvia:
-        time.sleep(20)
+        if stop is not None and stop.wait(20):
+            return esito
+        elif stop is None:
+            time.sleep(20)
         log("Riavvio Jellyfin per attivare i plugin…")
         try:
             _richiesta("POST", "/System/Restart", token=tok)

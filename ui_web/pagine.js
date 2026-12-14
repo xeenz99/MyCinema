@@ -683,7 +683,7 @@ async function oraStreaming() {
         <p class="spiega" style="margin-top:14px">Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».</p></section>`);
   if (el.innerHTML !== html) {
     el.innerHTML = html;
-    $("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso("Spostato"); }));
+    $$("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso("Spostato"); }));
     $("#b-spazio-analizza")?.addEventListener("click", async () => {
       const r = await fai("analizza_spazio");
       if (r && r.ok === false) avviso(r.errore || "Non riesco ad avviare l'analisi", "errore");

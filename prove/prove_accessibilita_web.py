@@ -73,8 +73,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_selettori_multipli_pagine_extra_usano_queryselectorall(self):
         import re
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIsNone(re.search(r'(?<!\\$)\\$\\([^)]*\\)\\.forEach', pagine))
-        self.assertIn('$("[data-sposta-da]", el).forEach', pagine)
+        self.assertIsNone(re.search(r'(?<!\$)\$\([^)]*\)\.forEach', pagine))
+        self.assertIn('$$("[data-sposta-da]", el).forEach', pagine)
 
 
     def test_kpi_condiviso_disponibile_anche_nella_scheda_streaming(self):

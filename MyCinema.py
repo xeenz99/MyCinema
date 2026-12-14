@@ -1340,9 +1340,11 @@ def giro_di_prova(app, cartella):
     app.report_callback_exception = segnala
     passi = []
     if os.environ.get("MYCINEMA_FOTO_RAPIDO"):   # controllo veloce dell'installer: apre qualche pagina ed esce
+        # La prova rapida dell'installer evita la diagnostica Streaming:
+        # avvia controlli di rete/PC che possono restare attivi oltre il test.
+        # La pagina Streaming resta coperta dalla suite completa pre-release.
         passi = [("pagina", k) for k in ("libreria", "uscite", "consigliati", "da_recuperare", "raccolta",
-                                         "controllo", "statistiche", "attivita", "streaming", "sincronizza",
-                                         "impostazioni")]
+                                         "controllo", "statistiche", "attivita", "sincronizza", "impostazioni")]
     for tema_nome in () if passi else ("Scuro", "Chiaro"):
         passi.append(("tema", tema_nome))
         for chiave in ["libreria", "uscite", "consigliati", "da_recuperare", "raccolta", "controllo", "statistiche",

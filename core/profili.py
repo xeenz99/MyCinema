@@ -22,7 +22,7 @@ def _percorso():
 def _predefinito():
     return {"versione": _VERSIONE, "attivo": "principale",
             "profili": [{"id": "principale", "nome": "Profilo principale",
-                         "jellyfin_id": None, "jellyfin_utente": None, "creato": None}]}
+                         "jellyfin_id": None, "jellyfin_utente": None, "creato": None, "dati_migrati": False}]}
 
 
 def _valida(dati):

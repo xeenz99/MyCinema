@@ -355,7 +355,7 @@ def ripristina_mycinema(nome):
 def _scrivi_journal_ripristino(percorso, dati):
     """Scrive il journal in modo atomico prima di modificare un profilo."""
     temporaneo = percorso + ".tmp"
-    with open(temporaneo, "w", encoding="utf-8", newline="\\n") as f:
+    with open(temporaneo, "w", encoding="utf-8") as f:
         json.dump(dati, f, ensure_ascii=False, indent=2)
         f.flush()
         os.fsync(f.fileno())

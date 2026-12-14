@@ -101,6 +101,41 @@ class ProvePercorsiProfili(unittest.TestCase):
         profili.imposta_attivo("secondo")
         self.assertEqual(sonno.segnalibri(), [altro])
 
+    def test_raccolta_separata_tra_profili(self):
+        from core import raccolta
+        stato_a = {"fatti": {"a.mkv": {"dimensione": 10}}, "da_controllare": {},
+                   "ignorati": ["a.mkv"], "storico": []}
+        raccolta.salva_stato(stato_a)
+        profili.imposta_attivo("secondo")
+        self.assertEqual(raccolta.stato()["ignorati"], [])
+        stato_b = {"fatti": {"b.mkv": {"dimensione": 20}}, "da_controllare": {},
+                   "ignorati": ["b.mkv"], "storico": []}
+        raccolta.salva_stato(stato_b)
+        profili.imposta_attivo("principale")
+        self.assertEqual(raccolta.stato()["ignorati"], ["a.mkv"])
+        profili.imposta_attivo("secondo")
+        self.assertEqual(raccolta.stato()["ignorati"], ["b.mkv"])
+
+    def test_impostazioni_e_registro_sincronizzazione_separati(self):
+        from core import sincronizza
+        config_a = {"cartella_pc": "C:/A", "cartella_tel": "/sdcard/A", "specchio": False,
+                    "auto": True, "wifi": ["rete-a"]}
+        sincronizza.salva_impostazioni(config_a)
+        sincronizza._salva_copiati("device-a", "/sdcard/A", {"a.mkv"})
+        profili.imposta_attivo("secondo")
+        self.assertEqual(sincronizza.carica_impostazioni()["cartella_pc"], "")
+        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/A"), set())
+        config_b = {"cartella_pc": "D:/B", "cartella_tel": "/sdcard/B", "specchio": True,
+                    "auto": False, "wifi": ["rete-b"]}
+        sincronizza.salva_impostazioni(config_b)
+        sincronizza._salva_copiati("device-a", "/sdcard/B", {"b.mkv"})
+        profili.imposta_attivo("principale")
+        self.assertEqual(sincronizza.carica_impostazioni(), config_a)
+        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/A"), {"a.mkv"})
+        profili.imposta_attivo("secondo")
+        self.assertEqual(sincronizza.carica_impostazioni(), config_b)
+        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/B"), {"b.mkv"})
+
     def test_stato_pulizia_visti_separato_tra_profili(self):
         from core import pulizia_visti
         legacy = self.root / "pulizia_visti.json"

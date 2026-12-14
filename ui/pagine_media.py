@@ -1769,7 +1769,7 @@ class PaginaRaccolta(ctk.CTkFrame):
                 logging.exception("raccolta")
                 if not self.app._chiusura.is_set():
                     self.after(0, lambda: self._finito([], exc) if not self.app._chiusura.is_set() else None)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="raccolta-manuale")
 
     def _finito(self, fatti, errore):
         if self.app._chiusura.is_set():
@@ -1817,8 +1817,9 @@ def dopo_raccolta(app, fatti, avvisa=True):
         return
     from core import streaming
     nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
-    threading.Thread(target=streaming.aggiorna_librerie, args=(nuovi or None,),
-                       kwargs={"stop": app._chiusura}, daemon=True).start()
+    ciclo_vita.avvia_thread(app, app._chiusura, streaming.aggiorna_librerie,
+                            args=(nuovi or None,), kwargs={"stop": app._chiusura},
+                            nome="aggiornamento-librerie-raccolta")
     archivio(app).carica()
     if app._chiusura.is_set():
         return
@@ -1861,7 +1862,7 @@ def crea_saghe(app, avvisa=False):
             app.stato(testo)
 
         app.after(0, aggiorna_ui)
-    threading.Thread(target=lavora, daemon=True).start()
+    ciclo_vita.avvia_thread(app, stop, lavora, nome="creazione-saghe")
 
 
 def avvia_raccolta_automatica(app, primo_s=90):

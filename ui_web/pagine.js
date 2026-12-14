@@ -640,19 +640,24 @@ async function oraStreaming() {
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
   const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
     o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";
+  const n = o.rete || {};
+  const pannelloRete = '<section class="riquadro"><div class="r-testa"><h3>Rete e dispositivi</h3>' + etic(n.profilo || "Non rilevata", n.profilo === "Privata" ? "ok" : "warn") + '</div>' +
+    '<div class="kpi-fila" style="margin-top:12px">' + kpi(esc(n.ip || "—"), "IP locale") + kpi(String(n.conteggio || 0), "Dispositivi Jellyfin collegati") + '</div>' +
+    '<p class="spiega" style="margin-top:10px">Scheda: ' + esc(n.scheda || "Non rilevata") + (n.velocita ? " · " + esc(n.velocita) : "") +
+    '<br>I dispositivi mostrati sono quelli con una sessione attiva su Jellyfin; non viene effettuata una scansione della rete.</p></section>';
   const pannelloErrori = '<section class="riquadro"><div class="r-testa"><h3>Storico errori</h3>' + etic((o.errori || []).length ? (o.errori.length + " recenti") : "Nessun errore", (o.errori || []).length ? "warn" : "ok") + '</div>' +
     ((o.errori || []).length ? '<div class="righe" style="margin-top:10px">' + o.errori.map((e) => '<div class="riga"><span class="ic-riga">' + IC.ferma + '</span><div class="corpo"><div class="t">' + esc(e.descrizione) + ' · ' + esc(e.livello) + '</div><div class="s">' + esc(e.quando) + '<br>' + esc(e.suggerimento) + '</div></div></div>').join("") + '</div>'
       : '<p class="spiega" style="margin-top:10px">Non risultano avvisi o errori recenti nei registri.</p>') + '</section>';
-  const html = pannelloRisorse + pannelloDiagnostica + pannelloErrori + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
+  const html = pannelloRisorse + pannelloDiagnostica + pannelloRete + pannelloErrori + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
     : `<section class="riquadro"><div class="r-testa"><h3>In riproduzione</h3>${o.visione.length ? etic(o.visione.length + " ora", "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">su ${esc(x.dove)} · al minuto ${x.minuto}</div></div>
           <div class="fine">${x.altri.map((d) => bp("Sposta su " + esc(d.nome), `data-sposta-da="${esc(x.sessione)}" data-sposta-a="${esc(d.sessione)}"`, "piccolo")).join("")}</div></div>`).join("")
           : '<div class="mini-vuoto">Nessuno sta guardando niente adesso.</div>'}</div></section>
-      <section class="riquadro"><h3>App Jellyfin aperte</h3>
+      <section class="riquadro"><h3>Dispositivi collegati a Jellyfin</h3>
         <div class="righe" style="margin-top:12px">${o.dispositivi.length ? o.dispositivi.map((d) => `<div class="riga"><span class="ic-riga">${/tv|tizen|samsung|webos/i.test(d.nome + d.app) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(d.nome + d.app) ? ICONE.tel : ICONE.pc)}</span>
           <div class="corpo"><div class="t">${esc(d.nome)}</div><div class="s">${esc(d.app)}${d.guarda ? " · sta guardando" : ""}</div></div></div>`).join("")
-          : '<div class="mini-vuoto">Nessuna app Jellyfin aperta (TV, telefono o browser).</div>'}</div>
+          : '<div class="mini-vuoto">Nessun dispositivo con una sessione Jellyfin attiva (TV, telefono o browser).</div>'}</div>
         <p class="spiega" style="margin-top:14px">Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».</p></section>`);
   if (el.innerHTML !== html) {
     el.innerHTML = html;

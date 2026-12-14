@@ -115,6 +115,28 @@ def _prove_insieme(compiti, tempo=25):
     return out
 
 
+
+def _riepilogo_rete(st, dispositivi=None):
+    """Riepilogo rete locale e client Jellyfin attualmente collegati."""
+    st = st or {}
+    scheda = st.get("scheda") or {}
+    dispositivi = dispositivi or []
+    ip = st.get("ip")
+    return {
+        "profilo": {"Private": "Privata", "Public": "Pubblica",
+                    "DomainAuthenticated": "Dominio"}.get(st.get("profilo"), "Non rilevata"),
+        "ip": ip if ip and ip != "127.0.0.1" else "Non rilevato",
+        "scheda": scheda.get("descrizione") or scheda.get("nome") or "Non rilevata",
+        "velocita": scheda.get("velocita") or "",
+        "dispositivi_attivi": [
+            {"nome": d.get("nome") or "Dispositivo", "app": d.get("app") or "",
+             "guarda": bool(d.get("sta_guardando"))}
+            for d in dispositivi
+        ],
+        "conteggio": len(dispositivi),
+    }
+
+
 def _diagnostica_server(st, token_configurato):
     """Prepara controlli leggibili sul server senza eseguire nuove richieste di rete."""
     st = st or {}
@@ -594,14 +616,15 @@ class Pagine:
         imp = impostazioni.carica()
         token_configurato = bool(imp.get("jellyfin_token"))
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
+        rete = _riepilogo_rete(self.streaming_stato)
         if not token_configurato:
-            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori}
+            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete}
         try:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
             return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori}
-        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori,
+        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp),
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp

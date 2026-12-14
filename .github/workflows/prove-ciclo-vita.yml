@@ -20,6 +20,7 @@ on:
       - "core/media.py"
       - "core/ui_web_pagine.py"
       - "ui_web/pagine.js"
+      - "ui_web/app.css"
       - "core/monitor_risorse.py"
       - "prove/prove_monitor_risorse.py"
       - "prove/prove_centro_controllo.py"

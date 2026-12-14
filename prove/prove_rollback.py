@@ -177,6 +177,36 @@ class ProveRiallineamento(Base):
         self.assertEqual(rollback.riallinea_dopo_ritorno(log=lambda *_: None), [])
         self.assertIn("x", json.loads((cartella / "visti.json").read_text())["serie"])
 
+    def prefs(self):
+        (self.dati / "impostazioni.json").write_text(json.dumps({"cartella_media": "E:\\FILM"}), encoding="utf-8")
+        (self.dati / "profili" / "principale" / "preferenze.json").write_text(
+            json.dumps({"ntfy_attivo": True, "ntfy_argomento": "mycinema-tel"}), encoding="utf-8")
+
+    def test_la_versione_precedente_ritrova_l_argomento_ntfy(self):
+        self.migra()
+        self.prefs()
+        rollback.torna_indietro(con_dati=False, log=lambda *_: None)
+        globale = json.loads((self.dati / "impostazioni.json").read_text())
+        self.assertEqual((globale["ntfy_argomento"], globale["cartella_media"]), ("mycinema-tel", "E:\\FILM"))
+        # torno sulla versione nuova senza che la precedente abbia cambiato nulla
+        rollback.riallinea_dopo_ritorno(log=lambda *_: None)
+        globale = json.loads((self.dati / "impostazioni.json").read_text())
+        pref = json.loads((self.dati / "profili" / "principale" / "preferenze.json").read_text())
+        self.assertNotIn("ntfy_argomento", globale)
+        self.assertEqual(pref["ntfy_argomento"], "mycinema-tel")
+
+    def test_impostazioni_cambiate_dalla_precedente_vengono_riprese(self):
+        self.migra()
+        self.prefs()
+        rollback.torna_indietro(con_dati=False, log=lambda *_: None)
+        time.sleep(0.05)
+        globale = json.loads((self.dati / "impostazioni.json").read_text())
+        globale["ntfy_attivo"] = False
+        (self.dati / "impostazioni.json").write_text(json.dumps(globale), encoding="utf-8")
+        rollback.riallinea_dopo_ritorno(log=lambda *_: None)
+        pref = json.loads((self.dati / "profili" / "principale" / "preferenze.json").read_text())
+        self.assertFalse(pref["ntfy_attivo"])
+
 
 class ProveRipiegoAvviatore(Base):
     def test_stesso_elenco_di_archivi_personali(self):
@@ -184,12 +214,16 @@ class ProveRipiegoAvviatore(Base):
 
     def test_ripiego_automatico_esporta_e_poi_si_riallinea(self):
         cartella = self.migra()
+        (self.dati / "impostazioni.json").write_text(json.dumps({"tema": "Scuro"}), encoding="utf-8")
+        (cartella / "preferenze.json").write_text(json.dumps({"ntfy_argomento": "mycinema-tel"}), encoding="utf-8")
         copiati = launcher.esporta_dati_per_ripiego("1.8.0-beta.1", "1.7.8")
-        self.assertEqual(set(copiati), {"visti.json", "da_vedere.json", "sync_TEL.json"})
+        self.assertEqual(set(copiati), {"visti.json", "da_vedere.json", "sync_TEL.json", "preferenze.json",
+                                        "impostazioni.json"})
+        self.assertEqual(json.loads((self.dati / "impostazioni.json").read_text())["ntfy_argomento"], "mycinema-tel")
         self.assertEqual(json.loads((self.dati / "da_vedere.json").read_text()), ["Dune"])
         time.sleep(0.05)
         (self.dati / "da_vedere.json").write_text(json.dumps(["Dune", "Alien"]), encoding="utf-8")
-        self.assertEqual(rollback.riallinea_dopo_ritorno(log=lambda *_: None), ["da_vedere.json"])
+        self.assertEqual(rollback.riallinea_dopo_ritorno(log=lambda *_: None), ["da_vedere.json", "impostazioni.json"])
         self.assertEqual(json.loads((cartella / "da_vedere.json").read_text()), ["Dune", "Alien"])
 
     def test_ripiego_senza_profili_migrati_non_fa_nulla(self):

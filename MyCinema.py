@@ -1050,7 +1050,15 @@ class App(ctk.CTk):
         if not thread_ok:
             residui = len([t for t in getattr(self, "_thread_lavori", set()) if t.is_alive()])
             logging.error("Arresto incompleto: %d lavori in background non hanno terminato.", residui)
-        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok)
+        istanza_ok = True
+        try:
+            istanza_ok = sfondo.chiudi_istanza()
+        except Exception:
+            logging.exception("chiusura listener istanza unica")
+            istanza_ok = False
+        if not istanza_ok:
+            logging.error("Arresto incompleto: il listener dell'istanza unica è ancora attivo.")
+        self._arresto_ok = bool(server_ok and finestra_ok and osservatore_ok and thread_ok and istanza_ok)
         return self._arresto_ok
 
     def destroy(self):
@@ -1065,7 +1073,6 @@ class App(ctk.CTk):
             pass
         if self.icona:
             self.icona.chiudi()
-        sfondo.chiudi_istanza()
         self.destroy()
 
     def prima_di_aggiornare(self):
@@ -1076,7 +1083,6 @@ class App(ctk.CTk):
             return False
         if self.icona:
             self.icona.chiudi()
-        sfondo.chiudi_istanza()
         return True
 
     def _sincronizza_ora(self):

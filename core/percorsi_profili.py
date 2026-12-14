@@ -167,7 +167,21 @@ def migra_principale(log=print, stop=None):
     os.makedirs(destinazione, exist_ok=True)
     staging = tempfile.mkdtemp(prefix=".migrazione-profili-", dir=cartella_profili)
     pubblicati = []
+    precedenti = {}
+    cartella_precedenti = os.path.join(staging, "precedenti")
     try:
+        # Salva in staging gli eventuali file già presenti: un errore a metà
+        # pubblicazione deve poter ripristinare esattamente lo stato iniziale.
+        for nome in sorgenti:
+            target = os.path.join(destinazione, nome)
+            if os.path.lexists(target):
+                if os.path.islink(target) or not os.path.isfile(target):
+                    raise RuntimeError(f"La destinazione contiene un elemento non valido: {nome}")
+                os.makedirs(cartella_precedenti, exist_ok=True)
+                copia_precedente = os.path.join(cartella_precedenti, nome)
+                shutil.copy2(target, copia_precedente)
+                precedenti[nome] = copia_precedente
+
         # Prepara e valida tutte le copie prima di pubblicarne anche solo una.
         for nome, (sorgente, dati) in sorgenti.items():
             if stop is not None and stop.is_set():
@@ -205,7 +219,29 @@ def migra_principale(log=print, stop=None):
         principale = next(v for v in aggiornato["profili"] if v["id"] == "principale")
         principale["dati_migrati"] = True
         profili.salva(aggiornato)
-        log(f"Migrazione completata: {len(pubblicati)} archivi personali copiati. Gli originali sono conservati.")
+        try:
+            log(f"Migrazione completata: {len(pubblicati)} archivi personali copiati. Gli originali sono conservati.")
+        except Exception:
+            pass
         return {"gia_migrato": False, "file": pubblicati, "backup": cart_backup}
+    except Exception as errore:
+        problemi_rollback = []
+        for nome in reversed(pubblicati):
+            target = os.path.join(destinazione, nome)
+            try:
+                precedente = precedenti.get(nome)
+                if precedente:
+                    os.replace(precedente, target)
+                elif os.path.lexists(target):
+                    os.unlink(target)
+            except OSError as exc:
+                problemi_rollback.append(f"{nome}: {exc}")
+        if problemi_rollback:
+            raise RuntimeError(
+                "Migrazione fallita e ripristino delle copie parziali incompleto: "
+                + "; ".join(problemi_rollback)
+                + ". I file originali e il backup verificato sono conservati."
+            ) from errore
+        raise
     finally:
         shutil.rmtree(staging, ignore_errors=True)

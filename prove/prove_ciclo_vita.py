@@ -201,6 +201,27 @@ class ProveCicloVita(unittest.TestCase):
         self.assertIsNone(avvia_thread(app, app._chiusura, lavoro))
         lavoro.assert_not_called()
 
+    def test_termina_processo_attende_la_chiusura_normale(self):
+        processo = mock.Mock()
+        processo.poll.side_effect = [None, 0]
+        self.assertTrue(pagine_media.ciclo_vita.termina_processo(processo, timeout=2))
+        processo.terminate.assert_called_once_with()
+        processo.wait.assert_called_once_with(timeout=2)
+        processo.kill.assert_not_called()
+
+    def test_termina_processo_forza_kill_se_scade_timeout(self):
+        import subprocess
+        processo = mock.Mock()
+        processo.poll.side_effect = [None, 0]
+        processo.wait.side_effect = [subprocess.TimeoutExpired("grafica", 1), None]
+        self.assertTrue(pagine_media.ciclo_vita.termina_processo(processo, timeout=1))
+        processo.terminate.assert_called_once_with()
+        processo.kill.assert_called_once_with()
+        self.assertEqual(processo.wait.call_count, 2)
+
+    def test_termina_processo_non_esistente(self):
+        self.assertTrue(pagine_media.ciclo_vita.termina_processo(None))
+
     def test_attendi_thread_rispetta_il_limite_di_tempo(self):
         app = AppFinto()
         app._chiusura = threading.Event()

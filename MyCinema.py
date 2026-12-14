@@ -1046,11 +1046,8 @@ class App(ctk.CTk):
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()
-        try:   # chiude anche la finestra della nuova grafica
-            if getattr(self, "ui", None) and self.ui.finestra and self.ui.finestra.poll() is None:
-                self.ui.finestra.terminate()
-        except Exception:
-            pass
+        # Chiude anche la finestra della nuova grafica senza lasciarla orfana.
+        ciclo_vita.termina_processo(getattr(getattr(self, "ui", None), "finestra", None), timeout=5)
         self.destroy()
 
     def prima_di_aggiornare(self):
@@ -1060,12 +1057,10 @@ class App(ctk.CTk):
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()
-        try:
-            if getattr(self, "ui", None) and self.ui.finestra and self.ui.finestra.poll() is None:
-                self.ui.finestra.terminate()
-                self.ui.finestra.wait(5)
-        except Exception:
-            pass
+        # L'installer deve poter sostituire i file: termina e, se serve, forza
+        # la chiusura del processo grafico prima di proseguire.
+        if not ciclo_vita.termina_processo(getattr(getattr(self, "ui", None), "finestra", None), timeout=5):
+            logging.error("La finestra della nuova grafica non si è chiusa prima dell'aggiornamento.")
 
     def _sincronizza_ora(self):
         if self.nuova_grafica():

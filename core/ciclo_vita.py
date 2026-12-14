@@ -1,5 +1,6 @@
 """Piccoli strumenti per non eseguire callback UI dopo la chiusura dell'app."""
 
+import subprocess
 import threading
 import time
 
@@ -108,6 +109,25 @@ def avvia_thread(app, evento_chiusura, funzione, args=(), kwargs=None, nome=None
             lavori.discard(thread)
         raise
     return thread
+
+
+
+def termina_processo(processo, timeout=5):
+    """Chiude un processo figlio; se non risponde a terminate(), forza kill()."""
+    if processo is None:
+        return True
+    try:
+        if processo.poll() is not None:
+            return True
+        processo.terminate()
+        try:
+            processo.wait(timeout=max(0, timeout))
+        except subprocess.TimeoutExpired:
+            processo.kill()
+            processo.wait(timeout=max(0, timeout))
+        return processo.poll() is not None
+    except Exception:
+        return False
 
 
 def attendi_thread(app, timeout=0.25):

@@ -351,11 +351,17 @@ def prova_finestra():
         u.SetCursorPos(x, y)
         time.sleep(.2)
         u.ReleaseCapture()
-        u.PostMessageW(h, 0x00A1, 2, 0)  # WM_NCLBUTTONDOWN, HTCAPTION
-        time.sleep(.2)
+        # SendMessage viene eseguito su un thread dedicato: DefWindowProc entra
+        # nel ciclo nativo di spostamento e il thread principale può muovere il mouse.
+        spostamento = threading.Thread(
+            target=lambda: u.SendMessageW(h, 0x00A1, 2, 0), daemon=True
+        )
+        spostamento.start()
+        time.sleep(.3)
         for i in range(1, 21):
-            time.sleep(.04)
+            time.sleep(.05)
             u.SetCursorPos(x + i * 8, y + i * 5)
+        spostamento.join(timeout=3)
         time.sleep(.5)
         dopo = rett()
         out["dopo_trascinamento"] = dopo

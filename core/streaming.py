@@ -1991,11 +1991,65 @@ def _pesante(t):
             or "segment" in testo or "chapter" in testo)
 
 
-def ferma_lavori_pesanti():
-    """Ferma i lavori pesanti di Jellyfin in corso e ricorda quali erano (per farli ripartire dopo)."""
+def _rallentabile(t):
+    """Anteprime e scansione: Jellyfin le fa con processi di cui si può abbassare la priorità."""
+    testo = f"{t.get('Key') or ''} {t.get('Name') or ''}".lower()
+    return "trickplay" in testo or (t.get("Key") or "") == "RefreshLibrary"
+
+
+# A basso regime: priorità minima e un lavoro alla volta (i valori di prima si rimettono quando smetti di guardare)
+REGIME_BASSO = {"LibraryScanFanoutConcurrency": 1, "LibraryMetadataRefreshConcurrency": 1,
+                "ParallelImageEncodingLimit": 1}
+REGIME_BASSO_TRICKPLAY = {"ProcessPriority": "Idle", "ProcessThreads": 1}
+
+
+def rallenta_jellyfin():
+    """Mentre guardi: anteprime e scansione continuano a priorità minima. True se ha cambiato qualcosa."""
+    if impostazioni.carica().get("jellyfin_regime"):
+        return False   # già rallentato (e i valori originali sono già salvati)
+    tok = _token()
+    conf = _richiesta("GET", "/System/Configuration", token=tok, timeout=15) or {}
+    if not isinstance(conf, dict) or not conf:
+        return False
+    trick = conf.get("TrickplayOptions") or {}
+    originali = {"conf": {k: conf.get(k) for k in REGIME_BASSO if k in conf},
+                 "trickplay": {k: trick.get(k) for k in REGIME_BASSO_TRICKPLAY if k in trick}}
+    impostazioni.imposta("jellyfin_regime", originali)   # prima salvo, poi cambio
+    for k, v in REGIME_BASSO.items():
+        if k in conf:
+            conf[k] = v
+    for k, v in REGIME_BASSO_TRICKPLAY.items():
+        if k in trick:
+            trick[k] = 64 if (k == "ProcessPriority" and isinstance(trick[k], int)) else v   # 64 = Idle
+    _richiesta("POST", "/System/Configuration", conf, token=tok, timeout=15)
+    return True
+
+
+def ripristina_jellyfin():
+    """Rimette i valori di prima (anche dopo un riavvio di MyCinema). True se ha rimesso qualcosa."""
+    originali = impostazioni.carica().get("jellyfin_regime")
+    if not originali:
+        return False
+    tok = _token()
+    conf = _richiesta("GET", "/System/Configuration", token=tok, timeout=15) or {}
+    if not isinstance(conf, dict) or not conf:
+        return False
+    conf.update(originali.get("conf") or {})
+    if isinstance(conf.get("TrickplayOptions"), dict):
+        conf["TrickplayOptions"].update(originali.get("trickplay") or {})
+    _richiesta("POST", "/System/Configuration", conf, token=tok, timeout=15)
+    impostazioni.imposta("jellyfin_regime", None)
+    return True
+
+
+def ferma_lavori_pesanti(solo_non_rallentabili=False):
+    """Ferma i lavori pesanti di Jellyfin in corso e ricorda quali erano (per farli ripartire dopo).
+    solo_non_rallentabili: a basso regime fermo solo quelli di cui non si può abbassare la priorità (sigle)."""
     tok = _token()
     fermati = []
     for t in _richiesta("GET", "/ScheduledTasks", token=tok, timeout=10) or []:
+        if solo_non_rallentabili and _rallentabile(t):
+            continue
         if _pesante(t) and (t.get("State") or "") in ("Running", "Cancelling"):
             try:
                 _richiesta("DELETE", f"/ScheduledTasks/Running/{t['Id']}", token=tok, timeout=10)

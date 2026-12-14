@@ -37,16 +37,45 @@ def finisci(i, esito="ok"):
             _finiti.appendleft({"testo": v["testo"], "inizio": v["inizio"], "fine": time.time(), "esito": esito})
 
 
+# lavori che pesano su disco e rete (stesso elenco di coordinatore.PESANTI)
+PESANTI = ("Raccolta", "Telefono", "Backup", "Jellyfin: controllo")
+_SFONDO_INIZIO, _SFONDO_FINE = 0x00010000, 0x00020000   # THREAD_MODE_BACKGROUND_BEGIN / END
+
+
+_locale = threading.local()
+
+
+def _modalita_sfondo(attiva):
+    """Windows: CPU, disco e memoria del thread a priorità minima (la riproduzione ha sempre la precedenza).
+    Con lavori annidati la modalità si chiude solo all'uscita del più esterno."""
+    import os
+    if os.name != "nt":
+        return False
+    livello = getattr(_locale, "livello", 0)
+    _locale.livello = livello + (1 if attiva else -1)
+    if (attiva and livello > 0) or (not attiva and livello > 1):
+        return True
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        return bool(k.SetThreadPriority(k.GetCurrentThread(), _SFONDO_INIZIO if attiva else _SFONDO_FINE))
+    except Exception:
+        return False
+
+
 @contextlib.contextmanager
 def lavoro(testo):
     i = inizia(testo)
     esito = "ok"
+    sfondo = str(testo).startswith(PESANTI) and _modalita_sfondo(True)
     try:
         yield i
     except Exception as exc:
         esito = f"errore: {exc}"
         raise
     finally:
+        if sfondo:
+            _modalita_sfondo(False)
         finisci(i, esito)
 
 

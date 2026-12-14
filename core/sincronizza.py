@@ -164,6 +164,60 @@ def _dimensione_remota(seriale, percorso, stop=None):
     return int(out) if out.isdigit() else 0
 
 
+# Velocità massima della copia in questo momento (byte/s) o None = piena. La imposta il programma: mentre guardi
+# qualcosa la copia continua piano, così non toglie banda al video.
+limite_velocita = None
+BLOCCO = 1024 * 1024
+
+
+def _limite():
+    try:
+        return limite_velocita() if callable(limite_velocita) else None
+    except Exception:
+        return None
+
+
+def _push_lento(seriale, locale, remoto, timeout, stop=None):
+    """Come «adb push», ma con il ritmo deciso da _limite() (ricontrollato a ogni MB: se smetti di guardare
+    riprende a piena velocità). Scrive con «exec-in cat», poi verifica la dimensione."""
+    exe = android.percorso_adb()
+    if not exe:
+        raise android.ErroreAndroid("ADB non presente.")
+    processo = subprocess.Popen([exe, "-s", seriale, "exec-in", f"cat > {q(remoto)}"], stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=android.NO_WINDOW)
+    scadenza = time.monotonic() + timeout
+    try:
+        with open(locale, "rb") as f:
+            while True:
+                if stop is not None and stop.is_set():
+                    raise InterruptedError("Copia interrotta.")
+                if time.monotonic() > scadenza:
+                    raise TimeoutError("copia troppo lenta")
+                dati = f.read(BLOCCO)
+                if not dati:
+                    break
+                inizio = time.monotonic()
+                processo.stdin.write(dati)
+                limite = _limite()
+                if limite:
+                    attesa = len(dati) / limite - (time.monotonic() - inizio)
+                    while attesa > 0 and not (stop is not None and stop.is_set()):
+                        time.sleep(min(attesa, 0.25))
+                        attesa -= 0.25
+        processo.stdin.close()
+        errore = processo.stderr.read().decode("utf-8", "replace")
+        if processo.wait(timeout=max(60, scadenza - time.monotonic())) != 0:
+            raise RuntimeError(errore.strip()[-300:] or "copia non riuscita")
+    except BaseException:
+        try:
+            processo.kill()
+        except OSError:
+            pass
+        raise
+    if _dimensione_remota(seriale, remoto, stop=stop) != os.path.getsize(locale):
+        raise RuntimeError("copia incompleta")
+
+
 def _push(seriale, locale, remoto, timeout, stop=None):
     exe = android.percorso_adb()
     if not exe:
@@ -338,7 +392,18 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
             dim, locale = locali[rel]
             try:
                 android.shell(f"mkdir -p {q(posixpath.dirname(finale))}", strada, stop=stop)
-                _push(strada, locale, temp, timeout=max(900, dim // (1024 * 1024)), stop=stop)
+                durata = max(900, dim // (1024 * 1024))
+                if _limite():   # stai guardando qualcosa: copia piano
+                    try:
+                        _push_lento(strada, locale, temp, timeout=max(durata, 3 * dim // max(1, _limite())),
+                                    stop=stop)
+                    except (OSError, RuntimeError) as exc:
+                        if stop.is_set():
+                            raise
+                        log(f"  copia lenta non riuscita ({exc}): uso la copia normale")
+                        _push(strada, locale, temp, timeout=durata, stop=stop)
+                else:
+                    _push(strada, locale, temp, timeout=durata, stop=stop)
                 android.shell(f"mv -f {q(temp)} {q(finale)}", strada, stop=stop)
                 with blocco:
                     nostri.add(rel)

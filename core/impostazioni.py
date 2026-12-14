@@ -21,6 +21,7 @@ PREDEFINITE = {
     "notifiche": True,
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
+    "mentre_guardi": "basso",     # lavori pesanti mentre guardi: "basso" (a basso regime) o "pausa"
     "cancella_finiti": "giorno",  # film finiti e finale di una serie: "subito" o "giorno" (dal giorno dopo)
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente
     "auto_cancella": True,

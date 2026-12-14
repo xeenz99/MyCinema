@@ -55,6 +55,14 @@ def cartella_media():
     return impostazioni.carica().get("cartella_media") or sincronizza.carica_impostazioni().get("cartella_pc", "")
 
 
+def coordinatore_basso():
+    from core import coordinatore
+    try:
+        return coordinatore.basso_regime()
+    except Exception:
+        return False
+
+
 def principale(app, fn, attesa=30):
     """Esegue fn nel thread della grafica classica (tkinter) e ne restituisce il risultato."""
     if threading.current_thread() is threading.main_thread():
@@ -708,7 +716,7 @@ class Pagine:
         ] + lavori_finiti
         finiti_uniti.sort(key=lambda v: v["fine"], reverse=True)
         return {"in_corso": attivi_uniti,
-                "attese": attese, "guardando": guardando,
+                "attese": attese, "guardando": guardando, "basso_regime": coordinatore_basso(),
                 "finiti": [{"ora": dt.datetime.fromtimestamp(v["fine"]).strftime("%H:%M"), "testo": v["testo"],
                             "durata": attivita.durata(v["fine"] - v["inizio"]), "ok": v["esito"] == "ok",
                             "esito": v["esito"], "origine": v.get("origine", "Operazione MyCinema")} 
@@ -1066,6 +1074,7 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
+                "mentre_guardi": imp.get("mentre_guardi", "basso"),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
@@ -1107,7 +1116,7 @@ class Pagine:
         permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
-                    "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti",
+                    "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")

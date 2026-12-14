@@ -1,3 +1,9 @@
+**Mentre guardi, i lavori continuano piano**
+- Raccolta, backup e controlli non si fermano più quando guardi qualcosa: continuano con la priorità più bassa di Windows (processore e disco), così la riproduzione ha sempre la precedenza.
+- La copia sul telefono continua a 3 MB/s per non togliere banda al video; quando smetti di guardare torna a piena velocità.
+- Anteprime e scansione di Jellyfin continuano a priorità minima e una alla volta; solo l'analisi delle sigle resta in pausa (il plugin non permette di rallentarla).
+- Impostazioni › Avvio e sottofondo › «Mentre guardi qualcosa»: se noti scatti puoi scegliere «Lavori in pausa», come prima.
+
 **Una sola versione da aprire**
 - Dopo l'aggiornamento dalla 1.7.3, la vecchia versione restava nella cartella del programma e si poteva ancora aprire da un'icona vecchia (per esempio quella fissata sulla barra delle applicazioni). Ora viene spostata tra le versioni precedenti: serve solo per «Torna indietro», e quando non serve più viene eliminata.
 - Se un'icona fissata sulla barra non si apre più: toglila e fissa di nuovo MyCinema aperto dal desktop o dal menu Start.

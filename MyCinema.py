@@ -705,6 +705,8 @@ class App(ctk.CTk):
         self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra,
                                   self._sincronizza_ora, self.esci)
         sfondo.istanza_unica(lambda: self.after(0, self.mostra))
+        # mentre guardi qualcosa la copia sul telefono continua piano (a meno che tu non abbia scelto la pausa)
+        sincronizza.limite_velocita = lambda: coordinatore.limite_telefono(self)
         # nuova grafica: un piccolo server interno (solo su questo PC) e la finestra a parte
         try:
             from core import ui_web

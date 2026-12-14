@@ -570,7 +570,7 @@ P.attivita = () => apri(async () => {
           <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.origine || "Attività") } · da ${esc(v.da)}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div>${v.frazione != null ? `<div class="barra-av"><i style="width:${Math.max(0, Math.min(100, Math.round(v.frazione * 100)))}%"></i></div>` : ""}</div></div>`).join("")
           : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">Niente: MyCinema è a riposo</div></div></div>`}</div></section>
       <section class="riquadro"><h3>In attesa</h3>
-        <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">Stai guardando qualcosa</div><div class="s">Raccolta e copia sul telefono aspettano che finisci</div></div></div>` : ""}
+        <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">Stai guardando qualcosa</div><div class="s">${d.basso_regime ? "I lavori continuano a basso regime e la copia sul telefono va piano, per non disturbare la visione" : "Raccolta e copia sul telefono aspettano che finisci"}</div></div></div>` : ""}
           ${d.attese.map((t) => `<div class="riga"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${IC.orologio}</span><div class="corpo"><div class="s" style="font-size:14px;color:var(--tenue)">${esc(t)}</div></div></div>`).join("")}</div></section>
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>Finiti di recente</h3>
@@ -881,6 +881,11 @@ P.impostazioni = () => apri(async () => {
         ${sez("Avvio e sottofondo", interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
           + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")
           + interr("jellyfin_guardiano", d.jellyfin_guardiano, "Riavvia Jellyfin se si blocca", "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")
+          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Mentre guardi qualcosa</b><small>A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa.</small></span>
+            <select class="campo" style="width:auto;min-width:210px" data-sel="mentre_guardi">
+              <option value="basso"${d.mentre_guardi !== "pausa" ? " selected" : ""}>Lavori a basso regime</option>
+              <option value="pausa"${d.mentre_guardi === "pausa" ? " selected" : ""}>Lavori in pausa</option>
+            </select></div>`
           + interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
             + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")))}
         ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: <b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>. Tienilo per te: chi lo conosce può leggere gli avvisi.`)

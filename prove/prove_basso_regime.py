@@ -1,0 +1,152 @@
+"""Mentre guardi: lavori a basso regime (o in pausa), Jellyfin rallentato e rimesso, copia sul telefono piano."""
+import os
+import stat
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core import coordinatore, impostazioni, sincronizza, streaming  # noqa: E402
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
+        self._env.start()
+        impostazioni._cache.update({"firma": None, "dati": None})
+
+    def tearDown(self):
+        self._env.stop()
+        self.tmp.cleanup()
+
+
+class ProveCoordinatore(Base):
+    def test_basso_regime_non_blocca(self):
+        app = SimpleNamespace(guardando=True, pagine={})
+        with patch.object(coordinatore, "lavori_pesanti", return_value=[]):
+            self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "")
+            impostazioni.imposta("mentre_guardi", "pausa")
+            self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "stai guardando qualcosa")
+
+    def test_un_lavoro_pesante_alla_volta_resta(self):
+        app = SimpleNamespace(guardando=True, pagine={})
+        with patch.object(coordinatore, "lavori_pesanti", return_value=["Backup: copio"]):
+            self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "Backup: copio")
+
+    def test_limite_telefono(self):
+        self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)
+        self.assertIsNone(coordinatore.limite_telefono(SimpleNamespace(guardando=False)))
+
+
+class ProveJellyfin(Base):
+    def setUp(self):
+        super().setUp()
+        self.conf = {"LibraryScanFanoutConcurrency": 0, "LibraryMetadataRefreshConcurrency": 0,
+                     "ParallelImageEncodingLimit": 0, "Altro": "x",
+                     "TrickplayOptions": {"ProcessPriority": "BelowNormal", "ProcessThreads": 2, "Interval": 10000}}
+        self.inviate = []
+
+        def richiesta(metodo, percorso, corpo=None, token=None, timeout=None):
+            if metodo == "GET" and percorso == "/System/Configuration":
+                import copy
+                return copy.deepcopy(self.conf)
+            if metodo == "POST" and percorso == "/System/Configuration":
+                self.inviate.append(corpo)
+                self.conf = corpo
+            return None
+        self.p = [patch.object(streaming, "_richiesta", side_effect=richiesta),
+                  patch.object(streaming, "_token", return_value="t")]
+        for x in self.p:
+            x.start()
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+        super().tearDown()
+
+    def test_rallenta_e_rimette_com_era(self):
+        self.assertTrue(streaming.rallenta_jellyfin())
+        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], "Idle")
+        self.assertEqual((self.conf["LibraryScanFanoutConcurrency"], self.conf["TrickplayOptions"]["ProcessThreads"]), (1, 1))
+        self.assertFalse(streaming.rallenta_jellyfin())          # già rallentato: non salva valori sbagliati
+        self.assertTrue(streaming.ripristina_jellyfin())
+        self.assertEqual(self.conf["TrickplayOptions"], {"ProcessPriority": "BelowNormal", "ProcessThreads": 2, "Interval": 10000})
+        self.assertEqual(self.conf["LibraryScanFanoutConcurrency"], 0)
+        self.assertEqual(self.conf["Altro"], "x")
+        self.assertFalse(streaming.ripristina_jellyfin())         # niente da rimettere
+        self.assertIsNone(impostazioni.carica().get("jellyfin_regime"))
+
+    def test_priorita_numerica(self):
+        self.conf["TrickplayOptions"]["ProcessPriority"] = 16384
+        streaming.rallenta_jellyfin()
+        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], 64)
+        streaming.ripristina_jellyfin()
+        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], 16384)
+
+    def test_a_basso_regime_ferma_solo_le_sigle(self):
+        compiti = [{"Id": "1", "Key": "RefreshTrickplayImages", "Name": "Anteprime", "State": "Running"},
+                   {"Id": "2", "Key": "RefreshLibrary", "Name": "Scansione", "State": "Running"},
+                   {"Id": "3", "Key": "IntroSkipperDetect", "Name": "Rileva intro", "State": "Running"}]
+        cancellati = []
+
+        def richiesta(metodo, percorso, corpo=None, token=None, timeout=None):
+            if metodo == "GET":
+                return compiti
+            cancellati.append(percorso)
+        with patch.object(streaming, "_richiesta", side_effect=richiesta):
+            self.assertEqual(streaming.ferma_lavori_pesanti(solo_non_rallentabili=True), ["3"])
+            self.assertEqual(sorted(streaming.ferma_lavori_pesanti()), ["1", "2", "3"])
+
+
+@unittest.skipIf(os.name == "nt", "adb finto scritto per una shell POSIX")
+class ProveCopiaLenta(Base):
+    def setUp(self):
+        super().setUp()
+        self.adb = Path(self.tmp.name) / "adb"
+        # adb finto: «adb -s X exec-in "cat > 'file'"» → esegue il comando con la shell
+        self.adb.write_text('#!/bin/sh\nshift 3\nexec sh -c "$1"\n')
+        self.adb.chmod(self.adb.stat().st_mode | stat.S_IEXEC)
+        self.sorgente = Path(self.tmp.name) / "film.mkv"
+        self.sorgente.write_bytes(os.urandom(2 * 1024 * 1024))
+        self.dest = Path(self.tmp.name) / "telefono.part"
+        self.p = [patch.object(sincronizza.android, "percorso_adb", return_value=str(self.adb)),
+                  patch.object(sincronizza, "_dimensione_remota",
+                               side_effect=lambda s, p, stop=None: os.path.getsize(p) if os.path.exists(p) else 0)]
+        for x in self.p:
+            x.start()
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+        sincronizza.limite_velocita = None
+        super().tearDown()
+
+    def test_copia_piano_mentre_guardi(self):
+        sincronizza.limite_velocita = lambda: 4 * 1024 * 1024
+        inizio = time.monotonic()
+        sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60)
+        self.assertGreaterEqual(time.monotonic() - inizio, 0.4)       # 2 MB a 4 MB/s
+        self.assertEqual(self.dest.read_bytes(), self.sorgente.read_bytes())
+
+    def test_finito_di_guardare_torna_veloce(self):
+        sincronizza.limite_velocita = lambda: None
+        inizio = time.monotonic()
+        sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60)
+        self.assertLess(time.monotonic() - inizio, 0.4)
+
+    def test_stop_interrompe(self):
+        sincronizza.limite_velocita = lambda: 512 * 1024
+        stop = threading.Event()
+        threading.Timer(0.3, stop.set).start()
+        with self.assertRaises(InterruptedError):
+            sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60, stop=stop)
+
+
+if __name__ == "__main__":
+    unittest.main()

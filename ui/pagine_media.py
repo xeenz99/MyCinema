@@ -3535,11 +3535,17 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             # i lavori pesanti di Jellyfin (anteprime, scansione, sigle) si fermano mentre guardi e ripartono dopo
             if app.guardando != stato.get("jellyfin_fermo", False):
                 try:
+                    from core import coordinatore
+                    basso = coordinatore.basso_regime()
                     if app.guardando:
-                        fermati = streaming.ferma_lavori_pesanti()
+                        if basso and streaming.rallenta_jellyfin():
+                            logging.info("stai guardando: anteprime e scansione di Jellyfin a basso regime")
+                        fermati = streaming.ferma_lavori_pesanti(solo_non_rallentabili=basso)
                         if fermati:
                             logging.info("stai guardando: fermati %d lavori di Jellyfin", len(fermati))
                     else:
+                        if streaming.ripristina_jellyfin():
+                            logging.info("hai finito di guardare: Jellyfin torna a piena velocità")
                         ripartiti = streaming.riprendi_lavori_pesanti()
                         if ripartiti:
                             logging.info("hai finito di guardare: ripartiti %d lavori di Jellyfin", len(ripartiti))
@@ -3548,11 +3554,18 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     logging.exception("lavori pesanti jellyfin")
             elif app.guardando and stato.get("giri", 0) % 5 == 0:
                 try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
-                    streaming.ferma_lavori_pesanti()
+                    from core import coordinatore
+                    streaming.ferma_lavori_pesanti(solo_non_rallentabili=coordinatore.basso_regime())
                 except Exception:
                     pass
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
+            if stato["giri"] == 1 and not app.guardando:
+                try:   # MyCinema chiuso mentre guardavi: Jellyfin torna ai valori di prima
+                    if streaming.ripristina_jellyfin():
+                        logging.info("Jellyfin riportato a piena velocità (era rimasto a basso regime)")
+                except Exception:
+                    logging.exception("ripristino regime Jellyfin")
             finito = bool(stato.get("guardava") - elementi) if stato.get("guardava") else False   # finito un episodio
             stato["guardava"] = elementi
             if finito or stato["giri"] % 60 == 0:

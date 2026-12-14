@@ -67,6 +67,14 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(set(visti.carica()["film"]), {"b"})
         self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
 
+    def test_migra_conferme_telefoniche_legacy_solo_al_principale(self):
+        from core import impostazioni, visti_telefono
+        legacy = {"vecchio-token": {"tipo": "film", "titolo": "Film legacy"}}
+        impostazioni.salva({"tel_da_confermare": legacy})
+        self.assertEqual(visti_telefono._attesa(), legacy)
+        self.assertNotIn("tel_da_confermare", impostazioni.carica())
+        self.assertTrue((self.root / "profili" / "principale" / "tel_da_confermare.json").is_file())
+
     def test_conferme_visto_da_telefono_separate_tra_profili(self):
         from core import visti_telefono
         visti_telefono._salva_attesa({"token-a": {"tipo": "film", "titolo": "Solo A"}})
@@ -147,6 +155,7 @@ class ProvePercorsiProfili(unittest.TestCase):
             "da_vedere.json": [{"id": "film-b", "tipo": "film", "nome": "Film B"}],
             "pulizia_visti.json": {"tieni": ["film-c.mkv"], "liberati": 123, "ultimo_avviso": 456},
             "sonno.json": [{"quando": 789, "titoli_avanti": ["Serie S01E03"]}],
+            "tel_da_confermare.json": {"token-legacy": {"tipo": "film", "titolo": "Legacy"}},
         }
         for nome, dati in contenuti.items():
             (self.root / nome).write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")

@@ -84,13 +84,13 @@ La procedura è implementata in `core.percorsi_profili.migra_principale()` e nel
 
 Se backup, copia, verifica o aggiornamento del registro falliscono, il flag resta falso e il resolver continua a usare i file originali. Eventuali copie parziali restano inattive. L'interfaccia riavvia MyCinema dopo il tentativo per ripartire con cache e archivi puliti.
 
-La procedura è coperta da prove automatiche di backup riuscito, backup fallito e JSON corrotto; deve ancora essere eseguita sull'installazione reale dell'utente.
+La procedura è coperta da prove automatiche di backup riuscito, backup fallito, JSON corrotto, preferenze legacy e conservazione dei file originali. Deve ancora essere eseguita sull'installazione reale dell'utente.
 
 ## 7. Backup e test richiesti
 
-Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anche le cartelle profilo; il ripristino attuale lavora però sull'intero spazio dati, non su un singolo profilo. Prima della beta multi-profilo occorre:
-- verificare backup e ripristino con almeno due profili;
-- dimostrare che ripristino e migrazione non sovrascrivano profili non coinvolti;
+Il backup completo include tutte le cartelle profilo e le credenziali DPAPI. È stato aggiunto `backup.ripristina_profilo()` e il comando Impostazioni «Ripristina solo un profilo»: prepara e verifica la copia, conserva il profilo attuale in una cartella di sicurezza e sostituisce soltanto la cartella del profilo selezionato e la relativa credenziale, se presente nel backup. Il registro profili, gli altri profili e le impostazioni macchina non vengono sostituiti. Per il profilo principale il ripristino selettivo richiede che la migrazione sia già completata. Le prove automatiche verificano già l'isolamento e la copia di sicurezza. Prima della beta occorre ancora:
+- eseguire il ciclo completo su un'installazione Windows reale con almeno due profili;
+- provare un backup completo e il ripristino selettivo di A senza modificare B;
 - provare profilo A → profilo B → profilo A e verificare cronologie/lista separate;
 - provare token scaduto, ID Jellyfin non corrispondente e account eliminato;
 - provare cambio profilo mentre un lavoro personale è attivo;
@@ -106,7 +106,7 @@ Il backup attuale copia la cartella dati MyCinema e quindi potrà contenere anch
 4. ✓ Risoluzione del token e dell'ID Jellyfin in base al profilo attivo; controlli locali senza chiamate di rete.
 5. ✓ Gestione account e cambio profilo dall'interfaccia, con arresto controllato e riavvio del processo.
 6. ✓ Procedura e pulsante UI per migrare i dati legacy dopo backup verificato; esecuzione sull'installazione reale ancora da fare.
-7. Da fare: completare l'audit di cache/dati personali e testare backup/ripristino con più profili.
-8. Da fare: prove pratiche UI di login, creazione account, cambio profilo e migrazione su Windows.
+7. ✓ Audit dei dati persistenti, isolamento di Raccolta/sincronizzazione e prove automatiche di ripristino selettivo; da fare la prova end-to-end sull'installazione Windows reale.
+8. Da fare: prove pratiche UI di login, creazione account, cambio profilo, migrazione e ripristino selettivo su Windows.
 
-I file legacy non vengono spostati né cancellati: il profilo principale li continua a usare finché esistono. La migrazione fisica in una cartella profilo dedicata resta una fase successiva, protetta da backup verificato.
+I file legacy non vengono cancellati: la migrazione li copia nella cartella del profilo principale dopo backup verificato e conserva gli originali per il rollback. La migrazione non è ancora stata eseguita sull'installazione reale.

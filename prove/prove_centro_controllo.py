@@ -196,21 +196,21 @@ def prova_diagnostica_firewall():
     from unittest.mock import patch
     from core import streaming
 
-    with patch("core.streaming._ps", return_value="presente") as ps:
-        assert streaming.diagnostica_firewall() == {"stato": "regola_consentita"}
+    with patch("core.streaming._ps", return_value='[{"Profile":"Private","RemoteAddress":"LocalSubnet"}]') as ps:
+        assert streaming.diagnostica_firewall("Private") == {"stato": "regola_consentita"}
         comando = ps.call_args.args[0]
         assert "Get-NetFirewallRule" in comando
         assert "Get-NetFirewallPortFilter" in comando
         assert not any(x in comando for x in ("Set-NetFirewallRule", "New-NetFirewallRule",
                                                "Remove-NetFirewallRule", "netsh advfirewall"))
 
-    with patch("core.streaming._ps", return_value="assente"):
-        assert streaming.diagnostica_firewall() == {"stato": "regola_non_trovata"}
-    with patch("core.streaming._ps", return_value=""):
-        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+    with patch("core.streaming._ps", return_value="[]"):
+        assert streaming.diagnostica_firewall("Private") == {"stato": "regola_non_trovata"}
+    with patch("core.streaming._ps", return_value="non json"):
+        assert streaming.diagnostica_firewall("Private") == {"stato": "non_verificabile"}
     with patch("core.streaming._ps", side_effect=OSError("PowerShell non disponibile")), \
             patch("core.streaming.logging.exception"):
-        assert streaming.diagnostica_firewall() == {"stato": "non_verificabile"}
+        assert streaming.diagnostica_firewall("Private") == {"stato": "non_verificabile"}
 
     base = {"installato": True, "profilo": "Private", "scheda": None,
             "firewall": {"stato": "regola_non_trovata"},

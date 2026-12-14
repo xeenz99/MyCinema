@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
-from core import ui_web
+from core import ui_web, fuori_casa
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -626,6 +626,40 @@ class ProveCicloVita(unittest.TestCase):
             self.assertEqual(eventi[1][0:2], ("after_base", 800))
             eventi[1][2]()
             avvia.assert_called_once_with(comando)
+
+
+    def test_tailscale_non_parte_se_app_chiusa(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"), \\
+             mock.patch.object(fuori_casa.subprocess, "Popen") as popen:
+            self.assertFalse(fuori_casa.accedi(stop=stop))
+        popen.assert_not_called()
+
+    def test_tailscale_termina_il_cli_dopo_apertura_browser(self):
+        import io
+
+        class ProcessoFinto:
+            def __init__(self):
+                self.stdout = io.StringIO("Apri https://login.tailscale.com/aBc123\\n")
+                self.terminato = False
+            def poll(self):
+                return 0 if self.terminato else None
+            def terminate(self):
+                self.terminato = True
+            def wait(self, timeout=None):
+                self.terminato = True
+                return 0
+            def kill(self):
+                self.terminato = True
+
+        processo = ProcessoFinto()
+        with mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"), \\
+             mock.patch.object(fuori_casa.subprocess, "Popen", return_value=processo), \\
+             mock.patch("webbrowser.open", return_value=True) as browser:
+            self.assertTrue(fuori_casa.accedi())
+        browser.assert_called_once_with("https://login.tailscale.com/aBc123")
+        self.assertTrue(processo.terminato)
 
 
 if __name__ == "__main__":

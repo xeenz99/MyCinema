@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
+from core import ui_web
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -55,6 +56,37 @@ class ProveCicloVita(unittest.TestCase):
             self.assertFalse(notifiche_tel.invia("Titolo", "Testo", stop=stop))
             self.assertFalse(notifiche_tel.invia_con_pulsanti("Titolo", "Testo", [("Ok", "ok")], stop=stop))
         urlopen.assert_not_called()
+
+    def test_server_web_chiude_server_e_thread(self):
+        server = object.__new__(ui_web.Server)
+        server.httpd = mock.Mock()
+        server._thread_server = mock.Mock()
+        server._thread_server.is_alive.return_value = False
+        server.porta = 12345
+        server.chiave = "chiave-temporanea"
+        self.assertTrue(server.chiudi())
+        server.httpd.shutdown.assert_called_once_with()
+        server.httpd.server_close.assert_called_once_with()
+        server._thread_server.join.assert_called_once_with(timeout=2)
+        self.assertIsNone(server.httpd)
+        self.assertIsNone(server.porta)
+        self.assertNotEqual(server.chiave, "chiave-temporanea")
+
+    def test_server_web_chiusura_idempotente(self):
+        server = object.__new__(ui_web.Server)
+        server.httpd = None
+        server._thread_server = None
+        self.assertTrue(server.chiudi())
+        self.assertTrue(server.chiudi())
+
+    def test_server_web_se_thread_non_si_ferma_segnala_errore(self):
+        server = object.__new__(ui_web.Server)
+        server.httpd = mock.Mock()
+        server._thread_server = mock.Mock()
+        server._thread_server.is_alive.return_value = True
+        self.assertFalse(server.chiudi())
+        server.httpd.shutdown.assert_called_once_with()
+        server.httpd.server_close.assert_called_once_with()
 
     def test_chiusura_ferma_la_coda_locandine(self):
         class PoolFinto:

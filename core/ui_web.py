@@ -392,6 +392,7 @@ class Server:
         self.pagine = Pagine(app, self.dati)
         self.chiave = secrets.token_urlsafe(18)
         self.httpd = None
+        self._thread_server = None
         self.porta = None
         self.finestra = None   # il processo della finestra
 
@@ -494,8 +495,30 @@ class Server:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Gestore)
         self.httpd.daemon_threads = True
         self.porta = self.httpd.server_address[1]
-        threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ui-web").start()
+        self._thread_server = threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ui-web")
+        self._thread_server.start()
         return self
+
+    def chiudi(self):
+        """Arresta il server locale e libera la porta usata dalla nuova grafica."""
+        httpd, self.httpd = self.httpd, None
+        if httpd is None:
+            return True
+        try:
+            httpd.shutdown()
+            httpd.server_close()
+            if self._thread_server is not None and self._thread_server is not threading.current_thread():
+                self._thread_server.join(timeout=2)
+                if self._thread_server.is_alive():
+                    logging.error("Il server della nuova grafica non si è arrestato entro 2 secondi.")
+                    return False
+            self._thread_server = None
+            self.porta = None
+            self.chiave = secrets.token_urlsafe(18)
+            return True
+        except Exception:
+            logging.exception("chiusura server nuova grafica")
+            return False
 
     # ------------------------------------------------------------------ azioni (cambiano qualcosa)
     def azione(self, percorso, corpo):

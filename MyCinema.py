@@ -1017,9 +1017,9 @@ class App(ctk.CTk):
             raise
 
     def _ferma_lavori(self):
-        """Blocca nuovi callback e chiede ai lavori cooperativi di terminare."""
+        """Blocca callback, server locale, processi figli e lavori in background."""
         if self._chiusura.is_set():
-            return
+            return getattr(self, "_arresto_ok", True)
         self._chiusura.set()
         self._sentinella_stop.set()
         ciclo_vita.annulla_timer(self)
@@ -1030,8 +1030,19 @@ class App(ctk.CTk):
         pagina = getattr(self, "pagine", {}).get("sincronizza")
         if pagina is not None:
             pagina.chiudi()
+        ui = getattr(self, "ui", None)
+        server_ok = True
+        if ui is not None:
+            try:
+                server_ok = ui.chiudi()
+            except Exception:
+                logging.exception("chiusura server nuova grafica")
+                server_ok = False
+        finestra_ok = ciclo_vita.termina_processo(getattr(ui, "finestra", None), timeout=5)
         # I lavori cooperativi ricevono già lo stop: li attendo al massimo 250 ms.
         ciclo_vita.attendi_thread(self, timeout=0.25)
+        self._arresto_ok = bool(server_ok and finestra_ok)
+        return self._arresto_ok
 
     def destroy(self):
         self._ferma_lavori()
@@ -1046,22 +1057,17 @@ class App(ctk.CTk):
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()
-        # Chiude anche la finestra della nuova grafica senza lasciarla orfana.
-        ciclo_vita.termina_processo(getattr(getattr(self, "ui", None), "finestra", None), timeout=5)
         self.destroy()
 
     def prima_di_aggiornare(self):
         """Prima di avviare l'installer: chiudo l'icona, l'istanza e la finestra della nuova grafica (usa gli stessi
         file del programma: se resta aperta l'installer non riesce a sostituirli)."""
-        self._ferma_lavori()
+        if not self._ferma_lavori():
+            logging.error("Arresto incompleto: aggiornamento annullato per sicurezza.")
+            return False
         if self.icona:
             self.icona.chiudi()
         sfondo.chiudi_istanza()
-        # L'installer deve poter sostituire i file: termina e, se serve, forza
-        # la chiusura del processo grafico prima di proseguire.
-        if not ciclo_vita.termina_processo(getattr(getattr(self, "ui", None), "finestra", None), timeout=5):
-            logging.error("La finestra della nuova grafica non si è chiusa prima dell'aggiornamento.")
-            return False
         return True
 
     def _sincronizza_ora(self):

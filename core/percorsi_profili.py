@@ -2,7 +2,7 @@
 
 Il profilo principale mantiene la compatibilità con i file legacy finché la
 migrazione verificata non crea la copia nella propria cartella. I file personali
-ammessi sono cronologia, lista Da vedere e stato della pulizia.
+ammessi sono cronologia, lista Da vedere, stato della pulizia e segnalibri della modalità sonno.
 """
 import json
 import os
@@ -13,7 +13,7 @@ from core import android, profili
 
 
 def percorso_personale(nome_file):
-    if nome_file not in {"visti.json", "da_vedere.json", "pulizia_visti.json"}:
+    if nome_file not in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json"}:
         raise ValueError("File personale non ammesso.")
     radice = android.cartella_dati()
     profilo = profili.attivo()

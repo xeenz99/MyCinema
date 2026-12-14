@@ -3,6 +3,7 @@
 import logging
 import os
 import sys
+import threading
 
 NOME_RUN = "MyCinema"
 CHIAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -101,13 +102,15 @@ class Icona:
 # --------------------------------------------------------------------------- una sola copia aperta
 PORTA = 47671   # diversa da DeviceDesk: i due programmi possono stare aperti insieme
 _server = None
+_thread_server = None
+_stop_server = None
 
 
 def istanza_unica(mostra):
     """Se MyCinema è già aperto (es. partito con Windows) e lo riapri, la nuova copia chiede alla prima di
     mostrarsi e si chiude. Restituisce False se un'altra copia era già aperta."""
     import socket
-    global _server
+    global _server, _thread_server, _stop_server
     try:
         with socket.create_connection(("127.0.0.1", PORTA), timeout=0.5) as c:
             c.sendall(b"mostra")
@@ -116,31 +119,48 @@ def istanza_unica(mostra):
         pass
     try:
         _server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        _server.settimeout(0.5)
         _server.bind(("127.0.0.1", PORTA))
         _server.listen(2)
     except OSError:
         _server = None
         return True
 
+    server = _server
+    _stop_server = threading.Event()
+
     def ascolta():
-        while _server:
+        while not _stop_server.is_set():
             try:
-                conn, _ = _server.accept()
+                conn, _ = server.accept()
                 with conn:
-                    if conn.recv(16).startswith(b"mostra"):
+                    if conn.recv(16).startswith(b"mostra") and not _stop_server.is_set():
                         mostra()
+            except socket.timeout:
+                continue
             except OSError:
                 return
-    import threading
-    threading.Thread(target=ascolta, daemon=True).start()
+
+    _thread_server = threading.Thread(target=ascolta, daemon=True, name="istanza-unica")
+    _thread_server.start()
     return True
 
 
 def chiudi_istanza():
-    global _server
+    global _server, _thread_server, _stop_server
+    if _stop_server:
+        _stop_server.set()
     if _server:
         try:
             _server.close()
         except OSError:
             pass
         _server = None
+    if _thread_server and _thread_server is not threading.current_thread():
+        _thread_server.join(timeout=1)
+        if _thread_server.is_alive():
+            logging.error("Il listener dell'istanza unica non si è arrestato entro 1 secondo.")
+            return False
+    _thread_server = None
+    _stop_server = None
+    return True

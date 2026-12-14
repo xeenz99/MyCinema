@@ -67,6 +67,19 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(set(visti.carica()["film"]), {"b"})
         self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
 
+    def test_principale_passa_al_percorso_nuovo_solo_con_migrazione_confermata(self):
+        legacy = self.root / "visti.json"
+        legacy.write_text(json.dumps({"film": {"legacy": {"nome": "Legacy"}}}),
+                          encoding="utf-8")
+        dati = profili.carica()
+        dati["profili"][0]["dati_migrati"] = True
+        profili.salva(dati)
+        percorso = Path(visti._file())
+        self.assertEqual(percorso, self.root / "profili" / "principale" / "visti.json")
+        self.assertTrue(legacy.is_file())
+        self.assertEqual(json.loads(legacy.read_text(encoding="utf-8"))["film"]["legacy"]["nome"],
+                         "Legacy")
+
     def test_scrittura_crea_cartella_e_non_lascia_temporanei(self):
         profili.imposta_attivo("secondo")
         visti.salva({"serie": {}, "film": {}, "tolti": {}})

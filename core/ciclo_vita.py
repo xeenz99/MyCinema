@@ -1,5 +1,7 @@
 """Piccoli strumenti per non eseguire callback UI dopo la chiusura dell'app."""
 
+import threading
+
 
 def programma(widget, evento_chiusura, millisecondi, funzione, valido=None):
     """Accoda una callback che viene ignorata se l'app o il widget sono stati chiusi."""
@@ -31,8 +33,6 @@ def programma_timer(app, evento_chiusura, millisecondi, funzione):
     """Avvia un timer registrato nell'app, così viene cancellato quando MyCinema si chiude."""
     if evento_chiusura.is_set():
         return None
-    import threading
-
     timer = None
 
     def esegui():

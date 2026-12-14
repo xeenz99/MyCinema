@@ -13,7 +13,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_backup_prova_"))
 
-from core import backup  # noqa: E402
+from core import backup, aggiornamenti  # noqa: E402
 
 
 class ProveBackup(unittest.TestCase):
@@ -145,6 +145,32 @@ class ProveBackup(unittest.TestCase):
             salva_impostazione.assert_not_called()
 
 
+
+    def test_aggiornamento_beta_si_blocca_se_backup_fallisce(self):
+        info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
+        with mock.patch.object(backup, "fai_pre_beta", side_effect=RuntimeError("disco non disponibile")) as fai, \
+             mock.patch.object(aggiornamenti, "_scarica") as scarica:
+            with self.assertRaisesRegex(RuntimeError, "disco non disponibile"):
+                aggiornamenti.installa(info, log=lambda *_: None)
+        fai.assert_called_once()
+        scarica.assert_not_called()
+
+    def test_aggiornamento_beta_verifica_backup_prima_del_download(self):
+        with tempfile.TemporaryDirectory() as base:
+            backup_beta = os.path.join(base, "Beta pre-release 1.8.0-beta.1")
+            os.makedirs(backup_beta)
+            with open(os.path.join(backup_beta, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
+            with mock.patch.object(backup, "fai_pre_beta", return_value=backup_beta) as fai, \
+                 mock.patch.object(aggiornamenti, "installato", return_value=True), \
+                 mock.patch.object(aggiornamenti, "_scarica", return_value=b"installer") as scarica, \
+                 mock.patch.object(aggiornamenti.tempfile, "gettempdir", return_value=base):
+                comando = aggiornamenti.installa(info, log=lambda *_: None)
+            fai.assert_called_once()
+            scarica.assert_called_once_with(info["installer"], None)
+            self.assertEqual(info["backup_pre_beta"], backup_beta)
+            self.assertTrue(os.path.isfile(comando[0]))
 
     def test_backup_pre_beta_rifiuta_stesso_volume(self):
         with tempfile.TemporaryDirectory() as base:

@@ -513,6 +513,14 @@ def ripristina_profilo(nome, profilo_id):
     destinazione_profilo = os.path.join(attiva, "profili", profilo_id)
     credenziali_backup = os.path.join(backup_root, "credenziali", profilo_id + ".dpapi")
     credenziali_attive = os.path.join(attiva, "credenziali", profilo_id + ".dpapi")
+    # Non iniziare se i percorsi attivi hanno un tipo inatteso: il journal
+    # deve poter descrivere con precisione ciò che esisteva prima del ripristino.
+    if os.path.lexists(destinazione_profilo) and (
+            os.path.islink(destinazione_profilo) or not os.path.isdir(destinazione_profilo)):
+        raise RuntimeError("Il percorso del profilo attivo non è una cartella sicura.")
+    if os.path.lexists(credenziali_attive) and (
+            os.path.islink(credenziali_attive) or not os.path.isfile(credenziali_attive)):
+        raise RuntimeError("Il percorso delle credenziali attive non è un file sicuro.")
     if voce_backup.get("jellyfin_id") and not os.path.isfile(credenziali_backup):
         raise RuntimeError("Il backup non contiene le credenziali del profilo associato a Jellyfin.")
     if not voce_backup.get("jellyfin_id") and os.path.exists(credenziali_backup):

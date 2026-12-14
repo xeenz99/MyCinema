@@ -268,7 +268,7 @@ function collegaFile() {
     if (!s) return;
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
     s.tabIndex = 0;
-    s.setAttribute("aria-label", "Elenco scorrevole di titoli");
+    if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");
     const aggiornaFrecce = () => {
       const max = Math.max(0, s.scrollWidth - s.clientWidth);
       const posizione = Math.max(0, Math.min(max, s.scrollLeft));

@@ -59,5 +59,10 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}"', JS)
 
 
+    def test_caroselli_conservano_nome_specifico_della_sezione(self):
+        self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
+        self.assertIn('aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

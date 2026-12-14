@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -384,7 +385,7 @@ def prova_finestra():
         time.sleep(3)
         out["si_chiude"] = proc.poll() is not None
     except Exception as exc:
-        out["errore"] = repr(exc)
+        out["errore"] = traceback.format_exc()
     finally:
         if proc.poll() is None:
             proc.kill()

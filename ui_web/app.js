@@ -453,18 +453,31 @@ function schedaEpisodio(st, e) {
 }
 async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);
-  for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;   // subito, senza aspettare
-  st.visti = st.episodi.filter((e) => e.visto).length;
-  SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto).length, 0);
-  SERIE.prossimo_da_vedere = null;
-  for (const x of SERIE.stagioni) { const e = x.episodi.find((y) => y.hai && !y.visto); if (e) { SERIE.prossimo_da_vedere = { st: x.n, ep: e.n }; break; } }
+  if (!st) return;
+  const precedenti = new Map(st.episodi.filter((e) => eps.includes(e.n)).map((e) => [e.n, e.visto]));
+  for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;
+  const aggiornaRiepilogo = () => {
+    st.visti = st.episodi.filter((e) => e.visto).length;
+    SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto).length, 0);
+    SERIE.prossimo_da_vedere = null;
+    for (const x of SERIE.stagioni) {
+      const e = x.episodi.find((y) => y.hai && !y.visto);
+      if (e) { SERIE.prossimo_da_vedere = { st: x.n, ep: e.n }; break; }
+    }
+  };
+  aggiornaRiepilogo();
   disegnaStagioni();
   try {
     await api("/api/visto", { serie: SERIE.id, st: stN, episodi: eps, visto });
     avviso(eps.length > 1 ? (visto ? `Stagione ${stN} segnata come vista` : `Stagione ${stN} segnata come da vedere`)
       : (visto ? `${sxey(stN, eps[0])} visto` : `${sxey(stN, eps[0])} da vedere`));
     HOME = null;
-  } catch (e) { avviso("Non sono riuscito a salvarlo", "errore"); }
+  } catch (e) {
+    for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
+    aggiornaRiepilogo();
+    disegnaStagioni();
+    avviso("Non sono riuscito a salvare lo stato degli episodi: ho ripristinato i valori precedenti", "errore");
+  }
 }
 async function extra(tipo, id) {
   if (!id) return;

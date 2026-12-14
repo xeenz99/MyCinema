@@ -25,6 +25,11 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_griglia_episodi_adatta_agli_smartphone(self):
         self.assertIn('.episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }', CSS)
 
+    def test_stato_episodi_ripristinato_se_il_salvataggio_fallisce(self):
+        self.assertIn("const precedenti = new Map(", JS)
+        self.assertIn("precedenti.get(episodio.n)", JS)
+        self.assertIn("aggiornaRiepilogo();\n    disegnaStagioni();\n    avviso(\"Non sono riuscito a salvare lo stato degli episodi", JS)
+
     def test_stato_film_ripristinato_se_il_salvataggio_fallisce(self):
         self.assertIn("const precedente = f.visto;", JS)
         self.assertIn("bottoneVisto.disabled = true;", JS)

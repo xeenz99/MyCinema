@@ -10,14 +10,15 @@ MyCinema usa una sola cartella dati, restituita da `core.android.cartella_dati()
 
 L'identità è ora registrata in `profili.json`; password e token sono custoditi separatamente in file DPAPI per profilo tramite `core/credenziali.py`. Le vecchie chiavi globali vengono migrate al profilo principale solo dopo verifica di `/Users/Me`, poi eliminate dalle impostazioni. Il token è risolto da `streaming.token_attivo()`; `_id_utente()` verifica l'ID effettivo restituito da Jellyfin e blocca le operazioni se non coincide con il profilo attivo. Non esiste più il ripiego sul primo utente della lista.
 
-I dati personali sono oggi condivisi:
+I dati personali sono ora instradati per profilo:
 - `visti.json`: film ed episodi visti, modifiche manuali e contenuti rimossi dai visti.
 - `da_vedere.json`: lista personale di film, serie ed episodi da recuperare.
 - `pulizia_visti.json`: file tenuti, spazio liberato e ultimo avviso della pulizia automatica.
 - `sonno.json`: segnalibri e titoli degli episodi andati avanti mentre l’utente dormiva.
-- `raccolta.json`: file già raccolti, ignorati, da controllare e storico operazioni.
-- `sincronizza.json` e `sync_*.json`: preferenze e registro dei file copiati su ciascun dispositivo.
 - `tel_da_confermare.json`: conferme dei contenuti visti dal telefono in attesa di risposta.
+- `preferenze.json`: preferenze personali per pulizia automatica, modalità sonno, conferme telefono e riepilogo settimanale.
+- `raccolta.json`: file già raccolti, ignorati, da controllare e storico operazioni del profilo.
+- `sincronizza.json` e `sync_*.json`: preferenze e registro dei file copiati su ciascun dispositivo per profilo.
 - Statistiche Playback Reporting: le query usano il token corrente e `ReplaceUserId=True`; il plugin può quindi applicare il filtro dell'utente Jellyfin autenticato. Token e profilo devono sempre corrispondere.
 
 La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta la durata del processo: dopo un cambio profilo vanno invalidati e non devono mostrare risultati del profilo precedente.
@@ -26,8 +27,8 @@ La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta
 
 Questi elementi descrivono il server o la macchina, non la persona:
 - Installazione Jellyfin, librerie, percorsi dei media e configurazione del server.
-- Cartelle di Raccolta e destinazione dei file, che puntano a cartelle condivise sul PC.
-- Strumenti ADB e rilevamento dei dispositivi Android; le preferenze di sincronizzazione e i registri dei file copiati restano personali per profilo.
+- Cartelle fisiche di Raccolta, percorsi dei media e destinazioni dei file, che puntano a cartelle condivise sul PC.
+- Strumenti ADB e rilevamento dei dispositivi Android; le preferenze e i registri di sincronizzazione restano personali per profilo.
 - Database/cache di metadati TMDB e TVmaze (`mycinema.db` e cache correlate).
 - Strumenti ADB, log, locandine, anteprime e cache ricostruibili.
 - Impostazioni di sistema come tema, avvio, notifiche, percorsi e manutenzione.
@@ -40,10 +41,12 @@ Non duplicare né migrare questi dati per ogni profilo.
 Ogni profilo deve avere almeno:
 - Identità Jellyfin verificata: ID utente e nome visualizzato.
 - Token di accesso custodito separatamente; non password in chiaro nel file profilo.
+- Preferenze personali in `preferenze.json`, senza duplicare le impostazioni macchina.
 - `visti.json` personale.
 - `da_vedere.json` personale.
-- `pulizia_visti.json` personale.
-- Preferenze realmente personali, da separare dalle impostazioni macchina dopo una classificazione puntuale.
+- `pulizia_visti.json`, `sonno.json` e `tel_da_confermare.json` personali.
+- `preferenze.json` per le preferenze personali; le impostazioni macchina restano globali.
+- `raccolta.json`, `sincronizza.json` e `sync_*.json` personali; le cartelle fisiche e le destinazioni dei media restano condivise.
 - Risultati e cache in memoria di statistiche, attività, consigli e contenuti recenti.
 
 Percorso dei dati personali: `%LOCALAPPDATA%/MyCinema/profili/<id-profilo>/`. Il resolver `core/percorsi_profili.py` instrada `visti.json`, `da_vedere.json`, `pulizia_visti.json`, `sonno.json`, `tel_da_confermare.json`, `preferenze.json`, `raccolta.json`, `sincronizza.json` e `sync_*.json`; il profilo principale continua a usare i file legacy finché la migrazione non viene confermata, gli altri profili usano cartelle separate.

@@ -205,7 +205,8 @@ def _diagnostica_server(st, token_configurato):
     firewall = st.get("firewall") or {}
     if firewall.get("stato") == "regola_consentita":
         fw_stato, fw_ok = "Regola TCP 8096 compatibile", True
-        fw_dettaglio = "La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale."
+        fw_dettaglio = ("La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale. "
+                          "La sua presenza non garantisce da sola l'accesso dalla TV: possono esserci altri limiti di profilo, rete o indirizzi.")
     elif firewall.get("stato") == "regola_limitata":
         fw_stato, fw_ok = "Regola TCP 8096 con restrizioni", False
         profili = ", ".join(firewall.get("profili") or []) or "non specificati"

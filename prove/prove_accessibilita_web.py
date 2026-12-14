@@ -38,5 +38,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn("bottoneVisto.disabled = false;", JS)
 
 
+    def test_navigazione_porta_il_focus_al_titolo_della_pagina(self):
+        self.assertIn('const titolo = contenuto.querySelector("h1");', JS)
+        self.assertIn('titolo.setAttribute("tabindex", "-1");', JS)
+        self.assertIn('titolo.focus({ preventScroll: true });', JS)
+        self.assertIn('if (pagina === "cerca") { $("#cerca-input").focus();', JS)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

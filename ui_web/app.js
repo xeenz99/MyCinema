@@ -751,12 +751,19 @@ async function vai() {
     } else a.removeAttribute("aria-current");
   });
   contenuto.scrollTop = 0;
+  // Dopo il cambio pagina porta il focus al titolo principale: tastiera e lettori
+  // di schermo ricevono subito il contesto della nuova schermata.
   if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) return window.PAGINE_EXTRA[pagina](arg);
-  if (pagina === "serie") return paginaSerie(arg);
-  if (pagina === "film") return paginaFilm(arg);
-  if (pagina === "elenco") { if (NOMI[arg]) return paginaElenco(arg); }
   if (pagina === "cerca") { $("#cerca-input").focus(); return paginaCerca($("#cerca-input").value); }
-  return paginaHome();
+  if (pagina === "serie") await paginaSerie(arg);
+  else if (pagina === "film") await paginaFilm(arg);
+  else if (pagina === "elenco" && NOMI[arg]) await paginaElenco(arg);
+  else await paginaHome();
+  const titolo = contenuto.querySelector("h1");
+  if (titolo) {
+    titolo.setAttribute("tabindex", "-1");
+    titolo.focus({ preventScroll: true });
+  }
 }
 window.addEventListener("hashchange", vai);
 contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));

@@ -63,6 +63,7 @@ def migra_principale(log=print, stop=None):
     radice = os.path.abspath(android.cartella_dati())
     cartella_profili = os.path.join(radice, "profili")
     destinazione = os.path.join(cartella_profili, "principale")
+    preferenze_profilo_esistenti = os.path.isfile(os.path.join(destinazione, "preferenze.json"))
     os.makedirs(cartella_profili, exist_ok=True)
 
     # Prima valida le sorgenti: un JSON corrotto non deve essere copiato né attivato.
@@ -92,7 +93,7 @@ def migra_principale(log=print, stop=None):
     # Le vecchie preferenze personali potevano essere conservate dentro
     # impostazioni.json. Le estraiamo senza riscrivere il file originale.
     preferenze_legacy = {}
-    if "preferenze.json" not in sorgenti:
+    if "preferenze.json" not in sorgenti and not preferenze_profilo_esistenti:
         from core import impostazioni
         for nome_impostazioni in ("impostazioni.json", "impostazioni.json.bak"):
             percorso_impostazioni = os.path.join(radice, nome_impostazioni)
@@ -150,6 +151,10 @@ def migra_principale(log=print, stop=None):
                                                for k, v in preferenze_legacy.items()):
             raise RuntimeError("Il backup non conserva tutte le preferenze personali legacy.")
         sorgenti["preferenze.json"] = (None, preferenze_legacy)
+
+    if preferenze_profilo_esistenti:
+        # Il file già presente nel profilo è più recente del vecchio archivio globale.
+        sorgenti.pop("preferenze.json", None)
 
     if stop is not None and stop.is_set():
         raise InterruptedError("Migrazione interrotta dopo il backup; i dati originali sono intatti.")

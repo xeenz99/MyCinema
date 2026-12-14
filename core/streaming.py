@@ -239,6 +239,26 @@ def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30):
     return json.loads(testo) if testo.strip().startswith(("{", "[")) else None
 
 
+def diagnostica_porta_rete(ip, timeout=2):
+    """Controlla se Jellyfin accetta connessioni TCP dal PC e dal suo IP LAN."""
+    def prova(host):
+        try:
+            with socket.create_connection((host, PORTA), timeout=timeout):
+                return True
+        except OSError:
+            return False
+
+    locale = prova("127.0.0.1")
+    if not locale:
+        return {"stato": "server_non_raggiungibile", "locale": False, "rete": False}
+    if not ip or ip == "127.0.0.1":
+        return {"stato": "ip_locale_non_disponibile", "locale": True, "rete": None}
+    rete = prova(ip)
+    if rete:
+        return {"stato": "raggiungibile_in_rete", "locale": True, "rete": True}
+    return {"stato": "rete_non_raggiungibile", "locale": True, "rete": False}
+
+
 def diagnostica_accesso(token, timeout=5):
     """Verifica l'autenticazione Jellyfin senza esporre il token."""
     intestazioni = {"Authorization": CLIENTE + (', Token="' + str(token) + '"' if token else "")}

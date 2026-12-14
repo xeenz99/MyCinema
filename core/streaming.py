@@ -248,11 +248,11 @@ def diagnostica_porta_rete(ip, timeout=2):
         except OSError:
             return False
 
+    if not ip or ip == "127.0.0.1":
+        return {"stato": "ip_locale_non_disponibile", "locale": None, "rete": None}
     locale = prova("127.0.0.1")
     if not locale:
         return {"stato": "server_non_raggiungibile", "locale": False, "rete": False}
-    if not ip or ip == "127.0.0.1":
-        return {"stato": "ip_locale_non_disponibile", "locale": True, "rete": None}
     rete = prova(ip)
     if rete:
         return {"stato": "raggiungibile_in_rete", "locale": True, "rete": True}

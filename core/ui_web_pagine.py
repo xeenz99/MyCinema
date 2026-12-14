@@ -362,7 +362,7 @@ class Pagine:
     def p_avvisi(self, q):
         """Segnalibri del sonno, cosa si sta guardando adesso, file già visti da cancellare."""
         from core import sonno, streaming
-        out = {"sonno": [], "in_onda": [], "pulizia": None}
+        out = {"sonno": [], "in_onda": [], "pulizia": None, "esito_riavvio": impostazioni.carica().get("esito_riavvio")}
         for seg in sonno.segnalibri():
             if time.time() - seg["quando"] > 18 * 3600:
                 continue
@@ -1071,7 +1071,21 @@ class Pagine:
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30],
-                "ritorno": self._ritorno()}
+                "ritorno": self._ritorno(), "profili": self._profili()}
+
+    @staticmethod
+    def _profili():
+        from core import backup, profili
+        try:
+            attivo = profili.attivo()
+            return {"attivo": attivo["id"],
+                    "elenco": [{"id": v["id"], "nome": v["nome"], "account": v.get("jellyfin_utente") or "",
+                                "attivo": v["id"] == attivo["id"]} for v in profili.elenco()],
+                    "da_migrare": attivo["id"] == "principale" and not attivo.get("dati_migrati", False),
+                    "backup_pronto": bool(backup.destinazione())}
+        except Exception:   # noqa: BLE001 - un registro profili illeggibile non deve bloccare le impostazioni
+            logging.exception("registro profili")
+            return {"attivo": None, "elenco": [], "errore": "Registro dei profili non leggibile."}
 
     @staticmethod
     def _ritorno():
@@ -2014,6 +2028,85 @@ class Pagine:
             self.app.after(0, chiudi)
             return "Installo e riavvio MyCinema…"
         return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
+
+    # ------------------------------------------------------------------ profili
+    def _riavvia_dopo(self, prepara, descrizione):
+        """Ferma i lavori, esegue prepara() e riapre MyCinema (dall'avviatore se c'è). Se prepara() fallisce,
+        riapre comunque: nessun dato è stato cambiato a metà (le funzioni dei profili sono reversibili)."""
+        from core import aggiornamenti, sfondo
+
+        def esegui():
+            if self.app.prima_di_aggiornare() is False:
+                logging.error("%s annullato: i lavori non si sono fermati in sicurezza.", descrizione)
+                return
+            try:
+                prepara()
+                esito = {"ok": True, "testo": f"{descrizione[:1].upper()}{descrizione[1:]}: fatto."}
+            except Exception as exc:
+                logging.exception("%s non riuscito", descrizione)
+                esito = {"ok": False, "testo": f"{descrizione[:1].upper()}{descrizione[1:]} non riuscito: {exc}"}
+            try:   # lo mostro al prossimo avvio, nella Home
+                impostazioni.imposta("esito_riavvio", esito)
+            except Exception:
+                logging.exception("esito da mostrare al riavvio")
+            launcher = sfondo.percorso_launcher() if getattr(sys, "frozen", False) else None
+            if launcher:
+                cmd = [launcher]
+            elif getattr(sys, "frozen", False):
+                cmd = [sys.executable]
+            else:
+                cmd = [sys.executable, os.path.abspath(sys.argv[0])]
+            aggiornamenti.avvia_e_chiudi(cmd)
+        self.app.after(500, esegui)
+
+    def a_esito_riavvio_letto(self, c):
+        impostazioni.imposta("esito_riavvio", None)
+        return {"ok": True}
+
+    def a_profilo_crea(self, c):
+        from core import streaming
+        nome, utente, password = (str(c.get(k) or "") for k in ("nome", "utente", "password"))
+        if not nome.strip() or not utente.strip() or not password:
+            return {"ok": False, "errore": "Compila nome, utente e password."}
+
+        def fn(log):
+            log("Verifico l'account con Jellyfin…")
+            voce = streaming.crea_profilo_autenticato(nome, utente, password)
+            return f"Profilo «{voce['nome']}» pronto: attivalo dalle Impostazioni"
+        return self._job("profilo_crea", "Aggiungo un profilo", fn)
+
+    def a_profilo_attiva(self, c):
+        from core import profili, streaming
+        scelto = str(c.get("id") or "")
+        voce = next((v for v in profili.elenco() if v["id"] == scelto), None)
+        if voce is None:
+            return {"ok": False, "errore": "Profilo non trovato."}
+        if scelto == profili.id_attivo():
+            return {"ok": True}
+        try:
+            streaming.verifica_profilo(scelto)
+        except Exception as exc:
+            return {"ok": False, "errore": f"Non posso attivare questo profilo: {exc}"}
+        self._riavvia_dopo(lambda: profili.imposta_attivo(scelto), "cambio profilo")
+        return {"ok": True}
+
+    def a_profilo_migra(self, c):
+        from core import backup, percorsi_profili, profili
+        attivo = profili.attivo()
+        if attivo["id"] != "principale" or attivo.get("dati_migrati", False):
+            return {"ok": False, "errore": "Non c'è niente da spostare."}
+        if not backup.destinazione():
+            return {"ok": False, "errore": "Prima scegli dove salvare i backup (Impostazioni › Backup)."}
+        self._riavvia_dopo(percorsi_profili.migra_principale, "spostamento degli archivi nel profilo")
+        return {"ok": True}
+
+    def a_backup_ripristina_profilo(self, c):
+        from core import backup, profili
+        nome, pid = str(c.get("nome") or ""), str(c.get("profilo") or "")
+        if nome not in backup.elenco() or pid not in {v["id"] for v in profili.elenco()}:
+            return {"ok": False, "errore": "Backup o profilo non trovato"}
+        self._riavvia_dopo(lambda: backup.ripristina_profilo(nome, pid), "ripristino di un profilo")
+        return {"ok": True}
 
     def a_torna_indietro(self, c):
         """Torna alla versione precedente (e, se chiesto, ai dati di prima della beta), poi riapre MyCinema.

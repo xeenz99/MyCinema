@@ -3,6 +3,7 @@
 "use strict";
 
 const IC = {
+  persona: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   aggiorna: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   cartella: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   piu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -177,6 +178,11 @@ window.avvisiHome = async function () {
       ${s.ripristinato ? "" : bp("Torna dove eri", `data-sonno-torna="${s.quando}"`, "primario")}
       ${bp(s.ripristinato ? "OK" : "Ignora", `data-sonno-ignora="${s.quando}"`, "fantasma")}</div>`);
   }
+  if (d.esito_riavvio) {
+    const e = d.esito_riavvio;
+    parti.push(`<div class="avviso-home${e.ok ? "" : " live"}"><span class="ic-riga">${e.ok ? ICONE.spunta : ICONE.errore}</span><div class="corpo"><b>${esc(e.testo)}</b></div>
+      ${bp("OK", "data-esito-letto", "fantasma")}</div>`);
+  }
   for (const x of d.in_onda || []) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
       <b>In riproduzione su ${esc(x.dove)}</b>: ${esc(x.titolo)}<small>al minuto ${x.minuto}</small></div>
@@ -186,6 +192,7 @@ window.avvisiHome = async function () {
   $$("[data-sonno-torna]", el).forEach((b) => b.onclick = () => fai("sonno_torna", { quando: +b.dataset.sonnoTorna }).then(() => avvisiHome()));
   $$("[data-sonno-ignora]", el).forEach((b) => b.onclick = () => fai("sonno_ignora", { quando: +b.dataset.sonnoIgnora }).then(() => avvisiHome()));
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
+  $$("[data-esito-letto]", el).forEach((b) => b.onclick = () => fai("esito_riavvio_letto").then(() => avvisiHome()));
 };
 async function spostaSu(sessione, titolo) {
   const o = await pagina("streaming_ora");
@@ -891,6 +898,7 @@ P.impostazioni = () => apri(async () => {
           + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
       </div>
       <div>
+        ${sezProfili(d.profili, sez)}
         ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo: ${esc(d.backup_ultimo)}`)
           + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
             ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
@@ -917,7 +925,8 @@ P.impostazioni = () => apri(async () => {
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r = await fai("backup_cartella"); if (r.ok) { avviso("Salvato"); P.impostazioni(); } };
-  $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco);
+  $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco, d.profili);
+  collegaProfili(d.profili);
   if ($("#b-ritorno")) $("#b-ritorno").onclick = () => finestraRitorno(d.ritorno);
   $("#b-agg").onclick = async () => {
     $("#b-agg").disabled = true; $("#b-agg").textContent = "Controllo…";
@@ -929,6 +938,41 @@ P.impostazioni = () => apri(async () => {
       <div class="novita">${testoNovita(r.novita || "Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi", "data-chiudi", "primario")}</div>`, true);
   };
 });
+// ================================================================== profili
+function sezProfili(p, sez) {
+  if (!p || !p.elenco) return "";
+  if (p.errore) return sez("Profili", `<p class="spiega">${esc(p.errore)}</p>`);
+  const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
+    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">in uso</span>' : ""}</div><div class="s">${v.account ? "Jellyfin: " + esc(v.account) : "account Jellyfin di questo PC"}</div></div>
+    <div class="fine">${v.attivo ? "" : bp("Usa questo", `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
+  return sez("Profili", `<p class="spiega" style="margin:0 0 10px">Ogni profilo ha il suo account Jellyfin, i suoi visti, la sua lista e le notifiche sul suo telefono. Le cartelle e le impostazioni del PC restano in comune.</p>
+    <div class="righe">${righe}</div>
+    <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + "Aggiungi profilo…", 'id="b-prof-agg"', "piccolo")}
+    ${p.da_migrare && p.elenco.length > 1 ? bp("Separa i dati del profilo principale…", 'id="b-prof-migra"', "piccolo") : ""}</div>`);
+}
+function collegaProfili(p) {
+  if (!p || !p.elenco) return;
+  const agg = $("#b-prof-agg");
+  if (agg) agg.onclick = async () => {
+    const v = await chiedi("Nuovo profilo", "Accedi con l'account Jellyfin della persona. La password viene cifrata con Windows e resta su questo PC.",
+      [{ testo: "Nome del profilo", esempio: "Sara" }, { testo: "Utente Jellyfin" }, { testo: "Password Jellyfin", tipo: "password" }], "Verifica e aggiungi");
+    if (!v) return;
+    const r = await fai("profilo_crea", { nome: v[0], utente: v[1], password: v[2] });
+    if (r.ok) avviso("Verifico l'account…");
+  };
+  $$("[data-prof-attiva]").forEach((b) => b.onclick = async () => {
+    if (!(await conferma(`Passo al profilo «${b.dataset.profNome}»? MyCinema ferma i lavori in sicurezza e si riapre.`, "Cambia profilo"))) return;
+    const r = await fai("profilo_attiva", { id: b.dataset.profAttiva });
+    if (r.ok) avviso("Cambio profilo: MyCinema si riapre");
+  });
+  const mig = $("#b-prof-migra");
+  if (mig) mig.onclick = async () => {
+    if (!p.backup_pronto) return avviso("Prima scegli dove salvare i backup", "errore");
+    if (!(await conferma("Prima faccio un backup completo e lo controllo, poi copio visti, lista e dati del telefono nel profilo principale. Gli originali restano dove sono. MyCinema si riapre da solo.", "Separa i dati"))) return;
+    const r = await fai("profilo_migra");
+    if (r.ok) avviso("Faccio il backup e separo i dati: MyCinema si riapre");
+  };
+}
 function finestraRitorno(r) {
   const bk = r.backup;
   apriModale(`Torna alla versione ${esc(r.precedente)}`, `<p class="nota">MyCinema si chiude e si riapre con la versione ${esc(r.precedente)}. La versione ${esc(r.versione)} resta installata: se la reinstalli, torna quella in uso.</p>
@@ -945,13 +989,30 @@ function finestraRitorno(r) {
     if (r2.ok) avviso("Preparo il ritorno: MyCinema si riapre da solo");
   };
 }
-function ripristina(elenco) {
+function ripristina(elenco, profili) {
   if (!elenco.length) return avviso("Non trovo backup nella cartella scelta", "errore");
   apriModale("Ripristina da un backup", `<p class="nota">Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto (poi MyCinema si chiude: riaprilo). Per Jellyfin c'è un file LEGGIMI dentro ogni backup.</p>
     <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
     chiudiModale();
+    const altri = (profili && profili.elenco) || [];
+    if (altri.length > 1) {
+      apriModale("Cosa ripristino?", `<p class="nota">Backup del ${esc(n)}.</p><div class="righe">
+        <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">Tutto MyCinema</span><span class="s">Impostazioni e dati di tutti i profili</span></span></button>
+        ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">Solo «${esc(v.nome)}»</span><span class="s">Gli altri profili restano come sono</span></span></button>`).join("")}</div>`);
+      const scelta = await new Promise((ok) => {
+        $("[data-tutto]").onclick = () => ok("");
+        $$("[data-solo]").forEach((x) => x.onclick = () => ok(x.dataset.solo));
+      });
+      chiudiModale();
+      if (scelta) {
+        if (!(await conferma("Ripristino solo quel profilo? I suoi dati di adesso vengono sostituiti (prima ne salvo una copia). MyCinema si riapre da solo.", "Ripristina"))) return;
+        const r = await fai("backup_ripristina_profilo", { nome: n, profilo: scelta });
+        if (r.ok) avviso("Ripristino il profilo: MyCinema si riapre");
+        return;
+      }
+    }
     if (!(await conferma(`Ripristino i dati di MyCinema del ${n}? Quelli di adesso vengono sostituiti. Poi MyCinema si chiude: riaprilo.`, "Ripristina"))) return;
     const r = await fai("backup_ripristina", { nome: n });
     if (r.ok) avviso("Fatto: MyCinema si chiude, riaprilo");

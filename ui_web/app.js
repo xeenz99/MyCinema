@@ -371,7 +371,7 @@ function disegnaStagioni() {
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
-  $$("##stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
+  $("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
   $("#b-stagione-vista").addEventListener("click", () => {
     const st = s.stagioni.find((x) => x.n === STAGIONE.n);
     const episodi = st.episodi.filter((e) => !e.arrivo);
@@ -418,7 +418,7 @@ function disegnaEpisodi() {
       </div>
     </article>`;
   }).join("") : `<div class="vuoto" role="status"><h2>Nessun episodio disponibile</h2>Non ci sono episodi registrati per questa stagione.</div>`;
-  $$("##episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
+  $("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
     if (ev.target.closest("button")) return;
     schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
   }));
@@ -602,7 +602,7 @@ async function paginaElenco(tipo) {
     <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
     ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? "Nessun titolo con questo filtro" : "La libreria è vuota"}</h2>${tutti.length ? `Prova un altro filtro.${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>Mostra tutti</button>` : ""}` : "Quando aggiungerai film o serie, li troverai qui."}</div>`}
   </div>`;
-  $$("#[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
+  $("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
     await paginaElenco(tipo);
     contenuto.querySelector(`[data-filtro="${FILTRI_ELENCO[tipo]}"]`)?.focus();
@@ -730,7 +730,7 @@ async function vai() {
     : pagina === "film" ? "film"
     : pagina === "serie" ? "serie"
     : pagina;
-  $$("##barra a[data-pagina]").forEach((a) => {
+  $("#barra a[data-pagina]").forEach((a) => {
     const attiva = a.dataset.pagina === voceAttiva;
     a.classList.toggle("attiva", attiva);
     if (attiva) {

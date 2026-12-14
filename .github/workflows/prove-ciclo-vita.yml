@@ -25,6 +25,9 @@ on:
       - "prove/prove_archivio_db.py"
       - "MyCinema.py"
       - "core/ciclo_vita.py"
+      - "core/osserva.py"
+      - "core/sfondo.py"
+      - "core/fuori_casa.py"
       - "prove/prove_ciclo_vita.py"
       - ".github/workflows/prove-ciclo-vita.yml"
 jobs:

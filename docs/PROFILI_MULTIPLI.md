@@ -15,6 +15,8 @@ I dati personali sono oggi condivisi:
 - `da_vedere.json`: lista personale di film, serie ed episodi da recuperare.
 - `pulizia_visti.json`: file tenuti, spazio liberato e ultimo avviso della pulizia automatica.
 - `sonno.json`: segnalibri e titoli degli episodi andati avanti mentre l’utente dormiva.
+- `raccolta.json`: file già raccolti, ignorati, da controllare e storico operazioni.
+- `sincronizza.json` e `sync_*.json`: preferenze e registro dei file copiati su ciascun dispositivo.
 - `tel_da_confermare.json`: conferme dei contenuti visti dal telefono in attesa di risposta.
 - Statistiche Playback Reporting: le query usano il token corrente e `ReplaceUserId=True`; il plugin può quindi applicare il filtro dell'utente Jellyfin autenticato. Token e profilo devono sempre corrispondere.
 

@@ -1,0 +1,58 @@
+name: Audit affidabilita dati
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - hardening/stabilita-1.7.x
+    paths:
+      - "core/backup.py"
+      - "core/impostazioni.py"
+      - "core/archivio_db.py"
+      - "core/catalogo.py"
+      - "core/raccolta.py"
+      - "core/pulizia_visti.py"
+      - "core/streaming.py"
+      - "core/android.py"
+      - "core/sincronizza.py"
+      - "prove/prove_backup.py"
+      - "prove/prove_impostazioni.py"
+      - "prove/prove_archivio_db.py"
+      - "prove/prove_ripristino.py"
+      - "prove/prove_catalogo.py"
+      - "prove/prove_raccolta.py"
+      - "prove/prove_pulizia_visti.py"
+      - "prove/prove_sincronia.py"
+      - "prove/prove_android.py"
+      - ".github/workflows/prove-affidabilita-dati.yml"
+jobs:
+  audit:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installa dipendenze
+        run: python -m pip install -r requisiti.txt
+      - name: Compila i moduli di affidabilita dati
+        run: python -m py_compile core/backup.py core/impostazioni.py core/archivio_db.py core/catalogo.py core/raccolta.py core/pulizia_visti.py core/streaming.py core/android.py core/sincronizza.py
+      - name: Verifica recupero impostazioni
+        run: python prove/prove_impostazioni.py
+      - name: Verifica backup e interruzioni
+        run: python prove/prove_backup.py
+      - name: Verifica ripristino protetto e rollback dati
+        run: python prove/prove_ripristino.py
+      - name: Verifica integrita SQLite e cache
+        run: python prove/prove_archivio_db.py
+      - name: Verifica salvataggi e riordino annullabile
+        run: python prove/prove_catalogo.py
+      - name: Verifica arresto sicuro Raccolta
+        run: python prove/prove_raccolta.py
+      - name: Verifica cancellazione sicura episodi
+        run: python prove/prove_pulizia_visti.py
+      - name: Verifica sincronizzazione con Jellyfin
+        run: python prove/prove_sincronia.py
+      - name: Verifica timeout e interruzione ADB
+        run: python prove/prove_android.py

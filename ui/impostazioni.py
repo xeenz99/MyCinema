@@ -141,6 +141,13 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "Attiva profilo", self._attiva_profilo, width=145, height=28).pack(pady=(3, 0))
         bottone(dx, "Aggiungi account Jellyfin", self._aggiungi_profilo,
                 primario=False, width=190, height=28).pack(pady=(5, 0))
+
+        if attivo["id"] == "principale" and not attivo.get("dati_migrati", False):
+            sezione(area, "Migrazione dei dati personali").grid(row=22, column=0, sticky="w", pady=(14, 4))
+            dx = riquadro(23, "Sposta gli archivi nel profilo principale",
+                          "Prima crea e verifica un backup completo. Poi copia cronologia, lista Da vedere e stato pulizia "
+                          "nella cartella del profilo. I file originali non vengono cancellati.")
+            bottone(dx, "Migra dopo il backup", self._migra_dati_principale, width=175, height=30).pack()
         dx = riquadro(13, "Progetto su GitHub", "Codice, novità e segnalazioni.")
         bottone(dx, "Apri pagina", lambda: webbrowser.open(f"https://github.com/{aggiornamenti.repo()}"),
                 primario=False, width=120).pack()
@@ -226,6 +233,52 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(riga, "Annulla", w.destroy, primario=False, width=110).pack(side="right", padx=(8, 0))
         conferma = bottone(riga, "Verifica e aggiungi", collega, width=150)
         conferma.pack(side="right")
+
+
+    def _migra_dati_principale(self):
+        from tkinter import messagebox
+        from core import backup, percorsi_profili, profili
+        attivo = profili.attivo()
+        if attivo["id"] != "principale" or attivo.get("dati_migrati", False):
+            return
+        destinazione = backup.destinazione()
+        if not destinazione:
+            messagebox.showwarning("MyCinema", "Prima scegli una cartella nella sezione Backup.")
+            return
+        if not messagebox.askyesno(
+            "Migrazione profilo principale",
+            "MyCinema si fermerà, creerà e verificherà un backup completo, poi copierà i tre archivi personali. "
+            "I file originali resteranno al loro posto. Al termine l'app si riavvierà.\n\nContinuo?"
+        ):
+            return
+        if not self.app._ferma_lavori():
+            messagebox.showerror("MyCinema", "Migrazione annullata: alcuni lavori o salvataggi non sono terminati.")
+            return
+        try:
+            esito = percorsi_profili.migra_principale()
+            messaggio = ("Migrazione completata.\n\n"
+                         f"Archivi copiati: {len(esito['file'])}\n"
+                         f"Backup verificato: {esito['backup']}\n\n"
+                         "I file originali sono stati conservati.")
+            messagebox.showinfo("MyCinema", messaggio)
+        except Exception as exc:
+            messagebox.showerror(
+                "MyCinema",
+                f"Migrazione non completata: {exc}\n\n"
+                "Il profilo continuerà a usare i file originali; eventuali copie parziali non sono attive."
+            )
+        try:
+            if getattr(sys, "frozen", False):
+                comando = [sys.executable, *sys.argv[1:]]
+            else:
+                comando = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+            subprocess.Popen(comando, cwd=os.path.dirname(os.path.abspath(sys.argv[0])) or None,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as exc:
+            messagebox.showerror("MyCinema", f"Non sono riuscito a riavviare MyCinema: {exc}. Riapri l'applicazione.")
+            self.app.esci()
+            return
+        self.app.esci()
 
     def _attiva_profilo(self):
         from tkinter import messagebox

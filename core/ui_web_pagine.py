@@ -115,6 +115,51 @@ def _prove_insieme(compiti, tempo=25):
     return out
 
 
+def _diagnostica_server(st, token_configurato):
+    """Prepara controlli leggibili sul server senza eseguire nuove richieste di rete."""
+    st = st or {}
+    info = st.get("info")
+    fc = st.get("tailscale") or {}
+    scheda = st.get("scheda")
+    righe = [
+        {"nome": "Jellyfin", "stato": "Attivo" if info and token_configurato else
+         "Non configurato" if not token_configurato else "Non raggiungibile",
+         "ok": bool(info and token_configurato),
+         "dettaglio": "Server raggiungibile e account configurato." if info and token_configurato else
+         "Completa la configurazione di Jellyfin." if not token_configurato else
+         "Controlla che il servizio Jellyfin sia avviato."},
+        {"nome": "Installazione", "stato": "Installato" if st.get("installato") else "Non trovato",
+         "ok": bool(st.get("installato")),
+         "dettaglio": "Programma presente sul PC." if st.get("installato") else
+         "MyCinema non trova l'installazione di Jellyfin."},
+        {"nome": "Rete locale", "stato": "Privata" if st.get("profilo") == "Private" else
+         "Pubblica" if st.get("profilo") == "Public" else "Non rilevata",
+         "ok": st.get("profilo") == "Private",
+         "dettaglio": "La rete privata permette ai dispositivi di casa di raggiungere il PC."
+         if st.get("profilo") == "Private" else
+         "Una rete pubblica può bloccare la connessione dalla TV." if st.get("profilo") == "Public" else
+         "Non è stato possibile leggere il profilo di rete."},
+        {"nome": "Scheda di rete", "stato": "Rilevata" if scheda else "Non rilevata",
+         "ok": bool(scheda),
+         "dettaglio": ((scheda.get("descrizione") or "Scheda collegata") +
+                       ((" · " + str(scheda.get("velocita"))) if scheda.get("velocita") else ""))
+         if scheda else "Controlla il collegamento di rete del PC."},
+        {"nome": "Accesso fuori casa", "stato": "Collegato" if fc.get("collegato") else
+         "Non collegato" if fc.get("installato") else "Non installato",
+         "ok": bool(fc.get("collegato")),
+         "dettaglio": "Tailscale è collegato." if fc.get("collegato") else
+         "Tailscale è installato ma non collegato." if fc.get("installato") else
+         "Facoltativo: installa Tailscale per accedere da fuori casa."},
+    ]
+    if st.get("nvidia"):
+        attiva = st.get("accelerazione") == "nvenc"
+        righe.append({"nome": "Accelerazione video", "stato": "Attiva" if attiva else "Da configurare",
+                      "ok": attiva, "dettaglio": str(st.get("nvidia")) +
+                      (" gestisce la conversione video." if attiva else
+                       " disponibile, ma Jellyfin non la sta usando per la conversione.")})
+    return righe
+
+
 # --------------------------------------------------------------------------- lavori in sottofondo
 class Lavori:
     """Lavori lunghi lanciati dalla pagina: uno per tipo alla volta, con il testo dell'avanzamento."""
@@ -545,14 +590,17 @@ class Pagine:
         except Exception:
             logging.exception("lettura risorse Centro controllo server")
             risorse = None
-        if not impostazioni.carica().get("jellyfin_token"):
-            return {"jellyfin": False, "risorse": risorse}
+        imp = impostazioni.carica()
+        token_configurato = bool(imp.get("jellyfin_token"))
+        diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
+        if not token_configurato:
+            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi}
         try:
             visione = streaming.in_riproduzione()
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse}
-        return {"jellyfin": True, "risorse": risorse,
+            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi}
+        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi,
                 "visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp

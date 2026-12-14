@@ -638,7 +638,9 @@ async function oraStreaming() {
   const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>Risorse del PC</h3><span class="etic ok">Aggiornamento ogni 10 s</span></div>' +
     '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", "Disco · liberi " + gb(r.disco_libero)) + '</div>' +
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
-  const html = pannelloRisorse + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
+  const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
+    o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";
+  const html = pannelloRisorse + pannelloDiagnostica + (!o.jellyfin ? '<div class="vuoto"><h2>Jellyfin non risponde</h2>Controlla la scheda «Configurazione».</div>'
     : `<section class="riquadro"><div class="r-testa"><h3>In riproduzione</h3>${o.visione.length ? etic(o.visione.length + " ora", "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">su ${esc(x.dove)} · al minuto ${x.minuto}</div></div>

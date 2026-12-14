@@ -332,7 +332,7 @@ def guarda_su(app, percorso, widget=None):
         except Exception as exc:
             return app.after(0, lambda: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
         app.after(0, lambda: _menu_dispositivi(app, disp, percorso, widget))
-    threading.Thread(target=lavora, daemon=True).start()
+    ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="riproduzione-su-dispositivo")
 
 
 def _menu_dispositivi(app, disp, percorso, widget):
@@ -372,7 +372,7 @@ def apri_trailer(tipo, id_tmdb, app=None):
             webbrowser.open(url)
         elif app:
             app.stato("Trailer non trovato per questo titolo.")
-    threading.Thread(target=lavora, daemon=True).start()
+    ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="ricerca-trailer")
 
 
 def cartella_vuota(master, app, poi):
@@ -511,7 +511,7 @@ class PaginaLibreria(ctk.CTkFrame):
                 bottone_c(f, "Scegli cosa cancellare…", lambda: FinestraPulizia(self.app, c), width=200,
                           height=28).pack(side="right", padx=10)
             self.after(0, metti)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="pulizia-episodi-visti")
 
     def _in_onda(self):
         """«Ora in riproduzione su TV: …  [Sposta su…]» — il passaggio al volo tra TV e telefono."""
@@ -537,7 +537,7 @@ class PaginaLibreria(ctk.CTkFrame):
                     b.configure(command=lambda x=x, b=b: self._sposta(x, b))
                     b.pack(side="right", padx=10)
             self.after(0, metti)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="controllo-riproduzione")
 
     def _sposta(self, x, widget):
         import tkinter as tk
@@ -602,7 +602,7 @@ class PaginaLibreria(ctk.CTkFrame):
             except Exception as exc:
                 testo = f"Non sono riuscito: {exc}"
             self.after(0, lambda: (self.app.stato(testo), self.arch.aggiorna_visti(sempre=True)))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="ripristino-segnalibro")
 
     def _continua(self):
         """In cima: gli episodi lasciati a metà e i prossimi da guardare (da Jellyfin)."""

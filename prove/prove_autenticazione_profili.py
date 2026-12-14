@@ -116,6 +116,17 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         profili.imposta_attivo(secondo["id"])
         self.assertEqual(streaming.token_attivo(), "token-secondo")
 
+    def test_verifica_profilo_principale_migra_legacy_senza_cambiare_profilo_attivo(self):
+        secondo = profili.crea("Secondo", "jf-user-2", "bob")
+        profili.imposta_attivo(secondo["id"])
+        impostazioni.salva({"jellyfin_token": "token-legacy", "jellyfin_password": "pw",
+                            "jellyfin_utente": "alice"})
+        self.assertTrue(streaming.verifica_profilo("principale"))
+        self.assertEqual(profili.id_attivo(), secondo["id"])
+        self.assertEqual(profili.carica()["profili"][0]["jellyfin_id"], "jf-user-1")
+        self.assertTrue(credenziali.esiste("principale"))
+        self.assertNotIn("jellyfin_token", impostazioni.carica())
+
     def test_non_riutilizza_il_token_legacy_del_principale_su_un_altro_profilo(self):
         secondo = profili.crea("Secondo", "jf-user-2", "bob")
         profili.imposta_attivo(secondo["id"])

@@ -108,7 +108,7 @@ jobs:
               return found;
             }
           }
-"@
+          "@
             $hwnd = [MyCinemaWindow]::Find([int]$figlia.ProcessId)
             if ($hwnd -eq [IntPtr]::Zero) { throw "La finestra MyCinema non è visibile sul desktop" }
             [MyCinemaWindow]::ShowWindow($hwnd, 9) | Out-Null

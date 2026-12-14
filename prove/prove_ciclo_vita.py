@@ -172,10 +172,20 @@ class ProveCicloVita(unittest.TestCase):
     def test_thread_registrato_e_rimosso_alla_fine(self):
         app = AppFinto()
         app._chiusura = threading.Event()
+        iniziato = threading.Event()
+        sblocca = threading.Event()
         finito = threading.Event()
-        thread = avvia_thread(app, app._chiusura, finito.set, nome="prova-lavoro")
+
+        def lavoro():
+            iniziato.set()
+            sblocca.wait(1)
+            finito.set()
+
+        thread = avvia_thread(app, app._chiusura, lavoro, nome="prova-lavoro")
         self.assertIsNotNone(thread)
+        self.assertTrue(iniziato.wait(1))
         self.assertIn(thread, app._thread_lavori)
+        sblocca.set()
         thread.join(1)
         self.assertTrue(finito.is_set())
         self.assertNotIn(thread, app._thread_lavori)

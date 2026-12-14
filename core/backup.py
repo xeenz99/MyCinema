@@ -460,6 +460,17 @@ def ripristina_mycinema(nome):
         raise RuntimeError("percorso del backup non valido")
     da = os.path.join(cart_backup, "MyCinema")
     _verifica_cartella_ripristino(da)
+    manifest_beta = os.path.join(cart_backup, "manifest-beta.json")
+    if os.path.isfile(manifest_beta):
+        try:
+            with open(manifest_beta, encoding="utf-8-sig") as f:
+                metadati_beta = json.load(f)
+        except Exception as exc:
+            raise RuntimeError(f"Manifest del backup beta non leggibile: {exc}") from exc
+        if isinstance(metadati_beta, dict) and metadati_beta.get("tipo") == "backup-pre-beta":
+            if metadati_beta.get("verifica_hash") != "sha256":
+                raise RuntimeError("Backup pre-beta privo di verifica SHA-256: ripristino bloccato.")
+            _verifica_hash_backup(cart_backup, metadati_beta.get("file"))
 
     attiva = os.path.abspath(android.cartella_dati())
     # La destinazione dei backup non deve sovrapporsi ai dati attivi: altrimenti

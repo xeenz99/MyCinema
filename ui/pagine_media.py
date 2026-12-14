@@ -2141,7 +2141,9 @@ class PaginaControllo(ctk.CTkFrame):
                     break
                 self._stato(f"Sottotitoli {i} di {len(coppie)}: {os.path.basename(v)}")
                 try:
-                    esito = sincronia_sub.sincronizza(v, srt, ffmpeg)
+                    esito = sincronia_sub.sincronizza(v, srt, ffmpeg, stop=self.app._chiusura)
+                except InterruptedError:
+                    break
                 except Exception:
                     dubbi += 1
                     continue

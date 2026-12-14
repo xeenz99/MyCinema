@@ -527,6 +527,8 @@ def ripristina_profilo(nome, profilo_id):
     sicurezza_nome = "Sicurezza ripristino profilo " + profilo_id + " " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S.%f")
     sicurezza = os.path.join(base, sicurezza_nome)
     cred_tmp = credenziali_attive + ".ripristino-tmp"
+    journal = os.path.join(staging_root, "ripristino.json")
+    mantieni_staging = False
     spostato_vecchio = False
     applicato_nuovo = False
     credenziale_preparata = False
@@ -544,6 +546,19 @@ def ripristina_profilo(nome, profilo_id):
                          os.path.join(sicurezza, "MyCinema", "credenziali", profilo_id + ".dpapi"))
         if os.path.isdir(os.path.join(sicurezza, "MyCinema")):
             _verifica_cartella_ripristino(os.path.join(sicurezza, "MyCinema"))
+
+        # Il journal e la copia della credenziale precedono ogni modifica: un riavvio
+        # potrà annullare il ripristino anche dopo uno spegnimento improvviso.
+        aveva_profilo = os.path.isdir(destinazione_profilo)
+        aveva_credenziale = os.path.isfile(credenziali_attive)
+        if aveva_credenziale:
+            shutil.copy2(credenziali_attive, os.path.join(staging_root, "credenziale-precedente.dpapi"))
+        _scrivi_journal_ripristino(journal, {
+            "versione": 1, "profilo_id": profilo_id,
+            "aveva_profilo": aveva_profilo,
+            "aveva_credenziale": aveva_credenziale,
+            "confermato": False,
+        })
 
         os.makedirs(os.path.dirname(destinazione_profilo), exist_ok=True)
         if os.path.exists(destinazione_profilo):
@@ -568,6 +583,12 @@ def ripristina_profilo(nome, profilo_id):
             os.remove(credenziali_attive)
             credenziale_preparata = True
 
+        _scrivi_journal_ripristino(journal, {
+            "versione": 1, "profilo_id": profilo_id,
+            "aveva_profilo": aveva_profilo,
+            "aveva_credenziale": aveva_credenziale,
+            "confermato": True,
+        })
         return {"profilo": profilo_id, "sicurezza": sicurezza if os.path.isdir(sicurezza) else None}
     except Exception as errore:
         try:
@@ -583,6 +604,7 @@ def ripristina_profilo(nome, profilo_id):
             elif credenziale_preparata and os.path.exists(credenziali_attive):
                 os.remove(credenziali_attive)
         except Exception as rollback:
+            mantieni_staging = True
             raise RuntimeError(
                 f"Ripristino del profilo non riuscito ({errore}); rollback non completato ({rollback}). "
                 f"Copia di sicurezza: {sicurezza}"
@@ -594,7 +616,8 @@ def ripristina_profilo(nome, profilo_id):
                 os.remove(cred_tmp)
         except OSError:
             pass
-        shutil.rmtree(staging_root, ignore_errors=True)
+        if not mantieni_staging:
+            shutil.rmtree(staging_root, ignore_errors=True)
 
 
 def da_fare():

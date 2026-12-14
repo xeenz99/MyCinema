@@ -336,6 +336,8 @@ class PaginaImpostazioni(ctk.CTkFrame):
                                                                "nel giorno scelto (poi MyCinema va riaperto). Per "
                                                                "Jellyfin c'è un file LEGGIMI dentro ogni backup.")
         bottone(dx, "Ripristina…", self._backup_ripristina, primario=False, width=130, height=28).pack()
+        bottone(dx, "Ripristina solo un profilo…", self._backup_ripristina_profilo,
+                primario=False, width=190, height=28).pack(pady=(5, 0))
 
     def _backup_ora(self):
         import threading
@@ -401,6 +403,69 @@ class PaginaImpostazioni(ctk.CTkFrame):
             self.app.esci()
         for nome in voci:
             bottone(area, nome, lambda n=nome: scegli(n), primario=False, width=360, height=32).pack(pady=2)
+
+
+    def _backup_ripristina_profilo(self):
+        from tkinter import messagebox
+        from core import backup, profili
+        voci = backup.elenco()
+        profili_disponibili = profili.elenco()
+        if not voci:
+            return messagebox.showinfo("MyCinema", "Non trovo backup nella cartella scelta.")
+        if not profili_disponibili:
+            return messagebox.showinfo("MyCinema", "Non trovo profili da ripristinare.")
+        w = ctk.CTkToplevel(self.app)
+        w.title("Ripristina un profilo")
+        w.geometry("470x300")
+        w.configure(fg_color=tema.BG)
+        w.transient(self.app)
+        etichetta(w, "Ripristina i dati di un solo profilo", TXT, 15, True).pack(
+            anchor="w", padx=18, pady=(16, 8))
+        etichetta(w, "Gli altri profili, il server Jellyfin e le impostazioni del PC non verranno modificati.",
+                  DIM, 12, anchor="w", wraplength=420).pack(anchor="w", padx=18, pady=(0, 12))
+        etichetta(w, "Backup", DIM, 12, True).pack(anchor="w", padx=18)
+        scelta_backup = ctk.StringVar(value=voci[0])
+        ctk.CTkOptionMenu(w, values=voci, variable=scelta_backup, width=420).pack(
+            padx=18, pady=(4, 12), fill="x")
+        etichetta(w, "Profilo", DIM, 12, True).pack(anchor="w", padx=18)
+        etichette = {f"{p['nome']} ({p['id']})": p["id"] for p in profili_disponibili}
+        attivo = profili.id_attivo()
+        iniziale = next((k for k, v in etichette.items() if v == attivo), next(iter(etichette)))
+        scelta_profilo = ctk.StringVar(value=iniziale)
+        ctk.CTkOptionMenu(w, values=list(etichette), variable=scelta_profilo, width=420).pack(
+            padx=18, pady=(4, 16), fill="x")
+
+        def conferma():
+            nome = scelta_backup.get()
+            profilo_id = etichette.get(scelta_profilo.get())
+            if not profilo_id:
+                return
+            if not messagebox.askyesno(
+                "Conferma ripristino profilo",
+                f"Ripristino il profilo {scelta_profilo.get()} dal backup {nome}?\\n\\n"
+                "Verranno sostituiti solo i suoi dati personali e, se presente nel backup, il suo archivio "
+                "credenziali. Gli altri profili resteranno invariati. MyCinema si chiuderà al termine."
+            ):
+                return
+            if not self.app._ferma_lavori():
+                return messagebox.showerror(
+                    "MyCinema", "Non posso ripristinare in sicurezza: alcuni lavori o salvataggi sono ancora attivi. "
+                    "Attendi e riprova."
+                )
+            try:
+                esito = backup.ripristina_profilo(nome, profilo_id)
+            except Exception as exc:
+                messagebox.showerror("MyCinema", f"Ripristino non riuscito: {exc}")
+                self.app.esci()
+                return
+            w.destroy()
+            messaggio = "Ripristino completato. Gli altri profili non sono stati modificati."
+            if esito.get("sicurezza"):
+                messaggio += f"\\nCopia di sicurezza del profilo precedente: {esito['sicurezza']}"
+            messagebox.showinfo("MyCinema", messaggio + "\\nMyCinema si chiude: riaprilo.")
+            self.app.esci()
+
+        bottone(w, "Ripristina profilo", conferma, width=180, height=34).pack(pady=(0, 14))
 
     def _prova_ntfy(self):
         from core import notifiche_tel

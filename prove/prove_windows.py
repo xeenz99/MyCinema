@@ -347,7 +347,7 @@ def _():
     conf = streaming.attiva_nvidia()
     assert streaming.accelerazione_attiva() == "nvenc", conf.get("HardwareAccelerationType")
     # sul PC delle prove non c'è una NVIDIA: rimetto com'era
-    tok = impostazioni.carica()["jellyfin_token"]
+    tok = streaming._token()   # il token ora è cifrato con Windows, non più nelle impostazioni
     conf["HardwareAccelerationType"] = "none"
     streaming._richiesta("POST", "/System/Configuration/encoding", conf, token=tok)
     return {"nvidia": streaming.scheda_nvidia(), "codec": conf.get("HardwareDecodingCodecs")}
@@ -489,9 +489,10 @@ def _cancellazione_automatica(pulizia_visti, visti):
         visti.segna("Dark", st, ep, True)
     voci = pulizia_visti.da_cancellare_in_automatico(d)
     titoli = sorted(v["titolo"] for v in voci)
-    assert titoli == ["Dark S01E09", "Dark S01E10"], titoli   # a cavallo tra le stagioni; S02E01 aspetta S02E03
+    # di base basta aver visto il successivo (anche a cavallo tra le stagioni); S02E02 aspetta S02E03
+    assert titoli == ["Dark S01E09", "Dark S01E10", "Dark S02E01"], titoli
     liberati, falliti = pulizia_visti.cancella(voci, cestino=True, cartella=d, log=print)
-    assert not falliti and liberati == 2000, (liberati, falliti)
+    assert not falliti and liberati == 3000, (liberati, falliti)
     rimasti = sorted(os.listdir(os.path.join(d, "Serie TV", "Dark")))
     assert rimasti == ["Stagione 02"], rimasti   # la cartella vuota della stagione 1 sparisce
     # film: visto ieri → va via; visto oggi → resta fino a domani
@@ -509,7 +510,7 @@ def _cancellazione_automatica(pulizia_visti, visti):
     return titoli + film
 
 
-@prova("cancellazione automatica: un episodio va via quando hai visto anche i 2 dopo")
+@prova("cancellazione automatica: un episodio va via quando hai visto anche il successivo")
 def _():
     from core import pulizia_visti, visti
     prima = os.environ.get("LOCALAPPDATA")
@@ -674,7 +675,7 @@ def _():
     impostazioni.imposta("ntfy_ultima_risposta", None)
     n = visti_telefono.chiedi([("Serie TV/Prova Ntfy/Stagione 01/Prova Ntfy - S01E03 - T.mkv", r"C:\x\t.mkv")])
     assert n == 1, n
-    token = list(impostazioni.carica()["tel_da_confermare"])[-1]
+    token = list(visti_telefono._attesa())[-1]   # archivio delle conferme del profilo
     # come se avessi toccato il pulsante sul telefono
     req = urllib.request.Request(f"{notifiche_tel.SERVER}/{notifiche_tel.argomento_risposte()}",
                                  data=f"visto:{token}".encode(), method="POST", headers={"User-Agent": "MyCinema"})
@@ -695,7 +696,7 @@ def _():
     impostazioni.imposta("ntfy_attivo", True)
     inviate = []
     vecchia = notifiche_tel.invia_con_pulsanti
-    notifiche_tel.invia_con_pulsanti = lambda *a: inviate.append(a) or True
+    notifiche_tel.invia_con_pulsanti = lambda *a, **k: inviate.append(a) or True
     try:
         S = "Serie TV/Gruppo/Stagione 01/Gruppo - S01E0%d - T.mkv"
         assert visti_telefono.chiedi([(S % i, "x") for i in (1, 2, 3, 4)]) == 4

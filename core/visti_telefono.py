@@ -114,7 +114,8 @@ def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):
         raccolta.gestisci_risposte(arrivate, dopo_raccolta, app=app, stop=stop)
     except Exception:
         logging.exception("raccolta dal telefono")
-    attesa = impostazioni.carica().get("tel_da_confermare") or {}
+    # stesso archivio in cui chiedi() salva le richieste (file del profilo, non le impostazioni)
+    attesa = _attesa()
     fatti = []
     for testo in arrivate:
         if stop is not None and stop.is_set():
@@ -141,5 +142,5 @@ def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):
                 streaming.segna_visto(item)
         except Exception:
             logging.exception("visto dal telefono in Jellyfin")
-    impostazioni.imposta("tel_da_confermare", attesa)
+    _salva_attesa(attesa)
     return fatti

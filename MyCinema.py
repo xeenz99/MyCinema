@@ -1382,7 +1382,9 @@ def giro_di_prova(app, cartella):
         if not errori.closed:
             errori.write("Arresto ancora in corso: nuovo controllo tra un secondo.\\n")
             errori.flush()
-        app.after(1000, chiudi_prova)
+        # Dopo il primo tentativo _chiusura è già attivo: uso il metodo
+        # Tk originale perché App.after blocca correttamente nuove callback.
+        super(App, app).after(1000, chiudi_prova)
 
     def passo():
         if stato["i"] >= len(passi):

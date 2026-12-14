@@ -47,11 +47,6 @@ FILE_PERSONALI = {
 }
 
 
-def _percorso_preferenze():
-    from core import percorsi_profili
-    return percorsi_profili.percorso_personale("preferenze.json")
-
-
 def migra_principale(log=print, stop=None):
     """Copia i dati legacy del profilo principale dopo backup verificato; conserva sempre gli originali."""
     from core import backup
@@ -94,6 +89,26 @@ def migra_principale(log=print, stop=None):
             raise RuntimeError(f"Non posso migrare {nome}: struttura JSON non valida.")
         sorgenti[nome] = (sorgente, dati)
 
+    # Le vecchie preferenze personali potevano essere conservate dentro
+    # impostazioni.json. Le estraiamo senza riscrivere il file originale.
+    preferenze_legacy = {}
+    if "preferenze.json" not in sorgenti:
+        from core import impostazioni
+        for nome_impostazioni in ("impostazioni.json", "impostazioni.json.bak"):
+            percorso_impostazioni = os.path.join(radice, nome_impostazioni)
+            if not os.path.isfile(percorso_impostazioni):
+                continue
+            try:
+                with open(percorso_impostazioni, encoding="utf-8") as f:
+                    archivio = json.load(f)
+            except (OSError, ValueError, UnicodeError):
+                continue
+            if isinstance(archivio, dict):
+                preferenze_legacy = {k: v for k, v in archivio.items()
+                                     if k in impostazioni.CHIAVI_PERSONALI}
+                if preferenze_legacy:
+                    break
+
     if stop is not None and stop.is_set():
         raise InterruptedError("Migrazione interrotta prima del backup.")
 
@@ -115,17 +130,26 @@ def migra_principale(log=print, stop=None):
             if json.load(f) != dati:
                 raise RuntimeError(f"La copia di backup di {nome} non coincide con l'originale.")
 
-    # Dopo aver messo al sicuro il JSON globale, trasferisce le preferenze personali
-    # legacy nell'archivio del profilo principale. La copia originale è nel backup.
-    from core import impostazioni
-    impostazioni.salva(impostazioni.carica())
-    percorso_pref = os.path.abspath(_percorso_preferenze())
-    if os.path.dirname(percorso_pref) == radice and os.path.isfile(percorso_pref):
-        with open(percorso_pref, encoding="utf-8") as f:
-            dati_pref = json.load(f)
-        if not isinstance(dati_pref, dict):
-            raise RuntimeError("Preferenze legacy non valide dopo la migrazione.")
-        sorgenti["preferenze.json"] = (percorso_pref, dati_pref)
+    # Verifica che le preferenze estratte siano effettivamente presenti nel
+    # backup del vecchio archivio globale, se non esisteva un file dedicato.
+    if preferenze_legacy:
+        backup_impostazioni = None
+        for nome_impostazioni in ("impostazioni.json", "impostazioni.json.bak"):
+            copia = os.path.join(backup_mycinema, nome_impostazioni)
+            if not os.path.isfile(copia):
+                continue
+            try:
+                with open(copia, encoding="utf-8") as f:
+                    archivio = json.load(f)
+            except (OSError, ValueError, UnicodeError):
+                continue
+            if isinstance(archivio, dict):
+                backup_impostazioni = archivio
+                break
+        if backup_impostazioni is None or any(backup_impostazioni.get(k) != v
+                                               for k, v in preferenze_legacy.items()):
+            raise RuntimeError("Il backup non conserva tutte le preferenze personali legacy.")
+        sorgenti["preferenze.json"] = (None, preferenze_legacy)
 
     if stop is not None and stop.is_set():
         raise InterruptedError("Migrazione interrotta dopo il backup; i dati originali sono intatti.")
@@ -141,7 +165,13 @@ def migra_principale(log=print, stop=None):
             if os.path.islink(os.path.join(destinazione, nome)):
                 raise RuntimeError(f"La destinazione contiene un collegamento non consentito: {nome}")
             copia = os.path.join(staging, nome)
-            shutil.copy2(sorgente, copia)
+            if sorgente is None:
+                with open(copia, "w", encoding="utf-8", newline="\\n") as f:
+                    json.dump(dati, f, ensure_ascii=False, indent=2)
+                    f.flush()
+                    os.fsync(f.fileno())
+            else:
+                shutil.copy2(sorgente, copia)
             with open(copia, encoding="utf-8") as f:
                 if json.load(f) != dati:
                     raise RuntimeError(f"Verifica della copia fallita per {nome}.")

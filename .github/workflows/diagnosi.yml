@@ -3,6 +3,10 @@ on:
   push:
     branches:
       - hardening/stabilita-1.7.x
+    paths:
+      - ".github/workflows/**"
+permissions:
+  contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest

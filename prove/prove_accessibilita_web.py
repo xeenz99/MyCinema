@@ -94,6 +94,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('.pagina-std { padding: 88px 18px 24px; }', CSS)
         self.assertIn('.cerca-veloce { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; height: 40px; }', CSS)
         self.assertIn('.scheda-info { width: 100%; min-width: 0; max-width: none; }', CSS)
+        self.assertIn('.pagina-std { width: 100%; padding: 88px 18px 24px; }', CSS)
+        self.assertIn('.riepilogo { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }', CSS)
+        self.assertIn('.hero-testi { left: 20px; right: auto; bottom: 82px; width: calc(100% - 40px); max-width: calc(100% - 40px); min-width: 0; }', CSS)
 
 
     def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):

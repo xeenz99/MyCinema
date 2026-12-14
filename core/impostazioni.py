@@ -53,8 +53,11 @@ def _profilo_id():
 
 
 def _file_preferenze():
-    from core import percorsi_profili
-    return percorsi_profili.percorso_personale("preferenze.json")
+    return os.path.join(android.cartella_dati(), "profili", _profilo_id(), "preferenze.json")
+
+
+def _file_preferenze_legacy():
+    return os.path.join(android.cartella_dati(), "preferenze.json")
 
 
 def _firma_file(percorso):
@@ -66,7 +69,9 @@ def _firma_file(percorso):
 
 
 def _firma():
-    return (_firma_file(_file()), _profilo_id(), _firma_file(_file_preferenze()))
+    profilo_id = _profilo_id()
+    legacy = _firma_file(_file_preferenze_legacy()) if profilo_id == "principale" else None
+    return (_firma_file(_file()), profilo_id, _firma_file(_file_preferenze()), legacy)
 
 
 def _leggi_json(percorso):
@@ -172,6 +177,8 @@ def carica():
         profilo_id = firma[1]
         percorso_pref = _file_preferenze()
         preferenze = _carica_preferenze(percorso_pref)
+        if preferenze is None and profilo_id == "principale":
+            preferenze = _carica_preferenze(_file_preferenze_legacy())
         if preferenze is None:
             preferenze = ({k: dati[k] for k in CHIAVI_PERSONALI if k in dati}
                           if profilo_id == "principale" else {})
@@ -205,6 +212,8 @@ def salva(dati):
     with _blocco:
         corrente = _carica_da_file(percorso) or {}
         preferenze_correnti = _carica_preferenze(percorso_pref)
+        if preferenze_correnti is None and profilo_id == "principale":
+            preferenze_correnti = _carica_preferenze(_file_preferenze_legacy())
         if preferenze_correnti is None:
             preferenze_correnti = ({k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
                                    if profilo_id == "principale" else {})

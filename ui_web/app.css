@@ -958,7 +958,21 @@ body.menu-fisso #barra:hover { box-shadow: none; }
     overflow-wrap: anywhere;
   }
   .riepilogo > .bp { flex: 1 1 100%; }
-  .schede button { flex: 1 1 130px; min-width: 0; }
+  .schede {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .schede button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    height: auto;
+    justify-content: center;
+    padding: 8px 10px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
   .bp { max-width: 100%; height: auto; min-height: 38px; padding: 8px 14px; white-space: normal; text-align: center; }
   .etic { height: auto; min-height: 26px; padding: 5px 11px; }
   .pagina { min-width: 0; max-width: 100%; }

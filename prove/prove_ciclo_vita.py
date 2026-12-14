@@ -359,6 +359,39 @@ class ProveCicloVita(unittest.TestCase):
             self.assertIsNone(streaming.attiva_nvidia(stop=stop))
         richiesta.assert_not_called()
 
+    def test_anilist_non_contatta_jellyfin_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token") as token, \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertFalse(streaming.anime_con_anilist(stop=stop))
+        token.assert_not_called()
+        richiesta.assert_not_called()
+
+    def test_intro_skipper_non_contatta_jellyfin_se_chiuso(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch.object(streaming, "_token") as token, \
+             mock.patch.object(streaming, "_richiesta") as richiesta:
+            self.assertFalse(streaming.installa_salta_sigla(stop=stop))
+        token.assert_not_called()
+        richiesta.assert_not_called()
+
+    def test_anilist_non_avvia_refresh_dopo_chiusura(self):
+        stop = threading.Event()
+        chiamate = []
+        libreria = {"Name": "Anime", "ItemId": "anime-id", "LibraryOptions": {"TypeOptions": []}}
+        def richiesta(metodo, percorso, corpo=None, **kwargs):
+            chiamate.append((metodo, percorso))
+            if metodo == "POST":
+                stop.set()
+            return [libreria] if metodo == "GET" else {}
+        with mock.patch.object(streaming, "_token", return_value="token"), \
+             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
+            self.assertTrue(streaming.anime_con_anilist(stop=stop))
+        self.assertEqual(len([x for x in chiamate if x[0] == "POST"]), 1)
+        self.assertFalse(any("/Items/" in x[1] for x in chiamate))
+
 
 if __name__ == "__main__":
     unittest.main()

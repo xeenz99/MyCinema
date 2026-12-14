@@ -2851,18 +2851,23 @@ class PaginaStreaming(ctk.CTkFrame):
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
 
     def salta_sigla(self):
+        if self.app._chiusura.is_set():
+            return
         from core import streaming
         self.app.stato("Installo «Salta intro» in Jellyfin (Jellyfin si riavvia, un minuto)…")
 
         def lavora():
             try:
-                ok = streaming.installa_salta_sigla(self.app.stato)
+                ok = streaming.installa_salta_sigla(self.app.stato, stop=self.app._chiusura)
+                if self.app._chiusura.is_set():
+                    return
                 testo = ("Fatto: Jellyfin sta analizzando gli episodi. Quando ha finito (anche qualche ora per una "
                          "libreria grande) sulla TV compare «Salta intro»." if ok else
                          "Il plugin non risulta installato: riprova tra poco.")
             except Exception as exc:
                 testo = f"Non sono riuscito a installarlo: {exc}"
-            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+            if not self.app._chiusura.is_set():
+                self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
         threading.Thread(target=lavora, daemon=True).start()
 
     def precisione(self):
@@ -2924,6 +2929,8 @@ class PaginaStreaming(ctk.CTkFrame):
         threading.Thread(target=lavora, daemon=True).start()
 
     def extra(self):
+        if self.app._chiusura.is_set():
+            return
         from core import streaming
         self.app.stato("Installo gli extra in Jellyfin (si riavvia, un paio di minuti)…")
 
@@ -2932,29 +2939,41 @@ class PaginaStreaming(ctk.CTkFrame):
             try:
                 esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), self.app.stato, stop=self.app._chiusura)
                 note += [f"{n}: {'ok' if v else 'non disponibile'}" for n, v in esito.items()]
+                if self.app._chiusura.is_set():
+                    return
                 if esito.get("AniList"):
                     streaming.anime_con_anilist(self.app.stato, stop=self.app._chiusura)
+                if self.app._chiusura.is_set():
+                    return
                 streaming.attiva_anteprime(self.app.stato, stop=self.app._chiusura)
+                if self.app._chiusura.is_set():
+                    return
                 note.append("Anteprime: attivate (si creano ogni 2 ore, in pausa mentre guardi)")
                 testo = "Fatto.\n\n" + "\n".join(note)
             except Exception as exc:
                 testo = f"Non sono riuscito a finire: {exc}\n\n" + "\n".join(note)
-            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+            if not self.app._chiusura.is_set():
+                self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
         threading.Thread(target=lavora, daemon=True).start()
 
     def saghe(self):
         crea_saghe(self.app, avvisa=True)
 
     def attiva_nvidia(self):
+        if self.app._chiusura.is_set():
+            return
         from core import streaming
 
         def lavora():
             try:
                 streaming.attiva_nvidia(stop=self.app._chiusura)
+                if self.app._chiusura.is_set():
+                    return
                 testo = "Fatto: Jellyfin ora usa la scheda video NVIDIA per le conversioni al volo."
             except Exception as exc:
                 testo = f"Non sono riuscito ad attivarla: {exc}"
-            self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
+            if not self.app._chiusura.is_set():
+                self.after(0, lambda: (messagebox.showinfo(APP, testo), self.controlla()))
         threading.Thread(target=lavora, daemon=True).start()
 
     def sblocca_sospensione(self):

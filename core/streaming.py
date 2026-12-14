@@ -946,60 +946,106 @@ def titoli_di_coda_con_pulsante(log=print, stop=None):
     return True
 
 
-def installa_salta_sigla(log=print):
-    """Installa in Jellyfin il plugin «Intro Skipper» (riconosce sigla e titoli di coda ascoltando l'audio degli
-    episodi), riavvia il server e fa partire la prima analisi. Sulla TV compare «Salta intro»."""
+def installa_salta_sigla(log=print, stop=None):
+    """Installa Intro Skipper e avvia l'analisi; tutte le fasi rispettano la chiusura."""
+    if stop is not None and stop.is_set():
+        return False
     tok = _token()
     repos = _richiesta("GET", "/Repositories", token=tok) or []
+    if stop is not None and stop.is_set():
+        return False
     if not any("intro-skipper" in (r.get("Url") or "") for r in repos):
         repos.append({"Name": NOME_PLUGIN_SIGLA, "Url": MANIFESTO_SIGLA, "Enabled": True})
+        if stop is not None and stop.is_set():
+            return False
         _richiesta("POST", "/Repositories", repos, token=tok)
         log("Aggiunto il catalogo dei plugin di Intro Skipper")
+    if stop is not None and stop.is_set():
+        return False
     if not salta_sigla_attivo():
         p = None
-        for _ in range(6):   # appena aggiunto il catalogo, Jellyfin può metterci un po' a leggerlo
+        for _ in range(6):
+            if stop is not None and stop.is_set():
+                return False
             pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
             p = next((x for x in pacchetti if (x.get("name") or "").lower() == NOME_PLUGIN_SIGLA.lower()), None)
             if p and p.get("versions"):
                 break
-            time.sleep(10)
+            if stop is not None:
+                if stop.wait(10):
+                    return False
+            else:
+                time.sleep(10)
+        if stop is not None and stop.is_set():
+            return False
         if not p or not p.get("versions"):
             raise RuntimeError("il plugin Intro Skipper non è disponibile per questa versione di Jellyfin")
         v = p["versions"][0]
         q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
                                     "repositoryUrl": v.get("repositoryUrl") or MANIFESTO_SIGLA})
         log(f"Installo {NOME_PLUGIN_SIGLA} {v.get('version', '')}…")
+        if stop is not None and stop.is_set():
+            return False
         _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
-        time.sleep(20)   # il tempo di scaricarlo (si attiva al riavvio)
+        if stop is not None:
+            if stop.wait(20):
+                return False
+        else:
+            time.sleep(20)
+        if stop is not None and stop.is_set():
+            return False
         log("Riavvio Jellyfin per attivarlo…")
         try:
             _richiesta("POST", "/System/Restart", token=tok)
         except Exception:
             pass
-        time.sleep(8)
+        if stop is not None:
+            if stop.wait(8):
+                return False
+        else:
+            time.sleep(8)
         for _ in range(60):
+            if stop is not None and stop.is_set():
+                return False
             if in_esecuzione():
                 break
-            time.sleep(3)
-        time.sleep(5)
+            if stop is not None:
+                if stop.wait(3):
+                    return False
+            else:
+                time.sleep(3)
+        if stop is not None:
+            if stop.wait(5):
+                return False
+        else:
+            time.sleep(5)
+    if stop is not None and stop.is_set():
+        return False
     try:
-        titoli_di_coda_con_pulsante(log)
-        migliora_precisione_sigle(log)
+        titoli_di_coda_con_pulsante(log, stop=stop)
+        if stop is not None and stop.is_set():
+            return False
+        migliora_precisione_sigle(log, stop=stop)
     except Exception:
         logging.exception("titoli di coda")
-    # prima analisi degli episodi (poi la fa da solo per quelli nuovi)
+    if stop is not None and stop.is_set():
+        return False
     try:
         for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
+            if stop is not None and stop.is_set():
+                return False
             testo = f"{t.get('Category', '')} {t.get('Name', '')}".lower()
             if "intro" in testo and ("detect" in testo or "analy" in testo or "rilev" in testo):
+                if stop is not None and stop.is_set():
+                    return False
                 _richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)
                 log(f"Avviata l'analisi: {t.get('Name')}")
     except Exception:
         pass
+    if stop is not None and stop.is_set():
+        return False
     return salta_sigla_attivo()
 
-
-# --------------------------------------------------------------------------- Jellyfin: saghe come collezioni
 def crea_collezioni(saghe, log=print, stop=None):
     """saghe: {nome_saga: [percorsi dei film]} — crea (o completa) in Jellyfin una «Collezione» per ogni saga con
     almeno 2 film, così sulla TV stanno insieme e in ordine. Restituisce quante ne ha create o aggiornate."""
@@ -1348,8 +1394,7 @@ PLUGIN_EXTRA = {   # nome nel catalogo: (a cosa serve, catalogo; None = quello u
 
 
 def installa_plugin(nomi, log=print, riavvia=True, stop=None):
-    """Installa dal catalogo i plugin mancanti (tra quelli in nomi) e riavvia Jellyfin una volta sola.
-    Restituisce {nome: True/False}."""
+    """Installa dal catalogo i plugin mancanti e riavvia Jellyfin una sola volta."""
     if stop is not None and stop.is_set():
         return {}
     tok = _token()
@@ -1364,6 +1409,8 @@ def installa_plugin(nomi, log=print, riavvia=True, stop=None):
             continue
         if pacchetti is None:
             pacchetti = _richiesta("GET", "/Packages", token=tok, timeout=60) or []
+        if stop is not None and stop.is_set():
+            return esito
         p = next((x for x in pacchetti if (x.get("name") or "").lower() == nome.lower()), None)
         if not p or not p.get("versions"):
             log(f"{nome}: non disponibile per questa versione di Jellyfin")
@@ -1373,37 +1420,48 @@ def installa_plugin(nomi, log=print, riavvia=True, stop=None):
         q = urllib.parse.urlencode({"assemblyGuid": p.get("guid", ""), "version": v.get("version", ""),
                                     "repositoryUrl": v.get("repositoryUrl") or ""})
         log(f"Installo {nome} {v.get('version', '')}…")
+        if stop is not None and stop.is_set():
+            return esito
         try:
-            if stop is not None and stop.is_set():
-                return esito
             _richiesta("POST", f"/Packages/Installed/{urllib.parse.quote(p['name'])}?{q}", token=tok, timeout=120)
             esito[nome], nuovi = True, True
         except RuntimeError as exc:
             log(f"{nome}: {exc}")
             esito[nome] = False
     if nuovi and riavvia:
-        if stop is not None and stop.wait(20):
-            return esito
-        elif stop is None:
+        if stop is not None:
+            if stop.wait(20):
+                return esito
+        else:
             time.sleep(20)
+        if stop is not None and stop.is_set():
+            return esito
         log("Riavvio Jellyfin per attivare i plugin…")
         try:
             _richiesta("POST", "/System/Restart", token=tok)
         except Exception:
             pass
-        time.sleep(8)
+        if stop is not None:
+            if stop.wait(8):
+                return esito
+        else:
+            time.sleep(8)
         for _ in range(60):
+            if stop is not None and stop.is_set():
+                return esito
             if in_esecuzione():
                 break
-            time.sleep(3)
-        time.sleep(5)
+            if stop is not None:
+                if stop.wait(3):
+                    return esito
+            else:
+                time.sleep(3)
+        if stop is not None:
+            if stop.wait(5):
+                return esito
+        else:
+            time.sleep(5)
     return esito
-
-
-OGNI_ORE_ANTEPRIME = 2     # le anteprime si creano anche di giorno, ogni 2 ore (solo per i video che non le hanno):
-                           # mentre guardi qualcosa MyCinema le ferma, e le fa ripartire quando hai finito
-_ORA = 36_000_000_000      # un'ora in «tick» di Jellyfin
-
 
 def _attivita_anteprime(tok):
     for t in _richiesta("GET", "/ScheduledTasks", token=tok) or []:
@@ -1499,10 +1557,15 @@ def sistema_anteprime_vecchie(log=print, stop=None):
     return False
 
 
-def anime_con_anilist(log=print):
-    """Nella libreria «Anime» mette AniList come prima fonte di trame e immagini (dopo l'installazione del plugin)."""
+def anime_con_anilist(log=print, stop=None):
+    """Imposta AniList come prima fonte per la libreria Anime; interrompibile in chiusura."""
+    if stop is not None and stop.is_set():
+        return False
     tok = _token()
-    for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok) or []:
+    librerie = _richiesta("GET", "/Library/VirtualFolders", token=tok) or []
+    for lib in librerie:
+        if stop is not None and stop.is_set():
+            return False
         if (lib.get("Name") or "").lower() != "anime":
             continue
         opz = dict(lib.get("LibraryOptions") or {})
@@ -1512,17 +1575,22 @@ def anime_con_anilist(log=print):
                          "MetadataFetcherOrder": ["AniList", "TheMovieDb"],
                          "ImageFetchers": ["AniList", "TheMovieDb"], "ImageFetcherOrder": ["AniList", "TheMovieDb"]})
         opz["TypeOptions"] = tipi
+        if stop is not None and stop.is_set():
+            return False
         _richiesta("POST", "/Library/VirtualFolders/LibraryOptions", {"Id": lib.get("ItemId"), "LibraryOptions": opz},
                    token=tok)
+        if stop is not None and stop.is_set():
+            return True
         log("AniList impostato per la libreria Anime")
         try:
+            if stop is not None and stop.is_set():
+                return True
             _richiesta("POST", f"/Items/{lib.get('ItemId')}/Refresh?metadataRefreshMode=FullRefresh"
                                "&imageRefreshMode=FullRefresh&replaceAllMetadata=false", token=tok)
         except Exception:
             pass
         return True
     return False
-
 
 def statistiche_riproduzione():
     """Dal plugin Playback Reporting: ore per dispositivo e quante volte la TV ha dovuto convertire.

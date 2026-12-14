@@ -7,6 +7,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto");
 let HOME = null;              // ultimi dati della home (servono anche a elenchi e ricerca)
 let timerHero = null;
+let ultimaRotta = location.hash || "#/home";
+let ritornoDettaglio = "#/home";
 
 // ------------------------------------------------------------------ utilità
 function esc(s) {
@@ -332,7 +334,7 @@ async function paginaSerie(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
-          <a href="#/home" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
           <div class="tipo">${s.tipo === "anime" ? "Anime" : "Serie TV"}${s.stato ? " · " + esc(s.stato) : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
@@ -513,7 +515,7 @@ async function paginaFilm(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
-          <a href="#/home" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
           <div class="tipo">Film${f.visto ? " · visto" : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
@@ -683,7 +685,12 @@ function errorePagina(e) {
 async function vai() {
   clearInterval(timerHero);
   clearInterval(window.timerPagina);
+  const precedente = ultimaRotta;
   const { pagina, arg } = rotta();
+  if ((pagina === "film" || pagina === "serie") && precedente.startsWith("#/elenco/")) {
+    ritornoDettaglio = precedente;
+  }
+  ultimaRotta = location.hash || "#/home";
   // Le schede di dettaglio mantengono evidenziata la relativa sezione del menu.
   const voceAttiva = pagina === "elenco" ? arg
     : pagina === "film" ? "film"

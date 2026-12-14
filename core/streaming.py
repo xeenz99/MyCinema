@@ -259,24 +259,51 @@ def diagnostica_porta_rete(ip, timeout=2):
     return {"stato": "rete_non_raggiungibile", "locale": True, "rete": False}
 
 
-def diagnostica_firewall(timeout=8):
-    """Controlla in sola lettura se Windows Firewall ha una regola TCP in ingresso per 8096."""
+def interpreta_regole_firewall(output, profilo_rete=None):
+    """Classifica regole TCP 8096 per profilo di rete e ambito indirizzi remoti."""
+    try:
+        regole = json.loads(output or "[]")
+    except (TypeError, ValueError):
+        return {"stato": "non_verificabile"}
+    if isinstance(regole, dict):
+        regole = [regole]
+    valide = []
+    for r in regole if isinstance(regole, list) else []:
+        if not isinstance(r, dict):
+            continue
+        profili = {x.strip().lower() for x in str(r.get("Profile") or "").replace(";", ",").split(",")}
+        remoti = {x.strip().lower() for x in str(r.get("RemoteAddress") or "").replace(";", ",").split(",")}
+        profilo_ok = "any" in profili or (profilo_rete or "").lower() in profili
+        ambito_ok = bool(remoti & {"any", "localsubnet", "local subnet"})
+        valide.append((profilo_ok, ambito_ok, sorted(profili), sorted(remoti)))
+    if not valide:
+        return {"stato": "regola_non_trovata"}
+    if any(p and a for p, a, _, _ in valide):
+        return {"stato": "regola_consentita"}
+    return {"stato": "regola_limitata",
+            "profili": sorted({x for _, _, ps, _ in valide for x in ps}),
+            "ambiti": sorted({x for _, _, _, rs in valide for x in rs})}
+
+
+def diagnostica_firewall(profilo_rete=None, timeout=8):
+    """Legge regole Windows Firewall per TCP 8096 senza modificarle."""
     script = (
-        "$r = Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow -ErrorAction Stop | "
-        "Get-NetFirewallPortFilter -ErrorAction Stop | "
-        "Where-Object { $_.Protocol -eq 'TCP' -and $_.LocalPort -match '(^|,)\\s*8096(,|$)' }; "
-        "if ($r) { 'presente' } else { 'assente' }"
+        "$out = @(); "
+        "$rules = Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow -ErrorAction Stop; "
+        "foreach ($rule in $rules) { "
+        "$ports = Get-NetFirewallPortFilter -AssociatedNetFirewallRule $rule -ErrorAction SilentlyContinue; "
+        "$addresses = Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $rule -ErrorAction SilentlyContinue; "
+        "foreach ($port in $ports) { if ($port.Protocol -eq 'TCP' -and $port.LocalPort -eq '8096') { "
+        "$out += [pscustomobject]@{ Profile=[string]$rule.Profile; RemoteAddress=([string]$addresses.RemoteAddress -join ',') } } } }; "
+        "ConvertTo-Json -InputObject @($out) -Compress"
     )
     try:
-        esito = _ps(script, timeout=timeout).strip().lower()
-        if esito == "presente":
-            return {"stato": "regola_consentita"}
-        if esito == "assente":
-            return {"stato": "regola_non_trovata"}
-        return {"stato": "non_verificabile"}
+        return interpreta_regole_firewall(_ps(script, timeout=timeout), profilo_rete)
     except Exception:
-        logging.exception("verifica regola firewall Jellyfin")
+        logging.exception("verifica regole firewall Jellyfin")
         return {"stato": "non_verificabile"}
+
+
 
 def interpreta_ascolto_jellyfin(output):
     """Classifica gli indirizzi locali sui quali Jellyfin risulta in ascolto."""

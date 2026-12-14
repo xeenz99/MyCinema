@@ -349,6 +349,130 @@ def ripristina_mycinema(nome):
                 impostazioni._ultimo_recupero = None
 
 
+
+def ripristina_profilo(nome, profilo_id):
+    """Ripristina un solo profilo senza toccare gli altri o le impostazioni macchina."""
+    import re
+    from core import profili
+
+    if not isinstance(profilo_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", profilo_id):
+        raise RuntimeError("Identificativo profilo non valido.")
+    base_configurata = destinazione()
+    if not base_configurata:
+        raise RuntimeError("cartella dei backup non configurata")
+    base = os.path.abspath(base_configurata)
+    if not nome or nome in (".", "..") or os.path.basename(nome) != nome:
+        raise RuntimeError("nome del backup non valido")
+    cart_backup = os.path.abspath(os.path.join(base, nome))
+    if os.path.commonpath([base, cart_backup]) != base:
+        raise RuntimeError("percorso del backup non valido")
+    backup_root = os.path.join(cart_backup, "MyCinema")
+    _verifica_cartella_ripristino(backup_root)
+
+    registro_attivo = profili.carica()
+    voce_attiva = next((v for v in registro_attivo["profili"] if v["id"] == profilo_id), None)
+    if voce_attiva is None:
+        raise RuntimeError("Il profilo da ripristinare non esiste in MyCinema.")
+    if profilo_id == "principale" and not voce_attiva.get("dati_migrati", False):
+        raise RuntimeError("Prima completa la migrazione protetta del profilo principale.")
+
+    registro_backup_path = os.path.join(backup_root, "profili.json")
+    try:
+        with open(registro_backup_path, encoding="utf-8") as f:
+            registro_backup = json.load(f)
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise RuntimeError("Il backup non contiene un registro profili valido.") from exc
+    if not isinstance(registro_backup, dict) or not isinstance(registro_backup.get("profili"), list):
+        raise RuntimeError("Registro profili nel backup non valido.")
+    voce_backup = next((v for v in registro_backup["profili"]
+                        if isinstance(v, dict) and v.get("id") == profilo_id), None)
+    if voce_backup is None:
+        raise RuntimeError("Il backup selezionato non contiene questo profilo.")
+    if profilo_id == "principale" and not voce_backup.get("dati_migrati", False):
+        raise RuntimeError("Il backup contiene il profilo principale in formato legacy: ripristino selettivo non sicuro.")
+
+    attiva = os.path.abspath(android.cartella_dati())
+    if _percorsi_sovrapposti(base, attiva):
+        raise RuntimeError("La cartella dei backup non può sovrapporsi ai dati attivi.")
+    sorgente_profilo = os.path.join(backup_root, "profili", profilo_id)
+    _verifica_cartella_ripristino(sorgente_profilo)
+
+    destinazione_profilo = os.path.join(attiva, "profili", profilo_id)
+    credenziali_backup = os.path.join(backup_root, "credenziali", profilo_id + ".dpapi")
+    credenziali_attive = os.path.join(attiva, "credenziali", profilo_id + ".dpapi")
+    if os.path.exists(credenziali_backup) and (os.path.islink(credenziali_backup)
+                                                or not os.path.isfile(credenziali_backup)
+                                                or os.path.getsize(credenziali_backup) == 0):
+        raise RuntimeError("Archivio credenziali del backup non valido.")
+
+    parent = os.path.dirname(attiva)
+    os.makedirs(parent, exist_ok=True)
+    staging_root = tempfile.mkdtemp(prefix=".mycinema-profilo-", dir=parent)
+    staging_profilo = os.path.join(staging_root, "profilo")
+    vecchio_profilo = os.path.join(staging_root, "precedente")
+    sicurezza_nome = "Sicurezza ripristino profilo " + profilo_id + " " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S.%f")
+    sicurezza = os.path.join(base, sicurezza_nome)
+    cred_tmp = credenziali_attive + ".ripristino-tmp"
+    spostato_vecchio = False
+    applicato_nuovo = False
+    credenziale_preparata = False
+    try:
+        _copia_per_ripristino(sorgente_profilo, staging_profilo)
+        _verifica_cartella_ripristino(staging_profilo)
+
+        # Conserva il solo profilo interessato e la sua credenziale prima di sostituirli.
+        if os.path.isdir(destinazione_profilo):
+            _copia_per_ripristino(destinazione_profilo,
+                                  os.path.join(sicurezza, "MyCinema", "profili", profilo_id))
+        if os.path.isfile(credenziali_attive):
+            os.makedirs(os.path.join(sicurezza, "MyCinema", "credenziali"), exist_ok=True)
+            shutil.copy2(credenziali_attive,
+                         os.path.join(sicurezza, "MyCinema", "credenziali", profilo_id + ".dpapi"))
+        if os.path.isdir(os.path.join(sicurezza, "MyCinema")):
+            _verifica_cartella_ripristino(os.path.join(sicurezza, "MyCinema"))
+
+        os.makedirs(os.path.dirname(destinazione_profilo), exist_ok=True)
+        if os.path.exists(destinazione_profilo):
+            os.replace(destinazione_profilo, vecchio_profilo)
+            spostato_vecchio = True
+        os.replace(staging_profilo, destinazione_profilo)
+        applicato_nuovo = True
+
+        if os.path.isfile(credenziali_backup):
+            os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
+            shutil.copy2(credenziali_backup, cred_tmp)
+            if os.path.getsize(cred_tmp) != os.path.getsize(credenziali_backup):
+                raise RuntimeError("Verifica della copia delle credenziali non riuscita.")
+            os.replace(cred_tmp, credenziali_attive)
+            credenziale_preparata = True
+
+        return {"profilo": profilo_id, "sicurezza": sicurezza if os.path.isdir(sicurezza) else None}
+    except Exception as errore:
+        try:
+            if applicato_nuovo and os.path.isdir(destinazione_profilo):
+                shutil.rmtree(destinazione_profilo)
+            if spostato_vecchio and os.path.isdir(vecchio_profilo):
+                os.replace(vecchio_profilo, destinazione_profilo)
+            copia_credenziale = os.path.join(sicurezza, "MyCinema", "credenziali", profilo_id + ".dpapi")
+            if os.path.isfile(copia_credenziale):
+                os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
+                shutil.copy2(copia_credenziale, cred_tmp)
+                os.replace(cred_tmp, credenziali_attive)
+        except Exception as rollback:
+            raise RuntimeError(
+                f"Ripristino del profilo non riuscito ({errore}); rollback non completato ({rollback}). "
+                f"Copia di sicurezza: {sicurezza}"
+            ) from errore
+        raise RuntimeError(f"Ripristino del profilo non applicato: {errore}. I dati precedenti sono stati conservati.") from errore
+    finally:
+        try:
+            if os.path.exists(cred_tmp):
+                os.remove(cred_tmp)
+        except OSError:
+            pass
+        shutil.rmtree(staging_root, ignore_errors=True)
+
+
 def da_fare():
     """True se oggi non è ancora stato fatto il backup automatico."""
     imp = impostazioni.carica()

@@ -10,6 +10,8 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 
 import numpy as np
 
@@ -60,24 +62,75 @@ def scrivi_srt(percorso, blocchi):
 
 
 # --------------------------------------------------------------------------- segnali
-def parlato(video, ffmpeg):
+def parlato(video, ffmpeg, stop=None, timeout=4 * 60 * 60):
+    """Estrae l'audio. Si interrompe alla chiusura o dopo il limite massimo."""
     """Per ogni 10 ms: 1 se nell'audio c'è voce/suono forte, 0 se no."""
     cmd = [ffmpeg, "-v", "error", "-i", video, "-map", "0:a:0", "-ac", "1", "-ar", str(FREQ), "-af",
            "highpass=f=200,lowpass=f=3500", "-f", "s16le", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    fine = threading.Event()
+    motivo = {"valore": None}
+    scadenza = time.monotonic() + timeout
+
+    def sorveglia():
+        while not fine.wait(0.1):
+            if stop is not None and stop.is_set():
+                motivo["valore"] = "interrotto"
+            elif time.monotonic() >= scadenza:
+                motivo["valore"] = "timeout"
+            elif p.poll() is None:
+                continue
+            else:
+                return
+            try:
+                p.terminate()
+                p.wait(timeout=2)
+            except Exception:
+                try:
+                    p.kill()
+                    p.wait(timeout=2)
+                except Exception:
+                    pass
+            return
+
+    guardiano = threading.Thread(target=sorveglia, name="ffmpeg-sottotitoli-stop", daemon=True)
+    guardiano.start()
     campioni = int(FREQ * PASSO)
     energie = []
     resto = b""
-    while True:
-        pezzo = p.stdout.read(campioni * 2 * 6000)   # circa 1 minuto alla volta
-        if not pezzo:
-            break
+    try:
+        while True:
+            if stop is not None and stop.is_set():
+                motivo["valore"] = "interrotto"
+                break
+            pezzo = p.stdout.read(campioni * 2 * 6000)   # circa 1 minuto alla volta
+            if not pezzo:
+                break
         pezzo = resto + pezzo
         n = len(pezzo) // (campioni * 2)
         resto = pezzo[n * campioni * 2:]
         a = np.frombuffer(pezzo[:n * campioni * 2], dtype=np.int16).astype(np.float32).reshape(n, campioni)
-        energie.append(np.sqrt((a * a).mean(axis=1)) + 1e-3)
-    p.wait()
+            energie.append(np.sqrt((a * a).mean(axis=1)) + 1e-3)
+    finally:
+        if motivo["valore"] or (stop is not None and stop.is_set()):
+            try:
+                p.terminate()
+            except Exception:
+                pass
+        fine.set()
+        guardiano.join(timeout=2)
+        if p.poll() is None:
+            try:
+                p.kill()
+                p.wait(timeout=2)
+            except Exception:
+                pass
+    if motivo["valore"] == "interrotto" or (stop is not None and stop.is_set()):
+        raise InterruptedError("Allineamento sottotitoli interrotto.")
+    if motivo["valore"] == "timeout":
+        raise TimeoutError("FFmpeg ha superato il tempo massimo per leggere l'audio.")
+    if p.returncode not in (0, None):
+        raise RuntimeError("FFmpeg non è riuscito a leggere l'audio del video.")
     if not energie:
         raise RuntimeError("non riesco a leggere l'audio del video")
     e = 20 * np.log10(np.concatenate(energie))
@@ -114,12 +167,12 @@ def _correlazione(x, y, max_lag):
 
 
 # --------------------------------------------------------------------------- allineamento
-def calcola(video, srt, ffmpeg):
+def calcola(video, srt, ffmpeg, stop=None, timeout=4 * 60 * 60):
     """{"spostamento": secondi, "rapporto": r, "punteggio", "sicuro": bool}"""
     blocchi = leggi_srt(srt)
     if len(blocchi) < 10:
         raise RuntimeError("sottotitolo troppo corto per allinearlo")
-    v = parlato(video, ffmpeg)
+    v = parlato(video, ffmpeg, stop=stop, timeout=timeout)
     migliore = None
     for r in RAPPORTI:
         s = battute(blocchi, len(v), r)
@@ -134,9 +187,9 @@ def calcola(video, srt, ffmpeg):
     return migliore
 
 
-def sincronizza(video, srt, ffmpeg, forza=False):
+def sincronizza(video, srt, ffmpeg, forza=False, stop=None, timeout=4 * 60 * 60):
     """Riallinea il sottotitolo. Restituisce una frase su cosa ha fatto."""
-    r = calcola(video, srt, ffmpeg)
+    r = calcola(video, srt, ffmpeg, stop=stop, timeout=timeout)
     if abs(r["spostamento"]) < 0.15 and r["rapporto"] == 1.0:
         return "già in sincrono"
     if not r["sicuro"] and not forza:

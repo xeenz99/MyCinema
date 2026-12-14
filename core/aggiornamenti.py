@@ -125,6 +125,14 @@ def installa(info, avanzamento=None, log=print):
     return [pyw, os.path.join(cartella, "MyCinema.py")]
 
 
+def programma_avvio(root, comando, prepara_chiusura, programma_differito):
+    """Prepara la chiusura sul thread UI e pianifica l'installer senza il wrapper che blocca after."""
+    def prepara():
+        prepara_chiusura()
+        programma_differito(800, lambda: avvia_e_chiudi(comando))
+    root.after(0, prepara)
+
+
 def avvia_e_chiudi(comando):
     """Avvia l'installer (o il programma aggiornato) e chiude questa copia di MyCinema."""
     subprocess.Popen(comando, close_fds=True)

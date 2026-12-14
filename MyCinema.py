@@ -1120,6 +1120,12 @@ class App(ctk.CTk):
         if not self._chiusura.is_set():
             self.after(6 * 3600 * 1000, self._controllo_aggiornamenti_periodico)
 
+    def _avvia_aggiornamento(self, comando):
+        """Passa al thread UI prima di chiudere: dopo il segnale di stop usa il vero after di Tk."""
+        aggiornamenti.programma_avvio(
+            self, comando, self.prima_di_aggiornare,
+            lambda ms, callback: super(App, self).after(ms, callback))
+
     def _aggiorna_da_solo(self, info):
         """«Installa da solo gli aggiornamenti»: la versione nuova si installa quando nessuno usa il PC (da 10 minuti)
         e non c'è niente in corso né si sta guardando, senza aspettare la conferma. Se qualcosa va storto non
@@ -1151,8 +1157,7 @@ class App(ctk.CTk):
                         self._agg_auto_in_corso = False
                         return
                     impostazioni.imposta("aggiornato_da_solo", info["versione"])
-                    self.prima_di_aggiornare()
-                    self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
+                    self._avvia_aggiornamento(cmd)
                 except Exception:
                     logging.exception("aggiornamento automatico")
                     impostazioni.imposta("agg_auto_fallito", time.time())
@@ -1235,8 +1240,7 @@ class App(ctk.CTk):
                     cmd = aggiornamenti.installa(info, lambda f: self.after(0, lambda: barra_p.set(f)),
                                                  log=lambda m: self.after(0, lambda: stato.configure(text=m)))
                     self.after(0, lambda: stato.configure(text=f"Installo e riavvio {APP}…"))
-                    self.prima_di_aggiornare()
-                    self.after(800, lambda: aggiornamenti.avvia_e_chiudi(cmd))
+                    self._avvia_aggiornamento(cmd)
                 except Exception as exc:
                     logging.exception("aggiornamento")
                     self.after(0, lambda: (stato.configure(text=f"Errore: {exc}", text_color=BAD),

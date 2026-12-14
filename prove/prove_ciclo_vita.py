@@ -9,7 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma
-from core import streaming
+from core import streaming, aggiornamenti
 from ui import pagine_media
 from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
 
@@ -391,6 +391,33 @@ class ProveCicloVita(unittest.TestCase):
             self.assertTrue(streaming.anime_con_anilist(stop=stop))
         self.assertEqual(len([x for x in chiamate if x[0] == "POST"]), 1)
         self.assertFalse(any("/Items/" in x[1] for x in chiamate))
+
+    def test_programma_avvio_prepara_solo_sul_thread_ui_e_schedula_dopo_chiusura(self):
+        class Radice:
+            def __init__(self):
+                self.callback = None
+                self.chiamate_after = []
+            def after(self, ms, callback):
+                self.chiamate_after.append((ms, callback))
+                self.callback = callback
+                return "id"
+
+        root = Radice()
+        eventi = []
+        comando = ["MyCinema_Setup.exe", "/SILENT"]
+        def prepara():
+            eventi.append("chiusura")
+        def after_base(ms, callback):
+            eventi.append(("after_base", ms, callback))
+        with mock.patch.object(aggiornamenti, "avvia_e_chiudi") as avvia:
+            aggiornamenti.programma_avvio(root, comando, prepara, after_base)
+            self.assertEqual(eventi, [])
+            self.assertEqual(root.chiamate_after[0][0], 0)
+            root.callback()
+            self.assertEqual(eventi[0], "chiusura")
+            self.assertEqual(eventi[1][0:2], ("after_base", 800))
+            eventi[1][2]()
+            avvia.assert_called_once_with(comando)
 
 
 if __name__ == "__main__":

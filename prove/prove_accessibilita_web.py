@@ -101,7 +101,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('overflow-wrap: anywhere;', CSS)
         self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', CSS)
         self.assertIn('justify-content: center;', CSS)
-        self.assertIn('right: 20px;', CSS)
+        self.assertIn('.hero { width: 100vw; max-width: 100vw; }', CSS)
+        self.assertIn('width: calc(100vw - 40px);', CSS)
         self.assertIn('.hero-testi > *, .hero p.trama { max-width: 100%; min-width: 0; }', CSS)
 
 

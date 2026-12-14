@@ -1,0 +1,142 @@
+# Prove dell'avviatore versionato con gli eseguibili VERI compilati su Windows (nessun dato reale, nessuna release).
+name: Prove avviatore
+on:
+  push:
+    branches:
+      - "claude/**"
+      - hardening/stabilita-1.7.x
+    paths:
+      - "launcher.py"
+      - "core/sfondo.py"
+      - "core/segnale_launcher.py"
+      - "installer/**"
+      - "prove/prove_launcher.py"
+      - "prove/prove_avvio_windows.py"
+      - "prove/finto_mycinema.py"
+      - "prove/controlla_pe.py"
+      - ".github/workflows/prove-avviatore.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "pyinstaller>=6.10"
+      - name: Prove unitarie (avviatore, avvio con Windows, segnali)
+        run: |
+          python -m unittest discover -s prove -p "prove_launcher.py" -v
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -m unittest discover -s prove -p "prove_avvio_windows.py" -v
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Compila avviatore e programma finto
+        run: |
+          python -m PyInstaller --noconfirm --onedir --windowed --contents-directory _launcher --icon mycinema.ico --name MyCinemaLauncher launcher.py
+          python -m PyInstaller --noconfirm --onefile --windowed --distpath finto --name MyCinema prove/finto_mycinema.py
+          python prove/controlla_pe.py dist\MyCinemaLauncher\MyCinemaLauncher.exe
+          if ($LASTEXITCODE -ne 0) { throw "L'avviatore apre ancora una console" }
+      - name: Scenari con eseguibili reali
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Prepara($nome, $nuova) {
+            $inst = Join-Path $env:RUNNER_TEMP "inst_$nome"
+            Remove-Item $inst -Recurse -Force -ErrorAction SilentlyContinue
+            Copy-Item dist\MyCinemaLauncher $inst -Recurse
+            foreach ($v in @(@("1.0", "pronto"), @("2.0", $nuova))) {
+              $d = New-Item -ItemType Directory -Force (Join-Path $inst "versions\$($v[0])")
+              Copy-Item finto\MyCinema.exe $d
+              Set-Content (Join-Path $d "comportamento.txt") $v[1] -NoNewline
+            }
+            Set-Content (Join-Path $inst "active.txt") "2.0`n1.0`n" -NoNewline
+            $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "utente_$nome"
+            $env:MYCINEMA_FINTO_LOG = Join-Path $env:RUNNER_TEMP "finto_$nome.log"
+            Remove-Item $env:LOCALAPPDATA, $env:MYCINEMA_FINTO_LOG -Recurse -Force -ErrorAction SilentlyContinue
+            return $inst
+          }
+          function Avvia($inst) {
+            $p = Start-Process (Join-Path $inst "MyCinemaLauncher.exe") -ArgumentList "--sfondo" -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "L'avviatore non ha finito entro 60 s" }
+            return @(Get-Content $env:MYCINEMA_FINTO_LOG -ErrorAction SilentlyContinue)
+          }
+          function Attiva($inst) { return ((Get-Content (Join-Path $inst "active.txt")) -join ",") }
+          function Verifica($cond, $msg) { if (-not $cond) { throw "FALLITA: $msg" } ; "  ok  $msg" }
+
+          "A) avvio normale"
+          $i = Prepara "a" "pronto"; $log = Avvia $i
+          Verifica (($log -join ";") -eq "2.0|pronto|--sfondo|") "parte la 2.0 con --sfondo ($($log -join ';'))"
+          Verifica ((Attiva $i) -eq "2.0,1.0") "manifest invariato"
+
+          "B) MyCinema gia' aperto (P0-1)"
+          $i = Prepara "b" "istanza"; $log = Avvia $i
+          Verifica ($log.Count -eq 1 -and $log[0] -like "2.0|istanza*") "nessun ripiego ($($log -join ';'))"
+          Verifica ((Attiva $i) -eq "2.0,1.0") "manifest invariato"
+          Verifica (-not (Test-Path "$env:LOCALAPPDATA\MyCinema\launcher\versioni_fallite.json") -or
+                    -not ((Get-Content "$env:LOCALAPPDATA\MyCinema\launcher\versioni_fallite.json" -Raw) -match '2\.0')) "2.0 non segnata come guasta"
+
+          "C) uscita pulita prima del segnale (aggiornamento)"
+          $i = Prepara "c" "uscita"; $log = Avvia $i
+          Verifica ($log.Count -eq 1) "nessun ripiego ($($log -join ';'))"
+          Verifica ((Attiva $i) -eq "2.0,1.0") "manifest invariato"
+
+          "D) guasto della nuova versione"
+          $i = Prepara "d" "crash"; $log = Avvia $i
+          Verifica (($log -join ";") -eq "2.0|crash|--sfondo|;1.0|pronto|--sfondo|2.0") "ripiego sulla 1.0 con versione scartata ($($log -join ';'))"
+          Verifica ((Attiva $i) -eq "1.0,2.0") "manifest aggiornato"
+
+          "E) manifest in sola lettura, come in Programmi (P0-3)"
+          $i = Prepara "e" "crash"
+          Set-ItemProperty (Join-Path $i "active.txt") IsReadOnly $true
+          $log = Avvia $i
+          Verifica (($log -join ";") -eq "2.0|crash|--sfondo|;1.0|pronto|--sfondo|2.0") "ripiego riuscito lo stesso ($($log -join ';'))"
+          Verifica ((Attiva $i) -eq "2.0,1.0") "manifest intatto (non scrivibile)"
+          Remove-Item $env:MYCINEMA_FINTO_LOG
+          $log = Avvia $i
+          Verifica (($log -join ";") -eq "1.0|pronto|--sfondo|") "al secondo avvio parte subito la 1.0 ($($log -join ';'))"
+          Verifica (Select-String -Path "$env:LOCALAPPDATA\MyCinema\launcher\launcher.log" -Pattern "manifest non scrivibile" -Quiet) "registrato nel log"
+
+          "F) avvio lento oltre il timeout (P0-5)"
+          $i = Prepara "f" "lento"
+          $env:MYCINEMA_LAUNCHER_TIMEOUT = "2"
+          $t = [Diagnostics.Stopwatch]::StartNew(); $log = Avvia $i; $t.Stop()
+          Remove-Item Env:MYCINEMA_LAUNCHER_TIMEOUT
+          Verifica ($log.Count -eq 1 -and $t.Elapsed.TotalSeconds -ge 6) "non interrotto, nessun ripiego ($([int]$t.Elapsed.TotalSeconds) s)"
+          Verifica ((Attiva $i) -eq "2.0,1.0") "manifest invariato"
+          Verifica (Select-String -Path "$env:LOCALAPPDATA\MyCinema\launcher\launcher.log" -Pattern "avvio lento" -Quiet) "avvio lento registrato"
+          "Tutti gli scenari superati"
+      - name: Installer vero in una cartella temporanea (per utente)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup -y --no-progress | Out-Null
+          New-Item -ItemType Directory -Force dist\MyCinema | Out-Null
+          Copy-Item finto\MyCinema.exe dist\MyCinema\
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=9.9.9" installer\MyCinema.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC fallito" }
+          $dir = Join-Path $env:RUNNER_TEMP "inst_reale"
+          $env:MYCINEMA_FINTO_LOG = Join-Path $env:RUNNER_TEMP "finto_installer.log"
+          $p = Start-Process dist\MyCinema_Setup_9.9.9.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "installazione fallita: $($p.ExitCode)" }
+          foreach ($f in "MyCinemaLauncher.exe", "_launcher", "versions\9.9.9\MyCinema.exe", "active.txt") {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "manca $f" }
+          }
+          if (Test-Path (Join-Path $dir "_internal")) { throw "l'avviatore non deve creare _internal nella radice" }
+          if ((Get-Content (Join-Path $dir "active.txt"))[0] -ne "9.9.9") { throw "versione attiva errata" }
+          python prove/controlla_pe.py (Join-Path $dir "MyCinemaLauncher.exe")
+          if ($LASTEXITCODE -ne 0) { throw "console visibile" }
+          Start-Sleep -Seconds 5
+          if (-not (Select-String -Path $env:MYCINEMA_FINTO_LOG -Pattern "^9.9.9\|pronto" -Quiet)) { throw "dopo l'installazione l'avviatore non ha avviato la versione installata" }
+          "Installer: cartelle, manifest, avviatore senza console e primo avvio OK"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prove-avviatore
+          path: |
+            ${{ runner.temp }}\utente_*\MyCinema\launcher\*
+            ${{ runner.temp }}\finto_*.log
+          if-no-files-found: ignore

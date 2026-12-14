@@ -54,7 +54,7 @@ Registro globale dei profili:
 
 ## 4. Credenziali e privacy: requisiti obbligatori
 
-L'audit ha rilevato che la schermata di configurazione Jellyfin prepara attualmente un testo contenente nome utente e password e lo invia alla UI. Prima del multi-profilo:
+L'audit aveva rilevato che la schermata di configurazione Jellyfin preparava un testo contenente nome utente e password e lo inviava alla UI. La prima correzione ha rimosso la password dalla schermata e aggiunto una prova di regressione; la custodia sicura dei token/password nel sistema resta da implementare. Prima del multi-profilo:
 1. Non restituire più password o token alle API della UI e non mostrarli in schermata.
 2. Custodire le credenziali tramite Windows Credential Manager o protezione DPAPI legata all'utente Windows.
 3. Verificare che ogni token restituito da Jellyfin corrisponda esattamente all'ID utente previsto tramite `/Users/Me`.

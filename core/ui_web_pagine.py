@@ -41,6 +41,10 @@ def fra_giorni(d):
         "ieri" if n == -1 else f"{-n} giorni fa"
 
 
+def riepilogo_credenziali_jellyfin(utente):
+    """Mostra l'identità Jellyfin senza esporre password o token nella UI."""
+    return f"utente «{utente or 'non configurato'}» · password configurata (non mostrata)"
+
 def gb(byte):
     byte = byte or 0
     return f"{byte / 1024 ** 3:.1f} GB" if byte >= 1024 ** 3 else f"{byte / 1024 ** 2:.0f} MB"
@@ -834,8 +838,7 @@ class Pagine:
         # ---- Configurazione
         if pronto and info.get("StartupWizardCompleted", True):
             conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "pronto", "colore": "ok", "compatto": True,
-                         "testo": f"Server attivo all'indirizzo {ind}  ·  utente «{imp.get('jellyfin_utente')}»  ·  "
-                                  f"password «{imp.get('jellyfin_password', '—')}»\nLibrerie: Serie TV, Anime e Film "
+                         "testo": f"Server attivo all'indirizzo {ind}  ·  {riepilogo_credenziali_jellyfin(imp.get('jellyfin_utente'))}\\nLibrerie: Serie TV, Anime e Film dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
                                   f"dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
                          "pulsanti": [b("Apri Jellyfin", "apri_url", url=ind), b("Aggiorna librerie", "aggiorna_librerie")]})
         else:

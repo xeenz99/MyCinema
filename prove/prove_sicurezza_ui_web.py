@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.ui_web import Server
+from core.ui_web_pagine import riepilogo_credenziali_jellyfin
 
 
 class ServerFinto:
@@ -24,6 +25,14 @@ class ServerFinto:
 
     def server_close(self):
         self.chiuso = True
+
+
+def prova_riassunto_credenziali_non_espone_segreti():
+    testo = riepilogo_credenziali_jellyfin("profilo-test")
+    assert "profilo-test" in testo
+    assert "password configurata (non mostrata)" in testo
+    assert "token" not in testo.lower()
+    return "riepilogo account senza password o token"
 
 
 def prova_server_solo_locale_e_chiave():
@@ -84,3 +93,4 @@ def prova_server_solo_locale_e_chiave():
 
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
+    print("OK", prova_riassunto_credenziali_non_espone_segreti())

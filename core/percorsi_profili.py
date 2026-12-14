@@ -131,6 +131,11 @@ def migra_principale(log=print, stop=None):
             if json.load(f) != dati:
                 raise RuntimeError(f"La copia di backup di {nome} non coincide con l'originale.")
 
+    if preferenze_profilo_esistenti:
+        # Il profilo ha già un archivio preferenze più recente: il file legacy
+        # viene comunque conservato nel backup e nella cartella originale.
+        sorgenti.pop("preferenze.json", None)
+
     # Verifica che le preferenze estratte siano effettivamente presenti nel
     # backup del vecchio archivio globale, se non esisteva un file dedicato.
     if preferenze_legacy:

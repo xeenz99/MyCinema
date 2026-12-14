@@ -339,24 +339,40 @@ def consigliati(analisi, quanti=24, forza=False):
 
 
 # --------------------------------------------------------------------------- locandine
-def locandina(url, lato=180):
-    """Scarica (una volta) la locandina e restituisce il percorso del file sul PC, o None."""
+def locandina(url, lato=180, stop=None):
+    """Scarica la locandina in modo interrompibile e pubblica il file solo a copia completa."""
     if not url:
         return None
+    _controlla_stop(stop)
     cartella = os.path.join(android.cartella_dati(), "locandine")
     os.makedirs(cartella, exist_ok=True)
     nome = re.sub(r"[^a-z0-9]+", "_", url.lower())[-80:] + ".jpg"
     p = os.path.join(cartella, nome)
-    if not os.path.exists(p):
+    if os.path.exists(p):
+        return p
+    temporaneo = p + ".part"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
+        with urllib.request.urlopen(req, timeout=12) as risposta, open(temporaneo, "wb") as f:
+            while True:
+                _controlla_stop(stop)
+                blocco = risposta.read(64 * 1024)
+                if not blocco:
+                    break
+                f.write(blocco)
+        _controlla_stop(stop)
+        os.replace(temporaneo, p)
+        return p
+    except InterruptedError:
+        raise
+    except Exception:
+        return None
+    finally:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
-            with urllib.request.urlopen(req, timeout=12) as r:
-                dati = r.read()
-            with open(p, "wb") as f:
-                f.write(dati)
-        except Exception:
-            return None
-    return p
+            if os.path.exists(temporaneo):
+                os.remove(temporaneo)
+        except OSError:
+            pass
 
 
 # --------------------------------------------------------------------------- avvisi

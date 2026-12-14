@@ -322,6 +322,34 @@ class ProveCicloVita(unittest.TestCase):
         thread.join(1)
         self.assertEqual(attendi_thread(app, timeout=0.1), 0)
 
+    def test_locandina_interrotta_non_crea_file_parziale(self):
+        import tempfile
+        from core import media as modulo_media
+        stop = threading.Event()
+        stop.set()
+        with tempfile.TemporaryDirectory() as cartella, \
+             mock.patch.object(modulo_media.android, "cartella_dati", return_value=cartella), \
+             mock.patch.object(modulo_media.urllib.request, "urlopen") as apri:
+            with self.assertRaises(InterruptedError):
+                modulo_media.locandina("https://esempio.test/copertina.jpg", stop=stop)
+            apri.assert_not_called()
+            self.assertEqual(os.listdir(os.path.join(cartella, "locandine")), [])
+
+    def test_locandina_completa_viene_pubblicata_solo_a_fine_download(self):
+        import tempfile
+        from core import media as modulo_media
+        risposta = mock.MagicMock()
+        risposta.__enter__.return_value = risposta
+        risposta.read.side_effect = [b"immagine", b""]
+        with tempfile.TemporaryDirectory() as cartella, \
+             mock.patch.object(modulo_media.android, "cartella_dati", return_value=cartella), \
+             mock.patch.object(modulo_media.urllib.request, "urlopen", return_value=risposta):
+            percorso = modulo_media.locandina("https://esempio.test/copertina.jpg")
+            self.assertTrue(os.path.isfile(percorso))
+            with open(percorso, "rb") as file:
+                self.assertEqual(file.read(), b"immagine")
+            self.assertFalse(os.path.exists(percorso + ".part"))
+
     def test_arresto_thread_completo_rileva_worker_residui(self):
         from core.ciclo_vita import arresto_thread_completo
         app = AppFinto()

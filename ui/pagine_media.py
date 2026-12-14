@@ -223,14 +223,14 @@ def chiudi_lavori_media():
                 logging.exception("chiusura worker locandine")
 
 
-def _miniatura(url, lato):
+def _miniatura(url, lato, stop=None):
     """L'immagine rimpicciolita: dalla memoria, dalla miniatura salvata sul disco, o la creo una volta."""
     chiave = (url, tuple(lato))
     with _blocco_loc:
         if chiave in _locandine_mem:
             _locandine_mem.move_to_end(chiave)
             return _locandine_mem[chiave]
-    p = media.locandina(url)
+    p = media.locandina(url, stop=stop)
     if not p:
         return None
     mini = f"{os.path.splitext(p)[0]}_{lato[0]}x{lato[1]}.jpg"
@@ -279,7 +279,7 @@ def mostra_locandina(widget, url, lato=(120, 170)):
     def lavora():
         if _locandine_stop.is_set() or not vivo["si"]:
             return
-        im = _miniatura(url, lato)
+        im = _miniatura(url, lato, stop=_locandine_stop)
         if im is not None and vivo["si"] and not _locandine_stop.is_set():
             try:
                 widget.after(0, lambda: metti(im))

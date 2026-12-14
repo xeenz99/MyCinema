@@ -1,7 +1,8 @@
 """Percorsi dei dati personali separati per profilo Jellyfin.
 
 Il profilo principale mantiene la compatibilità con i file legacy finché la
-migrazione verificata non crea la copia nella propria cartella.
+migrazione verificata non crea la copia nella propria cartella. I file personali
+ammessi sono cronologia, lista Da vedere e stato della pulizia.
 """
 import os
 

@@ -78,6 +78,29 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         self.assertNotIn("jellyfin_password", nuove)
         self.assertTrue(Path(self.temp.name, "credenziali", "principale.dpapi").is_file())
 
+    def test_verifica_e_completa_un_profilo_con_id_non_ancora_registrato(self):
+        credenziali.salva("principale", {"utente": "alice", "password": "pw",
+                                         "token": "token-test", "jellyfin_id": "jf-user-1"})
+        self.assertEqual(streaming.token_attivo(), "token-test")
+        self.assertEqual(profili.attivo()["jellyfin_id"], "jf-user-1")
+        self.richiesta.assert_called_once_with("GET", "/Users/Me", token="token-test", timeout=10)
+
+    def test_blocca_archivio_se_il_server_restituisce_un_id_diverso(self):
+        credenziali.salva("principale", {"utente": "alice", "password": "pw",
+                                         "token": "token-test", "jellyfin_id": "jf-altro"})
+        with self.assertRaises(RuntimeError):
+            streaming.token_attivo()
+        self.assertIsNone(profili.attivo()["jellyfin_id"])
+
+    def test_cambio_profilo_seleziona_il_token_cifrato_corrispondente(self):
+        secondo = profili.crea("Secondo", "jf-user-2", "bob")
+        credenziali.salva("principale", {"utente": "alice", "password": "pw",
+                                         "token": "token-principale", "jellyfin_id": "jf-user-1"})
+        credenziali.salva(secondo["id"], {"utente": "bob", "password": "pw2",
+                                          "token": "token-secondo", "jellyfin_id": "jf-user-2"})
+        profili.imposta_attivo(secondo["id"])
+        self.assertEqual(streaming.token_attivo(), "token-secondo")
+
     def test_non_riutilizza_il_token_legacy_del_principale_su_un_altro_profilo(self):
         secondo = profili.crea("Secondo", "jf-user-2", "bob")
         profili.imposta_attivo(secondo["id"])

@@ -8,6 +8,10 @@ on:
     tags: ["v*"]
     paths:
       - "installer/**"
+      - "launcher.py"
+      - "MyCinema.py"
+      - "core/versione.py"
+      - "prove/prove_launcher.py"
       - ".github/workflows/installer.yml"
   workflow_dispatch:
 permissions:
@@ -37,7 +41,17 @@ jobs:
           else { "NUOVA=false" >> $env:GITHUB_ENV; "La release v$env:VERSIONE esiste gia'" }
           exit 0
       - run: python -m pip install -r requisiti.txt
+      - name: Test avviatore versionato
+        run: python -m unittest discover -s prove -p "prove_launcher.py" -v
       - run: python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-data customtkinter --hidden-import pystray._win32 MyCinema.py
+      - name: Compila l'avviatore stabile
+        run: python -m PyInstaller --noconfirm --onefile --console --name MyCinemaLauncher launcher.py
+      - name: Verifica avviatore e cartelle versione
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist\MyCinemaLauncher.exe)) { throw "Manca MyCinemaLauncher.exe" }
+          if (-not (Test-Path dist\MyCinema\MyCinema.exe)) { throw "Manca MyCinema.exe" }
+          "Avviatore e programma compilati: OK"
       - name: La nuova grafica è nel programma?
         shell: pwsh
         run: |

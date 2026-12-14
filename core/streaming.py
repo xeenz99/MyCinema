@@ -432,10 +432,16 @@ def token_attivo():
     uid = identita.get("Id") if isinstance(identita, dict) else None
     if not isinstance(uid, str) or not uid:
         raise RuntimeError("Non posso migrare il vecchio token: Jellyfin non ha verificato l'identità.")
-    credenziali.salva("principale", {"utente": str(identita.get("Name") or imp.get("jellyfin_utente") or ""),
-                                    "password": str(imp.get("jellyfin_password") or ""),
-                                    "token": token, "jellyfin_id": uid})
-    profili.aggiorna_identita("principale", uid, str(identita.get("Name") or imp.get("jellyfin_utente") or "Utente"))
+    registro_precedente = profili.carica()
+    try:
+        profili.aggiorna_identita("principale", uid,
+                                  str(identita.get("Name") or imp.get("jellyfin_utente") or "Utente"))
+        credenziali.salva("principale", {"utente": str(identita.get("Name") or imp.get("jellyfin_utente") or ""),
+                                         "password": str(imp.get("jellyfin_password") or ""),
+                                         "token": token, "jellyfin_id": uid})
+    except Exception:
+        profili.salva(registro_precedente)
+        raise
     for chiave in ("jellyfin_password", "jellyfin_token", "jellyfin_id"):
         imp.pop(chiave, None)
     impostazioni.salva(imp)
@@ -783,21 +789,17 @@ def pacchetto_risveglio(mac, broadcast="255.255.255.255"):
 
 # --------------------------------------------------------------------------- Jellyfin: cosa hai guardato
 def _id_utente(token):
-    """Id dell'utente di MyCinema su Jellyfin (lo salvo, così lo chiedo una volta sola)."""
-    imp = impostazioni.carica()
-    if imp.get("jellyfin_id"):
-        return imp["jellyfin_id"]
-    try:
-        io = _richiesta("GET", "/Users/Me", token=token, timeout=10)
-        uid = io.get("Id") if io else None
-    except RuntimeError:
-        uid = None
-    if not uid:
-        nome = imp.get("jellyfin_utente") or "casa"
-        utenti = _richiesta("GET", "/Users", token=token, timeout=10) or []
-        uid = next((u["Id"] for u in utenti if u.get("Name") == nome), utenti[0]["Id"] if utenti else None)
-    if uid:
-        impostazioni.imposta("jellyfin_id", uid)
+    """Verifica che il token usato appartenga davvero al profilo attivo."""
+    identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+    uid = identita.get("Id") if isinstance(identita, dict) else None
+    if not isinstance(uid, str) or not uid:
+        raise RuntimeError("Jellyfin non ha restituito l'identità dell'utente autenticato.")
+    profilo = profili.attivo()
+    associato = profilo.get("jellyfin_id")
+    if associato and associato != uid:
+        raise RuntimeError("Il token Jellyfin non appartiene al profilo attivo: operazione bloccata.")
+    if not associato:
+        profili.aggiorna_identita(profilo["id"], uid, str(identita.get("Name") or profilo["nome"]))
     return uid
 
 
@@ -842,7 +844,7 @@ def _voce(it):
 def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token or not in_esecuzione():
         return None
     uid = _id_utente(token)
@@ -900,7 +902,7 @@ DECODIFICA_NVIDIA = ["h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9"]
 
 def accelerazione_attiva():
     """Il tipo di accelerazione impostato in Jellyfin («nvenc», «none»…) o None se non si sa."""
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token or not in_esecuzione():
         return None
     try:
@@ -915,7 +917,7 @@ def attiva_nvidia(stop=None):
     (decodifica e codifica, anche HEVC 10 bit e HDR→SDR). Restituisce la configurazione nuova."""
     if stop is not None and stop.is_set():
         return None
-    token = impostazioni.carica().get("jellyfin_token")
+    token = token_attivo()
     if not token:
         raise RuntimeError("Jellyfin non è ancora configurato (passo 1).")
     conf = _richiesta("GET", "/System/Configuration/encoding", token=token, timeout=15) or {}

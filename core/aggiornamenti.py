@@ -48,7 +48,7 @@ def installato():
 
 def _chiave_versione(valore):
     """Ordina versioni stabili e beta: 1.8.0-beta.2 < 1.8.0-beta.10 < 1.8.0."""
-    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", valore or "", re.I)
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", valore or "", re.I)
     if not m:
         return (0, 0, 0, 0, 0)
     major, minor, patch, beta = m.groups()

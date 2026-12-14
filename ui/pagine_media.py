@@ -1404,7 +1404,7 @@ def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
                 except Exception:
                     if not chiusa():
                         logging.exception("controllo uscite")
-            threading.Thread(target=lavora, daemon=True).start()
+            ciclo_vita.avvia_thread(app, stop, lavora, nome="controllo-uscite-libreria")
         if not chiusa():
             app.after(ogni, controlla)
     if not chiusa():
@@ -2860,8 +2860,10 @@ class PaginaStreaming(ctk.CTkFrame):
                     disp = streaming.dispositivi_jellyfin()
                 except Exception as exc:
                     visione, disp = None, str(exc)
-                self.after(0, lambda: self._mostra_ora(visione, disp))
-            threading.Thread(target=lavora, daemon=True).start()
+                if self.app._chiusura.is_set():
+                    return
+                _programma_pagina(self, self.app, lambda: self._mostra_ora(visione, disp))
+            ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="aggiorna-riproduzione")
         if not una_volta:
             self.after(10_000, self._aggiorna_ora)
 
@@ -2892,9 +2894,15 @@ class PaginaStreaming(ctk.CTkFrame):
             for d in disp if isinstance(disp, list) else []:
                 if d["sessione"] == x["sessione"]:
                     continue
-                bottone_c(riga, f"Sposta su {d['nome']}", lambda x=x, d=d: threading.Thread(
-                    target=lambda: (streaming.sposta(x, d["sessione"]),
-                                    self.app.stato(f"Spostato su {d['nome']}")), daemon=True).start(),
+                def sposta(x=x, d=d):
+                    def lavora():
+                        if self.app._chiusura.is_set():
+                            return
+                        streaming.sposta(x, d["sessione"])
+                        if not self.app._chiusura.is_set():
+                            self.app.stato(f"Spostato su {d['nome']}")
+                    ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="sposta-riproduzione")
+                bottone_c(riga, f"Sposta su {d['nome']}", sposta,
                           primario=False, width=170, height=26).pack(side="right", padx=4)
         ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
         f = card(a, corner_radius=12)

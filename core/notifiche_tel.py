@@ -28,7 +28,7 @@ def attive():
     return bool(imp.get("ntfy_attivo") and imp.get("ntfy_argomento"))
 
 
-def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None):
+def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click=None):
     """Manda la notifica (in sottofondo). sempre=True la manda anche se spente (per la prova)."""
     if (stop is not None and stop.is_set()) or not (attive() or sempre):
         return False
@@ -36,8 +36,10 @@ def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None):
     def lavora():
         if stop is not None and stop.is_set():
             return 0
-        dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["clapper"],
-                           "priority": 3}).encode("utf-8")
+        msg = {"topic": argomento(), "title": titolo, "message": testo, "tags": ["clapper"], "priority": 3}
+        if click:   # toccando la notifica si apre questo indirizzo
+            msg["click"] = click
+        dati = json.dumps(msg).encode("utf-8")
         req = urllib.request.Request(SERVER, data=dati, method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
         if stop is not None and stop.is_set():

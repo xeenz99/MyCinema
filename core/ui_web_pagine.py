@@ -1449,6 +1449,13 @@ class Pagine:
 
     # ------------------------------------------------------------------ impostazioni
     def p_impostazioni(self, q):
+        d = self._impostazioni(q)
+        if q.get("_remoto"):
+            for k in ("tmdb_chiave", "cartella_dati", "backup_elenco", "ritorno"):
+                d.pop(k, None)
+        return d
+
+    def _impostazioni(self, q):
         from core import aggiornamenti, android, backup, notifiche_tel, sfondo, tmdb
         from core.versione import VERSIONE
         imp = impostazioni.carica()
@@ -1504,8 +1511,24 @@ class Pagine:
         return {"lavori": self.lavori.elenco()}
 
     # ================================================================== POST
+    # Dal telefono si può fare SOLO quello che è in questo elenco (tutto il resto: «Questa si fa dal PC»).
+    # Un'azione nuova è quindi bloccata finché qualcuno non decide che è sicura anche da un altro dispositivo.
+    DAL_TELEFONO = {
+        "aggiorna_libreria", "libreria_riprova", "lista_aggiungi", "lista_togli", "sonno_ignora", "sonno_torna",
+        "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_ignora", "controlla",
+        "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla", "tel_chiedi_visti",
+        "tel_avvia", "tel_ferma", "tel_differenze", "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
+        "esito_riavvio_letto", "imposta",
+    }
+    # dal telefono solo le preferenze personali, non quelle del PC
+    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
+                            "riepilogo_settimana", "notifiche"}
+
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")
+        if corpo.get("_remoto") and (nome not in self.DAL_TELEFONO or
+                                     (nome == "imposta" and corpo.get("chiave") not in self.IMPOSTA_DAL_TELEFONO)):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
         fn = getattr(self, "a_" + nome, None)
         if not fn:
             return {"ok": False, "errore": "azione sconosciuta"}
@@ -2352,6 +2375,90 @@ class Pagine:
         except (OSError, ValueError) as exc:
             return {"ok": False, "errore": f"Non riesco ad annullare: {exc}"}
         return {"ok": True}
+
+    # ------------------------------------------------------------------ MyCinema sul telefono
+    def _indirizzi_telefono(self):
+        from core import streaming
+        porta = self.app.ui.PORTA_TELEFONO if getattr(self.app, "ui", None) else 47672
+        out = []
+        try:
+            out.append({"dove": "A casa (Wi-Fi)", "url": f"http://{streaming.ip_locale()}:{porta}"})
+        except Exception:
+            pass
+        try:
+            from core import fuori_casa
+            fc = fuori_casa.stato()
+            if fc.get("ip"):
+                out.append({"dove": "Fuori casa (Tailscale)", "url": f"http://{fc['ip']}:{porta}"})
+        except Exception:
+            pass
+        return out
+
+    def p_telefono_web(self, q):
+        imp = impostazioni.carica()
+        attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
+        if q.get("_remoto"):
+            return {"attivo": attivo}
+        return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
+                "dispositivi": [{"id": k[:10], "nome": v.get("nome", ""), "creato": v.get("creato", "")}
+                                for k, v in (imp.get("web_sessioni") or {}).items()]}
+
+    def a_telefono_web(self, c):
+        """Accende o spegne MyCinema sul telefono. La prima volta apre la porta nel firewall di Windows."""
+        import random
+        ui = getattr(self.app, "ui", None)
+        if not ui:
+            return {"ok": False, "errore": "La nuova grafica non è attiva"}
+        if not c.get("valore"):
+            impostazioni.imposta("web_telefono", False)
+            ui.ferma_telefono()
+            return {"ok": True, "testo": "MyCinema sul telefono spento."}
+        if not impostazioni.carica().get("web_pin"):
+            impostazioni.imposta("web_pin", f"{random.SystemRandom().randint(0, 999999):06d}")
+
+        def fn(log):
+            from core import streaming
+            if not impostazioni.carica().get("web_firewall"):
+                log("Apro la porta per il telefono: conferma la richiesta di Windows")
+                script = (f'$n = "MyCinema sul telefono"\n'
+                          f'Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue\n'
+                          f'New-NetFirewallRule -DisplayName $n -Direction Inbound -Action Allow -Protocol TCP '
+                          f'-LocalPort {ui.PORTA_TELEFONO} -RemoteAddress LocalSubnet,100.64.0.0/10 -Profile Any | Out-Null\n'
+                          f'Set-Content -Path $ESITO -Value "firewall=ok"\n')
+                esito = streaming.esegui_come_amministratore(script, timeout=120)
+                if "firewall=ok" not in (esito or ""):
+                    raise RuntimeError("Windows non ha aperto la porta")
+                impostazioni.imposta("web_firewall", True)
+            if not ui.avvia_telefono():
+                raise RuntimeError("la porta 47672 è occupata da un altro programma")
+            impostazioni.imposta("web_telefono", True)
+            return "MyCinema sul telefono è acceso."
+        return self._job("telefono_web", "Accendo MyCinema sul telefono", fn)
+
+    def a_telefono_pin(self, c):
+        import random
+        impostazioni.imposta("web_pin", f"{random.SystemRandom().randint(0, 999999):06d}")
+        return {"ok": True, "testo": "Nuovo PIN creato (i telefoni già collegati restano collegati)."}
+
+    def a_telefono_togli(self, c):
+        sessioni = dict(impostazioni.carica().get("web_sessioni") or {})
+        for k in list(sessioni):
+            if k.startswith(str(c.get("id") or "-")):
+                sessioni.pop(k)
+        impostazioni.imposta("web_sessioni", sessioni)
+        return {"ok": True, "testo": "Dispositivo scollegato."}
+
+    def a_telefono_link(self, c):
+        from core import notifiche_tel
+        ind = self._indirizzi_telefono()
+        if not ind:
+            return {"ok": False, "errore": "Accendi prima MyCinema sul telefono."}
+        if not notifiche_tel.attive():
+            return {"ok": False, "errore": "Servono le notifiche sul telefono (ntfy) accese."}
+        pin = impostazioni.carica().get("web_pin")
+        ok = notifiche_tel.invia("Apri MyCinema sul telefono", f"Tocca qui per aprirlo. PIN: {pin}\n" +
+                                 "\n".join(f"{x['dove']}: {x['url']}" for x in ind), click=ind[0]["url"], attendi=True)
+        return {"ok": bool(ok), "testo": "Link mandato: tocca la notifica sul telefono." if ok else "Invio non riuscito."}
 
     # ------------------------------------------------------------------ impostazioni
     def a_libreria_riprova(self, c):

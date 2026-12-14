@@ -38,6 +38,23 @@ class ProveProfili(unittest.TestCase):
         self.assertNotIn("password", testo.lower())
         self.assertNotIn("token", testo.lower())
 
+    def test_file_personali_separati_e_legacy_invariato(self):
+        from core import da_vedere, visti
+        principale_visti = visti._file()
+        principale_lista = da_vedere._file()
+        profilo_a = profili.crea("Profilo A", "jf-id-a", "utente-a")
+        profilo_b = profili.crea("Profilo B", "jf-id-b", "utente-b")
+        profili.imposta_attivo(profilo_a["id"])
+        a_visti, a_lista = visti._file(), da_vedere._file()
+        profili.imposta_attivo(profilo_b["id"])
+        b_visti, b_lista = visti._file(), da_vedere._file()
+        self.assertEqual(principale_visti, Path(self.temp.name, "visti.json").as_posix())
+        self.assertEqual(principale_lista, Path(self.temp.name, "da_vedere.json").as_posix())
+        self.assertNotEqual(a_visti, b_visti)
+        self.assertNotEqual(a_lista, b_lista)
+        self.assertTrue(Path(a_visti).parent.is_dir())
+        self.assertTrue(Path(b_visti).parent.is_dir())
+
     def test_rifiuta_duplicati_e_profili_attivi_inesistenti(self):
         profili.crea("Profilo A", "jf-id-a", "utente-a")
         with self.assertRaises(ValueError):

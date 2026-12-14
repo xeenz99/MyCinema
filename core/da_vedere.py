@@ -8,7 +8,7 @@ import json
 import os
 import time
 
-from core import android, catalogo, percorsi_profili
+from core import catalogo, profili, percorsi_profili
 
 
 def _file():

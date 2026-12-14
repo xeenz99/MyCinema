@@ -101,6 +101,25 @@ def salva(dati):
                 pass
 
 
+def cartella_dati(profilo_id=None):
+    """Cartella dei dati personali; il profilo principale continua a usare i file legacy."""
+    pid = profilo_id or id_attivo()
+    if not isinstance(pid, str) or not _ID_VALIDO.fullmatch(pid):
+        raise ValueError("Identificativo profilo non valido.")
+    if pid == "principale":
+        return android.cartella_dati()
+    percorso = os.path.join(android.cartella_dati(), "profili", pid)
+    os.makedirs(percorso, exist_ok=True)
+    return percorso
+
+
+def percorso_dati(nome_file, profilo_id=None):
+    """Restituisce il percorso di un file personale, senza consentire percorsi arbitrari."""
+    if not isinstance(nome_file, str) or not nome_file or os.path.basename(nome_file) != nome_file:
+        raise ValueError("Nome file profilo non valido.")
+    return os.path.join(cartella_dati(profilo_id), nome_file)
+
+
 def elenco():
     return carica()["profili"]
 

@@ -306,17 +306,33 @@ def mostra_dove(etichetta_w, tipo, id_tmdb, prefisso="📺  "):
     if not id_tmdb or not tmdb.attivo():
         return
 
+    try:
+        app = etichetta_w.winfo_toplevel()
+    except Exception:
+        app = None
+
     def lavora():
         try:
+            if app is not None and hasattr(app, "_chiusura") and app._chiusura.is_set():
+                return
             d = tmdb.dove_guardarlo(tipo, id_tmdb)
+            if app is not None and hasattr(app, "_chiusura") and app._chiusura.is_set():
+                return
             tmdb.salva_cache()
         except Exception:
             return
         testo = tmdb.testo_dove(d)
-        if testo and etichetta_w.winfo_exists():
-            etichetta_w.after(0, lambda: etichetta_w.configure(text=prefisso + testo) if etichetta_w.winfo_exists()
-                              else None)
-    threading.Thread(target=lavora, daemon=True).start()
+        if testo and app is not None and hasattr(app, "_chiusura"):
+            ciclo_vita.programma(etichetta_w, app._chiusura, 0,
+                                 lambda: etichetta_w.configure(text=prefisso + testo))
+        elif testo and etichetta_w.winfo_exists():
+            etichetta_w.after(0, lambda: etichetta_w.configure(text=prefisso + testo)
+                              if etichetta_w.winfo_exists() else None)
+
+    if app is not None and hasattr(app, "_chiusura"):
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="disponibilita-streaming")
+    else:
+        threading.Thread(target=lavora, daemon=True).start()
 
 
 def guarda_su(app, percorso, widget=None):

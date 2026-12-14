@@ -382,9 +382,15 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
         try:
             with open(journal, encoding="utf-8") as f:
                 dati = json.load(f)
-            profilo_id = dati["profilo_id"]
+            if not isinstance(dati, dict) or dati.get("versione") != 1:
+                raise ValueError("Versione o struttura del journal non supportata")
+            profilo_id = dati.get("profilo_id")
             if not isinstance(profilo_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", profilo_id):
                 raise ValueError("ID profilo non valido nel journal")
+            if type(dati.get("aveva_profilo")) is not bool or type(dati.get("aveva_credenziale")) is not bool:
+                raise ValueError("Flag di recupero non validi nel journal")
+            if type(dati.get("confermato")) is not bool:
+                raise ValueError("Stato del ripristino non valido nel journal")
             destinazione = os.path.abspath(os.path.join(radice_dati, "profili", profilo_id))
             if os.path.commonpath([radice_dati, destinazione]) != radice_dati:
                 raise ValueError("Destinazione fuori dalla cartella dati")
@@ -395,8 +401,9 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
                 shutil.rmtree(staging_root, ignore_errors=True)
                 continue
             if dati.get("aveva_profilo"):
-                if not os.path.isdir(precedente):
-                    raise RuntimeError("Copia precedente del profilo mancante")
+                if os.path.islink(precedente) or not os.path.isdir(precedente):
+                    raise RuntimeError("Copia precedente del profilo mancante o non sicura")
+                _verifica_cartella_ripristino(precedente)
                 ripristino_tmp = destinazione + ".recupero-tmp"
                 if os.path.lexists(destinazione):
                     if os.path.islink(destinazione):
@@ -410,8 +417,9 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
                     raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
                 shutil.rmtree(destinazione)
             if dati.get("aveva_credenziale"):
-                if not os.path.isfile(cred_precedenti):
-                    raise RuntimeError("Copia precedente delle credenziali mancante")
+                if (os.path.islink(cred_precedenti) or not os.path.isfile(cred_precedenti)
+                        or os.path.getsize(cred_precedenti) == 0):
+                    raise RuntimeError("Copia precedente delle credenziali mancante o non sicura")
                 os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
                 cred_tmp = credenziali_attive + ".recupero-tmp"
                 shutil.copy2(cred_precedenti, cred_tmp)

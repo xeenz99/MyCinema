@@ -936,6 +936,10 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   /* Evita che intestazioni, pulsanti e pannelli del Centro controllo escano dal viewport. */
   #testata { width: 100%; min-width: 0; }
   .cerca-veloce { flex: 1 1 0; min-width: 0; width: auto; max-width: 100%; }
+  .pagina-std { padding: 88px 18px 24px; }
+  .riepilogo, .schede { flex-wrap: wrap; }
+  .bp { max-width: 100%; height: auto; min-height: 38px; padding: 8px 14px; white-space: normal; text-align: center; }
+  .etic { height: auto; min-height: 26px; padding: 5px 11px; }
   .pagina { min-width: 0; max-width: 100%; }
   .testa-pagina { align-items: flex-start; flex-direction: column; gap: 12px; }
   .testa-pagina .azioni { width: 100%; margin-left: 0; }

@@ -9,6 +9,7 @@ I sottotitoli seguono il loro video (anche con la lingua: .ita.srt). I file non 
 """
 
 import collections
+import json
 import os
 import posixpath
 import re

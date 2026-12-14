@@ -311,6 +311,8 @@ def id_stabile(seriale, stop=None):
     try:
         s = shell("getprop ro.serialno", seriale, stop=stop).strip()
         return s or seriale
+    except InterruptedError:
+        raise
     except Exception:
         return seriale
 
@@ -363,7 +365,10 @@ def servizi_wifi(stop=None):
 
 def riconnetti(indirizzi_salvati=(), log=None, stop=None):
     """Prova a ricollegare via Wi-Fi: prima gli indirizzi salvati, poi quelli trovati in rete."""
-    for ind in list(indirizzi_salvati) + servizi_wifi(stop=stop):
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Riconnessione Wi-Fi interrotta.")
+    candidati = list(indirizzi_salvati) + servizi_wifi(stop=stop)
+    for ind in candidati:
         if stop is not None and stop.is_set():
             raise InterruptedError("Riconnessione Wi-Fi interrotta.")
         try:
@@ -371,6 +376,8 @@ def riconnetti(indirizzi_salvati=(), log=None, stop=None):
                 if log:
                     log(f"Ricollegato via Wi-Fi: {ind}")
                 return ind
+        except InterruptedError:
+            raise
         except Exception:
             pass
     return None

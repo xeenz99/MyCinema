@@ -52,11 +52,10 @@ class ProveADB(unittest.TestCase):
     def test_riconnetti_interrompe_la_ricerca_wifi(self):
         stop = threading.Event()
         stop.set()
-        with mock.patch.object(android, "servizi_wifi", return_value=["192.168.1.2:5555"]), \\
-             mock.patch.object(android, "connetti") as connetti:
+        with mock.patch.object(android, "servizi_wifi") as servizi:
             with self.assertRaises(InterruptedError):
                 android.riconnetti(stop=stop)
-        connetti.assert_not_called()
+        servizi.assert_not_called()
 
     def test_comando_completato_restituisce_output_e_codice(self):
         class Completato:

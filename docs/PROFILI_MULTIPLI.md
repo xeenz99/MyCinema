@@ -1,6 +1,6 @@
 # Profili multipli: audit e decisioni architetturali
 
-Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei file personali e cambio profilo nell'interfaccia implementati e coperti da prove mirate. È stata aggiunta anche la migrazione guidata del profilo principale con backup verificato; non è ancora stata eseguita sull'installazione dell'utente. Restano audit finale dei dati personali residui e backup/ripristino selettivo per singolo profilo.
+Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei dati personali, migrazione protetta e ripristino selettivo sono implementati e coperti da prove automatiche. Resta la prova end-to-end sull'installazione Windows reale; la migrazione del profilo principale non è ancora stata eseguita sull'installazione dell'utente.
 Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con account Jellyfin distinti, senza mescolare cronologia, lista personale, credenziali e consigli.
 
 ## 1. Stato attuale verificato
@@ -21,7 +21,7 @@ I dati personali sono ora instradati per profilo:
 - `sincronizza.json` e `sync_*.json`: preferenze e registro dei file copiati su ciascun dispositivo per profilo.
 - Statistiche Playback Reporting: le query usano il token corrente e `ReplaceUserId=True`; il plugin può quindi applicare il filtro dell'utente Jellyfin autenticato. Token e profilo devono sempre corrispondere.
 
-La cache delle statistiche e alcuni ricordi/callback in memoria vivono per tutta la durata del processo: dopo un cambio profilo vanno invalidati e non devono mostrare risultati del profilo precedente.
+Il cambio profilo riavvia l'intero processo dopo aver fermato i lavori: le cache delle statistiche e i callback in memoria del profilo precedente vengono così eliminati prima di caricare il nuovo account.
 
 ## 2. Dati da mantenere condivisi sul PC
 

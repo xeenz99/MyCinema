@@ -6,6 +6,7 @@ automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sott
 l'avanzamento («lavori»).
 """
 import datetime as dt
+from collections import deque
 import logging
 import os
 import threading
@@ -184,59 +185,80 @@ def _diagnostica_server(st, token_configurato):
 
 # --------------------------------------------------------------------------- lavori in sottofondo
 class Lavori:
-    """Lavori lunghi lanciati dalla pagina: uno per tipo alla volta, con il testo dell'avanzamento."""
+    """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
 
     def __init__(self):
         self._v = {}
-        self._blocco = threading.Lock()
+        self._storico = deque(maxlen=30)
+        self._blocco = threading.RLock()
 
     def in_corso(self, chiave):
-        v = self._v.get(chiave)
-        return bool(v and v["fine"] is None)
+        with self._blocco:
+            v = self._v.get(chiave)
+            return bool(v and v["fine"] is None)
 
     def avvia(self, chiave, titolo, fn, poi=None, silenzioso=False):
         with self._blocco:
-            if self.in_corso(chiave):
+            v = self._v.get(chiave)
+            if v and v["fine"] is None:
                 return False
-            voce = {"chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(), "fine": None,
-                    "esito": None, "risultato": None, "frazione": None, "silenzioso": silenzioso}
+            voce = {"chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(),
+                    "fine": None, "esito": None, "risultato": None, "frazione": None,
+                    "silenzioso": silenzioso}
             self._v[chiave] = voce
 
         def log(testo, frazione=None):
-            voce["testo"] = str(testo)
-            voce["frazione"] = frazione
+            with self._blocco:
+                voce["testo"] = str(testo)
+                voce["frazione"] = frazione
 
         def lavora():
+            esito = "ok"
             try:
                 r = fn(log)
-                voce["risultato"] = r
-                voce["esito"] = "ok"
-                if isinstance(r, str):
-                    voce["testo"] = r
-                elif isinstance(r, dict) and r.get("testo"):
-                    voce["testo"] = r["testo"]
-                else:
-                    voce["testo"] = "Fatto"
+                with self._blocco:
+                    voce["risultato"] = r
+                    voce["esito"] = esito
+                    if isinstance(r, str):
+                        voce["testo"] = r
+                    elif isinstance(r, dict) and r.get("testo"):
+                        voce["testo"] = r["testo"]
+                    else:
+                        voce["testo"] = "Fatto"
                 if poi:
                     poi(r)
             except Exception as exc:
+                esito = "errore"
                 logging.exception("lavoro %s", chiave)
-                voce["esito"] = "errore"
-                voce["testo"] = f"Non riuscito: {exc}"
+                with self._blocco:
+                    voce["esito"] = esito
+                    voce["testo"] = f"Non riuscito: {exc}"
             finally:
-                voce["fine"] = time.time()
+                with self._blocco:
+                    voce["fine"] = time.time()
+                    self._storico.appendleft({
+                        "chiave": chiave, "titolo": titolo, "testo": voce["testo"],
+                        "inizio": voce["inizio"], "fine": voce["fine"], "esito": esito,
+                    })
         threading.Thread(target=lavora, daemon=True, name=f"web-{chiave}").start()
         return True
 
     def risultato(self, chiave):
-        v = self._v.get(chiave)
-        return v["risultato"] if v and v["esito"] == "ok" else None
+        with self._blocco:
+            v = self._v.get(chiave)
+            return v["risultato"] if v and v["esito"] == "ok" else None
 
     def elenco(self):
         ora = time.time()
-        return [{k: v[k] for k in ("chiave", "titolo", "testo", "esito", "frazione")} | {
-            "attivo": v["fine"] is None, "da": int(ora - v["inizio"]), "silenzioso": v.get("silenzioso", False)}
-            for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
+        with self._blocco:
+            return [{k: v[k] for k in ("chiave", "titolo", "testo", "esito", "frazione")} | {
+                "attivo": v["fine"] is None, "da": int(ora - v["inizio"]),
+                "silenzioso": v.get("silenzioso", False)}
+                for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
+
+    def storico(self, limite=15):
+        with self._blocco:
+            return [dict(v) for v in list(self._storico)[:max(0, limite)]]
 
 
 # --------------------------------------------------------------------------- le pagine
@@ -562,6 +584,8 @@ class Pagine:
         from core import attivita
         ora = time.time()
         in_corso, finiti = attivita.adesso()
+        lavori_attivi = [v for v in self.lavori.elenco() if v["attivo"]]
+        lavori_finiti = self.lavori.storico(15)
         attese = []
         oss = getattr(self.app, "osservatore_raccolta", None)
         if oss:
@@ -581,12 +605,29 @@ class Pagine:
         guardando = bool(getattr(self.app, "guardando", False))
         attese.append("Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
                       "fermano e ripartono quando hai finito")
-        return {"in_corso": [{"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
-                              "dettaglio": v.get("dettaglio") or ""} for v in in_corso],
+        attivi_uniti = [
+            {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
+             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema"}
+            for v in in_corso
+        ] + [
+            {"testo": v["titolo"], "da": attivita.durata(v["da"]),
+             "dettaglio": v["testo"] if v["testo"] != v["titolo"] else "",
+             "origine": "Operazione MyCinema",
+             "frazione": v.get("frazione")}
+            for v in lavori_attivi
+        ]
+        finiti_uniti = [
+            {"fine": v["fine"], "inizio": v["inizio"], "testo": v["testo"],
+             "esito": v["esito"], "origine": "Attività di sistema"}
+            for v in finiti
+        ] + lavori_finiti
+        finiti_uniti.sort(key=lambda v: v["fine"], reverse=True)
+        return {"in_corso": attivi_uniti,
                 "attese": attese, "guardando": guardando,
                 "finiti": [{"ora": dt.datetime.fromtimestamp(v["fine"]).strftime("%H:%M"), "testo": v["testo"],
                             "durata": attivita.durata(v["fine"] - v["inizio"]), "ok": v["esito"] == "ok",
-                            "esito": v["esito"]} for v in finiti[:15]],
+                            "esito": v["esito"], "origine": v.get("origine", "Operazione MyCinema")} 
+                           for v in finiti_uniti[:15]],
                 "disco": [{"nome": n, "mb": round(val / 1024 ** 2, 1), "alto": val > 20 * 1024 ** 2}
                           for n, val in self.disco] if self.disco is not None else None,
                 "disco_in_corso": self.lavori.in_corso("disco")}

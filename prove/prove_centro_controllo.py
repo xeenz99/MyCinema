@@ -45,3 +45,44 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+def prova_registro_lavori():
+    import threading
+    from core.ui_web_pagine import Lavori
+
+    lavori = Lavori()
+    finito = threading.Event()
+
+    def riuscito(log):
+        log("Elaborazione dati", 0.5)
+        return "Completato"
+
+    assert lavori.avvia("prova", "Prova registro", riuscito, poi=lambda r: finito.set())
+    assert not lavori.avvia("prova", "Duplicato", riuscito)
+    assert finito.wait(3), "Il lavoro non è terminato"
+    attivi = lavori.elenco()
+    assert not any(v["attivo"] for v in attivi)
+    storico = lavori.storico()
+    assert storico and storico[0]["titolo"] == "Prova registro"
+    assert storico[0]["esito"] == "ok" and storico[0]["testo"] == "Completato"
+
+    errore_finito = threading.Event()
+    def fallito(log):
+        raise RuntimeError("errore di prova")
+    assert lavori.avvia("errore", "Prova errore", fallito, poi=lambda r: errore_finito.set())
+    # L'evento viene impostato dal wrapper solo se l'azione termina normalmente:
+    # attendiamo la chiusura del job tramite il registro, senza introdurre pause fisse.
+    import time
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and lavori.in_corso("errore"):
+        errore_finito.wait(0.02)
+    assert not lavori.in_corso("errore")
+    storico = lavori.storico()
+    assert storico[0]["titolo"] == "Prova errore" and storico[0]["esito"] == "errore"
+
+
+if __name__ == "__main__":
+    prova_registro_lavori()
+    print("OK registro centralizzato: avvio, duplicati, avanzamento, storico ed errori")

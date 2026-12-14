@@ -552,7 +552,7 @@ P.attivita = () => apri(async () => {
   const html = `<div>
       <section class="riquadro"><div class="r-testa"><h3>In corso</h3>${d.in_corso.length ? etic(String(d.in_corso.length), "info") : etic("a riposo", "ok")}</div>
         <div class="righe" style="margin-top:12px">${d.in_corso.length ? d.in_corso.map((v) => `<div class="riga"><span class="rotella" style="width:20px;height:20px;margin:0 6px;border-width:2px"></span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">da ${esc(v.da)}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div></div></div>`).join("")
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.origine || "Attività") } · da ${esc(v.da)}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div>${v.frazione != null ? `<div class="barra-av"><i style="width:${Math.max(0, Math.min(100, Math.round(v.frazione * 100)))}%"></i></div>` : ""}</div></div>`).join("")
           : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">Niente: MyCinema è a riposo</div></div></div>`}</div></section>
       <section class="riquadro"><h3>In attesa</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">Stai guardando qualcosa</div><div class="s">Raccolta e copia sul telefono aspettano che finisci</div></div></div>` : ""}
@@ -560,7 +560,7 @@ P.attivita = () => apri(async () => {
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>Finiti di recente</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : '<div class="mini-vuoto">Ancora niente da quando hai aperto MyCinema.</div>'}</div></section>
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || "Attività")}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : '<div class="mini-vuoto">Ancora niente da quando hai aperto MyCinema.</div>'}</div></section>
       <section class="riquadro"><div class="r-testa"><h3>Chi usa il disco adesso</h3><div class="azioni">${bp(d.disco_in_corso ? "Guardo…" : IC.disco + "Controlla", `id="b-disco" ${d.disco_in_corso ? "disabled" : ""}`, "piccolo")}</div></div>
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : '<div class="mini-vuoto">Non sono riuscito a leggerlo.</div>')
           : '<div class="mini-vuoto">Premi «Controlla» per vedere i programmi che stanno leggendo o scrivendo di più sul disco (e in rete).</div>'}</div></section>

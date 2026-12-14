@@ -42,11 +42,21 @@ def percorso_adb():
     return p if os.path.exists(p) else None
 
 
-def scarica_adb(log=print):
-    """Scarica gli strumenti ufficiali Google (circa 7 MB) la prima volta."""
+def scarica_adb(log=print, stop=None):
+    """Scarica gli strumenti ufficiali Google (circa 7 MB) in modo interrompibile."""
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Download ADB interrotto.")
     log("Scarico gli strumenti Android di Google (solo la prima volta)…")
     with urllib.request.urlopen(URL_PLATFORM_TOOLS, timeout=60) as r:
-        dati = r.read()
+        parti = []
+        while True:
+            if stop is not None and stop.is_set():
+                raise InterruptedError("Download ADB interrotto.")
+            blocco = r.read(65536)
+            if not blocco:
+                break
+            parti.append(blocco)
+        dati = b"".join(parti)
     with zipfile.ZipFile(io.BytesIO(dati)) as z:
         z.extractall(cartella_dati())
     p = percorso_adb()
@@ -321,31 +331,38 @@ def e_wifi(seriale):
     return ":" in seriale or seriale.startswith("adb-")
 
 
-def ip_telefono(seriale):
-    out = shell("ip -f inet addr show wlan0", seriale)
+def ip_telefono(seriale, stop=None):
+    out = shell("ip -f inet addr show wlan0", seriale, stop=stop)
     m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", out)
     return m.group(1) if m else None
 
 
-def attiva_wifi_da_cavo(seriale, log=print):
+def attiva_wifi_da_cavo(seriale, log=print, stop=None):
     """Con il telefono collegato via cavo: apre il collegamento Wi-Fi sulla porta 5555 (valido fino al riavvio)."""
-    ip = ip_telefono(seriale)
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Attivazione Wi-Fi interrotta.")
+    ip = ip_telefono(seriale, stop=stop)
     if not ip:
         raise ErroreAndroid("Il telefono non risulta collegato a una rete Wi-Fi.")
-    adb("tcpip", "5555", seriale=seriale)
+    adb("tcpip", "5555", seriale=seriale, stop=stop)
     import time
-    time.sleep(2)
+    if stop is not None and stop.wait(2):
+        raise InterruptedError("Attivazione Wi-Fi interrotta.")
+    if stop is None:
+        time.sleep(2)
     indirizzo = f"{ip}:5555"
-    out = adb("connect", indirizzo, timeout=15)
+    out = adb("connect", indirizzo, timeout=15, stop=stop)
     if "connected" not in out:
         raise ErroreAndroid(f"Connessione Wi-Fi non riuscita: {out.strip()}")
     log(f"Collegamento Wi-Fi attivo: {indirizzo}. Ora puoi staccare il cavo.")
     return indirizzo
 
 
-def associa(indirizzo_associazione, codice, log=print):
+def associa(indirizzo_associazione, codice, log=print, stop=None):
     """Android 11+: Debug wireless › «Associa dispositivo con codice di accoppiamento»."""
-    out = adb("pair", indirizzo_associazione.strip(), codice.strip(), timeout=30)
+    if stop is not None and stop.is_set():
+        raise InterruptedError("Associazione Wi-Fi interrotta.")
+    out = adb("pair", indirizzo_associazione.strip(), codice.strip(), timeout=30, stop=stop)
     if "Successfully paired" not in out:
         raise ErroreAndroid(f"Associazione non riuscita: {out.strip() or 'nessuna risposta'}")
     log("Telefono associato.")

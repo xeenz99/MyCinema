@@ -57,6 +57,21 @@ class ProveADB(unittest.TestCase):
                 android.riconnetti(stop=stop)
         servizi.assert_not_called()
 
+    def test_attiva_wifi_propaga_stop_a_tutti_i_comandi(self):
+        stop = threading.Event()
+        with mock.patch.object(android, "ip_telefono", return_value="192.168.1.2") as ip, \\
+             mock.patch.object(android, "adb", side_effect=["", "connected"]) as comando:
+            with mock.patch("time.sleep"):
+                self.assertEqual(android.attiva_wifi_da_cavo("usb", stop=stop), "192.168.1.2:5555")
+        self.assertIs(ip.call_args.kwargs["stop"], stop)
+        self.assertIs(comando.call_args.kwargs["stop"], stop)
+
+    def test_associa_propaga_stop(self):
+        stop = threading.Event()
+        with mock.patch.object(android, "adb", return_value="Successfully paired") as comando:
+            self.assertTrue(android.associa("192.168.1.2:1234", "123456", stop=stop))
+        self.assertIs(comando.call_args.kwargs["stop"], stop)
+
     def test_comando_completato_restituisce_output_e_codice(self):
         class Completato:
             returncode = 0

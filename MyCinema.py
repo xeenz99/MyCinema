@@ -206,7 +206,7 @@ class PaginaSincronizza(ctk.CTkFrame):
             if stop is not None and stop.is_set():
                 raise InterruptedError("Ricerca telefono interrotta.")
             if not android.percorso_adb():
-                android.scarica_adb(self.scrivi)
+                android.scarica_adb(self.scrivi, stop=stop)
             pronti = [x["seriale"] for x in android.dispositivi(stop=stop) if x["stato"] == "device"]
             if not pronti and (self.wifi or avvisa):
                 if android.riconnetti(reversed(self.wifi), self.scrivi, stop=stop):
@@ -273,11 +273,11 @@ class PaginaSincronizza(ctk.CTkFrame):
         def lavora():
             try:
                 if not android.percorso_adb():
-                    android.scarica_adb(self.scrivi)
-                cavo = [x["seriale"] for x in android.dispositivi() if x["stato"] == "device" and not android.e_wifi(x["seriale"])]
+                    android.scarica_adb(self.scrivi, stop=self.app._chiusura)
+                cavo = [x["seriale"] for x in android.dispositivi(stop=self.app._chiusura) if x["stato"] == "device" and not android.e_wifi(x["seriale"])]
                 if not cavo:
                     return self._avviso("Collega prima il telefono con il cavo (Debug USB attivo).")
-                ind = android.attiva_wifi_da_cavo(cavo[0], self.scrivi)
+                ind = android.attiva_wifi_da_cavo(cavo[0], self.scrivi, stop=self.app._chiusura)
                 self._ricorda_wifi(ind)
                 self._avviso("Fatto! Ora puoi staccare il cavo: la sincronizzazione funziona via Wi-Fi finché non "
                              "riavvii il telefono. Per non dipendere dal cavo usa «Associa senza cavo».")
@@ -309,6 +309,9 @@ class PaginaSincronizza(ctk.CTkFrame):
             campi[chiave] = e
         esito = ctk.CTkLabel(w, text="", font=font(12), text_color=DIM)
         esito.pack(pady=8)
+        chiusura = threading.Event()
+        w.bind("<Destroy>", lambda e: chiusura.set() if e.widget is w else None, add="+")
+        stop = sincronizza._StopComposto(self.app._chiusura, chiusura)
 
         def vai():
             p, c, k = (campi[x].get().strip() for x in ("pair", "codice", "connetti"))
@@ -319,9 +322,9 @@ class PaginaSincronizza(ctk.CTkFrame):
             def lavora():
                 try:
                     if not android.percorso_adb():
-                        android.scarica_adb(self.scrivi)
-                    android.associa(p, c, self.scrivi)
-                    if not android.connetti(k):
+                        android.scarica_adb(self.scrivi, stop=stop)
+                    android.associa(p, c, self.scrivi, stop=stop)
+                    if not android.connetti(k, stop=stop):
                         raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
                     self._ricorda_wifi(k)
                     self._programma_ui(0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),

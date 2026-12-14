@@ -1296,7 +1296,7 @@ class PaginaConsigliati(ctk.CTkFrame):
                     self.app.stato(f"Consigli non disponibili: {exc}")
             if not self.app._chiusura.is_set():
                 _programma_pagina(self, self.app, lambda: (setattr(self, "consigli", c), self._disegna()))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="calcolo-consigli")
 
     def _disegna(self):
         if not self.winfo_exists() or self.consigli is None:
@@ -1505,7 +1505,7 @@ class FinestraPulizia(ctk.CTkToplevel):
                     self.destroy()
                 archivio(self.app).carica()
             _programma_pagina(self, self.app, fine)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="pulizia-manuale-file")
 
 
 def cancella_in_automatico(app, stop=None):
@@ -2042,7 +2042,7 @@ class PaginaControllo(ctk.CTkFrame):
                     self.l_stato.configure(text=testo)
                     self.mostra()
             _programma_pagina(self, self.app, fine)
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="controllo-file")
 
     def controlla(self):
         from core import controllo_file
@@ -2272,7 +2272,7 @@ class PaginaStatistiche(ctk.CTkFrame):
                 dati["riproduzione"] = None
             if not self.app._chiusura.is_set():
                 _programma_pagina(self, self.app, lambda: self._mostra(dati))
-        threading.Thread(target=lavora, daemon=True).start()
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="calcolo-statistiche")
 
     def _riquadro(self, col, valore, titolo, colore=None):
         f = card(self.area, corner_radius=12)

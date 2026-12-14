@@ -401,7 +401,7 @@ function disegnaEpisodi() {
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
       : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
-    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="button" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}">
+    return `<article class="${cls}" data-n="${e.n}" tabindex="0" aria-label="Dettagli episodio ${e.n}: ${esc(e.titolo || "")}">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
@@ -572,12 +572,13 @@ async function paginaElenco(tipo) {
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
     <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${lista.length} di ${tutti.length} nella libreria</div>
-    <div class="filtri" role="group" aria-label="Filtra">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
+    <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
     ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto"><h2>Niente qui</h2>Prova un altro filtro.</div>`}
   </div>`;
-  $("[data-filtro]").forEach((b) => b.addEventListener("click", () => {
+  $("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
-    paginaElenco(tipo);
+    await paginaElenco(tipo);
+    contenuto.querySelector(`[data-filtro="${FILTRI_ELENCO[tipo]}"]`)?.focus();
   }));
 }
 

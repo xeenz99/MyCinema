@@ -67,6 +67,20 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(set(visti.carica()["film"]), {"b"})
         self.assertEqual([x["id"] for x in da_vedere.elenco()], ["lista-b"])
 
+    def test_segnalibri_sonno_separati_tra_profili(self):
+        from core import sonno
+        seg = {"quando": 123, "titoli_avanti": ["Serie S01E02"]}
+        sonno._salva([seg])
+        self.assertEqual(sonno.segnalibri(), [seg])
+        profili.imposta_attivo("secondo")
+        self.assertEqual(sonno.segnalibri(), [])
+        altro = {"quando": 456, "titoli_avanti": ["Serie B S01E01"]}
+        sonno._salva([altro])
+        profili.imposta_attivo("principale")
+        self.assertEqual(sonno.segnalibri(), [seg])
+        profili.imposta_attivo("secondo")
+        self.assertEqual(sonno.segnalibri(), [altro])
+
     def test_stato_pulizia_visti_separato_tra_profili(self):
         from core import pulizia_visti
         legacy = self.root / "pulizia_visti.json"

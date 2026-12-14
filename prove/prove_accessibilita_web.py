@@ -70,6 +70,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}"', JS)
 
 
+    def test_selettori_multipli_pagine_extra_usano_queryselectorall(self):
+        import re
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r'(?<!\\$)\\$\\([^)]*\\)\\.forEach', pagine))
+        self.assertIn('$("[data-sposta-da]", el).forEach', pagine)
+
+
     def test_kpi_condiviso_disponibile_anche_nella_scheda_streaming(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         self.assertIn('function kpi(v, t, spento = false)', pagine)

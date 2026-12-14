@@ -71,12 +71,14 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_selettori_multipli_usano_queryselectorall(self):
-        import re
-        self.assertIsNone(re.search(r'(?<!\\$)\\$\\([^)]*\\)\\.forEach', JS))
-        self.assertIn('$("#barra a[data-pagina]").forEach', JS)
-        self.assertIn('$("#stagioni [data-st]").forEach', JS)
-        self.assertIn('$("#episodi .ep").forEach', JS)
-        self.assertIn('$("[data-filtro]").forEach', JS)
+        self.assertNotIn('$("#barra a[data-pagina]").forEach', JS)
+        self.assertNotIn('$("#stagioni [data-st]").forEach', JS)
+        self.assertNotIn('$("#episodi .ep").forEach', JS)
+        self.assertNotIn('$("[data-filtro]").forEach', JS)
+        self.assertIn('$$("#barra a[data-pagina]").forEach', JS)
+        self.assertIn('$$("#stagioni [data-st]").forEach', JS)
+        self.assertIn('$$("#episodi .ep").forEach', JS)
+        self.assertIn('$$("[data-filtro]").forEach', JS)
 
 
     def test_caroselli_conservano_nome_specifico_della_sezione(self):

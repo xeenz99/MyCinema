@@ -63,8 +63,10 @@ def versione_windows(valore):
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
     if not m:
         raise ValueError("Versione MyCinema non valida per Windows")
-    major, minor, patch, beta = m.groups()
-    return f"{int(major)}.{int(minor)}.{int(patch)}.{int(beta or 0)}"
+    componenti = tuple(int(x or 0) for x in m.groups())
+    if any(x > 65535 for x in componenti):
+        raise ValueError("Componente versione oltre il limite numerico Windows")
+    return ".".join(str(x) for x in componenti)
 
 
 def _tag_versione(rel):

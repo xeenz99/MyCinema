@@ -22,6 +22,7 @@ import webbrowser
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import catalogo, impostazioni, streaming
+from core import generi as _generi
 
 MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
@@ -592,7 +593,7 @@ class Pagine:
                 return None
             img = lambda k, base=tmdb.IMG: base + r[k] if r.get(k) else None   # noqa: E731
             d = {"tmdb": tid, "voto": round(r.get("vote_average") or 0, 1) or None,
-                 "generi": [g["name"] for g in r.get("genres") or []][:4], "trama": r.get("overview") or "",
+                 "generi": _generi.lista_it([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
                  "immagine": img("poster_path"), "sfondo": img("backdrop_path", tmdb.SFONDO_GRANDE),
                  "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{tid}?language=it-IT"}
             if tipo == "film":
@@ -1029,7 +1030,7 @@ class Pagine:
                     "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
                     "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                    "perche_generi": bool(i.get("perche_generi")), "generi": (i.get("generi") or [])[:4],
+                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_it(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
                     "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),

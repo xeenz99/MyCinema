@@ -19,6 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from core import android, catalogo, impostazioni
+from core import generi as _generi
 
 TITOLO_FINESTRA = "MyCinema"
 
@@ -107,7 +108,7 @@ class Dati:
             per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
@@ -388,7 +389,7 @@ class Dati:
             except Exception:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
-                    generi=det.get("generi") or [], trama=det.get("trama") or b["trama"],
+                    generi=_generi.lista_it(det.get("generi")), trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
 
     # ------------------------------------------------------------------ extra (lenti: a parte)

@@ -164,7 +164,14 @@ def main():
         streaming.aggiorna_librerie([(r"D:\Film\Film\X (2020)\X (2020).mkv", "Created")])
         assert quante("POST", "/Library/Media/Updated") == 1 and quante("POST", "/Library/Refresh") == 0
         corpo = next(c[3] for c in STATO["chiamate"] if c[1] == "/Library/Media/Updated")
-        assert corpo == {"Updates": [{"Path": r"D:\Film\Film\X (2020)\X (2020).mkv", "UpdateType": "Created"}]}, corpo
+        # anche la cartella nuova del film, così Jellyfin non deve aspettare di scoprirla da solo
+        assert corpo == {"Updates": [{"Path": r"D:\Film\Film\X (2020)", "UpdateType": "Created"},
+                                     {"Path": r"D:\Film\Film\X (2020)\X (2020).mkv", "UpdateType": "Created"}]}, corpo
+        STATO["chiamate"].clear()
+        streaming.aggiorna_librerie([(r"D:\Film\Anime\Death Note\Stagione 01\Death Note - S01E01.mp4", "Created")])
+        corpo = next(c[3] for c in STATO["chiamate"] if c[1] == "/Library/Media/Updated")
+        assert [u["Path"] for u in corpo["Updates"]][:2] == [r"D:\Film\Anime\Death Note",
+                                                            r"D:\Film\Anime\Death Note\Stagione 01"], corpo
 
     @prova("molte richieste di «aggiorna librerie» ravvicinate diventano una sola lettura (poi al massimo una in coda)")
     def _():

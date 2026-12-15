@@ -22,8 +22,28 @@ def limite_telefono(app):
     return VELOCITA_TELEFONO if getattr(app, "guardando", False) else None
 
 
+BLOCCATO_DOPO_S = 90 * 60   # un lavoro pesante «in corso» da più di così non ferma più gli altri
+_segnalati = set()
+
+
 def lavori_pesanti():
-    return [v["testo"] for v in attivita.adesso()[0] if v["testo"].startswith(PESANTI)]
+    """I lavori pesanti in corso. Uno fermo da più di 90 minuti (per esempio un backup bloccato sul disco)
+    non deve tenere ferme per ore Raccolta, telefono e il resto: lo segnalo nel registro e lo salto."""
+    import logging
+    import time
+    ora = time.time()
+    out = []
+    for v in attivita.adesso()[0]:
+        if not v["testo"].startswith(PESANTI):
+            continue
+        if ora - v.get("inizio", ora) > BLOCCATO_DOPO_S:
+            if (v["testo"], v["inizio"]) not in _segnalati:
+                _segnalati.add((v["testo"], v["inizio"]))
+                logging.warning("«%s» è in corso da %d min: probabilmente bloccato, non fermo più gli altri lavori",
+                                v["testo"], (ora - v["inizio"]) // 60)
+            continue
+        out.append(v["testo"])
+    return out
 
 
 def occupato(app=None, ignora=""):

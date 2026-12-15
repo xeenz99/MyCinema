@@ -325,6 +325,7 @@ class Lavori:
                     self._storico.appendleft({
                         "chiave": chiave, "titolo": titolo, "testo": voce["testo"],
                         "inizio": voce["inizio"], "fine": voce["fine"], "esito": esito,
+                        "silenzioso": silenzioso,
                     })
         threading.Thread(target=lavora, daemon=True, name=f"web-{chiave}").start()
         return True
@@ -343,8 +344,20 @@ class Lavori:
                 for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
 
     def storico(self, limite=15):
+        """Lavori finiti da mostrare: senza quelli partiti da soli aprendo una pagina e andati bene (erano
+        tanti «Fatto» senza nome); al posto di «Fatto» il nome del lavoro."""
         with self._blocco:
-            return [dict(v) for v in list(self._storico)[:max(0, limite)]]
+            out = []
+            for v in self._storico:
+                if v.get("silenzioso") and v.get("esito") == "ok":
+                    continue
+                v = dict(v)
+                if v.get("testo") in ("Fatto", "", None):
+                    v["testo"] = v.get("titolo") or "Fatto"
+                out.append(v)
+                if len(out) >= max(0, limite):
+                    break
+            return out
 
 
 # --------------------------------------------------------------------------- le pagine

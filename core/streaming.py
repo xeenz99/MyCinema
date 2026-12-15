@@ -7,7 +7,9 @@ Jellyfin è gratuito e open source (jellyfin.org). Sulla TV Samsung (dal 2021) c
 import ctypes
 import json
 import logging
+import ntpath
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -688,6 +690,50 @@ _refresh = {"ultimo": 0.0, "timer": None}
 REFRESH_MIN_S = 60   # una lettura completa della libreria al massimo al minuto
 
 
+ARRIVO_CONTROLLI_S = (90, 300)   # dopo quanto controllo che Jellyfin abbia davvero visto i file nuovi
+
+
+def _visibili(nuovi):
+    ind = _indice_jellyfin(forza=True)
+    noti = ind["percorsi"]
+    return any(os.path.normcase(os.path.abspath(p)) in noti for p in nuovi)
+
+
+def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info):
+    """Jellyfin a volte aspetta parecchio prima di leggere i file appena arrivati (soprattutto una serie nuova).
+    Dopo un minuto e mezzo controllo: se non li vede, rileggo solo la libreria che li contiene; se ancora niente,
+    tutta la libreria. Ritorna True se alla fine li vede."""
+    for n, attesa in enumerate(attese):
+        if stop is not None and stop.wait(attesa):
+            return False
+        if stop is None:
+            time.sleep(attesa)
+        try:
+            if _visibili(nuovi):
+                return True
+            tok = _token()
+            if n == 0:
+                libreria = None
+                for lib in _richiesta("GET", "/Library/VirtualFolders", token=tok, timeout=10) or []:
+                    for luogo in lib.get("Locations") or []:
+                        base = os.path.normcase(os.path.abspath(luogo))
+                        if os.path.normcase(os.path.abspath(nuovi[0])).startswith(base + os.sep):
+                            libreria = lib
+                if libreria and libreria.get("ItemId"):
+                    log(f"Jellyfin non vede ancora i file nuovi: rileggo la libreria «{libreria.get('Name')}»")
+                    _richiesta("POST", f"/Items/{libreria['ItemId']}/Refresh?Recursive=true"
+                                       "&MetadataRefreshMode=Default&ImageRefreshMode=Default", token=tok, timeout=15)
+                    continue
+            log("Jellyfin non vede ancora i file nuovi: rileggo tutta la libreria")
+            _aggiorna_ora(tok, stop=stop)
+        except Exception:
+            logging.exception("controllo arrivo su Jellyfin")
+    try:
+        return _visibili(nuovi)
+    except Exception:
+        return False
+
+
 def _aggiorna_ora(token, stop=None):
     _refresh["timer"] = None
     if stop is not None and stop.is_set():
@@ -712,10 +758,24 @@ def aggiorna_librerie(percorsi=None, stop=None):
     if percorsi:
         if stop is not None and stop.is_set():
             return
+        nuovi = [p for p, t in percorsi if t == "Created"]
+        # anche le cartelle nuove (serie e stagione): per una serie appena arrivata Jellyfin le cerca lì
+        cartelle = set()
+        for p in nuovi:
+            cartella = ntpath.dirname(p)   # ntpath: va con «\\» e con «/», anche nelle prove su Linux
+            if cartella:
+                cartelle.add(cartella)
+                if re.match(r"(stagione|season|specials|speciali)\b", ntpath.basename(cartella), re.I):
+                    cartelle.add(ntpath.dirname(cartella))   # la cartella della serie
+        cartelle = sorted(c for c in cartelle if c)
         try:
             _richiesta("POST", "/Library/Media/Updated",
-                       {"Updates": [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
+                       {"Updates": [{"Path": c, "UpdateType": "Created"} for c in cartelle] +
+                                   [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
             _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
+            if nuovi:
+                threading.Thread(target=controlla_arrivo, args=(nuovi,), kwargs={"stop": stop},
+                                 daemon=True, name="jellyfin-arrivo").start()
             return
         except Exception:
             logging.info("Jellyfin: aggiornamento mirato non riuscito, rileggo tutta la libreria")

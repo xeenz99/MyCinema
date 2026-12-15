@@ -148,5 +148,16 @@ class ProveCopiaLenta(Base):
             sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60, stop=stop)
 
 
+class ProveLavoroBloccato(unittest.TestCase):
+    def test_lavoro_fermo_da_ore_non_blocca_gli_altri(self):
+        import time
+        from core import attivita, coordinatore
+        adesso = time.time()
+        voci = [{"testo": "Backup di MyCinema e Jellyfin", "inizio": adesso - 3 * 3600},
+                {"testo": "Telefono: copio", "inizio": adesso - 60}]
+        with patch.object(attivita, "adesso", return_value=(voci, [])):
+            self.assertEqual(coordinatore.lavori_pesanti(), ["Telefono: copio"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,7 +29,7 @@ Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo l
 
 ## Fase 1 — Affidabilità dei dati
 
-- Backup con esito esplicito: completo, parziale o fallito.
+- [x] Backup con esito esplicito: completo, parziale o fallito; una copia parziale non viene pubblicata e l'esito resta visibile nelle impostazioni.
 - [x] Aggiunto controllo non distruttivo `PRAGMA integrity_check` per SQLite, con esito esplicito.
 - [x] Verifica dimensioni e SHA-256 delle copie nei backup pre-beta, con inventario nel manifest.
 - [x] Controllo preventivo dello spazio libero con margine prima di avviare la copia pre-beta.

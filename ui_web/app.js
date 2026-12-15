@@ -832,6 +832,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   const impostaTracce = (info) => {
     const audio = info.audio || [];
+    stato.audio = null;
     const audioWrap = $('[data-player-audio-wrap]', root);
     audioSelect.replaceChildren();
     for (const traccia of audio) {
@@ -930,7 +931,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       } else successivo.hidden = true;
       video.addEventListener("loadedmetadata", () => {
         const da = posizione || Number(info.posizione_secondi) || 0;
-        if (da > 0 && da < video.duration) video.currentTime = da;
+        const avancoNoServidor = Number(posizione) > 0 && info.modalita === "conversione";
+        if (!avancoNoServidor && da > 0 && da < video.duration) video.currentTime = da;
         video.play().catch(() => {});
         aggiornaTempo();
       }, { once: true });
@@ -957,11 +959,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.audio === Number(audioSelect.value)) return;
     const da = (video.currentSrc && video.currentTime) || stato.posizione;
     stato.posizione = da;
-    sganciaFlusso();
-    await chiudiSessionePlayer(stato.sid);
-    stato.sid = null;
-    stato.audio = Number(audioSelect.value);
-    await avviaFlusso(da);
+    audioSelect.disabled = true;
+    try {
+      sganciaFlusso();
+      await chiudiSessionePlayer(stato.sid);
+      stato.sid = null;
+      stato.audio = Number(audioSelect.value);
+      await avviaFlusso(da);
+    } finally { audioSelect.disabled = false; }
   });
   sottotitoliSelect.addEventListener("change", applicaSottotitoli);
   $(".player-chiudi", root).onclick = () => chiudiPlayer();

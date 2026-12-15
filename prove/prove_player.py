@@ -183,7 +183,7 @@ class ProvePlayer(unittest.TestCase):
         self.assertTrue(sottotitoli[0]["url"].startswith("/api/video/risorsa?sid="))
         self.assertTrue(sottotitoli[1]["non_disponibile"])
         sessione = self.p.sessions[info["sessione"]]
-        self.assertTrue(any("/Subtitles/3/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertTrue(any("/Subtitles/3/1235000000/Stream.vtt" in u for u in sessione["resources"].values()))
         self.assertFalse(any("/Subtitles/4/Stream.vtt" in u for u in sessione["resources"].values()))
 
     def test_info_rifiuta_indice_audio_non_presente(self):

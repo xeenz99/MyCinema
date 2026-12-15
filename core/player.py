@@ -274,6 +274,9 @@ class GestorePlayer:
         user_data = dettagli.get("UserData") or sorgente.get("UserData") or {}
         durata = int(sorgente.get("RunTimeTicks") or dettagli.get("RunTimeTicks") or 0)
         posizione = int(user_data.get("PlaybackPositionTicks") or 0)
+        posizione_iniziale_ticks = (
+            int(posizione_secondi * 10_000_000) if posizione_secondi is not None else posizione
+        )
         self._registra_sessione(sid, {
             "token": token,
             "item": item,
@@ -283,6 +286,7 @@ class GestorePlayer:
             "mode": "diretta" if diretta else "conversione",
             "play": play,
             "media_source_id": media_id,
+            "start_ticks": posizione_iniziale_ticks,
             "last": time.monotonic(),
             "resources": collections.OrderedDict(),
             "access_suffix": access_suffix,
@@ -296,7 +300,7 @@ class GestorePlayer:
                 sottotitolo["non_disponibile"] = True
                 continue
             url_sottotitolo = _url(
-                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/Stream.vtt"
+                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/{posizione_iniziale_ticks}/Stream.vtt"
             )
             self._validate(url_sottotitolo, item)
             sottotitolo["url"] = self._registra_risorsa(sid, url_sottotitolo, item)
@@ -308,7 +312,7 @@ class GestorePlayer:
             )[:250],
             "durata_ticks": durata,
             "durata_secondi": durata / 1e7 if durata else 0,
-            "posizione_ticks": int(posizione_secondi * 1e7) if posizione_secondi is not None else posizione,
+            "posizione_ticks": posizione_iniziale_ticks,
             "posizione_secondi": posizione_secondi if posizione_secondi is not None else posizione / 1e7,
             "audio": audio,
             "audio_selezionato": int(scelta_audio["Index"]) if scelta_audio is not None else None,

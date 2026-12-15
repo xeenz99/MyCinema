@@ -608,6 +608,10 @@ def prova_finestra():
             if not barra:
                 risultato["motivo"] = "barra integrata non pronta entro 20 secondi"
                 return risultato
+            # La cornice integrata è pronta subito, ma la pagina web dentro (WebView2 + grafica) no: finché non ha
+            # caricato i suoi script il clic sulla barra non avvia il trascinamento. La versione che passava
+            # aspettava 8 s; li rimetto (ingrandisci, che arriva più tardi, passava anche così).
+            time.sleep(8)
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area

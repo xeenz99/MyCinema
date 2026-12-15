@@ -31,6 +31,25 @@ class ProvePesi(unittest.TestCase):
         self.assertLess(mollata, 1)
         self.assertLess(mai, 1)
 
+    def test_death_note_un_episodio_non_risulta_vista(self):
+        death_note = {"n_visti": 1, "info": {"stato": "In corso"},
+                      "stagioni": {1: {"hai": [1], "visti": [1], "totale": 37,
+                                       "_mancano_tutti": [(n, "", None) for n in range(2, 38)]}}}
+        self.assertFalse(media._serie_vista_per_consigli(death_note))
+
+        tre_episodi = dict(death_note, n_visti=3)
+        self.assertTrue(media._serie_vista_per_consigli(tre_episodi))
+
+        un_quarto = {"n_visti": 10, "info": {"stato": "In corso"},
+                     "stagioni": {1: {"hai": list(range(1, 11)), "visti": list(range(1, 11)),
+                                      "totale": 37, "_mancano_tutti": []}}}
+        self.assertTrue(media._serie_vista_per_consigli(un_quarto))
+
+        finita = {"n_visti": 37, "info": {"stato": "Conclusa"},
+                  "stagioni": {1: {"hai": list(range(1, 38)), "visti": list(range(1, 38)),
+                                   "totale": 37, "_mancano_tutti": []}}}
+        self.assertTrue(media._serie_vista_per_consigli(finita))
+
     def test_date_non_valide_ignorate(self):
         self.assertGreater(media.peso_serie(serie(10), ["manuale", "telefono"], OGGI), 1)
 

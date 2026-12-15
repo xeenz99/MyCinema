@@ -32,6 +32,7 @@ class ProveConfrontoVersioni(unittest.TestCase):
         chiavi = [aggiornamenti.numero(v) for v in versioni]
         self.assertTrue(all(k is not None for k in chiavi))
         self.assertEqual(chiavi, sorted(chiavi))
+        self.assertTrue(all(a < b for a, b in zip(chiavi, chiavi[1:])))
 
     def test_tag_con_o_senza_v(self):
         self.assertEqual(aggiornamenti.numero("v1.8.0-beta.2"),

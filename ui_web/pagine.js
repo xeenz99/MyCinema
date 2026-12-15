@@ -1154,6 +1154,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   const scegliSezione = (id, aggiornaUrl = false) => {
     if (!pannelli[id]) id = "generale";
+    sezioneAperta = id;
     for (const [k] of gruppi) {
       pannelli[k].hidden = k !== id;
       const b = menu.querySelector('[data-sezione="'+k+'"]');

@@ -1340,3 +1340,46 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .player-comandi [data-player-tempo] { font-size: 12px; }
   .player-volume { font-size: 12px; }
 }
+
+
+/* Player 17B-2: selezione audio/sottotitoli e controlli sempre leggibili. */
+.player-comandi button { min-width: 44px; min-height: 44px; font-size: 12px; }
+.player-traccia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #fff;
+  font-size: 12px;
+}
+.player-traccia select {
+  min-width: 112px;
+  max-width: min(220px, 42vw);
+  min-height: 44px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 10px;
+  background: #17171f;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+.player-traccia select:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.player-comandi [data-azione="successivo"],
+.player-comandi [data-azione="guarda-tv"] { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .player-web { overflow-y: auto; justify-content: flex-start; }
+  .player-titolo { min-height: 20px; font-size: 14px; }
+  .player-palco { flex: 0 0 auto; height: min(42vh, 350px); max-height: 42vh; }
+  .player-video { max-height: 42vh; }
+  .player-comandi { justify-content: stretch; gap: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+  .player-comandi button { min-width: 44px; min-height: 44px; padding: 6px 10px; font-size: 12px; }
+  .player-comandi [data-azione="successivo"],
+  .player-comandi [data-azione="guarda-tv"] { flex: 1 1 100%; width: 100%; min-height: 44px; }
+  .player-traccia { flex: 1 1 100%; justify-content: space-between; min-height: 44px; }
+  .player-traccia select { flex: 1 1 auto; max-width: 72%; min-width: 0; }
+  .player-comandi [data-azione="barra"] { flex-basis: 100%; order: 8; }
+  .player-volume { min-height: 44px; font-size: 12px; }
+  .player-comandi [data-player-tempo] { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .player-chiudi { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+}

@@ -90,6 +90,47 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(d.execute("select count(*) from t").fetchone()[0], 100)
             d.close()
 
+    def test_copia_sqlite_rispetta_wal_non_checkpointato(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "wal.db"), os.path.join(base, "copia.db")
+            conn = sqlite3.connect(src)
+            self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
+            conn.execute("PRAGMA wal_autocheckpoint=0")
+            conn.execute("CREATE TABLE dati (valore TEXT)")
+            conn.execute("INSERT INTO dati VALUES (?)", ("presente-solo-nel-wal",))
+            conn.commit()
+            self.assertTrue(os.path.exists(src + "-wal"))
+            backup._copia_db(src, dst, attesa=1)
+            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
+            copia = sqlite3.connect(dst)
+            self.assertEqual(copia.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
+            copia.close()
+            conn.close()
+
+    def test_copia_sqlite_rispetta_interruzione_durante_vacuum(self):
+        import sqlite3
+        class StopDopoDueControlli:
+            def __init__(self):
+                self.chiamate = 0
+            def is_set(self):
+                self.chiamate += 1
+                return self.chiamate >= 2
+
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "grande.db"), os.path.join(base, "copia.db")
+            conn = sqlite3.connect(src)
+            conn.execute("CREATE TABLE dati (valore TEXT)")
+            conn.executemany("INSERT INTO dati VALUES (?)", [("x" * 1000,) for _ in range(12000)])
+            conn.commit()
+            conn.close()
+
+            stop = StopDopoDueControlli()
+            with self.assertRaises(InterruptedError):
+                backup._copia_db(src, dst, attesa=1, stop=stop)
+            self.assertGreaterEqual(stop.chiamate, 2)
+            self.assertFalse(os.path.exists(dst))
+
     def test_ripristino_database_destinazione_occupata_non_blocca(self):
         """Il ripristino deve interrompersi anche se è bloccato il DB di destinazione."""
         import sqlite3

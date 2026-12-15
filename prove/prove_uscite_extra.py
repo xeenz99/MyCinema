@@ -1,13 +1,86 @@
 """Prove di regressione per i consigli della pagina Uscite."""
 import datetime as dt
+import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import tmdb, visti, ui_web_pagine
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core import tmdb, visti, ui_web_pagine  # noqa: E402
+
+
+def fra(g):
+    return (dt.date.today() + dt.timedelta(days=g)).isoformat()
+
+
+def chiama_base(percorso, *a, **k):
+    if percorso == "/tv/on_the_air":
+        return {"results": [{"id": 2, "popularity": 50}, {"id": 3, "popularity": 50}, {"id": 4, "popularity": 1}]} \
+            if k.get("page") == 1 else {}
+    if percorso.startswith("/tv/"):
+        sid = int(percorso.split("/")[2])
+        giorni = {1: 3, 2: 10, 3: 45, 4: 2}[sid]
+        return {"name": f"Serie {sid}", "next_episode_to_air": {"air_date": fra(giorni), "season_number": 1,
+                                                                 "episode_number": 1}}
+    if percorso == "/movie/upcoming":
+        return {"results": [{"id": 9, "title": "Film mio", "release_date": fra(4), "popularity": 9},
+                            {"id": 8, "title": "Film nuovo", "release_date": fra(6), "popularity": 5}]} \
+            if k.get("page") == 1 else {}
+    return {}
 
 
 class ProveUsciteExtra(unittest.TestCase):
+    def test_calcolo(self):
+        # ripristinata (era stata tolta riscrivendo il file): finestra di 30 giorni, soglia di popolarità,
+        # titoli che hai esclusi, ordine per data
+        lavori = SimpleNamespace(risultato=lambda k: {"serie": [{"id": 1}]} if k == "consigli" else None)
+        pag = SimpleNamespace(lavori=lavori, _miei=lambda: (lambda tipo, i, t: "#/film/x" if i == 9 else None))
+        with mock.patch.object(tmdb, "chiama", side_effect=chiama_base), \
+             mock.patch.object(visti, "carica", return_value={"serie": {}, "film": {"x": {}}}):
+            r = ui_web_pagine.Pagine._calcola_uscite_extra(pag, lambda *a, **k: None)
+        nomi = [(v["titolo"], v["motivo"]) for v in r["voci"]]
+        # 3 fuori dai 30 giorni, 4 poco popolare, «Film mio» ce l'hai già
+        self.assertEqual(sorted(nomi), sorted([("Serie 1", "Consigliata per te"), ("Serie 2", "Popolare"),
+                                               ("Film nuovo", "Al cinema")]))
+        self.assertEqual([v["iso"] for v in r["voci"]], sorted(v["iso"] for v in r["voci"]))
+
+    def test_altri_consigli_del_giorno_con_gli_stessi_filtri(self):
+        """«Altri consigli» di un giorno (pagina 2 in poi): niente talk, reality, quotidiani; prima it/en."""
+        giorno = fra(5)
+
+        def det(sid, nome, lingua, generi=(), ep=3):
+            return {"name": nome, "original_language": lingua, "genres": [{"id": g} for g in generi],
+                    "next_episode_to_air": {"air_date": giorno, "season_number": 1, "episode_number": ep},
+                    "poster_path": "/p.jpg", "overview": "", "vote_average": 7}
+        dettagli = {11: det(11, "Talk show", "en", (10767,)), 12: det(12, "Reality", "en", (10764,)),
+                    13: det(13, "Quotidiano", "ko", ep=994), 14: det(14, "Drama coreano", "ko", (18,)),
+                    15: det(15, "Drama inglese", "en", (18,))}
+
+        def chiama(percorso, **k):
+            if percorso == "/discover/tv":
+                return {"results": [{"id": i, "popularity": 100 - i} for i in dettagli], "total_pages": 1}
+            if percorso.startswith("/tv/"):
+                return dettagli[int(percorso.split("/")[-1])]
+            if percorso == "/discover/movie":
+                return {"results": [{"id": 50, "title": "Film al cinema", "original_language": "it",
+                                     "popularity": 1}], "total_pages": 1}
+            raise AssertionError(percorso)
+
+        p = SimpleNamespace(dati=SimpleNamespace(_cache=lambda chiave, durata, fn: fn()),
+                            _miei=lambda: (lambda *_: None), lavori=SimpleNamespace(risultato=lambda k: None))
+        with mock.patch.object(tmdb, "attivo", return_value=True), \
+             mock.patch.object(tmdb, "chiama", side_effect=chiama), \
+             mock.patch.object(tmdb, "_anime", return_value=False), \
+             mock.patch.object(visti, "carica", return_value={"serie": {}, "film": {}}), \
+             mock.patch("core.da_vedere.contiene", return_value=False):
+            r = ui_web_pagine.Pagine.p_uscite_giorno(p, {"data": [giorno], "pagina": ["2"]})
+        titoli = [v["titolo"] for v in r["voci"]]
+        self.assertEqual(set(titoli), {"Drama coreano", "Drama inglese", "Film al cinema"}, titoli)
+        # profilo senza visti: italiano e inglese prima dello straniero, anche se meno popolari
+        self.assertLess(titoli.index("Film al cinema"), titoli.index("Drama coreano"))
+        self.assertLess(titoli.index("Drama inglese"), titoli.index("Drama coreano"))
+
     def _dettaglio(self, sid, nome, lingua="en", generi=(), episodio=12):
         return {
             "id": sid, "name": nome, "original_name": nome, "original_language": lingua,

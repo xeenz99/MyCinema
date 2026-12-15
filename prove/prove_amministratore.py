@@ -9,7 +9,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from core import streaming
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from core import streaming  # noqa: E402
 
 
 class ProveAmministratore(unittest.TestCase):

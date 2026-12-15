@@ -130,6 +130,25 @@ class ProveCartelleVersioneBeta(unittest.TestCase):
             self.assertEqual(launcher.leggi_manifest(manifest), ("1.8.0-beta.1", "1.7.14"))
             self.assertEqual(launcher.eseguibile_versione(radice, "1.8.0-beta.1"), exe)
 
+    def test_torna_indietro_aggiorna_active_txt_con_versione_beta(self):
+        with tempfile.TemporaryDirectory() as temporanea:
+            radice = Path(temporanea)
+            for versione in ("1.8.0-beta.1", "1.7.14"):
+                cartella = radice / "versions" / versione
+                cartella.mkdir(parents=True)
+                (cartella / "MyCinema.exe").touch()
+            manifest = radice / "active.txt"
+            manifest.write_text("1.8.0-beta.1\\n1.7.14\\n", encoding="utf-8")
+            with patch.object(rollback, "VERSIONE", "1.8.0-beta.1"), \\
+                 patch.object(rollback, "radice_installazione", return_value=str(radice)), \\
+                 patch.object(rollback, "backup_pre_beta", return_value=None), \\
+                 patch.object(rollback, "esporta_per_versione_precedente"), \\
+                 patch.object(rollback, "scarta_versione"), \\
+                 patch.object(rollback.sfondo, "NOME_LAUNCHER", "MyCinemaLauncher.exe"):
+                comando = rollback.torna_indietro()
+            self.assertEqual(comando, [str(radice / "MyCinemaLauncher.exe")])
+            self.assertEqual(manifest.read_text(encoding="utf-8"), "1.7.14\\n1.8.0-beta.1\\n")
+
     def test_torna_indietro_risolve_la_cartella_beta(self):
         with tempfile.TemporaryDirectory() as temporanea:
             radice = Path(temporanea)

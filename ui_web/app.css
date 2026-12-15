@@ -335,6 +335,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .pagina-genere .genere-filtro-riga .filtri button { flex: 0 0 auto; min-height: 40px; height: auto; padding: 8px 14px; white-space: nowrap; font-size: 13px; }
 .pagina-genere .genere-filtro-riga .chip-generi { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 7px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
 .pagina-genere .genere-filtro-riga .chip-generi button { flex: 0 0 auto; min-height: 40px; padding: 8px 14px; white-space: nowrap; font-size: 13px; }
+.pagina-genere .genere-filtro-riga button:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
 .pagina-genere .genere-scoperta { margin-top: 42px; }
 .pagina-genere .genere-scoperta h2 { margin: 0 0 18px; font-size: 26px; font-family: var(--font-titoli); }
 .pagina-genere .genere-scoperta .spiega { color: var(--tenue); font-size: 13px; }

@@ -59,7 +59,18 @@ def _copia_db(da, a, attesa=ATTESA_DB_S):
     transazione di lettura, rispetta l'attesa massima e se non ce la fa alza un errore: il backup fallisce
     pulito e riprova più tardi."""
     if os.path.exists(a):
-        os.remove(a)
+        # Ripristino: la destinazione è il database vivo, magari aperto (su Windows non si può cancellare).
+        # La sorgente qui è una copia di backup ferma, che nessuno usa: backup() non resta in attesa.
+        sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
+        try:
+            dest = sqlite3.connect(a, timeout=attesa)
+            try:
+                sorgente.backup(dest)
+            finally:
+                dest.close()
+        finally:
+            sorgente.close()
+        return
     sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
     try:
         sorgente.execute("VACUUM INTO ?", (a,))

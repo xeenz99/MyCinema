@@ -863,8 +863,14 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 @media (max-width: 640px) {
   :root { --barra: 0px; }
   body { font-size: 15px; }
+  /* Rispetta notch e area Home su iPhone/iPad senza coprire i controlli. */
+  #testata {
+    top: 0;
+    height: calc(62px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
   #barra {
-    inset: auto 0 0; width: 100%; height: 66px; padding: 5px 8px;
+    inset: auto 0 0; width: 100%; height: calc(66px + env(safe-area-inset-bottom, 0px)); padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
     flex-direction: row; gap: 4px; border-right: 0; border-top: 1px solid var(--bordo);
     overflow: hidden; background: rgba(7, 7, 11, .97);
     backdrop-filter: blur(20px);
@@ -895,15 +901,18 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 
   #contenuto { width: 100%; max-width: 100vw; }
   .pagina, .pagina-std, .scheda-testa, .scheda-info, .riquadro, .kpi-fila { min-width: 0; max-width: 100%; }
-  .pagina-std { width: 100%; padding: 88px 18px 24px; }
+  .pagina-std { width: 100%; padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }
   .riepilogo { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
   .riepilogo .etic, .riepilogo .bp { max-width: 100%; white-space: normal; height: auto; min-height: 26px; }
   .schede { max-width: 100%; }
   .schede button { max-width: 100%; white-space: normal; }
-  #testata { left: 0; right: 0; height: 62px; padding: 0 14px; gap: 8px; }
+  #testata {
+    left: 0; right: 0; height: calc(62px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 14px 0; gap: 8px;
+  }
   .cerca-veloce { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; height: 40px; }
   .stato { display: none; }
-  #contenuto { inset: 0 0 66px; }
+  #contenuto { inset: 0 0 calc(66px + env(safe-area-inset-bottom, 0px)); }
   .hero { height: 66vh; min-height: 390px; max-height: 560px; }
   .hero { width: 100vw; max-width: 100vw; }
   .hero-testi {
@@ -936,15 +945,15 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .avviso-home { gap: 10px; padding: 11px 12px; }
   .sezione { padding: 18px 18px 0; }
   .righe-consigli { margin: 10px -18px 0; }
-  .scheda-testa { align-items: flex-start; gap: 16px; padding: 84px 18px 16px; flex-direction: column; }
+  .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(84px + env(safe-area-inset-top, 0px)) 18px 16px; flex-direction: column; }
   .scheda-sfondo, .scheda-sfondo .img, .scheda-sfondo::after { min-height: 0; height: auto; }
   .scheda-sfondo .img, .scheda-sfondo::after { height: 460px; }
   .scheda-poster { width: 112px; border-radius: 12px; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }
   .scheda-info .trama { font-size: 14px; -webkit-line-clamp: 4; }
   .testa-pagina h1, .pagina-elenco h1, .testa-pagina h1 { font-size: clamp(30px, 8vw, 42px); }
-  .pagina-std { padding: 88px 18px 24px; }
-  .pagina-elenco { padding: 88px 18px 24px; }
+  .pagina-std { padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }
+  .pagina-elenco { padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }
   .pagina-elenco .griglia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
   .pagina-elenco .griglia .card { min-width: 0; }
   .persona-testa { gap: 18px; align-items: flex-start; flex-direction: column; }
@@ -957,7 +966,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .g-meta { font-size: 10px; }
   .g-etichetta { font-size: 9px; }
   .g-testa b { font-size: 18px; }
-  #lavori { left: 10px; right: 10px; bottom: 76px; width: auto; }
+  #lavori { left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: auto; }
   .ps-riga { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; }
   .ps-riga b { grid-column: 1; grid-row: 1; }
   .ps-riga .ps-dati { grid-column: 2; grid-row: 1; max-width: 62vw; text-align: right; white-space: normal; }
@@ -972,12 +981,16 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .ep .corpo { padding: 14px; }
   .ep .tr { -webkit-line-clamp: 3; }
   .persona .faccia { width: 92px; height: 92px; }
-  .modale-scatola { width: calc(100vw - 24px); max-height: 88vh; padding: 20px; }
+  .modale-scatola { width: calc(100vw - 24px); max-height: 88vh; max-height: 88dvh; padding: 20px; }
+
+  /* Evita lo zoom automatico di Safari quando si entra nei campi. */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
+  #avvisi { left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 
   /* Evita che intestazioni, pulsanti e pannelli del Centro controllo escano dal viewport. */
   #testata { width: 100%; min-width: 0; }
   .cerca-veloce { flex: 1 1 0; min-width: 0; width: auto; max-width: 100%; }
-  .pagina-std { padding: 88px 18px 24px; }
+  .pagina-std { padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }
   .riepilogo, .schede { flex-wrap: wrap; min-width: 0; }
   .riepilogo > .etic {
     flex: 1 1 100%;

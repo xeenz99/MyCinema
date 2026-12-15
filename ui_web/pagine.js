@@ -745,12 +745,13 @@ async function accountSottotitoli(d, poi) {
 // ================================================================== Cosa sta facendo
 // ultimo tentativo di backup (riuscito, parziale, fallito, interrotto) con l'errore, se c'è
 function esitoBackup(d) {
-  if (!d.backup_tentativo || !d.backup_esito || d.backup_esito === "riuscito") return "";
-  const nomi = { parziale: "PARZIALE, non utilizzabile", fallito: "non riuscito", interrotto: "interrotto" };
+  if (!d.backup_tentativo || !d.backup_esito) return "";
+  const nomi = { riuscito: "riuscito", parziale: "PARZIALE, non utilizzabile", fallito: "non riuscito", interrotto: "interrotto" };
   const quando = new Date(d.backup_tentativo);
   if (!isNaN(quando)) d = Object.assign({}, d, { backup_tentativo: quando.toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
-  return `<br><span style="color:var(--avviso, #f5a524)">Ultimo tentativo: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
-    + (d.backup_errore ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
+  const colore = d.backup_esito === "riuscito" ? "var(--ok, #43d29a)" : "var(--avviso, #f5a524)";
+  return `<br><span style="color:${colore}">Ultimo tentativo: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
+    + (d.backup_errore && d.backup_esito !== "riuscito" ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
 }
 // «Raccolta: …», «Raccolta: …» -> un solo riquadro «Raccolta» con le sue voci (nell'ordine in cui arrivano)
 const ICONE_SEZIONE = { Raccolta: IC.cartella, Telefono: IC.sinc, Jellyfin: IC.live, Backup: IC.copia };

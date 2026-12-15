@@ -105,11 +105,16 @@ class Dati:
                             for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
         else:
             per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
+        try:
+            aggiunto = max((os.path.getmtime(p) for episodi in s["locale"].values()
+                            for p in episodi.values() if isinstance(p, str) and os.path.isfile(p)), default=0)
+        except (OSError, AttributeError):
+            aggiunto = 0
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
-                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
+                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale), "aggiunto": aggiunto,
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
@@ -119,10 +124,14 @@ class Dati:
     def _film_breve(self, titolo, anno, percorso, info_film, d):
         from core import visti
         fi = info_film.get(percorso) or {}
+        try:
+            aggiunto = os.path.getmtime(percorso) if os.path.isfile(percorso) else 0
+        except OSError:
+            aggiunto = 0
         return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
-                "trama": fi.get("trama") or "",
-                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id")}
+                "generi": (fi.get("generi") or [])[:4], "trama": fi.get("trama") or "",
+                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):
         a = self.arc()

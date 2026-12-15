@@ -383,8 +383,15 @@ def prova_percorsi_dal_telefono_e_ritorno():
         r = Pagine.fai(p, {"azione": "finta", "sorgente": segnaposto, "_remoto": True})
         assert ricevuto[-1] == sorgente, ricevuto
         assert r["fatto"] == segnaposto   # e la risposta torna di nuovo coperta
-        Pagine.fai(p, {"azione": "finta", "sorgente": "…\\x #0000000000", "_remoto": True})
-        assert ricevuto[-1] == "…\\x #0000000000"
+        non_valido = "…\\x #0000000000"
+        prima = len(ricevuto)
+        r = Pagine.fai(p, {"azione": "finta", "dettagli": {"sorgente": [non_valido]}, "_remoto": True})
+        assert r == {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}, r
+        assert len(ricevuto) == prima, ricevuto                 # l'azione non deve partire
+
+        normale = "…testo normale"
+        r = Pagine.fai(p, {"azione": "finta", "sorgente": normale, "_remoto": True})
+        assert r["ok"] and ricevuto[-1] == normale, (r, ricevuto)
     finally:
         Pagine.DAL_TELEFONO = Pagine.DAL_TELEFONO - {"finta"}
     return "telefono: percorsi come segnaposto, ritradotti solo se dati dal PC; URL e dischi intatti"

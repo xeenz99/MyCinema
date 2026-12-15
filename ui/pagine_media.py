@@ -78,6 +78,9 @@ class Archivio:
             return
         cartella = cartella_media()
         if self.in_corso:
+            # una lettura è già in corso (es. subito dopo la pulizia automatica): ne faccio un'altra appena
+            # finisce, altrimenti un file appena cancellato resterebbe in libreria fino al giro successivo
+            self.ancora = True
             return
         if not cartella or not os.path.isdir(cartella):
             self.errore = (f"La cartella della libreria non si apre: {cartella}. Se è su un disco esterno o di rete, "
@@ -129,6 +132,9 @@ class Archivio:
                 if stop is None or not stop.is_set():
                     for fn in list(self.ascoltatori):
                         self.app.after(0, fn)
+                    if getattr(self, "ancora", False):
+                        self.ancora = False
+                        self.app.after(0, self.carica)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
         ciclo_vita.avvia_thread(self.app, stop, lavora, nome="caricamento-libreria")

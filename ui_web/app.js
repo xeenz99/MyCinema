@@ -12,6 +12,13 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto");
 let HOME = null;              // ultimi dati della home (servono anche a elenchi e ricerca)
+let HOME_T = 0;               // quando sono stati letti: elenchi e ricerca li rileggono se hanno più di 30 s
+// Prima un elenco usava la HOME letta all'apertura: un film cancellato dalla pulizia restava lì finché non
+// si tornava alla home. Ora si rilegge se è vecchia (la risposta del server è in cache, costa poco).
+async function homeFresca() {
+  if (!HOME || Date.now() - HOME_T > 30000) { HOME = await api("/api/home"); HOME_T = Date.now(); }
+  return HOME;
+}
 let timerHero = null;
 let ultimaRotta = location.hash || "#/home";
 let ritornoDettaglio = "#/home";
@@ -188,7 +195,7 @@ async function paginaHome() {
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }
-  HOME = d;
+  HOME = d; HOME_T = Date.now();
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
     ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="In evidenza">
@@ -611,7 +618,7 @@ async function paginaFilm(id) {
 const NOMI = { serie: "Serie TV", anime: "Anime", film: "Film" };
 const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
 async function paginaElenco(tipo) {
-  if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
+  try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
   if (!HOME.pronta) return paginaHome();
   const sulPc = HOME[tipo] || [];
   const ex = (HOME.ex || {})[tipo] || [];
@@ -680,7 +687,7 @@ function cerca(tutti, q) {
 }
 let CERCA_ULTIMA = "";
 async function paginaCerca(q) {
-  if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
+  try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
   const testo = (q || "").trim();
   CERCA_ULTIMA = testo;
   const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];

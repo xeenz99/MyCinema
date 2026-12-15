@@ -519,10 +519,10 @@ async function paginaFilm(id) {
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria</span>
-        ${f.saga.parti.some((p) => !p.hai && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
-      <div class="scorri">${f.saga.parti.map((p) => `<div class="card" style="${p.hai ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>')}</div>
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria${f.saga.parti.some((p) => p.visto) ? ` · ${f.saga.parti.filter((p) => p.visto).length} visti` : ""}</span>
+        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
+      <div class="scorri">${f.saga.parti.map((p) => `<div class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>'))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></div>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
@@ -577,7 +577,7 @@ async function paginaFilm(id) {
   const bs = $("#b-saga-lista");
   if (bs) bs.addEventListener("click", async (ev) => {
     ev.preventDefault();
-    const voci = f.saga.parti.filter((p) => !p.hai && !p.questo).map((p) => p.voce);
+    const voci = f.saga.parti.filter((p) => !p.hai && !p.visto && !p.questo).map((p) => p.voce);
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci });
     avviso(r.n ? `${r.n} film aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
   });
@@ -687,7 +687,7 @@ async function cercaOnline(testo) {
   }
   // saghe: quante ne hai e quali mancano
   for (const s of d.saghe || []) {
-    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
+    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.parti.some((x) => x.visto) ? ` · ${s.parti.filter((x) => x.visto).length} visti` : ""}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
   }
   if ((d.titoli || []).length) {
     parti.push(`<h2 class="titolo-sezione">Altri titoli online <span class="mini">${d.titoli.length}</span></h2>
@@ -713,13 +713,13 @@ function cardOnline(t, rif) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   const sotto = [t.anno, t.tipo === "film" ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV"].filter(Boolean).join(" · ");
   if (t.link) {
-    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">Ce l'hai</span>${voto}</div>
+    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? "Visto" : "Ce l'hai"}</span>${voto}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
   }
   return `<div class="card card-online"><div class="imm">${immagine(t.poster, t.titolo)}${voto}
-      <span class="sopra"><span class="sopra-dopo">Non ce l'hai</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+      ${t.visto ? '<span class="badge visto">Visto</span>' : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? "Visto, non è più sul PC" : "Non ce l'hai"}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div>
-    ${t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da vedere</button>`}</div>`;
+    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da vedere</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ Guarda su…

@@ -324,9 +324,11 @@ class Dati:
                 det = tmdb.dettagli_film(b["tmdb"]) or {}
                 if det.get("saga"):
                     mie = {catalogo.chiave(t) for t, _, _ in self.arc().film or []}
+                    dv = visti.carica()
                     for p in tmdb.saga(det["saga"]["id"]):
                         parti.append({"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")),
                                       "hai": catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"],
+                                      "visto": visti.film_visto(dv, p["titolo"]),
                                       "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"],
                                                "immagine": p.get("immagine"), "trama": p.get("trama"),
                                                "url": p.get("url"), "tmdb_id": p["id"]}})

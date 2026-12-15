@@ -54,6 +54,14 @@ class ProveCercaGlobale(unittest.TestCase):
         self.assertIsNone(s["parti"][1]["link"])
         self.assertEqual(s["parti"][1]["voce"]["tmdb_id"], 429617)
 
+    def test_saga_film_visto_anche_se_cancellato(self):
+        with patch("core.visti.carica", return_value={"film": {"spidermanfarfromhome": {"nome": "Far from Home"}},
+                                                     "serie": {}}), \
+             patch("core.catalogo.chiave", side_effect=lambda t: "".join(c for c in t.lower() if c.isalnum())):
+            d = self.cerca({"persone": [], "titoli": [], "saghe": [{"id": 1, "nome": "S", "sfondo": None,
+                            "parti": [film(429617, "Spider-Man: Far from Home"), film(634649, "No Way Home")]}]})
+        self.assertEqual([x["visto"] for x in d["saghe"][0]["parti"]], [True, False])
+
     def test_attore_con_i_titoli_che_hai(self):
         persona = {"titoli": [{"tipo": "serie", "id": 100088, "titolo": "The Last of Us", "anno": "2023", "ruolo": "Joel",
                                "immagine": None, "voto": 8.6, "trama": "", "url": None},

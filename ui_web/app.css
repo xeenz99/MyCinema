@@ -1207,3 +1207,5 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .cerca-persona { flex-direction: column; }
   .cerca-saga { margin: 26px -18px 0; }
 }
+/* etichetta (es. «84 mancanti») e voto nella stessa copertina: l'etichetta va sotto il voto, non ci finisce sopra */
+.card .imm:has(.voto-angolo) > .badge { top: 42px; }

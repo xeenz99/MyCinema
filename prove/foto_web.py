@@ -54,6 +54,7 @@ for ep in (1, 2, 3, 4):
 for ep in range(1, 11):
     visti.segna("Dark", 1, ep, True)
 visti.segna_film("Inception", True, 2010)
+visti.segna_film("Seguito che non hai", True, 2019)  # visto ma non più sul PC (saga della ricerca)
 
 
 class Finta:

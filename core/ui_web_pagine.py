@@ -449,7 +449,7 @@ class Pagine:
 
     def p_cerca(self, q):
         """Ricerca globale: attori e registi (con quelli che hai), saghe (quante ne hai), titoli online."""
-        from core import da_vedere, tmdb
+        from core import da_vedere, tmdb, visti
         testo = (q.get("q") or [""])[0].strip()[:80]
         if not tmdb.attivo():
             return {"tmdb": False}
@@ -460,6 +460,12 @@ class Pagine:
         except Exception as exc:
             return {"tmdb": True, "errore": str(exc), "persone": [], "saghe": [], "titoli": []}
         mio = self._miei()
+        dv = visti.carica()
+
+        def visto(tipo, titolo):
+            if tipo == "film":
+                return visti.film_visto(dv, titolo)
+            return bool((dv["serie"].get(catalogo.chiave(titolo)) or {}).get("episodi"))
 
         def scheda(t):
             tipo = t.get("tipo") or "serie"
@@ -469,7 +475,7 @@ class Pagine:
             link = mio(tipo, t.get("id"), titolo)
             return {"titolo": titolo, "anno": t.get("anno") or "", "voto": t.get("voto"), "poster": _img(t.get("immagine")),
                     "tipo": "anime" if t.get("anime") and tipo != "film" else tipo, "trama": t.get("trama") or "",
-                    "link": link, "voce": None if link else voce,
+                    "link": link, "voce": None if link else voce, "visto": visto(tipo, titolo),
                     "in_lista": False if link else da_vedere.contiene(voce)}
 
         persone = []

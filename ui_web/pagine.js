@@ -522,7 +522,7 @@ function paginaSenzaCartella(titolo) {
         pannelli[k].hidden = k !== id;
         const b=nav.querySelector('[data-sezione="'+k+'"]'); b.classList.toggle("attivo",k===id); b.setAttribute("aria-current",k===id?"page":"false");
       }
-      if (aggiorna && location.hash !== "#/impostazioni/"+id) history.pushState(null,"","#/impostazioni/"+id);
+      if (aggiorna && location.hash !== "#/impostazioni/"+id) location.hash = "#/impostazioni/"+id;
     };
     const iniziale = (location.hash.split("/")[2] || "generale").split("?")[0];
     seleziona(iniziale,false);
@@ -540,7 +540,6 @@ function paginaSenzaCartella(titolo) {
       }
       if(prima){for(const [id] of gruppi)nav.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo",id===prima);}
     });
-    window.addEventListener("popstate",()=>seleziona((location.hash.split("/")[2]||"generale").split("?")[0],false),{once:false});
   }
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); vai(); } };
 }

@@ -436,21 +436,6 @@ def prova_tutte_le_pagine_remote_senza_dati_trappola():
     return f"telefono: {len(nomi)} dispatcher p_* verificati con dati finti, nessun segreto o percorso"
 
 
-if __name__ == "__main__":
-    print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
-    print("OK", prova_server_solo_locale_e_chiave())
-    print("OK", prova_telefono_solo_con_sessione_del_pin())
-    print("OK", prova_origine_e_scadenza_sessione())
-    print("OK", prova_elenco_azioni_dal_telefono())
-    print("OK", prova_riassunto_credenziali_non_espone_segreti())
-    print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
-    print("OK", prova_accesso_ripulisce_sessioni_scadute())
-    print("OK", prova_backoff_pin_per_ip_persistente())
-    print("OK", prova_pin_dimentica_ripulisce_e_sopravvive_al_file_rovinato())
-    print("OK", prova_pin_accessi_contemporanei())
-    print("OK", prova_percorsi_dal_telefono_e_ritorno())
-    print("OK", prova_tutte_le_pagine_remote_senza_dati_trappola())
-
 
 def prova_html_e_js_serviti_senza_segreti_jellyfin():
     """Le risposte statiche HTML/JS non incorporano token, identificativi o indirizzi Jellyfin."""
@@ -486,3 +471,17 @@ def prova_html_e_js_serviti_senza_segreti_jellyfin():
     return "HTML e JS statici serviti senza token, ID, host o percorsi Jellyfin"
 
 
+if __name__ == "__main__":
+    print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
+    print("OK", prova_server_solo_locale_e_chiave())
+    print("OK", prova_telefono_solo_con_sessione_del_pin())
+    print("OK", prova_origine_e_scadenza_sessione())
+    print("OK", prova_elenco_azioni_dal_telefono())
+    print("OK", prova_riassunto_credenziali_non_espone_segreti())
+    print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
+    print("OK", prova_accesso_ripulisce_sessioni_scadute())
+    print("OK", prova_backoff_pin_per_ip_persistente())
+    print("OK", prova_pin_dimentica_ripulisce_e_sopravvive_al_file_rovinato())
+    print("OK", prova_pin_accessi_contemporanei())
+    print("OK", prova_percorsi_dal_telefono_e_ritorno())
+    print("OK", prova_tutte_le_pagine_remote_senza_dati_trappola())

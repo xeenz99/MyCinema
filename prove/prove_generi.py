@@ -1,0 +1,104 @@
+"""Prove Blocco 20: dati server-side, normalizzazione e struttura della pagina Generi."""
+
+import json
+import os
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_generi_"))
+
+from core.ui_web_pagine import Pagine  # noqa: E402
+
+
+def dati_finti():
+    return {
+        "pronta": True,
+        "serie": [{"id": "serie-pc", "tipo": "serie", "titolo": "Serie PC", "generi": ["Dramma", "Crime"],
+                   "visti": 2, "totale": 8, "aggiunto": 100, "poster": None}],
+        "anime": [{"id": "anime-pc", "tipo": "anime", "titolo": "Anime PC", "generi": ["Dramma"],
+                   "visti": 8, "totale": 8, "aggiunto": 90, "poster": None}],
+        "film": [{"id": "film-pc", "tipo": "film", "titolo": "Film PC", "generi": ["DRÁMMA"],
+                  "visto": False, "aggiunto": 80, "poster": None}],
+        "ex": {"serie": [{"id": "ex-serie", "tipo": "serie", "titolo": "Serie ex", "generi": ["Dramma"],
+                          "ex": True, "visti": 4, "totale": 8}],
+               "anime": [], "film": [{"id": "ex-film", "tipo": "film", "titolo": "Film ex",
+                                       "generi": ["Dramma"], "ex": True, "visto": True}]},
+    }
+
+
+def pagina_finta():
+    dati = SimpleNamespace(home=dati_finti, _cache=lambda _k, _s, fn: fn())
+    p = Pagine(SimpleNamespace(), dati)
+    p._miei = lambda: (lambda _tipo, _id, _titolo: None)
+    return p
+
+
+def prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti():
+    p = pagina_finta()
+    with patch("core.tmdb.attivo", return_value=False):
+        r = p.p_genere({"genere": ["dràmma"], "scoperta": ["0"]})
+    titoli = {x["titolo"] for x in r["titoli"]}
+    assert r["pronta"] and not r["tmdb"]
+    assert titoli == {"Serie PC", "Anime PC", "Film PC", "Serie ex", "Film ex"}, titoli
+    assert "Crime" in r["altri_generi"]
+    return "serie, anime, film ed ex inclusi; confronto senza maiuscole/accenti"
+
+
+def prova_discover_server_side_senza_esporre_chiave():
+    p = pagina_finta()
+    def chiama(percorso, **_kw):
+        if percorso == "/discover/movie":
+            return {"results": [{"id": 901, "genre_ids": [18], "title": "Film da scoprire",
+                                 "release_date": "2024-01-01", "poster_path": None}]}
+        if percorso == "/discover/tv":
+            return {"results": [{"id": 902, "genre_ids": [18], "name": "Serie da scoprire",
+                                 "first_air_date": "2023-01-01", "poster_path": None}]}
+        return {}
+    with patch("core.tmdb.attivo", return_value=True), \
+         patch("core.tmdb.generi", side_effect=lambda tipo: {18: "Dramma"}), \
+         patch("core.tmdb.chiama", side_effect=chiama), \
+         patch("core.tmdb._film", return_value={"id": 901, "titolo": "Film da scoprire", "anno": "2024",
+             "trama": "Trama", "immagine": None, "voto": 7.5, "url": None}), \
+         patch("core.tmdb._serie_breve", return_value={"id": 902, "nome": "Serie da scoprire", "anno": "2023",
+             "trama": "Trama", "immagine": None, "voto": 8, "url": None}), \
+         patch("core.tmdb._anime", return_value=False), \
+         patch("core.visti.carica", return_value={"film": {}, "serie": {}}), \
+         patch("core.visti.film_visto", return_value=False), \
+         patch("core.da_vedere.contiene", return_value=False):
+        r = p.p_genere({"genere": ["Dramma"], "scoperta": ["1"]})
+    assert r["tmdb"] and len(r["scoperta"]) == 2, r
+    assert {x["titolo"] for x in r["scoperta"]} == {"Film da scoprire", "Serie da scoprire"}
+    assert all(x["voce"]["tmdb_id"] and x["link"] is None for x in r["scoperta"])
+    assert "tmdb_chiave" not in json.dumps(r) and "api_key" not in json.dumps(r)
+    return "discover movie/TV eseguito dal backend; card con ID TMDB e nessuna chiave nel JSON"
+
+
+def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
+    with open(os.path.join(ROOT, "ui_web", "app.js"), encoding="utf-8") as f:
+        js = f.read()
+    with open(os.path.join(ROOT, "ui_web", "app.css"), encoding="utf-8") as f:
+        css = f.read()
+    assert 'href="#/genere/${encodeURIComponent(g)}"' in js
+    assert 'aria-label="Vedi tutti i titoli:' in js
+    assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
+    assert "data-genere-altro" in js and "Azzera filtri" in js
+    assert "genere-filtro-riga" in css and "overflow-x: auto" in css
+    assert "api.themoviedb.org" not in js and "tmdb_chiave" not in js and "api_key" not in js
+    return "chip link, filtri URL/AND, layout scorrevole e nessuna chiave TMDB nel JS"
+
+
+def main():
+    prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti,
+             prova_discover_server_side_senza_esporre_chiave,
+             prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
+    for fn in prove:
+        print("OK", fn.__name__ + ":", fn())
+    print(f"\\n{len(prove)} prove Generi superate")
+
+
+if __name__ == "__main__":
+    main()

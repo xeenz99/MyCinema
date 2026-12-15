@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from core import catalogo, impostazioni
+from core import android, catalogo, impostazioni
 
 TITOLO_FINESTRA = "MyCinema"
 
@@ -461,7 +461,7 @@ class Server:
         self.porta = None
         self.finestra = None   # il processo della finestra
         self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
-        self._tentativi = []    # tentativi di PIN sbagliati (contro chi prova a indovinarlo)
+        self._pin_lock = threading.RLock()
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
@@ -480,15 +480,53 @@ class Server:
         return any(secrets.compare_digest(impronta, k) and isinstance(v, dict)
                    and _numero(v.get("scadenza")) > ora for k, v in sessioni.items())
 
-    def accedi(self, pin, nome):
+    @staticmethod
+    def _file_tentativi_pin():
+        # Il file contiene solo impronte SHA-256 degli IP e tempi/contatori: mai IP o altri dati personali.
+        return os.path.join(android.cartella_dati(), "web_pin_tentativi.json")
+
+    def _carica_tentativi_pin(self):
+        try:
+            with open(self._file_tentativi_pin(), encoding="utf-8") as f:
+                dati = json.load(f)
+            return dati if isinstance(dati, dict) else {}
+        except (OSError, ValueError, UnicodeError):
+            return {}
+
+    def _salva_tentativi_pin(self, dati):
+        # Scrittura atomica come per le impostazioni, per non perdere lo stato in caso di arresto.
+        impostazioni._scrivi_atomico(self._file_tentativi_pin(),
+                                     json.dumps(dati, ensure_ascii=False, separators=(",", ":")))
+
+    def accedi(self, pin, nome, indirizzo_ip="127.0.0.1"):
         ora = time.time()
-        self._tentativi = [t for t in self._tentativi if ora - t < 600]
-        if len(self._tentativi) >= 6:
-            return None, "Troppi tentativi: riprova fra qualche minuto."
-        giusto = str(impostazioni.carica().get("web_pin") or "")
-        if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
-            self._tentativi.append(ora)
-            return None, "PIN sbagliato."
+        impronta_ip = hashlib.sha256(str(indirizzo_ip or "sconosciuto").encode("utf-8")).hexdigest()
+        with getattr(self, "_pin_lock", threading.RLock()):
+            tentativi = self._carica_tentativi_pin()
+            stato = tentativi.get(impronta_ip) or {}
+            bloccato_fino = _numero(stato.get("bloccato_fino"))
+            if bloccato_fino > ora:
+                minuti = max(1, int((bloccato_fino - ora + 59) // 60))
+                return None, f"Troppi tentativi: riprova fra {minuti} minuti."
+            giusto = str(impostazioni.carica().get("web_pin") or "")
+            if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
+                conteggio = max(0, int(_numero(stato.get("conteggio")))) + 1
+                attese = (60, 120, 300, 900)
+                attesa = attese[min(conteggio - 1, len(attese) - 1)]
+                tentativi[impronta_ip] = {"conteggio": conteggio, "ultimo": ora,
+                                           "bloccato_fino": ora + attesa}
+                try:
+                    self._salva_tentativi_pin(tentativi)
+                except OSError:
+                    logging.exception("salvataggio blocco tentativi PIN")
+                    return None, "Accesso temporaneamente non disponibile."
+                return None, "PIN sbagliato."
+            tentativi.pop(impronta_ip, None)
+            try:
+                self._salva_tentativi_pin(tentativi)
+            except OSError:
+                logging.exception("salvataggio stato PIN")
+                return None, "Accesso temporaneamente non disponibile."
         tok = secrets.token_urlsafe(32)
         # le sessioni scadute (o vecchie, senza scadenza) non valgono più: via dal file e dall'elenco dispositivi
         sessioni = {k: v for k, v in (impostazioni.carica().get("web_sessioni") or {}).items()
@@ -604,7 +642,8 @@ class Server:
                         corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                     except Exception:
                         corpo = {}
-                    tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120])
+                    ip = getattr(self, "client_address", ("sconosciuto",))[0]
+                    tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120], ip)
                     if not tok:
                         return self._manda(200, {"ok": False, "errore": errore})
                     corpo = json.dumps({"ok": True}).encode()

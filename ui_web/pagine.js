@@ -453,7 +453,10 @@ let SCHEDA_CONS = "serie";
 const CONS = { ordine: "per_te", genere: "", inizio: {} };   // inizio: da quale consiglio parte la pagina, per scheda
 const PER_PAGINA = 12;
 function perche(c) {
-  if (!c.perche.length) return "";
+  if (!c.perche.length) {
+    const lib = c.perche_libreria || [];
+    return lib.length ? `Simile a ${lib.join(" e ")}, che hai in libreria` : "";
+  }
   if (c.perche_generi) return `Come le tue: ${c.perche.join(", ")}`;
   const nomi = c.perche.slice(0, 2);
   return `Perché hai visto ${nomi.join(" e ")}${c.perche.length > 2 ? " e altri" : ""}`;
@@ -733,6 +736,15 @@ async function accountSottotitoli(d, poi) {
 }
 
 // ================================================================== Cosa sta facendo
+// ultimo tentativo di backup (riuscito, parziale, fallito, interrotto) con l'errore, se c'è
+function esitoBackup(d) {
+  if (!d.backup_tentativo || !d.backup_esito || d.backup_esito === "riuscito") return "";
+  const nomi = { parziale: "PARZIALE, non utilizzabile", fallito: "non riuscito", interrotto: "interrotto" };
+  const quando = new Date(d.backup_tentativo);
+  if (!isNaN(quando)) d = Object.assign({}, d, { backup_tentativo: quando.toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
+  return `<br><span style="color:var(--avviso, #f5a524)">Ultimo tentativo: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
+    + (d.backup_errore ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
+}
 // «Raccolta: …», «Raccolta: …» -> un solo riquadro «Raccolta» con le sue voci (nell'ordine in cui arrivano)
 const ICONE_SEZIONE = { Raccolta: IC.cartella, Telefono: IC.sinc, Jellyfin: IC.live, Backup: IC.copia };
 function gruppiAttese(attese) {
@@ -1090,7 +1102,7 @@ P.impostazioni = () => apri(async () => {
           + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
       </div>
       <div>
-        ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo: ${esc(d.backup_ultimo)}`)
+        ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo riuscito: ${esc(d.backup_ultimo)}${esitoBackup(d)}`)
           + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
             ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
         ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo"))

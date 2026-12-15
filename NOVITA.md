@@ -12,3 +12,12 @@
 - Quando giochi a schermo intero MyCinema si fa da parte: le anteprime di Jellyfin (che usano la scheda video) si fermano del tutto, backup, controllo sigle e aggiornamenti aspettano che hai finito, mentre Raccolta e telefono continuano piano. Lo vedi in «Cosa sta facendo › In attesa».
 - Anche mentre giochi la pulizia automatica aspetta e la fa a fine partita, tutta insieme.
 - Le copertine vecchie vengono ricompresse solo quando il PC è libero (non mentre guardi o giochi).
+
+**Backup e ripristino ancora più sicuri** (con ChatGPT)
+- Il backup ora ha un esito chiaro: riuscito, parziale (non utilizzabile), non riuscito o interrotto. Lo vedi in Impostazioni › Backup, con l'ultimo errore.
+- Anche il ripristino non può più restare in attesa all'infinito su un database occupato, e la copia di un database molto grande si può interrompere.
+- Un ripristino interrotto (per esempio per un'interruzione di corrente) viene completato o annullato da solo al riavvio.
+- Nel registro del backup non compaiono più percorsi personali del PC.
+
+**Consigliati**
+- «Perché hai visto…» compare solo per quello che hai visto davvero. Una serie scaricata ma mai iniziata (come Dexter) conta poco e compare come «Simile a Dexter, che hai in libreria».

@@ -212,11 +212,12 @@ def generi(tipo):
 def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
     """Consigli di TMDB pesati su quanto ti è piaciuta ogni sorgente.
 
-    sorgenti: [{"tipo": "tv"|"movie", "id", "nome", "peso"}] (peso alto = finita, vista di recente, guardata molto).
+    sorgenti: [{"tipo": "tv"|"movie", "id", "nome", "peso", "visto"}] (peso alto = finita, vista di recente,
+    guardata molto; «visto» False = solo in libreria: niente riga «Perché hai visto…»).
     Ogni consiglio porta «perche» (i nomi delle sorgenti che lo hanno suggerito, la più pesante prima), «generi»,
     «punteggio» e «popolarita». In più «righe»: per le sorgenti più pesanti, i loro consigli («Perché hai visto…»)."""
     visti = set(gia_visti)
-    punti, dati, motivi, per_sorgente = {}, {}, {}, []
+    punti, dati, motivi, in_libreria, per_sorgente = {}, {}, {}, {}, []
     nomi_generi = {"tv": generi("tv"), "movie": generi("movie")}
     for s in sorted(sorgenti, key=lambda x: -x["peso"]):
         if s["peso"] <= 0:
@@ -230,17 +231,22 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
             # più in alto nella lista della sorgente = più simile
             punti[k] = punti.get(k, 0) + s["peso"] * (1 + (r.get("vote_average") or 0) / 10) * (1 - pos / 40)
             dati[k] = r
-            motivi.setdefault(k, [])
-            if s["nome"] not in motivi[k]:
-                motivi[k].append(s["nome"])
+            # «Perché hai visto X» solo se X l'hai visto davvero: una serie solo scaricata (mai iniziata) conta
+            # poco nei punti e compare come «che hai in libreria», mai come «hai visto»
+            dove = motivi if s.get("visto", True) else in_libreria
+            dove.setdefault(k, [])
+            if s["nome"] not in dove[k]:
+                dove[k].append(s["nome"])
             suoi.append(k)
-        per_sorgente.append((s, suoi))
+        if s.get("visto", True):
+            per_sorgente.append((s, suoi))
 
     def voce(k):
         tipo, rid = k
         r = dati[k]
         v = _film(r) if tipo == "movie" else _serie_breve(r)
-        v.update({"perche": motivi.get(k, [])[:3], "punteggio": round(punti.get(k, 0), 3),
+        v.update({"perche": motivi.get(k, [])[:3], "perche_libreria": in_libreria.get(k, [])[:2],
+                  "punteggio": round(punti.get(k, 0), 3),
                   "popolarita": r.get("popularity") or 0, "chiave": f"{tipo}:{rid}",
                   "generi": [nomi_generi[tipo].get(g) for g in r.get("genre_ids") or [] if nomi_generi[tipo].get(g)]})
         return v

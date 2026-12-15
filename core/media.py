@@ -327,13 +327,14 @@ def consigliati_divisi(analisi, film=(), forza=False):
                 if i.get("fonte") != "tmdb" or not i.get("id"):
                     continue
                 voce_visti = (d.get("serie") or {}).get(catalogo.chiave(s["nome"])) or {}
-                sorgenti.append({"tipo": "tv", "id": i["id"], "nome": i.get("nome") or s["nome"],
+                visto = bool(s.get("n_visti") or voce_visti.get("episodi"))
+                sorgenti.append({"tipo": "tv", "id": i["id"], "nome": i.get("nome") or s["nome"], "visto": visto,
                                  "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values())})
                 gia.add(("tv", i["id"]))
             for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
                 titolo = f.get("titolo") or ""
                 v = (d.get("film") or {}).get(catalogo.chiave(titolo))
-                sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo,
+                sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo, "visto": bool(v),
                                  "peso": peso_film(bool(v), (v or {}).get("data"))})
                 gia.add(("movie", f["id"]))
             out = tmdb.consigli_pesati(sorgenti, gia)

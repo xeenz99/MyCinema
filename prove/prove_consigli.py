@@ -65,6 +65,21 @@ class ProveConsigliPesati(unittest.TestCase):
         self.assertEqual(out["righe"][1]["gruppo"], "film")
 
 
+    def test_mai_vista_niente_perche_hai_visto(self):
+        """Dexter scaricata ma mai iniziata: niente riga «Perché hai visto Dexter» né «hai visto» nei motivi."""
+        sorgenti = [{"tipo": "tv", "id": 1, "nome": "Dark", "peso": 4, "visto": True},
+                    {"tipo": "tv", "id": 2, "nome": "Dexter", "peso": 0.3, "visto": False},
+                    {"tipo": "movie", "id": 5, "nome": "Dune", "peso": 2, "visto": True}]
+        with patch.object(tmdb, "chiama", side_effect=self.chiama):
+            out = tmdb.consigli_pesati(sorgenti, gia_visti={("tv", 1), ("tv", 2), ("movie", 5)})
+        self.assertNotIn("Dexter", [r["sorgente"] for r in out["righe"]])
+        s11 = next(v for v in out["serie"] if v["nome"] == "S11")   # consigliato da Dark e da Dexter
+        self.assertEqual(s11["perche"], ["Dark"])
+        self.assertEqual(s11["perche_libreria"], ["Dexter"])
+        s20 = next(v for v in out["serie"] if v["nome"] == "S20")   # solo da Dexter
+        self.assertEqual((s20["perche"], s20["perche_libreria"]), ([], ["Dexter"]))
+
+
 class ProveScartati(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

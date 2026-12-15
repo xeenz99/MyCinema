@@ -1471,6 +1471,8 @@ class Pagine:
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco()[:30],
+                "backup_tentativo": imp.get("backup_ultimo_tentativo") or "", "backup_esito": imp.get("backup_ultimo_esito") or "",
+                "backup_errore": imp.get("backup_ultimo_errore") or "",
                 "ritorno": self._ritorno()}
 
     @staticmethod

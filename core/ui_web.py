@@ -676,7 +676,8 @@ class Server:
                 try:
                     import ipaddress
                     peer = ipaddress.ip_address(str(self.client_address[0]))
-                    return bool(peer.is_loopback and getattr(server, "httpd_tel", None) is self.server)
+                    return bool(peer == ipaddress.ip_address("127.0.0.1") and
+                                getattr(server, "httpd_tel", None) is self.server)
                 except (ValueError, AttributeError, IndexError, TypeError):
                     return False
 

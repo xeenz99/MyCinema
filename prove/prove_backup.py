@@ -217,6 +217,33 @@ class ProveBackup(unittest.TestCase):
                                 for c in chiamate))
             self.assertFalse(any(c[0] == "backup_ultimo" for c in chiamate))
 
+    def test_backup_parziale_registra_esito_e_non_viene_pubblicato(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            for nome in ("a_ok.json", "b_ko.json"):
+                with open(os.path.join(sorgente, nome), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            copia_originale = backup.shutil.copy2
+            def copia_selettiva(src, dst, *args, **kwargs):
+                if src.endswith("b_ko.json"):
+                    raise OSError("permesso negato")
+                return copia_originale(src, dst, *args, **kwargs)
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                 mock.patch.object(backup.shutil, "copy2", side_effect=copia_selettiva), \\
+                 mock.patch.object(backup.impostazioni, "imposta") as salva:
+                with self.assertRaises(backup.BackupParzialeError):
+                    backup.fai(log=lambda *_: None)
+            self.assertEqual(os.listdir(destinazione), [])
+            chiamate = [c.args for c in salva.call_args_list]
+            self.assertIn(("backup_ultimo_esito", "parziale"), chiamate)
+            self.assertTrue(any(c[0] == "backup_ultimo_errore" and "permesso negato" in c[1]
+                                for c in chiamate))
+            self.assertFalse(any(c[0] == "backup_ultimo" for c in chiamate))
+
     def test_rotazione_non_elimina_copie_di_sicurezza_ripristino(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

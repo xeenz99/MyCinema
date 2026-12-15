@@ -1303,6 +1303,10 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   /* scelte a segmenti (es. «Riposo dopo» con «Altro…»): sul telefono vanno a capo invece di uscire dallo schermo */
   .segmenti, .scelta-minuti { flex-wrap: wrap; max-width: 100%; height: auto; }
   .opzione:has(.scelta-minuti), .opzione:has(.segmenti) { flex-wrap: wrap; }
+  /* percorsi lunghi (cartelle) in carattere fisso: vanno a capo invece di spingere fuori il bottone accanto */
+  .mono { overflow-wrap: anywhere; word-break: break-all; }
+  .opzione .testo-op { min-width: 0; }
+  .opzione:has(> .bp) { flex-wrap: wrap; }
   .titolo-sezione .mini, .stagioni button .mini, .stagioni button[data-st] .mini, .ep .stato-ep { font-size: 12px; }
   .tondo[style] { width: 44px !important; height: 44px !important; }   /* «Togli» della Raccolta ha 34 px nello stile */
 }

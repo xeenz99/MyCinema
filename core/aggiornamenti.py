@@ -98,7 +98,7 @@ def controlla(timeout=10, canale="stabile"):
         return _info_release(rel)
     if canale != "beta":
         raise ValueError("Canale aggiornamenti non riconosciuto.")
-    req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases?per_page=30", headers=UA)
+    req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases?per_page=100", headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         releases = json.loads(resp.read().decode())
     candidati = []

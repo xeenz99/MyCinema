@@ -97,6 +97,23 @@ def prova_azione_interruttore_https_salva_solo_se_serve_ok():
     return "interruttore UI: persiste solo dopo Serve riuscito; errore non salva"
 
 
+def prova_dati_pagina_telefono_esponono_https_solo_localmente():
+    from types import SimpleNamespace
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    p.app = SimpleNamespace(ui=SimpleNamespace(httpd_tel=object(),
+                             tailscale_stato=lambda: {"attivo": True, "nome_https": "https://my-pc.example.ts.net", "errore": ""}))
+    p._indirizzi_telefono = lambda: [{"dove": "Indirizzo sicuro (HTTPS)", "url": "https://my-pc.example.ts.net"}]
+    dati = {"web_telefono": True, "web_pin": "123456", "web_tailscale_https": True, "web_sessioni": {}}
+    with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati):
+        locale = Pagine.p_telefono_web(p, {})
+        remoto = Pagine.p_telefono_web(p, {"_remoto": True})
+    assert locale["tailscale_https"] and locale["tailscale"]["nome_https"] == "https://my-pc.example.ts.net"
+    assert locale["indirizzi"][0]["url"].startswith("https://")
+    assert remoto == {"attivo": True}
+    return "pagina Telefono: link HTTPS e stato disponibili localmente, nessun dato extra remoto"
+
+
 def prova_manifest_e_service_worker_senza_cache_api_video():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "ui_web", "manifest.json"), encoding="utf-8") as f:
@@ -122,5 +139,6 @@ if __name__ == "__main__":
                   prova_stato_nome_https_e_istruzioni_dns, prova_rollback_serve_se_nome_https_assente,
                   prova_errore_privilegi_senza_elevazione,
                   prova_azione_interruttore_https_salva_solo_se_serve_ok,
+                  prova_dati_pagina_telefono_esponono_https_solo_localmente,
                   prova_manifest_e_service_worker_senza_cache_api_video):
         print("OK", prova())

@@ -33,10 +33,10 @@ Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo l
 - [x] Aggiunto controllo non distruttivo `PRAGMA integrity_check` per SQLite, con esito esplicito.
 - [x] Verifica dimensioni e SHA-256 delle copie nei backup pre-beta, con inventario nel manifest.
 - [x] Controllo preventivo dello spazio libero con margine prima di avviare la copia pre-beta.
-- Protezione da interruzioni durante la creazione del backup.
+- [x] Protezione da interruzioni durante la creazione del backup.
 - [x] Ripristino controllato con copia di sicurezza, journal persistente e recupero/rollback al successivo avvio dopo un'interruzione.
 - [x] Salvataggio atomico e recuperabile delle impostazioni: copia .bak, preservazione dei JSON corrotti e recupero senza sovrascrittura durante la lettura.
-- Log coerenti, con errori utili e senza segreti.
+- Log coerenti, con errori utili e senza segreti. (prossimo controllo)
 
 ## Fase 2 — Stabilità e prestazioni
 
@@ -75,6 +75,6 @@ Una modifica è pronta quando:
 
 - Il backup attuale continua dopo alcuni errori di copia e può quindi produrre una cartella incompleta: va distinto chiaramente un backup completo da uno parziale.
 - [x] Il recupero delle impostazioni JSON ora preserva una copia diagnostica del file danneggiato, tenta il ripristino da `.bak` e non modifica il file originale durante il caricamento. Se non esiste una copia valida, usa i valori predefiniti solo in memoria.
-- Il database SQLite usa WAL e un lock condiviso: il controllo `integrity_check` è disponibile; restano da ampliare le prove su concorrenza, chiusura e riapertura.
+- [x] Il database SQLite usa WAL e un lock condiviso: `integrity_check` e prove su cache concorrenti, cambio percorso, chiusura, riapertura e salvataggi non serializzabili verificati su Windows.
 - Il server HTTP locale usa loopback e token casuale; prima di estendere l'accesso alla LAN andranno progettati autenticazione, origine delle richieste e gestione dei token.
 

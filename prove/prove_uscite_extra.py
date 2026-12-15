@@ -152,7 +152,8 @@ class ProveUsciteExtra(unittest.TestCase):
         nomi_serie = [x["titolo"] for x in voci if x["tipo"] == "serie"]
         nomi_film = [x["titolo"] for x in voci if x["tipo"] == "film"]
         self.assertEqual(nomi_serie, ["Serie italiana", "Serie inglese"])
-        self.assertEqual(nomi_film, ["Film inglese", "Film italiano"])
+        # i film «Al cinema» escono nei cinema italiani: anche un film francese resta, ma dopo it/en
+        self.assertEqual(nomi_film, ["Film inglese", "Film italiano", "Film francese"])
         self.assertTrue(all("_priorita_lingua" not in x for x in voci))
 
     def test_profilo_con_visti_mantiene_ordine_di_popolarita(self):

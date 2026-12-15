@@ -385,12 +385,14 @@ P.uscite = () => apri(async () => {
         <span class="g-poster">${immagine(x.poster, nome)}${etichetta ? `<span class="g-etichetta">${esc(etichetta)}</span>` : ""}</span>
         <span class="g-titolo">${esc(nome)}</span><span class="g-meta">${esc(meta)}</span></a>`;
   };
+  // PC: una locandina grande per giorno (7 colonne: due affiancate sarebbero minuscole); telefono: due in fila
+  const perCasella = window.matchMedia("(max-width: 640px)").matches ? 2 : 1;
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
     return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}">
       <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">
         <span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></button>
-      <div class="g-voci">${voci.slice(0, 2).map(vocCal).join("")}${voci.length > 2 ? `<span class="g-altri">+${voci.length - 2}</span>` : ""}</div></div>`;
+      <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
   const gruppi = [["Oggi", (x) => x.giorni === 0], ["Domani", (x) => x.giorni === 1], ["Questa settimana", (x) => x.giorni > 1 && x.giorni <= 7],
@@ -432,7 +434,7 @@ P.uscite = () => apri(async () => {
   </div>`;
   $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
   const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra), ex.attivo && ex.tmdb);
-  $("[data-apri-giorno]").forEach((b) => {
+  $$("[data-apri-giorno]").forEach((b) => {
     b.addEventListener("click", () => apriGiorno(b.dataset.apriGiorno));
   });
   $$("[data-extra-lista]").forEach((b) => b.onclick = async () => {

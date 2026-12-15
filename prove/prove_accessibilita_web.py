@@ -162,10 +162,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_calendario_uscite_espone_date_e_episodi_ai_lettori_di_schermo(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        # il giorno è un pulsante (apre le uscite di quel giorno), raggiungibile da tastiera, con la data letta per intero
-        self.assertIn('tabindex="0" role="button" aria-label="Uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}"', pagine)
-        self.assertIn('ev.key === "Enter" || ev.key === " "', pagine)
-        self.assertIn('aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}"', pagine)
+        # il giorno si apre con un vero <button> (tastiera: Invio e Spazio li gestisce il browser), con la data
+        # letta per intero e il numero di titoli; anche «+N» è un pulsante con la sua etichetta
+        self.assertIn('<button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">', pagine)
+        self.assertIn('<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">', pagine)
+        self.assertIn('$$("[data-apri-giorno]").forEach', pagine)   # tutti i pulsanti, non solo il primo
+        # ogni titolo nel calendario dice nome, episodio (o «Film») e perché è lì
+        self.assertIn('aria-label="${esc(nome)}, ${esc(meta)}${motivo}"', pagine)
 
 
 if __name__ == "__main__":

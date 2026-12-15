@@ -1392,11 +1392,11 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Blocco 18 — navigazione e layout delle impostazioni */
 .impostazioni-strumenti{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start;margin:0 0 18px}
-.impostazioni-cerca{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--riquadro);color:var(--testo-secondario)}
+.impostazioni-cerca{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--vetro);color:var(--debole)}
 .impostazioni-cerca input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--testo);font:inherit;font-size:14px}
 .impostazioni-menu{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
-.impostazioni-tab{min-height:40px;padding:8px 12px;border:1px solid var(--bordo);border-radius:10px;background:var(--riquadro);color:var(--testo);font:inherit;font-size:13px;cursor:pointer}
-.impostazioni-tab.attivo{border-color:var(--accento);background:var(--accento-tenue);color:var(--testo)}
+.impostazioni-tab{min-height:40px;padding:8px 12px;border:1px solid var(--bordo);border-radius:10px;background:var(--vetro);color:var(--testo);font:inherit;font-size:13px;cursor:pointer}
+.impostazioni-tab.attivo{border-color:var(--accento);background:rgba(255,122,61,.12);color:var(--testo)}
 .impostazioni-contenuto{min-width:0}
 .impostazioni-pannello{min-width:0}
 .impostazioni-pannello[hidden],.impostazioni-tab[hidden],.impostazioni-pannello .riquadro[hidden]{display:none!important}

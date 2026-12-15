@@ -321,9 +321,21 @@ class PaginaImpostazioni(ctk.CTkFrame):
         sezione(area, "Backup").grid(row=17, column=0, sticky="w", pady=(14, 4))
         dest = backup.destinazione() or "non scelta"
         ultimo = imp.get("backup_ultimo") or "mai"
-        dx = riquadro(18, "Backup automatico (ogni giorno)", f"Impostazioni, visti, coda e dati di MyCinema, più "
-                                                             f"configurazione, utenti e visti di Jellyfin. Pochi MB, "
-                                                             f"tiene gli ultimi 7.\nCartella: {dest}\nUltimo: {ultimo}")
+        tentativo = imp.get("backup_ultimo_tentativo") or "mai"
+        esito = imp.get("backup_ultimo_esito") or ""
+        errore = imp.get("backup_ultimo_errore") or ""
+        descrizione_esito = {
+            "riuscito": "riuscito",
+            "fallito": "NON riuscito",
+            "interrotto": "interrotto",
+        }.get(esito, "non disponibile")
+        testo_backup = (f"Impostazioni, visti, coda e dati di MyCinema, più "
+                        f"configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7."
+                        f"\nCartella: {dest}\nUltimo backup riuscito: {ultimo}"
+                        f"\nUltimo tentativo: {tentativo} · {descrizione_esito}")
+        if errore:
+            testo_backup += f"\nDettaglio: {errore}"
+        dx = riquadro(18, "Backup automatico (ogni giorno)", testo_backup)
         self.bk_auto = ctk.BooleanVar(value=imp.get("backup_auto", True))
         interruttore(dx, "", self.bk_auto, command=lambda: impostazioni.imposta("backup_auto", self.bk_auto.get())
                      ).pack()

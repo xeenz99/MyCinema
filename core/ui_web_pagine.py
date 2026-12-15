@@ -735,7 +735,45 @@ class Pagine:
             self._calcola_statistiche(silenzioso=True)
         if r is None:
             return {"pronta": False}
-        return dict(r, pronta=True)
+        return dict(r, pronta=True, cronologia=self._copertine_cronologia(r.get("cronologia") or []))
+
+    def _copertine_cronologia(self, righe):
+        """Aggiunge la copertina a ogni riproduzione: serie o film della libreria (o visti e poi cancellati).
+        I titoli del plugin sono del tipo «Serie - s01e02 - Episodio» oppure il nome del film."""
+        from core import archivio, media
+        try:
+            a = self.dati.arc()
+            serie, film = {}, {}
+            for x in (archivio.carica().get("serie") or {}).values():
+                serie[catalogo.chiave(x.get("titolo") or "")] = x.get("immagine")
+            for x in (archivio.carica().get("film") or {}).values():
+                film[catalogo.chiave(x.get("titolo") or "")] = x.get("immagine")
+            for s in a.analisi or []:
+                i = s.get("info") or {}
+                for nome in (s["nome"], i.get("nome")):
+                    if nome and i.get("immagine"):
+                        serie[catalogo.chiave(nome)] = i["immagine"]
+            info_film = getattr(media.analizza_libreria, "film_info", {})
+            for t, _, perc in a.film or []:
+                fi = info_film.get(perc) or {}
+                if fi.get("immagine"):
+                    film[catalogo.chiave(t)] = fi["immagine"]
+            serie.pop("", None)
+            film.pop("", None)
+            ordine = sorted(serie, key=len, reverse=True)   # «The Office (US)» prima di «The Office»
+        except Exception:
+            logging.exception("copertine cronologia")
+            return righe
+        out = []
+        for r in righe:
+            k = catalogo.chiave(r.get("titolo") or "")
+            img = None
+            if r.get("tipo") == "Film":
+                img = film.get(k) or next((v for c, v in film.items() if k.startswith(c) and len(c) > 3), None)
+            if not img:
+                img = next((serie[c] for c in ordine if len(c) > 2 and k.startswith(c) and serie[c]), None)
+            out.append(dict(r, poster=_img(img)))
+        return out
 
     def _calcola_statistiche(self, silenzioso=False):
         from core import statistiche, streaming

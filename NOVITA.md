@@ -26,6 +26,7 @@
 - Menu laterale: dopo un clic su Uscite, Da recuperare, Consigliati o le voci sotto si richiude quando sposti il mouse, come per Serie TV, Anime e Film.
 - Saghe (nella scheda del film e nella ricerca): i film che hai visto e poi cancellato hanno l'etichetta «Visto» e non sono più scuri; «+ Mancanti in Da recuperare» non li rimette in lista.
 - Riposo automatico: oltre a 15, 30 e 60 minuti puoi scegliere «Altro…» e scrivere i minuti che vuoi (da 1 a 720).
+- Statistiche › Ultime riproduzioni: al posto della scritta «undefined» c'è la copertina della serie o del film.
 - Il pulsante «Trailer» non compare più quando il trailer non c'è.
 - Copertine: l'etichetta (per esempio «84 mancanti») non finisce più sopra il voto.
 - Righe di titoli: il numero accanto al titolo della riga non finisce più lontano quando c'è una descrizione.

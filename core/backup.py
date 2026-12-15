@@ -60,7 +60,7 @@ def _copia_db(da, a):
         sorgente.close()
 
 
-def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None):
+def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None, copiato=None):
     """Copia una cartella. Gli errori vengono raccolti per impedire backup falsamente completi."""
     errori = errori if errori is not None else []
     if not os.path.isdir(da):
@@ -91,6 +91,8 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None)
                 else:
                     shutil.copy2(src, dst)
                 n += 1
+                if copiato is not None:
+                    copiato(src)
             except Exception as exc:
                 errore = f"{src}: {exc}"
                 errori.append(errore)
@@ -224,7 +226,30 @@ class _StopConScadenza:
         return (self.stop is not None and self.stop.is_set()) or self.scaduto()
 
 
-def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None):
+class _Avanzamento:
+    """Avanzamento del backup in byte copiati (la stima esclude le stesse cartelle del backup)."""
+
+    def __init__(self, avvisa, totale):
+        self.avvisa, self.totale, self.fatti, self.ultimo = avvisa, max(1, totale), 0, -1.0
+
+    def file(self, percorso):
+        try:
+            self.fatti += os.path.getsize(percorso)
+        except OSError:
+            pass
+        frazione = min(0.99, self.fatti / self.totale)
+        if frazione - self.ultimo >= 0.01 or frazione >= 0.99:   # al massimo ~100 aggiornamenti
+            self.ultimo = frazione
+            self.avvisa(frazione, f"{_mb(self.fatti)} di {_mb(self.totale)}")
+
+
+def _mb(byte):
+    return f"{byte / 1048576:.0f} MB" if byte >= 10 * 1048576 else f"{byte / 1048576:.1f} MB"
+
+
+def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
+        avanzamento=None):
+    """avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
     scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti)."""
     if scadenza:
@@ -277,8 +302,16 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                                    "(riprovo più tardi; i backup precedenti sono intatti)")
             raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
 
+    av = None
+    if avanzamento is not None:
+        try:
+            av = _Avanzamento(avanzamento, stima_byte or _stima_dimensione_backup(dati_myc, jellyfin_sorgente))
+            avanzamento(0.0, "Preparo la copia")
+        except Exception:
+            av = None   # senza stima niente barra, il backup va avanti lo stesso
+    copiato = av.file if av else None
     n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
-                        SALTA_MYCINEMA, errori=errori, stop=stop)
+                        SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato)
     verifica_stop()
     log(f"Backup di MyCinema: {n} file")
     j = jellyfin_sorgente
@@ -288,7 +321,7 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
             verifica_stop()
             if os.path.isdir(os.path.join(j, sotto)):
                 nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
-                                       errori=errori, stop=stop)
+                                       errori=errori, stop=stop, copiato=copiato)
                 verifica_stop()
         dati = os.path.join(j, "data")
         if os.path.isdir(dati):
@@ -300,6 +333,8 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                         _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db))
                         verifica_stop()
                         nj += 1
+                        if copiato:
+                            copiato(os.path.join(dati, nome_db))
                     except Exception as exc:
                         errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
                         logging.warning("backup jellyfin %s: %s", nome_db, exc)

@@ -65,6 +65,25 @@ class ProveBackup(unittest.TestCase):
                     backup.fai(log=lambda *_: None, scadenza=60)
             self.assertEqual(os.listdir(destinazione), [])   # niente copia a metà, niente «(in corso»
 
+    def test_avanzamento_del_backup(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            for i in range(5):
+                with open(os.path.join(sorgente, f"f{i}.json"), "w", encoding="utf-8") as f:
+                    f.write("{}" + " " * 200_000)
+            passi = []
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None):
+                backup.fai(log=lambda *_: None, avanzamento=lambda f, t: passi.append((f, t)))
+            frazioni = [f for f, _ in passi]
+            self.assertEqual(frazioni[0], 0.0)
+            self.assertEqual(frazioni, sorted(frazioni))      # va solo avanti
+            self.assertGreaterEqual(frazioni[-1], 0.99)
+            self.assertIn("MB di", passi[-1][1])
+
     def test_backup_automatico_mai_due_insieme(self):
         sorgente = open(os.path.join(os.path.dirname(QUI), "MyCinema.py"), encoding="utf-8").read()
         self.assertIn('any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])', sorgente)

@@ -24,10 +24,13 @@ def inizia(testo):
         return i
 
 
-def dettaglio(i, testo):
+def dettaglio(i, testo, frazione=None):
+    """Testo in più e, se c'è, avanzamento (0–1) per la barra in «Cosa sta facendo»."""
     with _blocco:
         if i in _in_corso:
             _in_corso[i]["dettaglio"] = testo
+            if frazione is not None:
+                _in_corso[i]["frazione"] = max(0.0, min(1.0, float(frazione)))
 
 
 def finisci(i, esito="ok"):

@@ -1086,7 +1086,7 @@ class Pagine:
                       "fermano e ripartono quando hai finito")
         attivi_uniti = [
             {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
-             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema"}
+             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema", "frazione": v.get("frazione")}
             for v in in_corso
         ] + [
             {"testo": v["titolo"], "da": attivita.durata(v["da"]),
@@ -2469,7 +2469,7 @@ class Pagine:
         from core import backup
 
         def fn(log):
-            cart = backup.fai(log)
+            cart = backup.fai(log, avanzamento=lambda f, testo: log(f"Copio: {testo}", f))
             return f"Backup fatto: {cart}"
         return self._job("backup", "Faccio il backup", fn)
 

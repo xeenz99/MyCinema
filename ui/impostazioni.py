@@ -326,6 +326,7 @@ class PaginaImpostazioni(ctk.CTkFrame):
         errore = imp.get("backup_ultimo_errore") or ""
         descrizione_esito = {
             "riuscito": "riuscito",
+            "parziale": "PARZIALE — non utilizzabile",
             "fallito": "NON riuscito",
             "interrotto": "interrotto",
         }.get(esito, "non disponibile")

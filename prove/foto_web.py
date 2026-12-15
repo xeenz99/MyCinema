@@ -621,18 +621,20 @@ def prova_finestra():
             if not attendi(lambda: u.GetForegroundWindow() == h, timeout=4):
                 risultato["motivo_trascinamento"] = "focus perso prima del trascinamento"
                 return risultato
+            # La grafica è una pagina web (WebView2): prima deve ricevere il movimento del puntatore sulla barra,
+            # poi il clic; il trascinamento parte quando la pagina chiama CorniceSenzaBarra.trascina, quindi il
+            # pulsante resta premuto un po' prima di muovere. Sono i tempi della versione che passava: senza
+            # queste pause il clic arriva prima del movimento e la finestra non si sposta mai.
+            time.sleep(.2)
+            u.SetCursorPos(x, y)
+            time.sleep(.3)
             u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
-            spostata = False
+            time.sleep(.2)
             for i in range(1, 21):
+                time.sleep(.05)
                 u.SetCursorPos(x + i * 8, y + i * 5)
-                if attendi(lambda: (rett() if rett() and
-                                     (rett()[0] - posizione[0] > 5 or rett()[1] - posizione[1] > 5)
-                                     else None), timeout=0.18, intervallo=0.03):
-                    spostata = True
-                    # Completa il movimento mantenendo premuto il pulsante.
-                    for j in range(i + 1, 21):
-                        u.SetCursorPos(x + j * 8, y + j * 5)
-                    break
+            time.sleep(.3)
+            spostata = bool(rett() and (rett()[0] - posizione[0] > 5 or rett()[1] - posizione[1] > 5))
             u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
             dopo = attendi(lambda: (rett() if rett() and
                                     (rett()[0] - posizione[0] > 60 and rett()[1] - posizione[1] > 40)

@@ -422,33 +422,40 @@ def verifica_impostazioni_dom():
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ws = None
 
+    def ricevi_esatti(sock, quanti):
+        dati = bytearray()
+        while len(dati) < quanti:
+            pezzo = sock.recv(quanti - len(dati))
+            if not pezzo:
+                raise RuntimeError("Connessione WebSocket interrotta")
+            dati.extend(pezzo)
+        return bytes(dati)
+
     def ricevi_frame(sock):
-        testa = sock.recv(2)
-        if len(testa) != 2:
-            raise RuntimeError("Frame WebSocket incompleto")
+        testa = ricevi_esatti(sock, 2)
         lunghezza = testa[1] & 0x7f
         if lunghezza == 126:
-            lunghezza = struct.unpack("!H", sock.recv(2))[0]
+            lunghezza = struct.unpack("!H", ricevi_esatti(sock, 2))[0]
         elif lunghezza == 127:
-            lunghezza = struct.unpack("!Q", sock.recv(8))[0]
-        maschera = sock.recv(4) if testa[1] & 0x80 else None
+            lunghezza = struct.unpack("!Q", ricevi_esatti(sock, 8))[0]
+        maschera = ricevi_esatti(sock, 4) if testa[1] & 0x80 else None
         dati = bytearray()
         while len(dati) < lunghezza:
-            dati.extend(sock.recv(lunghezza - len(dati)))
+            dati.extend(ricevi_esatti(sock, lunghezza - len(dati)))
         if maschera:
             dati = bytearray(v ^ maschera[i % 4] for i, v in enumerate(dati))
         return testa[0] & 0x0f, bytes(dati)
 
-    def invia_frame(sock, testo):
-        dati = testo.encode("utf-8")
+    def invia_frame(sock, testo, opcode=1):
+        dati = testo if isinstance(testo, bytes) else testo.encode("utf-8")
         maschera = os.urandom(4)
         n = len(dati)
         if n < 126:
-            testa = bytes((0x81, 0x80 | n))
+            testa = bytes((0x80 | opcode, 0x80 | n))
         elif n < 65536:
-            testa = bytes((0x81, 0x80 | 126)) + struct.pack("!H", n)
+            testa = bytes((0x80 | opcode, 0x80 | 126)) + struct.pack("!H", n)
         else:
-            testa = bytes((0x81, 0x80 | 127)) + struct.pack("!Q", n)
+            testa = bytes((0x80 | opcode, 0x80 | 127)) + struct.pack("!Q", n)
         sock.sendall(testa + maschera + bytes(v ^ maschera[i % 4] for i, v in enumerate(dati)))
 
     def cdp_eval(sock, identificativo, espressione):
@@ -458,7 +465,7 @@ def verifica_impostazioni_dom():
         while True:
             op, dati = ricevi_frame(sock)
             if op == 9:
-                sock.sendall(bytes((0x8a, len(dati))) + dati)
+                invia_frame(sock, dati, opcode=10)
                 continue
             if op != 1:
                 continue

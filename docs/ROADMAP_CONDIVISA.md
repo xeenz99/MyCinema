@@ -88,6 +88,26 @@
 - [x] Correzioni aggiuntive di sicurezza e ripulitura delle risposte remote approvate da Claude (revisione `6a693d8`).
 - [x] CI verde sulla base integrata `b7366a3`: suite completa, installer, avviatore, Jellyfin e audit dati.
 
+### Blocco 4 — documentazione 1.7.14 ✅ COMPLETATO
+- [x] Roadmap aggiornata e novità 1.7.14 preparate: commit `5e97ebc`.
+
+### Blocco 5 — PIN più robusto 🟡 IMPLEMENTATO, PROVE DA ESEGUIRE
+- [x] Tentativi separati per IP, con identificatore SHA-256 (l'IP non è salvato in chiaro).
+- [x] Attese progressive di 1, 2, 5 e 15 minuti.
+- [x] Stato persistente su file JSON con scrittura atomica; lettura/scrittura non disponibile = accesso negato.
+- [x] Prova automatica aggiunta per IP indipendenti, progressione, riavvio simulato e reset con PIN corretto.
+- [ ] Esecuzione della prova e revisione su Windows da parte di Claude.
+
+### Blocco 6 — non esposizione dei dati 🟡 IMPLEMENTATO, PROVE DA ESEGUIRE
+- [x] La sanitizzazione rimuove percorsi locali e chiavi URL da tutte le stringhe remote, non soltanto dai campi `errore`.
+- [x] Prova aggiunta per instradare tutte le funzioni `p_*` attraverso il dispatcher con dati finti e chiavi/percorsi trappola.
+- [ ] Esecuzione della prova e revisione su Windows da parte di Claude.
+
+### Blocco 7 — guida al collaudo reale ✅ DOCUMENTAZIONE COMPLETATA
+- [x] Creata `docs/COLLAUDO_PROFILI_TELEFONO.md` con prove PC, smartphone, Wi-Fi, Tailscale, ripristino selettivo e ritorno versione.
+
+**Nota:** i test dei blocchi 5 e 6 sono stati scritti ma non eseguiti in questo ambiente; non sono dichiarati superati.
+
 ### Già completato nella 1.7.13
 
 - [x] Stato esplicito del backup (riuscito, parziale, fallito o interrotto) visibile anche nella nuova grafica, con ultimo errore: commit approvato `748cad2`.

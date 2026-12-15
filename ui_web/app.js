@@ -781,7 +781,7 @@ async function chiudiSessionePlayer(sid, beacon = false) {
   }
   try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
 }
-async function apriPlayer(dati, nome, riprendi = 0) {
+async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   if (PLAYER) await chiudiPlayer();
   const root = document.createElement("section");
   root.id = "player-web";
@@ -798,6 +798,8 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">+10</button>' +
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
+    '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
+    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">⛶</button>' +
     '<button type="button" data-azione="successivo" hidden>Episodio successivo</button>' +
     '<button type="button" data-azione="guarda-tv">Guarda su TV…</button></div>';
@@ -805,7 +807,9 @@ async function apriPlayer(dati, nome, riprendi = 0) {
   const video = $(".player-video", root), barra = $('[data-azione="barra"]', root);
   const tempo = $('[data-player-tempo]', root);
   const titoloPlayer = $(".player-titolo", root);
-  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, chiuso: false, pagehide: null };
+  const audioSelect = $('[data-player-audio]', root);
+  const sottotitoliSelect = $('[data-player-sottotitoli]', root);
+  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, audio: null, chiuso: false, pagehide: null };
   PLAYER = stato;
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const aggiornaTempo = () => {
@@ -825,15 +829,65 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     video.load();
     if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
   };
-  const urlInfo = () => {
+  const impostaTracce = (info) => {
+    const audio = info.audio || [];
+    const audioWrap = $('[data-player-audio-wrap]', root);
+    audioSelect.replaceChildren();
+    for (const traccia of audio) {
+      const opzione = document.createElement("option");
+      opzione.value = String(traccia.indice);
+      opzione.textContent = traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
+      audioSelect.appendChild(opzione);
+    }
+    audioWrap.hidden = audio.length < 2;
+    if (audio.length) {
+      const selezionata = info.audio_selezionato ?? audio[0].indice;
+      audioSelect.value = String(selezionata);
+      stato.audio = Number(selezionata);
+    }
+    const sottotitoli = info.sottotitoli || [];
+    const subWrap = $('[data-player-sottotitoli-wrap]', root);
+    sottotitoliSelect.replaceChildren();
+    const off = document.createElement("option");
+    off.value = "";
+    off.textContent = "Disattivati";
+    sottotitoliSelect.appendChild(off);
+    for (const traccia of sottotitoli) {
+      const opzione = document.createElement("option");
+      opzione.value = traccia.url || "";
+      opzione.textContent = traccia.immagine || traccia.non_disponibile
+        ? traccia.nome + " — non disponibili nel browser"
+        : traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
+      opzione.disabled = !!(traccia.immagine || traccia.non_disponibile || !traccia.url);
+      sottotitoliSelect.appendChild(opzione);
+    }
+    subWrap.hidden = sottotitoli.length === 0;
+  };
+  const applicaSottotitoli = () => {
+    video.querySelectorAll("track").forEach((traccia) => traccia.remove());
+    const url = sottotitoliSelect.value;
+    if (!url) return;
+    const opzione = sottotitoliSelect.selectedOptions[0];
+    const track = document.createElement("track");
+    track.kind = "subtitles";
+    track.label = opzione.textContent;
+    track.srclang = "und";
+    track.src = url;
+    track.addEventListener("load", () => { track.track.mode = "showing"; }, { once: true });
+    video.appendChild(track);
+    try { track.track.mode = "showing"; } catch (e) { /* il browser attiva la traccia al caricamento */ }
+  };
+  const urlInfo = (posizione) => {
     const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
     if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
+    if (stato.audio !== null) q.set("audio", String(stato.audio));
+    if (Number.isFinite(posizione) && posizione > 0) q.set("posizione", String(posizione));
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione) => {
     $("#player-errore", root).hidden = true;
     try {
-      const risposta = await fetch(conChiave(urlInfo()));
+      const risposta = await fetch(conChiave(urlInfo(posizione)));
       let info = {};
       try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
       if (!risposta.ok) {
@@ -843,6 +897,7 @@ async function apriPlayer(dati, nome, riprendi = 0) {
         throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
       }
       stato.info = info; stato.sid = info.sessione;
+      impostaTracce(info);
       if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
       if (info.modalita === "conversione") {
         if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = info.flusso;
@@ -896,6 +951,17 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     await avviaFlusso(da);
   };
   $('[data-player-riprova]', root).onclick = riprova;
+  audioSelect.addEventListener("change", async () => {
+    if (stato.audio === Number(audioSelect.value)) return;
+    const da = (video.currentSrc && video.currentTime) || stato.posizione;
+    stato.posizione = da;
+    sganciaFlusso();
+    await chiudiSessionePlayer(stato.sid);
+    stato.sid = null;
+    stato.audio = Number(audioSelect.value);
+    await avviaFlusso(da);
+  });
+  sottotitoliSelect.addEventListener("change", applicaSottotitoli);
   $(".player-chiudi", root).onclick = () => chiudiPlayer();
   root.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-azione]");
@@ -930,6 +996,18 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     }
   };
   document.addEventListener("keydown", stato.tasti);
+  if (anteprima) {
+    impostaTracce({
+      audio: [{ indice: 0, nome: "Italiano", lingua: "ita" }, { indice: 1, nome: "English", lingua: "eng" }],
+      audio_selezionato: 0,
+      sottotitoli: [
+        { nome: "Italiano", lingua: "ita", url: "/api/video/risorsa?sid=demo&r=demo" },
+        { nome: "Sottotitoli immagine", lingua: "ita", immagine: true, non_disponibile: true }
+      ]
+    });
+    $('[data-azione="successivo"]', root).hidden = false;
+    return;
+  }
   await avviaFlusso(riprendi || 0);
 }
 async function chiudiPlayer() {
@@ -1208,3 +1286,11 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
   };
   window.addEventListener("load", () => setTimeout(misura, 6500), { once: true });
 })();
+
+if (new URLSearchParams(location.search).get("foto_player") === "1") {
+  const mostraPlayerAnteprima = () => setTimeout(() => {
+    if (!PLAYER) apriPlayer({ film: "anteprima" }, "Player di anteprima · Film", 0, true);
+  }, 900);
+  if (document.readyState === "complete") mostraPlayerAnteprima();
+  else window.addEventListener("load", mostraPlayerAnteprima, { once: true });
+}

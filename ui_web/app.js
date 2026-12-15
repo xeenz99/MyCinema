@@ -813,7 +813,8 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     tempo.textContent = fmt(video.currentTime) + " / " + fmt(durata);
     barra.value = String(durata ? Math.round(video.currentTime / durata * 1000) : 0);
   };
-  video.addEventListener("timeupdate", () => { stato.posizione = video.currentTime; aggiornaTempo(); });
+  // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
+  video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
   video.addEventListener("error", () => {
     if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
@@ -887,11 +888,12 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     }
   };
   const riprova = async () => {
-    stato.posizione = video.currentTime || stato.posizione;
+    const da = (video.currentSrc && video.currentTime) || stato.posizione;
+    stato.posizione = da;
     sganciaFlusso();
     await chiudiSessionePlayer(stato.sid);
     stato.sid = null;
-    await avviaFlusso(stato.posizione);
+    await avviaFlusso(da);
   };
   $('[data-player-riprova]', root).onclick = riprova;
   $(".player-chiudi", root).onclick = () => chiudiPlayer();

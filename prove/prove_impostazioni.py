@@ -137,6 +137,7 @@ def main():
         prova_json_corrotto_senza_backup_preservato,
         prova_errore_serializzazione_non_tocca_file,
         prova_salvataggio_diretto_preserva_json_corrotto,
+        prova_chiavi_e_pannelli_dentro_pagina_impostazioni,
     ]
     for fn in prove:
         dettaglio = fn()

@@ -49,21 +49,41 @@ def ip_locale():
 
 
 def esegui_come_amministratore(script_ps, timeout=900):
-    """Esegue uno script PowerShell con i permessi di amministratore (Windows chiede conferma una volta).
-    Restituisce il testo che lo script scrive nel file dei risultati."""
-    cartella = tempfile.mkdtemp(prefix="dd_admin_")
+    """Esegue uno script PowerShell elevato e legge il risultato scritto in un file temporaneo."""
+    cartella = os.path.join(tempfile.gettempdir(), "dd_admin_" + secrets.token_hex(12))
+    os.makedirs(cartella)
     file_script = os.path.join(cartella, "script.ps1")
     file_esito = os.path.join(cartella, "esito.txt")
-    with open(file_script, "w", encoding="utf-8-sig") as f:
-        f.write(f'$ESITO = "{file_esito}"\n' + script_ps)
-    comando = (f"$p = Start-Process powershell -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList "
-               f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{file_script}\"'; $p.WaitForExit({timeout * 1000})")
-    _ps(comando, timeout=timeout + 30)
     try:
-        with open(file_esito, encoding="utf-8-sig") as f:
-            return f.read()
-    except OSError:
-        raise RuntimeError("Operazione annullata: serve confermare la richiesta di Windows (amministratore).")
+        with open(file_script, "w", encoding="utf-8-sig") as f:
+            f.write(f'$ESITO = "{file_esito}"\\n' + script_ps)
+        comando = (f"$p = Start-Process powershell -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList "
+                   f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\\"{file_script}\\"'; "
+                   f"$p.WaitForExit({timeout * 1000})")
+        _ps(comando, timeout=timeout + 30)
+        try:
+            os.stat(file_esito)
+        except FileNotFoundError:
+            raise RuntimeError("Operazione annullata: serve confermare la richiesta di Windows (amministratore).")
+        except OSError as exc:
+            logging.exception("verifica risultato operazione amministratore non riuscita")
+            raise RuntimeError(f"Operazione amministratore: il risultato esiste ma non è accessibile "
+                               f"({type(exc).__name__}: {exc}).") from exc
+        try:
+            with open(file_esito, encoding="utf-8-sig") as f:
+                return f.read()
+        except OSError as exc:
+            logging.exception("lettura risultato operazione amministratore non riuscita")
+            raise RuntimeError(f"Operazione amministratore: il risultato esiste ma non riesco a leggerlo "
+                               f"({type(exc).__name__}: {exc}).") from exc
+    finally:
+        try:
+            import shutil
+            shutil.rmtree(cartella)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            logging.exception("pulizia cartella temporanea operazione amministratore non riuscita")
 
 
 # --------------------------------------------------------------------------- Jellyfin: installazione

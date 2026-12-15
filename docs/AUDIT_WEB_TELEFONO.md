@@ -68,4 +68,4 @@ Sono state individuate e corrette le esposizioni più immediate. Non risultano, 
 
 ## Stato
 
-Le modifiche e le prove sono state inserite nel ramo di lavoro. L'esito definitivo delle prove automatizzate GitHub Actions va registrato dopo il completamento dei workflow sul commit finale. Nessuna modifica è stata applicata a `hardening/stabilita-1.7.x`, `main` o `sviluppo`; nessun merge, tag o release.
+Le modifiche e le prove sono state inserite nel ramo di lavoro, ma **le prove non sono ancora state eseguite dopo queste modifiche**. Il workflow `.github/workflows/prove.yml` si attiva automaticamente solo su push a `hardening/stabilita-1.7.x` (oltre ai tag); su questo ramo richiede un avvio manuale. L'avvio manuale non è disponibile tramite gli strumenti GitHub utilizzabili in questa sessione: prima della revisione finale Claude deve eseguire almeno `python prove/prove_sicurezza_ui_web.py`, `python -m unittest prove.prove_consigli` e le prove web/profili pertinenti, riportandone gli esiti. Nessuna modifica è stata applicata a `hardening/stabilita-1.7.x`, `main` o `sviluppo`; nessun merge, tag o release.

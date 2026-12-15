@@ -457,6 +457,24 @@ for nome, hash_ in pagine_mobile:
 
 
 
+# Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
+url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
+esiti["player_screenshot"] = {}
+for nome, larghezza, altezza in (("player_390", 390, 844), ("player_desktop", 1440, 900)):
+    dest = os.path.join(USCITA, f"{nome}.png")
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+           f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={larghezza},{altezza}",
+           "--virtual-time-budget=12000", f"--screenshot={dest}", url_player]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    verifica_screenshot(dest, nome)
+    errori_js = [riga for riga in (r.stderr or "").splitlines()
+                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    esiti["player_screenshot"][nome] = {"larghezza": larghezza, "altezza": altezza,
+                                         "file": os.path.basename(dest), "errori_js": errori_js[:5]}
+    print(nome, os.path.exists(dest), errori_js[:5])
+
+
 # Audit responsive: 390x844 è la misura ordinaria; 412x915 solo su richiesta completa.
 esiti["responsive_mobile"] = {}
 dimensioni_mobile = [(390, 844)]

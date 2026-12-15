@@ -172,6 +172,7 @@ class ProvePlayer(unittest.TestCase):
         post = [c for c in chiamate if c[0] == "POST"]
         self.assertEqual(len(post), 2)
         self.assertEqual(post[-1][1]["AudioStreamIndex"], 0)
+        self.assertFalse(post[-1][1]["EnableDirectPlay"])
         self.assertEqual(post[-1][1]["StartTimeTicks"], 1235000000)
         self.assertEqual(info["audio_selezionato"], 0)
         self.assertEqual(info["posizione_secondi"], 123.5)

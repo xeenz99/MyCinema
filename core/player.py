@@ -232,6 +232,16 @@ class GestorePlayer:
             if scelta_audio is None and flussi_audio:
                 scelta_audio = next((voce for voce in flussi_audio if voce.get("IsDefault")), flussi_audio[0])
         if scelta_audio is not None and sorgente.get("Id") and scelta_audio.get("Index") is not None:
+            audio_predefinito = next(
+                (voce for voce in flussi_audio if voce.get("IsDefault")), flussi_audio[0]
+            )
+            if audio not in (None, "") or (
+                len(flussi_audio) > 1
+                and str(scelta_audio.get("Index")) != str(audio_predefinito.get("Index"))
+            ):
+                # Selezionare una traccia diversa richiede almeno il remux: DirectPlay non può
+                # garantire che il browser riceva proprio lo stream audio richiesto.
+                corpo["EnableDirectPlay"] = False
             corpo.update({
                 "MediaSourceId": sorgente["Id"],
                 "AudioStreamIndex": int(scelta_audio["Index"]),

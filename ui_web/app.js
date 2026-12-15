@@ -809,7 +809,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const titoloPlayer = $(".player-titolo", root);
   const audioSelect = $('[data-player-audio]', root);
   const sottotitoliSelect = $('[data-player-sottotitoli]', root);
-  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, chiuso: false, pagehide: null };
+  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, audioEsplicito: false, chiuso: false, pagehide: null };
   PLAYER = stato;
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const aggiornaTempo = () => {
@@ -884,7 +884,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const urlInfo = (posizione) => {
     const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
     if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
-    if (stato.audio !== null) q.set("audio", String(stato.audio));
+    if (stato.audioEsplicito && stato.audio !== null) q.set("audio", String(stato.audio));
     if (Number.isFinite(posizione) && posizione > 0) q.set("posizione", String(posizione));
     return "/api/video/info?" + q.toString();
   };
@@ -927,6 +927,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           await chiudiSessionePlayer(stato.sid);
           stato.sid = null;
           dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
+          stato.audio = null; stato.audioEsplicito = false;
           stato.nome = stato.nome.replace(/\s+S\d+E\d+$/i, "") + " " + sxey(dati.st, dati.ep);
           titoloPlayer.textContent = stato.nome;
           await avviaFlusso(0);
@@ -968,6 +969,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await chiudiSessionePlayer(stato.sid);
       stato.sid = null;
       stato.audio = Number(audioSelect.value);
+      stato.audioEsplicito = true;
       await avviaFlusso(da);
     } finally { audioSelect.disabled = false; }
   });

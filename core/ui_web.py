@@ -565,6 +565,14 @@ class Server:
         impostazioni.imposta("web_sessioni", sessioni)
         return tok, None
 
+    def tailscale_stato(self):
+        from core import tailscale
+        return tailscale.stato()
+
+    def tailscale_imposta(self, attivo):
+        from core import tailscale
+        return tailscale.imposta(bool(attivo))
+
     def avvia_telefono(self):
         """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""
         if getattr(self, "httpd_tel", None):
@@ -660,9 +668,32 @@ class Server:
 
             @property
             def remoto(self):
-                # Senza «server» (gestore creato a mano, come nelle prove) è il server locale: vale la chiave.
-                # Prima qui partiva un AttributeError e la richiesta finiva in un errore 500 invece del 403.
+                # Il PIN dipende dal server che ha ricevuto la richiesta, non dall'IP del peer.
                 return bool(getattr(getattr(self, "server", None), "remoto", False))
+
+            def _proxy_locale(self):
+                """Gli header Tailscale sono attendibili solo dal loopback del server del telefono."""
+                try:
+                    import ipaddress
+                    peer = ipaddress.ip_address(str(self.client_address[0]))
+                    return bool(peer.is_loopback and getattr(server, "httpd_tel", None) is self.server)
+                except (ValueError, AttributeError, IndexError, TypeError):
+                    return False
+
+            def _ip_pin(self):
+                intestazioni = getattr(self, "headers", None) or {}
+                if self._proxy_locale():
+                    from core.tailscale import ip_proxy_valido
+                    login = str(intestazioni.get("Tailscale-User-Login") or "").strip()
+                    if login and len(login) <= 200 and not any(ord(c) < 32 for c in login):
+                        return "tailscale:" + login.lower()
+                    inoltrato = ip_proxy_valido(intestazioni.get("X-Forwarded-For"))
+                    if inoltrato:
+                        return inoltrato
+                return str(getattr(self, "client_address", ("sconosciuto",))[0])
+
+            def _https_proxy(self):
+                return self._proxy_locale() and str((getattr(self, "headers", None) or {}).get("X-Forwarded-Proto", "")).lower() == "https"
 
             def _origine_ok(self):
                 """Blocca POST cross-origin dal browser: il telefono usa sempre la stessa origine HTTP."""
@@ -711,7 +742,7 @@ class Server:
                         corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                     except Exception:
                         corpo = {}
-                    ip = getattr(self, "client_address", ("sconosciuto",))[0]
+                    ip = self._ip_pin()
                     tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120], ip)
                     if not tok:
                         return self._manda(200, {"ok": False, "errore": errore})
@@ -719,7 +750,7 @@ class Server:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(corpo)))
-                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax")
+                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if self._https_proxy() else ""))
                     self.end_headers()
                     self.wfile.write(corpo)
                     return None

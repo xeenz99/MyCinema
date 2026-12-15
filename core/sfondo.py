@@ -156,9 +156,12 @@ _thread_server = None
 _stop_server = None
 
 
-def istanza_unica(mostra):
-    """Se MyCinema è già aperto (es. partito con Windows) e lo riapri, la nuova copia chiede alla prima di
-    mostrarsi e si chiude. Restituisce False se un'altra copia era già aperta."""
+def istanza_unica(mostra, chiudi_installer=None):
+    """Gestisce la seconda apertura e il comando locale di chiusura richiesto dall'installer.
+
+    Il comando di chiusura viene inoltrato al thread UI dal chiamante: non esegue Tk dal listener.
+    Restituisce False se un'altra copia era già aperta.
+    """
     import socket
     import time
     global _server, _thread_server, _stop_server
@@ -209,8 +212,13 @@ def istanza_unica(mostra):
             try:
                 conn, _ = server.accept()
                 with conn:
-                    if conn.recv(16).startswith(b"mostra") and not _stop_server.is_set():
+                    comando = conn.recv(64).strip()
+                    if _stop_server.is_set():
+                        continue
+                    if comando == b"mostra":
                         mostra()
+                    elif comando == b"esci" and chiudi_installer is not None:
+                        chiudi_installer()
             except socket.timeout:
                 continue
             except OSError:

@@ -46,6 +46,25 @@ class ProveIstanzaUnica(unittest.TestCase):
         uscite = [p.communicate(timeout=30)[0] for p in processi]
         self.assertEqual(sum("PRIMA" in u for u in uscite), 1, uscite)
 
+    def test_comando_installer_arriva_al_callback_di_chiusura(self):
+        """Il comando usato dall'installer raggiunge il callback senza passare dal thread Tk."""
+        sys.path.insert(0, str(RADICE))
+        from unittest import mock
+        from core import sfondo
+
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            porta = s.getsockname()[1]
+        ricevuto = __import__("threading").Event()
+        with mock.patch.object(sfondo, "PORTA", porta):
+            try:
+                self.assertTrue(sfondo.istanza_unica(lambda: None, chiudi_installer=ricevuto.set))
+                with socket.create_connection(("127.0.0.1", porta), timeout=2) as client:
+                    client.sendall(b"esci")
+                self.assertTrue(ricevuto.wait(3), "il listener non ha inoltrato la richiesta di chiusura")
+            finally:
+                sfondo.chiudi_istanza()
+
 
 class ProveBackupContemporanei(unittest.TestCase):
     def test_nomi_diversi_nello_stesso_secondo(self):

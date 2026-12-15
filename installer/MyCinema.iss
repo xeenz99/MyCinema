@@ -46,6 +46,43 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"; Tasks:
 function MoveFileEx(lpExistingFileName, lpNewFileName: String; dwFlags: LongWord): Boolean;
   external 'MoveFileExW@kernel32.dll stdcall';
 
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  PowerShell, Parametri: String;
+  Codice: Integer;
+begin
+  Result := '';
+  PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  if not FileExists(PowerShell) then begin
+    Result := 'Non trovo PowerShell: non posso chiedere a MyCinema di chiudersi in sicurezza.';
+    exit;
+  end;
+
+  // Il programma può essere nascosto nell'area di notifica: il normale CloseApplications
+  // non garantisce che esegua il suo arresto protetto. Gli mando un comando sul listener locale
+  // e aspetto che escano sia MyCinema sia il launcher che lo sta aspettando.
+  Parametri := '-NoProfile -NonInteractive -WindowStyle Hidden -Command "' +
+    '$app = Get-Process -Name ''MyCinema'' -ErrorAction SilentlyContinue; ' +
+    '$launcher = Get-Process -Name ''MyCinemaLauncher'' -ErrorAction SilentlyContinue; ' +
+    'if ($app) { try { $c = [System.Net.Sockets.TcpClient]::new(); ' +
+    '$c.Connect(''127.0.0.1'', 47671); $s = $c.GetStream(); ' +
+    '$b = [System.Text.Encoding]::ASCII.GetBytes(''esci''); ' +
+    '$s.Write($b, 0, $b.Length); $s.Flush(); $c.Close() } catch {} }; ' +
+    '$fine = (Get-Date).AddSeconds(60); ' +
+    'do { Start-Sleep -Milliseconds 250; ' +
+    '$app = Get-Process -Name ''MyCinema'' -ErrorAction SilentlyContinue; ' +
+    '$launcher = Get-Process -Name ''MyCinemaLauncher'' -ErrorAction SilentlyContinue ' +
+    '} while (($app -or $launcher) -and (Get-Date) -lt $fine); ' +
+    'if ($app -or $launcher) { exit 1 } else { exit 0 }"';
+
+  if not Exec(PowerShell, Parametri, '', SW_HIDE, ewWaitUntilTerminated, Codice) then begin
+    Result := 'Non riesco ad avviare la chiusura sicura di MyCinema. Chiudi il programma e riprova.';
+    exit;
+  end;
+  if Codice <> 0 then
+    Result := 'MyCinema è ancora aperto o non ha completato il salvataggio dei dati. Attendi e riprova: l''installazione è stata annullata.';
+end;
+
 // Tiene SOLO la versione appena installata e quella precedente (per il ritorno indietro): le altre cartelle
 // in versions\ si eliminano. Una cartella ancora in uso resta a metà ma non viene mai scelta dall'avviatore.
 procedure PulisciVersioni(Tieni1, Tieni2: String);

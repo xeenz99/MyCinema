@@ -95,10 +95,10 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_home_e_pagine_standard_non_sforano_su_mobile(self):
         self.assertIn('.hero-poster { display: none !important; }', CSS)
-        self.assertIn('.pagina-std { padding: 88px 18px 24px; }', CSS)
+        self.assertIn('.pagina-std { padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }', CSS)
         self.assertIn('.cerca-veloce { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; height: 40px; }', CSS)
         self.assertIn('.scheda-info { width: 100%; min-width: 0; max-width: none; }', CSS)
-        self.assertIn('.pagina-std { width: 100%; padding: 88px 18px 24px; }', CSS)
+        self.assertIn('.pagina-std { width: 100%; padding: calc(88px + env(safe-area-inset-top, 0px)) 18px 24px; }', CSS)
         self.assertIn('.riepilogo { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }', CSS)
         self.assertIn('.riepilogo > .etic {', CSS)
         self.assertIn('flex: 1 1 100%;', CSS)
@@ -169,6 +169,26 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('$$("[data-apri-giorno]").forEach', pagine)   # tutti i pulsanti, non solo il primo
         # ogni titolo nel calendario dice nome, episodio (o «Film») e perché è lì
         self.assertIn('aria-label="${esc(nome)}, ${esc(meta)}${motivo}"', pagine)
+
+
+    def test_controlli_e_testi_mobile_rispettano_dimensioni_minime(self):
+        self.assertIn(".interr { height: 44px; margin-top: 0; }", CSS)
+        self.assertIn(".filtri button, .chip-generi button {", CSS)
+        self.assertIn("min-height: 40px;", CSS)
+        self.assertIn(".riga .fine {", CSS)
+        self.assertIn("flex: 1 1 100%;", CSS)
+        self.assertIn(".g-titolo, .g-meta", CSS)
+        self.assertIn(".g-etichetta { font-size: 11px; }", CSS)
+
+    def test_misurazione_responsive_attiva_solo_con_parametro_e_mutazione(self):
+        self.assertIn('parametri.get("misura") !== "1"', JS)
+        self.assertIn('mutazione === "raccolta"', JS)
+        foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
+        self.assertIn('"--window-size={larghezza},{altezza}"', foto)
+        self.assertIn('"overflowOrizzontale"', foto)
+        self.assertIn('"controlliPiccoli"', foto)
+        self.assertIn('"testiPiccoli"', foto)
+        self.assertIn("responsive mutazione Raccolta", foto)
 
 
 if __name__ == "__main__":

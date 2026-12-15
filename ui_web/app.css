@@ -1267,3 +1267,22 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 .card .sopra-play { position: static; order: -1; flex: none; margin: 4px auto auto; }
 .card .sopra-trama { -webkit-line-clamp: 4; }
 .titolo-sez .mini, .titolo-sezione .mini { font-size: 14px; font-weight: 600; color: var(--debole); margin-left: 6px; letter-spacing: 0; }
+
+
+/* Accessibilità mobile: aree tattili, testi leggibili e contenuti che rientrano nel viewport. */
+@media (max-width: 640px) {
+  .hero-motivo, .g-testa span, .g-titolo, .g-meta, .card > .sotto, .uscita-data small { font-size: 12px; }
+  .g-etichetta { font-size: 11px; }
+  .hero-punti button { height: 32px; padding: 14px 0; background-clip: content-box; }
+  .hero-punti button.attivo::after { inset: 14px 0; }
+  .interr { height: 44px; margin-top: 0; }
+  .interr i { top: 9px; bottom: 9px; }
+  .filtri button, .chip-generi button { min-height: 40px; height: auto; padding-top: 8px; padding-bottom: 8px; }
+  .bp { min-height: 40px; }
+  .bp.piccolo { height: auto; min-height: 40px; white-space: normal; }
+  .consiglio .scarta { width: 40px; height: 40px; }
+  .g-testa, .g-altri { min-height: 40px; }
+  .riga, .riga .corpo { min-width: 0; }
+  .riga .fine { flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .riga .fine .bp { max-width: 100%; min-height: 40px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+}

@@ -914,3 +914,56 @@ if (TELEFONO && "serviceWorker" in navigator) navigator.serviceWorker.register("
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
+
+
+// Verifica responsive automatica: attiva esclusivamente con ?misura=1.
+(function verificaResponsive() {
+  const parametri = new URLSearchParams(location.search);
+  if (parametri.get("misura") !== "1") return;
+  const mutazione = parametri.get("mutazione");
+  if (mutazione === "raccolta") {
+    const stile = document.createElement("style");
+    stile.textContent = "#contenuto .riga .fine { width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
+    document.head.appendChild(stile);
+  }
+  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel";
+  const descrivi = (el) => {
+    const id = el.id ? "#" + el.id : "";
+    const classi = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(" ").filter(Boolean).slice(0, 3).join(".") : "";
+    return (el.tagName.toLowerCase() + id + classi).slice(0, 140);
+  };
+  const misura = () => {
+    const larghezza = document.documentElement.clientWidth, elementiFuori = [], controlliPiccoli = [], testiPiccoli = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      const st = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorribili)) continue;
+      if (r.right > larghezza + 1) elementiFuori.push({ elemento: descrivi(el), destra: Math.round(r.right), larghezza: Math.round(r.width) });
+      const controllo = el.matches("button, [role='button'], input[type='checkbox'], input[type='radio']") ||
+        (el.matches("a[href]") && st.display !== "inline");
+      if (controllo && (r.width < 40 || r.height < 32))
+        controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(r.width), altezza: Math.round(r.height) });
+      const diretto = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (diretto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {
+        const px = parseFloat(st.fontSize);
+        if (Number.isFinite(px) && px < 12) testiPiccoli.push({ elemento: descrivi(el), px, testo: (el.textContent || "").trim().slice(0, 48) });
+      }
+    }
+    const selettoriMisurati = [".riga .fine .bp", ".interr", ".filtri button", ".chip-generi button",
+      ".hero-punti button", ".g-titolo", ".g-meta", ".g-etichetta"];
+    const misurePixel = {};
+    for (const selettore of selettoriMisurati) {
+      misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { larghezza: Math.round(r.width * 10) / 10, altezza: Math.round(r.height * 10) / 10,
+          destra: Math.round(r.right * 10) / 10, font: getComputedStyle(el).fontSize };
+      });
+    }
+    const report = { viewport: { larghezza, altezza: document.documentElement.clientHeight },
+      overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
+      elementiFuori, controlliPiccoli, testiPiccoli, misurePixel };
+    let pre = document.getElementById("misura");
+    if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }
+    pre.textContent = JSON.stringify(report);
+  };
+  window.addEventListener("load", () => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(misura)), 6500), { once: true });
+})();

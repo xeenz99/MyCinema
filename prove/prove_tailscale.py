@@ -21,7 +21,7 @@ def prova_eseguibile_trovato_senza_esecuzione():
 def prova_subprocess_tailscale_completamente_simulato():
     from types import SimpleNamespace
     exe = r"C:\Program Files\Tailscale\tailscale.exe"
-    with patch.object(tailscale, "eseguibile", return_value=exe), \\
+    with patch.object(tailscale, "eseguibile", return_value=exe), \
             patch.object(tailscale.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout='{"Self":{}}', stderr='')) as run:
         stdout, errore = tailscale.esegui("status", "--json")
     assert errore is None and stdout == '{"Self":{}}'

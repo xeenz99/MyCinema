@@ -49,7 +49,11 @@ except Exception as errore_recupero:
     raise SystemExit(1)
 
 
-# La migrazione legacy parte solo dopo aver recuperato eventuali transazioni interrotte.\nmigrazione.da_devicedesk()\n\n\ndef svuota(w):
+# La migrazione legacy parte solo dopo aver recuperato eventuali transazioni interrotte.
+migrazione.da_devicedesk()
+
+
+def svuota(w):
     for c in w.winfo_children():
         c.destroy()
 

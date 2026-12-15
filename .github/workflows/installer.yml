@@ -47,6 +47,12 @@ jobs:
           else { "NUOVA=false" >> $env:GITHUB_ENV; "La release v$env:VERSIONE esiste gia' con l'installer" }
           exit 0
       - run: python -m pip install -r requisiti.txt
+      - name: Versione numerica Windows
+        shell: pwsh
+        run: |
+          $vi = python -c "import sys; from core.aggiornamenti import versione_windows; print(versione_windows(sys.argv[1]))" $env:VERSIONE
+          if ($LASTEXITCODE -ne 0 -or -not $vi) { throw "Versione Windows non valida: $env:VERSIONE" }
+          "VERSIONE_WINDOWS=$vi" >> $env:GITHUB_ENV
       - name: Test avviatore versionato
         run: |
           python -m unittest discover -s prove -p "prove_launcher.py" -v
@@ -188,7 +194,7 @@ jobs:
           if ($foto.Count -lt 7) { throw "il programma compilato non ha aperto tutte le pagine" }
           if ($err) { throw "errori nel programma compilato" }
       - run: choco install innosetup -y --no-progress
-      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" installer\MyCinema.iss'
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" "/DVersionInfoVersion=$env:VERSIONE_WINDOWS" installer\MyCinema.iss'
       - name: Aggiornamento da una 1.7.3 già installata (installazione «piatta» → avviatore)
         shell: pwsh
         timeout-minutes: 15
@@ -230,7 +236,7 @@ jobs:
           if ((Test-Path $log) -and (Select-String -Path $log -Pattern "avvio fallito|torno alla versione" -Quiet)) { Get-Content $log; throw "l'avviatore ha dovuto ripiegare" }
           Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
           # aggiornamento successivo: la 1.7.3 non serve più come precedente e va eliminata
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSIONE-dopo" "/O$env:RUNNER_TEMP\extra" installer\MyCinema.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSIONE-dopo" "/DVersionInfoVersion=1.0.0.1" "/O$env:RUNNER_TEMP\extra" installer\MyCinema.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC (versione successiva) fallito" }
           $p = Start-Process "$env:RUNNER_TEMP\extra\MyCinema_Setup_$env:VERSIONE-dopo.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
           if (-not $p.WaitForExit(300000)) { throw "aggiornamento successivo bloccato" }

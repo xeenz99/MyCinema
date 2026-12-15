@@ -691,6 +691,11 @@ function paginaGenere(genere) {
     } catch (e) { return errorePagina(e); }
     if (rotta().pagina !== "genere" || decodeURIComponent((location.hash.slice(2).split("?")[0].split("/").slice(1).join("/"))) !== genere) return;
     if (d.errore) return errorePagina(new Error(d.errore));
+    if (!d.pronta) {
+      contenuto.innerHTML = attendi(d.messaggio || "La libreria non è ancora pronta…");
+      setTimeout(() => { if (rotta().pagina === "genere") paginaGenere(genere); }, 2500);
+      return;
+    }
     const tutti = d.titoli || [];
     const lista = filtraTitoliGenere(tutti, genere, f);
     const ordina = (a, b) => {
@@ -724,7 +729,7 @@ function paginaGenere(genere) {
       </div>
       ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>`
         : `<div class="vuoto vuoto-piccolo" role="status"><h2>Nessun titolo con questi filtri</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">Azzera filtri</button></div>`}
-      ${scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire <span class="mini">${scoperta.length}</span></h2>
+      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>Da scoprire <span class="mini">${scoperta.length}</span></h2>
         <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
       ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire</h2><p class="spiega">${esc(d.errore_scoperta || "Nessun altro titolo trovato per questo genere.")}</p></section>` : ""}
     </div>`;

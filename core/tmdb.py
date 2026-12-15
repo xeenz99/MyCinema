@@ -377,15 +377,44 @@ def fa_parte_del_cast(r):
     return not _SE_STESSO.search(r.get("character") or "")
 
 
-def parte_nel_cast(r):
-    """«protagonista» o «altro». Film: fra i primi tre nei titoli di testa (ordine TMDB 0-2).
-    Serie: nel cast fisso, cioè presente in almeno 8 episodi."""
+def parte_nel_cast(r, episodi_totali=None):
+    """«protagonista» o «altro». Film: fra i primi tre; serie: almeno 8 episodi,
+    oppure almeno metà degli episodi totali quando la serie è una miniserie verificata."""
     if r.get("media_type") == "movie":
         ordine = r.get("order")
         return "protagonista" if isinstance(ordine, int) and ordine <= 2 else "altro"
     episodi = r.get("episode_count") or 0
-    return "protagonista" if episodi >= 8 else "altro"
+    if episodi >= 8:
+        return "protagonista"
+    if isinstance(episodi_totali, int) and episodi_totali > 0:
+        return "protagonista" if episodi * 2 >= episodi_totali else "altro"
+    return "altro"
 
+
+def _episodi_totali_miniserie(cast):
+    """Recupera il totale episodi per le 15 serie brevi più conosciute; None = usa la soglia storica."""
+    candidate = {}
+    for r in cast:
+        if r.get("media_type") != "tv" or not r.get("id") or not fa_parte_del_cast(r):
+            continue
+        episodi = r.get("episode_count") or 0
+        if 0 < episodi < 8:
+            rid = r["id"]
+            voto = r.get("vote_count") or 0
+            if rid not in candidate or voto > candidate[rid][0]:
+                candidate[rid] = (voto, episodi)
+    scelti = sorted(candidate.items(), key=lambda voce: (-voce[1][0], str(voce[0])))[:15]
+    totali = {}
+    for rid, (_, _) in scelti:
+        try:
+            d = chiama(f"/tv/{rid}", durata=7 * 86400) or {}
+            totale = d.get("number_of_episodes")
+            if isinstance(totale, int) and totale > 0:
+                totali[rid] = totale
+        except Exception:
+            # Una scheda non disponibile non deve interrompere la pagina dell'attore.
+            continue
+    return totali
 
 
 def persona(id_persona):
@@ -396,13 +425,14 @@ def persona(id_persona):
         p["biography"] = en.get("biography") or ""
     c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
     titoli = {}
+    totali_miniserie = _episodi_totali_miniserie(c.get("cast") or [])
     regia = [dict(r, character="Regia", _parte="regia") for r in c.get("crew") or []
              if r.get("job") in ("Director", "Creator")]
     for r in (c.get("cast") or []) + regia:
         tipo = "film" if r.get("media_type") == "movie" else "serie"
         if not r.get("poster_path") or not r.get("id") or not fa_parte_del_cast(r):
             continue
-        parte = r.get("_parte") or parte_nel_cast(r)
+        parte = r.get("_parte") or parte_nel_cast(r, totali_miniserie.get(r.get("id")))
         chiave_t = (tipo, r["id"])
         gia = titoli.get(chiave_t)
         # stesso titolo due volte (attore e regista, o due personaggi): tengo la parte più importante

@@ -493,6 +493,7 @@ function paginaSenzaCartella(titolo) {
         for (const row of righe) {
           const key = row.querySelector("[data-imposta]")?.getAttribute("data-imposta") || row.querySelector("[data-sel]")?.getAttribute("data-sel");
           if (["jellyfin_guardiano","mentre_guardi"].includes(key)) corpo.append(row);
+          else if (key === "notifiche") pannelli.notifiche.append(row);
           else pannelli.generale.append(row);
         }
         pannelli.visione.append(visione); el.remove();

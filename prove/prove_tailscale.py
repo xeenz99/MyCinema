@@ -53,6 +53,36 @@ def prova_errore_privilegi_senza_elevazione():
     return "errore privilegi espone comando manuale senza elevazione automatica"
 
 
+def prova_azione_interruttore_https_salva_solo_se_serve_ok():
+    from types import SimpleNamespace
+    from core.ui_web_pagine import Pagine
+
+    class UIFinta:
+        httpd_tel = object()
+        def __init__(self, esito):
+            self.esito = esito
+            self.richieste = []
+        def tailscale_imposta(self, valore):
+            self.richieste.append(valore)
+            return self.esito
+
+    p = object.__new__(Pagine)
+    ui = UIFinta({"ok": True, "nome_https": "https://my-pc.example.ts.net"})
+    p.app = SimpleNamespace(ui=ui)
+    with patch("core.ui_web_pagine.impostazioni.imposta") as salva:
+        risultato = Pagine.a_telefono_https(p, {"valore": True})
+        assert risultato["ok"] and ui.richieste == [True]
+        salva.assert_called_once_with("web_tailscale_https", True)
+
+    ui = UIFinta({"ok": False, "errore": "HTTPS Certificates non attivo"})
+    p.app = SimpleNamespace(ui=ui)
+    with patch("core.ui_web_pagine.impostazioni.imposta") as salva:
+        risultato = Pagine.a_telefono_https(p, {"valore": True})
+        assert not risultato["ok"] and "Certificates" in risultato["errore"]
+        salva.assert_not_called()
+    return "interruttore UI: persiste solo dopo Serve riuscito; errore non salva"
+
+
 def prova_manifest_e_service_worker_senza_cache_api_video():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "ui_web", "manifest.json"), encoding="utf-8") as f:
@@ -72,5 +102,6 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
 if __name__ == "__main__":
     for prova in (prova_eseguibile_trovato_senza_esecuzione, prova_serve_simulato_senza_funnel,
                   prova_stato_nome_https_e_istruzioni_dns, prova_errore_privilegi_senza_elevazione,
+                  prova_azione_interruttore_https_salva_solo_se_serve_ok,
                   prova_manifest_e_service_worker_senza_cache_api_video):
         print("OK", prova())

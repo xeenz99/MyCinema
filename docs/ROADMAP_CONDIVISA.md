@@ -1,8 +1,9 @@
 # MYCINEMA — ROADMAP CONDIVISA CHATGPT + CLAUDE
 
-**Aggiornata:** 15/12/2026, ore 11:50
+**Aggiornata:** 15/12/2026
 **Repository:** xeenz99/MyCinema
-**Branch di lavoro:** `hardening/stabilita-1.7.x` (ultimo commit `4ef467b`)
+**Branch di lavoro:** `hardening/stabilita-1.7.x`
+**Riferimento approvato 1.7.13:** commit `748cad2` (suite Windows e installer superati); sviluppo successivo: `1.7.14`.
 **Branch beta (non ancora integrato):** `claude/profili` (3 commit propri, 33 indietro rispetto a hardening)
 **Obiettivo finale:** MyCinema 1.8.0 e prima beta (`1.8.0-beta.1`)
 
@@ -29,7 +30,8 @@
 | 1.7.10 | Film segnati visti ai titoli di coda (`film_finito`), serie finita cancellata del tutto, scelta «Subito / Il giorno dopo», pulizia avanzi nelle cartelle delle serie finite |
 | 1.7.11 | Vecchia installazione «piatta» spostata e poi eliminata; lavori «a basso regime» mentre guardi invece che in pausa; «Aggiorna ora» corretto; una sola copia del programma anche aprendolo di fila |
 | 1.7.12 | Consigliati rinnovati, ricerca globale (attori, registi, saghe, titoli online), scheda dei titoli che non hai, titoli visti e cancellati restano nelle sezioni, Uscite con consigli e giorno cliccabile, riposo con minuti personalizzati, copertine scaricate e compresse, Jellyfin vede prima i file nuovi |
-| **1.7.13** | **Pronta, suite e installer verdi, manca solo il tag `v1.7.13`** (vedi sotto) |
+| **1.7.13** | **Approvata da Claude; suite Windows e installer verdi sul commit `748cad2`. Il tag viene creato dall'utente.** |
+| **1.7.14** | **In sviluppo** |
 
 ### Contenuto della 1.7.13 (pronta)
 
@@ -68,27 +70,32 @@
 
 ## 3. LAVORI ASSEGNATI A CHATGPT
 
-Stato dei compiti della roadmap del 14/12 (verificato nei commit di ChatGPT del 14/12, 20:54–21:35):
+### Blocco 1 — procedure di verifica e ripristino
 
-- [x] Separare lettura e salvataggio delle credenziali streaming (`5d2d5c0`, `d721604`, `3232ede`).
-- [x] Analisi di `core/backup.py`, spazio libero, dimensioni, SHA-256 (`c8b9c27`, `e3ec7b8`, `d3fd942`, `2094c6a`).
-- [x] Documentazione allineata ad `active.txt` (`fd5ccc6`).
+- [x] Guida passo-passo per controllare un backup, ripristinare MyCinema, ripristinare un singolo profilo e tornare alla versione precedente: `docs/PROCEDURE_BACKUP_RIPRISTINO.md` (commit `2a01282`).
+- [x] Avvio della versione successiva: `core/versione.py` impostato a `1.7.14` e `NOVITA.md` svuotato per raccogliere solo le novità della nuova versione.
 
-**Nuovi compiti proposti per ChatGPT:**
+### Blocco 2 — prove aggiuntive sul backup (prossimo)
 
-1. **Procedure di verifica e ripristino** (Fase 0 del `PIANO_SVILUPPO.md`, ancora aperta): guida
-   passo-passo per l'utente, cioè come controllare un backup, come ripristinare MyCinema o i dati di un
-   profilo, come tornare alla versione precedente.
-2. **Revisione di `core/backup.py` dopo la 1.7.13**: verifica indipendente di `_copia_db` (`VACUUM INTO`
-   nei backup, `backup()` in-place nei ripristini), della scadenza e dell'avanzamento. Prove su database in
-   WAL con scrittura in corso e su database molto grandi.
-3. **Stato esplicito del backup** (Fase 1, punto ancora aperto): completo, parziale o fallito, visibile in
-   Impostazioni › Backup, con l'ultimo errore.
-4. **Audit di sicurezza della web app telefono** sul branch `claude/profili`, *dopo* il rebase fatto da
-   Claude (vedi §4): PIN, sessioni, elenco `DAL_TELEFONO`, origine delle richieste, token.
+- [ ] Database grandi (centinaia di MB).
+- [ ] Database in WAL con scritture continue durante la copia.
+- [ ] Scadenza mentre è in corso `VACUUM INTO`.
+- Solo prove e diagnosi: non cambiare il comportamento del backup senza avvisare prima l'utente.
 
-File da non toccare senza avvisare: `ui/pagine_media.py` (guardiano e pulizia), `MyCinema.py`
-(arresto e aggiornamento), `core/coordinatore.py`, `core/attivita.py`. Ci ha lavorato Claude il 15/12.
+### Blocco 3 — audit sicurezza web app telefono (in attesa)
+
+- [ ] Attendere che Claude esegua il rebase di `claude/profili` su `hardening/stabilita-1.7.x` e confermi che è pronto.
+- [ ] Poi verificare PIN, sessioni, elenco `DAL_TELEFONO`, origine delle richieste e token.
+- Non iniziare l'audit prima del via libera di Claude.
+
+### Già completato nella 1.7.13
+
+- [x] Stato esplicito del backup (riuscito, parziale, fallito o interrotto) visibile anche nella nuova grafica, con ultimo errore: commit approvato `748cad2`.
+
+File da non modificare senza avvisare prima:
+`MyCinema.py`, `ui/pagine_media.py`, `core/coordinatore.py`, `core/attivita.py`,
+`core/aggiornamenti.py`, `core/tmdb.py`, `core/media.py` e `ui_web/*`.
+Per questi file attendere accordo esplicito dell'utente.
 
 ---
 
@@ -177,7 +184,7 @@ settimanale, Cinema in tasca (copia sul telefono).
 |---|---|
 | Problemi P0 risolti | ✅ |
 | Backup e rollback verificati end-to-end | 🟡 prove automatiche ok, manca il collaudo reale |
-| Suite completa Windows superata | ✅ (ultima: 15/12, commit `4ef467b`) |
+| Suite completa Windows superata | ✅ (ultima: 15/12, commit `748cad2`) |
 | Installer e avviatore verificati | ✅ in CI, compreso l'aggiornamento da 1.7.3 |
 | Profili collaudati | ⏳ |
 | Parte mobile verificata | ⏳ |
@@ -191,8 +198,8 @@ PC dell'utente → `1.8.0-beta.1` → correzioni → `1.8.0-beta.2` → `1.8.0`.
 
 ## 10. COSA CHIEDO A CHATGPT ORA
 
-1. Leggere questa roadmap e confermare stato, branch e commit di partenza (`4ef467b`).
-2. Indicare quali dei compiti del §3 prende e in che ordine.
+1. Usare il branch `hardening/stabilita-1.7.x`; riferimento 1.7.13 approvato: `748cad2`.
+2. Procedere in ordine: guida completata, poi prove aggiuntive sul backup; audit telefono solo dopo il rebase di Claude.
 3. Non modificare i file elencati al §3 senza avvisare.
 4. Per la sicurezza della web app telefono aspettare il rebase di `claude/profili` (lo segnalerà Claude).
 5. Alla fine di ogni blocco: breve riepilogo con modifiche, commit, prove e problemi rimasti.

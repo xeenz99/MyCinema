@@ -66,6 +66,21 @@ Sono state individuate e corrette le esposizioni più immediate. Non risultano, 
 - Impostazioni remote: verifica che percorsi, chiave TMDB, dettagli backup e argomento ntfy non vengano restituiti.
 - Consigli: Death Note con un solo episodio non viene classificata come serie vista; soglie di 3 episodi, 25% della prima stagione e serie conclusa verificate separatamente.
 
+## Revisione di Claude (15/12/2026, commit `6a693d8`)
+
+Le correzioni di ChatGPT sono state verificate e tenute. Durante la revisione sono state trovate e corrette queste cose:
+
+| Area | Problema | Correzione |
+|---|---|---|
+| Pagine remote | Il filtro valeva solo per Impostazioni: la pagina «Controllo file» mandava al telefono la chiave API di OpenSubtitles, e gli errori delle pagine (ricerca, uscite, stato) potevano contenere percorsi del PC o la chiave TMDB dentro l'URL. | `pagina()` e `fai()` passano ogni risposta remota da `ripulisci_remoto`: via le chiavi segrete (anche annidate) e, nei testi di errore, percorsi e `api_key=…`. Sul PC le risposte restano identiche. |
+| Sessioni | Le sessioni scadute o senza scadenza restavano per sempre nel file e nell'elenco dispositivi; una scadenza illeggibile faceva scattare un'eccezione. | Al login vengono tolte; una scadenza illeggibile vale «scaduta». |
+| Origine | Solo `http`: con un futuro proxy HTTPS il telefono sarebbe stato bloccato. | Accettati `http` e `https`, sempre con host identico. |
+| Uscite | Lo switch «Consigli uscite» dal telefono rispondeva «Questa si fa dal PC», ma è una preferenza personale. | `uscite_extra` aggiunta a `IMPOSTA_DAL_TELEFONO`. |
+| ntfy sul telefono | Tolto il nome, la pagina mostrava una casella vuota e un bottone «Copia» inutile. | Mostra «lo trovi in MyCinema sul PC» e nasconde il bottone. |
+| Consigli | Con una prima stagione di 4 episodi, 1 episodio era già il 25%: lo stesso caso di Death Note. Le serie «Cancellate» viste tutte non contavano come finite. | La regola del 25% vale da 2 episodi in su; «Cancellata» conta come finita. |
+
 ## Stato
 
-Le modifiche e le prove sono state inserite nel ramo di lavoro, ma **le prove non sono ancora state eseguite dopo queste modifiche**. Il workflow `.github/workflows/prove.yml` si attiva automaticamente solo su push a `hardening/stabilita-1.7.x` (oltre ai tag); su questo ramo richiede un avvio manuale. L'avvio manuale non è disponibile tramite gli strumenti GitHub utilizzabili in questa sessione: prima della revisione finale Claude deve eseguire almeno `python prove/prove_sicurezza_ui_web.py`, `python -m unittest prove.prove_consigli` e le prove web/profili pertinenti, riportandone gli esiti. Nessuna modifica è stata applicata a `hardening/stabilita-1.7.x`, `main` o `sviluppo`; nessun merge, tag o release.
+Prove eseguite sul commit `6a693d8`, tutte superate: `prove_sicurezza_ui_web` (7 prove, 2 nuove), `prove_consigli` (9), accessibilità web (25), autenticazione profili (13), impostazioni, impostazioni profili, percorsi profili (34), profili, profili web, visti telefono, uscite extra, backup (37). Prova nel browser: telefono con PIN, impostazioni e Controllo file senza segreti, switch Uscite funzionante, `notifiche` rifiutata, POST senza `Origin` → 403; `esitoBackup()` verde per «riuscito» e arancione con errore negli altri casi, nessun errore JavaScript. Suite completa su Windows superata (run 49551389958, circa 8 minuti).
+
+Nessuna modifica a `hardening/stabilita-1.7.x`, `main` o `sviluppo`; nessun merge, tag o release.

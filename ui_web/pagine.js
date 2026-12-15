@@ -462,6 +462,79 @@ function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
     ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
+  // Blocco 18: impostazioni organizzate per argomento, senza cambiare chiavi o azioni.
+  const gruppi = [
+    ["generale","Generale"],["visione","Visione"],["pulizia","Pulizia e spazio"],
+    ["notifiche","Notifiche"],["telefono","Telefono"],["profili","Profili"],["backup","Backup e versioni"]
+  ];
+  const colonne = $(".colonne.affiancate");
+  if (colonne) {
+    const pannelli = Object.fromEntries(gruppi.map(([id,nome]) => [id, Object.assign(document.createElement("section"), {className:"impostazioni-pannello", id:"impostazioni-"+id})]));
+    const titoli = Object.fromEntries(gruppi.map(([id,nome]) => [id,nome]));
+    const assegna = (el) => {
+      if (el.id === "sez-telefono-web") return "telefono";
+      const h = el.querySelector("h3")?.textContent?.trim() || "";
+      if (h === "Profili") return "profili";
+      if (h === "Backup" || h === "Aggiornamenti" || h === "Dati") return "backup";
+      if (h === "Notifiche anche sul telefono") return "notifiche";
+      if (h === "Pulizia automatica") return "pulizia";
+      if (h === "Libreria") return "generale";
+      if (h === "Episodi nuovi") return "visione";
+      if (h === "Avvio e sottofondo") return "generale";
+      return "generale";
+    };
+    for (const el of [...colonne.querySelectorAll(":scope > div > .riquadro, :scope > div > #sez-telefono-web")]) {
+      const id = assegna(el);
+      if (el.querySelector("h3")?.textContent.trim() === "Avvio e sottofondo") {
+        const righe = [...el.querySelectorAll(".opzione")];
+        const visione = document.createElement("section"); visione.className = "riquadro";
+        const vh = document.createElement("h3"); vh.textContent = "Durante la visione"; visione.append(vh);
+        const corpo = document.createElement("div"); corpo.style.marginTop = "8px"; visione.append(corpo);
+        for (const row of righe) {
+          const key = row.querySelector("[data-imposta]")?.getAttribute("data-imposta") || row.querySelector("[data-sel]")?.getAttribute("data-sel");
+          if (["jellyfin_guardiano","mentre_guardi"].includes(key)) corpo.append(row);
+          else pannelli.generale.append(row);
+        }
+        pannelli.visione.append(visione); el.remove();
+      } else pannelli[id].append(el);
+    }
+    const testata = colonne.parentElement;
+    const cerca = document.createElement("div"); cerca.className = "impostazioni-strumenti";
+    cerca.innerHTML = '<label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="Cerca un\'impostazione" aria-label="Cerca un\'impostazione"></label><nav class="impostazioni-menu" aria-label="Sezioni impostazioni"></nav>';
+    const nav = cerca.querySelector("nav");
+    for (const [id,nome] of gruppi) {
+      const b = document.createElement("button"); b.type="button"; b.className="impostazioni-tab"; b.dataset.sezione=id; b.textContent=nome; nav.append(b);
+      pannelli[id].innerHTML = '<h2 class="impostazioni-titolo">'+nome+'</h2>' + pannelli[id].innerHTML;
+    }
+    const contenitore = document.createElement("div"); contenitore.className="impostazioni-contenuto";
+    for (const [id] of gruppi) contenitore.append(pannelli[id]);
+    colonne.replaceWith(cerca,contenitore);
+    const seleziona = (id, aggiorna=true) => {
+      if (!pannelli[id]) id="generale";
+      for (const [k] of gruppi) {
+        pannelli[k].hidden = k !== id;
+        const b=nav.querySelector('[data-sezione="'+k+'"]'); b.classList.toggle("attivo",k===id); b.setAttribute("aria-current",k===id?"page":"false");
+      }
+      if (aggiorna && location.hash !== "#/impostazioni/"+id) history.pushState(null,"","#/impostazioni/"+id);
+    };
+    const iniziale = (location.hash.split("/")[2] || "generale").split("?")[0];
+    seleziona(iniziale,false);
+    nav.addEventListener("click",e=>{const b=e.target.closest("[data-sezione]");if(b)seleziona(b.dataset.sezione);});
+    cerca.querySelector("input").addEventListener("input",e=>{
+      const q=e.target.value.trim().toLocaleLowerCase("it");
+      if(!q){seleziona(iniziale,false);return;}
+      let prima=null;
+      for(const [id] of gruppi){
+        const p=pannelli[id], righe=[...p.querySelectorAll(".riquadro")];
+        let trovati=0;
+        for(const row of righe){const ok=row.textContent.toLocaleLowerCase("it").includes(q);row.hidden=!ok;if(ok)trovati++;}
+        p.hidden=!trovati;if(trovati&&!prima)prima=id;
+        nav.querySelector('[data-sezione="'+id+'"]').hidden=!trovati;
+      }
+      if(prima){for(const [id] of gruppi)nav.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo",id===prima);}
+    });
+    window.addEventListener("popstate",()=>seleziona((location.hash.split("/")[2]||"generale").split("?")[0],false),{once:false});
+  }
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); vai(); } };
 }
 

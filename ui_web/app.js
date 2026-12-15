@@ -433,7 +433,7 @@ function disegnaEpisodi() {
       ${stato}
       <div class="strumenti">
         ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n} su…" title="Guarda su…" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="Guarda" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
         ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">

@@ -214,8 +214,17 @@ class ProvePlayer(unittest.TestCase):
         with patch("core.player.streaming.INDIRIZZO", "http://127.0.0.1:8096"):
             GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/master.m3u8?MediaSourceId=x", "abc123def")
             GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/hls1/main/0.ts", "ABC123DEF")
+            # stesso ID in formato GUID con i trattini (come lo scrive Jellyfin negli URL di streaming)
+            guid_n = "5f6329d73faade5f86b8c8019bdbfa8c"
+            guid_d = "5f6329d7-3faa-de5f-86b8-c8019bdbfa8c"
+            GestorePlayer._validate(f"http://127.0.0.1:8096/videos/{guid_d}/master.m3u8?x=1", guid_n)
+            GestorePlayer._validate(f"http://127.0.0.1:8096/Videos/{guid_n.upper()}/stream", guid_d)
+            with self.assertRaises(ErrorePlayer):
+                GestorePlayer._validate("http://127.0.0.1:8096/videos/0" + guid_n[1:] + "/master.m3u8", guid_n)
             with self.assertRaises(ErrorePlayer):
                 GestorePlayer._validate("http://127.0.0.1:8096/videos/altro/master.m3u8", "abc123def")
+            with self.assertRaises(ErrorePlayer):
+                GestorePlayer._validate("http://127.0.0.1:8096/Items/abc123def/master.m3u8", "abc123def")
             with self.assertRaises(ErrorePlayer):
                 GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/../../System/Info", "abc123def")
 

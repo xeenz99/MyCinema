@@ -48,6 +48,16 @@ def _safe(url):
     ))
 
 
+def _id_normale(valore):
+    """ID di Jellyfin confrontabili: senza trattini e in minuscolo (GUID «D» e «N» sono lo stesso ID)."""
+    return str(valore or "").replace("-", "").lower()
+
+
+def _forma(percorso):
+    """Il percorso con gli ID sostituiti dalla loro lunghezza: utile nel registro, senza dati di Jellyfin."""
+    return re.sub(r"[0-9A-Fa-f-]{16,}", lambda m: f"<id:{len(m.group(0))}>", percorso)[:200]
+
+
 def _profile():
     return {
         "Name": "MyCinema Web",
@@ -92,6 +102,8 @@ class GestorePlayer:
                 testo = risposta.read().decode("utf-8", "replace")
                 return json.loads(testo) if testo.strip() else {}
         except urllib.error.HTTPError as exc:
+            logging.warning("player: Jellyfin ha risposto %s a %s %s", exc.code, metodo,
+                            _forma(urllib.parse.urlsplit(url).path))
             codice = 404 if exc.code in (400, 404) else 502
             raise ErrorePlayer("Richiesta Jellyfin rifiutata", codice) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -396,10 +408,18 @@ class GestorePlayer:
         if any(not segmento for segmento in segmenti[1:-1]):
             raise ErrorePlayer("URL Jellyfin non valido", 404)
         normalizzato = posixpath.normpath(percorso)
-        # Jellyfin scrive i suoi URL con «/videos/» minuscolo (TranscodingUrl) e gli ID non distinguono
-        # maiuscole e minuscole: il confronto ignora il maiuscolo, ma resta legato a questo item.
-        base = f"/videos/{item.lower()}"
-        if not normalizzato.lower().startswith(base + "/"):
+        # Jellyfin scrive i suoi URL con «/videos/» minuscolo e l'ID può arrivare in un altro formato
+        # (GUID con i trattini o in maiuscolo) rispetto a quello dell'elenco della libreria: si confronta
+        # l'ID normalizzato, restando legati a questo item.
+        parti_percorso = normalizzato.split("/")
+        if (
+            len(parti_percorso) < 4
+            or parti_percorso[0] != ""
+            or parti_percorso[1].lower() != "videos"
+            or _id_normale(parti_percorso[2]) != _id_normale(item)
+        ):
+            logging.warning("player: URL Jellyfin rifiutato, forma %s (item atteso: %d caratteri)",
+                            _forma(normalizzato), len(item))
             raise ErrorePlayer("URL Jellyfin non valido", 404)
 
     def _session(self, sid):

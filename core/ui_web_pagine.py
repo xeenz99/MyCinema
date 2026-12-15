@@ -683,9 +683,7 @@ class Pagine:
                     continue
                 tipo_tmdb = "movie" if titolo.get("tipo") == "film" else "tv"
                 try:
-                    dettaglio = self.dati._cache(
-                        f"genere_dettagli:{tipo_tmdb}:{titolo['tmdb']}", 30 * 24 * 3600,
-                        lambda tipo=tipo_tmdb, tid=titolo["tmdb"]: tmdb.chiama(f"/{tipo}/{tid}", durata=30 * 24 * 3600) or {})
+                    dettaglio = tmdb.chiama(f"/{tipo_tmdb}/{titolo['tmdb']}", durata=30 * 24 * 3600) or {}
                     titolo["generi"] = [g.get("name") for g in dettaglio.get("genres") or [] if g.get("name")]
                 except Exception:
                     titolo["generi"] = []

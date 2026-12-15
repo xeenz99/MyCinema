@@ -39,8 +39,9 @@ def pagina_finta():
 
 def prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti():
     p = pagina_finta()
-    with patch("core.tmdb.attivo", return_value=False):
+    with patch("core.tmdb.attivo", return_value=False), patch("core.tmdb.chiama") as chiamata:
         r = p.p_genere({"genere": ["dràmma"], "scoperta": ["0"]})
+        chiamata.assert_not_called()
     titoli = {x["titolo"] for x in r["titoli"]}
     assert r["pronta"] and not r["tmdb"]
     assert titoli == {"Serie PC", "Anime PC", "Film PC", "Serie ex", "Film ex"}, titoli
@@ -82,11 +83,14 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
         js = f.read()
     with open(os.path.join(ROOT, "ui_web", "app.css"), encoding="utf-8") as f:
         css = f.read()
+    with open(os.path.join(ROOT, "ui_web", "pagine.js"), encoding="utf-8") as f:
+        pagine = f.read()
     assert 'href="#/genere/${encodeURIComponent(g)}"' in js
     assert 'aria-label="Vedi tutti i titoli:' in js
     assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
     assert "data-genere-altro" in js and "Azzera filtri" in js
-    assert "metaTitolo(t)" in js and "function paginaGenere(" in js and "aggiornaHashGenere" in js
+    assert "metaTitolo(t)" in js and "metaTitolo(t)" in pagine
+    assert "function paginaGenere(" in js and "aggiornaHashGenere" in js
     assert "genere-filtro-riga" in css and "overflow-x: auto" in css
     assert "button:focus-visible" in css and "min-height: 40px" in css
     assert "api.themoviedb.org" not in js and "tmdb_chiave" not in js and "api_key" not in js

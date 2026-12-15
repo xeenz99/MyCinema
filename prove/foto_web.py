@@ -353,6 +353,41 @@ if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film"
     srv.pagine.lavori._v["consigli"] = {"chiave": "consigli", "titolo": "Cerco i consigli", "testo": "", "inizio": time.time(),
                                         "fine": time.time(), "esito": "ok", "risultato": _ris, "frazione": None,
                                         "silenzioso": True}
+# ---- telefono: le pagine VERE, chiamate come dal telefono, non devono lasciar uscire segreti o percorsi del PC.
+# Metto valori «trappola» dove le pagine li leggono davvero; prima controllo che sul PC compaiano (altrimenti
+# la prova passerebbe a vuoto), poi che dal telefono non ci siano. Su Windows anche i percorsi della libreria.
+from core.ui_web_pagine import Pagine as _Pagine  # noqa: E402
+_trappole = {"os_chiave": "chiave-trappola-os", "os_password": "password-trappola", "os_utente": "utente-di-prova",
+             "ntfy_argomento": "argomento-trappola", "web_pin": "987654"}
+_vecchie = {k: impostazioni.carica().get(k) for k in _trappole}
+for _k, _v in _trappole.items():
+    impostazioni.imposta(_k, _v)
+_vietati = ["chiave-trappola-os", "password-trappola", "argomento-trappola", "987654"]
+if os.name == "nt":
+    _vietati += [cart, os.environ["LOCALAPPDATA"]]
+_remote, _saltate, _visti_locale = {}, {}, set()
+for _nome in sorted(n[2:] for n in dir(_Pagine) if n.startswith("p_")):
+    try:
+        _locale = json.dumps(srv.pagine.pagina(_nome, {}), ensure_ascii=False, default=str)
+        _tel = json.dumps(srv.pagine.pagina(_nome, {"_remoto": ["1"]}), ensure_ascii=False, default=str)
+    except Exception as exc:   # pagine che vogliono parametri (id di una serie…): dichiarate, non nascoste
+        _saltate[_nome] = f"{type(exc).__name__}: {exc}"[:160]
+        continue
+    _visti_locale |= {v for v in _vietati if v in _locale or v.replace("\\", "\\\\") in _locale}
+    _trovati = [v for v in _vietati if v in _tel or v.replace("\\", "\\\\") in _tel]
+    _remote[_nome] = _trovati
+for _k, _v in _vecchie.items():
+    impostazioni.imposta(_k, _v)
+esiti["telefono_pagine_vere"] = {"provate": len(_remote), "saltate": _saltate,
+                                 "trappole_viste_sul_pc": sorted(_visti_locale)}
+print("telefono: pagine vere provate", len(_remote), "saltate", _saltate)
+assert "chiave-trappola-os" in _visti_locale, "la prova non è significativa: nessuna pagina mostra la chiave trappola sul PC"
+if os.name == "nt":
+    assert cart in _visti_locale, "la prova non è significativa: nessuna pagina mostra i percorsi sul PC"
+_esposte = {n: t for n, t in _remote.items() if t}
+assert not _esposte, f"dati del PC esposti al telefono: {_esposte}"
+assert len(_remote) >= 15, f"troppe pagine saltate: {_saltate}"
+
 with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
 

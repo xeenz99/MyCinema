@@ -6,9 +6,9 @@ manualmente file o cartelle di MyCinema.
 
 ## Prima di iniziare
 
-1. Apri MyCinema sul PC e crea un backup manuale recente da **Impostazioni → Backup**.
+1. Apri MyCinema sul PC e fai un backup manuale: **Impostazioni → Backup → Fai ora**.
 2. Se possibile, salva il backup su un disco fisico diverso da quello dei dati.
-3. Controlla che l'ultimo tentativo risulti **riuscito** e che non siano segnalati errori.
+3. Controlla che sotto il backup compaia **Ultimo tentativo: … · riuscito** in verde, senza errori.
 4. Annota la versione di MyCinema, il nome del profilo attivo e la data del backup.
 5. Tieni il PC acceso durante le prove sul telefono. Non cancellare cartelle, file JSON, backup o dati di profilo.
 6. Se un passaggio mostra un errore inatteso, fermati e annota il testo completo prima di riprovare.
@@ -17,7 +17,7 @@ manualmente file o cartelle di MyCinema.
 
 1. Apri MyCinema e vai in **Impostazioni → Profili**.
 2. Verifica che il profilo principale sia presente e indicato come attivo.
-3. Apri Raccolta e controlla che serie, film e cronologia siano quelli attesi.
+3. Apri **Serie TV**, **Film** e **Da recuperare** dal menu laterale e controlla che titoli e episodi visti siano quelli attesi.
 4. Torna in **Impostazioni** e annota alcune preferenze personali già impostate nel profilo principale.
 
 **Risultato atteso:** il programma si apre normalmente, il profilo principale è attivo e i suoi dati sono visibili.
@@ -26,7 +26,7 @@ manualmente file o cartelle di MyCinema.
 
 ## 2. PC — creazione di un secondo profilo
 
-1. Da **Impostazioni → Profili**, scegli il comando per aggiungere un profilo.
+1. In **Impostazioni → Profili** premi **Aggiungi profilo…**.
 2. Assegna un nome riconoscibile, ad esempio **Collaudo**.
 3. Completa la creazione senza modificare o cancellare il profilo principale.
 4. Verifica che il nuovo profilo compaia nell'elenco.
@@ -39,7 +39,7 @@ manualmente file o cartelle di MyCinema.
 
 1. Seleziona il profilo **Collaudo** e rendilo attivo.
 2. Verifica che MyCinema indichi il nuovo profilo come attivo.
-3. Modifica una o due preferenze personali non distruttive, ad esempio **Uscite extra** o **Recupera nuovi**.
+3. Modifica una o due preferenze personali non distruttive, ad esempio l'interruttore **Consigli in uscita** nella pagina Uscite o **Recupera nuovi** nelle Impostazioni.
 4. Se usi le notifiche ntfy, controlla le impostazioni del profilo senza inviare notifiche non necessarie.
 5. Torna al profilo principale.
 6. Controlla che le preferenze del profilo principale siano rimaste come prima.
@@ -51,12 +51,12 @@ manualmente file o cartelle di MyCinema.
 
 ## 4. PC — ripristino di un singolo profilo
 
-1. Verifica di avere un backup riuscito che contenga il profilo da usare nella prova.
-2. Seleziona il profilo **Collaudo** e annota una preferenza o un dato che permetta di riconoscere lo stato attuale.
-3. Apri **Impostazioni → Backup → Ripristina solo un profilo…**.
-4. Seleziona il backup verificato e poi il profilo **Collaudo**, controllando attentamente nome e ID.
+1. Il backup fatto all'inizio **non contiene** il profilo Collaudo (non esisteva ancora): con Collaudo attivo fai di nuovo **Impostazioni → Backup → Fai ora** e controlla che risulti riuscito.
+2. Sempre su **Collaudo**, cambia una preferenza dopo il backup (per esempio spegni **Recupera nuovi**) e annotala: dopo il ripristino deve tornare com'era nel backup.
+3. Apri **Impostazioni → Backup → Ripristina…** e scegli il backup appena fatto.
+4. Nella finestra «Cosa ripristino?» scegli **Solo «Collaudo»** (non «Tutto MyCinema»).
 5. Leggi la conferma e procedi solo se il profilo selezionato è quello corretto.
-6. Attendi che MyCinema completi l'operazione e si chiuda, quindi riaprilo.
+6. Attendi: MyCinema si chiude e si riapre da solo. Se non si riapre entro un paio di minuti, riaprilo tu e annotalo.
 7. Verifica i dati del profilo ripristinato.
 8. Passa al profilo principale e controlla che sia rimasto invariato.
 
@@ -84,6 +84,7 @@ manualmente file o cartelle di MyCinema.
 4. Verifica che si apra la pagina iniziale e che le sezioni remote siano consultabili.
 5. Controlla che non vengano mostrati percorsi del PC, chiavi, password o altri dati riservati.
 6. Chiudi e riapri la pagina per verificare che la sessione autorizzata continui a funzionare.
+7. Facoltativo, protezione del PIN: da un **secondo** dispositivo (non quello che userai dopo) inserisci un PIN sbagliato tre volte. I primi due errori dicono «PIN sbagliato»; al terzo il dispositivo resta bloccato per 1 minuto («Troppi tentativi: riprova fra 1 minuto»), anche col PIN giusto. Il telefono principale, già collegato, deve continuare a funzionare. I blocchi successivi durano 2, 5 e poi 15 minuti; il PIN giusto o un giorno senza errori azzerano il conteggio.
 
 **Risultato atteso:** il login riesce con il PIN corretto e il telefono accede alle sole funzioni consentite.
 

@@ -6,10 +6,13 @@ automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sott
 l'avanzamento («lavori»).
 """
 import datetime as dt
-from collections import deque
+from collections import OrderedDict, deque
+import hashlib
+import hmac
 import logging
 import os
 import re
+import secrets
 import urllib.parse
 import sys
 import threading
@@ -375,24 +378,67 @@ def minuti_riposo(v):
 # Chiavi che non devono mai arrivare al telefono, in qualsiasi pagina o risposta (anche annidate).
 SEGRETI_REMOTI = frozenset({"tmdb_chiave", "os_chiave", "os_password", "pin", "web_pin", "web_sessioni",
                             "ntfy_nome", "ntfy_argomento", "password", "token", "api_key"})
-_PERCORSO = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\)[^\s'\"<>|]*")
+# Un percorso del PC dentro un testo (non dentro un URL: «https://» non è un disco). Prima quelli fra
+# apici, che possono contenere spazi (gli errori di Python li scrivono così), poi quelli senza apici.
+_PERCORSO_APICI = re.compile(r"(['\"])(?:[A-Za-z]:[\\/]|\\\\)[^'\"\n]*\1")
+_PERCORSO = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]:[\\/]|\\\\)[^\s'\"<>|]*")
+_SOLO_PERCORSO = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\[^\\/\s]+[\\/])[^\n]*")
 _CHIAVE_URL = re.compile(r"(?i)((?:api_key|apikey|token|key)=)[^&\s'\"]+")
+
+# Un campo che è tutto un percorso (per esempio la «sorgente» di una voce della Raccolta) serve al telefono
+# per rimandarlo nelle azioni: invece di toglierlo lo sostituisco con un segnaposto «…\nome #codice»
+# che non rivela cartelle e che solo questo processo sa ritradurre (i codici cambiano a ogni avvio).
+_SEGRETO_SEGNAPOSTI = secrets.token_bytes(16)
+_SEGNAPOSTI = OrderedDict()
+_SEGNAPOSTI_LOCK = threading.Lock()
+_SEGNAPOSTI_MAX = 20000
+
+
+def _segnaposto(percorso):
+    codice = hmac.new(_SEGRETO_SEGNAPOSTI, percorso.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()[:10]
+    nome = re.split(r"[\\/]", percorso.rstrip("\\/"))[-1]
+    s = f"…\\{nome} #{codice}"
+    with _SEGNAPOSTI_LOCK:
+        _SEGNAPOSTI[s] = percorso
+        _SEGNAPOSTI.move_to_end(s)
+        while len(_SEGNAPOSTI) > _SEGNAPOSTI_MAX:
+            _SEGNAPOSTI.popitem(last=False)
+    return s
 
 
 def _errore_remoto(testo):
-    """Dal testo di un errore per il telefono toglie percorsi del PC e chiavi nelle URL."""
-    return _CHIAVE_URL.sub(r"\1…", _PERCORSO.sub("…", str(testo)))
+    """Da un testo per il telefono toglie percorsi del PC e chiavi nelle URL."""
+    testo = _PERCORSO_APICI.sub(lambda m: m.group(1) + "…" + m.group(1), str(testo))
+    return _CHIAVE_URL.sub(r"\1…", _PERCORSO.sub("…", testo))
 
 
 def ripulisci_remoto(v):
-    """Copia della risposta senza segreti e percorsi locali, anche nei campi diversi da «errore»."""
+    """Copia della risposta senza segreti e percorsi locali, in tutti i campi e a ogni livello."""
     if isinstance(v, dict):
         return {k: ripulisci_remoto(x) for k, x in v.items() if k not in SEGRETI_REMOTI}
     if isinstance(v, (list, tuple)):
         return [ripulisci_remoto(x) for x in v]
     if isinstance(v, str):
+        if re.fullmatch(r"[A-Za-z]:[\\/]?", v):   # «C:\» da solo (il nome di un disco) non rivela niente
+            return v
+        if _SOLO_PERCORSO.fullmatch(v):
+            return _segnaposto(v)
         return _errore_remoto(v)
     return v
+
+
+def dal_remoto(v):
+    """Il contrario per quello che arriva dal telefono: i segnaposto tornano percorsi veri.
+    Solo quelli che questo processo ha dato: il telefono non può inventarsi un percorso."""
+    if isinstance(v, dict):
+        return {k: dal_remoto(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [dal_remoto(x) for x in v]
+    if isinstance(v, str) and v.startswith("…"):
+        with _SEGNAPOSTI_LOCK:
+            return _SEGNAPOSTI.get(v, v)
+    return v
+
 
 class Pagine:
     def __init__(self, app, dati):
@@ -411,8 +457,9 @@ class Pagine:
         fn = getattr(self, "p_" + nome, None)
         if not fn:
             return {"errore": "pagina sconosciuta"}
-        r = fn(q)
-        return ripulisci_remoto(r) if q.get("_remoto") else r
+        if q.get("_remoto"):
+            return ripulisci_remoto(fn(dal_remoto(q)))
+        return fn(q)
 
     # ------------------------------------------------------------------ banner della home
     def p_avvisi(self, q):
@@ -1559,9 +1606,10 @@ class Pagine:
         fn = getattr(self, "a_" + nome, None)
         if not fn:
             return {"ok": False, "errore": "azione sconosciuta"}
-        r = fn(corpo)
+        remoto = corpo.get("_remoto")
+        r = fn(dal_remoto(corpo) if remoto else corpo)
         r = r if isinstance(r, dict) else {"ok": True}
-        return ripulisci_remoto(r) if corpo.get("_remoto") else r
+        return ripulisci_remoto(r) if remoto else r
 
     def _job(self, chiave, titolo, fn, poi=None):
         ok = self.lavori.avvia(chiave, titolo, fn, poi)

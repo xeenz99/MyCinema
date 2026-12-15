@@ -486,12 +486,30 @@ class Server:
         return os.path.join(android.cartella_dati(), "web_pin_tentativi.json")
 
     def _carica_tentativi_pin(self):
+        percorso = self._file_tentativi_pin()
         try:
-            with open(self._file_tentativi_pin(), encoding="utf-8") as f:
+            with open(percorso, encoding="utf-8") as f:
                 dati = json.load(f)
-            return dati if isinstance(dati, dict) else {}
+            if not isinstance(dati, dict):
+                raise ValueError("formato non valido")
+            return dati
         except FileNotFoundError:
             return {}
+        except (ValueError, UnicodeError):
+            # Un file rovinato non deve chiudere fuori il telefono per sempre: lo metto da parte e riparto.
+            # Chi prova a indovinare il PIN non può scriverlo (sta nella cartella dati del PC).
+            logging.exception("blocco tentativi PIN illeggibile: messo da parte")
+            try:
+                os.replace(percorso, percorso + ".corrotto")
+            except OSError:
+                logging.exception("blocco tentativi PIN: impossibile metterlo da parte")
+                raise
+            return {}
+
+    # Errori concessi prima del blocco (un errore di battitura non deve chiudere fuori), poi attese crescenti.
+    PIN_ERRORI_LIBERI = 2
+    PIN_ATTESE = (60, 120, 300, 900)
+    PIN_DIMENTICA_DOPO = 24 * 3600   # dopo un giorno senza errori il contatore riparte da zero
 
     def _salva_tentativi_pin(self, dati):
         # Scrittura atomica come per le impostazioni, per non perdere lo stato in caso di arresto.
@@ -509,18 +527,21 @@ class Server:
             except (OSError, ValueError, UnicodeError):
                 logging.exception("lettura blocco tentativi PIN")
                 return None, "Accesso temporaneamente non disponibile."
+            # via le voci vecchie e non più bloccate: il file non cresce e chi sbaglia di rado riparte da zero
+            tentativi = {k: v for k, v in tentativi.items() if isinstance(v, dict) and (
+                _numero(v.get("bloccato_fino")) > ora or ora - _numero(v.get("ultimo")) < self.PIN_DIMENTICA_DOPO)}
             stato = tentativi.get(impronta_ip) or {}
             bloccato_fino = _numero(stato.get("bloccato_fino"))
             if bloccato_fino > ora:
                 minuti = max(1, int((bloccato_fino - ora + 59) // 60))
-                return None, f"Troppi tentativi: riprova fra {minuti} minuti."
+                return None, f"Troppi tentativi: riprova fra {minuti} {'minuto' if minuti == 1 else 'minuti'}."
             giusto = str(impostazioni.carica().get("web_pin") or "")
             if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
                 conteggio = max(0, int(_numero(stato.get("conteggio")))) + 1
-                attese = (60, 120, 300, 900)
-                attesa = attese[min(conteggio - 1, len(attese) - 1)]
+                oltre = conteggio - self.PIN_ERRORI_LIBERI
+                attesa = self.PIN_ATTESE[min(oltre, len(self.PIN_ATTESE)) - 1] if oltre > 0 else 0
                 tentativi[impronta_ip] = {"conteggio": conteggio, "ultimo": ora,
-                                           "bloccato_fino": ora + attesa}
+                                           "bloccato_fino": ora + attesa if attesa else 0}
                 try:
                     self._salva_tentativi_pin(tentativi)
                 except OSError:

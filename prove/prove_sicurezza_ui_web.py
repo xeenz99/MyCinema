@@ -261,66 +261,137 @@ def prova_accesso_ripulisce_sessioni_scadute():
 
 
 
-def prova_backoff_pin_per_ip_persistente():
-    """Il blocco è indipendente per IP, cresce e sopravvive alla ricreazione del server."""
+def _server_pin():
     from core.ui_web import Server
     server = object.__new__(Server)
     server._pin_lock = threading.RLock()
+    return server
+
+
+def prova_backoff_pin_per_ip_persistente():
+    """2 errori concessi, poi attese 1/2/5/15 minuti per IP; il blocco sopravvive al riavvio; il PIN giusto azzera."""
+    server = _server_pin()
+    ip1, ip2 = "192.0.2.10", "192.0.2.11"
     with tempfile.TemporaryDirectory() as cartella, \
             patch("core.ui_web.android.cartella_dati", return_value=cartella), \
             patch("core.ui_web.impostazioni.carica", return_value={"web_pin": "123456"}), \
-            patch("core.ui_web.impostazioni.imposta"), \
-            patch("core.ui_web.time.time", return_value=1000):
-        tok, errore = server.accedi("errato", "telefono", "192.0.2.10")
-        assert tok is None and errore == "PIN sbagliato."
-        # Il primo errore blocca per 1 minuto; un secondo tentativo immediato è rifiutato.
-        tok, errore = server.accedi("123456", "telefono", "192.0.2.10")
-        assert tok is None and "1 minuti" in errore
-        # Un altro IP mantiene un contatore indipendente.
-        tok, errore = server.accedi("errato", "telefono", "192.0.2.11")
-        assert tok is None and errore == "PIN sbagliato."
-        with patch("core.ui_web.time.time", return_value=1060):
-            tok, errore = server.accedi("errato", "telefono", "192.0.2.10")
-            assert tok is None and errore == "PIN sbagliato."
-        # Simula il riavvio: il nuovo oggetto rilegge il blocco persistito su disco.
-        riavviato = object.__new__(Server)
-        riavviato._pin_lock = threading.RLock()
-        with patch("core.ui_web.time.time", return_value=1061):
-            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
-            assert tok is None and "2 minuti" in errore
-            # PIN corretto da un IP non bloccato azzera il suo contatore.
-            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.11")
+            patch("core.ui_web.impostazioni.imposta"):
+        ora = [1000.0]
+        with patch("core.ui_web.time.time", side_effect=lambda: ora[0]):
+            # un errore di battitura non chiude fuori: i primi due errori non bloccano
+            for _ in range(2):
+                assert server.accedi("errato", "t", ip1) == (None, "PIN sbagliato.")
+            attese = []
+            for _ in range(5):   # 3°, 4°, 5°, 6°, 7° errore: ogni volta aspetto la fine del blocco
+                assert server.accedi("errato", "t", ip1) == (None, "PIN sbagliato.")
+                tok, errore = server.accedi("123456", "t", ip1)   # anche il PIN giusto è rifiutato durante il blocco
+                assert tok is None and errore.startswith("Troppi tentativi"), errore
+                attese.append(errore.split("fra ")[1])
+                bloccato = server._carica_tentativi_pin()[hashlib.sha256(ip1.encode()).hexdigest()]["bloccato_fino"]
+                ora[0] = bloccato + 1
+            assert attese == ["1 minuto.", "2 minuti.", "5 minuti.", "15 minuti.", "15 minuti."], attese
+            # un altro IP non è toccato dal blocco del primo
+            tok, errore = server.accedi("123456", "t", ip2)
             assert tok and not errore
-            dati = riavviato._carica_tentativi_pin()
-            hash_ip2 = __import__("hashlib").sha256(b"192.0.2.11").hexdigest()
-            assert hash_ip2 not in dati
-        # Terzo e quarto errore portano rispettivamente a 5 e 15 minuti.
-        with patch("core.ui_web.time.time", return_value=1180):
-            tok, errore = riavviato.accedi("errato", "telefono", "192.0.2.10")
-            assert tok is None and errore == "PIN sbagliato."
-        with patch("core.ui_web.time.time", return_value=1480):
-            tok, errore = riavviato.accedi("errato", "telefono", "192.0.2.10")
-            assert tok is None and errore == "PIN sbagliato."
-        with patch("core.ui_web.time.time", return_value=1481):
-            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
-            assert tok is None and "15 minuti" in errore
-        # Scaduto anche il quarto backoff, il PIN corretto azzera il contatore.
-        with patch("core.ui_web.time.time", return_value=2380):
-            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
+            # blocco attivo, poi «riavvio»: un server nuovo legge lo stesso blocco dal disco
+            assert server.accedi("errato", "t", ip1) == (None, "PIN sbagliato.")
+            riavviato = _server_pin()
+            tok, errore = riavviato.accedi("123456", "t", ip1)
+            assert tok is None and "15 minuti" in errore, errore
+            ora[0] += 901
+            tok, errore = riavviato.accedi("123456", "t", ip1)
             assert tok and not errore
-            hash_ip1 = __import__("hashlib").sha256(b"192.0.2.10").hexdigest()
-            assert hash_ip1 not in riavviato._carica_tentativi_pin()
-        # Il file non deve contenere indirizzi IP, PIN o nomi dei dispositivi.
-        with open(riavviato._file_tentativi_pin(), encoding="utf-8") as f:
-            contenuto = f.read()
-        assert "192.0.2." not in contenuto and "123456" not in contenuto and "telefono" not in contenuto
-    return "PIN: IP indipendenti, attese 1/2/5/15 minuti, blocco persistente al riavvio e reset con PIN corretto"
+            assert riavviato._carica_tentativi_pin() == {}   # il PIN giusto azzera il contatore
+            with open(riavviato._file_tentativi_pin(), encoding="utf-8") as f:
+                contenuto = f.read()
+            assert "192.0.2." not in contenuto and "123456" not in contenuto
+    return "PIN: 2 errori concessi, poi 1/2/5/15 minuti per IP, blocco persistente al riavvio, reset col PIN giusto"
 
 
+def prova_pin_dimentica_ripulisce_e_sopravvive_al_file_rovinato():
+    server = _server_pin()
+    with tempfile.TemporaryDirectory() as cartella, \
+            patch("core.ui_web.android.cartella_dati", return_value=cartella), \
+            patch("core.ui_web.impostazioni.carica", return_value={"web_pin": "123456"}), \
+            patch("core.ui_web.impostazioni.imposta"):
+        ora = [5000.0]
+        with patch("core.ui_web.time.time", side_effect=lambda: ora[0]):
+            for _ in range(2):
+                server.accedi("errato", "t", "10.0.0.1")
+            for i in range(50):   # tanti dispositivi che sbagliano una volta sola
+                server.accedi("errato", "t", f"10.0.1.{i}")
+            assert len(server._carica_tentativi_pin()) == 51
+            # dopo un giorno senza errori: chi aveva sbagliato riparte da zero e il file torna piccolo
+            ora[0] += 24 * 3600 + 1
+            assert server.accedi("errato", "t", "10.0.0.1") == (None, "PIN sbagliato.")
+            assert server.accedi("errato", "t", "10.0.0.1") == (None, "PIN sbagliato.")   # 2° errore del nuovo giro
+            assert len(server._carica_tentativi_pin()) == 1
+            # file rovinato: messo da parte, il telefono può ancora entrare (prima restava fuori per sempre)
+            with open(server._file_tentativi_pin(), "w", encoding="utf-8") as f:
+                f.write("{rotto")
+            tok, errore = server.accedi("123456", "t", "10.0.0.2")
+            assert tok and not errore, errore
+            assert os.path.exists(server._file_tentativi_pin() + ".corrotto")
+            with open(server._file_tentativi_pin(), "w", encoding="utf-8") as f:
+                f.write("[1, 2]")   # JSON valido ma del tipo sbagliato
+            tok, errore = server.accedi("123456", "t", "10.0.0.2")
+            assert tok and not errore, errore
+    return "PIN: contatore dimenticato dopo 24 ore, file che non cresce, file rovinato messo da parte"
+
+
+def prova_pin_accessi_contemporanei():
+    """Molti tentativi insieme (server a thread): nessun errore perso, file sempre leggibile."""
+    server = _server_pin()
+    with tempfile.TemporaryDirectory() as cartella, \
+            patch("core.ui_web.android.cartella_dati", return_value=cartella), \
+            patch("core.ui_web.impostazioni.carica", return_value={"web_pin": "123456"}), \
+            patch("core.ui_web.impostazioni.imposta"):
+        risposte = []
+        def prova(i):
+            risposte.append(server.accedi("errato", "t", f"10.9.{i % 4}.1"))
+        fili = [threading.Thread(target=prova, args=(i,)) for i in range(40)]
+        for f in fili:
+            f.start()
+        for f in fili:
+            f.join()
+        dati = server._carica_tentativi_pin()
+        # ogni IP: 10 tentativi; dopo il 3° errore è bloccato, quindi 3 contati e 7 rifiutati senza controllo
+        assert len(dati) == 4 and all(v["conteggio"] == 3 for v in dati.values()), dati
+        assert sum(1 for r in risposte if r == (None, "PIN sbagliato.")) == 12
+        assert not any(r[1] == "Accesso temporaneamente non disponibile." for r in risposte)
+    return "PIN: 40 tentativi contemporanei contati giusti, file integro"
+
+
+def prova_percorsi_dal_telefono_e_ritorno():
+    """Un percorso del PC arriva al telefono come segnaposto; rimandato, l'azione riceve il percorso vero.
+    Un segnaposto inventato non diventa un percorso. Gli URL restano intatti."""
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    sorgente = "D:\\Download\\Death Note\\Death Note - 01.mkv"
+    p.p_finta = lambda q: {"dubbi": [{"sorgente": sorgente, "rel": "Death Note - 01.mkv"}],
+                           "immagine": "https://image.tmdb.org/t/p/w500/x.jpg", "disco": "C:\\",
+                           "errore": "PermissionError: 'C:\\Users\\Mario Rossi\\AppData\\db.sqlite'"}
+    d = Pagine.pagina(p, "finta", {"_remoto": ["1"]})
+    segnaposto = d["dubbi"][0]["sorgente"]
+    assert "Download" not in repr(d) and "Mario" not in repr(d) and "Rossi" not in repr(d), d
+    assert segnaposto.startswith("…\\Death Note - 01.mkv #"), segnaposto
+    assert d["immagine"] == "https://image.tmdb.org/t/p/w500/x.jpg" and d["disco"] == "C:\\", d
+    ricevuto = []
+    p.a_finta = lambda c: ricevuto.append(c.get("sorgente")) or {"ok": True, "fatto": c.get("sorgente")}
+    Pagine.DAL_TELEFONO = Pagine.DAL_TELEFONO | {"finta"}
+    try:
+        r = Pagine.fai(p, {"azione": "finta", "sorgente": segnaposto, "_remoto": True})
+        assert ricevuto[-1] == sorgente, ricevuto
+        assert r["fatto"] == segnaposto   # e la risposta torna di nuovo coperta
+        Pagine.fai(p, {"azione": "finta", "sorgente": "…\\x #0000000000", "_remoto": True})
+        assert ricevuto[-1] == "…\\x #0000000000"
+    finally:
+        Pagine.DAL_TELEFONO = Pagine.DAL_TELEFONO - {"finta"}
+    return "telefono: percorsi come segnaposto, ritradotti solo se dati dal PC; URL e dischi intatti"
 
 
 def prova_tutte_le_pagine_remote_senza_dati_trappola():
-    """Passa dal dispatcher ogni pagina p_* con risposte finte e verifica la pulizia ricorsiva."""
+    """Solo il dispatcher: ogni nome p_* passa dalla pulizia. Le pagine VERE si provano in foto_web.py."""
     from core.ui_web_pagine import Pagine
     p = object.__new__(Pagine)
     trappola = {
@@ -354,4 +425,7 @@ if __name__ == "__main__":
     print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
     print("OK", prova_accesso_ripulisce_sessioni_scadute())
     print("OK", prova_backoff_pin_per_ip_persistente())
+    print("OK", prova_pin_dimentica_ripulisce_e_sopravvive_al_file_rovinato())
+    print("OK", prova_pin_accessi_contemporanei())
+    print("OK", prova_percorsi_dal_telefono_e_ritorno())
     print("OK", prova_tutte_le_pagine_remote_senza_dati_trappola())

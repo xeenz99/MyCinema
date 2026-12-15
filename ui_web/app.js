@@ -1204,6 +1204,13 @@ async function vai() {
   clearInterval(window.timerPagina);
   const precedente = ultimaRotta;
   const { pagina, arg } = rotta();
+  // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
+  // conserva nodo di ricerca, gestori e posizione di scorrimento.
+  if (pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
+    ultimaRotta = location.hash || "#/impostazioni";
+    window.selezionaSezioneImpostazioni(arg || "generale", false);
+    return;
+  }
   if ((pagina === "film" || pagina === "serie") && precedente.startsWith("#/elenco/")) {
     ritornoDettaglio = precedente;
   }
@@ -1343,7 +1350,7 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
     document.head.appendChild(stile);
   }
-  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel";
+  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu";
   const visibile = (el) => {
     const st = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";

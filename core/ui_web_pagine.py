@@ -427,7 +427,7 @@ def ripulisci_remoto(v):
     return v
 
 
-_FORMATO_SEGNAPOSTO = re.compile(r"…\\[^\\/\r\n]+ #[0-9a-fA-F]{10}")
+_FORMATO_SEGNAPOSTO = re.compile(r"…\\[^\\/\r\n]+ #[0-9a-fA-F]{10}(?![0-9a-fA-F])")
 
 
 def _segnaposto_non_valido(v):

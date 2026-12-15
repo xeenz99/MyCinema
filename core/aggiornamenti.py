@@ -84,10 +84,13 @@ def _info_release(rel, beta=False):
 
 
 def controlla(timeout=10, canale="stabile"):
-    """Il canale stabile vede solo latest; il beta vede la beta o stabile più nuova."""
+    """Le stabili usano latest; le beta seguono automaticamente beta successive o stabile finale."""
     r = repo()
     if not r:
         raise RuntimeError("Repository degli aggiornamenti non impostato.")
+    attuale = _chiave_versione(VERSIONE)
+    if canale == "stabile" and attuale is not None and attuale[3] == 0:
+        canale = "beta"
     if canale == "stabile":
         req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
         with urllib.request.urlopen(req, timeout=timeout) as resp:

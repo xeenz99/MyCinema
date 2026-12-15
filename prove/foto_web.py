@@ -638,13 +638,14 @@ def prova_finestra():
                 time.sleep(.05)
                 u.SetCursorPos(x + i * 8, y + i * 5)
             time.sleep(.3)
-            spostata = bool(rett() and (rett()[0] - posizione[0] > 5 or rett()[1] - posizione[1] > 5))
             u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
             dopo = attendi(lambda: (rett() if rett() and
                                     (rett()[0] - posizione[0] > 60 and rett()[1] - posizione[1] > 40)
                                     else None), timeout=5)
             risultato["dopo_trascinamento"] = rett()
-            risultato["si_trascina"] = bool(spostata and dopo)
+            # conta la posizione dopo il rilascio: con «mostra il contenuto durante il trascinamento» spento
+            # (come sulle macchine di GitHub) Windows sposta la finestra solo quando si lascia il pulsante
+            risultato["si_trascina"] = bool(dopo)
             if not risultato["si_trascina"]:
                 risultato["motivo_trascinamento"] = "la finestra non si è spostata oltre 60x40 pixel"
 

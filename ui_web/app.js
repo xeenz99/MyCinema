@@ -847,6 +847,7 @@ async function apriPlayer(dati, nome, riprendi = 0) {
         successivo.hidden = false;
         successivo.onclick = async () => {
           await chiudiSessionePlayer(stato.sid);
+          stato.sid = null;
           if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
           dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
           await avviaFlusso(0);
@@ -858,8 +859,11 @@ async function apriPlayer(dati, nome, riprendi = 0) {
         video.play().catch(() => {});
         aggiornaTempo();
       }, { once: true });
-      video.addEventListener("timeupdate", aggiornaTempo);
+      video.addEventListener("timeupdate", () => { stato.posizione = video.currentTime; aggiornaTempo(); });
       video.addEventListener("durationchange", aggiornaTempo);
+      video.addEventListener("error", () => {
+        if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
+      });
       if (stato.ping) clearInterval(stato.ping);
       stato.ping = setInterval(() => {
         if (stato.sid && !stato.chiuso) fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" }).catch(() => {});

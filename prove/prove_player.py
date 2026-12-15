@@ -587,5 +587,26 @@ class ProvePlayer(unittest.TestCase):
             server.chiudi()
 
 
+    def test_dati_serie_include_stagione_zero(self):
+        from core.ui_web import Dati
+        from core import media, visti
+        dati = Dati.__new__(Dati)
+        serie = {
+            "nome": "Serie test",
+            "info": {},
+            "locale": {0: {1: r"C:\Media\Speciale.mkv"}, 1: {1: r"C:\Media\Episodio.mkv"}},
+        }
+        dati._trova_serie = lambda ident: serie
+        dati._serie_breve = lambda valore: {}
+        with patch("core.media.scheda_serie", return_value={}):
+            with patch("core.media._carica_cache", return_value={}):
+                with patch("core.media._data", return_value=None):
+                    with patch("core.visti.carica", return_value={}):
+                        with patch("core.visti.episodi_visti", return_value=set()):
+                            risultato = dati.serie("serie-test")
+        self.assertEqual([x["n"] for x in risultato["stagioni"]], [0, 1])
+        self.assertTrue(risultato["stagioni"][0]["episodi"][0]["hai"])
+
+
 if __name__ == "__main__":
     unittest.main()

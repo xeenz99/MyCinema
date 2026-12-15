@@ -16,15 +16,6 @@ on:
       - "core/segnale_launcher.py"
       - ".github/workflows/installer.yml"
   workflow_dispatch:
-    inputs:
-      pubblica_versione:
-        description: "Pubblica questa versione (es. 1.7.13): crea tag e release con l'installer. Vuoto = solo prova."
-        required: false
-        default: ""
-      commit:
-        description: "Commit da pubblicare (vuoto = ultimo del ramo). Deve contenere quella versione in core/versione.py."
-        required: false
-        default: ""
 permissions:
   contents: write
 jobs:
@@ -32,26 +23,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.commit || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Numero di versione
         shell: pwsh
         run: |
-          $nelCodice = (Select-String -Path core/versione.py -Pattern 'VERSIONE = "(.+)"').Matches[0].Groups[1].Value
-          $daPubblicare = "${{ github.event.inputs.pubblica_versione }}".Trim().TrimStart("v")
           if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
-          elseif ($daPubblicare) {
-            # pubblicazione dal workflow: il commit scelto deve essere davvero quella versione
-            if ($nelCodice -ne $daPubblicare) { throw "Il commit scelto dice VERSIONE = $nelCodice, non $daPubblicare: niente pubblicazione" }
-            $v = $daPubblicare
-            "PUBBLICA=true" >> $env:GITHUB_ENV
-          }
-          else { $v = $nelCodice }
-          "COMMIT=$(git rev-parse HEAD)" >> $env:GITHUB_ENV
-          "Versione $v dal commit $(git rev-parse --short HEAD)"
+          else { $v = (Select-String -Path core/versione.py -Pattern 'VERSIONE = "(.+)"').Matches[0].Groups[1].Value }
           (Get-Content core/versione.py) -replace 'VERSIONE = ".*"', "VERSIONE = `"$v`"" -replace 'REPO = ".*"', "REPO = `"${{ github.repository }}`"" | Set-Content core/versione.py
           "VERSIONE=$v" >> $env:GITHUB_ENV
       - name: Versione nuova?
@@ -273,13 +252,11 @@ jobs:
             ${{ runner.temp }}\controllo\
           if-no-files-found: ignore
       - name: Pubblica la Release
-        # da un tag creato sul sito, oppure dal workflow con «pubblica_versione» (crea anche il tag sul commit scelto)
-        if: env.NUOVA == 'true' && !contains(env.VERSIONE, '-') && (github.ref_type == 'tag' || env.PUBBLICA == 'true')
+        if: env.NUOVA == 'true' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSIONE }}
           name: MyCinema ${{ env.VERSIONE }}
-          target_commitish: ${{ env.COMMIT }}
-          make_latest: "true"
+          target_commitish: ${{ github.sha }}
           files: dist/MyCinema_Setup_*.exe
           body_path: NOVITA.md

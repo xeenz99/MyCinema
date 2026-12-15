@@ -160,7 +160,8 @@ def prova_origine_e_scadenza_sessione():
     server.app = server.dati = server.pagine = object()
     server.chiave = "chiave"
     server.httpd = server._thread_server = server.porta = server.finestra = server.httpd_tel = None
-    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)):
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)), \
+            patch("core.ui_web.impostazioni.carica", return_value={}):
         server.avvia()
     gestore = server._gestore
     h = gestore.__new__(gestore)

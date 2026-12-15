@@ -406,6 +406,175 @@ if "--resta" in sys.argv:   # solo per provarla a mano: il server resta acceso
 time.sleep(9)   # gli avvisi dei lavori appena finiti spariscono
 edge = next((p for p in glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None) or \
     shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+def verifica_impostazioni_dom():
+    """Controlla collegamento reale, visibilità dei pannelli e assenza di rerender tra schede."""
+    import base64
+    import socket
+    import struct
+    from urllib.parse import urlparse
+
+    profilo = tempfile.mkdtemp()
+    proc = subprocess.Popen(
+        [edge, "--headless=new", "--no-sandbox", "--remote-allow-origins=*",
+         "--remote-debugging-port=0", f"--user-data-dir={profilo}",
+         "--window-size=1440,1000", "--disable-gpu", "--no-first-run",
+         base + "#/impostazioni/backup"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ws = None
+
+    def ricevi_frame(sock):
+        testa = sock.recv(2)
+        if len(testa) != 2:
+            raise RuntimeError("Frame WebSocket incompleto")
+        lunghezza = testa[1] & 0x7f
+        if lunghezza == 126:
+            lunghezza = struct.unpack("!H", sock.recv(2))[0]
+        elif lunghezza == 127:
+            lunghezza = struct.unpack("!Q", sock.recv(8))[0]
+        maschera = sock.recv(4) if testa[1] & 0x80 else None
+        dati = bytearray()
+        while len(dati) < lunghezza:
+            dati.extend(sock.recv(lunghezza - len(dati)))
+        if maschera:
+            dati = bytearray(v ^ maschera[i % 4] for i, v in enumerate(dati))
+        return testa[0] & 0x0f, bytes(dati)
+
+    def invia_frame(sock, testo):
+        dati = testo.encode("utf-8")
+        maschera = os.urandom(4)
+        n = len(dati)
+        if n < 126:
+            testa = bytes((0x81, 0x80 | n))
+        elif n < 65536:
+            testa = bytes((0x81, 0x80 | 126)) + struct.pack("!H", n)
+        else:
+            testa = bytes((0x81, 0x80 | 127)) + struct.pack("!Q", n)
+        sock.sendall(testa + maschera + bytes(v ^ maschera[i % 4] for i, v in enumerate(dati)))
+
+    def cdp_eval(sock, identificativo, espressione):
+        invia_frame(sock, json.dumps({"id": identificativo, "method": "Runtime.evaluate",
+                                      "params": {"expression": espressione, "returnByValue": True,
+                                                 "awaitPromise": True}}))
+        while True:
+            op, dati = ricevi_frame(sock)
+            if op == 9:
+                sock.sendall(bytes((0x8a, len(dati))) + dati)
+                continue
+            if op != 1:
+                continue
+            msg = json.loads(dati.decode("utf-8"))
+            if msg.get("id") != identificativo:
+                continue
+            if "error" in msg:
+                raise RuntimeError(msg["error"])
+            risultato = msg.get("result", {}).get("result", {})
+            if msg.get("result", {}).get("exceptionDetails"):
+                raise AssertionError(msg["result"]["exceptionDetails"])
+            return risultato.get("value")
+
+    try:
+        attivo = os.path.join(profilo, "DevToolsActivePort")
+        scadenza = time.time() + 30
+        while time.time() < scadenza and not os.path.exists(attivo):
+            if proc.poll() is not None:
+                raise AssertionError("Edge si è chiuso prima di avviare DevTools")
+            time.sleep(.2)
+        if not os.path.exists(attivo):
+            raise AssertionError("DevToolsActivePort non creato da Edge")
+        with open(attivo, encoding="utf-8") as f:
+            porta = int(f.readline().strip())
+        scadenza = time.time() + 35
+        pagina_target = None
+        while time.time() < scadenza:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{porta}/json/list", timeout=2) as r:
+                    targets = json.loads(r.read())
+                pagina_target = next((x for x in targets if x.get("type") == "page"), None)
+                if pagina_target:
+                    break
+            except Exception:
+                pass
+            time.sleep(.25)
+        if not pagina_target:
+            raise AssertionError("Target pagina DevTools non disponibile")
+        u = urlparse(pagina_target["webSocketDebuggerUrl"])
+        sock = socket.create_connection((u.hostname, u.port), timeout=10)
+        chiave = base64.b64encode(os.urandom(16)).decode("ascii")
+        richiesta = (f"GET {u.path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\n"
+                     f"Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                     f"Sec-WebSocket-Key: {chiave}\r\nSec-WebSocket-Version: 13\r\n"
+                     f"Origin: http://localhost\r\n\r\n")
+        sock.sendall(richiesta.encode("ascii"))
+        risposta = b""
+        while b"\r\n\r\n" not in risposta:
+            risposta += sock.recv(4096)
+        if b" 101 " not in risposta.split(b"\r\n", 1)[0]:
+            raise AssertionError("Handshake DevTools WebSocket fallito")
+        ws = sock
+        pronto = cdp_eval(ws, 1, """new Promise(ok => {
+          const scad=Date.now()+25000;
+          (function attesa(){ if(document.querySelector('.impostazioni-menu') &&
+             document.querySelector('#b-bk-ora')) return ok(true);
+             if(Date.now()>scad) return ok(false); setTimeout(attesa,100); })();
+        })""")
+        if not pronto:
+            raise AssertionError("Pagina Impostazioni non ha caricato menu e pulsante backup")
+        verifica = cdp_eval(ws, 2, """(() => {
+          const menu=document.querySelector('.impostazioni-menu');
+          const pannelli=[...document.querySelectorAll('[data-sezione-pannello]')];
+          const backup=document.querySelector('#impostazioni-backup');
+          const pulsante=document.querySelector('#b-bk-ora');
+          return {menu:!!menu, backupVisibile:!!backup && !backup.hidden && backup.getClientRects().length>0,
+            altriNascosti:pannelli.filter(p=>p!==backup).every(p=>p.hidden),
+            pulsantePresente:!!pulsante, pulsanteVisibile:!!pulsante && !pulsante.closest('[hidden]') && pulsante.getClientRects().length>0,
+            pannelli:pannelli.length};
+        })()""")
+        assert verifica and verifica.get("menu"), f"Menu impostazioni assente: {verifica}"
+        assert verifica.get("backupVisibile"), f"Pannello backup non visibile: {verifica}"
+        assert verifica.get("altriNascosti") and verifica.get("pannelli") == 7, f"Visibilità sezioni errata: {verifica}"
+        assert verifica.get("pulsantePresente") and verifica.get("pulsanteVisibile"), f"#b-bk-ora assente/nascosto: {verifica}"
+        clic = cdp_eval(ws, 3, """(async () => {
+          const input=document.querySelector('#cerca-impostazione');
+          if(!input) return {errore:'input ricerca assente'};
+          window.__inputPrima=input;
+          document.querySelector('[data-sezione="generale"]').click();
+          await new Promise(ok=>setTimeout(ok,350));
+          return {stessoNodo:document.querySelector('#cerca-impostazione')===window.__inputPrima,
+            hash:location.hash, pannelloGenerale:!document.querySelector('#impostazioni-generale').hidden};
+        })()""")
+        assert clic and clic.get("stessoNodo"), f"Il clic su una scheda ha ridisegnato la pagina: {clic}"
+        assert clic.get("hash") == "#/impostazioni/generale" and clic.get("pannelloGenerale"), f"Hash/pannello non aggiornati: {clic}"
+        esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_senza_rerender": clic}
+        print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
+    finally:
+        if ws:
+            try:
+                ws.close()
+            except Exception:
+                pass
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def verifica_chiavi_impostazioni_nel_blocco():
+    """Le chiavi persistenti devono appartenere al corpo effettivo di P.impostazioni."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "ui_web", "pagine.js"),
+              encoding="utf-8") as f:
+        sorgente = f.read()
+    inizio = sorgente.index("P.impostazioni =")
+    fine = sorgente.index("// ================================================================== profili", inizio)
+    blocco = sorgente[inizio:fine]
+    chiavi = ("recupera_nuovi", "avvio", "sfondo", "jellyfin_guardiano", "mentre_guardi",
+              "notifiche", "ntfy_attivo", "riepilogo_settimana", "auto_cancella",
+              "cancella_finiti", "pulizia_cestino", "backup_auto", "aggiorna_da_solo")
+    mancanti = [k for k in chiavi if k not in blocco]
+    assert not mancanti, f"Chiavi non presenti in P.impostazioni: {mancanti}"
+    return len(chiavi)
+
+
 print("browser:", edge)
 pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/serie/{sid}"),
           ("04_film", f"#/film/{fid}"), ("05_elenco_serie", "#/elenco/serie"), ("06_elenco_film", "#/elenco/film"),
@@ -414,7 +583,13 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
           ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"), ("18_tv_fuori_casa", "#/streaming"),
           ("19_telefono", "#/telefono"), ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
-          ("22_impostazioni", "#/impostazioni")]
+          ("22_impostazioni_generale", "#/impostazioni/generale"),
+          ("23_impostazioni_visione", "#/impostazioni/visione"),
+          ("24_impostazioni_pulizia", "#/impostazioni/pulizia"),
+          ("25_impostazioni_notifiche", "#/impostazioni/notifiche"),
+          ("26_impostazioni_telefono", "#/impostazioni/telefono"),
+          ("27_impostazioni_profili", "#/impostazioni/profili"),
+          ("28_impostazioni_backup", "#/impostazioni/backup")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
 for nome, hash_ in pagine:
@@ -422,7 +597,7 @@ for nome, hash_ in pagine:
         impostazioni.imposta("streaming_scheda", schede_tv[nome])
     dest = os.path.join(USCITA, f"{nome}.png")
     altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                               "22_impostazioni", "19_telefono") else 900
+                               "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono") else 900
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
            f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
@@ -431,6 +606,34 @@ for nome, hash_ in pagine:
     print(nome, os.path.exists(dest), errori_js[:5])
     esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
 
+
+# Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
+pagine_mobile_impostazioni = [
+    ("mobile_impostazioni_generale", "#/impostazioni/generale"),
+    ("mobile_impostazioni_visione", "#/impostazioni/visione"),
+    ("mobile_impostazioni_pulizia", "#/impostazioni/pulizia"),
+    ("mobile_impostazioni_notifiche", "#/impostazioni/notifiche"),
+    ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
+    ("mobile_impostazioni_profili", "#/impostazioni/profili"),
+    ("mobile_impostazioni_backup", "#/impostazioni/backup"),
+]
+for nome, hash_ in pagine_mobile_impostazioni:
+    dest = os.path.join(USCITA, f"{nome}.png")
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+           f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
+           "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    verifica_screenshot(dest, nome)
+    errori_js = [riga for riga in (r.stderr or "").splitlines()
+                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+    print(nome, os.path.exists(dest), errori_js[:5])
+
+
+# Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
+esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
+verifica_impostazioni_dom()
 
 # Verifica responsive su smartphone: Home, scheda serie e scheda film.
 # La larghezza ridotta attiva i breakpoint mobile senza dipendere dallo user-agent.

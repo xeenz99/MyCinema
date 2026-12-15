@@ -463,6 +463,28 @@ for nome, hash_ in pagine_mobile:
 
 
 
+# Impostazioni: schermate dedicate di tutte le sette sezioni a 390 px.
+for nome, hash_ in (
+    ("impostazioni_generale_390", "#/impostazioni/generale"),
+    ("impostazioni_visione_390", "#/impostazioni/visione"),
+    ("impostazioni_pulizia_390", "#/impostazioni/pulizia"),
+    ("impostazioni_notifiche_390", "#/impostazioni/notifiche"),
+    ("impostazioni_telefono_390", "#/impostazioni/telefono"),
+    ("impostazioni_profili_390", "#/impostazioni/profili"),
+    ("impostazioni_backup_390", "#/impostazioni/backup"),
+):
+    dest = os.path.join(USCITA, f"{nome}.png")
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+           "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
+           "--window-size=390,844", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    verifica_screenshot(dest, nome)
+    errori_js = [riga for riga in (r.stderr or "").splitlines()
+                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    esiti.setdefault("impostazioni_screenshot_mobile", {})[nome] = errori_js[:5]
+    print(nome, os.path.exists(dest), errori_js[:5])
+
+
 # Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
 url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
 esiti["player_screenshot"] = {}

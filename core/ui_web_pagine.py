@@ -851,6 +851,10 @@ class Pagine:
             return {"voci": [], "altri": False}
         mio = self._miei()
         dv = visti.carica()
+        nessun_visto = not bool(dv.get("film")) and not any(
+            (voce.get("episodi") or {}) for voce in (dv.get("serie") or {}).values()
+            if isinstance(voce, dict)
+        )
         gia = {int(x) for x in (q.get("gia") or [""])[0].split(",") if x.isdigit()}
 
         def visto(tipo, titolo):
@@ -876,14 +880,23 @@ class Pagine:
                                 "motivo": "Anime in onda" if tmdb._anime(det) else "Popolare",
                                 "voto": round(det.get("vote_average") or 0, 1) or None,
                                 "immagine": tmdb.IMG + det["poster_path"] if det.get("poster_path") else None,
-                                "trama": (det.get("overview") or "")[:300], "nuova": pr.get("episode_number") == 1})
+                                "trama": (det.get("overview") or "")[:300], "nuova": pr.get("episode_number") == 1,
+                                "_priorita_lingua": int(nessun_visto and det.get("original_language") not in ("it", "en")),
+                                "_popolarita": i.get("popularity") or 0})
                 f = tmdb.chiama("/discover/movie", durata=6 * 3600, sort_by="popularity.desc", page=pagina - 1,
                                 region="IT", **{"primary_release_date.gte": data, "primary_release_date.lte": data}) or {}
                 for i in (f.get("results") or [])[:6]:
                     out.append({"tipo": "film", "tmdb": i["id"], "titolo": i.get("title") or "", "iso": data,
                                 "motivo": "Al cinema", "voto": round(i.get("vote_average") or 0, 1) or None,
                                 "immagine": tmdb.IMG + i["poster_path"] if i.get("poster_path") else None,
-                                "trama": (i.get("overview") or "")[:300]})
+                                "trama": (i.get("overview") or "")[:300],
+                                "_priorita_lingua": int(nessun_visto and i.get("original_language") not in ("it", "en")),
+                                "_popolarita": i.get("popularity") or 0})
+                if nessun_visto:
+                    out.sort(key=lambda x: (x.get("_priorita_lingua", 0), -(x.get("_popolarita") or 0)))
+                for voce in out:
+                    voce.pop("_priorita_lingua", None)
+                    voce.pop("_popolarita", None)
                 return {"voci": out, "altri": bool((d.get("total_pages") or 0) >= pagina or
                                                    (f.get("total_pages") or 0) >= pagina)}
             try:

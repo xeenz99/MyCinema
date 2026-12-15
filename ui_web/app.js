@@ -872,16 +872,17 @@ async function apriPlayer(dati, nome, riprendi = 0) {
       if (stato.sid) await chiudiSessionePlayer(stato.sid);
       stato.sid = null;
       messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
-      $('[data-player-riprova]', root).onclick = async () => {
-        stato.posizione = video.currentTime || stato.posizione;
-        await chiudiSessionePlayer(stato.sid);
-        stato.sid = null;
-        if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
-        video.pause(); video.removeAttribute("src"); video.load();
-        await avviaFlusso(stato.posizione);
-      };
     }
   };
+  const riprova = async () => {
+    stato.posizione = video.currentTime || stato.posizione;
+    await chiudiSessionePlayer(stato.sid);
+    stato.sid = null;
+    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
+    video.pause(); video.removeAttribute("src"); video.load();
+    await avviaFlusso(stato.posizione);
+  };
+  $('[data-player-riprova]', root).onclick = riprova;
   $(".player-chiudi", root).onclick = () => chiudiPlayer();
   root.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-azione]");

@@ -812,13 +812,14 @@ async function vai() {
   contenuto.scrollTop = 0;
   // Dopo il cambio pagina porta il focus al titolo principale: tastiera e lettori
   // di schermo ricevono subito il contesto della nuova schermata.
-  if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) return window.PAGINE_EXTRA[pagina](arg);
   if (pagina === "cerca") { $("#cerca-input").focus(); return paginaCerca($("#cerca-input").value); }
-  if (pagina === "serie") await paginaSerie(arg);
+  if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) await window.PAGINE_EXTRA[pagina](arg);
+  else if (pagina === "serie") await paginaSerie(arg);
   else if (pagina === "film") await paginaFilm(arg);
   else if (pagina === "elenco" && NOMI[arg]) await paginaElenco(arg);
   else await paginaHome();
   const titolo = contenuto.querySelector("h1");
+  if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
   if (titolo) {
     titolo.setAttribute("tabindex", "-1");
     titolo.focus({ preventScroll: true });

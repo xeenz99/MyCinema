@@ -46,7 +46,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   backdrop-filter: blur(22px); border-right: 1px solid var(--bordo); transition: width .28s cubic-bezier(.2, .8, .2, 1);
   overflow: hidden;
 }
-#barra:hover, #barra:focus-within { width: 238px; box-shadow: 30px 0 80px -30px rgba(0, 0, 0, .9); }
+#barra:hover, #barra:has(:focus-visible) { width: 238px; box-shadow: 30px 0 80px -30px rgba(0, 0, 0, .9); }
 #barra .logo { display: flex; align-items: center; gap: 12px; padding: 4px 6px 10px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; }
 .logo-icona {
   width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
@@ -55,7 +55,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .logo-icona svg { stroke: #fff; width: 22px; height: 22px; }
 #barra .testo, #barra a span, #barra button span { white-space: nowrap; opacity: 0; transition: opacity .2s; }
 #barra:hover .testo, #barra:hover a span, #barra:hover button span,
-#barra:focus-within .testo, #barra:focus-within a span, #barra:focus-within button span { opacity: 1; }
+#barra:has(:focus-visible) .testo, #barra:has(:focus-visible) a span, #barra:has(:focus-visible) button span { opacity: 1; }
 #barra .voci { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; min-height: 0; }
 #barra .voci::-webkit-scrollbar { display: none; }
 #barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a {
@@ -797,8 +797,8 @@ body { font-size: 15.5px; }
   text-transform: uppercase; color: var(--debole); opacity: 0; transition: opacity .2s; white-space: nowrap;
 }
 #barra .separatore.primo::before { opacity: 0; }
-#barra:hover .separatore::before, #barra:focus-within .separatore::before, body.menu-fisso #barra .separatore::before { opacity: 0; }
-#barra:hover .separatore span, #barra:focus-within .separatore span, body.menu-fisso #barra .separatore span { opacity: 1; }
+#barra:hover .separatore::before, #barra:has(:focus-visible) .separatore::before, body.menu-fisso #barra .separatore::before { opacity: 0; }
+#barra:hover .separatore span, #barra:has(:focus-visible) .separatore span, body.menu-fisso #barra .separatore span { opacity: 1; }
 #barra .basso { border-top: 0; padding-top: 0; }
 #barra .voci a, #barra .basso a, #barra .basso button { position: relative; }
 #barra .voci a.attiva::before, #barra .basso a.attiva::before {
@@ -865,7 +865,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
     overflow: hidden; background: rgba(7, 7, 11, .97);
     backdrop-filter: blur(20px);
   }
-  #barra:hover, #barra:focus-within { width: 100%; box-shadow: 0 -12px 36px rgba(0, 0, 0, .35); }
+  #barra:hover, #barra:has(:focus-visible) { width: 100%; box-shadow: 0 -12px 36px rgba(0, 0, 0, .35); }
   #barra .logo { display: none; }
   #barra .voci {
     flex: 1; min-width: 0; flex-direction: row; align-items: stretch; gap: 4px;

@@ -14,6 +14,7 @@
 
 **Correzioni**
 - Home: il carosello in evidenza non cambia più lo sfondo delle altre pagine dopo che sei uscito dalla Home.
+- Menu laterale: dopo un clic su Uscite, Da recuperare, Consigliati o le voci sotto si richiude quando sposti il mouse, come per Serie TV, Anime e Film.
 - Righe di titoli: il numero accanto al titolo della riga non finisce più lontano quando c'è una descrizione.
 
 **Correzioni importanti**

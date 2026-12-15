@@ -47,6 +47,8 @@ CREDITI = {
 def chiama_finta(percorso, **_):
     if percorso.endswith("/combined_credits"):
         return CREDITI
+    if percorso.startswith("/tv/"):
+        return {"number_of_episodes": 2}
     return {"id": 976, "name": "Jason Statham", "biography": "Attore.", "known_for_department": "Acting"}
 
 
@@ -77,6 +79,50 @@ class ProvePersona(unittest.TestCase):
         self.assertEqual(titoli.count("Lo strappo"), 1)
         self.assertEqual(titoli[0], "Fast & Furious 7")           # più voti, non più «popolare» del momento
         self.assertEqual(titoli[-1], "Mutiny")
+
+    
+    def test_miniserie_sei_su_sei_protagonista_e_uno_su_sei_altro(self):
+        dati = [serie(101, "Miniserie completa", 6), serie(102, "Comparsata breve", 1)]
+        def fake(percorso, **_):
+            if percorso.endswith("/combined_credits"):
+                return {"cast": dati, "crew": []}
+            if percorso == "/tv/101":
+                return {"number_of_episodes": 6}
+            if percorso == "/tv/102":
+                return {"number_of_episodes": 6}
+            return {"id": 976, "name": "Attore"}
+        with patch("core.tmdb.chiama", side_effect=fake):
+            persona = tmdb.persona(976)
+        parti = {t["titolo"]: t["parte"] for t in persona["titoli"]}
+        self.assertEqual(parti["Miniserie completa"], "protagonista")
+        self.assertEqual(parti["Comparsata breve"], "altro")
+
+    def test_chiamata_miniserie_fallita_usa_soglia_attuale(self):
+        dati = [serie(103, "Serie sotto soglia", 6)]
+        def fake(percorso, **_):
+            if percorso.endswith("/combined_credits"):
+                return {"cast": dati, "crew": []}
+            if percorso == "/tv/103":
+                raise OSError("rete non disponibile")
+            return {"id": 976, "name": "Attore"}
+        with patch("core.tmdb.chiama", side_effect=fake):
+            persona = tmdb.persona(976)
+        self.assertEqual(persona["titoli"][0]["parte"], "altro")
+
+    def test_massimo_quindici_chiamate_alle_schede_serie(self):
+        dati = [serie(200 + i, f"Serie {i}", 6, voti=1000 - i) for i in range(20)]
+        chiamate = []
+        def fake(percorso, **_):
+            if percorso.endswith("/combined_credits"):
+                return {"cast": dati, "crew": []}
+            if percorso.startswith("/tv/"):
+                chiamate.append(percorso)
+                return {"number_of_episodes": 6}
+            return {"id": 976, "name": "Attore"}
+        with patch("core.tmdb.chiama", side_effect=fake):
+            tmdb.persona(976)
+        self.assertEqual(len(chiamate), 15)
+        self.assertEqual(chiamate, [f"/tv/{200+i}" for i in range(15)])
 
     def test_pagina_divisa_in_gruppi(self):
         from core.ui_web_pagine import Pagine

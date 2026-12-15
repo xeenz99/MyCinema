@@ -5,3 +5,6 @@
 
 **Lavori automatici più leggeri mentre guardi**
 - La pulizia automatica (episodi e film già visti) non cancella più a ogni episodio mentre guardi: aspetta che hai finito (5 minuti senza riproduzioni) e cancella tutto insieme. Così Jellyfin rilegge la libreria una volta sola invece che a ogni episodio, non interrompe di continuo le anteprime e il disco del film resta libero per lo streaming.
+- Quando giochi a schermo intero MyCinema si fa da parte: le anteprime di Jellyfin (che usano la scheda video) si fermano del tutto, backup, controllo sigle e aggiornamenti aspettano che hai finito, mentre Raccolta e telefono continuano piano. Lo vedi in «Cosa sta facendo › In attesa».
+- Anche mentre giochi la pulizia automatica aspetta e la fa a fine partita, tutta insieme.
+- Le copertine vecchie vengono ricompresse solo quando il PC è libero (non mentre guardi o giochi).

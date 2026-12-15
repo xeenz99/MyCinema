@@ -1082,6 +1082,9 @@ class Pagine:
             attese.append("Telefono: copio solo quando nella cartella arrivano file nuovi (e hanno finito di arrivare); "
                           "se non c'è niente di nuovo non lo disturbo")
         guardando = bool(getattr(self.app, "guardando", False))
+        if getattr(self.app, "gioco", False):
+            attese.insert(0, "Gioco a schermo intero: backup, sigle e aggiornamenti aspettano, le anteprime di "
+                             "Jellyfin sono ferme, Raccolta e telefono vanno piano")
         attese.append("Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
                       "fermano e ripartono quando hai finito")
         attivi_uniti = [

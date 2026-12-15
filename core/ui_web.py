@@ -213,7 +213,9 @@ class Dati:
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
         ex = self._non_piu_sul_pc(a, serie, info_film, d)
-        if not self._locandine_compattate:   # una volta per avvio, in sottofondo
+        app = getattr(self, "app", None)
+        libero = not (getattr(app, "guardando", False) or getattr(app, "gioco", False))
+        if not self._locandine_compattate and libero:   # una volta per avvio, in sottofondo, a PC libero
             self._locandine_compattate = True
 
             def compatta():

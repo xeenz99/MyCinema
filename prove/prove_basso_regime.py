@@ -148,6 +148,27 @@ class ProveCopiaLenta(Base):
             sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60, stop=stop)
 
 
+class ProveGioco(unittest.TestCase):
+    def test_gioco_a_schermo_intero(self):
+        from types import SimpleNamespace
+        from core import coordinatore
+        app = SimpleNamespace(guardando=False, gioco=True, pagine={})
+        with patch.object(coordinatore, "lavori_pesanti", return_value=[]):
+            self.assertEqual(coordinatore.occupato(app, ignora="Backup"), "c'è un gioco a schermo intero")
+            self.assertEqual(coordinatore.occupato(app, ignora="Jellyfin: controllo"), "c'è un gioco a schermo intero")
+            with patch("core.raccolta.in_corso", return_value=False):
+                self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "")   # continua piano
+            app.gioco = False
+            self.assertEqual(coordinatore.occupato(app, ignora="Backup"), "")
+
+    def test_guardiano_ferma_le_anteprime_mentre_giochi(self):
+        from pathlib import Path
+        sorgente = (Path(__file__).resolve().parent.parent / "ui" / "pagine_media.py").read_text(encoding="utf-8")
+        self.assertIn('modo = "gioco" if app.gioco else ("guarda" if app.guardando else None)', sorgente)
+        # mentre giochi niente «basso regime»: le anteprime (scheda video) si fermano del tutto
+        self.assertIn('basso = coordinatore.basso_regime() and modo == "guarda"', sorgente)
+
+
 class ProveLavoroBloccato(unittest.TestCase):
     def test_lavoro_fermo_da_ore_non_blocca_gli_altri(self):
         import time

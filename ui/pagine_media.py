@@ -1559,8 +1559,8 @@ def cancella_in_automatico(app, stop=None):
     imp = impostazioni.carica()
     if not imp.get("auto_cancella", True):
         return
-    if getattr(app, "guardando", False):
-        # Mentre guardi niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
+    if getattr(app, "guardando", False) or getattr(app, "gioco", False):
+        # Mentre guardi (o giochi) niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
         # anteprime), e scrive sul disco da cui arriva il video. Le faccio tutte insieme quando hai finito.
         if not getattr(app, "_pulizia_in_attesa", False):
             logging.info("stai guardando: la pulizia automatica aspetta che hai finito")
@@ -3540,38 +3540,51 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
             app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
-            # i lavori pesanti di Jellyfin (anteprime, scansione, sigle) si fermano mentre guardi e ripartono dopo
-            if app.guardando != stato.get("jellyfin_fermo", False):
+            # gioco (o video) a schermo intero su questo PC: come mentre guardi, ma le anteprime di Jellyfin si
+            # fermano del tutto (usano la scheda video). Resta «in gioco» 2 minuti dopo, per i caricamenti.
+            try:
+                schermo = streaming.schermo_intero_attivo()
+            except Exception:
+                schermo = False
+            if schermo:
+                stato["ultimo_gioco"] = time.time()
+            app.gioco = schermo or time.time() - stato.get("ultimo_gioco", 0) < 120
+            # i lavori pesanti di Jellyfin (anteprime, scansione, sigle) si fermano mentre guardi o giochi e
+            # ripartono dopo; mentre guardi, a basso regime continuano piano
+            modo = "gioco" if app.gioco else ("guarda" if app.guardando else None)
+            if modo != stato.get("jellyfin_modo"):
                 try:
                     from core import coordinatore
-                    basso = coordinatore.basso_regime()
-                    if app.guardando:
+                    basso = coordinatore.basso_regime() and modo == "guarda"
+                    if modo:
                         if basso and streaming.rallenta_jellyfin():
                             logging.info("stai guardando: anteprime e scansione di Jellyfin a basso regime")
                         fermati = streaming.ferma_lavori_pesanti(solo_non_rallentabili=basso)
                         if fermati:
-                            logging.info("stai guardando: fermati %d lavori di Jellyfin", len(fermati))
+                            logging.info("%s: fermati %d lavori di Jellyfin",
+                                         "gioco a schermo intero" if modo == "gioco" else "stai guardando", len(fermati))
                     else:
                         if streaming.ripristina_jellyfin():
-                            logging.info("hai finito di guardare: Jellyfin torna a piena velocità")
+                            logging.info("hai finito: Jellyfin torna a piena velocità")
                         ripartiti = streaming.riprendi_lavori_pesanti()
                         if ripartiti:
-                            logging.info("hai finito di guardare: ripartiti %d lavori di Jellyfin", len(ripartiti))
-                    stato["jellyfin_fermo"] = app.guardando
+                            logging.info("hai finito: ripartiti %d lavori di Jellyfin", len(ripartiti))
+                    stato["jellyfin_modo"] = modo
                 except Exception:
                     logging.exception("lavori pesanti jellyfin")
-            if not app.guardando and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():
-                logging.info("hai finito di guardare: faccio adesso la pulizia automatica rimandata")
+            elif modo and stato.get("giri", 0) % 5 == 0:
+                try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
+                    from core import coordinatore
+                    streaming.ferma_lavori_pesanti(
+                        solo_non_rallentabili=coordinatore.basso_regime() and modo == "guarda")
+                except Exception:
+                    pass
+            if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():
+                logging.info("hai finito: faccio adesso la pulizia automatica rimandata")
                 try:   # una sola volta per tutta la serata: una sola rilettura di Jellyfin
                     cancella_in_automatico(app, stop=stop)
                 except Exception:
                     logging.exception("pulizia automatica rimandata")
-            elif app.guardando and stato.get("giri", 0) % 5 == 0:
-                try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
-                    from core import coordinatore
-                    streaming.ferma_lavori_pesanti(solo_non_rallentabili=coordinatore.basso_regime())
-                except Exception:
-                    pass
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
             if stato["giri"] == 1 and not app.guardando:

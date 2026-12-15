@@ -43,9 +43,15 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.assertFalse(app._pulizia_in_attesa)
         self.pulizia.da_cancellare_in_automatico.assert_called_once()
 
+    def test_anche_mentre_giochi_aspetta(self):
+        app = SimpleNamespace(guardando=False, gioco=True)
+        self.f(app)
+        self.assertTrue(app._pulizia_in_attesa)
+        self.pulizia.da_cancellare_in_automatico.assert_not_called()
+
     def test_il_guardiano_la_fa_partire(self):
         sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")
-        self.assertIn('if not app.guardando and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)
+        self.assertIn('if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)
 
 
 if __name__ == "__main__":

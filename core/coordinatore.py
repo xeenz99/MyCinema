@@ -51,6 +51,10 @@ def occupato(app=None, ignora=""):
     ignora: l'inizio del testo del lavoro che sta chiedendo (per non bloccarsi da solo)."""
     if app is not None and getattr(app, "guardando", False) and not basso_regime():
         return "stai guardando qualcosa"
+    # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
+    # (backup, sigle, aggiornamenti) aspetta che hai finito
+    if app is not None and getattr(app, "gioco", False) and not ignora.startswith(("Raccolta", "Telefono")):
+        return "c'è un gioco a schermo intero"
     for testo in lavori_pesanti():
         if not (ignora and testo.startswith(ignora)):
             return testo

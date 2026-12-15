@@ -257,9 +257,9 @@ class ProveBackup(unittest.TestCase):
             os.makedirs(sorgente)
             with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
-            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta") as salva:
                 cartella = backup.fai(log=lambda *_: None)
             self.assertTrue(os.path.isdir(cartella))

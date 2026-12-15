@@ -1,6 +1,9 @@
 **Uscite: anche quello che non hai**
 - Il calendario dei prossimi 30 giorni mostra anche serie e film che non hai: prima le serie consigliate in base a cosa guardi, poi le più seguite in onda e i film in arrivo al cinema (con il bordo tratteggiato, per distinguerli dalle tue).
 - Sotto, «Da scoprire in uscita»: ogni titolo si apre con un clic e si mette in «Da vedere».
+- Anche gli anime in onda (animazione giapponese con episodi nel mese), oltre a quelli consigliati.
+- Clic su un giorno del calendario: le tue serie di quel giorno e pochi consigli in uscita (prima quelli adatti a te, mai quelli che hai già o che hai visto), con «Altri consigli» per vederne altri e «+ Da recuperare» su ognuno.
+- Il pulsante per mettere un titolo in lista si chiama «+ Da recuperare» ovunque (Consigliati, ricerca, schede, attori).
 - Interruttore «Consigli in uscita» sulla pagina stessa (si ricorda la scelta, per profilo). Serve la chiave TMDB.
 
 **Scheda anche per i titoli che non hai**

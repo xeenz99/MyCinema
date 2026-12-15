@@ -741,7 +741,7 @@ function cardOnline(t, rif) {
   return `<div class="card card-online">${ap(`<div class="imm">${immagine(t.poster, t.titolo)}${voto}
       ${t.visto ? '<span class="badge visto">Visto</span>' : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? "Visto, non è più sul PC" : "Non ce l'hai"}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div>`)}<div class="sotto">${esc(sotto)}</div>
-    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da vedere</button>`}</div>`;
+    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da recuperare</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ Guarda su…

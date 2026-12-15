@@ -294,10 +294,21 @@ def _chiama_uscite(percorso, *a, **k):
         return {"results": [{"id": 501, "popularity": 80}, {"id": 502, "popularity": 60}]} if k.get("page") == 1 else {"results": []}
     if percorso.startswith("/tv/"):
         sid = int(percorso.split("/")[2])
-        return {"id": sid, "name": {501: "Serie in arrivo", 502: "Nuova serie di prova"}.get(sid, "Altra"),
-                "first_air_date": "2024-01-01", "vote_average": 8.1, "overview": "Trama.", "origin_country": ["US"],
-                "next_episode_to_air": {"air_date": _fra(2 if sid == 501 else 9), "season_number": 2 if sid == 501 else 1,
+        if sid not in (501, 502, 503, 504, 505):
+            return {}
+        giorni = {501: 2, 502: 9, 503: 2, 504: 2, 505: 2}[sid]
+        return {"id": sid, "name": {501: "Serie in arrivo", 502: "Nuova serie di prova", 503: "Anime di prova",
+                                    504: "Serie del giorno", 505: "Seconda serie del giorno"}.get(sid, "Altra"),
+                "first_air_date": "2024-01-01", "vote_average": 8.1, "overview": "Trama.",
+                "origin_country": ["JP"] if sid == 503 else ["US"], "genres": [{"id": 16}] if sid == 503 else [],
+                "next_episode_to_air": {"air_date": _fra(giorni), "season_number": 2 if sid == 501 else 1,
                                         "episode_number": 4 if sid == 501 else 1, "name": "Episodio"}}
+    if percorso == "/discover/tv":
+        if k.get("with_genres") == "16":
+            return {"results": [{"id": 503}]}
+        return {"results": [{"id": 504}, {"id": 505}], "total_pages": 1}
+    if percorso == "/discover/movie":
+        return {"results": [{"id": 602, "title": "Altro film del giorno", "vote_average": 6.5}], "total_pages": 1}
     if percorso == "/movie/upcoming":
         return {"results": [{"id": 601, "title": "Film al cinema", "release_date": _fra(5), "popularity": 90, "vote_average": 0}]} \
             if k.get("page") == 1 else {"results": []}
@@ -316,6 +327,15 @@ def _p_uscite_extra_finto(q):
     finally:
         _tmdb.attivo, _tmdb.chiama = vero, vera
 srv.pagine.p_uscite_extra = _p_uscite_extra_finto
+_p_uscite_giorno = srv.pagine.p_uscite_giorno
+def _p_uscite_giorno_finto(q):
+    vero, vera = _tmdb.attivo, _tmdb.chiama
+    _tmdb.attivo, _tmdb.chiama = (lambda: True), _chiama_uscite
+    try:
+        return _p_uscite_giorno(q)
+    finally:
+        _tmdb.attivo, _tmdb.chiama = vero, vera
+srv.pagine.p_uscite_giorno = _p_uscite_giorno_finto
 # senza internet i consigli sono vuoti: per le schermate ne metto di finti (stessa forma di tmdb.consigli_pesati)
 _c = (srv.pagine.lavori._v.get("consigli") or {})
 if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):

@@ -162,7 +162,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_calendario_uscite_espone_date_e_episodi_ai_lettori_di_schermo(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}"', pagine)
+        # il giorno è un pulsante (apre le uscite di quel giorno), raggiungibile da tastiera, con la data letta per intero
+        self.assertIn('tabindex="0" role="button" aria-label="Uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}"', pagine)
+        self.assertIn('ev.key === "Enter" || ev.key === " "', pagine)
         self.assertIn('aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}"', pagine)
 
 

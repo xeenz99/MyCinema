@@ -681,7 +681,7 @@ class Pagine:
     # ------------------------------------------------------------------ uscite: anche quello che non hai
     def p_uscite_extra(self, q):
         """Serie e film che non hai in uscita nei prossimi 30 giorni: prima i consigliati per te, poi i più attesi."""
-        from core import da_vedere, tmdb
+        from core import da_vedere, tmdb, visti
         attivo = bool(impostazioni.carica().get("uscite_extra", True))
         if not attivo:
             return {"attivo": False}
@@ -694,16 +694,85 @@ class Pagine:
         if r is None:
             return {"attivo": True, "tmdb": True, "pronta": False}
         mio = self._miei()
+        dv = visti.carica()
         voci = []
         for x in r["voci"]:
-            if mio(x["tipo"], x["tmdb"], x["titolo"]):
-                continue   # nel frattempo l'hai preso: è già tra le tue uscite
+            k = catalogo.chiave(x["titolo"])
+            gia_visto = k in dv["film"] if x["tipo"] == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
+            if mio(x["tipo"], x["tmdb"], x["titolo"]) or gia_visto:
+                continue   # nel frattempo l'hai preso o l'hai visto: non è più un consiglio
             v = dict(x, poster=_img(x.get("immagine")), link=f"#/titolo/{x['tipo']}-{x['tmdb']}")
             v["voce"] = {"tipo": x["tipo"], "nome": x["titolo"], "anno": x.get("anno"), "immagine": x.get("immagine"),
                          "trama": x.get("trama") or "", "url": None, "tmdb_id": x["tmdb"]}
             v["in_lista"] = da_vedere.contiene(v["voce"])
             voci.append(v)
         return {"attivo": True, "tmdb": True, "pronta": True, "voci": voci}
+
+    def p_uscite_giorno(self, q):
+        """Uscite di un giorno che non hai: prima quelle già trovate (consigliate prima), poi, pagina dopo pagina
+        («Altri consigli»), le più seguite di quel giorno da TMDB. Mai quelle che hai o che hai già visto."""
+        from core import da_vedere, tmdb, visti
+        data = (q.get("data") or [""])[0]
+        try:
+            giorno = dt.date.fromisoformat(data)
+            pagina = max(1, min(10, int((q.get("pagina") or ["1"])[0])))
+        except ValueError:
+            return {"errore": "Data non valida"}
+        if not tmdb.attivo():
+            return {"voci": [], "altri": False}
+        mio = self._miei()
+        dv = visti.carica()
+        gia = {int(x) for x in (q.get("gia") or [""])[0].split(",") if x.isdigit()}
+
+        def visto(tipo, titolo):
+            k = catalogo.chiave(titolo)
+            return k in dv["film"] if tipo == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
+
+        voci = []
+        if pagina == 1:
+            r = self.lavori.risultato("uscite_extra") or {}
+            voci = [dict(x) for x in r.get("voci") or [] if x["iso"] == data]
+        else:
+            def cerca():
+                out = []
+                d = tmdb.chiama("/discover/tv", durata=6 * 3600, sort_by="popularity.desc", page=pagina - 1,
+                                **{"air_date.gte": data, "air_date.lte": data}) or {}
+                for i in (d.get("results") or [])[:10]:
+                    det = tmdb.chiama(f"/tv/{i['id']}", durata=12 * 3600) or {}
+                    pr = det.get("next_episode_to_air") or {}
+                    if pr.get("air_date") != data:
+                        continue
+                    out.append({"tipo": "serie", "tmdb": i["id"], "titolo": det.get("name") or i.get("name") or "",
+                                "iso": data, "st": pr.get("season_number"), "ep": pr.get("episode_number"),
+                                "motivo": "Anime in onda" if tmdb._anime(det) else "Popolare",
+                                "voto": round(det.get("vote_average") or 0, 1) or None,
+                                "immagine": tmdb.IMG + det["poster_path"] if det.get("poster_path") else None,
+                                "trama": (det.get("overview") or "")[:300], "nuova": pr.get("episode_number") == 1})
+                f = tmdb.chiama("/discover/movie", durata=6 * 3600, sort_by="popularity.desc", page=pagina - 1,
+                                region="IT", **{"primary_release_date.gte": data, "primary_release_date.lte": data}) or {}
+                for i in (f.get("results") or [])[:6]:
+                    out.append({"tipo": "film", "tmdb": i["id"], "titolo": i.get("title") or "", "iso": data,
+                                "motivo": "Al cinema", "voto": round(i.get("vote_average") or 0, 1) or None,
+                                "immagine": tmdb.IMG + i["poster_path"] if i.get("poster_path") else None,
+                                "trama": (i.get("overview") or "")[:300]})
+                return {"voci": out, "altri": bool((d.get("total_pages") or 0) >= pagina or
+                                                   (f.get("total_pages") or 0) >= pagina)}
+            try:
+                trovato = self.dati._cache(f"uscite_giorno:{data}:{pagina}", 6 * 3600, cerca)
+            except Exception as exc:
+                return {"voci": [], "altri": False, "errore": str(exc)}
+            voci = [dict(x) for x in trovato["voci"]]
+        out = []
+        for x in voci:
+            if x["tmdb"] in gia or not x["titolo"] or mio(x["tipo"], x["tmdb"], x["titolo"]) or visto(x["tipo"], x["titolo"]):
+                continue
+            x["poster"], x["link"] = _img(x.get("immagine")), f"#/titolo/{x['tipo']}-{x['tmdb']}"
+            x["voce"] = {"tipo": x["tipo"], "nome": x["titolo"], "anno": giorno.year, "immagine": x.get("immagine"),
+                         "trama": x.get("trama") or "", "url": None, "tmdb_id": x["tmdb"]}
+            x["in_lista"] = da_vedere.contiene(x["voce"])
+            out.append(x)
+        return {"voci": out[:8], "altri": pagina < 10 and (pagina == 1 or trovato.get("altri", False)),
+                "pagina": pagina}
 
     def _calcola_uscite_extra(self, log):
         from core import tmdb
@@ -729,6 +798,12 @@ class Pagine:
             for i in (tmdb.chiama("/tv/on_the_air", durata=12 * 3600, page=pagina) or {}).get("results") or []:
                 if (i.get("popularity") or 0) >= 20:
                     candidate.append((i["id"], "Popolare"))
+        # anime in onda (animazione giapponese con episodi nel mese)
+        anime = tmdb.chiama("/discover/tv", durata=12 * 3600, with_genres="16", with_origin_country="JP",
+                            sort_by="popularity.desc", **{"air_date.gte": oggi.isoformat(),
+                                                          "air_date.lte": fine.isoformat()}) or {}
+        for i in (anime.get("results") or [])[:12]:
+            candidate.append((i["id"], "Anime in onda"))
         voci, viste = [], set()
         log("Cerco i prossimi episodi")
         for sid, motivo in candidate:
@@ -764,7 +839,7 @@ class Pagine:
                          "trama": (f.get("overview") or "")[:300]})
             if sum(1 for v in voci if v["tipo"] == "film") >= 20:
                 break
-        ordine = {"Consigliata per te": 0, "Popolare": 1, "Al cinema": 2}
+        ordine = {"Consigliata per te": 0, "Popolare": 1, "Anime in onda": 1, "Al cinema": 2}
         voci.sort(key=lambda v: (v["iso"], ordine.get(v["motivo"], 3)))
         return {"quando": time.time(), "voci": voci, "testo": f"Uscite: {len(voci)} titoli che non hai"}
 

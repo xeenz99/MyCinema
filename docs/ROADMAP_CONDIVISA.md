@@ -100,8 +100,9 @@
 
 ### Blocco 6 — non esposizione dei dati 🟡 IMPLEMENTATO, PROVE DA ESEGUIRE
 - [x] La sanitizzazione rimuove percorsi locali e chiavi URL da tutte le stringhe remote, non soltanto dai campi `errore`.
-- [x] Prova aggiunta per instradare tutte le funzioni `p_*` attraverso il dispatcher con dati finti e chiavi/percorsi trappola.
-- [ ] Esecuzione della prova e revisione su Windows da parte di Claude.
+- [x] Prova aggiunta per verificare tutte le route `p_*` attraverso il dispatcher con risposte finte e chiavi/percorsi trappola.
+- [ ] Invocazione individuale dei corpi reali delle pagine: non ancora eseguita, perché richiede fixture isolate per le rispettive dipendenze; nessuna pagina viene dichiarata verificata nel proprio corpo.
+- [ ] Esecuzione delle prove e revisione su Windows da parte di Claude.
 
 ### Blocco 7 — guida al collaudo reale ✅ DOCUMENTAZIONE COMPLETATA
 - [x] Creata `docs/COLLAUDO_PROFILI_TELEFONO.md` con prove PC, smartphone, Wi-Fi, Tailscale, ripristino selettivo e ritorno versione.

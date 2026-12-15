@@ -678,6 +678,7 @@ class Pagine:
         # i titoli ex più vecchi possono precedere il salvataggio dei generi nell'archivio.
         # Recuperiamo i dettagli solo dal PC e li conserviamo nella cache locale.
         if tmdb.attivo():
+            aggiornamenti_generi = {"serie": {}, "film": {}}
             for titolo in titoli:
                 if titolo.get("generi") or not titolo.get("tmdb"):
                     continue
@@ -685,8 +686,24 @@ class Pagine:
                 try:
                     dettaglio = tmdb.chiama(f"/{tipo_tmdb}/{titolo['tmdb']}", durata=30 * 24 * 3600) or {}
                     titolo["generi"] = [g.get("name") for g in dettaglio.get("genres") or [] if g.get("name")]
+                    if titolo["generi"] and titolo.get("titolo"):
+                        sezione = "film" if titolo.get("tipo") == "film" else "serie"
+                        aggiornamenti_generi[sezione][catalogo.chiave(titolo["titolo"])] = titolo["generi"]
                 except Exception:
                     titolo["generi"] = []
+            # Conserva i generi appena recuperati anche quando un titolo diventerà «ex».
+            if any(aggiornamenti_generi.values()):
+                from core import archivio
+                archivio_locale = archivio.carica()
+                cambiato = False
+                for sezione, voci in aggiornamenti_generi.items():
+                    for chiave, generi_voce in voci.items():
+                        scheda = archivio_locale.get(sezione, {}).get(chiave)
+                        if scheda is not None and scheda.get("generi") != generi_voce:
+                            scheda["generi"] = generi_voce
+                            cambiato = True
+                if cambiato:
+                    archivio.salva(archivio_locale)
 
         trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
         altri = {}

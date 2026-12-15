@@ -4,7 +4,7 @@
   #define AppVersion "1.0.0"
 #endif
 #ifndef VersionInfoVersion
-  #define VersionInfoVersion "1.0.0.0"
+  #define VersionInfoVersion AppVersion
 #endif
 
 [Setup]

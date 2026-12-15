@@ -3,6 +3,8 @@ import hashlib
 import io
 import os
 import sys
+import tempfile
+import threading
 import time
 from unittest.mock import patch
 
@@ -246,7 +248,9 @@ def prova_accesso_ripulisce_sessioni_scadute():
     dati = {"web_pin": "123456", "web_sessioni": {
         "vecchia": {"creato": "01/01/2026 10:00"}, "scaduta": {"scadenza": time.time() - 5},
         "rotta": {"scadenza": "non-un-numero"}, "buona": {"scadenza": time.time() + 600}}}
-    with patch("core.ui_web.impostazioni.carica", return_value=dati), \
+    with tempfile.TemporaryDirectory() as cartella, \
+            patch("core.ui_web.android.cartella_dati", return_value=cartella), \
+            patch("core.ui_web.impostazioni.carica", return_value=dati), \
             patch("core.ui_web.impostazioni.imposta", side_effect=lambda k, v: salvate.__setitem__(k, v)):
         tok, errore = server.accedi("123456", "S24")
         assert tok and not errore
@@ -254,6 +258,53 @@ def prova_accesso_ripulisce_sessioni_scadute():
     rimaste = salvate["web_sessioni"]
     assert set(rimaste) == {"buona", hashlib.sha256(tok.encode()).hexdigest()}, rimaste
     return "login: sessioni scadute e vecchie tolte"
+
+
+
+def prova_backoff_pin_per_ip_persistente():
+    """Il blocco è indipendente per IP, cresce e sopravvive alla ricreazione del server."""
+    from core.ui_web import Server
+    server = object.__new__(Server)
+    server._pin_lock = threading.RLock()
+    with tempfile.TemporaryDirectory() as cartella, \
+            patch("core.ui_web.android.cartella_dati", return_value=cartella), \
+            patch("core.ui_web.impostazioni.carica", return_value={"web_pin": "123456"}), \
+            patch("core.ui_web.time.time", return_value=1000):
+        tok, errore = server.accedi("errato", "telefono", "192.0.2.10")
+        assert tok is None and errore == "PIN sbagliato."
+        # Il primo errore blocca per 1 minuto; un secondo tentativo immediato è rifiutato.
+        tok, errore = server.accedi("123456", "telefono", "192.0.2.10")
+        assert tok is None and "1 minuti" in errore
+        # Un altro IP mantiene un contatore indipendente.
+        tok, errore = server.accedi("errato", "telefono", "192.0.2.11")
+        assert tok is None and errore == "PIN sbagliato."
+        with patch("core.ui_web.time.time", return_value=1060):
+            tok, errore = server.accedi("errato", "telefono", "192.0.2.10")
+            assert tok is None and errore == "PIN sbagliato."
+        # Simula il riavvio: il nuovo oggetto rilegge il blocco persistito su disco.
+        riavviato = object.__new__(Server)
+        riavviato._pin_lock = threading.RLock()
+        with patch("core.ui_web.time.time", return_value=1061):
+            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
+            assert tok is None and "2 minuti" in errore
+            # PIN corretto da un IP non bloccato azzera il suo contatore.
+            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.11")
+            assert tok and not errore
+            dati = riavviato._carica_tentativi_pin()
+            hash_ip2 = __import__("hashlib").sha256(b"192.0.2.11").hexdigest()
+            assert hash_ip2 not in dati
+        # Scaduto il backoff, il PIN corretto azzera anche il primo IP.
+        with patch("core.ui_web.time.time", return_value=1180):
+            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
+            assert tok and not errore
+            hash_ip1 = __import__("hashlib").sha256(b"192.0.2.10").hexdigest()
+            assert hash_ip1 not in riavviato._carica_tentativi_pin()
+        # Il file non deve contenere indirizzi IP, PIN o nomi dei dispositivi.
+        with open(riavviato._file_tentativi_pin(), encoding="utf-8") as f:
+            contenuto = f.read()
+        assert "192.0.2." not in contenuto and "123456" not in contenuto and "telefono" not in contenuto
+    return "PIN: IP indipendenti, attese 1/2 minuti, blocco persistente al riavvio e reset con PIN corretto"
+
 
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
@@ -263,3 +314,4 @@ if __name__ == "__main__":
     print("OK", prova_riassunto_credenziali_non_espone_segreti())
     print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
     print("OK", prova_accesso_ripulisce_sessioni_scadute())
+    print("OK", prova_backoff_pin_per_ip_persistente())

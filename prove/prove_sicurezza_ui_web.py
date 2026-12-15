@@ -477,7 +477,7 @@ def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
     server.app = server.dati = server.pagine = object()
     server.chiave = "chiave"
     server.httpd = server._thread_server = server.porta = server.finestra = server.httpd_tel = None
-    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)), \\
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)), \
             patch("core.ui_web.impostazioni.carica", return_value={}):
         server.avvia()
     gestore = server._gestore

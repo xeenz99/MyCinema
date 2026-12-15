@@ -427,12 +427,27 @@ def ripulisci_remoto(v):
     return v
 
 
+_FORMATO_SEGNAPOSTO = re.compile(r"…\\\\[^\\\\/\\r\\n]+ #[0-9a-fA-F]{10}")
+
+
+def _segnaposto_non_valido(v):
+    """True se un campo contiene un segnaposto riconoscibile ma non più emesso da questo processo."""
+    if isinstance(v, dict):
+        return any(_segnaposto_non_valido(x) for x in v.values())
+    if isinstance(v, (list, tuple)):
+        return any(_segnaposto_non_valido(x) for x in v)
+    if isinstance(v, str) and _FORMATO_SEGNAPOSTO.fullmatch(v):
+        with _SEGNAPOSTI_LOCK:
+            return v not in _SEGNAPOSTI
+    return False
+
+
 def dal_remoto(v):
     """Il contrario per quello che arriva dal telefono: i segnaposto tornano percorsi veri.
     Solo quelli che questo processo ha dato: il telefono non può inventarsi un percorso."""
     if isinstance(v, dict):
         return {k: dal_remoto(x) for k, x in v.items()}
-    if isinstance(v, list):
+    if isinstance(v, (list, tuple)):
         return [dal_remoto(x) for x in v]
     if isinstance(v, str) and v.startswith("…"):
         with _SEGNAPOSTI_LOCK:
@@ -1613,10 +1628,12 @@ class Pagine:
         if corpo.get("_remoto") and (nome not in self.DAL_TELEFONO or
                                      (nome == "imposta" and corpo.get("chiave") not in self.IMPOSTA_DAL_TELEFONO)):
             return {"ok": False, "errore": "Questa si fa dal PC."}
+        remoto = corpo.get("_remoto")
+        if remoto and _segnaposto_non_valido(corpo):
+            return {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}
         fn = getattr(self, "a_" + nome, None)
         if not fn:
             return {"ok": False, "errore": "azione sconosciuta"}
-        remoto = corpo.get("_remoto")
         r = fn(dal_remoto(corpo) if remoto else corpo)
         r = r if isinstance(r, dict) else {"ok": True}
         return ripulisci_remoto(r) if remoto else r

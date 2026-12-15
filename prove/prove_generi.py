@@ -86,7 +86,9 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
     assert 'aria-label="Vedi tutti i titoli:' in js
     assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
     assert "data-genere-altro" in js and "Azzera filtri" in js
+    assert "metaTitolo(t)" in js and "function paginaGenere(" in js and "aggiornaHashGenere" in js
     assert "genere-filtro-riga" in css and "overflow-x: auto" in css
+    assert "button:focus-visible" in css and "min-height: 40px" in css
     assert "api.themoviedb.org" not in js and "tmdb_chiave" not in js and "api_key" not in js
     return "chip link, filtri URL/AND, layout scorrevole e nessuna chiave TMDB nel JS"
 

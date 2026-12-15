@@ -115,6 +115,8 @@ class ProveConfrontoVersioni(unittest.TestCase):
         self.assertEqual(aggiornamenti.versione_windows("1.8.0-beta.12"), "1.8.0.12")
         with self.assertRaises(ValueError):
             aggiornamenti.versione_windows("1.8.0-beta.x")
+        with self.assertRaises(ValueError):
+            aggiornamenti.versione_windows("1.8.0-beta.65536")
 
 
 class ProveCartelleVersioneBeta(unittest.TestCase):

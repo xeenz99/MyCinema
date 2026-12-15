@@ -82,6 +82,30 @@ class ProveConfrontoVersioni(unittest.TestCase):
         self.assertFalse(info["beta"])
         self.assertIn("/releases?per_page=100", apertura.call_args.args[0].full_url)
 
+    def test_installazione_beta_usa_il_canale_beta_anche_con_controllo_predefinito(self):
+        releases = [
+            release("1.8.0-beta.2", prerelease=True),
+            release("1.8.0", prerelease=False),
+        ]
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \\
+             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \\
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(releases)) as apertura:
+            info = aggiornamenti.controlla()
+        self.assertEqual(info["versione"], "1.8.0")
+        self.assertFalse(info["beta"])
+        self.assertIn("/releases?per_page=100", apertura.call_args.args[0].full_url)
+
+    def test_utente_stabile_puo_scegliere_esplicitamente_il_canale_beta(self):
+        releases = [release("1.8.0-beta.1", prerelease=True)]
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \\
+             patch.object(aggiornamenti, "VERSIONE", "1.7.14"), \\
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(releases)):
+            info = aggiornamenti.controlla(canale="beta")
+        self.assertEqual(info["versione"], "1.8.0-beta.1")
+        self.assertTrue(info["beta"])
+
     def test_beta_sceglie_beta_successiva_se_stabile_non_disponibile(self):
         releases = [
             release("1.8.0-beta.10", prerelease=True),

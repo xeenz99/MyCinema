@@ -319,6 +319,7 @@ def _mb(byte):
 
 def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
          avanzamento=None):
+    iniziato = time.perf_counter()
     """avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
     scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti)."""
@@ -408,7 +409,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                                 copiato(os.path.join(dati, nome_db))
                         except Exception as exc:
                             errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
-                            logging.warning("backup jellyfin %s: %s", nome_db, exc)
+                            logging.warning("backup jellyfin %s: errore %s", nome_db, type(exc).__name__)
             log(f"Backup di Jellyfin: {nj} file")
 
         # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
@@ -459,6 +460,9 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         for d in vecchi[:-TENERE]:
             shutil.rmtree(os.path.join(base, d), ignore_errors=True)
         impostazioni.imposta("backup_ultimo", nome)
+        logging.info("backup: completato (tipo=%s, nome=%s, file=%d, durata=%.1f s)",
+                     "pre-beta" if metadati else "ordinario", os.path.basename(cart), n + nj,
+                     time.perf_counter() - iniziato)
         return cart
     except BaseException:
         # Pulizia idempotente: se os.replace è già riuscito, tmp non esiste più.
@@ -478,14 +482,14 @@ def _registra_esito(esito, errore=""):
     for chiave, valore in valori.items():
         try:
             impostazioni.imposta(chiave, valore)
-        except Exception:
-            logging.exception("backup: impossibile salvare lo stato %s", chiave)
+        except Exception as exc:
+            logging.error("backup: impossibile salvare lo stato %s (%s)", chiave, type(exc).__name__)
 
 
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
         avanzamento=None):
     """Esegue il backup e conserva l'esito dell'ultimo tentativo."""
-    iniziato = time.monotonic()
+    iniziato = time.perf_counter()
     logging.info("backup: avvio (tipo=%s)", "pre-beta" if metadati else "ordinario")
     # Un arresto già richiesto prima dell'avvio non è un tentativo di backup:
     # non scrivere impostazioni né inizializzare le cartelle dati.
@@ -499,19 +503,18 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                     richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
                     avanzamento=avanzamento)
     except InterruptedError as exc:
-        logging.info("backup: interrotto dopo %.1f s", time.monotonic() - iniziato)
+        logging.info("backup: interrotto dopo %.1f s", time.perf_counter() - iniziato)
         _registra_esito("interrotto", str(exc))
         raise
     except BackupParzialeError as exc:
-        logging.warning("backup: parziale dopo %.1f s (%s)", time.monotonic() - iniziato, type(exc).__name__)
+        logging.warning("backup: parziale dopo %.1f s (%s)", time.perf_counter() - iniziato, type(exc).__name__)
         _registra_esito("parziale", f"{type(exc).__name__}: {exc}")
         raise
     except Exception as exc:
-        logging.exception("backup: fallito dopo %.1f s (%s)", time.monotonic() - iniziato, type(exc).__name__)
+        logging.error("backup: fallito dopo %.1f s (%s)", time.perf_counter() - iniziato, type(exc).__name__)
         _registra_esito("fallito", f"{type(exc).__name__}: {exc}")
         raise
     _registra_esito("riuscito")
-    logging.info("backup: completato in %.1f s", time.monotonic() - iniziato)
     return cart
 
 
@@ -566,6 +569,7 @@ def _verifica_cartella_ripristino(cartella):
                     conn.close()
     if not file_trovati:
         raise RuntimeError("Il backup non contiene file ripristinabili")
+    return file_trovati
 
 
 def _copia_per_ripristino(sorgente, destinazione_cartella):
@@ -637,7 +641,7 @@ def _percorsi_sovrapposti(primo, secondo):
 
 def ripristina_mycinema(nome):
     """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
-    iniziato = time.monotonic()
+    iniziato = time.perf_counter()
     logging.info("ripristino MyCinema: avvio")
     base_configurata = destinazione()
     if not base_configurata:
@@ -649,7 +653,7 @@ def ripristina_mycinema(nome):
     if os.path.commonpath([base, cart_backup]) != base:
         raise RuntimeError("percorso del backup non valido")
     da = os.path.join(cart_backup, "MyCinema")
-    _verifica_cartella_ripristino(da)
+    file_ripristinati = _verifica_cartella_ripristino(da)
     manifest_beta = os.path.join(cart_backup, "manifest-beta.json")
     if os.path.isfile(manifest_beta):
         try:
@@ -717,10 +721,11 @@ def ripristina_mycinema(nome):
             raise RuntimeError(
                 f"Ripristino non applicato: {errore_applicazione}. I dati precedenti sono stati ripristinati."
             ) from errore_applicazione
-        logging.info("ripristino MyCinema: completato in %.1f s", time.monotonic() - iniziato)
+        logging.info("ripristino MyCinema: completato (nome=%s, file=%d, durata=%.1f s)",
+                     os.path.basename(cart_backup), file_ripristinati, time.perf_counter() - iniziato)
         return True
-    except Exception:
-        logging.exception("ripristino MyCinema: errore dopo %.1f s", time.monotonic() - iniziato)
+    except Exception as exc:
+        logging.error("ripristino MyCinema: errore dopo %.1f s (%s)", time.perf_counter() - iniziato, type(exc).__name__)
         raise
     finally:
         if not mantieni_staging:
@@ -908,7 +913,7 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
 
 def ripristina_profilo(nome, profilo_id):
     """Ripristina un solo profilo senza toccare gli altri o le impostazioni macchina."""
-    iniziato = time.monotonic()
+    iniziato = time.perf_counter()
     logging.info("ripristino profilo: avvio")
     import re
     from core import profili
@@ -957,7 +962,7 @@ def ripristina_profilo(nome, profilo_id):
     if _percorsi_sovrapposti(base, attiva):
         raise RuntimeError("La cartella dei backup non può sovrapporsi ai dati attivi.")
     sorgente_profilo = os.path.join(backup_root, "profili", profilo_id)
-    _verifica_cartella_ripristino(sorgente_profilo)
+    file_ripristinati = _verifica_cartella_ripristino(sorgente_profilo)
 
     destinazione_profilo = os.path.join(attiva, "profili", profilo_id)
     credenziali_backup = os.path.join(backup_root, "credenziali", profilo_id + ".dpapi")
@@ -1073,10 +1078,13 @@ def ripristina_profilo(nome, profilo_id):
             "aveva_credenziale": aveva_credenziale,
             "confermato": True,
         })
-        logging.info("ripristino profilo: completato in %.1f s", time.monotonic() - iniziato)
+        logging.info("ripristino profilo: completato (nome=%s, profilo=%s, file=%d, durata=%.1f s)",
+                     os.path.basename(cart_backup), profilo_id, file_ripristinati,
+                     time.perf_counter() - iniziato)
         return {"profilo": profilo_id, "sicurezza": sicurezza if os.path.isdir(sicurezza) else None}
     except Exception as errore:
-        logging.exception("ripristino profilo: errore dopo %.1f s", time.monotonic() - iniziato)
+        logging.error("ripristino profilo: errore dopo %.1f s (%s)",
+                      time.perf_counter() - iniziato, type(errore).__name__)
         try:
             if applicato_nuovo and os.path.isdir(destinazione_profilo):
                 shutil.rmtree(destinazione_profilo)

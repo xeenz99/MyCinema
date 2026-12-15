@@ -19,13 +19,13 @@ from core import backup, aggiornamenti  # noqa: E402
 
 class ProveBackup(unittest.TestCase):
     def test_backup_registra_avvio_e_completamento_info(self):
-        with mock.patch.object(backup, "_fai", return_value="cartella-test"), \
+        with mock.patch.object(backup, "_fai", side_effect=lambda **kw: (backup.logging.info("backup: completato (tipo=ordinario, nome=cartella-test, file=1, durata=0.0 s)") or "cartella-test")), \
              mock.patch.object(backup, "_registra_esito"):
             with self.assertLogs(level="INFO") as registri:
                 self.assertEqual(backup.fai(log=lambda *_: None), "cartella-test")
         messaggi = "\\n".join(registri.output)
         self.assertIn("backup: avvio", messaggi)
-        self.assertIn("backup: completato in", messaggi)
+        self.assertIn("backup: completato", messaggi)
 
     def test_backup_registra_eccezione_con_durata(self):
         with mock.patch.object(backup, "_fai", side_effect=OSError("errore simulato")), \
@@ -842,6 +842,153 @@ class ProveBackup(unittest.TestCase):
                 self.assertEqual(f.read(), '{"profilo":"da conservare"}')
             self.assertTrue(os.path.isdir(webview))
             self.assertTrue(os.path.isfile(os.path.join(attiva, "impostazioni.json")))
+
+
+    def test_backup_registro_finale_contiene_nome_tipo_file_e_non_percorso(self):
+        with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                with self.assertLogs(level="INFO") as registri:
+                    cart = backup.fai(log=lambda *_: None)
+            finale = next(r for r in registri.output if "backup: completato" in r)
+            self.assertIn("tipo=ordinario", finale)
+            self.assertIn(os.path.basename(cart), finale)
+            self.assertIn("file=1", finale)
+            self.assertNotIn(base, "\n".join(registri.output))
+
+    def test_backup_parziale_o_fallito_non_registra_completato(self):
+        for errore in (backup.BackupParzialeError("copia parziale"), OSError("errore")):
+            with mock.patch.object(backup, "_fai", side_effect=errore), \
+                 mock.patch.object(backup, "_registra_esito"):
+                livello = "WARNING" if isinstance(errore, backup.BackupParzialeError) else "ERROR"
+                with self.assertLogs(level=livello) as registri:
+                    with self.assertRaises(type(errore)):
+                        backup.fai(log=lambda *_: None)
+                self.assertFalse(any("completato" in r for r in registri.output))
+
+    def test_ripristino_completo_registra_nome_file_e_nessun_percorso(self):
+        with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
+            backup_root = os.path.join(base, "backup")
+            os.makedirs(os.path.join(backup_root, "backup-nominato", "MyCinema"))
+            dati = os.path.join(base, "dati")
+            os.makedirs(dati)
+            with open(os.path.join(dati, "attivo.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            def copia(_src, dst):
+                os.makedirs(dst, exist_ok=True)
+                with open(os.path.join(dst, "copia.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            with mock.patch.object(backup, "destinazione", return_value=backup_root), \
+                 mock.patch.object(backup.android, "cartella_dati", return_value=dati), \
+                 mock.patch.object(backup, "_verifica_cartella_ripristino", return_value=2), \
+                 mock.patch.object(backup, "_percorsi_sovrapposti", return_value=False), \
+                 mock.patch.object(backup, "_copia_per_ripristino", side_effect=copia), \
+                 mock.patch.object(backup, "_sincronizza_ripristino"), \
+                 mock.patch.object(backup, "_scrivi_journal_ripristino"):
+                with self.assertLogs(level="INFO") as registri:
+                    self.assertTrue(backup.ripristina_mycinema("backup-nominato"))
+            finale = next(r for r in registri.output if "ripristino MyCinema: completato" in r)
+            self.assertIn("nome=backup-nominato", finale)
+            self.assertIn("file=2", finale)
+            self.assertNotIn(base, "\n".join(registri.output))
+
+    def test_ripristino_fallito_non_registra_completato(self):
+        with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
+            backup_root = os.path.join(base, "backup")
+            os.makedirs(os.path.join(backup_root, "backup-nominato", "MyCinema"))
+            dati = os.path.join(base, "dati")
+            os.makedirs(dati)
+            with open(os.path.join(dati, "attivo.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            def copia(_src, dst):
+                os.makedirs(dst, exist_ok=True)
+                with open(os.path.join(dst, "copia.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            with mock.patch.object(backup, "destinazione", return_value=backup_root), \
+                 mock.patch.object(backup.android, "cartella_dati", return_value=dati), \
+                 mock.patch.object(backup, "_verifica_cartella_ripristino", return_value=2), \
+                 mock.patch.object(backup, "_percorsi_sovrapposti", return_value=False), \
+                 mock.patch.object(backup, "_copia_per_ripristino", side_effect=copia), \
+                 mock.patch.object(backup, "_sincronizza_ripristino", side_effect=[RuntimeError("errore prova"), None]), \
+                 mock.patch.object(backup, "_scrivi_journal_ripristino"):
+                with self.assertLogs(level="ERROR") as registri:
+                    with self.assertRaises(RuntimeError):
+                        backup.ripristina_mycinema("backup-nominato")
+            self.assertFalse(any("completato" in r for r in registri.output))
+            self.assertNotIn(base, "\n".join(registri.output))
+
+    def test_ripristino_profilo_registra_nome_file_e_nessun_percorso(self):
+        from core import profili
+        with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
+            backup_root = os.path.join(base, "backup")
+            cart = os.path.join(backup_root, "backup-nominato", "MyCinema")
+            sorgente = os.path.join(cart, "profili", "secondario")
+            dati = os.path.join(base, "dati")
+            os.makedirs(sorgente)
+            os.makedirs(dati)
+            with open(os.path.join(cart, "profili.json"), "w", encoding="utf-8") as f:
+                json.dump({"profili": [{"id": "secondario", "jellyfin_id": None}]}, f)
+            with open(os.path.join(sorgente, "stato.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+            def copia(_src, dst):
+                os.makedirs(dst, exist_ok=True)
+                with open(os.path.join(dst, "stato.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            with mock.patch.object(backup, "destinazione", return_value=backup_root), \
+                 mock.patch.object(backup.android, "cartella_dati", return_value=dati), \
+                 mock.patch.object(backup, "_verifica_cartella_ripristino", return_value=1), \
+                 mock.patch.object(backup, "_percorsi_sovrapposti", return_value=False), \
+                 mock.patch.object(backup, "_copia_per_ripristino", side_effect=copia), \
+                 mock.patch.object(backup, "_scrivi_journal_ripristino"), \
+                 mock.patch.object(profili, "carica", return_value=registro), \
+                 mock.patch.object(profili, "_valida"):
+                with self.assertLogs(level="INFO") as registri:
+                    risultato = backup.ripristina_profilo("backup-nominato", "secondario")
+            finale = next(r for r in registri.output if "ripristino profilo: completato" in r)
+            self.assertEqual(risultato["profilo"], "secondario")
+            self.assertIn("nome=backup-nominato", finale)
+            self.assertIn("file=1", finale)
+            self.assertNotIn(base, "\n".join(registri.output))
+
+    def test_ripristino_profilo_fallito_non_registra_completato(self):
+        from core import profili
+        with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
+            backup_root = os.path.join(base, "backup")
+            cart = os.path.join(backup_root, "backup-nominato", "MyCinema")
+            sorgente = os.path.join(cart, "profili", "secondario")
+            dati = os.path.join(base, "dati")
+            os.makedirs(sorgente)
+            os.makedirs(dati)
+            with open(os.path.join(cart, "profili.json"), "w", encoding="utf-8") as f:
+                json.dump({"profili": [{"id": "secondario", "jellyfin_id": None}]}, f)
+            with open(os.path.join(sorgente, "stato.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+            def copia(_src, dst):
+                os.makedirs(dst, exist_ok=True)
+                with open(os.path.join(dst, "stato.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            with mock.patch.object(backup, "destinazione", return_value=backup_root), \
+                 mock.patch.object(backup.android, "cartella_dati", return_value=dati), \
+                 mock.patch.object(backup, "_verifica_cartella_ripristino", return_value=1), \
+                 mock.patch.object(backup, "_percorsi_sovrapposti", return_value=False), \
+                 mock.patch.object(backup, "_copia_per_ripristino", side_effect=copia), \
+                 mock.patch.object(backup, "_scrivi_journal_ripristino", side_effect=OSError("errore prova")), \
+                 mock.patch.object(profili, "carica", return_value=registro), \
+                 mock.patch.object(profili, "_valida"):
+                with self.assertLogs(level="ERROR") as registri:
+                    with self.assertRaises(RuntimeError):
+                        backup.ripristina_profilo("backup-nominato", "secondario")
+            self.assertFalse(any("completato" in r for r in registri.output))
+            self.assertNotIn(base, "\n".join(registri.output))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

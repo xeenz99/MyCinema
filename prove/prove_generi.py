@@ -97,7 +97,7 @@ def main():
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())
-    print(f"\\n{len(prove)} prove Generi superate")
+    print(f"\n{len(prove)} prove Generi superate")
 
 
 if __name__ == "__main__":

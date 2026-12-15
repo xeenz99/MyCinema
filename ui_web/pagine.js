@@ -1187,22 +1187,27 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     let primo = null, totale = 0;
     for (const [id] of gruppi) {
       let trovati = 0;
+      const titoloSezione = pannelli[id].querySelector(".impostazioni-titolo");
+      const sezioneMatch = !!titoloSezione && titoloSezione.textContent.toLocaleLowerCase("it").includes(q);
       pannelli[id].querySelectorAll(".riquadro").forEach(box => {
+        const titoloBox = box.querySelector("h3");
+        const boxMatch = sezioneMatch || (!!titoloBox && titoloBox.textContent.toLocaleLowerCase("it").includes(q));
         let voci = [...box.querySelectorAll(".opzione,.riga")];
         if (!voci.length) voci = [box];
+        let trovateBox = 0;
         for (const el of voci) {
-          const match = el.textContent.toLocaleLowerCase("it").includes(q);
+          const match = boxMatch || el.textContent.toLocaleLowerCase("it").includes(q);
           el.hidden = !match;
-          if (match) trovati++;
+          if (match) { trovati++; trovateBox++; }
         }
-        box.hidden = trovati === 0;
+        box.hidden = trovateBox === 0;
       });
       pannelli[id].hidden = trovati === 0;
       menu.querySelector('[data-sezione="'+id+'"]').hidden = trovati === 0;
       if (trovati && primo === null) primo = id;
       totale += trovati;
     }
-    if (primo) menu.querySelector('[data-sezione="'+primo+'"]').classList.add("attivo");
+    for (const [id] of gruppi) menu.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo", id === primo);
     $("#impostazioni-vuoto").hidden = totale !== 0;
   });
   window.addEventListener("popstate", () => {

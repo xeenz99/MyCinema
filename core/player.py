@@ -287,6 +287,7 @@ class GestorePlayer:
         posizione_iniziale_ticks = (
             int(posizione_secondi * 10_000_000) if posizione_secondi is not None else posizione
         )
+        avvio_flusso_ticks = int(posizione_secondi * 10_000_000) if posizione_secondi is not None else 0
         self._registra_sessione(sid, {
             "token": token,
             "item": item,
@@ -296,7 +297,7 @@ class GestorePlayer:
             "mode": "diretta" if diretta else "conversione",
             "play": play,
             "media_source_id": media_id,
-            "start_ticks": posizione_iniziale_ticks,
+            "start_ticks": avvio_flusso_ticks,
             "last": time.monotonic(),
             "resources": collections.OrderedDict(),
             "access_suffix": access_suffix,
@@ -310,7 +311,7 @@ class GestorePlayer:
                 sottotitolo["non_disponibile"] = True
                 continue
             url_sottotitolo = _url(
-                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/{posizione_iniziale_ticks}/Stream.vtt"
+                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/{avvio_flusso_ticks}/Stream.vtt"
             )
             self._validate(url_sottotitolo, item)
             sottotitolo["url"] = self._registra_risorsa(sid, url_sottotitolo, item)

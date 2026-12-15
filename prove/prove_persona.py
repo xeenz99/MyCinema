@@ -36,6 +36,11 @@ CREDITI = {
         serie(20, "Serie con lui fisso", 20, "Detective"),
         serie(21, "Serie con una comparsata", 2, "Cliente"),
         film(10, "Lo strappo", 0, 9000, "Turkish"),                 # doppione: una volta sola
+        # crediti TMDB in cui non è davvero nel cast: comparsata non accreditata e spezzoni d'archivio
+        film(40, "Fast & Furious 6", 30, 9000, "Deckard Shaw (uncredited)"),
+        serie(41, "Conan O'Brien Must Go", 1, "Deckard Shaw (archive footage)", (35,), voti=200),
+        # solo voce: è nel cast (doppiatori), ruolo scritto in italiano
+        film(42, "Gnomeo & Giulietta", 3, 1500, "Tybalt (voice)", (16,)),
     ],
     "crew": [{"media_type": "movie", "id": 30, "title": "Diretto da lui", "job": "Director", "vote_count": 100,
               "poster_path": "/30.jpg", "release_date": "2020-01-01"},
@@ -64,6 +69,37 @@ class ProvePersona(unittest.TestCase):
         for escluso in ("The Tonight Show Starring Jimmy Fallon", "Jimmy Kimmel Live!", "Un reality",
                         "Documentario su di lui"):
             self.assertNotIn(escluso, self.per_titolo)
+
+    def test_niente_non_accreditati_ne_filmati_d_archivio(self):
+        self.assertNotIn("Fast & Furious 6", self.per_titolo)
+        self.assertNotIn("Conan O'Brien Must Go", self.per_titolo)
+        self.assertIn("Gnomeo & Giulietta", self.per_titolo)        # la voce resta: è nel cast
+        self.assertEqual(self.per_titolo["Gnomeo & Giulietta"]["ruolo"], "Tybalt (voce)")
+        self.assertEqual(self.per_titolo["Gnomeo & Giulietta"]["parte"], "altro")
+
+    def test_ricerca_veloce_senza_schede_delle_serie(self):
+        chiamate = []
+        def fake(percorso, **k):
+            chiamate.append(percorso)
+            return chiama_finta(percorso, **k)
+        with patch("core.tmdb.chiama", side_effect=fake):
+            breve = tmdb.persona(976, precisa=False)
+        self.assertFalse([c for c in chiamate if c.startswith("/tv/")], chiamate)
+        self.assertEqual({t["titolo"] for t in breve["titoli"]}, set(self.per_titolo))   # stessi titoli
+
+    def test_niente_chiamate_per_serie_senza_locandina(self):
+        dati = [dict(serie(300, "Senza locandina", 3), poster_path=None), serie(301, "Con locandina", 3)]
+        chiamate = []
+        def fake(percorso, **_):
+            if percorso.endswith("/combined_credits"):
+                return {"cast": dati, "crew": []}
+            if percorso.startswith("/tv/"):
+                chiamate.append(percorso)
+                return {"number_of_episodes": 4}
+            return {"id": 976, "name": "Attore"}
+        with patch("core.tmdb.chiama", side_effect=fake):
+            tmdb.persona(976)
+        self.assertEqual(chiamate, ["/tv/301"])
 
     def test_protagonista_e_altri_ruoli(self):
         parti = {t: v["parte"] for t, v in self.per_titolo.items()}

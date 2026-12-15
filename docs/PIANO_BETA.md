@@ -41,8 +41,8 @@ Per ogni passaggio registrare data, ora, versione, dispositivo/rete, risultato a
 
 ## Lavoro di sviluppo prima della beta
 
-- **Blocco 8 — protagonista nelle miniserie:** implementato sul branch `chatgpt/1.8-pre`; prove aggiunte ma non ancora eseguite in questo ambiente né revisionate da Claude. Non considerarlo integrato o pronto per la beta fino alla verifica.
-- **Blocco 10 — proposte di hardening web:** solo valutazione e resoconto; nessuna modifica al codice senza decisione di Claude.
+- **Blocco 8 — protagonista nelle miniserie:** revisionato da Claude sul branch `chatgpt/1.8-pre`, prove eseguite e verificate (falliscono se la funzione è rotta). Claude ha aggiunto: esclusione di comparsate non accreditate e spezzoni d'archivio, ruoli di voce come «(voce)», ricerca senza le chiamate extra alle schede delle serie.
+- **Blocco 10 — proposte di hardening web:** decise da Claude. Prima della beta solo il messaggio chiaro quando un segnaposto non è più valido (pagina del telefono aperta da prima di un riavvio del PC). Percorsi con spazi e cookie Secure/HTTPS dopo la beta.
 
 ## Gate prima della pubblicazione
 

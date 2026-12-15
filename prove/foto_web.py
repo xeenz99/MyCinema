@@ -250,7 +250,7 @@ _fake = {"persone": [{"id": 77, "nome": "Attore Di Prova", "foto": None, "mestie
                     "parti": [_fp(1, _film0), _fp(2, "Seguito che non hai"), _fp(3, "Terzo capitolo")]}],
          "titoli": [_fp(4, "Titolo online", "serie"), _fp(5, "Altro film online")]}
 _tmdb.cerca_globale = lambda testo: _fake
-_tmdb.persona = lambda pid: {"titoli": [dict(_fp(6, _serie0, "serie"), ruolo="Protagonista"), _fp(7, "Film senza"), _fp(8, _film0)]}
+_tmdb.persona = lambda pid, precisa=True: {"titoli": [dict(_fp(6, _serie0, "serie"), ruolo="Protagonista"), _fp(7, "Film senza"), _fp(8, _film0)]}
 _p_cerca = srv.pagine.p_cerca
 def _p_cerca_finto(q):
     vero = _tmdb.attivo

@@ -365,6 +365,9 @@ def cast(tipo, id_tmdb, quanti=18):
 # Talk show (10767), notiziari (10763) e reality (10764): ospitate, non ruoli.
 GENERI_NON_RUOLI = {10763, 10764, 10767}
 _SE_STESSO = re.compile(r"(?i)\b(self|himself|herself|themselves|host|guest|sé stess[oa]|se stess[oa]|ospite|conduttore)\b")
+# Non accreditato o solo spezzoni d'archivio: su TMDB è un credito, ma la persona non è nel cast del titolo.
+_NON_NEL_CAST = re.compile(r"(?i)\b(uncredited|archive footage|archival footage|archival|non accreditat[oa]|"
+                           r"filmati d'archivio|immagini d'archivio)\b")
 ORDINE_PARTI = {"protagonista": 0, "regia": 1, "altro": 2}
 
 
@@ -374,7 +377,13 @@ def fa_parte_del_cast(r):
         return True
     if GENERI_NON_RUOLI & set(r.get("genre_ids") or []):
         return False
-    return not _SE_STESSO.search(r.get("character") or "")
+    personaggio = r.get("character") or ""
+    return not _SE_STESSO.search(personaggio) and not _NON_NEL_CAST.search(personaggio)
+
+
+def _ruolo_leggibile(personaggio):
+    """«Tybalt (voice)» -> «Tybalt (voce)»."""
+    return re.sub(r"(?i)\((?:voice|voce)\)", "(voce)", personaggio or "").strip()
 
 
 def parte_nel_cast(r, episodi_totali=None):
@@ -395,7 +404,8 @@ def _episodi_totali_miniserie(cast):
     """Recupera il totale episodi per le 15 serie brevi più conosciute; None = usa la soglia storica."""
     candidate = {}
     for r in cast:
-        if r.get("media_type") != "tv" or not r.get("id") or not fa_parte_del_cast(r):
+        # solo le serie che finiranno davvero nella pagina (con locandina): niente chiamate sprecate
+        if r.get("media_type") != "tv" or not r.get("id") or not r.get("poster_path") or not fa_parte_del_cast(r):
             continue
         episodi = r.get("episode_count") or 0
         if 0 < episodi < 8:
@@ -417,7 +427,7 @@ def _episodi_totali_miniserie(cast):
     return totali
 
 
-def persona(id_persona):
+def persona(id_persona, precisa=True):
     """Un attore: dati, biografia e i titoli in cui ha recitato (i più noti prima)."""
     p = chiama(f"/person/{id_persona}", durata=7 * 86400) or {}
     if p and not p.get("biography"):   # spesso la biografia c'è solo in inglese
@@ -425,7 +435,8 @@ def persona(id_persona):
         p["biography"] = en.get("biography") or ""
     c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
     titoli = {}
-    totali_miniserie = _episodi_totali_miniserie(c.get("cast") or [])
+    # la ricerca vuole solo l'elenco (precisa=False): niente schede delle serie, che costano fino a 15 chiamate
+    totali_miniserie = _episodi_totali_miniserie(c.get("cast") or []) if precisa else {}
     regia = [dict(r, character="Regia", _parte="regia") for r in c.get("crew") or []
              if r.get("job") in ("Director", "Creator")]
     for r in (c.get("cast") or []) + regia:
@@ -440,7 +451,7 @@ def persona(id_persona):
             continue
         titoli[chiave_t] = {"tipo": tipo, "id": r["id"], "titolo": r.get("title") or r.get("name") or "",
                             "anno": (r.get("release_date") or r.get("first_air_date") or "")[:4],
-                            "ruolo": r.get("character") or "", "parte": parte,
+                            "ruolo": _ruolo_leggibile(r.get("character")), "parte": parte,
                             "voto": round(r.get("vote_average") or 0, 1) or None,
                             "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
                             "noto": (r.get("vote_count") or 0, r.get("popularity") or 0),

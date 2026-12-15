@@ -2,31 +2,27 @@
 
 > Bozza per la prima beta. Il contenuto definitivo dipenderà dalla revisione di Claude e da ciò che verrà effettivamente incluso nella build. Non sostituisce `NOVITA.md`.
 
-## Cosa cambia rispetto alla serie 1.7.x
+## Cosa porta la beta
 
-### Profili separati
-Puoi usare più profili sullo stesso PC. Le preferenze personali restano separate, così ogni profilo mantiene le proprie impostazioni. Sono disponibili anche backup e ripristino del singolo profilo.
+Profili, MyCinema sul telefono con PIN e la nuova pagina degli attori sono già arrivati con la **1.7.14**. La 1.8.0-beta.1 serve a collaudarli sul campo e porta queste rifiniture:
 
-### MyCinema sul telefono
-Puoi consultare MyCinema dallo smartphone, collegandoti alla rete Wi-Fi di casa o tramite Tailscale. L'accesso è protetto da PIN e puoi scollegare un dispositivo quando non vuoi più autorizzarlo.
+### Pagina degli attori più precisa
+- Compaiono solo i titoli in cui la persona è davvero nel cast: niente comparsate non accreditate né spezzoni d'archivio (per esempio un talk show che usa scene di un suo film).
+- Nelle miniserie è «protagonista» anche chi compare in almeno metà degli episodi, pure se la serie ne ha meno di otto.
+- I ruoli solo di voce sono indicati come «(voce)».
 
-### Protezioni più robuste
-L'accesso con PIN gestisce i tentativi errati con un blocco progressivo. Le risposte inviate al telefono vengono ripulite da chiavi, PIN e percorsi locali del PC. Le verifiche automatiche coprono anche le pagine remote reali.
-
-### Scheda degli attori
-La scheda di una persona distingue i titoli in cui è protagonista dagli altri ruoli e dai lavori di regia. Per le miniserie, la classificazione può considerare anche la durata complessiva della serie: un attore presente in almeno metà degli episodi può essere indicato come protagonista, anche se la serie ha meno di otto episodi.
-
-> La classificazione delle miniserie è una modifica in preparazione sul branch `chatgpt/1.8-pre`: questa nota resta provvisoria finché Claude non avrà revisionato e approvato il blocco.
+### Altre correzioni
+Le correzioni che emergeranno dal collaudo reale di profili e telefono verranno elencate qui prima della pubblicazione.
 
 ## Cosa provare nella beta
 
 1. Crea un secondo profilo e verifica che le sue preferenze non modifichino quelle del profilo principale.
 2. Fai un backup con il secondo profilo attivo e prova a ripristinare soltanto quel profilo.
 3. Attiva MyCinema sul telefono e collegati prima tramite Wi-Fi, poi tramite Tailscale.
-4. Verifica che il PIN consenta l'accesso e che i tentativi errati attivino il blocco previsto.
+4. Verifica che il PIN consenta l'accesso. Da un secondo dispositivo sbaglia il PIN tre volte: i primi due errori non bloccano, al terzo quel dispositivo resta fermo per 1 minuto (poi 2, 5 e 15 minuti).
 5. Scollega il telefono dalla sezione dedicata sul PC e controlla che la vecchia sessione non funzioni più.
 6. Apri alcune schede e pagine dal telefono: non devono comparire chiavi, PIN, token o percorsi privati del PC.
-7. Cerca un attore che abbia recitato in una miniserie e controlla la distinzione tra «Da protagonista» e «Altri ruoli».
+7. Cerca un attore e apri la sua pagina: ogni titolo deve averlo davvero nel cast, diviso fra «Da protagonista», «Altri ruoli» e «Regia». Prova anche un attore protagonista di una miniserie.
 8. Segnala eventuali errori indicando versione, passaggio, dispositivo e risultato ottenuto. Non inviare PIN, password, token o dati personali.
 
 ## Attenzione: è una versione beta

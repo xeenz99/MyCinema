@@ -651,7 +651,9 @@ class Pagine:
         persone = []
         for p in r.get("persone") or []:
             try:
-                dett = self.dati._cache(f"persona:{p['id']}", 86400, lambda pid=p["id"]: tmdb.persona(pid))
+                # versione veloce (senza schede delle miniserie): qui servono solo i titoli che hai e il totale
+                dett = self.dati._cache(f"persona_breve:{p['id']}", 86400,
+                                        lambda pid=p["id"]: tmdb.persona(pid, precisa=False))
             except Exception:
                 dett = {}
             titoli = dett.get("titoli") or []

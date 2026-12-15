@@ -118,9 +118,9 @@ Per questi file attendere accordo esplicito dell'utente.
 - [x] Revisione e correzione dei blocchi 4–7 (commit `e5699e4`).
 - [x] Decisione di integrazione nell'hardening e preparazione/pubblicazione della 1.7.14.
 - [x] Suite completa Windows, installer, avviatore, Jellyfin e audit dati: tutto verde sulla release `1dbe03c`.
-- [ ] Revisione del branch `chatgpt/1.8-pre` e decisione su cosa integrare.
+- [x] Revisione del branch `chatgpt/1.8-pre` (Blocchi 8–10).
 - [ ] Collaudo reale su PC e smartphone; l'utente gestisce i prompt UAC.
-- [ ] Decisione sulle proposte di hardening web del Blocco 10.
+- [x] Decisione sulle proposte di hardening web del Blocco 10 (vedi `docs/PIANO_BETA.md`).
 
 ---
 
@@ -202,7 +202,7 @@ Regole operative:
 
 **Percorso:** 1.7.14 pubblicata (`1dbe03c`) → collaudo reale PC e smartphone → revisione Claude e completamento dei criteri → build candidata `1.8.0-beta.1` → suite completa e installer → pubblicazione beta autorizzata → correzioni e beta successive.
 
-**Lavoro di sviluppo in corso:** Blocco 8 (protagonisti nelle miniserie) sul branch `chatgpt/1.8-pre`; codice e prove sono da eseguire/revisionare prima di considerarlo pronto per la beta.
+**Lavoro di sviluppo:** Blocco 8 (protagonisti nelle miniserie) revisionato da Claude su `chatgpt/1.8-pre`, con le aggiunte richieste dall'utente (solo cast accreditato, niente spezzoni d'archivio, ruoli di voce). Blocco 10 deciso da Claude: vedi `docs/PIANO_BETA.md`.
 
 ---
 

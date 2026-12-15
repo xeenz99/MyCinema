@@ -270,6 +270,24 @@ class ProveBackup(unittest.TestCase):
             self.assertTrue(any(c[0] == "backup_ultimo" for c in chiamate))
 
 
+    def test_errore_pubblicazione_rimuove_la_copia_temporanea(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                 mock.patch.object(backup.os, "replace", side_effect=OSError("pubblicazione negata")), \\
+                 mock.patch.object(backup.impostazioni, "imposta"):
+                with self.assertRaisesRegex(OSError, "pubblicazione negata"):
+                    backup.fai(log=lambda *_: None)
+
+            self.assertEqual(os.listdir(destinazione), [])
+
     def test_backup_completo_viene_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

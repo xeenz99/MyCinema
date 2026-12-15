@@ -342,99 +342,104 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
     errori = []
+    try:
 
-    def verifica_stop():
-        if stop is not None and stop.is_set():
+        def verifica_stop():
+            if stop is not None and stop.is_set():
+                shutil.rmtree(tmp, ignore_errors=True)
+                if isinstance(stop, _StopConScadenza) and stop.scaduto():
+                    raise TimeoutError(f"Backup interrotto: dopo {int(scadenza // 60)} minuti non era ancora finito "
+                                       "(riprovo più tardi; i backup precedenti sono intatti)")
+                raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+
+        av = None
+        if avanzamento is not None:
+            try:
+                av = _Avanzamento(avanzamento, stima_byte or _stima_dimensione_backup(dati_myc, jellyfin_sorgente))
+                avanzamento(0.0, "Preparo la copia")
+            except Exception:
+                av = None   # senza stima niente barra, il backup va avanti lo stesso
+        copiato = av.file if av else None
+        n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
+                            SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato)
+        verifica_stop()
+        log(f"Backup di MyCinema: {n} file")
+        j = jellyfin_sorgente
+        if j:
+            nj = 0
+            for sotto in ("config", os.path.join("plugins", "configurations")):
+                verifica_stop()
+                if os.path.isdir(os.path.join(j, sotto)):
+                    nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
+                                           errori=errori, stop=stop, copiato=copiato)
+                    verifica_stop()
+            dati = os.path.join(j, "data")
+            if os.path.isdir(dati):
+                for nome_db in os.listdir(dati):
+                    verifica_stop()
+                    if nome_db.lower().endswith(".db"):
+                        os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
+                        try:
+                            _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop)
+                            verifica_stop()
+                            nj += 1
+                            if copiato:
+                                copiato(os.path.join(dati, nome_db))
+                        except Exception as exc:
+                            errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
+                            logging.warning("backup jellyfin %s: %s", nome_db, exc)
+            log(f"Backup di Jellyfin: {nj} file")
+
+        # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
+        # I backup precedenti restano intatti; la cartella temporanea viene eliminata.
+        if errori:
             shutil.rmtree(tmp, ignore_errors=True)
-            if isinstance(stop, _StopConScadenza) and stop.scaduto():
-                raise TimeoutError(f"Backup interrotto: dopo {int(scadenza // 60)} minuti non era ancora finito "
-                                   "(riprovo più tardi; i backup precedenti sono intatti)")
-            raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+            primo = errori[0]
+            raise RuntimeError(f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}")
 
-    av = None
-    if avanzamento is not None:
-        try:
-            av = _Avanzamento(avanzamento, stima_byte or _stima_dimensione_backup(dati_myc, jellyfin_sorgente))
-            avanzamento(0.0, "Preparo la copia")
-        except Exception:
-            av = None   # senza stima niente barra, il backup va avanti lo stesso
-    copiato = av.file if av else None
-    n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
-                        SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato)
-    verifica_stop()
-    log(f"Backup di MyCinema: {n} file")
-    j = jellyfin_sorgente
-    if j:
-        nj = 0
-        for sotto in ("config", os.path.join("plugins", "configurations")):
-            verifica_stop()
-            if os.path.isdir(os.path.join(j, sotto)):
-                nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
-                                       errori=errori, stop=stop, copiato=copiato)
-                verifica_stop()
-        dati = os.path.join(j, "data")
-        if os.path.isdir(dati):
-            for nome_db in os.listdir(dati):
-                verifica_stop()
-                if nome_db.lower().endswith(".db"):
-                    os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
-                    try:
-                        _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop)
-                        verifica_stop()
-                        nj += 1
-                        if copiato:
-                            copiato(os.path.join(dati, nome_db))
-                    except Exception as exc:
-                        errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
-                        logging.warning("backup jellyfin %s: %s", nome_db, exc)
-        log(f"Backup di Jellyfin: {nj} file")
-
-    # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
-    # I backup precedenti restano intatti; la cartella temporanea viene eliminata.
-    if errori:
+        verifica_stop()
+        with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
+            f.write("Backup di MyCinema e Jellyfin del " + nome + ".\n\n"
+                    "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"
+                    "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
+                    + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
+        if metadati:
+            try:
+                with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                    json.dump(metadati, f, ensure_ascii=False, indent=2)
+                _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
+                _verifica_json_backup(tmp)
+                _verifica_sqlite_backup(tmp)
+                inventario = _inventario_hash_backup(tmp, stop=stop)
+                byte_copiati = sum(x["dimensione"] for x in inventario)
+                metadati.update({"verifica_hash": "sha256", "file_verificati": len(inventario),
+                                 "byte_verificati": byte_copiati, "stima_byte_iniziale": stima_byte,
+                                 "file": inventario})
+                with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
+                    json.dump(metadati, f, ensure_ascii=False, indent=2)
+                _verifica_hash_backup(tmp, inventario, stop=stop)
+            except Exception:
+                shutil.rmtree(tmp, ignore_errors=True)
+                raise
+        verifica_stop()
+        os.replace(tmp, cart)
+        # tengo solo gli ultimi
+        # La rotazione riguarda solo i backup ordinari: le copie di sicurezza
+        # create prima di un ripristino non devono mai essere eliminate qui.
+        vecchi = sorted(
+            d for d in os.listdir(base)
+            if not d.startswith(("Sicurezza ripristino ", "Beta pre-release "))
+            and os.path.isdir(os.path.join(base, d, "MyCinema"))
+            and "(in corso" not in d
+        )
+        for d in vecchi[:-TENERE]:
+            shutil.rmtree(os.path.join(base, d), ignore_errors=True)
+        impostazioni.imposta("backup_ultimo", nome)
+        return cart
+    except BaseException:
+        # Un errore in qualunque fase non deve lasciare una cartella parziale.
         shutil.rmtree(tmp, ignore_errors=True)
-        primo = errori[0]
-        raise RuntimeError(f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}")
-
-    verifica_stop()
-    with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
-        f.write("Backup di MyCinema e Jellyfin del " + nome + ".\n\n"
-                "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"
-                "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
-                + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
-    if metadati:
-        try:
-            with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
-                json.dump(metadati, f, ensure_ascii=False, indent=2)
-            _verifica_cartella_ripristino(os.path.join(tmp, "MyCinema"))
-            _verifica_json_backup(tmp)
-            _verifica_sqlite_backup(tmp)
-            inventario = _inventario_hash_backup(tmp, stop=stop)
-            byte_copiati = sum(x["dimensione"] for x in inventario)
-            metadati.update({"verifica_hash": "sha256", "file_verificati": len(inventario),
-                             "byte_verificati": byte_copiati, "stima_byte_iniziale": stima_byte,
-                             "file": inventario})
-            with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
-                json.dump(metadati, f, ensure_ascii=False, indent=2)
-            _verifica_hash_backup(tmp, inventario, stop=stop)
-        except Exception:
-            shutil.rmtree(tmp, ignore_errors=True)
-            raise
-    verifica_stop()
-    os.replace(tmp, cart)
-    # tengo solo gli ultimi
-    # La rotazione riguarda solo i backup ordinari: le copie di sicurezza
-    # create prima di un ripristino non devono mai essere eliminate qui.
-    vecchi = sorted(
-        d for d in os.listdir(base)
-        if not d.startswith(("Sicurezza ripristino ", "Beta pre-release "))
-        and os.path.isdir(os.path.join(base, d, "MyCinema"))
-        and "(in corso" not in d
-    )
-    for d in vecchi[:-TENERE]:
-        shutil.rmtree(os.path.join(base, d), ignore_errors=True)
-    impostazioni.imposta("backup_ultimo", nome)
-    return cart
+        raise
 
 
 

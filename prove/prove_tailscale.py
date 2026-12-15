@@ -1,0 +1,73 @@
+"""Prove unitarie Tailscale Serve e requisiti PWA; nessun eseguibile Tailscale reale."""
+import json
+import os
+import sys
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import tailscale
+
+
+def prova_eseguibile_trovato_senza_esecuzione():
+    with patch.object(tailscale.shutil, "which", return_value=r"C:\\Tools\\tailscale.exe"):
+        assert tailscale.eseguibile() == r"C:\\Tools\\tailscale.exe"
+    with patch.object(tailscale.shutil, "which", return_value=None), \\
+            patch.object(tailscale.os.path, "isfile", return_value=True):
+        assert tailscale.eseguibile() == r"C:\\Program Files\\Tailscale\\tailscale.exe"
+    return "tailscale.exe cercato in PATH e Program Files"
+
+
+def prova_serve_simulato_senza_funnel():
+    chiamate = []
+    def finto(*args, **kwargs):
+        chiamate.append(args)
+        return ("", None)
+    with patch.object(tailscale, "esegui", side_effect=finto):
+        assert tailscale.imposta(True)["ok"]
+        assert tailscale.imposta(False)["ok"]
+    assert chiamate[0] == ("serve", "--bg", "http://127.0.0.1:47672")
+    assert chiamate[1] == ("serve", "--https=443", "off")
+    assert all("funnel" not in " ".join(x).lower() for x in chiamate)
+    return "Serve attiva/disattiva simulata, nessun Funnel e nessun processo reale"
+
+
+def prova_stato_nome_https_e_istruzioni_dns():
+    with patch.object(tailscale, "esegui", return_value=('{"Self":{"DNSName":"my-pc.example.ts.net."}}', None)):
+        st = tailscale.stato()
+    assert st["attivo"] and st["nome_https"] == "https://my-pc.example.ts.net"
+    with patch.object(tailscale, "esegui", return_value=('{"Self":{}}', None)):
+        st = tailscale.stato()
+    assert not st["attivo"] and st["link_dns"] == "https://login.tailscale.com/admin/dns"
+    return "DNSName letto dal JSON e link DNS presente se manca"
+
+
+def prova_errore_privilegi_senza_elevazione():
+    errore = "Access is denied"
+    with patch.object(tailscale, "esegui", return_value=(None, errore)):
+        st = tailscale.imposta(True)
+    assert not st["ok"] and "Terminale come amministratore" in st["errore"]
+    assert "UAC" in st["errore"] or "Non apro richieste UAC" in st["errore"]
+    return "errore privilegi espone comando manuale senza elevazione automatica"
+
+
+def prova_manifest_e_service_worker_senza_cache_api_video():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "ui_web", "manifest.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
+    assert "orientation" not in manifest
+    assert manifest["start_url"] == "/" and manifest["scope"] == "/"
+    for icona in manifest["icons"]:
+        assert os.path.isfile(os.path.join(root, "ui_web", icona["src"].lstrip("/")))
+    with open(os.path.join(root, "ui_web", "sw.js"), encoding="utf-8") as f:
+        sw = f.read()
+    assert "addEventListener(\"fetch\", () => {})" in sw
+    assert "caches.open" not in sw and "cache.put" not in sw and "cache.add" not in sw
+    assert "/api/" not in sw and "/api/video/" not in sw
+    return "manifest PWA e icone valide; service worker non mette in cache API o video"
+
+
+if __name__ == "__main__":
+    for prova in (prova_eseguibile_trovato_senza_esecuzione, prova_serve_simulato_senza_funnel,
+                  prova_stato_nome_https_e_istruzioni_dns, prova_errore_privilegi_senza_elevazione,
+                  prova_manifest_e_service_worker_senza_cache_api_video):
+        print("OK", prova())

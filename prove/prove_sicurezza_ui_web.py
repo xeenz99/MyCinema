@@ -317,6 +317,34 @@ def prova_backoff_pin_per_ip_persistente():
     return "PIN: IP indipendenti, attese 1/2/5/15 minuti, blocco persistente al riavvio e reset con PIN corretto"
 
 
+
+
+def prova_tutte_le_pagine_remote_senza_dati_trappola():
+    """Passa dal dispatcher ogni pagina p_* con risposte finte e verifica la pulizia ricorsiva."""
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    trappola = {
+        "os_utente": "utente-di-prova",
+        "os_chiave": "chiave-trappola",
+        "password": "password-trappola",
+        "voci": [{"titolo": "Dune", "percorso": "C:\\TRAPPOLA\\film.mkv",
+                  "token": "token-trappola", "nota": "richiesta api_key=chiave-trappola"}],
+        "dettagli": {"errore": "File non accessibile: D:\\TRAPPOLA\\privato.db"},
+    }
+    nomi = sorted(nome for nome in dir(Pagine) if nome.startswith("p_") and callable(getattr(Pagine, nome)))
+    assert nomi, "Non sono state trovate pagine p_*"
+    for nome in nomi:
+        # Ogni handler viene instradato dal dispatcher reale, mentre i dati dipendenti dal PC restano finti.
+        setattr(p, nome, lambda q, _nome=nome: dict(trappola, pagina=_nome))
+        risposta = Pagine.pagina(p, nome[2:], {"_remoto": True})
+        testo = repr(risposta)
+        for segreto in ("chiave-trappola", "password-trappola", "token-trappola", "TRAPPOLA", "privato.db"):
+            assert segreto not in testo, (nome, segreto, risposta)
+        assert risposta["os_utente"] == "utente-di-prova"
+        assert risposta["voci"][0]["titolo"] == "Dune"
+    return f"telefono: {len(nomi)} dispatcher p_* verificati con dati finti, nessun segreto o percorso"
+
+
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
@@ -326,3 +354,4 @@ if __name__ == "__main__":
     print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
     print("OK", prova_accesso_ripulisce_sessioni_scadute())
     print("OK", prova_backoff_pin_per_ip_persistente())
+    print("OK", prova_tutte_le_pagine_remote_senza_dati_trappola())

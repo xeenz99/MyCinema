@@ -414,6 +414,7 @@ def locandina(url, lato=180, stop=None):
                     break
                 f.write(blocco)
         _controlla_stop(stop)
+        comprimi_immagine(temporaneo)
         os.replace(temporaneo, p)
         return p
     except InterruptedError:
@@ -426,6 +427,70 @@ def locandina(url, lato=180, stop=None):
                 os.remove(temporaneo)
         except OSError:
             pass
+
+
+SOGLIA_COMPRIMI = 60 * 1024          # sotto questa dimensione un'immagine resta com'è
+LATO_MAX = 1280                      # sfondi: più larghi di così non servono
+LIMITE_LOCANDINE = 400 * 1024 * 1024  # oltre, si cancellano le copertine usate meno di recente
+
+
+def comprimi_immagine(percorso, qualita=82):
+    """Ricomprime una copertina pesante (JPEG progressivo, lato massimo 1280 px).
+    Tiene la versione nuova solo se è davvero più leggera; se Pillow manca o il file non è un'immagine, non tocca nulla."""
+    try:
+        if os.path.getsize(percorso) <= SOGLIA_COMPRIMI:
+            return False
+        from PIL import Image
+        with Image.open(percorso) as im:
+            im.load()
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            if max(im.size) > LATO_MAX:
+                im.thumbnail((LATO_MAX, LATO_MAX))
+            nuovo = percorso + ".z"
+            im.save(nuovo, "JPEG", quality=qualita, optimize=True, progressive=True)
+        if os.path.getsize(nuovo) < os.path.getsize(percorso) * 0.9:
+            os.replace(nuovo, percorso)
+            return True
+        os.remove(nuovo)
+    except Exception:
+        try:
+            if os.path.exists(percorso + ".z"):
+                os.remove(percorso + ".z")
+        except OSError:
+            pass
+    return False
+
+
+def compatta_locandine(limite=LIMITE_LOCANDINE, stop=None):
+    """Una volta in sottofondo: comprime le copertine già scaricate e, se la cartella supera il limite,
+    cancella le meno usate (si riscaricano da sole quando servono). Ritorna (byte prima, byte dopo)."""
+    cartella = os.path.join(android.cartella_dati(), "locandine")
+    if not os.path.isdir(cartella):
+        return 0, 0
+    file = []
+    for nome in os.listdir(cartella):
+        p = os.path.join(cartella, nome)
+        if nome.endswith((".part", ".z")) or not os.path.isfile(p):
+            continue
+        file.append(p)
+    prima = sum(os.path.getsize(p) for p in file)
+    for p in file:
+        if stop is not None and stop.is_set():
+            break
+        comprimi_immagine(p)
+    voci = sorted(((os.stat(p).st_atime, os.path.getsize(p), p) for p in file if os.path.exists(p)), reverse=True)
+    totale = 0
+    for _, dim, p in voci:
+        totale += dim
+        if totale > limite:
+            try:
+                os.remove(p)
+                totale -= dim
+            except OSError:
+                pass
+    dopo = sum(os.path.getsize(p) for p in file if os.path.exists(p))
+    return prima, dopo
 
 
 # --------------------------------------------------------------------------- avvisi

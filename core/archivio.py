@@ -150,3 +150,48 @@ def presenti(analisi, film):
             ks.add(catalogo.chiave(nome))
     kf = {catalogo.chiave(t) for t, _, _ in film or []}
     return ks, kf
+
+
+def cerca_copertine(voci, log=logging.info):
+    """In sottofondo: copertine dei titoli che non sono né nella libreria né nell'archivio
+    (es. le Ultime riproduzioni). voci: [("serie" | "film", nome)]. Ritorna quante ne ha trovate."""
+    from core import tmdb
+    if not voci or not tmdb.attivo() or not _cerca_in_corso.acquire(blocking=False):
+        return 0
+    try:
+        d = carica()
+        saltare = set(d["non_trovati"])
+        trovati, fatti = 0, 0
+        for sezione, nome in voci:
+            k = catalogo.chiave(nome)
+            if not k or k in saltare or k in d[sezione] or fatti >= TENTATIVI_PER_GIRO:
+                continue
+            fatti += 1
+            try:
+                if sezione == "serie":
+                    sid = tmdb.cerca_serie(nome)
+                    r = tmdb.chiama(f"/tv/{sid}") if sid else None
+                    scheda = {"tipo": "anime" if tmdb._anime(r) else "serie", "titolo": r.get("name") or nome,
+                              "anno": (r.get("first_air_date") or "")[:4],
+                              "immagine": tmdb.IMG + r["poster_path"] if r.get("poster_path") else None,
+                              "voto": round(r.get("vote_average") or 0, 1) or None, "trama": "",
+                              "totale": r.get("number_of_episodes") or 0, "tmdb": sid} if r else None
+                else:
+                    f = tmdb.cerca_film(nome)
+                    scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
+                              "voto": f["voto"], "trama": "", "tmdb": f["id"]} if f else None
+            except Exception:
+                logging.exception("copertina di %s", nome)
+                continue
+            if scheda and scheda.get("immagine"):
+                d[sezione][k] = scheda
+                trovati += 1
+            else:
+                d["non_trovati"].append(k)
+                saltare.add(k)
+        if fatti:
+            salva(d)
+            log(f"Copertine ritrovate su TMDB: {trovati} di {fatti}")
+        return trovati
+    finally:
+        _cerca_in_corso.release()

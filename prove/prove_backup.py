@@ -48,6 +48,28 @@ class ProveBackup(unittest.TestCase):
                 backup.fai(log=lambda *_: None, stop=stop)
         dati.assert_not_called()
 
+    def test_backup_oltre_la_scadenza_si_ferma_e_non_pubblica(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            for i in range(3):
+                with open(os.path.join(sorgente, f"f{i}.json"), "w", encoding="utf-8") as f:
+                    f.write("{}")
+            orologio = iter([0, 0] + [10_000] * 50)   # dopo il primo controllo la scadenza è passata
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.time, "monotonic", side_effect=lambda: next(orologio)):
+                with self.assertRaises(TimeoutError):
+                    backup.fai(log=lambda *_: None, scadenza=60)
+            self.assertEqual(os.listdir(destinazione), [])   # niente copia a metà, niente «(in corso»
+
+    def test_backup_non_gira_in_modalita_sfondo(self):
+        from core import attivita
+        self.assertFalse("Backup di MyCinema e Jellyfin".startswith(attivita.IN_SFONDO))
+        self.assertTrue("Backup di MyCinema e Jellyfin".startswith(attivita.PESANTI))
+
     def test_backup_incompleto_viene_interrotto_e_non_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

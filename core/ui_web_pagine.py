@@ -764,7 +764,7 @@ class Pagine:
         except Exception:
             logging.exception("copertine cronologia")
             return righe
-        out = []
+        out, mancano = [], []
         for r in righe:
             k = catalogo.chiave(r.get("titolo") or "")
             img = None
@@ -772,7 +772,14 @@ class Pagine:
                 img = film.get(k) or next((v for c, v in film.items() if k.startswith(c) and len(c) > 3), None)
             if not img:
                 img = next((serie[c] for c in ordine if len(c) > 2 and k.startswith(c) and serie[c]), None)
+            if not img:   # non c'è da nessuna parte: la cerco su TMDB in sottofondo (la vedrai alla prossima apertura)
+                nome = (r.get("titolo") or "").split(" - ")[0].strip()
+                if nome:
+                    mancano.append(("film" if r.get("tipo") == "Film" else "serie", nome))
             out.append(dict(r, poster=_img(img)))
+        if mancano:
+            threading.Thread(target=archivio.cerca_copertine, args=(list(dict.fromkeys(mancano)),),
+                             daemon=True, name="copertine-cronologia").start()
         return out
 
     def _calcola_statistiche(self, silenzioso=False):

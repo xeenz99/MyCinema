@@ -810,7 +810,8 @@ class App(ctk.CTk):
         except Exception:
             da_fare = False
         if da_fare:
-            motivo = coordinatore.occupato(self, ignora="Backup")
+            motivo = "stai guardando qualcosa" if getattr(self, "guardando", False) else \
+                coordinatore.occupato(self, ignora="Backup")
             if motivo:   # non lo faccio sopra un altro lavoro pesante o mentre guardi: riprovo fra poco
                 logging.info("backup rimandato di 20 minuti (%s)", motivo)
                 da_fare, ritardo = False, 20 * 60 * 1000
@@ -822,7 +823,7 @@ class App(ctk.CTk):
                 if da_fare:
                     from core import attivita
                     with attivita.lavoro("Backup di MyCinema e Jellyfin"):
-                        backup.fai(logging.info, stop=self._chiusura)
+                        backup.fai(logging.info, stop=self._chiusura, scadenza=backup.SCADENZA_AUTO)
             except Exception:
                 logging.exception("backup automatico")
         if da_fare:

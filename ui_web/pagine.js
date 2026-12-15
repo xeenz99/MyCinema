@@ -658,6 +658,19 @@ async function accountSottotitoli(d, poi) {
 }
 
 // ================================================================== Cosa sta facendo
+// «Raccolta: …», «Raccolta: …» -> un solo riquadro «Raccolta» con le sue voci (nell'ordine in cui arrivano)
+const ICONE_SEZIONE = { Raccolta: IC.cartella, Telefono: IC.sinc, Jellyfin: IC.live, Backup: IC.copia };
+function gruppiAttese(attese) {
+  const gruppi = new Map();
+  for (const t of attese || []) {
+    const m = /^([^:]{2,30}):\s*(.+)$/.exec(t);
+    const sezione = m ? m[1].trim() : "";
+    const testo = m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : t;
+    if (!gruppi.has(sezione)) gruppi.set(sezione, []);
+    gruppi.get(sezione).push(testo);
+  }
+  return [...gruppi.entries()];
+}
 P.attivita = () => apri(async () => {
   if (!ancoraQui("attivita")) return;
   let d;
@@ -671,7 +684,8 @@ P.attivita = () => apri(async () => {
           : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">Niente: MyCinema è a riposo</div></div></div>`}</div></section>
       <section class="riquadro"><h3>In attesa</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">Stai guardando qualcosa</div><div class="s">${d.basso_regime ? "I lavori continuano a basso regime e la copia sul telefono va piano, per non disturbare la visione" : "Raccolta e copia sul telefono aspettano che finisci"}</div></div></div>` : ""}
-          ${d.attese.map((t) => `<div class="riga"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${IC.orologio}</span><div class="corpo"><div class="s" style="font-size:14px;color:var(--tenue)">${esc(t)}</div></div></div>`).join("")}</div></section>
+          ${gruppiAttese(d.attese).map(([sezione, voci]) => `<div class="riga riga-gruppo"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${ICONE_SEZIONE[sezione] || IC.orologio}</span>
+            <div class="corpo">${sezione ? `<div class="t">${esc(sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>Finiti di recente</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>

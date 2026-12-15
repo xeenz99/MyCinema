@@ -55,6 +55,32 @@ class ProveArchivio(unittest.TestCase):
             archivio.completa_da_tmdb([], film, log=lambda *_: None)
             self.assertEqual(cf.call_count, 2)   # «Boh» non viene cercato di nuovo
 
+    def test_cerca_copertine_mancanti(self):
+        from core import tmdb
+        trovato = {"id": 1, "titolo": "Arrival", "anno": "2016", "immagine": "http://x/a.jpg", "voto": 8}
+        with patch.object(tmdb, "attivo", return_value=True), \
+             patch.object(tmdb, "cerca_film", return_value=trovato), \
+             patch.object(tmdb, "cerca_serie", return_value=None) as cs:
+            n = archivio.cerca_copertine([("film", "Arrival"), ("serie", "Boh"), ("serie", "Boh")], log=lambda *_: None)
+            self.assertEqual(n, 1)
+            self.assertEqual(archivio.carica()["film"]["arrival"]["immagine"], "http://x/a.jpg")
+            archivio.cerca_copertine([("serie", "Boh")], log=lambda *_: None)
+            self.assertEqual(cs.call_count, 1)   # non trovata: non la cerca di nuovo
+
+    def test_comprimi_copertine_pesanti(self):
+        from PIL import Image
+        from core import media
+        p = os.path.join(self.tmp.name, "sfondo.jpg")
+        Image.effect_noise((2000, 1125), 60).convert("RGB").save(p, "JPEG", quality=100)
+        prima = os.path.getsize(p)
+        self.assertTrue(media.comprimi_immagine(p))
+        self.assertLess(os.path.getsize(p), prima)
+        with Image.open(p) as im:
+            self.assertEqual(max(im.size), 1280)
+        piccola = os.path.join(self.tmp.name, "piccola.jpg")
+        Image.new("RGB", (100, 150), "red").save(piccola)
+        self.assertFalse(media.comprimi_immagine(piccola))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,6 +26,9 @@
 - Menu laterale: dopo un clic su Uscite, Da recuperare, Consigliati o le voci sotto si richiude quando sposti il mouse, come per Serie TV, Anime e Film.
 - Saghe (nella scheda del film e nella ricerca): i film che hai visto e poi cancellato hanno l'etichetta «Visto» e non sono più scuri; «+ Mancanti in Da recuperare» non li rimette in lista.
 - Riposo automatico: oltre a 15, 30 e 60 minuti puoi scegliere «Altro…» e scrivere i minuti che vuoi (da 1 a 720).
+- Backup automatico: non parte più mentre guardi e non usa più il disco a «priorità minima». Prima, mentre Jellyfin leggeva un film dallo stesso disco, poteva restare «in corso» per ore. In ogni caso dopo 30 minuti si ferma da solo e riprova più tardi; i backup precedenti restano intatti.
+- Copertine: quelle che mancano (per esempio nelle Ultime riproduzioni) vengono cercate e scaricate da TMDB in sottofondo. Quelle pesanti vengono ricompresse, e se la cartella supera i 400 MB si tolgono le meno usate (si riscaricano da sole).
+- Cosa sta facendo › In attesa: le voci della stessa sezione (Raccolta, Telefono, Jellyfin) sono raggruppate in un solo riquadro.
 - Statistiche › Ultime riproduzioni: al posto della scritta «undefined» c'è la copertina della serie o del film.
 - Il pulsante «Trailer» non compare più quando il trailer non c'è.
 - Copertine: l'etichetta (per esempio «84 mancanti») non finisce più sopra il voto.

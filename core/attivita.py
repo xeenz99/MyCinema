@@ -39,6 +39,10 @@ def finisci(i, esito="ok"):
 
 # lavori che pesano su disco e rete (stesso elenco di coordinatore.PESANTI)
 PESANTI = ("Raccolta", "Telefono", "Backup", "Jellyfin: controllo")
+# Lavori che girano in «modalità sfondo» di Windows (CPU e disco a priorità minima). Il backup no: con il disco
+# a priorità «molto bassa» le scritture sul disco dei film, mentre Jellyfin lo legge per lo streaming, potevano
+# restare ferme per ore (backup «in corso da 2 h»). Il backup pesa pochi MB: semplicemente non parte mentre guardi.
+IN_SFONDO = ("Raccolta", "Telefono", "Jellyfin: controllo")
 _SFONDO_INIZIO, _SFONDO_FINE = 0x00010000, 0x00020000   # THREAD_MODE_BACKGROUND_BEGIN / END
 
 
@@ -67,7 +71,7 @@ def _modalita_sfondo(attiva):
 def lavoro(testo):
     i = inizia(testo)
     esito = "ok"
-    sfondo = str(testo).startswith(PESANTI) and _modalita_sfondo(True)
+    sfondo = str(testo).startswith(IN_SFONDO) and _modalita_sfondo(True)
     try:
         yield i
     except Exception as exc:

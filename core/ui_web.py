@@ -54,6 +54,7 @@ class Dati:
         self.attori = {}            # id del titolo -> nomi degli attori (per la ricerca)
         self._attori_quando = 0
         self._archivio_quando = 0      # ultima ricerca TMDB dei titoli non più sul PC
+        self._locandine_compattate = False
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -212,6 +213,17 @@ class Dati:
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
         ex = self._non_piu_sul_pc(a, serie, info_film, d)
+        if not self._locandine_compattate:   # una volta per avvio, in sottofondo
+            self._locandine_compattate = True
+
+            def compatta():
+                try:
+                    prima, dopo = media.compatta_locandine()
+                    if prima != dopo:
+                        logging.info("copertine: %.1f MB -> %.1f MB", prima / 1e6, dopo / 1e6)
+                except Exception:
+                    logging.exception("compattazione copertine")
+            threading.Thread(target=compatta, daemon=True, name="copertine").start()
         self._indice_attori(serie + film)
         for x in serie + film:
             if self.attori.get(x["id"]):

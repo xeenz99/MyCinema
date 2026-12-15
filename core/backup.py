@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import shutil
+import time
 import sqlite3
 import tempfile
 
@@ -207,8 +208,27 @@ def _verifica_hash_backup(cartella, elementi, stop=None):
     return sum(x["dimensione"] for x in trovati)
 
 
-def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False):
-    """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione."""
+SCADENZA_AUTO = 30 * 60   # il backup automatico (pochi MB) non deve mai restare «in corso» per ore
+
+
+class _StopConScadenza:
+    """Come un threading.Event di stop, ma risulta «fermato» anche passata la scadenza."""
+
+    def __init__(self, stop, secondi):
+        self.stop, self.fine = stop, time.monotonic() + secondi
+
+    def scaduto(self):
+        return time.monotonic() > self.fine
+
+    def is_set(self):
+        return (self.stop is not None and self.stop.is_set()) or self.scaduto()
+
+
+def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None):
+    """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
+    scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti)."""
+    if scadenza:
+        stop = _StopConScadenza(stop, scadenza)
     base = destinazione()
     if not base:
         raise RuntimeError("scegli prima dove salvare il backup")
@@ -252,6 +272,9 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     def verifica_stop():
         if stop is not None and stop.is_set():
             shutil.rmtree(tmp, ignore_errors=True)
+            if isinstance(stop, _StopConScadenza) and stop.scaduto():
+                raise TimeoutError(f"Backup interrotto: dopo {int(scadenza // 60)} minuti non era ancora finito "
+                                   "(riprovo più tardi; i backup precedenti sono intatti)")
             raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
 
     n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),

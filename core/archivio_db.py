@@ -32,12 +32,47 @@ _percorso = None
 _tabelle = set()
 
 
+def _salva_e_chiudi_connessione_corrente():
+    """Salva le cache pendenti prima di abbandonare il database corrente."""
+    global _conn, _percorso
+    c = _conn
+    if c is None:
+        return
+    # Non passare da Archivio.salva(): _connessione() sta già gestendo un
+    # cambio percorso e deve completare il salvataggio sulla vecchia connessione.
+    for archivio_aperto in tuple(_aperti.values()):
+        if not archivio_aperto._sporchi and not archivio_aperto._tolti:
+            continue
+        with c:
+            c.executemany(
+                f"INSERT OR REPLACE INTO {archivio_aperto.tab} (k, v) VALUES (?, ?)",
+                ((k, json.dumps(v, ensure_ascii=False))
+                 for k, v in archivio_aperto._sporchi.items()),
+            )
+            c.executemany(
+                f"DELETE FROM {archivio_aperto.tab} WHERE k = ?",
+                ((k,) for k in archivio_aperto._tolti),
+            )
+        archivio_aperto._letti.update(archivio_aperto._sporchi)
+        archivio_aperto._limita_letti()
+        archivio_aperto._sporchi.clear()
+        archivio_aperto._tolti.clear()
+    checkpoint = c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if checkpoint and checkpoint[0] != 0:
+        raise RuntimeError(f"Checkpoint SQLite occupato durante il cambio percorso: {checkpoint}")
+    c.close()
+    _conn = None
+    _percorso = None
+    _aperti.clear()
+    _tabelle.clear()
+
+
 def _connessione():
     global _conn, _percorso
-    if _conn is not None and _percorso != _file():   # la cartella dei dati è cambiata (succede nelle prove)
-        _conn.close()
-        _conn = None
-        _aperti.clear()
+    if _conn is not None and _percorso != _file():   # la cartella dei dati è cambiata
+        # Le cache possono contenere scritture non ancora persistite: non
+        # chiudere né svuotare la vecchia connessione prima di averle salvate.
+        _salva_e_chiudi_connessione_corrente()
     if _conn is None:
         _percorso = _file()
         _conn = sqlite3.connect(_percorso, check_same_thread=False, timeout=30)

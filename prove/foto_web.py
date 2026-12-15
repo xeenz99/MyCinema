@@ -572,6 +572,14 @@ def prova_finestra():
                     return None
                 return [pt.x, pt.y, r.right, r.bottom]
 
+            def rett_dimensionata(larghezza, altezza):
+                r = rett()
+                return r if r and r[2] - r[0] >= larghezza and r[3] - r[1] >= altezza else None
+
+            def client_pronta():
+                c = client()
+                return c if c and c[2] > 900 and c[3] > 500 else None
+
             # Porta la finestra in uno stato interattivo e attendi che sia realmente pronta.
             u.ShowWindow(h, 9)  # SW_RESTORE
             u.BringWindowToTop(h)
@@ -583,30 +591,33 @@ def prova_finestra():
             if not u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004):
                 risultato["motivo"] = "SetWindowPos iniziale non riuscito"
                 return risultato
-            dimensioni = attendi(
-                lambda: (rett() if rett() and rett()[2] - rett()[0] >= 1000 and rett()[3] - rett()[1] >= 650 else None),
-                timeout=8
-            )
+            dimensioni = attendi(lambda: rett_dimensionata(1000, 650), timeout=8)
             if not dimensioni:
                 risultato["motivo"] = "dimensioni iniziali della finestra non stabilizzate"
                 return risultato
 
-            area = attendi(lambda: client() if client() and client()[2] > 900 and client()[3] > 500 else None, timeout=8)
+            area = attendi(client_pronta, timeout=8)
             if not area:
                 risultato["motivo"] = "area client non pronta"
                 return risultato
 
+            # Il caricamento della cornice integrata è la condizione osservabile che
+            # sostituisce la vecchia attesa fissa di otto secondi.
+            barra = attendi(lambda: True if (rett() and client() and
+                            client()[1] - rett()[1] <= 10) else None, timeout=20)
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area
-            risultato["barra_integrata"] = area[1] - posizione[1] <= 10
+            risultato["barra_integrata"] = bool(barra)
             from PIL import ImageGrab
             ImageGrab.grab(bbox=tuple(posizione)).save(os.path.join(USCITA, "23_finestra.png"))
 
             # Trascinamento reale dalla fascia libera della barra, attendendo il movimento effettivo.
             x, y = area[0] + min(640, area[2] - 100), area[1] + 20
             u.SetCursorPos(x, y)
-            attendi(lambda: u.GetForegroundWindow() == h, timeout=3)
+            if not attendi(lambda: u.GetForegroundWindow() == h, timeout=4):
+                risultato["motivo_trascinamento"] = "focus perso prima del trascinamento"
+                return risultato
             u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
             spostata = False
             for i in range(1, 21):

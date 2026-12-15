@@ -73,9 +73,16 @@ def prova_stato_nome_https_e_istruzioni_dns():
 
 
 def prova_errore_privilegi_senza_elevazione():
-    errore = "Access is denied"
-    with patch.object(tailscale, "esegui", return_value=(None, errore)):
+    # Il messaggio per l'amministratore nasce dentro esegui(): si simula il processo che risponde
+    # «Access is denied» (prima la prova sostituiva esegui() e il caso non veniva mai provato).
+    from types import SimpleNamespace
+    finto = SimpleNamespace(returncode=1, stdout="", stderr="Access is denied.")
+    with patch.object(tailscale, "eseguibile", return_value=r"C:\Program Files\Tailscale\tailscale.exe"), \
+         patch.object(tailscale.subprocess, "run", return_value=finto) as run:
         st = tailscale.imposta(True)
+    comando = run.call_args[0][0]
+    assert comando[1:] == ["serve", "--bg", "http://127.0.0.1:47672"] and "funnel" not in comando
+    assert "runas" not in " ".join(comando).lower()
     assert not st["ok"] and "Terminale come amministratore" in st["errore"]
     assert "UAC" in st["errore"] or "Non apro richieste UAC" in st["errore"]
     return "errore privilegi espone comando manuale senza elevazione automatica"

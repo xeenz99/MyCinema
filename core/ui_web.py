@@ -566,12 +566,22 @@ class Server:
         return tok, None
 
     def tailscale_stato(self):
+        """Stato di Tailscale per la pagina Telefono: si rilegge al massimo ogni 30 s (ogni lettura avvia
+        «tailscale status», e la pagina lo chiede più volte)."""
         from core import tailscale
-        return tailscale.stato()
+        memo = getattr(self, "_tailscale_memo", None)
+        if memo and time.monotonic() - memo[0] < 30:
+            return dict(memo[1])
+        stato = tailscale.stato()
+        self._tailscale_memo = (time.monotonic(), dict(stato))
+        return stato
 
     def tailscale_imposta(self, attivo):
         from core import tailscale
-        return tailscale.imposta(bool(attivo))
+        self._tailscale_memo = None
+        esito = tailscale.imposta(bool(attivo))
+        self._tailscale_memo = None
+        return esito
 
     def avvia_telefono(self):
         """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""

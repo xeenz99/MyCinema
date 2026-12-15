@@ -1506,11 +1506,11 @@ async function telefonoWeb() {
     const valore = tsHttps.checked;
     tsHttps.disabled = true;
     const r = await fai("telefono_https", { valore });
+    // fai() mostra già l'errore o il testo della risposta: qui niente secondo avviso
     if (!r.ok) {
       tsHttps.checked = !valore;
-      avviso(r.errore || "Non riesco a modificare l'indirizzo HTTPS.");
+      if (!r.errore) avviso("Non riesco a modificare l'indirizzo HTTPS.", "errore");
     } else {
-      avviso(r.testo || "Indirizzo HTTPS aggiornato.");
       setTimeout(telefonoWeb, 300);
     }
     tsHttps.disabled = false;

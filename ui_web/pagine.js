@@ -1090,85 +1090,159 @@ P.anteprima = () => apri(async () => {
 });
 
 // ================================================================== Impostazioni
-P.impostazioni = () => apri(async () => {
+P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if (!ancoraQui("impostazioni")) return;
   const d = await pagina("impostazioni");
   const sez = (titolo, html, id = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}</h3><div style="margin-top:8px">${html}</div></section>`;
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
+  const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;
+  const gruppi = [
+    ["generale","Generale"],["visione","Visione"],["pulizia","Pulizia e spazio"],
+    ["notifiche","Notifiche"],["telefono","Telefono"],["profili","Profili"],["backup","Backup e versioni"]
+  ];
+  const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
+  const libreria = sez("Libreria",
+    voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
+    + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.", bp(d.tmdb ? TICK + "Attivo" : IC.chiave + "Attiva…", 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
+  const avvio = sez("Avvio e sottofondo",
+    interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
+    + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci."));
+  const nuovi = sez("Episodi nuovi", interr("recupera_nuovi", d.recupera_nuovi, "Metti in «Da recuperare» gli episodi appena usciti", "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista."));
+  const visione = sez("Durante la visione",
+    interr("jellyfin_guardiano", d.jellyfin_guardiano, "Riavvia Jellyfin se si blocca", "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")
+    + selettore("Mentre guardi qualcosa", "A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa.", "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso","Lavori a basso regime"],["pausa","Lavori in pausa"]]));
+  const pulizia = sez("Pulizia automatica",
+    interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi.")
+    + selettore("Film finiti e finale di una serie", "Quando li cancello dopo che li hai finiti.", "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito","Subito"],["giorno","Il giorno dopo"]])
+    + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Già visti ancora sul disco</b><small id="pul-info">Controllo…</small></span>${bp(IC.scopa + "Scegli cosa cancellare…", 'id="b-pulizia" disabled', "piccolo")}</div>`
+    + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."));
+  const notificheWindows = sez("Notifiche di Windows",
+    interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
+      + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")));
+  const notificheTelefono = sez("Notifiche anche sul telefono",
+    interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : "<b>lo trovi in MyCinema sul PC</b>"}. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
+    + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
+    + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."));
+  const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>MyCinema sul telefono</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
+  const profili = sezProfili(d.profili, sez);
+  const backup = sez("Backup",
+    interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo riuscito: ${esc(d.backup_ultimo)}${esitoBackup(d)}`)
+    + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`);
+  const aggiornamenti = sez("Aggiornamenti",
+    voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo"))
+    + interr("aggiorna_da_solo", d.aggiorna_da_solo, "Installa da solo gli aggiornamenti", "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.")
+    + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `Se questa versione ti dà problemi. ${d.ritorno.backup ? "Puoi anche rimettere i dati com'erano prima di installarla." : "I tuoi visti e le liste restano."}`, bp(IC.annulla + "Torna indietro…", 'id="b-ritorno"', "piccolo")) : ""));
+  const dati = sez("Dati",
+    voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
+    + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
+  const htmlSezioni = [
+    sezione("generale", `<h2 class="impostazioni-titolo">Generale</h2>${libreria}${avvio}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">Visione</h2>${nuovi}${visione}`),
+    sezione("pulizia", `<h2 class="impostazioni-titolo">Pulizia e spazio</h2>${pulizia}`),
+    sezione("notifiche", `<h2 class="impostazioni-titolo">Notifiche</h2>${notificheWindows}${notificheTelefono}`),
+    sezione("telefono", `<h2 class="impostazioni-titolo">Telefono</h2>${telefono}`),
+    sezione("profili", `<h2 class="impostazioni-titolo">Profili</h2>${profili}`),
+    sezione("backup", `<h2 class="impostazioni-titolo">Backup e versioni</h2>${backup}${aggiornamenti}${dati}`)
+  ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Impostazioni", `MyCinema ${esc(d.versione)}`, "", "Sistema")}
-    <div class="colonne affiancate">
-      <div>
-        ${sez("Libreria", voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
-          + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.",
-            bp(d.tmdb ? TICK + "Attivo" : IC.chiave + "Attiva…", 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")))}
-        ${sez("Episodi nuovi", interr("recupera_nuovi", d.recupera_nuovi, "Metti in «Da recuperare» gli episodi appena usciti", "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista."))}
-        ${sez("Avvio e sottofondo", interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
-          + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")
-          + interr("jellyfin_guardiano", d.jellyfin_guardiano, "Riavvia Jellyfin se si blocca", "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")
-          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Mentre guardi qualcosa</b><small>A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa.</small></span>
-            <select class="campo" style="width:auto;min-width:210px" data-sel="mentre_guardi">
-              <option value="basso"${d.mentre_guardi !== "pausa" ? " selected" : ""}>Lavori a basso regime</option>
-              <option value="pausa"${d.mentre_guardi === "pausa" ? " selected" : ""}>Lavori in pausa</option>
-            </select></div>`
-          + interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
-            + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")))}
-        ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : "<b>lo trovi in MyCinema sul PC</b>"}. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
-          + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
-          + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."))}
-        ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi.")
-          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Film finiti e finale di una serie</b><small>Quando li cancello dopo che li hai finiti.</small></span>
-            <select class="campo" style="width:auto;min-width:190px" data-sel="cancella_finiti">
-              <option value="subito"${d.cancella_finiti === "subito" ? " selected" : ""}>Subito</option>
-              <option value="giorno"${d.cancella_finiti !== "subito" ? " selected" : ""}>Il giorno dopo</option>
-            </select></div>`
-          + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Già visti ancora sul disco</b><small id="pul-info">Controllo…</small></span>${bp(IC.scopa + "Scegli cosa cancellare…", 'id="b-pulizia" disabled', "piccolo")}</div>`
-          + interr("pulizia_cestino", d.pulizia_cestino, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito."))}
-      </div>
-      <div>
-        ${sezProfili(d.profili, sez)}
-        <section class="riquadro" id="sez-telefono-web"><h3>MyCinema sul telefono</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>
-        ${sez("Backup", interr("backup_auto", d.backup_auto, "Backup automatico ogni giorno", `Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.<br>Cartella: <span class="mono">${esc(d.backup_cartella)}</span><br>Ultimo riuscito: ${esc(d.backup_ultimo)}${esitoBackup(d)}`)
-          + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("Fai ora", 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + "Scegli cartella…", 'id="b-bk-cart"', "piccolo")}
-            ${bp("Apri", `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + "Ripristina…", 'id="b-bk-ripr"', "piccolo")}</div>`)}
-        ${sez("Aggiornamenti", voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + "Controlla ora", 'id="b-agg"', "piccolo"))
-          + interr("aggiorna_da_solo", d.aggiorna_da_solo, "Installa da solo gli aggiornamenti", "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.")
-          + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `Se questa versione ti dà problemi. ${d.ritorno.backup ? "Puoi anche rimettere i dati com'erano prima di installarla." : "I tuoi visti e le liste restano."}`, bp(IC.annulla + "Torna indietro…", 'id="b-ritorno"', "piccolo")) : ""))}
-        ${sez("Dati", voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
-          + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")))}
-      </div>
-    </div></div>`;
-  $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(); } };
+    <div class="impostazioni-strumenti">
+      <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="Cerca un'impostazione" aria-label="Cerca un'impostazione"></label>
+      <nav class="impostazioni-menu" aria-label="Sezioni impostazioni">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${nome}</button>`).join("")}</nav>
+    </div>
+    <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>Nessuna impostazione trovata</p></div></div>`;
+  const menu = $(".impostazioni-menu");
+  const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
+  const scegliSezione = (id, aggiornaUrl = false) => {
+    if (!pannelli[id]) id = "generale";
+    sezioneAperta = id;
+    for (const [k] of gruppi) {
+      pannelli[k].hidden = k !== id;
+      const b = menu.querySelector('[data-sezione="'+k+'"]');
+      b.classList.toggle("attivo", k === id);
+      b.setAttribute("aria-current", k === id ? "page" : "false");
+    }
+    const vuoto = $("#impostazioni-vuoto");
+    if (vuoto) vuoto.hidden = true;
+    if (aggiornaUrl && location.hash !== "#/impostazioni/"+id) location.hash = "#/impostazioni/"+id;
+    return id;
+  };
+  window.selezionaSezioneImpostazioni = scegliSezione;
+  let sezioneAperta = gruppi.some(([id])=>id===sezioneIniziale) ? sezioneIniziale : "generale";
+  scegliSezione(sezioneAperta, false);
+  menu.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-sezione]");
+    if (!b) return;
+    sezioneAperta = scegliSezione(b.dataset.sezione, true);
+  });
+  const ricerca = $("#cerca-impostazione");
+  ricerca.addEventListener("input", () => {
+    const q = ricerca.value.trim().toLocaleLowerCase("it");
+    if (!q) {
+      for (const [id] of gruppi) {
+        pannelli[id].querySelectorAll(".opzione,.riga").forEach(el => { el.hidden = false; });
+        pannelli[id].querySelectorAll(".riquadro").forEach(el => { el.hidden = false; });
+        menu.querySelector('[data-sezione="'+id+'"]').hidden = false;
+      }
+      scegliSezione(sezioneAperta, false);
+      return;
+    }
+    let primo = null, totale = 0;
+    for (const [id] of gruppi) {
+      let trovati = 0;
+      const titoloSezione = pannelli[id].querySelector(".impostazioni-titolo");
+      const sezioneMatch = !!titoloSezione && titoloSezione.textContent.toLocaleLowerCase("it").includes(q);
+      pannelli[id].querySelectorAll(".riquadro").forEach(box => {
+        const titoloBox = box.querySelector("h3");
+        const boxMatch = sezioneMatch || (!!titoloBox && titoloBox.textContent.toLocaleLowerCase("it").includes(q));
+        let voci = [...box.querySelectorAll(".opzione,.riga")];
+        if (!voci.length) voci = [box];
+        let trovateBox = 0;
+        for (const el of voci) {
+          const match = boxMatch || el.textContent.toLocaleLowerCase("it").includes(q);
+          el.hidden = !match;
+          if (match) { trovati++; trovateBox++; }
+        }
+        box.hidden = trovateBox === 0;
+      });
+      if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;
+      pannelli[id].hidden = trovati === 0;
+      menu.querySelector('[data-sezione="'+id+'"]').hidden = trovati === 0;
+      if (trovati && primo === null) primo = id;
+      totale += trovati;
+    }
+    for (const [id] of gruppi) menu.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo", id === primo);
+    $("#impostazioni-vuoto").hidden = totale !== 0;
+  });
+  $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(sezioneAperta); } };
   $("#b-tmdb").onclick = finestraTmdb;
-  $$("[data-sel]").forEach((s) => s.addEventListener("change", async () => {
-    const r = await fai("imposta", { chiave: s.dataset.sel, valore: s.value });
+  $$("[data-sel]").forEach(s => s.addEventListener("change", async () => {
+    const r = await fai("imposta", { chiave:s.dataset.sel, valore:s.value });
     if (r.ok) avviso("Salvato");
   }));
   telefonoWeb();
-  pagina("pulizia").then((x) => {
-    const p = x.pulizia, info = $("#pul-info"), b = $("#b-pulizia");
+  pagina("pulizia").then(x => {
+    const p=x.pulizia, info=$("#pul-info"), b=$("#b-pulizia");
     if (!info) return;
-    if (!p) { info.textContent = "Niente: non ci sono file già visti da cancellare."; return; }
-    info.textContent = p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche l'episodio dopo.`
+    if (!p) { info.textContent="Niente: non ci sono file già visti da cancellare."; return; }
+    info.textContent=p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche l'episodio dopo.`
       : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
-    b.disabled = false;
-    b.onclick = () => finestraPulizia(p);
+    b.disabled=false; b.onclick=()=>finestraPulizia(p);
   });
-  $("[data-avvio]").addEventListener("change", (e) => fai("avvio", { valore: e.target.checked }).then((r) => { if (r.ok) avviso(e.target.checked ? "MyCinema partirà con Windows" : "MyCinema non partirà più con Windows"); }));
+  $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?"MyCinema partirà con Windows":"MyCinema non partirà più con Windows");}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
-  $("#b-bk-cart").onclick = async () => { const r = await fai("backup_cartella"); if (r.ok) { avviso("Salvato"); P.impostazioni(); } };
-  $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco, d.profili);
+  $("#b-bk-cart").onclick = async () => { const r=await fai("backup_cartella"); if(r.ok){avviso("Salvato");P.impostazioni("backup");} };
+  $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco,d.profili);
   collegaProfili(d.profili);
-  if ($("#b-ritorno")) $("#b-ritorno").onclick = () => finestraRitorno(d.ritorno);
+  if ($("#b-ritorno")) $("#b-ritorno").onclick=()=>finestraRitorno(d.ritorno);
   $("#b-agg").onclick = async () => {
-    $("#b-agg").disabled = true; $("#b-agg").textContent = "Controllo…";
-    const r = await fai("aggiornamenti");
-    $("#b-agg").disabled = false; $("#b-agg").innerHTML = IC.aggiorna + "Controlla ora";
-    if (!r.ok) return;
-    if (r.aggiornamento) finestraAggiornamento(r.aggiornamento, r.attuale);
-    else apriModale("Sei aggiornato", `<p class="nota">Hai già l'ultima versione (${esc(r.attuale)}). Ecco le novità di questa versione:</p>
-      <div class="novita">${testoNovita(r.novita || "Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi", "data-chiudi", "primario")}</div>`, true);
+    $("#b-agg").disabled=true; $("#b-agg").textContent="Controllo…";
+    const r=await fai("aggiornamenti");
+    $("#b-agg").disabled=false; $("#b-agg").innerHTML=IC.aggiorna+"Controlla ora";
+    if(!r.ok)return;
+    if(r.aggiornamento)finestraAggiornamento(r.aggiornamento,r.attuale);
+    else apriModale("Sei aggiornato", `<p class="nota">Hai già l'ultima versione (${esc(r.attuale)}). Ecco le novità di questa versione:</p><div class="novita">${testoNovita(r.novita||"Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi","data-chiudi","primario")}</div>`,true);
   };
 });
 // ================================================================== profili

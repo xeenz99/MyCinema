@@ -385,12 +385,13 @@ def _errore_remoto(testo):
 
 
 def ripulisci_remoto(v):
-    """Copia della risposta senza segreti, con gli errori ripuliti: è quello che riceve il telefono."""
+    """Copia della risposta senza segreti e percorsi locali, anche nei campi diversi da «errore»."""
     if isinstance(v, dict):
-        return {k: (_errore_remoto(x) if k == "errore" and isinstance(x, str) else ripulisci_remoto(x))
-                for k, x in v.items() if k not in SEGRETI_REMOTI}
+        return {k: ripulisci_remoto(x) for k, x in v.items() if k not in SEGRETI_REMOTI}
     if isinstance(v, (list, tuple)):
         return [ripulisci_remoto(x) for x in v]
+    if isinstance(v, str):
+        return _errore_remoto(v)
     return v
 
 class Pagine:

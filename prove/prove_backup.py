@@ -755,10 +755,16 @@ class ProveBackup(unittest.TestCase):
             occupato = sqlite3.connect(db, isolation_level=None)
             occupato.execute("CREATE TABLE prova (id INTEGER)")
             occupato.execute("BEGIN EXCLUSIVE")
+            copia_originale = backup._copia_db
+
+            def copia_con_attesa_breve(da, a, stop=None):
+                return copia_originale(da, a, attesa=0.1, stop=stop)
+
             try:
                 with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                      mock.patch.object(backup, "destinazione", return_value=destinazione), \
                      mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
                      mock.patch.object(backup.impostazioni, "imposta"):
                     cartella = backup.fai(log=lambda *_: None)
                 self.assertTrue(os.path.isdir(cartella))

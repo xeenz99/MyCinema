@@ -490,6 +490,11 @@ def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
                  "X-Forwarded-Proto": "https"}
     assert h.remoto                         # 127.0.0.1 non trasforma la richiesta in locale
     assert h._proxy_locale()
+    server._sessione_ok = lambda cookie: cookie == "mc=sessione-valida"
+    assert not h._ok({"t": "chiave"})          # anche dietro il proxy il PIN/sessione resta obbligatorio
+    h.headers["Cookie"] = "mc=sessione-valida"
+    assert h._ok({})
+    h.headers.pop("Cookie")
     assert h._ip_pin() == "100.101.102.103|tailscale:utente@example.test"
     assert h._https_proxy()
     h.headers = {"X-Forwarded-For": "100.101.102.103", "X-Forwarded-Proto": "https"}

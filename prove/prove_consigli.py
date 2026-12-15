@@ -36,6 +36,10 @@ class ProvePesi(unittest.TestCase):
                       "stagioni": {1: {"hai": [1], "visti": [1], "totale": 37,
                                        "_mancano_tutti": [(n, "", None) for n in range(2, 38)]}}}
         self.assertFalse(media._serie_vista_per_consigli(death_note))
+        inizio_serie = {"n_visti": 1, "info": {"stato": "In corso"},
+                        "stagioni": {1: {"hai": [1], "visti": [1], "totale": 1,
+                                         "arrivo": [(n, "", None) for n in range(2, 11)]}}}
+        self.assertFalse(media._serie_vista_per_consigli(inizio_serie))
 
         tre_episodi = dict(death_note, n_visti=3)
         self.assertTrue(media._serie_vista_per_consigli(tre_episodi))

@@ -2547,6 +2547,13 @@ class Pagine:
                 out.append({"dove": "Fuori casa (Tailscale)", "url": f"http://{fc['ip']}:{porta}"})
         except Exception:
             pass
+        try:
+            ui = getattr(self.app, "ui", None)
+            stato = ui.tailscale_stato() if ui else {}
+            if stato.get("nome_https"):
+                out.insert(0, {"dove": "Indirizzo sicuro (HTTPS)", "url": stato["nome_https"]})
+        except Exception:
+            pass
         return out
 
     def p_telefono_web(self, q):
@@ -2554,9 +2561,22 @@ class Pagine:
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
             return {"attivo": attivo}
+        ui = getattr(self.app, "ui", None)
+        ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
+                "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts,
                 "dispositivi": [{"id": k[:10], "nome": v.get("nome", ""), "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
+
+    def a_telefono_https(self, c):
+        ui = getattr(self.app, "ui", None)
+        if not ui or not getattr(ui, "httpd_tel", None):
+            return {"ok": False, "errore": "Accendi prima MyCinema sul telefono."}
+        esito = ui.tailscale_imposta(bool(c.get("valore")))
+        if not esito.get("ok"):
+            return esito
+        impostazioni.imposta("web_tailscale_https", bool(c.get("valore")))
+        return {"ok": True, "testo": "Indirizzo HTTPS aggiornato.", "tailscale": esito}
 
     def a_telefono_web(self, c):
         """Accende o spegne MyCinema sul telefono. La prima volta apre la porta nel firewall di Windows."""

@@ -285,6 +285,29 @@ def _ultima_data(date):
     return max(giorni) if giorni else None
 
 
+def _serie_vista_per_consigli(s):
+    """Una serie diventa sorgente «vista» dopo 3 episodi, il 25% della prima stagione o se è finita."""
+    if (s.get("n_visti") or 0) >= 3:
+        return True
+    stagioni = s.get("stagioni") or {}
+    prima = stagioni.get(1) or stagioni.get("1") or {}
+    visti_prima = len(prima.get("visti") or [])
+    totale_prima = max(
+        prima.get("totale") or 0,
+        len(prima.get("hai") or []) + len(prima.get("_mancano_tutti", prima.get("mancano")) or []),
+    )
+    if totale_prima and visti_prima / totale_prima >= 0.25:
+        return True
+    info_serie = s.get("info") or {}
+    if info_serie.get("stato") == "Conclusa":
+        totale = sum(max(v.get("totale") or 0,
+                         len(v.get("hai") or []) + len(v.get("_mancano_tutti", v.get("mancano")) or []))
+                     for v in stagioni.values())
+        if totale and (s.get("n_visti") or 0) >= totale:
+            return True
+    return False
+
+
 def peso_serie(s, date_visti=(), oggi=None):
     """Quanto conta una serie per i consigli: finita o guardata molto e di recente pesa di più;
     mai iniziata poco; iniziata e mollata da tempo pochissimo."""
@@ -327,9 +350,9 @@ def consigliati_divisi(analisi, film=(), forza=False):
                 if i.get("fonte") != "tmdb" or not i.get("id"):
                     continue
                 voce_visti = (d.get("serie") or {}).get(catalogo.chiave(s["nome"])) or {}
-                visto = bool(s.get("n_visti") or voce_visti.get("episodi"))
+                visto = _serie_vista_per_consigli(s)
                 sorgenti.append({"tipo": "tv", "id": i["id"], "nome": i.get("nome") or s["nome"], "visto": visto,
-                                 "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values())})
+                                 "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values()) if visto else 0.3})
                 gia.add(("tv", i["id"]))
             for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
                 titolo = f.get("titolo") or ""

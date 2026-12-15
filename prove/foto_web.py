@@ -260,6 +260,31 @@ def _p_cerca_finto(q):
     finally:
         _tmdb.attivo = vero
 srv.pagine.p_cerca = _p_cerca_finto
+# scheda di un titolo che non hai: risposte TMDB finte
+def _chiama_finto(percorso, *a, **k):
+    if percorso.startswith("/tv/"):
+        return {"id": int(percorso.split("/")[2]), "name": "Titolo online", "original_name": "Titolo online",
+                "first_air_date": "2015-06-24", "vote_average": 8.3, "genres": [{"name": "Crime"}, {"name": "Dramma"}],
+                "overview": "Una serie di prova che non hai sul PC.", "networks": [{"name": "USA Network"}],
+                "status": "Ended", "number_of_episodes": 45, "origin_country": ["US"],
+                "seasons": [{"season_number": 0, "name": "Speciali", "episode_count": 2},
+                            {"season_number": 1, "name": "Stagione 1", "episode_count": 10, "air_date": "2015-06-24"},
+                            {"season_number": 2, "name": "Stagione 2", "episode_count": 12, "air_date": "2016-07-13"}]}
+    if percorso.startswith("/movie/"):
+        return {"id": int(percorso.split("/")[2]), "title": "Seguito che non hai", "original_title": "Seguito che non hai",
+                "release_date": "2002-05-01", "vote_average": 7.5, "genres": [{"name": "Azione"}], "runtime": 121,
+                "overview": "Un film di prova.", "belongs_to_collection": {"id": 55, "name": "Saga di prova"}}
+    return {}
+_tmdb.saga = lambda sid: _fake["saghe"][0]["parti"]
+_p_titolo = srv.pagine.p_titolo
+def _p_titolo_finto(q):
+    vero, vera = _tmdb.attivo, _tmdb.chiama
+    _tmdb.attivo, _tmdb.chiama = (lambda: True), _chiama_finto
+    try:
+        return _p_titolo(q)
+    finally:
+        _tmdb.attivo, _tmdb.chiama = vero, vera
+srv.pagine.p_titolo = _p_titolo_finto
 # senza internet i consigli sono vuoti: per le schermate ne metto di finti (stessa forma di tmdb.consigli_pesati)
 _c = (srv.pagine.lavori._v.get("consigli") or {})
 if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):

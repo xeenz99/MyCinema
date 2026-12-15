@@ -1,3 +1,7 @@
+**Scheda anche per i titoli che non hai**
+- Nei Consigliati, nella ricerca, nelle saghe, nella pagina di un attore e tra i titoli «non più sul PC» ogni titolo si apre con un clic.
+- La scheda mostra trama, voto, generi, stagioni (con gli episodi che hai visto), dove guardarlo, trailer, cast e saga, con «+ Da vedere»; se ce l'hai, «Apri nella libreria».
+
 **Quello che hai visto resta nelle sezioni**
 - Serie TV, Anime e Film mostrano anche i titoli che hai visto e poi cancellato dal PC, con «Vista» / «Visto» (o «In parte») e la nota «non più sul PC».
 - Nuovi filtri «Sul PC» e «Non più sul PC»; quelli finiti compaiono anche in «Finite».
@@ -21,6 +25,7 @@
 - Home: il carosello in evidenza non cambia più lo sfondo delle altre pagine dopo che sei uscito dalla Home.
 - Menu laterale: dopo un clic su Uscite, Da recuperare, Consigliati o le voci sotto si richiude quando sposti il mouse, come per Serie TV, Anime e Film.
 - Saghe (nella scheda del film e nella ricerca): i film che hai visto e poi cancellato hanno l'etichetta «Visto» e non sono più scuri; «+ Mancanti in Da recuperare» non li rimette in lista.
+- Il pulsante «Trailer» non compare più quando il trailer non c'è.
 - Copertine: l'etichetta (per esempio «84 mancanti») non finisce più sopra il voto.
 - Righe di titoli: il numero accanto al titolo della riga non finisce più lontano quando c'è una descrizione.
 

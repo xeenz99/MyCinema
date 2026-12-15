@@ -363,8 +363,8 @@ function ordinaConsigli(voci) {
 function schedaConsiglio(c, i, gruppo) {
   return `<article class="consiglio" data-chiave="${esc(c.chiave)}">
       <button type="button" class="scarta" data-scarta="${gruppo}-${i}" aria-label="Non mi interessa: ${esc(c.titolo)}" title="Non mi interessa">${IC.x}</button>
-      <div class="imm">${immagine(c.poster, c.titolo)}</div>
-      <div class="corpo"><h3>${esc(c.titolo)}</h3>
+      ${c.tmdb ? `<a class="imm" href="${linkTitolo(c.tipo_tmdb, c.tmdb)}" aria-label="Apri ${esc(c.titolo)}">` : '<div class="imm">'}${immagine(c.poster, c.titolo)}${c.tmdb ? "</a>" : "</div>"}
+      <div class="corpo"><h3>${c.tmdb ? `<a href="${linkTitolo(c.tipo_tmdb, c.tmdb)}">${esc(c.titolo)}</a>` : esc(c.titolo)}</h3>
         <div class="meta">${c.voto ? `<span class="voto">★ ${esc(c.voto)}</span>` : ""}${c.anno ? `<span>${esc(c.anno)}</span>` : ""}${c.generi.length ? `<span>${esc(c.generi.slice(0, 2).join(" · "))}</span>` : ""}${c.stato ? `<span>${esc(c.stato)}</span>` : ""}</div>
         ${perche(c) ? `<div class="perche">${esc(perche(c))}</div>` : ""}
         <div class="tr">${esc(c.trama)}</div>
@@ -411,9 +411,9 @@ P.consigliati = () => apri(async () => {
     ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => schedaConsiglio(c, i, "p")).join("")}</div>
       <p class="spiega" style="margin-top:12px">${filtrate.length > PER_PAGINA ? `Consigli ${inizio + 1}–${inizio + voci.length} di ${filtrate.length}: «Altri consigli» mostra i successivi.` : ""}</p>`
       : `<div class="vuoto"><h2>Nessun consiglio in «${nomi[SCHEDA_CONS]}»${CONS.genere ? ` per «${esc(CONS.genere)}»` : ""}</h2>${SCHEDA_CONS === "film" && !d.tmdb ? "Per i film serve la chiave TMDB." : "Servono titoli riconosciuti online nella libreria e la connessione a internet."}</div>`}
-    <div class="righe-consigli">${righe.map((r, ri) => fila(`Perché hai visto ${r.sorgente}`, r.voci, (c, i) => `<button type="button" class="card" data-riga="${ri}" data-i="${i}">
+    <div class="righe-consigli">${righe.map((r, ri) => fila(`Perché hai visto ${r.sorgente}`, r.voci, (c, i) => `<${c.tmdb ? `a href="${linkTitolo(c.tipo_tmdb, c.tmdb)}"` : `button type="button" data-riga="${ri}" data-i="${i}"`} class="card">
         <div class="imm">${immagine(c.poster, c.titolo)}${c.voto ? `<span class="voto-angolo">★ ${esc(c.voto)}</span>` : ""}</div>
-        <div class="titolo">${esc(c.titolo)}</div><div class="sotto">${esc([c.anno, c.generi[0]].filter(Boolean).join(" · "))}</div></button>`)).join("")}</div>
+        <div class="titolo">${esc(c.titolo)}</div><div class="sotto">${esc([c.anno, c.generi[0]].filter(Boolean).join(" · "))}</div></${c.tmdb ? "a" : "button"}>`)).join("")}</div>
     ${d.scartati ? `<p class="spiega" style="margin-top:26px">Hai scartato ${d.scartati} ${d.scartati === 1 ? "titolo" : "titoli"} con «Non mi interessa». ${bp("Rimettili tra i consigli", 'id="b-rimetti"', "fantasma piccolo")}</p>` : ""}
   </div>`;
   collegaFile();
@@ -1094,12 +1094,12 @@ P.persona = (id) => apri(async () => {
   if (d.errore) return errorePagina(new Error(d.errore));
   sfondoApp(d.foto || ((d.nella[0] || d.altri[0]) || {}).poster);
   const nato = d.nascita ? new Date(d.nascita).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "";
-  const cardP = (t, i, mio) => `<${mio ? `a href="${t.link}"` : "div"} class="card">
+  const cardP = (t, i, mio) => `<${mio ? `a href="${t.link}"` : (t.voce && t.voce.tmdb_id ? `a href="${linkTitolo(t.voce.tipo, t.voce.tmdb_id)}"` : "div")} class="card">
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
         ${mio ? '<span class="badge visto">Ce l\'hai</span>' : ""}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.ruolo].filter(Boolean).join(" · "))}</div>
       ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da vedere", `data-lista-p="${i}"`, "piccolo primario")}</div>`}
-    </${mio ? "a" : "div"}>`;
+    </${mio || (t.voce && t.voce.tmdb_id) ? "a" : "div"}>`;
   contenuto.innerHTML = `<div class="pagina pagina-std">
     <div class="persona-testa">
       <div class="persona-foto">${d.foto ? `<img src="${esc(conChiave(d.foto))}" alt="">` : `<div class="segnaposto" style="background:${tinta(d.nome)}">${esc(d.nome)}</div>`}</div>
@@ -1112,10 +1112,67 @@ P.persona = (id) => apri(async () => {
     ${d.nella.length ? `<h2 class="titolo-sez">Nella tua libreria</h2><div class="griglia">${d.nella.map((t, i) => cardP(t, i, true)).join("")}</div>` : ""}
     ${d.altri.length ? `<h2 class="titolo-sez">Altri titoli</h2><div class="griglia">${d.altri.map((t, i) => cardP(t, i, false)).join("")}</div>` : ""}
   </div>`;
-  $$("[data-lista-p]").forEach((b) => b.onclick = async () => {
+  $$("[data-lista-p]").forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation();
     const t = d.altri[+b.dataset.listaP];
     await fai("lista_aggiungi", { voci: [t.voce] });
     b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
     avviso(`${t.titolo} aggiunto a «Da recuperare»`);
   });
+});
+
+// ================================================================== scheda di un titolo che non hai (da TMDB)
+P.titolo = (rif) => apri(async () => {
+  if (!ancoraQui("titolo")) return;
+  contenuto.innerHTML = attendi("Apro la scheda…");
+  let t;
+  try { t = await pagina("titolo", "&id=" + encodeURIComponent(rif)); } catch (e) { return errorePagina(e); }
+  if (!ancoraQui("titolo")) return;
+  if (t.errore) return errorePagina(new Error(t.errore));
+  sfondoApp(t.poster || t.sfondo);
+  const film = t.tipo === "film";
+  const nomeTipo = film ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV";
+  const stato = film ? (t.visto ? "visto" : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? "vista" : (t.visti ? `${t.visti} episodi visti` : ""));
+  const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}In «Da recuperare»</button>`;
+  const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}Apri nella libreria</a>`
+    : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}Da vedere</button>`);
+  const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${t.stagioni.map((s) => {
+      const p = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
+      return `<div class="ps-riga"><b>Stagione ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
+        <span>${s.visti ? `${s.visti} di ${s.episodi} visti` : `${s.episodi} episodi`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
+    }).join("")}</div>` : "";
+  const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
+      <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${t.saga.parti.filter((p) => p.hai).length} di ${t.saga.parti.length} nella libreria${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} visti` : ""}</span></div>
+      <div class="scorri">${t.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${esc(p.link)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.6"}">
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? '<span class="badge visto">Ce l\'hai</span>' : '<span class="badge">Non ce l\'hai</span>'))}</div>
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
+  contenuto.innerHTML = `<div class="pagina">
+    <div class="scheda-sfondo">
+      <div class="img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
+      <div class="scheda-testa">
+        <div class="scheda-poster">${immagine(t.poster, t.titolo)}</div>
+        <div class="scheda-info">
+          <button type="button" class="b b-vetro b-piccolo" style="margin-bottom:18px" onclick="history.back()">${ICONE.indietro}Indietro</button>
+          <div class="tipo">${nomeTipo}${t.stato ? " · " + esc(t.stato) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · ce l'hai" : " · non ce l'hai"}</div>
+          <h1>${esc(t.titolo)}</h1>
+          ${metaTitolo(t)}
+          <p class="trama">${esc(t.trama || "")}</p>
+          <div class="azioni">${bottoneLista}
+            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
+            <button type="button" class="b b-vetro" data-url="${esc(t.url)}">${ICONE.apri}Scheda su TMDB</button></div>
+          <div class="dove" id="dove"></div>
+          ${stagioni}
+        </div>
+      </div>
+    </div>
+    ${saga}
+    <div id="cast"></div>
+  </div>`;
+  const b = $("#b-titolo-lista");
+  if (b) b.onclick = async () => {
+    await fai("lista_aggiungi", { voci: [t.voce] });
+    b.outerHTML = nonInLista;
+    avviso(`${t.titolo} aggiunto a «Da recuperare»`);
+  };
+  extra(film ? "movie" : "tv", t.tmdb);
+  mostraCast(film ? "movie" : "tv", t.tmdb);
 });

@@ -1211,3 +1211,8 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 .card .imm:has(.voto-angolo) > .badge { top: 42px; }
 .card-ex { cursor: default; }
 .card-ex .ex-nota { color: var(--debole); }
+.card-online > .card-link { display: block; color: inherit; text-decoration: none; }
+.consiglio a.imm { display: block; }
+.consiglio h3 a { color: inherit; text-decoration: none; }
+.consiglio h3 a:hover { color: var(--accento); }
+.b[hidden], .bp[hidden] { display: none; }

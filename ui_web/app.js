@@ -62,6 +62,8 @@ function sfondoApp(url) {
   $("#sfondo-app").style.backgroundImage = url ? `url("${conChiave(url)}")` : "none";
 }
 function sxey(st, ep) { return `S${String(st).padStart(2, "0")}E${String(ep).padStart(2, "0")}`; }
+// pagina di un titolo da TMDB (anche se non ce l'hai)
+function linkTitolo(tipo, id) { return id ? `#/titolo/${tipo === "film" || tipo === "movie" ? "film" : "serie"}-${id}` : null; }
 function metaTitolo(t) {
   const parti = [];
   if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
@@ -114,10 +116,11 @@ function cardEx(t) {
   const sotto = t.tipo === "film" ? [t.anno, "Visto"].filter(Boolean).join(" · ")
     : (finita ? `${t.totale} ep, tutti visti` : `${t.visti} di ${t.totale} episodi visti`);
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
-  return `<div class="card card-ex" title="Non è più sul PC">
+  const vai = linkTitolo(t.tipo, t.tmdb);
+  return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="Non è più sul PC">
     <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? "Visto" : "Vista") : "In parte"}</span>${voto}${avanz}
       <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></div>`;
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></${vai ? "a" : "div"}>`;
 }
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
@@ -534,9 +537,9 @@ async function paginaFilm(id) {
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria${f.saga.parti.some((p) => p.visto) ? ` · ${f.saga.parti.filter((p) => p.visto).length} visti` : ""}</span>
         ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
-      <div class="scorri">${f.saga.parti.map((p) => `<div class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
+      <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
         <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>'))}</div>
-        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></div>`).join("")}</div></section>` : "";
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
       <div class="img${f.sfondo && f.sfondo !== f.poster ? "" : " locandina"}" style="background-image:${f.sfondo ? `url('${esc(conChiave(f.sfondo))}')` : tinta(f.titolo)}"></div>
@@ -733,9 +736,11 @@ function cardOnline(t, rif) {
     return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? "Visto" : "Ce l'hai"}</span>${voto}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
   }
-  return `<div class="card card-online"><div class="imm">${immagine(t.poster, t.titolo)}${voto}
+  const vai = linkTitolo(t.tipo, t.voce && t.voce.tmdb_id);
+  const ap = (x) => vai ? `<a href="${vai}" class="card-link">${x}</a>` : x;
+  return `<div class="card card-online">${ap(`<div class="imm">${immagine(t.poster, t.titolo)}${voto}
       ${t.visto ? '<span class="badge visto">Visto</span>' : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? "Visto, non è più sul PC" : "Non ce l'hai"}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div>
+    <div class="titolo">${esc(t.titolo)}</div>`)}<div class="sotto">${esc(sotto)}</div>
     ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da vedere</button>`}</div>`;
 }
 

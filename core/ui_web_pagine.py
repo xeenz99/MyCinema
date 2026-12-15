@@ -447,6 +447,82 @@ class Pagine:
             return f"#/serie/{urllib.parse.quote(str(mio), safe='')}" if mio else None
         return link
 
+    def p_titolo(self, q):
+        """Scheda di un titolo da TMDB, anche se non ce l'hai: id «film-123» o «serie-123»."""
+        from core import da_vedere, tmdb, visti
+        rif = (q.get("id") or [""])[0]
+        tipo, _, tid = rif.partition("-")
+        if tipo not in ("film", "serie") or not tid.isdigit():
+            return {"errore": "Titolo non valido"}
+        if not tmdb.attivo():
+            return {"errore": "Per aprire i titoli che non hai serve la chiave TMDB (Impostazioni)."}
+        tid = int(tid)
+
+        def scarica():
+            r = tmdb.chiama(f"/{'movie' if tipo == 'film' else 'tv'}/{tid}") or {}
+            if not r.get("id"):
+                return None
+            img = lambda k, base=tmdb.IMG: base + r[k] if r.get(k) else None   # noqa: E731
+            d = {"tmdb": tid, "voto": round(r.get("vote_average") or 0, 1) or None,
+                 "generi": [g["name"] for g in r.get("genres") or []][:4], "trama": r.get("overview") or "",
+                 "immagine": img("poster_path"), "sfondo": img("backdrop_path", tmdb.SFONDO_GRANDE),
+                 "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{tid}?language=it-IT"}
+            if tipo == "film":
+                saga = r.get("belongs_to_collection") or None
+                d.update(tipo="film", titolo=r.get("title") or r.get("original_title") or "",
+                         originale=r.get("original_title") or "", anno=(r.get("release_date") or "")[:4],
+                         durata=r.get("runtime"), saga={"id": saga["id"], "nome": saga.get("name", "")} if saga else None)
+            else:
+                reti = r.get("networks") or []
+                d.update(tipo="anime" if tmdb._anime(r) else "serie", titolo=r.get("name") or r.get("original_name") or "",
+                         originale=r.get("original_name") or "", anno=(r.get("first_air_date") or "")[:4],
+                         rete=reti[0]["name"] if reti else "", stato=tmdb.STATI.get(r.get("status"), r.get("status") or ""),
+                         episodi_totali=r.get("number_of_episodes") or 0,
+                         stagioni=[{"n": x["season_number"], "nome": x.get("name") or f"Stagione {x['season_number']}",
+                                    "episodi": x.get("episode_count") or 0, "anno": (x.get("air_date") or "")[:4]}
+                                   for x in r.get("seasons") or [] if x.get("season_number")])
+            return d
+
+        try:
+            d = self.dati._cache(f"titolo:{rif}", 6 * 3600, scarica)
+        except Exception as exc:
+            return {"errore": f"TMDB non risponde: {exc}"}
+        if not d:
+            return {"errore": "Titolo non trovato su TMDB"}
+        d = dict(d)
+        mio = self._miei()
+        dv = visti.carica()
+        voce = {"tipo": "film" if tipo == "film" else "serie", "nome": d["titolo"], "anno": d["anno"],
+                "immagine": d["immagine"], "trama": d["trama"], "url": d["url"], "tmdb_id": tid}
+        d["link"] = mio(voce["tipo"], tid, d["titolo"])
+        d["voce"] = voce
+        d["in_lista"] = False if d["link"] else da_vedere.contiene(voce)
+        d["poster"], d["sfondo"] = _img(d.pop("immagine")), _img(d["sfondo"])
+        if tipo == "film":
+            d["visto"] = visti.film_visto(dv, d["titolo"]) or visti.film_visto(dv, d["originale"])
+            if d.get("saga"):
+                try:
+                    parti = self.dati._cache(f"saga:{d['saga']['id']}", 86400, lambda: tmdb.saga(d["saga"]["id"]))
+                except Exception:
+                    parti = []
+                d["saga"] = dict(d["saga"], parti=[
+                    {"titolo": x["titolo"], "anno": x["anno"], "poster": _img(x.get("immagine")), "questo": x["id"] == tid,
+                     "link": mio("film", x["id"], x["titolo"]) or f"#/titolo/film-{x['id']}",
+                     "hai": bool(mio("film", x["id"], x["titolo"])), "visto": visti.film_visto(dv, x["titolo"])}
+                    for x in parti])
+        else:
+            ep = {}
+            for nome in (d["titolo"], d["originale"]):
+                ep = (dv["serie"].get(catalogo.chiave(nome)) or {}).get("episodi") or ep
+            per_st = {}
+            for k in ep:
+                st = k.split("x")[0]
+                per_st[st] = per_st.get(st, 0) + 1
+            for x in d["stagioni"]:
+                x["visti"] = min(per_st.get(str(x["n"]), 0), x["episodi"] or 99999)
+            d["visti"] = sum(x["visti"] for x in d["stagioni"])
+        return d
+
     def p_cerca(self, q):
         """Ricerca globale: attori e registi (con quelli che hai), saghe (quante ne hai), titoli online."""
         from core import da_vedere, tmdb, visti

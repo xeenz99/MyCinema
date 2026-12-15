@@ -684,10 +684,11 @@ class Server:
                 intestazioni = getattr(self, "headers", None) or {}
                 if self._proxy_locale():
                     from core.tailscale import ip_proxy_valido
+                    inoltrato = ip_proxy_valido(intestazioni.get("X-Forwarded-For"))
                     login = str(intestazioni.get("Tailscale-User-Login") or "").strip()
                     if login and len(login) <= 200 and not any(ord(c) < 32 for c in login):
-                        return "tailscale:" + login.lower()
-                    inoltrato = ip_proxy_valido(intestazioni.get("X-Forwarded-For"))
+                        identita = "tailscale:" + login.lower()
+                        return f"{inoltrato}|{identita}" if inoltrato else identita
                     if inoltrato:
                         return inoltrato
                 return str(getattr(self, "client_address", ("sconosciuto",))[0])

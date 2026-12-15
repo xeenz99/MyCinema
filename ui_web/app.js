@@ -813,9 +813,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   PLAYER = stato;
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const aggiornaTempo = () => {
-    const durata = Number.isFinite(video.duration) ? video.duration : 0;
-    tempo.textContent = fmt(video.currentTime) + " / " + fmt(durata);
-    barra.value = String(durata ? Math.round(video.currentTime / durata * 1000) : 0);
+    const durata = Number(stato.info?.durata_secondi) || (Number.isFinite(video.duration) ? video.duration : 0);
+    const posizione = stato.offset + video.currentTime;
+    tempo.textContent = fmt(posizione) + " / " + fmt(durata);
+    barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
   };
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
@@ -986,7 +987,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await guardaSu(datiTv, nomeTv);
     }
   });
-  barra.addEventListener("input", () => { if (video.duration) video.currentTime = video.duration * Number(barra.value) / 1000; });
+  barra.addEventListener("input", () => {
+    const durata = Number(stato.info?.durata_secondi) || video.duration;
+    if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
+  });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
   video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
   video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });

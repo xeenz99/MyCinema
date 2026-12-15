@@ -396,8 +396,10 @@ class GestorePlayer:
         if any(not segmento for segmento in segmenti[1:-1]):
             raise ErrorePlayer("URL Jellyfin non valido", 404)
         normalizzato = posixpath.normpath(percorso)
-        base = f"/Videos/{item}"
-        if not normalizzato.startswith(base + "/"):
+        # Jellyfin scrive i suoi URL con «/videos/» minuscolo (TranscodingUrl) e gli ID non distinguono
+        # maiuscole e minuscole: il confronto ignora il maiuscolo, ma resta legato a questo item.
+        base = f"/videos/{item.lower()}"
+        if not normalizzato.lower().startswith(base + "/"):
             raise ErrorePlayer("URL Jellyfin non valido", 404)
 
     def _session(self, sid):

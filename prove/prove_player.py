@@ -208,6 +208,17 @@ class ProvePlayer(unittest.TestCase):
                             self.p.info(dati, "film", "film", audio="99")
         self.assertEqual(errore.exception.codice, 400)
 
+    def test_url_jellyfin_con_videos_minuscolo_accettato(self):
+        # Jellyfin restituisce TranscodingUrl come «/videos/<id>/master.m3u8» (minuscolo): il player
+        # reale dava «URL Jellyfin non valido» su ogni video da convertire (collaudo beta.2).
+        with patch("core.player.streaming.INDIRIZZO", "http://127.0.0.1:8096"):
+            GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/master.m3u8?MediaSourceId=x", "abc123def")
+            GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/hls1/main/0.ts", "ABC123DEF")
+            with self.assertRaises(ErrorePlayer):
+                GestorePlayer._validate("http://127.0.0.1:8096/videos/altro/master.m3u8", "abc123def")
+            with self.assertRaises(ErrorePlayer):
+                GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/../../System/Info", "abc123def")
+
     def test_id_jellyfin_arbitrario_rifiutato(self):
         with self.assertRaises(ErrorePlayer):
             self.p._validate("http://127.0.0.1:8096/Videos/altro/stream", "giusto")

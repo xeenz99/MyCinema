@@ -1389,3 +1389,5 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 a.mini-poster { display: block; flex-shrink: 0; }
 .link-titolo { color: inherit; text-decoration: none; }
 .link-titolo:hover, .link-titolo:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+.player-traccia[hidden] { display: none !important; }   /* senza tracce (o in errore) niente menu vuoti */

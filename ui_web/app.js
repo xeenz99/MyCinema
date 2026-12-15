@@ -909,6 +909,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         const errore = info.errore || "";
         if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error("Jellyfin non è raggiungibile. Controlla che il server sia acceso.");
         if (/non è ancora su Jellyfin/i.test(errore)) throw new Error("Questo episodio non è ancora disponibile su Jellyfin.");
+        // i messaggi tecnici del motore non dicono niente a chi guarda
+        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error("Jellyfin ha risposto in un modo inatteso e il video non è partito. Riprova; se succede ancora, segnalalo.");
         throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
       }
       stato.info = info; stato.sid = info.sessione;

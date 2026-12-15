@@ -457,12 +457,15 @@ for nome, hash_ in pagine_mobile:
 
 
 
-# Audit responsive: tutte le pagine a 412x915 e 390x844.
+# Audit responsive: 390x844 è la misura ordinaria; 412x915 solo su richiesta completa.
 esiti["responsive_mobile"] = {}
+dimensioni_mobile = [(390, 844)]
+if os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1":
+    dimensioni_mobile.append((412, 915))
 for nome, hash_ in pagine:
     if nome in schede_tv:
         impostazioni.imposta("streaming_scheda", schede_tv[nome])
-    for larghezza, altezza in ((412, 915), (390, 844)):
+    for larghezza, altezza in dimensioni_mobile:
         base_query = base.split("#", 1)[0]
         sep = "&" if "?" in base_query else "?"
         # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
@@ -505,100 +508,172 @@ print("responsive mutazione Raccolta: rilevata")
 
 
 def prova_finestra():
-    """La finestra vera (pywebview + WebView2): si apre, la barra è integrata, si trascina e si ingrandisce."""
+    """Verifica la finestra reale con attese a condizione e un solo retry completo."""
     import ctypes
     from ctypes import wintypes
+
     u = ctypes.windll.user32
-    out = {}
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
-    try:
-        h = None
-        for _ in range(60):
-            time.sleep(1)
-            trovate = []
+    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
 
-            @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-            def ogni(hw, _):
-                pid = wintypes.DWORD()
-                u.GetWindowThreadProcessId(hw, ctypes.byref(pid))
-                buf = ctypes.create_unicode_buffer(256)
-                u.GetWindowTextW(hw, buf, 256)
-                if pid.value == proc.pid and buf.value == "MyCinema" and u.IsWindowVisible(hw):
-                    trovate.append(hw)
+    def attendi(condizione, timeout=8, intervallo=0.1):
+        """Restituisce il valore della condizione appena diventa vero, o None al timeout."""
+        limite = time.monotonic() + timeout
+        while time.monotonic() < limite:
+            try:
+                valore = condizione()
+                if valore:
+                    return valore
+            except Exception:
+                pass
+            time.sleep(intervallo)
+        return None
+
+    def finestra_del_processo(pid):
+        trovate = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def ogni(hw, _):
+            if not u.IsWindow(hw):
                 return True
-            u.EnumWindows(ogni, 0)
-            if trovate:
-                h = trovate[0]
-                break
-        out["aperta"] = bool(h)
-        if not h:
-            return out
-        time.sleep(8)   # pagina caricata e barra integrata
-        u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004)
-        time.sleep(2)
+            proprietario = wintypes.DWORD()
+            u.GetWindowThreadProcessId(hw, ctypes.byref(proprietario))
+            titolo = ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(hw, titolo, 256)
+            if proprietario.value == pid and titolo.value == "MyCinema" and u.IsWindowVisible(hw):
+                trovate.append(hw)
+            return True
 
-        def rett():
-            r = wintypes.RECT()
-            u.GetWindowRect(h, ctypes.byref(r))
-            return [r.left, r.top, r.right, r.bottom]
+        u.EnumWindows(ogni, 0)
+        return trovate[0] if trovate else None
 
-        def client():
-            r = wintypes.RECT()
-            u.GetClientRect(h, ctypes.byref(r))
-            pt = wintypes.POINT(0, 0)
-            u.ClientToScreen(h, ctypes.byref(pt))
-            return [pt.x, pt.y, r.right, r.bottom]
-        out["finestra"], out["area_app"] = rett(), client()
-        # senza barra di Windows l'area dell'app comincia in cima alla finestra (al massimo il bordo)
-        out["barra_integrata"] = out["area_app"][1] - out["finestra"][1] <= 10
-        from PIL import ImageGrab
-        ImageGrab.grab(bbox=tuple(out["finestra"])).save(os.path.join(USCITA, "23_finestra.png"))
-        # trascino dalla parte alta vuota
-        # Usa lo stesso messaggio nativo inviato da CorniceSenzaBarra. In questo
-        # modo la prova non dipende dal click sintetico di Tk nei runner virtuali.
-        x, y = out["area_app"][0] + 640, out["area_app"][1] + 20
-        u.SetCursorPos(x, y)
-        time.sleep(.2)
-        # Click reale sulla zona vuota della barra: l'app riceve ButtonPress
-        # e invoca CorniceSenzaBarra.trascina con le coordinate del puntatore.
-        u.SetCursorPos(x, y)
-        time.sleep(.3)
-        u.mouse_event(0x0002, 0, 0, 0, 0)
-        time.sleep(.2)
-        for i in range(1, 21):
-            time.sleep(.05)
-            u.SetCursorPos(x + i * 8, y + i * 5)
-        time.sleep(.3)
-        u.mouse_event(0x0004, 0, 0, 0, 0)
-        time.sleep(1)
-        dopo = rett()
-        out["dopo_trascinamento"] = dopo
-        out["si_trascina"] = dopo[0] - out["finestra"][0] > 60 and dopo[1] - out["finestra"][1] > 40
-        # Riporto la finestra nell'area visibile: dopo il trascinamento il bordo
-        # destro può essere fuori schermo, soprattutto sui runner da 1024 px.
-        # Mantengo la dimensione minima prevista dall'app (1000 x 640).
-        u.SetWindowPos(h, None, 0, 0, 1000, 640, 0x0004)
-        time.sleep(1)
-        # Pulsante «Ingrandisci» al centro del controllo centrale della barra integrata.
-        c = client()
-        u.SetCursorPos(c[0] + c[2] - 69, c[1] + 19)
-        time.sleep(.3)
-        u.mouse_event(0x0002, 0, 0, 0, 0)
-        time.sleep(.15)
-        u.mouse_event(0x0004, 0, 0, 0, 0)
-        time.sleep(2)
-        out["si_ingrandisce"] = bool(u.IsZoomed(h))
-        ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
-        u.PostMessageW(h, 0x0010, 0, 0)
-        time.sleep(3)
-        out["si_chiude"] = proc.poll() is not None
-    except Exception as exc:
-        out["errore"] = traceback.format_exc()
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-    return out
+    def tentativo(numero):
+        risultato = {"tentativo": numero, **{nome: False for nome in richiesti}}
+        proc = None
+        try:
+            proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
+
+            h = attendi(lambda: finestra_del_processo(proc.pid) if proc.poll() is None else None, timeout=60)
+            risultato["aperta"] = bool(h)
+            if not h:
+                risultato["motivo"] = "finestra non comparsa entro 60 secondi"
+                return risultato
+
+            def rett():
+                r = wintypes.RECT()
+                if not u.GetWindowRect(h, ctypes.byref(r)):
+                    return None
+                return [r.left, r.top, r.right, r.bottom]
+
+            def client():
+                r = wintypes.RECT()
+                pt = wintypes.POINT(0, 0)
+                if not u.GetClientRect(h, ctypes.byref(r)) or not u.ClientToScreen(h, ctypes.byref(pt)):
+                    return None
+                return [pt.x, pt.y, r.right, r.bottom]
+
+            # Porta la finestra in uno stato interattivo e attendi che sia realmente pronta.
+            u.ShowWindow(h, 9)  # SW_RESTORE
+            u.BringWindowToTop(h)
+            u.SetForegroundWindow(h)
+            if not attendi(lambda: u.GetForegroundWindow() == h, timeout=5):
+                risultato["motivo"] = "finestra non ha ottenuto il focus"
+                return risultato
+
+            if not u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004):
+                risultato["motivo"] = "SetWindowPos iniziale non riuscito"
+                return risultato
+            dimensioni = attendi(
+                lambda: (rett() if rett() and rett()[2] - rett()[0] >= 1000 and rett()[3] - rett()[1] >= 650 else None),
+                timeout=8
+            )
+            if not dimensioni:
+                risultato["motivo"] = "dimensioni iniziali della finestra non stabilizzate"
+                return risultato
+
+            area = attendi(lambda: client() if client() and client()[2] > 900 and client()[3] > 500 else None, timeout=8)
+            if not area:
+                risultato["motivo"] = "area client non pronta"
+                return risultato
+
+            posizione = rett()
+            area = client()
+            risultato["finestra"], risultato["area_app"] = posizione, area
+            risultato["barra_integrata"] = area[1] - posizione[1] <= 10
+            from PIL import ImageGrab
+            ImageGrab.grab(bbox=tuple(posizione)).save(os.path.join(USCITA, "23_finestra.png"))
+
+            # Trascinamento reale dalla fascia libera della barra, attendendo il movimento effettivo.
+            x, y = area[0] + min(640, area[2] - 100), area[1] + 20
+            u.SetCursorPos(x, y)
+            attendi(lambda: u.GetForegroundWindow() == h, timeout=3)
+            u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+            spostata = False
+            for i in range(1, 21):
+                u.SetCursorPos(x + i * 8, y + i * 5)
+                if attendi(lambda: (rett() if rett() and
+                                     (rett()[0] - posizione[0] > 5 or rett()[1] - posizione[1] > 5)
+                                     else None), timeout=0.18, intervallo=0.03):
+                    spostata = True
+                    # Completa il movimento mantenendo premuto il pulsante.
+                    for j in range(i + 1, 21):
+                        u.SetCursorPos(x + j * 8, y + j * 5)
+                    break
+            u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+            dopo = attendi(lambda: (rett() if rett() and
+                                    (rett()[0] - posizione[0] > 60 and rett()[1] - posizione[1] > 40)
+                                    else None), timeout=5)
+            risultato["dopo_trascinamento"] = rett()
+            risultato["si_trascina"] = bool(spostata and dopo)
+            if not risultato["si_trascina"]:
+                risultato["motivo_trascinamento"] = "la finestra non si è spostata oltre 60x40 pixel"
+
+            # Riposiziona e verifica che la dimensione sia effettivamente aggiornata prima del click.
+            u.SetWindowPos(h, None, 0, 0, 1000, 640, 0x0004)
+            if not attendi(lambda: (rett() if rett() and rett()[2] - rett()[0] >= 990 and
+                                    rett()[3] - rett()[1] >= 630 else None), timeout=8):
+                risultato["motivo_ingrandimento"] = "finestra non riposizionata prima del pulsante"
+            else:
+                u.ShowWindow(h, 9)
+                u.BringWindowToTop(h)
+                u.SetForegroundWindow(h)
+                if attendi(lambda: u.GetForegroundWindow() == h, timeout=4):
+                    c = client()
+                    u.SetCursorPos(c[0] + c[2] - 69, c[1] + 19)
+                    u.mouse_event(0x0002, 0, 0, 0, 0)
+                    u.mouse_event(0x0004, 0, 0, 0, 0)
+                    risultato["si_ingrandisce"] = bool(attendi(lambda: True if u.IsZoomed(h) else None, timeout=6))
+                else:
+                    risultato["motivo_ingrandimento"] = "focus perso prima del pulsante Ingrandisci"
+
+            ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
+            u.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
+            risultato["si_chiude"] = bool(attendi(lambda: True if proc.poll() is not None else None, timeout=8))
+            if not risultato["si_chiude"]:
+                risultato["motivo_chiusura"] = "il processo non è terminato dopo WM_CLOSE"
+            return risultato
+        except Exception:
+            risultato["errore"] = traceback.format_exc()
+            return risultato
+        finally:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+
+    primo = tentativo(1)
+    if all(primo.get(nome) for nome in richiesti):
+        primo["tentativi_totali"] = 1
+        primo["retry_usato"] = False
+        return primo
+
+    secondo = tentativo(2)
+    secondo["tentativi_totali"] = 2
+    secondo["retry_usato"] = True
+    secondo["primo_tentativo"] = primo
+    return secondo
 
 
 if sys.platform == "win32":

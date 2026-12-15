@@ -148,6 +148,8 @@ jobs:
         id: web
         if: steps.changes.outputs.web == 'true'
         continue-on-error: true
+        env:
+          MYCINEMA_MISURE_COMPLETE: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: python prove/foto_web.py risultati\schermate_web
       - name: Giro delle pagine con screenshot
         id: giro

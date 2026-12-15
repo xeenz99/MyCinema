@@ -11,7 +11,7 @@ from core import tailscale
 def prova_eseguibile_trovato_senza_esecuzione():
     with patch.object(tailscale.shutil, "which", return_value=r"C:\Tools\tailscale.exe"):
         assert tailscale.eseguibile() == r"C:\Tools\tailscale.exe"
-    with patch.object(tailscale.shutil, "which", return_value=None), \\
+    with patch.object(tailscale.shutil, "which", return_value=None), \
             patch.object(tailscale.os.path, "isfile", return_value=True):
         assert tailscale.eseguibile() == r"C:\Program Files\Tailscale\tailscale.exe"
     return "tailscale.exe cercato in PATH e Program Files"

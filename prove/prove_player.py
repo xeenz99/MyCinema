@@ -1,0 +1,701 @@
+"""Prove di sicurezza del proxy Jellyfin server-side."""
+import sys
+import collections
+import json
+import threading
+import time
+import unittest
+import urllib.parse
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core.player import GestorePlayer, ErrorePlayer, _safe
+
+
+class ProvePlayer(unittest.TestCase):
+    def setUp(self):
+        self.p = GestorePlayer()
+        self.p.stop.set()
+
+    def tearDown(self):
+        self.p.chiudi_tutte()
+
+    def test_token_rimosso_dalle_url(self):
+        url = _safe("http://127.0.0.1:8096/Videos/x/stream?api_key=SEGRETO&x=1")
+        self.assertNotIn("SEGRETO", url)
+        self.assertIn("x=1", url)
+
+    def test_playlist_annidata_riscritta_senza_token(self):
+        sid = "a" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        self.p._registra_sessione(sid, {
+            "token": "TOKEN", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 0, "resources": {},
+            "access_suffix": "&t=chiave-locale",
+        })
+        testo = chr(10).join((
+            '#EXTM3U',
+            '#EXT-X-MEDIA:TYPE=SUBTITLES,URI="sub/list.m3u8?api_key=SEGRETO"',
+            'seg/1.ts?api_key=SEGRETO',
+        )) + chr(10)
+        out = self.p._rewrite(testo, base, sid, "id")
+        self.assertNotIn("SEGRETO", out)
+        self.assertIn("t=chiave-locale", out)
+        self.assertEqual(out.count("/api/video/risorsa?sid=" + sid), 2)
+        self.assertIn(chr(10), out)
+
+    def test_id_non_in_libreria_404(self):
+        dati = type("D", (), {"percorso": lambda *a: None})()
+        with self.assertRaises(ErrorePlayer) as errore:
+            self.p._resolve(dati, "film", "id", "", "")
+        self.assertEqual(errore.exception.codice, 404)
+        presente = type("D", (), {"percorso": lambda *a: r"C:\\Media\\fuori-libreria.mkv"})()
+        with patch("core.player.streaming._id_di", return_value=None):
+            with self.assertRaises(ErrorePlayer) as errore:
+                self.p._resolve(presente, "film", "id", "", "")
+        self.assertEqual(errore.exception.codice, 404)
+
+    def test_stagione_zero_valida_e_episodio_doppio(self):
+        # Usa il vero Dati.percorso: S01E01-E02 viene indicizzato su entrambi gli episodi.
+        from core.ui_web import Dati
+        dati = Dati.__new__(Dati)
+        percorso_doppio = r"C:\Media\Serie - S01E01-E02.mkv"
+        dati._trova_serie = lambda sid: {
+            "locale": {1: {1: percorso_doppio, 2: percorso_doppio},
+                       0: {1: r"C:\Media\Speciale.mkv"}}
+        }
+        with patch("core.player.os.path.isfile", return_value=True):
+            with patch("core.player.streaming._id_di", return_value="jf-episodio-doppio") as mappa:
+                percorso, item = self.p._resolve(dati, "episodio", "serie-id", "1", "2")
+        self.assertEqual(item, "jf-episodio-doppio")
+        self.assertEqual(percorso, percorso_doppio)
+        mappa.assert_called_once_with({"percorso": percorso_doppio})
+
+        # Gli speciali di stagione 0 sono validi (episodio sempre >= 1).
+        with patch("core.player.os.path.isfile", return_value=True):
+            with patch("core.player.streaming._id_di", return_value="jf-speciale"):
+                percorso, item = self.p._resolve(dati, "serie", "serie-id", "0", "1")
+        self.assertEqual(item, "jf-speciale")
+        self.assertEqual(percorso, r"C:\Media\Speciale.mkv")
+
+    def test_stagione_episodio_non_interi_o_fuori_intervallo_404_senza_dettagli(self):
+        dati = type("D", (), {"percorso": lambda *a: self.fail("non deve consultare la libreria")})()
+        casi = [("", "1"), ("-1", "1"), ("1.0", "1"), (" 1", "1"),
+                ("1", ""), ("1", "0"), ("1", "-2"), ("1", "1.5"), ("1", " 2"), ("1234567", "1"), ("1", "1234567")]
+        for st, ep in casi:
+            with self.subTest(st=st, ep=ep):
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._resolve(dati, "episodio", "serie-id", st, ep)
+                self.assertEqual(errore.exception.codice, 404)
+                self.assertEqual(str(errore.exception), "Video non disponibile")
+
+    def test_episodio_locale_assente_o_non_indicizzato_messaggio_chiaro(self):
+        dati = type("D", (), {"percorso": lambda *a: None})()
+        with self.assertRaises(ErrorePlayer) as errore:
+            self.p._resolve(dati, "episodio", "serie-id", "1", "3")
+        self.assertEqual(errore.exception.codice, 404)
+        self.assertEqual(str(errore.exception),
+                         "Questo episodio non è ancora su Jellyfin: riprova tra poco")
+
+        dati_file_mancante = type("D", (), {
+            "percorso": lambda *a: r"C:\Media\episodio-non-piu-presente.mkv"
+        })()
+        with patch("core.player.os.path.isfile", return_value=False):
+            with patch("core.player.streaming._id_di") as mappa:
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._resolve(dati_file_mancante, "episodio", "serie-id", "1", "3")
+        self.assertEqual(errore.exception.codice, 404)
+        self.assertEqual(str(errore.exception),
+                         "Questo episodio non è ancora su Jellyfin: riprova tra poco")
+        mappa.assert_not_called()
+
+        dati = type("D", (), {"percorso": lambda *a: r"C:\Media\S01E03.mkv"})()
+        with patch("core.player.os.path.isfile", return_value=True):
+            with patch("core.player.streaming._id_di", return_value=None):
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._resolve(dati, "episodio", "serie-id", "1", "3")
+        self.assertEqual(errore.exception.codice, 404)
+        self.assertEqual(str(errore.exception),
+                         "Questo episodio non è ancora su Jellyfin: riprova tra poco")
+
+    def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
+        default = {
+            "Id": "media-default", "Name": "Film - 1080p (Default)",
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream?mediaSourceId=media-default",
+            "RunTimeTicks": 900000000,
+        }
+        alternativa = {
+            "Id": "media-4k", "Name": "Film - 4K",
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream?mediaSourceId=media-4k",
+            "RunTimeTicks": 900000000,
+        }
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN"):
+            with patch("core.player.streaming._id_utente", return_value="utente"):
+                with patch("core.player.streaming._id_di", return_value="item-id"):
+                    with patch.object(self.p, "_json", side_effect=[
+                        {"MediaSources": [default, alternativa]},
+                        {"Name": "Film", "RunTimeTicks": 900000000, "UserData": {}},
+                    ]):
+                        info = self.p.info(dati, "id-film", "film")
+        self.assertEqual(info["versione"], "Film - 1080p (Default)")
+        self.assertIn("media-default", self.p.sessions[info["sessione"]]["url"])
+        self.assertNotIn("media-4k", self.p.sessions[info["sessione"]]["url"])
+
+    def test_info_cambia_audio_mantiene_posizione_e_proxy_sottotitoli(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()
+        sorgente = {
+            "Id": "MEDIA-ID-PRIVATO", "Name": "Film", "RunTimeTicks": 900000000,
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/ITEM-PRIVATO/stream",
+            "MediaStreams": [
+                {"Type": "Audio", "Index": 0, "Language": "eng", "Title": "English"},
+                {"Type": "Audio", "Index": 2, "Language": "ita", "Title": "Italiano"},
+                {"Type": "Subtitle", "Index": 3, "Language": "ita", "Title": "Italiano", "Codec": "srt", "IsTextSubtitleStream": True},
+                {"Type": "Subtitle", "Index": 4, "Language": "ita", "Title": "PGS", "Codec": "pgs", "IsTextSubtitleStream": False},
+            ],
+        }
+        chiamate = []
+        def jellyfin(method, url, token, body=None, device=None):
+            chiamate.append((method, body, url))
+            if method == "GET":
+                return {"Name": "Film", "RunTimeTicks": 900000000, "UserData": {}}
+            return {"MediaSources": [sorgente], "PlaySessionId": "PLAY-PRIVATO"}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN-PRIVATO"):
+            with patch("core.player.streaming._id_utente", return_value="UTENTE-PRIVATO"):
+                with patch("core.player.streaming._id_di", return_value="ITEM-PRIVATO"):
+                    with patch.object(self.p, "_json", side_effect=jellyfin):
+                        info = self.p.info(dati, "film-locale", "film", audio="0", posizione="123.5")
+        post = [c for c in chiamate if c[0] == "POST"]
+        self.assertEqual(len(post), 2)
+        self.assertEqual(post[-1][1]["AudioStreamIndex"], 0)
+        self.assertFalse(post[-1][1]["EnableDirectPlay"])
+        self.assertEqual(post[-1][1]["StartTimeTicks"], 1235000000)
+        self.assertEqual(info["audio_selezionato"], 0)
+        self.assertEqual(info["posizione_secondi"], 123.5)
+        testo = repr(info)
+        for segreto in ("TOKEN-PRIVATO", "ITEM-PRIVATO", "MEDIA-ID-PRIVATO", "127.0.0.1:8096", "/Videos/"):
+            self.assertNotIn(segreto, testo)
+        sottotitoli = info["sottotitoli"]
+        self.assertEqual(len(sottotitoli), 2)
+        self.assertTrue(sottotitoli[0]["url"].startswith("/api/video/risorsa?sid="))
+        self.assertTrue(sottotitoli[1]["non_disponibile"])
+        sessione = self.p.sessions[info["sessione"]]
+        self.assertTrue(any("/Subtitles/3/0/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertFalse(any("/Subtitles/4/" in u for u in sessione["resources"].values()))
+        url_locale = sottotitoli[0]["url"]
+        rid = urllib.parse.parse_qs(urllib.parse.urlsplit(url_locale).query)["r"][0]
+        class RispostaVtt:
+            status = 200
+            headers = {"Content-Type": "text/vtt", "Content-Length": "14"}
+        with patch("core.player.urllib.request.urlopen", return_value=RispostaVtt()):
+            risposta_vtt = self.p.apri(info["sessione"], rid)
+        self.assertEqual(risposta_vtt["headers"]["Content-Type"], "text/vtt")
+        self.assertIsNotNone(risposta_vtt["response"])
+
+    def test_info_rifiuta_indice_audio_non_presente(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()
+        sorgente = {"Id": "media-id", "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream",
+                    "MediaStreams": [{"Type": "Audio", "Index": 0}]}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN"):
+            with patch("core.player.streaming._id_utente", return_value="utente"):
+                with patch("core.player.streaming._id_di", return_value="item-id"):
+                    with patch.object(self.p, "_json", return_value={"MediaSources": [sorgente]}):
+                        with self.assertRaises(ErrorePlayer) as errore:
+                            self.p.info(dati, "film", "film", audio="99")
+        self.assertEqual(errore.exception.codice, 400)
+
+    def test_id_jellyfin_arbitrario_rifiutato(self):
+        with self.assertRaises(ErrorePlayer):
+            self.p._validate("http://127.0.0.1:8096/Videos/altro/stream", "giusto")
+
+    def test_sessione_inesistente_rifiutata(self):
+        with self.assertRaises(ErrorePlayer):
+            self.p.apri("a" * 32)
+
+    def test_range_206_inoltrato_e_token_non_esposto(self):
+        sid = "b" * 32
+        self.p.sessions[sid] = {
+            "token": "SEGRETO", "item": "id",
+            "url": "http://127.0.0.1:8096/Videos/id/stream",
+            "base": "http://127.0.0.1:8096/Videos/id/stream",
+            "mode": "diretta", "last": 0,
+        }
+
+        class Risposta:
+            status = 206
+            headers = {
+                "Content-Type": "video/mp4", "Content-Length": "3",
+                "Content-Range": "bytes 0-2/9", "Accept-Ranges": "bytes",
+            }
+
+        ricevuti = {}
+
+        def finta(req, timeout=30):
+            ricevuti.update(req.headers)
+            return Risposta()
+
+        with patch("core.player.urllib.request.urlopen", side_effect=finta):
+            risposta = self.p.apri(sid, range_header="bytes=0-2")
+        self.assertEqual(risposta["status"], 206)
+        self.assertEqual(risposta["headers"]["Content-Range"], "bytes 0-2/9")
+        self.assertEqual(ricevuti.get("Range") or ricevuti.get("range"), "bytes=0-2")
+        self.assertNotIn("SEGRETO", repr(risposta))
+
+    def test_info_non_espone_token_id_o_percorso(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
+        sorgente = {
+            "Id": "JELLYFIN-ID-SEGRETO", "Name": "Film", "RunTimeTicks": 900000000,
+            "SupportsDirectPlay": True,
+            "DirectStreamUrl": "/Videos/JELLYFIN-ID-SEGRETO/stream?api_key=TOKEN-SEGRETO",
+        }
+        dettaglio = {
+            "Name": "Film", "RunTimeTicks": 900000000,
+            "UserData": {"PlaybackPositionTicks": 120000000},
+        }
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN-SEGRETO"):
+            with patch("core.player.streaming._id_utente", return_value="utente"):
+                with patch("core.player.streaming._id_di", return_value="JELLYFIN-ID-SEGRETO"):
+                    with patch.object(self.p, "_json", side_effect=[{"MediaSources": [sorgente]}, dettaglio]):
+                        info = self.p.info(dati, "id-film", "film")
+        serializzato = repr(info)
+        for segreto in ("TOKEN-SEGRETO", "JELLYFIN-ID-SEGRETO", r"C:\Media", "/Videos/", "127.0.0.1:8096"):
+            self.assertNotIn(segreto, serializzato)
+        self.assertEqual(info["posizione_ticks"], 120000000)
+        self.assertEqual(info["modalita"], "diretta")
+
+    def test_api_video_da_telefono_senza_sessione_403(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        server.chiave = "chiave-test"
+        server.httpd = None
+        server.httpd_tel = None
+        server._thread_server = None
+        server.porta = None
+        server.finestra = None
+        server._sessione_ok = lambda cookie: False
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        remoto = ThreadingHTTPServer(("127.0.0.1", 0), server._gestore)
+        remoto.remoto = True
+        server.httpd_tel = remoto
+        threading.Thread(target=remoto.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{remoto.server_address[1]}/api/video/info?id=non-valido&tipo=film"
+            with self.assertRaises(HTTPError) as errore:
+                urlopen(url, timeout=5)
+            self.assertEqual(errore.exception.code, 403)
+        finally:
+            server.chiudi()
+
+    def test_info_preferisce_traccia_audio_italiana(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
+        sorgente = {
+            "Id": "media-id", "Name": "Film", "RunTimeTicks": 900000000,
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream",
+            "MediaStreams": [
+                {"Type": "Audio", "Index": 0, "Language": "eng", "Title": "English"},
+                {"Type": "Audio", "Index": 2, "Language": "ita", "Title": "Italiano"},
+            ],
+        }
+        chiamate = []
+        def jellyfin(method, url, token, body=None, device=None):
+            chiamate.append((method, body, token, device))
+            if method == "GET":
+                return {"UserData": {"PlaybackPositionTicks": 0}, "RunTimeTicks": 900000000}
+            return {"MediaSources": [sorgente], "PlaySessionId": "play"}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN"):
+            with patch("core.player.streaming._id_utente", return_value="utente"):
+                with patch("core.player.streaming._id_di", return_value="item-id"):
+                    with patch.object(self.p, "_json", side_effect=jellyfin):
+                        self.p.info(dati, "id-film", "film")
+        post = [c for c in chiamate if c[0] == "POST"]
+        self.assertEqual(len(post), 2)
+        self.assertEqual(post[1][1]["MediaSourceId"], "media-id")
+        self.assertEqual(post[1][1]["AudioStreamIndex"], 2)
+        self.assertEqual(post[1][2], "TOKEN")
+        self.assertTrue(post[1][3].startswith("MyCinema-"))
+
+    def test_stop_conversione_usa_device_e_play_session(self):
+        chiamata = {}
+        class Risposta:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+        def finta(req, timeout=8):
+            chiamata["url"] = req.full_url
+            chiamata["headers"] = dict(req.header_items())
+            return Risposta()
+        sessione = {"mode": "conversione", "token": "TOKEN-SERVER",
+                    "device": "device-123", "play": "play-456"}
+        with patch("core.player.urllib.request.urlopen", side_effect=finta):
+            GestorePlayer._stop_encoding(sessione)
+        self.assertIn("deviceId=device-123", chiamata["url"])
+        self.assertIn("playSessionId=play-456", chiamata["url"])
+        self.assertIn("TOKEN-SERVER", repr(chiamata["headers"]))
+
+    def test_playlist_non_esce_dall_item(self):
+        with self.assertRaises(ErrorePlayer):
+            self.p._rewrite(
+                "http://127.0.0.1:8096/Videos/altro/seg.ts",
+                "http://127.0.0.1:8096/Videos/id/master.m3u8", "c" * 32, "id",
+            )
+
+
+    def test_validate_rifiuta_traversal_codifiche_e_backslash(self):
+        base = "http://127.0.0.1:8096"
+        percorsi = (
+            "/Videos/id/../../System/Configuration",
+            "/Videos/id/folder/../stream",
+            "/Videos/id/%2e%2e/%2e%2e/System/Configuration",
+            "/Videos/id/%2F..%2FSystem/Configuration",
+            "/Videos/id\\..\\System\\Configuration",
+            "/Videos/id/%255c..%255cSystem",
+        )
+        with self.assertRaises(ErrorePlayer):
+            self.p._validate(base + "/Videos/id/stream" + chr(10), "id")
+        for percorso in percorsi:
+            with self.subTest(percorso=percorso):
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._validate(base + percorso, "id")
+                self.assertEqual(errore.exception.codice, 404)
+
+    def test_risorsa_rifiuta_rid_sconosciuto_e_di_altra_sessione(self):
+        sid_a, sid_b = "1" * 32, "2" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        comune = {"token": "T", "item": "id", "url": base, "base": base,
+                  "mode": "diretta", "last": 1, "resources": {}}
+        self.p.sessions[sid_a] = dict(comune, resources={"a" * 32: base})
+        self.p.sessions[sid_b] = dict(comune, resources={"b" * 32: base})
+        with patch("core.player.urllib.request.urlopen") as apertura:
+            for sid, rid in ((sid_a, "c" * 32), (sid_a, "b" * 32), (sid_b, "a" * 32)):
+                with self.subTest(sid=sid, rid=rid):
+                    with self.assertRaises(ErrorePlayer) as errore:
+                        self.p.apri(sid, rid)
+                    self.assertEqual(errore.exception.codice, 404)
+            apertura.assert_not_called()
+
+    def test_nested_playlist_master_media_e_segmenti_solo_rid(self):
+        sid = "3" * 32
+        base = "http://127.0.0.1:8096/Videos/ITEM-PRIVATO/master.m3u8"
+        self.p._registra_sessione(sid, {
+            "token": "TOKEN-PRIVATO", "item": "ITEM-PRIVATO", "url": base,
+            "base": base, "mode": "diretta", "last": 1, "resources": {},
+            "access_suffix": "&t=chiave-locale",
+        })
+        master = self.p._rewrite(
+            chr(10).join(('#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=1000', 'media/list.m3u8')) + chr(10),
+            base, sid, "ITEM-PRIVATO",
+        )
+        self.assertNotIn("ITEM-PRIVATO", master)
+        self.assertNotIn("127.0.0.1:8096", master)
+        self.assertNotIn("/Videos/", master)
+        self.assertNotIn("TOKEN-PRIVATO", master)
+        self.assertIn("t=chiave-locale", master)
+        rid_master = urllib.parse.parse_qs(
+            urllib.parse.urlsplit(master.splitlines()[-1]).query
+        )["r"][0]
+        class Risposta:
+            status = 200
+            headers = {"Content-Type": "application/vnd.apple.mpegurl"}
+            def read(self, n=-1):
+                return b"#EXTM3U" + bytes((10,)) + b"seg/0001.ts?api_key=TOKEN-PRIVATO" + bytes((10,))
+            def close(self):
+                pass
+        with patch("core.player.urllib.request.urlopen", return_value=Risposta()):
+            media = self.p.apri(sid, rid_master)
+        self.assertIn(b"/api/video/risorsa?sid=", media["body"])
+        testo = media["body"].decode()
+        self.assertNotIn("ITEM-PRIVATO", testo)
+        self.assertNotIn("127.0.0.1:8096", testo)
+        self.assertNotIn("TOKEN-PRIVATO", testo)
+        self.assertNotIn("/Videos/", testo)
+        rid_segmento = urllib.parse.parse_qs(
+            urllib.parse.urlsplit(testo.splitlines()[-1]).query
+        )["r"][0]
+        self.assertIn(rid_segmento, self.p.sessions[sid]["resources"])
+
+    def test_ping_rinnova_ttl_oltre_120_secondi(self):
+        sid = "4" * 32
+        base = "http://127.0.0.1:8096/Videos/id/stream"
+        self.p.sessions[sid] = {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 100.0, "resources": {},
+        }
+        with patch("core.player.time.monotonic", return_value=220.0):
+            self.assertTrue(self.p.ping(sid))
+        with patch.object(self.p, "_stop_encoding") as stop:
+            rimossi = self.p._scadi(230.0)
+        self.assertEqual(rimossi, 0)
+        stop.assert_not_called()
+        self.assertIn(sid, self.p.sessions)
+
+    def test_quarta_sessione_chiude_la_piu_vecchia_e_ferma_conversione(self):
+        with patch.object(self.p, "_stop_encoding") as stop:
+            for indice in range(1, 5):
+                sid = str(indice) * 32
+                self.p._registra_sessione(sid, {
+                    "token": "T", "item": "id", "url": "http://127.0.0.1:8096/Videos/id/stream",
+                    "base": "http://127.0.0.1:8096/Videos/id/stream",
+                    "mode": "conversione" if indice == 1 else "diretta",
+                    "device": "dev-" + str(indice), "play": "play-" + str(indice),
+                    "last": float(indice), "resources": {},
+                })
+        self.assertEqual(len(self.p.sessions), 3)
+        self.assertNotIn("1" * 32, self.p.sessions)
+        self.assertEqual(list(self.p.sessions), ["2" * 32, "3" * 32, "4" * 32])
+        stop.assert_called_once()
+        self.assertEqual(stop.call_args.args[0]["device"], "dev-1")
+
+    def test_mappa_risorse_hls_massimo_5000_e_sfratto_fifo(self):
+        sid = "5" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        risorse = collections.OrderedDict(
+            (f"{indice:032x}", f"http://127.0.0.1:8096/Videos/id/segment/{indice}.ts")
+            for indice in range(5000)
+        )
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 1, "resources": risorse,
+        })
+        url = self.p._registra_risorsa(sid, "http://127.0.0.1:8096/Videos/id/nuovo.ts", "id")
+        aggiornate = self.p.sessions[sid]["resources"]
+        self.assertEqual(len(aggiornate), 5000)
+        self.assertNotIn("00000000000000000000000000000000", aggiornate)
+        self.assertIn("r=", url)
+
+    def test_stop_encoding_tollera_sessione_senza_device(self):
+        with patch("core.player.urllib.request.urlopen") as apertura:
+            GestorePlayer._stop_encoding({
+                "mode": "conversione", "token": "T", "play": "play-1",
+            })
+        apertura.assert_not_called()
+
+    def test_creazione_gestore_player_serializzata(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        server._player_lock = threading.RLock()
+        server._player = None
+        creati = []
+        class PlayerFinto:
+            def __init__(self):
+                time.sleep(0.02)  # rende osservabile la finestra read-then-create se manca il lock
+                creati.append(self)
+        risultati = []
+        with patch("core.player.GestorePlayer", PlayerFinto):
+            thread = [threading.Thread(target=lambda: risultati.append(server._gestore_player()))
+                      for _ in range(8)]
+            for t in thread:
+                t.start()
+            for t in thread:
+                t.join(timeout=2)
+        self.assertEqual(len(creati), 1)
+        self.assertEqual(len(risultati), 8)
+        self.assertTrue(all(x is creati[0] for x in risultati))
+
+    def test_handler_locale_usa_t_nelle_url_restituite(self):
+        from core.ui_web import Server
+        class PlayerFinto:
+            def info(self, *args, audio=None, posizione=None, access_suffix=""):
+                self.audio = audio
+                self.posizione = posizione
+                return {"sessione": "a" * 32,
+                        "flusso": "/api/video/flusso?sid=" + "a" * 32 + access_suffix}
+            def apri(self, sid, resource=None, range_header=None):
+                return {"status": 200, "headers": {"Content-Type": "video/mp4"},
+                        "body": b"vid", "response": None}
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            root = f"http://127.0.0.1:{server.porta}"
+            with self.assertRaises(HTTPError) as negato:
+                urlopen(root + "/api/video/info?id=x&tipo=film", timeout=5)
+            self.assertEqual(negato.exception.code, 403)
+            with urlopen(
+                root + "/api/video/info?id=x&tipo=film&audio=2&posizione=17.25&t=chiave-locale", timeout=5
+            ) as risposta:
+                info = json.loads(risposta.read().decode())
+            self.assertEqual(server._player.audio, "2")
+            self.assertEqual(server._player.posizione, "17.25")
+            self.assertIn("t=chiave-locale", info["flusso"])
+            with urlopen(root + info["flusso"], timeout=5) as flusso:
+                self.assertEqual(flusso.read(), b"vid")
+        finally:
+            server.chiudi()
+
+    def test_handler_rifiuta_u_e_accetta_solo_rid(self):
+        from core.ui_web import Server
+        class PlayerFinto:
+            def apri(self, *args, **kwargs):
+                raise AssertionError("apri non deve ricevere URL dal browser")
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            url = (
+                f"http://127.0.0.1:{server.porta}/api/video/risorsa"
+                f"?sid={'a' * 32}&u=http%3A%2F%2F127.0.0.1%3A8096%2FSystem%2FConfiguration"
+                "&t=chiave-locale"
+            )
+            with self.assertRaises(HTTPError) as errore:
+                urlopen(url, timeout=5)
+            self.assertEqual(errore.exception.code, 400)
+        finally:
+            server.chiudi()
+
+    def test_chiudi_via_post(self):
+        from urllib.request import Request, urlopen
+        from core.ui_web import Server
+        class PlayerFinto:
+            def ping(self, sid):
+                return sid == "a" * 32
+            def chiudi(self, sid):
+                return sid == "a" * 32
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&t=chiave-locale"
+            richiesta_ping = Request(ping_url, data=b"", method="POST")
+            with urlopen(richiesta_ping, timeout=5) as risposta:
+                self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&t=chiave-locale"
+            richiesta = Request(url, data=b"", method="POST")
+            with urlopen(richiesta, timeout=5) as risposta:
+                self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+        finally:
+            server.chiudi()
+
+
+    def test_rid_sconosciuto_non_diventa_mai_url(self):
+        sid = "6" * 32
+        self.p.sessions[sid] = {
+            "token": "T", "item": "id",
+            "url": "http://127.0.0.1:8096/Videos/id/master.m3u8",
+            "mode": "diretta", "last": 1, "resources": {},
+        }
+        with patch.object(self.p, "_validate") as valida:
+            with patch("core.player.urllib.request.urlopen") as apertura:
+                with self.assertRaises(ErrorePlayer):
+                    self.p.apri(sid, "RID-SCONOSCIUTO")
+                valida.assert_not_called()
+                apertura.assert_not_called()
+
+    def test_registra_risorsa_riusa_rid_per_url_gia_visto(self):
+        sid = "7" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 1, "resources": collections.OrderedDict(),
+        })
+        prima = self.p._registra_risorsa(sid, base, "id")
+        seconda = self.p._registra_risorsa(sid, base, "id")
+        self.assertEqual(prima, seconda)
+        self.assertEqual(len(self.p.sessions[sid]["resources"]), 1)
+
+    def test_playlist_m3u8_con_query_viene_riscritta(self):
+        sid = "8" * 32
+        url = "http://127.0.0.1:8096/Videos/id/master.m3u8?session=abc"
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": url, "base": url,
+            "mode": "diretta", "last": 1, "resources": collections.OrderedDict(),
+        })
+        class Risposta:
+            status = 200
+            headers = {"Content-Type": "video/mp4"}
+            def read(self, n=-1): return b"#EXTM3U\nsegment.ts\n"
+            def close(self): pass
+        with patch("core.player.urllib.request.urlopen", return_value=Risposta()):
+            risultato = self.p.apri(sid)
+        self.assertEqual(risultato["headers"]["Content-Type"], "application/vnd.apple.mpegurl")
+        self.assertIn(b"/api/video/risorsa?sid=", risultato["body"])
+
+    def test_statico_vendor_hls_servito_con_mime_javascript(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        server.chiave = "chiave-test"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = None
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.porta}/vendor/hls.min.js", timeout=5) as risposta:
+                self.assertIn(risposta.headers.get_content_type(), ("application/javascript", "text/javascript"))
+                self.assertGreater(int(risposta.headers.get("Content-Length") or 0), 1000)
+        finally:
+            server.chiudi()
+
+
+    def test_dati_serie_include_stagione_zero(self):
+        from core.ui_web import Dati
+        from core import media, visti
+        dati = Dati.__new__(Dati)
+        serie = {
+            "nome": "Serie test",
+            "info": {},
+            "locale": {0: {1: r"C:\Media\Speciale.mkv"}, 1: {1: r"C:\Media\Episodio.mkv"}},
+        }
+        dati._trova_serie = lambda ident: serie
+        dati._serie_breve = lambda valore: {}
+        with patch("core.media.scheda_serie", return_value={}):
+            with patch("core.media._carica_cache", return_value={}):
+                with patch("core.media._data", return_value=None):
+                    with patch("core.visti.carica", return_value={}):
+                        with patch("core.visti.episodi_visti", return_value=set()):
+                            risultato = dati.serie("serie-test")
+        self.assertEqual([x["n"] for x in risultato["stagioni"]], [1, 0])
+        self.assertTrue(risultato["stagioni"][1]["episodi"][0]["hai"])
+        self.assertEqual(
+            (risultato["prossimo_da_vedere"]["st"], risultato["prossimo_da_vedere"]["ep"]),
+            (1, 1),
+        )
+
+    def test_speciali_mai_proposti_come_prossimo_episodio(self):
+        # S01E01 già visto, S00E01 non visto: «Continua» non deve proporre lo speciale.
+        from core.ui_web import Dati
+        dati = Dati.__new__(Dati)
+        serie = {
+            "nome": "Serie test",
+            "info": {},
+            "locale": {0: {1: r"C:\Media\Speciale.mkv"}, 1: {1: r"C:\Media\Episodio.mkv"}},
+        }
+        dati._trova_serie = lambda ident: serie
+        dati._serie_breve = lambda valore: {}
+        with patch("core.media.scheda_serie", return_value={}):
+            with patch("core.media._carica_cache", return_value={}):
+                with patch("core.media._data", return_value=None):
+                    with patch("core.visti.carica", return_value={}):
+                        with patch("core.visti.episodi_visti", return_value={(1, 1)}):
+                            risultato = dati.serie("serie-test")
+        self.assertIsNone(risultato["prossimo_da_vedere"])
+
+
+if __name__ == "__main__":
+    unittest.main()

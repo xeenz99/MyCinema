@@ -457,6 +457,24 @@ for nome, hash_ in pagine_mobile:
 
 
 
+# Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
+url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
+esiti["player_screenshot"] = {}
+for nome, larghezza, altezza in (("player_390", 390, 844), ("player_desktop", 1440, 900)):
+    dest = os.path.join(USCITA, f"{nome}.png")
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+           f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={larghezza},{altezza}",
+           "--virtual-time-budget=12000", f"--screenshot={dest}", url_player]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+    verifica_screenshot(dest, nome)
+    errori_js = [riga for riga in (r.stderr or "").splitlines()
+                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+    esiti["player_screenshot"][nome] = {"larghezza": larghezza, "altezza": altezza,
+                                         "file": os.path.basename(dest), "errori_js": errori_js[:5]}
+    print(nome, os.path.exists(dest), errori_js[:5])
+
+
 # Audit responsive: 390x844 è la misura ordinaria; 412x915 solo su richiesta completa.
 esiti["responsive_mobile"] = {}
 dimensioni_mobile = [(390, 844)]
@@ -489,6 +507,29 @@ for nome, hash_ in pagine:
         if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
         if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
         print("responsive", chiave, "OK")
+
+# Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.
+base_query = base.split("#", 1)[0]
+sep = "&" if "?" in base_query else "?"
+url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&foto_player=1#/home"
+cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
+       "--virtual-time-budget=22000", "--dump-dom", url]
+r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+if not match:
+    raise SystemExit("Misura responsive player assente")
+misura_player = json.loads(html.unescape(match.group(1)))
+esiti["responsive_player_390"] = misura_player
+problemi_player = []
+if misura_player["overflowOrizzontale"]: problemi_player.append("overflow orizzontale")
+if misura_player["elementiFuori"]: problemi_player.append(f"elementi fuori: {misura_player['elementiFuori'][:5]}")
+if misura_player["controlliPiccoli"]: problemi_player.append(f"controlli piccoli: {misura_player['controlliPiccoli'][:5]}")
+if misura_player["testiPiccoli"]: problemi_player.append(f"testi sotto 12px: {misura_player['testiPiccoli'][:5]}")
+if problemi_player:
+    raise SystemExit("Player non supera l'audit a 390 px: " + "; ".join(problemi_player))
+print("responsive player 390px OK")
+
 
 # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
 base_query = base.split("#", 1)[0]

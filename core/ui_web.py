@@ -342,9 +342,7 @@ class Dati:
         oggi = dt.date.today()
         stagioni = []
         prossimo_da_vedere = None
-        for st in sorted(set(per_st) | set(s["locale"])):
-            if st == 0:
-                continue
+        for st in sorted(set(per_st) | set(s["locale"]), key=lambda n: (n == 0, n)):
             eps = []
             for n in sorted(set(per_st.get(st, {})) | set(s["locale"].get(st, {}))):
                 e = per_st.get(st, {}).get(n, {})
@@ -356,7 +354,7 @@ class Dati:
                         "data_iso": _data(data),
                         "arrivo": bool(data and data > oggi), "trama": (e.get("overview") or "")[:300]}
                 eps.append(voce)
-                if hai and not visto and prossimo_da_vedere is None:
+                if st != 0 and hai and not visto and prossimo_da_vedere is None:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
             stagioni.append({"n": st, "episodi": eps, "hai": sum(1 for x in eps if x["hai"]),
                              "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})
@@ -462,6 +460,8 @@ class Server:
         self.finestra = None   # il processo della finestra
         self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
         self._pin_lock = threading.RLock()
+        self._player_lock = threading.RLock()
+        self._player = None
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
@@ -594,7 +594,19 @@ class Server:
     def indirizzo(self):
         return f"http://127.0.0.1:{self.porta}/?t={self.chiave}"
 
+    def _gestore_player(self):
+        # La creazione è serializzata: due richieste simultanee non avviano due thread cleanup.
+        with self._player_lock:
+            if self._player is None:
+                from core.player import GestorePlayer
+                self._player = GestorePlayer()
+            return self._player
+
     def avvia(self):
+        if not hasattr(self, "_player_lock"):
+            self._player_lock = threading.RLock()
+        if not hasattr(self, "_player"):
+            self._player = None
         server = self
 
         class Gestore(BaseHTTPRequestHandler):
@@ -615,6 +627,36 @@ class Server:
                     self.wfile.write(corpo)
                 except OSError:
                     pass
+
+            def _manda_video(self, risultato):
+                risposta, corpo = risultato.get("response"), risultato.get("body")
+                intestazioni = risultato.get("headers") or {}
+                self.send_response(int(risultato.get("status") or 200))
+                for nome in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                    if intestazioni.get(nome) is not None: self.send_header(nome, str(intestazioni[nome]))
+                if corpo is not None: self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                try:
+                    if corpo is not None: self.wfile.write(corpo)
+                    elif risposta is not None:
+                        while True:
+                            blocco = risposta.read(64 * 1024)
+                            if not blocco: break
+                            self.wfile.write(blocco)
+                except OSError: pass
+                finally:
+                    if risposta is not None: risposta.close()
+
+            def _origine_video_ok(self):
+                intestazioni = getattr(self, "headers", None) or {}
+                origine = intestazioni.get("Origin") or intestazioni.get("Referer") or ""
+                try:
+                    p = urllib.parse.urlsplit(origine); host = intestazioni.get("Host") or ""
+                    return bool(p.scheme in ("http", "https") and p.netloc and
+                                p.netloc.lower() == host.lower() and not p.username and not p.password)
+                except Exception: return False
 
             @property
             def remoto(self):
@@ -683,6 +725,23 @@ class Server:
                     return None
                 if not self._ok(q):
                     return self._manda(403, {"errore": "chiave"})
+                if u.path.startswith("/api/video/"):
+                    if u.path not in ("/api/video/ping", "/api/video/chiudi"):
+                        return self._manda(404, {"errore": "non trovato"})
+                    from core.player import ErrorePlayer
+                    if set(q) - {"sid", "t"}:
+                        return self._manda(400, {"errore": "parametri non validi"})
+                    try:
+                        n = int(self.headers.get("Content-Length") or 0)
+                        if n:
+                            self.rfile.read(n)
+                        player = server._gestore_player()
+                        sid = (q.get("sid") or [""])[0]
+                        if u.path == "/api/video/ping":
+                            return self._manda(200, {"ok": player.ping(sid)})
+                        return self._manda(200, {"ok": player.chiudi(sid)})
+                    except ErrorePlayer as exc:
+                        return self._manda(exc.codice, {"errore": str(exc)})
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
@@ -702,6 +761,8 @@ class Server:
                 with open(p, "rb") as fh:
                     corpo = fh.read()
                 tipo = mimetypes.guess_type(p)[0] or "application/octet-stream"
+                if p.lower().endswith(".js"):
+                    tipo = "application/javascript"
                 if tipo.startswith("text/") or tipo.endswith("javascript"):
                     tipo += "; charset=utf-8"
                 return self._manda(200, corpo, tipo)
@@ -711,6 +772,41 @@ class Server:
                 if self.remoto:
                     q["_remoto"] = ["1"]
                 arg = (lambda k: (q.get(k) or [""])[0])
+                if percorso.startswith("/api/video/"):
+                    if self.remoto and not self._origine_video_ok():
+                        return self._manda(403, {"errore": "origine"})
+                    from core.player import ErrorePlayer
+                    parametri = {
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "t", "_remoto"},
+                        "/api/video/flusso": {"sid", "t", "_remoto"},
+                        "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
+                    }
+                    ammessi = parametri.get(percorso)
+                    if ammessi is None:
+                        return self._manda(404, {"errore": "non trovato"})
+                    if set(q) - ammessi:
+                        return self._manda(400, {"errore": "parametri non validi"})
+                    try:
+                        player = server._gestore_player()
+                        suffix = "" if self.remoto else "&t=" + urllib.parse.quote(server.chiave, safe="")
+                        if percorso == "/api/video/info":
+                            info = player.info(
+                                server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
+                                arg("bitrate"), audio=arg("audio"), posizione=arg("posizione"),
+                                access_suffix=suffix,
+                            )
+                            return self._manda(200, info)
+                        if percorso == "/api/video/flusso":
+                            return self._manda_video(
+                                player.apri(arg("sid"), range_header=self.headers.get("Range"))
+                            )
+                        if percorso == "/api/video/risorsa":
+                            return self._manda_video(
+                                player.apri(arg("sid"), arg("r"), self.headers.get("Range"))
+                            )
+                    except ErrorePlayer as exc:
+                        return self._manda(exc.codice, {"errore": str(exc)})
+                    return self._manda(404, {"errore": "non trovato"})
                 if percorso == "/img":
                     p = media.locandina(arg("u"))
                     if not p:
@@ -749,6 +845,10 @@ class Server:
 
     def chiudi(self):
         """Arresta il server locale e libera la porta usata dalla nuova grafica."""
+        player = getattr(self, "_player", None)
+        if player:
+            player.chiudi_tutte()
+            self._player = None
         self.ferma_telefono()
         httpd, self.httpd = self.httpd, None
         if httpd is None:

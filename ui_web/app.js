@@ -110,7 +110,7 @@ function cardTitolo(t, opz = {}) {
     : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : "Tutto visto"));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)} su…" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
@@ -145,7 +145,7 @@ function cardContinua(c) {
       <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
       ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
     </a>
-    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)} su…" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
   </div>`;
 }
 function fila(titolo, elementi, html, opz = {}) {
@@ -370,7 +370,7 @@ async function paginaSerie(id) {
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>Stagione ${st.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${st.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
           }).join("")}
             ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
@@ -391,8 +391,8 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="Stagione ${st.n}, ${st.visti} di ${st.totale} episodi visti">
-      Stagione ${st.n}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
+      ${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
@@ -433,7 +433,7 @@ function disegnaEpisodi() {
       ${stato}
       <div class="strumenti">
         ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n} su…" title="Guarda su…" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="Guarda" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
         ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
@@ -463,18 +463,20 @@ function schedaEpisodio(st, e) {
   const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
-    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>Stagione ${st.n}, episodio ${e.n}</span>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, episodio ${e.n}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || "Nessuna trama disponibile.")}</p>
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
       ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
-      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda su…</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button><button type="button" class="bp" id="ep-guarda-su">Guarda su…</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
   const bg = $("#ep-guarda");
-  if (bg) bg.onclick = () => guardaSu(dati, `${s.titolo} ${sxey(st.n, e.n)}`);
+  if (bg) bg.onclick = () => { chiudiModale(); apriPlayer(dati, s.titolo + " " + sxey(st.n, e.n)); };
+  const bt = $("#ep-guarda-su");
+  if (bt) bt.onclick = () => { chiudiModale(); guardaSu(dati, s.titolo + " " + sxey(st.n, e.n)); };
 }
 async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);
@@ -750,6 +752,313 @@ function cardOnline(t, rif) {
     ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da recuperare</button>`}</div>`;
 }
 
+// ------------------------------------------------------------------ player web locale
+let PLAYER = null, HLS_SCRIPT = null;
+function caricaHlsLocale() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (HLS_SCRIPT) return HLS_SCRIPT;
+  HLS_SCRIPT = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vendor/hls.min.js";
+    script.async = true;
+    script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error("Lettore HLS non disponibile"));
+    script.onerror = () => reject(new Error("Lettore HLS non disponibile"));
+    document.head.appendChild(script);
+  });
+  return HLS_SCRIPT;
+}
+function messaggioPlayerErrore(testo) {
+  const box = $("#player-errore");
+  if (!box) return;
+  box.hidden = false;
+  box.querySelector("[data-player-messaggio]").textContent = testo;
+}
+async function chiudiSessionePlayer(sid, beacon = false) {
+  if (!sid) return;
+  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid));
+  if (beacon && navigator.sendBeacon) {
+    try { navigator.sendBeacon(url, new Blob([], { type: "application/octet-stream" })); return; } catch (e) { /* fallback */ }
+  }
+  try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
+}
+async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
+  if (PLAYER) await chiudiPlayer();
+  const root = document.createElement("section");
+  root.id = "player-web";
+  root.className = "player-web";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-label", "Lettore video");
+  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">×</button>' +
+    '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
+    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
+    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">Ⅱ</button>' +
+    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">−10</button>' +
+    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
+    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">+10</button>' +
+    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
+    '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
+    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
+    '<button type="button" data-azione="schermo" aria-label="Schermo intero">⛶</button>' +
+    '<button type="button" data-azione="successivo" hidden>Episodio successivo</button>' +
+    '<button type="button" data-azione="guarda-tv">Guarda su TV…</button></div>';
+  document.body.appendChild(root);
+  const video = $(".player-video", root), barra = $('[data-azione="barra"]', root);
+  const tempo = $('[data-player-tempo]', root);
+  const titoloPlayer = $(".player-titolo", root);
+  const audioSelect = $('[data-player-audio]', root);
+  const sottotitoliSelect = $('[data-player-sottotitoli]', root);
+  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, audioEsplicito: false, chiuso: false, pagehide: null };
+  PLAYER = stato;
+  const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const aggiornaTempo = () => {
+    const durata = Number(stato.info?.durata_secondi) || (Number.isFinite(video.duration) ? video.duration : 0);
+    const posizione = stato.offset + video.currentTime;
+    tempo.textContent = fmt(posizione) + " / " + fmt(durata);
+    barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
+  };
+  // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
+  video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
+  video.addEventListener("durationchange", aggiornaTempo);
+  video.addEventListener("error", () => {
+    if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
+  });
+  const sganciaFlusso = () => {
+    video.pause();
+    video.querySelectorAll("track").forEach((traccia) => traccia.remove());
+    video.removeAttribute("src");
+    video.load();
+    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
+  };
+  const impostaTracce = (info) => {
+    const audio = info.audio || [];
+    stato.audio = null;
+    const audioWrap = $('[data-player-audio-wrap]', root);
+    audioSelect.replaceChildren();
+    for (const traccia of audio) {
+      const opzione = document.createElement("option");
+      opzione.value = String(traccia.indice);
+      opzione.textContent = traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
+      audioSelect.appendChild(opzione);
+    }
+    audioWrap.hidden = audio.length < 2;
+    if (audio.length) {
+      const selezionata = info.audio_selezionato ?? audio[0].indice;
+      audioSelect.value = String(selezionata);
+      stato.audio = Number(selezionata);
+    }
+    const sottotitoli = info.sottotitoli || [];
+    const subWrap = $('[data-player-sottotitoli-wrap]', root);
+    sottotitoliSelect.replaceChildren();
+    const off = document.createElement("option");
+    off.value = "";
+    off.textContent = "Disattivati";
+    sottotitoliSelect.appendChild(off);
+    for (const traccia of sottotitoli) {
+      const opzione = document.createElement("option");
+      opzione.value = traccia.url || "";
+      opzione.dataset.indice = String(traccia.indice);
+      opzione.textContent = traccia.immagine || traccia.non_disponibile
+        ? traccia.nome + " — non disponibili nel browser"
+        : traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
+      opzione.disabled = !!(traccia.immagine || traccia.non_disponibile || !traccia.url);
+      sottotitoliSelect.appendChild(opzione);
+    }
+    subWrap.hidden = sottotitoli.length === 0;
+    const scelta = Array.from(sottotitoliSelect.options).find((o) => o.dataset.indice === stato.sottotitolo && !o.disabled);
+    if (scelta) sottotitoliSelect.value = scelta.value;
+  };
+  const applicaSottotitoli = () => {
+    video.querySelectorAll("track").forEach((traccia) => traccia.remove());
+    const url = sottotitoliSelect.value;
+    if (!url) return;
+    const opzione = sottotitoliSelect.selectedOptions[0];
+    const track = document.createElement("track");
+    track.kind = "subtitles";
+    track.label = opzione.textContent;
+    const metadati = (stato.info?.sottotitoli || []).find((voce) => voce.url === url);
+    track.srclang = metadati?.lingua || "und";
+    track.src = url;
+    track.addEventListener("load", () => {
+      // I WebVTT arrivano con tempi assoluti: se il flusso parte più avanti, si spostano dello stesso scarto.
+      const scarto = stato.offset;
+      if (scarto > 0) for (const cue of Array.from(track.track.cues || [])) {
+        if (cue.endTime - scarto <= 0) { track.track.removeCue(cue); continue; }
+        cue.startTime = Math.max(0, cue.startTime - scarto); cue.endTime -= scarto;
+      }
+      track.track.mode = "showing";
+    }, { once: true });
+    video.appendChild(track);
+    try { track.track.mode = "showing"; } catch (e) { /* il browser attiva la traccia al caricamento */ }
+  };
+  const urlInfo = (posizione) => {
+    const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
+    if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
+    if (stato.audioEsplicito && stato.audio !== null) q.set("audio", String(stato.audio));
+    if (Number.isFinite(posizione) && posizione > 0) q.set("posizione", String(posizione));
+    return "/api/video/info?" + q.toString();
+  };
+  const avviaFlusso = async (posizione) => {
+    $("#player-errore", root).hidden = true;
+    try {
+      const risposta = await fetch(conChiave(urlInfo(posizione)));
+      let info = {};
+      try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
+      if (!risposta.ok) {
+        const errore = info.errore || "";
+        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error("Jellyfin non è raggiungibile. Controlla che il server sia acceso.");
+        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error("Questo episodio non è ancora disponibile su Jellyfin.");
+        throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
+      }
+      stato.info = info; stato.sid = info.sessione;
+      stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
+      stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
+      impostaTracce(info);
+      if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
+      if (info.modalita === "conversione") {
+        if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = info.flusso;
+        else {
+          let Hls;
+          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error("Questo video richiede la conversione e il browser non la supporta"); }
+          if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
+          stato.hls = new Hls({ enableWorker: true });
+          stato.hls.loadSource(info.flusso);
+          stato.hls.attachMedia(video);
+          stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
+            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore("Errore durante la riproduzione. Verifica la connessione a Jellyfin e riprova.");
+          });
+        }
+      } else video.src = info.flusso;
+      const successivo = $('[data-azione="successivo"]', root);
+      if (info.prossimo && dati.serie) {
+        successivo.hidden = false;
+        successivo.onclick = async () => {
+          sganciaFlusso();
+          await chiudiSessionePlayer(stato.sid);
+          stato.sid = null;
+          dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
+          stato.audio = null; stato.audioEsplicito = false;
+          stato.nome = stato.nome.replace(/\s+S\d+E\d+$/i, "") + " " + sxey(dati.st, dati.ep);
+          titoloPlayer.textContent = stato.nome;
+          await avviaFlusso(0);
+        };
+      } else successivo.hidden = true;
+      video.addEventListener("loadedmetadata", () => {
+        const da = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
+        const durataAttesa = Number(info.durata_secondi) || 0;
+        // Un flusso convertito può avere la timeline completa (tempi assoluti: si va a «da») oppure partire
+        // già da «da» (tempi relativi: si somma lo scarto). Lo dice la durata del flusso rispetto a quella del titolo.
+        const relativo = info.modalita === "conversione" && da > 0 && durataAttesa > 0 && Number.isFinite(video.duration) &&
+          Math.abs(video.duration - (durataAttesa - da)) < Math.abs(video.duration - durataAttesa);
+        stato.offset = relativo ? da : 0;
+        if (!relativo && da > 0 && da < video.duration) video.currentTime = da;
+        if (sottotitoliSelect.value) applicaSottotitoli();
+        video.play().catch(() => {});
+        aggiornaTempo();
+      }, { once: true });
+      if (stato.ping) clearInterval(stato.ping);
+      stato.ping = setInterval(() => {
+        if (stato.sid && !stato.chiuso) fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" }).catch(() => {});
+      }, 30000);
+    } catch (errore) {
+      if (stato.sid) await chiudiSessionePlayer(stato.sid);
+      stato.sid = null;
+      messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
+    }
+  };
+  const riprova = async () => {
+    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
+    stato.posizione = da;
+    sganciaFlusso();
+    await chiudiSessionePlayer(stato.sid);
+    stato.sid = null;
+    await avviaFlusso(da);
+  };
+  $('[data-player-riprova]', root).onclick = riprova;
+  audioSelect.addEventListener("change", async () => {
+    if (stato.audio === Number(audioSelect.value)) return;
+    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
+    stato.posizione = da;
+    audioSelect.disabled = true;
+    try {
+      sganciaFlusso();
+      await chiudiSessionePlayer(stato.sid);
+      stato.sid = null;
+      stato.audio = Number(audioSelect.value);
+      stato.audioEsplicito = true;
+      await avviaFlusso(da);
+    } finally { audioSelect.disabled = false; }
+  });
+  sottotitoliSelect.addEventListener("change", () => {
+    stato.sottotitolo = sottotitoliSelect.selectedOptions[0]?.dataset.indice || null;
+    applicaSottotitoli();
+  });
+  $(".player-chiudi", root).onclick = () => chiudiPlayer();
+  root.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-azione]");
+    if (!b) return;
+    const az = b.dataset.azione;
+    if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
+    else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
+    else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+    else if (az === "schermo") { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+    else if (az === "guarda-tv") {
+      const datiTv = Object.assign({}, stato.dati);
+      const nomeTv = stato.nome;
+      await chiudiPlayer();
+      await guardaSu(datiTv, nomeTv);
+    }
+  });
+  barra.addEventListener("input", () => {
+    const durata = Number(stato.info?.durata_secondi) || video.duration;
+    if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
+  });
+  $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
+  video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
+  video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });
+  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true); };
+  window.addEventListener("pagehide", stato.pagehide);
+  stato.tasti = (ev) => {
+    if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
+    if (ev.key === "Escape") { ev.preventDefault(); chiudiPlayer(); }
+    else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
+      ev.preventDefault();
+      if (ev.key === " ") video.paused ? video.play().catch(() => {}) : video.pause();
+      else if (ev.key === "ArrowLeft") video.currentTime = Math.max(0, video.currentTime - 10);
+      else if (ev.key === "ArrowRight") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+      else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+    }
+  };
+  document.addEventListener("keydown", stato.tasti);
+  if (anteprima) {
+    impostaTracce({
+      audio: [{ indice: 0, nome: "Italiano", lingua: "ita" }, { indice: 1, nome: "English", lingua: "eng" }],
+      audio_selezionato: 0,
+      sottotitoli: [
+        { nome: "Italiano", lingua: "ita", url: "/api/video/risorsa?sid=demo&r=demo" },
+        { nome: "Sottotitoli immagine", lingua: "ita", immagine: true, non_disponibile: true }
+      ]
+    });
+    $('[data-azione="successivo"]', root).hidden = false;
+    return;
+  }
+  await avviaFlusso(riprendi || 0);
+}
+async function chiudiPlayer() {
+  const stato = PLAYER;
+  if (!stato || stato.chiuso) return;
+  stato.chiuso = true;
+  if (stato.ping) clearInterval(stato.ping);
+  window.removeEventListener("pagehide", stato.pagehide);
+  document.removeEventListener("keydown", stato.tasti);
+  if (stato.hls) stato.hls.destroy();
+  stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
+  await chiudiSessionePlayer(stato.sid);
+  stato.root.remove();
+  PLAYER = null;
+}
+
 // ------------------------------------------------------------------ Guarda su…
 async function guardaSu(dati, nome) {
   const m = $("#modale");
@@ -857,7 +1166,7 @@ window.addEventListener("hashchange", vai);
 contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));
 document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-guarda]");
-  if (g) { ev.preventDefault(); return guardaSu(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
+  if (g) { ev.preventDefault(); return apriPlayer(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
   if (ev.target.closest("[data-chiudi]")) return chiudiModale();
   const pc = ev.target.closest("[data-apri-pc]");
   if (pc) {
@@ -973,10 +1282,12 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
   };
   const misura = () => {
     const larghezza = document.documentElement.clientWidth, elementiFuori = [], controlliPiccoli = [], testiPiccoli = [];
-    for (const el of document.body.querySelectorAll("*")) {
+    const ambito = document.querySelector(".player-web") || document.body;
+    for (const el of ambito.querySelectorAll("*")) {
       const st = getComputedStyle(el), r = el.getBoundingClientRect();
       if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorrevoli)) continue;
       const controllo = el.matches("button, [role='button'], input[type='checkbox'], input[type='radio']") ||
+        (ambito !== document.body && el.matches("select")) ||
         (el.matches("a[href]") && st.display !== "inline");
       const conTesto = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
       // un contenitore o uno sfondo tagliato dal genitore va bene; un bottone o un testo oltre il bordo no
@@ -985,7 +1296,8 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
         elementiFuori.push({ elemento: descrivi(el), destra: Math.round(r.right), larghezza: Math.round(r.width) });
       // una casella dentro un'etichetta cliccabile si misura sull'etichetta (è quella che si tocca)
       const zona = el.matches("input[type='checkbox'], input[type='radio']") && el.closest("label") ? el.closest("label").getBoundingClientRect() : r;
-      if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < 32))
+      const altezzaMinima = ambito !== document.body ? 40 : 32;
+      if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < altezzaMinima))
         controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(zona.width), altezza: Math.round(zona.height),
           testo: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40) });
       if (conTesto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {
@@ -1012,3 +1324,11 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
   };
   window.addEventListener("load", () => setTimeout(misura, 6500), { once: true });
 })();
+
+if (new URLSearchParams(location.search).get("foto_player") === "1") {
+  const mostraPlayerAnteprima = () => setTimeout(() => {
+    if (!PLAYER) apriPlayer({ film: "anteprima" }, "Player di anteprima · Film", 0, true);
+  }, 900);
+  if (document.readyState === "complete") mostraPlayerAnteprima();
+  else window.addEventListener("load", mostraPlayerAnteprima, { once: true });
+}

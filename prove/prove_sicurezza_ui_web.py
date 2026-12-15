@@ -436,7 +436,43 @@ def prova_tutte_le_pagine_remote_senza_dati_trappola():
     return f"telefono: {len(nomi)} dispatcher p_* verificati con dati finti, nessun segreto o percorso"
 
 
+
+def prova_html_e_js_serviti_senza_segreti_jellyfin():
+    """Le risposte statiche HTML/JS non incorporano token, identificativi o indirizzi Jellyfin."""
+    from core.ui_web import cartella_web
+    server = object.__new__(Server)
+    server.app = server.dati = server.pagine = object()
+    server.chiave = "chiave-locale-test"
+    server.httpd = server.httpd_tel = server._thread_server = None
+    server.porta = server.finestra = None
+    creati = []
+    def crea(indirizzo, gestore):
+        finto = ServerFinto(indirizzo, gestore)
+        creati.append(finto)
+        return finto
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=crea):
+        server.avvia()
+    gestore = server._gestore
+    h = gestore.__new__(gestore)
+    risposte = []
+    h._manda = lambda codice, corpo, tipo="application/json", cache=None: risposte.append((codice, corpo, tipo))
+    with patch("core.ui_web.cartella_web", return_value=cartella_web()):
+        for percorso in ("/index.html", "/app.js", "/pagine.js", "/sw.js", "/vendor/hls.min.js"):
+            risposte.clear()
+            h._statico(percorso)
+            assert risposte and risposte[0][0] == 200, percorso
+            corpo = risposte[0][1]
+            testo = corpo.decode("utf-8") if isinstance(corpo, bytes) else str(corpo)
+            for segreto in ("TOKEN-JELLYFIN-TRAPPOLA", "ID-JELLYFIN-TRAPPOLA",
+                            "127.0.0.1:8096", "api_key=", "X-Emby-Token",
+                            "C:\\\\Users\\\\Privato", "/Videos/"):
+                assert segreto not in testo, (percorso, segreto)
+    server.chiudi()
+    return "HTML e JS statici serviti senza token, ID, host o percorsi Jellyfin"
+
+
 if __name__ == "__main__":
+    print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
     print("OK", prova_origine_e_scadenza_sessione())

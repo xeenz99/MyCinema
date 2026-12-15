@@ -1205,6 +1205,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
         box.hidden = trovateBox === 0;
       });
       if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;
+      if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;
       pannelli[id].hidden = trovati === 0;
       menu.querySelector('[data-sezione="'+id+'"]').hidden = trovati === 0;
       if (trovati && primo === null) primo = id;

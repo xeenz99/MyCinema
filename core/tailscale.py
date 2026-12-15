@@ -63,7 +63,11 @@ def imposta(attivo):
         if any(x in errore.lower() for x in ("https", "certificate", "certificates", "dns")):
             errore += " Se HTTPS Certificates non è attivo, abilitalo qui: https://login.tailscale.com/admin/dns"
         return {"ok": False, "errore": errore}
-    return {"ok": True, **stato()}
+    risultato = stato()
+    if attivo and not risultato.get("nome_https"):
+        return {"ok": False, "errore": risultato.get("errore") or
+                "Nome HTTPS Tailscale non disponibile. Controlla HTTPS Certificates: https://login.tailscale.com/admin/dns"}
+    return {"ok": True, **risultato}
 
 
 def ip_proxy_valido(valore):

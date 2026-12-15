@@ -294,7 +294,8 @@ def _serie_vista_per_consigli(s):
     visti_prima = len(prima.get("visti") or [])
     totale_prima = max(
         prima.get("totale") or 0,
-        len(prima.get("hai") or []) + len(prima.get("_mancano_tutti", prima.get("mancano")) or []),
+        len(prima.get("hai") or []) + len(prima.get("_mancano_tutti", prima.get("mancano")) or [])
+        + len(prima.get("arrivo") or []),
     )
     if totale_prima and visti_prima / totale_prima >= 0.25:
         return True

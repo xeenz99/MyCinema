@@ -901,6 +901,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
       }
       stato.info = info; stato.sid = info.sessione;
+      stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
       stato.offset = Number(posizione) > 0 && info.modalita === "conversione" ? Number(posizione) : 0;
       impostaTracce(info);
       if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
@@ -949,7 +950,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
   };
   const riprova = async () => {
-    const da = video.currentSrc ? stato.offset + video.currentTime : stato.posizione;
+    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
     sganciaFlusso();
     await chiudiSessionePlayer(stato.sid);
@@ -959,7 +960,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   $('[data-player-riprova]', root).onclick = riprova;
   audioSelect.addEventListener("change", async () => {
     if (stato.audio === Number(audioSelect.value)) return;
-    const da = video.currentSrc ? stato.offset + video.currentTime : stato.posizione;
+    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
     audioSelect.disabled = true;
     try {

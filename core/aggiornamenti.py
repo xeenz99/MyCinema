@@ -40,7 +40,7 @@ def imposta_repo(nome):
 
 def _chiave_versione(valore):
     """Chiave SemVer per stabili e beta: beta.N precede la stabile corrispondente."""
-    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", str(valore or ""), re.I)
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
     if not m:
         return None
     major, minor, patch, beta = m.groups()
@@ -60,7 +60,7 @@ def _piu_nuova(candidata, attuale):
 
 def versione_windows(valore):
     """Converte una versione MyCinema in quattro componenti numeriche per VersionInfoVersion."""
-    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", str(valore or ""), re.I)
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
     if not m:
         raise ValueError("Versione MyCinema non valida per Windows")
     major, minor, patch, beta = m.groups()

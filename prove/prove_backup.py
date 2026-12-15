@@ -90,6 +90,41 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(d.execute("select count(*) from t").fetchone()[0], 100)
             d.close()
 
+    def test_ripristino_database_destinazione_occupata_non_blocca(self):
+        """Il ripristino deve interrompersi anche se è bloccato il DB di destinazione."""
+        import sqlite3
+        import time
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "backup.db"), os.path.join(base, "attivo.db")
+            for percorso, valore in ((src, "backup"), (dst, "attivo")):
+                conn = sqlite3.connect(percorso)
+                conn.execute("CREATE TABLE dati (valore TEXT)")
+                conn.execute("INSERT INTO dati VALUES (?)", (valore,))
+                conn.commit()
+                conn.close()
+
+            occupato = sqlite3.connect(dst, isolation_level=None, timeout=0.5)
+            occupato.execute("BEGIN EXCLUSIVE")
+            inizio = time.monotonic()
+            try:
+                with self.assertRaises(TimeoutError):
+                    backup._copia_db(src, dst, attesa=0.5)
+                self.assertLess(time.monotonic() - inizio, 5)
+            finally:
+                occupato.execute("ROLLBACK")
+                occupato.close()
+
+            # Il tentativo fallito non deve aver alterato il DB attivo.
+            conn = sqlite3.connect(dst)
+            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "attivo")
+            conn.close()
+
+            # Una volta liberato il DB, il ripristino deve completarsi normalmente.
+            backup._copia_db(src, dst, attesa=0.5)
+            conn = sqlite3.connect(dst)
+            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "backup")
+            conn.close()
+
     def test_avanzamento_del_backup(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

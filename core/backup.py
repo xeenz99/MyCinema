@@ -437,6 +437,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         impostazioni.imposta("backup_ultimo", nome)
         return cart
     except BaseException:
+        # Pulizia idempotente: se os.replace è già riuscito, tmp non esiste più.
         # Un errore in qualunque fase non deve lasciare una cartella parziale.
         shutil.rmtree(tmp, ignore_errors=True)
         raise

@@ -184,7 +184,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('parametri.get("misura") !== "1"', JS)
         self.assertIn('mutazione === "raccolta"', JS)
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
-        self.assertIn('"--window-size={larghezza},{altezza}"', foto)
+        # il browser senza finestra non scende sotto 500 px: si misura dentro un riquadro largo esattamente così,
+        # e la prova controlla che la larghezza misurata sia davvero quella del telefono
+        self.assertIn("misura=1&larghezza={larghezza}&altezza={altezza}", foto)
+        self.assertIn('dati["viewport"]["larghezza"] != larghezza', foto)
+        self.assertIn('riquadro.style.cssText', JS)
+        self.assertIn("setTimeout(misura, 6500)", JS)   # con --dump-dom requestAnimationFrame non arriva mai
         self.assertIn('"overflowOrizzontale"', foto)
         self.assertIn('"controlliPiccoli"', foto)
         self.assertIn('"testiPiccoli"', foto)

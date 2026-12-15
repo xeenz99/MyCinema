@@ -920,13 +920,52 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
 (function verificaResponsive() {
   const parametri = new URLSearchParams(location.search);
   if (parametri.get("misura") !== "1") return;
+  // Chrome/Edge senza finestra non scendono sotto 500 px di larghezza: per misurare a 412 o 390 px la pagina
+  // si carica in un riquadro largo esattamente così (viewport e media query veri) e qui si copia il risultato.
+  const larghezzaRichiesta = parseInt(parametri.get("larghezza") || "0", 10);
+  if (larghezzaRichiesta && window === window.top) {
+    const altezzaRichiesta = parseInt(parametri.get("altezza") || "800", 10);
+    window.addEventListener("load", () => {
+      const interno = new URL(location.href);
+      interno.searchParams.delete("larghezza");
+      const riquadro = document.createElement("iframe");
+      riquadro.style.cssText = `position:fixed;left:0;top:0;border:0;z-index:2147483647;width:${larghezzaRichiesta}px;height:${altezzaRichiesta}px;background:#000`;
+      riquadro.src = interno.href;
+      document.body.appendChild(riquadro);
+      const copia = () => {
+        let dentro = null;
+        try { dentro = riquadro.contentDocument && riquadro.contentDocument.getElementById("misura"); } catch (e) { /* stessa origine */ }
+        if (!dentro || !dentro.textContent) { setTimeout(copia, 250); return; }
+        const pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true;
+        pre.textContent = dentro.textContent; document.body.appendChild(pre);
+      };
+      copia();
+    }, { once: true });
+    return;
+  }
   const mutazione = parametri.get("mutazione");
   if (mutazione === "raccolta") {
     const stile = document.createElement("style");
-    stile.textContent = "#contenuto .riga .fine { width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
+    // flex-basis prevale su width in un contenitore flessibile: va forzato anche flex, altrimenti la rottura non rompe
+    stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
     document.head.appendChild(stile);
   }
   const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel";
+  const visibile = (el) => {
+    const st = getComputedStyle(el), r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";
+  };
+  // un elemento tagliato da un contenitore con overflow nascosto (sfondi, locandine decorative) non esce dallo schermo
+  // eccezioni dichiarate: lo sfondo sfocato dell'app è più largo dello schermo apposta (non si vede oltre il bordo)
+  const DECORATIVI = "#sfondo-app";
+  const tagliato = (el, larghezza) => {
+    if (el.closest(DECORATIVI)) return true;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const o = getComputedStyle(a).overflowX;
+      if ((o === "hidden" || o === "clip") && a.getBoundingClientRect().right <= larghezza + 1) return true;
+    }
+    return false;
+  };
   const descrivi = (el) => {
     const id = el.id ? "#" + el.id : "";
     const classi = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(" ").filter(Boolean).slice(0, 3).join(".") : "";
@@ -936,14 +975,20 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     const larghezza = document.documentElement.clientWidth, elementiFuori = [], controlliPiccoli = [], testiPiccoli = [];
     for (const el of document.body.querySelectorAll("*")) {
       const st = getComputedStyle(el), r = el.getBoundingClientRect();
-      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorribili)) continue;
-      if (r.right > larghezza + 1) elementiFuori.push({ elemento: descrivi(el), destra: Math.round(r.right), larghezza: Math.round(r.width) });
+      if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorrevoli)) continue;
       const controllo = el.matches("button, [role='button'], input[type='checkbox'], input[type='radio']") ||
         (el.matches("a[href]") && st.display !== "inline");
-      if (controllo && (r.width < 40 || r.height < 32))
-        controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(r.width), altezza: Math.round(r.height) });
-      const diretto = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      if (diretto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {
+      const conTesto = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      // un contenitore o uno sfondo tagliato dal genitore va bene; un bottone o un testo oltre il bordo no
+      // (tagliato vuol dire che l'utente non lo vede o non lo può toccare)
+      if (r.right > larghezza + 1 && (controllo || conTesto || !tagliato(el, larghezza)) && !el.closest(DECORATIVI))
+        elementiFuori.push({ elemento: descrivi(el), destra: Math.round(r.right), larghezza: Math.round(r.width) });
+      // una casella dentro un'etichetta cliccabile si misura sull'etichetta (è quella che si tocca)
+      const zona = el.matches("input[type='checkbox'], input[type='radio']") && el.closest("label") ? el.closest("label").getBoundingClientRect() : r;
+      if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < 32))
+        controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(zona.width), altezza: Math.round(zona.height),
+          testo: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40) });
+      if (conTesto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {
         const px = parseFloat(st.fontSize);
         if (Number.isFinite(px) && px < 12) testiPiccoli.push({ elemento: descrivi(el), px, testo: (el.textContent || "").trim().slice(0, 48) });
       }
@@ -965,5 +1010,5 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }
     pre.textContent = JSON.stringify(report);
   };
-  window.addEventListener("load", () => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(misura)), 6500), { once: true });
+  window.addEventListener("load", () => setTimeout(misura, 6500), { once: true });
 })();

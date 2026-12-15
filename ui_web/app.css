@@ -1285,4 +1285,24 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .riga, .riga .corpo { min-width: 0; }
   .riga .fine { flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
   .riga .fine .bp { max-width: 100%; min-height: 40px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+  /* bersagli per il dito ancora sotto i 40 px (misurati a 412 e 390 px) */
+  .b-chiudi, .tondo, .consiglio .scarta { width: 44px; height: 44px; }
+  .segmenti button { height: 40px; }
+  .mini-serie { min-height: 40px; }
+  .fila-testa a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; }
+  /* il pallino resta sottile (background-clip: content-box), l'area toccabile è di 40 px */
+  .hero-punti button { min-width: 40px; padding-left: 10px; padding-right: 10px; }
+  /* .attivo ridefinisce «background» e azzererebbe il ritaglio: il pallino resta sottile anche da attivo */
+  .hero-punti button, .hero-punti button.attivo { background-clip: content-box; }
+  .hero-punti button.attivo { min-width: 58px; }   /* visibile 38 px, come prima: si capisce qual è */
+  .hero-punti button.attivo::after { inset: 14px 10px; }
+  /* avvisi della Home: sul telefono i bottoni vanno sotto il testo (prima il testo restava in una colonna stretta) */
+  .avviso-home { flex-wrap: wrap; }
+  .avviso-home .corpo { flex: 1 1 calc(100% - 56px); }
+  .avviso-home > .bp { flex: 1 1 auto; }
+  /* scelte a segmenti (es. «Riposo dopo» con «Altro…»): sul telefono vanno a capo invece di uscire dallo schermo */
+  .segmenti, .scelta-minuti { flex-wrap: wrap; max-width: 100%; height: auto; }
+  .opzione:has(.scelta-minuti), .opzione:has(.segmenti) { flex-wrap: wrap; }
+  .titolo-sezione .mini, .stagioni button .mini, .stagioni button[data-st] .mini, .ep .stato-ep { font-size: 12px; }
+  .tondo[style] { width: 44px !important; height: 44px !important; }   /* «Togli» della Raccolta ha 34 px nello stile */
 }

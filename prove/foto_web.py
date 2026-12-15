@@ -465,16 +465,19 @@ for nome, hash_ in pagine:
     for larghezza, altezza in ((412, 915), (390, 844)):
         base_query = base.split("#", 1)[0]
         sep = "&" if "?" in base_query else "?"
-        url = f"{base_query}{sep}misura=1{hash_}"
+        # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
+        url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-               "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={larghezza},{altezza}",
-               "--virtual-time-budget=12000", "--dump-dom", url]
+               "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size=800,{altezza}",
+               "--virtual-time-budget=20000", "--dump-dom", url]
         r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
         match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
         if not match:
             raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
         dati = json.loads(html.unescape(match.group(1)))
         chiave = f"{nome}@{larghezza}"
+        if dati["viewport"]["larghezza"] != larghezza:   # la prova deve misurare davvero la larghezza del telefono
+            raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
         esiti["responsive_mobile"][chiave] = dati
         errori = []
         if dati["overflowOrizzontale"]: errori.append("overflow orizzontale")
@@ -487,10 +490,10 @@ for nome, hash_ in pagine:
 # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
 base_query = base.split("#", 1)[0]
 sep = "&" if "?" in base_query else "?"
-url = f"{base_query}{sep}misura=1&mutazione=raccolta#/raccolta"
+url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&mutazione=raccolta#/raccolta"
 cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
-       "--virtual-time-budget=12000", "--dump-dom", url]
+       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
+       "--virtual-time-budget=20000", "--dump-dom", url]
 r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
 match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
 if not match: raise SystemExit("Prova di mutazione responsive: misura assente")

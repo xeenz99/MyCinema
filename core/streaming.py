@@ -58,7 +58,7 @@ def esegui_come_amministratore(script_ps, timeout=900):
         with open(file_script, "w", encoding="utf-8-sig") as f:
             f.write(f'$ESITO = "{file_esito}"\\n' + script_ps)
         comando = (f"$p = Start-Process powershell -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList "
-                   f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\\"{file_script}\\"'; "
+                   f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{file_script}\"'; "
                    f"$p.WaitForExit({timeout * 1000})")
         _ps(comando, timeout=timeout + 30)
         try:

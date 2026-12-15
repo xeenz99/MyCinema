@@ -18,6 +18,19 @@ def prova_eseguibile_trovato_senza_esecuzione():
     return "tailscale.exe cercato in PATH e Program Files"
 
 
+def prova_subprocess_tailscale_completamente_simulato():
+    from types import SimpleNamespace
+    exe = r"C:\Program Files\Tailscale\tailscale.exe"
+    with patch.object(tailscale, "eseguibile", return_value=exe), \\
+            patch.object(tailscale.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout='{"Self":{}}', stderr='')) as run:
+        stdout, errore = tailscale.esegui("status", "--json")
+    assert errore is None and stdout == '{"Self":{}}'
+    args, kwargs = run.call_args
+    assert args[0] == [exe, "status", "--json"]
+    assert kwargs["capture_output"] and kwargs["text"] and kwargs["timeout"] == 15
+    return "subprocess simulato: nessun processo Tailscale reale viene avviato"
+
+
 def prova_serve_simulato_senza_funnel():
     chiamate = []
     def finto(*args, **kwargs):
@@ -141,7 +154,7 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
 
 
 if __name__ == "__main__":
-    for prova in (prova_eseguibile_trovato_senza_esecuzione, prova_serve_simulato_senza_funnel,
+    for prova in (prova_eseguibile_trovato_senza_esecuzione, prova_subprocess_tailscale_completamente_simulato,\n                  prova_serve_simulato_senza_funnel,
                   prova_stato_nome_https_e_istruzioni_dns, prova_rollback_serve_se_nome_https_assente,
                   prova_errore_privilegi_senza_elevazione,
                   prova_azione_interruttore_https_salva_solo_se_serve_ok,

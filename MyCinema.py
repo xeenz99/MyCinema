@@ -435,9 +435,8 @@ class PaginaSincronizza(ctk.CTkFrame):
                     self.ultimo_giro = time.time()
                     self.finito_testo = "Sincronizzato ✓"
                     self._programma_ui(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
-                    if automatico:
-                        self.app.notifica("Telefono sincronizzato", f"La cartella {os.path.basename(self.pc.get())} "
-                                                                    "è aggiornata sul telefono.")
+                    # niente notifica «Telefono sincronizzato»: appariva a ogni giro automatico ed era fastidiosa
+                    # (richiesta dell'utente). Restano solo gli avvisi utili: telefono pieno e «✓ L'ho visto».
             except Exception as exc:
                 logging.exception("sincronizza")
                 self.scrivi(f"Errore: {exc}")

@@ -754,6 +754,18 @@ function cardOnline(t, rif) {
 
 // ------------------------------------------------------------------ player web locale
 let PLAYER = null, HLS_SCRIPT = null;
+// icone del player (SVG, nitide a ogni dimensione)
+const PIC = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
+  pausa: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.2 6.3v11.4a.6.6 0 0 1-.95.49L3.1 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49zM20.4 6.3v11.4a.6.6 0 0 1-.95.49L12.3 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49z" fill="currentColor"/></svg>',
+  avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L13.75 5.81a.6.6 0 0 0-.95.49zM3.6 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L4.55 5.81a.6.6 0 0 0-.95.49z" fill="currentColor"/></svg>',
+  ingranaggio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  schermo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  successivo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.5v11a1 1 0 0 0 1.5.85l8.2-5.5a1 1 0 0 0 0-1.7L7.5 5.65A1 1 0 0 0 6 6.5z" fill="currentColor"/><rect x="16.5" y="5.5" width="2.5" height="13" rx="1" fill="currentColor"/></svg>',
+  tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+};
 function caricaHlsLocale() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (HLS_SCRIPT) return HLS_SCRIPT;
@@ -789,23 +801,32 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Lettore video");
-  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">×</button>' +
+  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">' + PIC.chiudi + '</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
+    '<button type="button" data-azione="play" class="player-centro-play" aria-label="Pausa">' + PIC.pausa + '</button>' +
+    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button></div>' +
     '<button type="button" class="player-salta" hidden data-salta></button>' +
     '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>Guarda ora</button><button type="button" class="bp" data-prossimo-annulla>Annulla</button></span></div>' +
     '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
-    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">Ⅱ</button>' +
-    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">−10</button>' +
+    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">' + PIC.pausa + '</button>' +
+    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
     '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
-    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">+10</button>' +
+    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
+    '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
+    '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
+    '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
+    '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
-    '<button type="button" data-azione="schermo" aria-label="Schermo intero">⛶</button>' +
-    '<button type="button" data-azione="successivo" hidden>Episodio successivo</button>' +
-    '<button type="button" data-azione="guarda-tv">Guarda su TV…</button></div>';
+    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>';
   document.body.appendChild(root);
+  // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
+  // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:
+  // basta girare il telefono, e in verticale resta la disposizione per il verticale.
+  if (anteprima !== true && matchMedia("(pointer: coarse)").matches) schermoInteroOrizzontale(root, true);
   const video = $(".player-video", root), barra = $('[data-azione="barra"]', root);
   const tempo = $('[data-player-tempo]', root);
   const titoloPlayer = $(".player-titolo", root);
@@ -916,6 +937,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
       }
       stato.info = info; stato.sid = info.sessione;
+      // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
+      const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || "Riproduzione";
+      stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
+      titoloPlayer.textContent = stato.nome;
       stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
@@ -944,8 +969,6 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           stato.sid = null;
           dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
           stato.audio = null; stato.audioEsplicito = false;
-          stato.nome = stato.nome.replace(/\s+S\d+E\d+$/i, "") + " " + sxey(dati.st, dati.ep);
-          titoloPlayer.textContent = stato.nome;
           await avviaFlusso(0);
         };
       } else successivo.hidden = true;
@@ -1010,7 +1033,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
     else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
-    else if (az === "schermo") { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+    else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
       const nomeTv = stato.nome;
@@ -1023,8 +1046,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
   });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
-  video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
-  video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });
+  video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", "Pausa"); }));
+  video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", "Riproduci"); }));
+  // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori
+  const pannello = $(".player-pannello", root), ingranaggio = $('[data-azione="ingranaggio"]', root);
+  const apriPannello = (aperto) => { pannello.hidden = !aperto; ingranaggio.setAttribute("aria-expanded", String(aperto)); };
+  ingranaggio.addEventListener("click", (ev) => { ev.stopPropagation(); apriPannello(pannello.hidden); });
+  root.addEventListener("click", (ev) => { if (!pannello.hidden && !ev.target.closest(".player-pannello, [data-azione='ingranaggio']")) apriPannello(false); });
+  pannello.addEventListener("change", () => setTimeout(() => apriPannello(false), 150));
   // «Prossimo episodio» come nelle app di streaming: compare negli ultimi 30 secondi e, a fine episodio,
   // parte da solo dopo 10 secondi (Annulla lo ferma). Resta visibile anche quando i comandi sono nascosti.
   const cartaProssimo = $(".player-prossimo", root), testoProssimo = $("[data-prossimo-testo]", root);
@@ -1085,18 +1114,25 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
   let timerComandi = null, eraNascosto = false;
+  const sovrapposti = () => matchMedia("(max-height: 560px)").matches;   // comandi sopra il video
   const mostraComandi = () => {
     root.classList.remove("comandi-nascosti");
     clearTimeout(timerComandi);
     timerComandi = setTimeout(() => {
-      if (!video.paused && !stato.chiuso && matchMedia("(max-height: 560px)").matches &&
+      if (!video.paused && !stato.chiuso && sovrapposti() && $(".player-pannello", root).hidden &&
           !root.querySelector(".player-comandi").contains(document.activeElement)) root.classList.add("comandi-nascosti");
     }, 3000);
   };
   root.addEventListener("pointerdown", () => { eraNascosto = root.classList.contains("comandi-nascosti"); mostraComandi(); });
   root.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse") mostraComandi(); });
   video.addEventListener("click", () => {
-    if (eraNascosto) { eraNascosto = false; return; }   // il primo tocco fa solo ricomparire i comandi
+    if (!pannello.hidden) return;   // con il pannello ⚙ aperto il tocco lo chiude soltanto
+    if (sovrapposti()) {
+      // comandi sopra il video: il tocco li mostra o li nasconde, la pausa si fa col pulsante al centro
+      if (eraNascosto) { eraNascosto = false; return; }
+      if (!video.paused) { clearTimeout(timerComandi); root.classList.add("comandi-nascosti"); }
+      return;
+    }
     if (video.paused) video.play().catch(() => {}); else video.pause();
   });
   video.addEventListener("play", mostraComandi);
@@ -1129,10 +1165,28 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   }
   await avviaFlusso(riprendi || 0);
 }
+function schermoInteroOrizzontale(el, telefono = false) {
+  try {
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : null;
+    if (p && p.then) p.then(() => {
+      // sul telefono il player vive solo a schermo intero e in orizzontale: uscendo (Indietro) si chiude
+      if (telefono && PLAYER && PLAYER.root === el) { PLAYER.soloSchermoIntero = true; el.classList.add("telefono-pieno"); }
+      return screen.orientation?.lock?.("landscape");
+    }).catch(() => {});
+  } catch (e) { /* schermo intero non disponibile: resta nella pagina */ }
+}
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) chiudiPlayer();
+});
+function esciSchermoIntero() {
+  try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
 async function chiudiPlayer() {
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   stato.chiuso = true;
+  esciSchermoIntero();
   if (stato.ping) clearInterval(stato.ping);
   window.removeEventListener("pagehide", stato.pagehide);
   document.removeEventListener("keydown", stato.tasti);

@@ -414,7 +414,13 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
           ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"), ("18_tv_fuori_casa", "#/streaming"),
           ("19_telefono", "#/telefono"), ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
-          ("22_impostazioni", "#/impostazioni")]
+          ("22_impostazioni_generale", "#/impostazioni/generale"),
+          ("23_impostazioni_visione", "#/impostazioni/visione"),
+          ("24_impostazioni_pulizia", "#/impostazioni/pulizia"),
+          ("25_impostazioni_notifiche", "#/impostazioni/notifiche"),
+          ("26_impostazioni_telefono", "#/impostazioni/telefono"),
+          ("27_impostazioni_profili", "#/impostazioni/profili"),
+          ("28_impostazioni_backup", "#/impostazioni/backup")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
 for nome, hash_ in pagine:
@@ -422,7 +428,7 @@ for nome, hash_ in pagine:
         impostazioni.imposta("streaming_scheda", schede_tv[nome])
     dest = os.path.join(USCITA, f"{nome}.png")
     altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                               "22_impostazioni", "19_telefono") else 900
+                               "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono") else 900
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
            f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)

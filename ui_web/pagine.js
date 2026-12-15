@@ -529,7 +529,7 @@ function paginaSenzaCartella(titolo) {
     nav.addEventListener("click",e=>{const b=e.target.closest("[data-sezione]");if(b)seleziona(b.dataset.sezione);});
     cerca.querySelector("input").addEventListener("input",e=>{
       const q=e.target.value.trim().toLocaleLowerCase("it");
-      if(!q){seleziona(iniziale,false);return;}
+      if(!q){for(const [id] of gruppi){pannelli[id].querySelectorAll(".riquadro").forEach(row=>row.hidden=false);nav.querySelector('[data-sezione="'+id+'"]').hidden=false;}seleziona(iniziale,false);return;}
       let prima=null;
       for(const [id] of gruppi){
         const p=pannelli[id], righe=[...p.querySelectorAll(".riquadro")];

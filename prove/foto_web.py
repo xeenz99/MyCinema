@@ -547,12 +547,28 @@ def verifica_impostazioni_dom():
           window.__inputPrima=input;
           document.querySelector('[data-sezione="generale"]').click();
           await new Promise(ok=>setTimeout(ok,350));
-          return {stessoNodo:document.querySelector('#cerca-impostazione')===window.__inputPrima,
-            hash:location.hash, pannelloGenerale:!document.querySelector('#impostazioni-generale').hidden};
+          const stessoNodo=document.querySelector('#cerca-impostazione')===window.__inputPrima;
+          const hash=location.hash;
+          input.value='__nessuna_impostazione_con_questo_nome__';
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          await new Promise(ok=>setTimeout(ok,150));
+          const messaggioVuoto=!document.querySelector('#impostazioni-vuoto').hidden;
+          input.value='';
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          await new Promise(ok=>setTimeout(ok,150));
+          const schedeRipristinate=[...document.querySelectorAll('.impostazioni-tab')].every(b=>!b.hidden);
+          const generaleRipristinata=!document.querySelector('#impostazioni-generale').hidden;
+          history.back();
+          await new Promise(ok=>setTimeout(ok,450));
+          return {stessoNodo,hash,messaggioVuoto,schedeRipristinate,generaleRipristinata,
+            indietro:location.hash,backupDopoIndietro:!document.querySelector('#impostazioni-backup').hidden,
+            stessoNodoDopoIndietro:document.querySelector('#cerca-impostazione')===window.__inputPrima};
         })()""")
         assert clic and clic.get("stessoNodo"), f"Il clic su una scheda ha ridisegnato la pagina: {clic}"
-        assert clic.get("hash") == "#/impostazioni/generale" and clic.get("pannelloGenerale"), f"Hash/pannello non aggiornati: {clic}"
-        esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_senza_rerender": clic}
+        assert clic.get("hash") == "#/impostazioni/generale" and clic.get("generaleRipristinata"), f"Hash/pannello non aggiornati: {clic}"
+        assert clic.get("messaggioVuoto") and clic.get("schedeRipristinate"), f"Ricerca vuota o reset ricerca non funzionante: {clic}"
+        assert clic.get("indietro") == "#/impostazioni/backup" and clic.get("backupDopoIndietro") and clic.get("stessoNodoDopoIndietro"), f"Indietro non ripristina la sezione senza rerender: {clic}"
+        esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:
         if ws:

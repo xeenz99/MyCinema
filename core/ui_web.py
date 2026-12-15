@@ -468,7 +468,9 @@ class Server:
             return False
         impronta = hashlib.sha256(tok.encode()).hexdigest()
         sessioni = impostazioni.carica().get("web_sessioni") or {}
-        return any(secrets.compare_digest(impronta, k) for k in sessioni)
+        ora = time.time()
+        return any(secrets.compare_digest(impronta, k) and isinstance(v, dict)
+                   and float(v.get("scadenza") or 0) > ora for k, v in sessioni.items())
 
     def accedi(self, pin, nome):
         ora = time.time()
@@ -483,7 +485,8 @@ class Server:
         sessioni = dict(impostazioni.carica().get("web_sessioni") or {})
         # nel file delle impostazioni resta solo l'impronta: chi lo legge non può entrare
         sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:80],
-                                                              "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M")}
+                                                              "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
+                                                              "scadenza": ora + 30 * 24 * 3600}
         impostazioni.imposta("web_sessioni", sessioni)
         return tok, None
 
@@ -544,6 +547,16 @@ class Server:
                 # Prima qui partiva un AttributeError e la richiesta finiva in un errore 500 invece del 403.
                 return bool(getattr(getattr(self, "server", None), "remoto", False))
 
+            def _origine_ok(self):
+                """Blocca POST cross-origin dal browser: il telefono usa sempre la stessa origine HTTP."""
+                try:
+                    origine = urllib.parse.urlsplit((getattr(self, "headers", None) or {}).get("Origin") or "")
+                    host = (getattr(self, "headers", None) or {}).get("Host") or ""
+                    return bool(origine.scheme == "http" and origine.netloc and
+                                origine.netloc.lower() == host.lower() and not origine.username and not origine.password)
+                except Exception:
+                    return False
+
             def _ok(self, q):
                 """Accesso alle API: dal telefono solo con la sessione del PIN (la chiave locale non basta),
                 in locale solo con la chiave. Qualsiasi errore durante il controllo vale come «no»."""
@@ -568,11 +581,13 @@ class Server:
                     return self._statico(u.path)
                 except Exception as exc:
                     logging.exception("ui web GET %s", u.path)
-                    return self._manda(500, {"errore": str(exc)})
+                    return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
 
             def do_POST(self):
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
+                if self.remoto and not self._origine_ok():
+                    return self._manda(403, {"errore": "origine"})
                 if self.remoto and u.path == "/api/accedi":
                     try:
                         n = int(self.headers.get("Content-Length") or 0)
@@ -586,7 +601,7 @@ class Server:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(corpo)))
-                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax")
+                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax")
                     self.end_headers()
                     self.wfile.write(corpo)
                     return None
@@ -600,7 +615,7 @@ class Server:
                     return self._manda(200, server.azione(u.path, corpo))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
-                    return self._manda(500, {"errore": str(exc)})
+                    return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
 
             def _statico(self, percorso):
                 base = os.path.realpath(cartella_web())
@@ -641,8 +656,9 @@ class Server:
                 if percorso == "/api/dispositivi":
                     try:
                         return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
-                    except Exception as exc:
-                        return self._manda(200, {"dispositivi": [], "errore": str(exc)})
+                    except Exception:
+                        logging.exception("dispositivi Jellyfin dalla web app")
+                        return self._manda(200, {"dispositivi": [], "errore": "Dispositivi non disponibili"})
                 return self._manda(404, {"errore": "non trovato"})
 
         self._gestore = Gestore

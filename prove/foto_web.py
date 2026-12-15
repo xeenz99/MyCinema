@@ -763,6 +763,10 @@ for nome, hash_ in pagine:
         if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
         if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")
         if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
+        if nome == "29_genere_dramma":
+            for selettore in (".filtri button", ".chip-generi button"):
+                piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]
+                if piccoli: errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
         if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
         print("responsive", chiave, "OK")
 

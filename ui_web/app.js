@@ -733,7 +733,7 @@ function paginaGenere(genere) {
         <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
       ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire</h2><p class="spiega">${esc(d.errore_scoperta || "Nessun altro titolo trovato per questo genere.")}</p></section>` : ""}
     </div>`;
-    $("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
+    $$("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
       const [k, v] = b.dataset.genereFiltro.split(":");
       const chiave = { tipo: "tipo", stato: "stato", dove: "dove", ordina: "ordina" }[k];
       const valore = v === "in_corso" && f.tipo === "film" ? "tutti" : v;
@@ -741,14 +741,14 @@ function paginaGenere(genere) {
       if (chiave === "tipo" && valore === "film" && f.stato === "in_corso") patch.stato = "tutti";
       aggiornaHashGenere(patch);
     }));
-    $("[data-genere-altro]").forEach((b) => b.addEventListener("click", () => {
+    $$("[data-genere-altro]").forEach((b) => b.addEventListener("click", () => {
       const valori = f.altri.filter((x) => norm(x) !== norm(b.dataset.genereAltro));
       if (!selezionati.has(norm(b.dataset.genereAltro))) valori.push(b.dataset.genereAltro);
       aggiornaHashGenere({ altro: valori });
     }));
     const reset = $("#b-genere-reset");
     if (reset) reset.addEventListener("click", () => { location.hash = "#/genere/" + encodeURIComponent(genere); });
-    $("#genere-scoperta [data-cerca-lista]").forEach((b) => b.addEventListener("click", async () => {
+    $$("#genere-scoperta [data-cerca-lista]").forEach((b) => b.addEventListener("click", async () => {
       const i = Number((b.dataset.cercaLista || "").replace("genere-", ""));
       const t = scoperta[i];
       if (!t || !t.voce) return;

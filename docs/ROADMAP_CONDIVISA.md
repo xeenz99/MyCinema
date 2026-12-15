@@ -217,3 +217,35 @@ Regole operative:
 
 **Obiettivo comune: portare MyCinema 1.8.0 a una prima beta affidabile, senza compromettere i dati degli
 utenti.**
+
+---
+
+## 11. ROADMAP AGGIORNATA (16/12/2026)
+
+### 1.8.0-beta.2 — in collaudo
+Player nel browser (PC e telefono, stile Netflix: schermo intero in orizzontale, comandi al centro, ⚙ con
+audio/sottotitoli/«Guarda su TV», Salta sigla, Prossimo episodio, posizione inviata a Jellyfin), «Da recuperare»
+cliccabile, generi in italiano, elenchi aggiornati dopo la pulizia, niente notifica «Telefono sincronizzato».
+
+### 1.8.0-beta.3 — in lavorazione (ChatGPT, revisione di Claude)
+- [x] Blocco 18 — Impostazioni riorganizzate in 7 sezioni (approvato, `chatgpt/impostazioni-3` @ `7394bf8`).
+- [x] Blocco 19 — HTTPS con Tailscale e web app installabile (approvato, `chatgpt/https-tailscale` @ `65c3bdc`).
+- [ ] Blocco 20 — Pagina dei generi cliccabili, con filtri (tipo, stato, sul PC/da scoprire, generi combinati, ordine).
+- [ ] Player: qualità adattata alla rete, schermo intero su iPhone, documentazione (`docs/PLAYER.md`).
+- [ ] Tema «MyCinema» per Jellyfin (CSS personalizzato, anche sulla TV Samsung) con pulsante per applicarlo/toglierlo.
+- [ ] Invio diretto alla TV Samsung (DLNA), senza dipendere dall'app Jellyfin aperta — da valutare.
+- [ ] Prova del «Torna indietro» (`prove_rollback`, ripiego dell'avviatore) instabile su Windows per l'ordine degli
+      orari dei file: rendere il segno di ritorno successivo agli archivi esportati.
+- [ ] Installer: messaggio «chiudi MyCinema dall'icona vicino all'orologio» quando una versione vecchia non si chiude da sola.
+
+### Dopo la beta.3
+- [ ] **Lingua inglese** in tutta l'app (web app, notifiche, installer) e **selettore della lingua** in Impostazioni →
+      Generale (italiano/inglese, predefinita quella di Windows). Richiede di raccogliere tutti i testi in file di
+      traduzione (`it`, `en`) e di usare la lingua scelta anche per TMDB e per i generi.
+- [ ] Togliere la vecchia grafica (customtkinter) dopo aver portato nella web app le pagine che esistono solo lì.
+- [ ] Alleggerire le dipendenze (OpenCV/numpy → ffprobe/ffmpeg) e dividere i file più grandi.
+- [ ] Prove mancanti per `sottotitoli`, `cornice_web`, `versione`; più prove per `migrazione` e `coordinatore`.
+- [ ] Sottotitoli italiani da OpenSubtitles direttamente dal player; gestione dello spazio (duplicati); notifiche
+      delle nuove uscite; statistiche mensili e annuali; web app sulla TV come catalogo e telecomando.
+- [ ] **1.8.0 stabile.**
+- [ ] MyCinema Downloader, solo da fonti scelte e autorizzate dall'utente.

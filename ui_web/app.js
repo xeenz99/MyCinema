@@ -1141,6 +1141,13 @@ async function vai() {
   clearInterval(window.timerPagina);
   const precedente = ultimaRotta;
   const { pagina, arg } = rotta();
+  // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
+  // conserva nodo di ricerca, gestori e posizione di scorrimento.
+  if (pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
+    ultimaRotta = location.hash || "#/impostazioni";
+    window.selezionaSezioneImpostazioni(arg || "generale", false);
+    return;
+  }
   if ((pagina === "film" || pagina === "serie") && precedente.startsWith("#/elenco/")) {
     ritornoDettaglio = precedente;
   }

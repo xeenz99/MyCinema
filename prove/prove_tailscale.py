@@ -34,6 +34,20 @@ def prova_serve_simulato_senza_funnel():
     return "Serve attiva/disattiva simulata, nessun Funnel e nessun processo reale"
 
 
+def prova_rollback_serve_se_nome_https_assente():
+    chiamate = []
+    def finto(*args, **kwargs):
+        chiamate.append(args)
+        if args == ("status", "--json"):
+            return ('{"Self":{}}', None)
+        return ("", None)
+    with patch.object(tailscale, "esegui", side_effect=finto):
+        risultato = tailscale.imposta(True)
+    assert not risultato["ok"]
+    assert chiamate[-1] == ("serve", "--https=443", "off")
+    return "Serve disattivata se non si ottiene un nome HTTPS utilizzabile"
+
+
 def prova_stato_nome_https_e_istruzioni_dns():
     with patch.object(tailscale, "esegui", return_value=('{"Self":{"DNSName":"my-pc.example.ts.net."}}', None)):
         st = tailscale.stato()
@@ -105,7 +119,7 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
 
 if __name__ == "__main__":
     for prova in (prova_eseguibile_trovato_senza_esecuzione, prova_serve_simulato_senza_funnel,
-                  prova_stato_nome_https_e_istruzioni_dns, prova_errore_privilegi_senza_elevazione,
+                  prova_stato_nome_https_e_istruzioni_dns, prova_rollback_serve_se_nome_https_assente,\n                  prova_errore_privilegi_senza_elevazione,
                   prova_azione_interruttore_https_salva_solo_se_serve_ok,
                   prova_manifest_e_service_worker_senza_cache_api_video):
         print("OK", prova())

@@ -1389,3 +1389,26 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 a.mini-poster { display: block; flex-shrink: 0; }
 .link-titolo { color: inherit; text-decoration: none; }
 .link-titolo:hover, .link-titolo:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Blocco 18 — navigazione e layout delle impostazioni */
+.impostazioni-strumenti{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start;margin:0 0 18px}
+.impostazioni-cerca{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--riquadro);color:var(--testo-secondario)}
+.impostazioni-cerca input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--testo);font:inherit;font-size:14px}
+.impostazioni-menu{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.impostazioni-tab{min-height:40px;padding:8px 12px;border:1px solid var(--bordo);border-radius:10px;background:var(--riquadro);color:var(--testo);font:inherit;font-size:13px;cursor:pointer}
+.impostazioni-tab.attivo{border-color:var(--accento);background:var(--accento-tenue);color:var(--testo)}
+.impostazioni-contenuto{min-width:0}
+.impostazioni-pannello{min-width:0}
+.impostazioni-pannello[hidden],.impostazioni-tab[hidden],.impostazioni-pannello .riquadro[hidden]{display:none!important}
+.impostazioni-titolo{margin:0 0 14px;font-size:20px}
+.impostazioni-pannello .riquadro{margin-bottom:14px}
+@media(max-width:640px){
+ .impostazioni-strumenti{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+ .impostazioni-cerca{width:100%;box-sizing:border-box}
+ .impostazioni-menu{width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px;scrollbar-width:thin}
+ .impostazioni-tab{flex:0 0 auto;min-height:40px;font-size:12px;white-space:nowrap}
+ .impostazioni-titolo{font-size:18px}
+ .impostazioni-pannello .opzione{min-width:0}
+ .impostazioni-pannello .opzione .testo-op{min-width:0}
+ .impostazioni-pannello .opzione .testo-op small{font-size:12px}
+}

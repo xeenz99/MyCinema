@@ -38,22 +38,39 @@ def imposta_repo(nome):
         json.dump({"repo": nome.strip()}, f)
 
 
-def numero(v):
-    """'v1.10.2' -> (1, 10, 2): confronto corretto anche con numeri a due cifre."""
-    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3]) or (0,)
-
-
-def installato():
-    return getattr(sys, "frozen", False)
-
-
 def _chiave_versione(valore):
-    """Ordina versioni stabili e beta: 1.8.0-beta.2 < 1.8.0-beta.10 < 1.8.0."""
-    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", valore or "", re.I)
+    """Chiave SemVer per stabili e beta: beta.N precede la stabile corrispondente."""
+    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", str(valore or ""), re.I)
     if not m:
-        return (0, 0, 0, 0, 0)
+        return None
     major, minor, patch, beta = m.groups()
-    return (int(major), int(minor), int(patch), 0 if beta else 1, int(beta or 0))
+    return (int(major), int(minor), int(patch), 0 if beta is not None else 1, int(beta or 0))
+
+
+def numero(v):
+    """Restituisce la chiave ordinabile della versione, oppure None se il formato non è valido."""
+    return _chiave_versione(v)
+
+
+def _piu_nuova(candidata, attuale):
+    """Una versione non leggibile, da entrambi i lati, non partecipa al confronto."""
+    nuova, installata = _chiave_versione(candidata), _chiave_versione(attuale)
+    return nuova is not None and installata is not None and nuova > installata
+
+
+def versione_windows(valore):
+    """Converte una versione MyCinema in quattro componenti numeriche per VersionInfoVersion."""
+    m = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-beta\\.(\\d+))?", str(valore or ""), re.I)
+    if not m:
+        raise ValueError("Versione MyCinema non valida per Windows")
+    major, minor, patch, beta = m.groups()
+    return f"{int(major)}.{int(minor)}.{int(patch)}.{int(beta or 0)}"
+
+
+def _tag_versione(rel):
+    tag = str(rel.get("tag_name") or "")
+    versione = tag[1:] if tag[:1].lower() == "v" else tag
+    return versione if _chiave_versione(versione) is not None else None
 
 
 def _info_release(rel, beta=False):
@@ -65,7 +82,7 @@ def _info_release(rel, beta=False):
 
 
 def controlla(timeout=10, canale="stabile"):
-    """Cerca solo stabili per default; le beta richiedono una richiesta esplicita."""
+    """Il canale stabile vede solo latest; il beta vede la beta o stabile più nuova."""
     r = repo()
     if not r:
         raise RuntimeError("Repository degli aggiornamenti non impostato.")
@@ -73,7 +90,8 @@ def controlla(timeout=10, canale="stabile"):
         req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             rel = json.loads(resp.read().decode())
-        if _chiave_versione((rel.get("tag_name") or "").lstrip("vV")) <= _chiave_versione(VERSIONE):
+        versione = _tag_versione(rel)
+        if rel.get("draft") or rel.get("prerelease") or not versione or not _piu_nuova(versione, VERSIONE):
             return None
         return _info_release(rel)
     if canale != "beta":
@@ -81,15 +99,22 @@ def controlla(timeout=10, canale="stabile"):
     req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases?per_page=30", headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         releases = json.loads(resp.read().decode())
-    attuale = _chiave_versione(VERSIONE)
+    candidati = []
     for rel in releases:
-        if not rel.get("prerelease") or rel.get("draft"):
+        if rel.get("draft"):
             continue
-        versione = (rel.get("tag_name") or "").lstrip("vV")
-        chiave = _chiave_versione(versione)
-        if chiave > attuale:
-            return _info_release(rel, beta=True)
-    return None
+        versione = _tag_versione(rel)
+        if not versione or not _piu_nuova(versione, VERSIONE):
+            continue
+        beta = bool(rel.get("prerelease"))
+        # Non fidarsi del solo flag GitHub: tag beta e flag prerelease devono concordare.
+        if beta != ("-beta." in versione.lower()):
+            continue
+        candidati.append((_chiave_versione(versione), rel, beta))
+    if not candidati:
+        return None
+    _, migliore, beta = max(candidati, key=lambda x: x[0])
+    return _info_release(migliore, beta=beta)
 
 
 def novita_versione(versione=VERSIONE, timeout=10):

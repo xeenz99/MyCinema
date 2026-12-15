@@ -605,6 +605,9 @@ def prova_finestra():
             # sostituisce la vecchia attesa fissa di otto secondi.
             barra = attendi(lambda: True if (rett() and client() and
                             client()[1] - rett()[1] <= 10) else None, timeout=20)
+            if not barra:
+                risultato["motivo"] = "barra integrata non pronta entro 20 secondi"
+                return risultato
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area

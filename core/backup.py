@@ -319,10 +319,10 @@ def _mb(byte):
 
 def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
          avanzamento=None):
-    iniziato = time.perf_counter()
-    """avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
-    scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti)."""
+    scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti).
+    avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
+    iniziato = time.perf_counter()
     if scadenza:
         stop = _StopConScadenza(stop, scadenza)
     base = destinazione()

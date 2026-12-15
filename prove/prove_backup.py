@@ -867,11 +867,14 @@ class ProveBackup(unittest.TestCase):
         for errore in (backup.BackupParzialeError("copia parziale"), OSError("errore")):
             with mock.patch.object(backup, "_fai", side_effect=errore), \
                  mock.patch.object(backup, "_registra_esito"):
-                livello = "WARNING" if isinstance(errore, backup.BackupParzialeError) else "ERROR"
-                with self.assertLogs(level=livello) as registri:
+                atteso = "WARNING:root:backup: parziale" if isinstance(errore, backup.BackupParzialeError) \
+                    else "ERROR:root:backup: fallito"
+                # livello INFO: la riga «completato» è INFO, con WARNING la prova non potrebbe vederla
+                with self.assertLogs(level="INFO") as registri:
                     with self.assertRaises(type(errore)):
                         backup.fai(log=lambda *_: None)
-                self.assertFalse(any("completato" in r for r in registri.output))
+                self.assertTrue(any(r.startswith(atteso) for r in registri.output), registri.output)
+                self.assertFalse(any("completato" in r for r in registri.output), registri.output)
 
     def test_ripristino_completo_registra_nome_file_e_nessun_percorso(self):
         with tempfile.TemporaryDirectory(prefix="PERCORSO_TRAPPOLA_") as base:
@@ -918,10 +921,11 @@ class ProveBackup(unittest.TestCase):
                  mock.patch.object(backup, "_copia_per_ripristino", side_effect=copia), \
                  mock.patch.object(backup, "_sincronizza_ripristino", side_effect=[RuntimeError("errore prova"), None]), \
                  mock.patch.object(backup, "_scrivi_journal_ripristino"):
-                with self.assertLogs(level="ERROR") as registri:
+                with self.assertLogs(level="INFO") as registri:   # «completato» è INFO
                     with self.assertRaises(RuntimeError):
                         backup.ripristina_mycinema("backup-nominato")
-            self.assertFalse(any("completato" in r for r in registri.output))
+            self.assertTrue(any(r.startswith("ERROR:root:ripristino") for r in registri.output), registri.output)
+            self.assertFalse(any("completato" in r for r in registri.output), registri.output)
             self.assertNotIn(base, "\n".join(registri.output))
 
     def test_ripristino_profilo_registra_nome_file_e_nessun_percorso(self):
@@ -984,10 +988,11 @@ class ProveBackup(unittest.TestCase):
                  mock.patch.object(backup, "_scrivi_journal_ripristino", side_effect=OSError("errore prova")), \
                  mock.patch.object(profili, "carica", return_value=registro), \
                  mock.patch.object(profili, "_valida"):
-                with self.assertLogs(level="ERROR") as registri:
+                with self.assertLogs(level="INFO") as registri:   # «completato» è INFO
                     with self.assertRaises(RuntimeError):
                         backup.ripristina_profilo("backup-nominato", "secondario")
-            self.assertFalse(any("completato" in r for r in registri.output))
+            self.assertTrue(any(r.startswith("ERROR:root:ripristino") for r in registri.output), registri.output)
+            self.assertFalse(any("completato" in r for r in registri.output), registri.output)
             self.assertNotIn(base, "\n".join(registri.output))
 
 if __name__ == "__main__":

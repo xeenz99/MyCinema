@@ -1,5 +1,6 @@
 """Prove dedicate al controllo non distruttivo dell'archivio SQLite."""
 
+import json
 import os
 import sqlite3
 import sys

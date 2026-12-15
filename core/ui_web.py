@@ -256,10 +256,20 @@ class Dati:
         from core import archivio
         try:
             per_id = {x["id"]: x for x in serie_brevi}
-            archivio.ricorda(
-                {catalogo.chiave(s["nome"]): archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
-                 for s in a.analisi or []},
-                {catalogo.chiave(t): archivio.scheda_film(t, an, info_film.get(p)) for t, an, p in a.film or []})
+            precedente = archivio.carica()
+            schede_serie, schede_film = {}, {}
+            for s in a.analisi or []:
+                chiave = catalogo.chiave(s["nome"])
+                scheda = archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
+                scheda["generi"] = (s.get("info") or {}).get("generi") or (precedente.get("serie", {}).get(chiave) or {}).get("generi") or []
+                schede_serie[chiave] = scheda
+            for titolo, anno, percorso in a.film or []:
+                chiave = catalogo.chiave(titolo)
+                info = info_film.get(percorso) or {}
+                scheda = archivio.scheda_film(titolo, anno, info)
+                scheda["generi"] = info.get("generi") or (precedente.get("film", {}).get(chiave) or {}).get("generi") or []
+                schede_film[chiave] = scheda
+            archivio.ricorda(schede_serie, schede_film)
             ks, kf = archivio.presenti(a.analisi, a.film)
             serie, film = archivio.non_piu_sul_pc(dv, ks, kf)
         except Exception:
@@ -275,14 +285,16 @@ class Dati:
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "episodi": 0, "totale": totale,
-                "visti": x["visti"], "mancanti": 0, "per_stagione": [], "tmdb": sc.get("tmdb")})
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": sc.get("generi") or [],
+                "episodi": 0, "totale": totale, "visti": x["visti"], "mancanti": 0,
+                "per_stagione": [], "tmdb": sc.get("tmdb")})
         for x in film:
             sc = x["scheda"] or {}
             out["film"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": "film", "titolo": sc.get("titolo") or x["nome"],
                 "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or str(x.get("anno") or ""),
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "visto": True, "tmdb": sc.get("tmdb")})
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": sc.get("generi") or [],
+                "visto": True, "tmdb": sc.get("tmdb")})
         for v in out.values():
             v.sort(key=lambda t: t["titolo"].lower())
         return out

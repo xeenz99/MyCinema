@@ -737,7 +737,9 @@ function paginaGenere(genere) {
       const [k, v] = b.dataset.genereFiltro.split(":");
       const chiave = { tipo: "tipo", stato: "stato", dove: "dove", ordina: "ordina" }[k];
       const valore = v === "in_corso" && f.tipo === "film" ? "tutti" : v;
-      aggiornaHashGenere({ [chiave]: valore });
+      const patch = { [chiave]: valore };
+      if (chiave === "tipo" && valore === "film" && f.stato === "in_corso") patch.stato = "tutti";
+      aggiornaHashGenere(patch);
     }));
     $("[data-genere-altro]").forEach((b) => b.addEventListener("click", () => {
       const valori = f.altri.filter((x) => norm(x) !== norm(b.dataset.genereAltro));
@@ -1477,7 +1479,7 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
     document.head.appendChild(stile);
   }
-  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu";
+  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu, .pagina-genere .genere-filtro-riga .filtri, .pagina-genere .genere-filtro-riga .chip-generi";
   const visibile = (el) => {
     const st = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";

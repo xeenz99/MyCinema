@@ -65,6 +65,10 @@ class ProveBackup(unittest.TestCase):
                     backup.fai(log=lambda *_: None, scadenza=60)
             self.assertEqual(os.listdir(destinazione), [])   # niente copia a metà, niente «(in corso»
 
+    def test_backup_automatico_mai_due_insieme(self):
+        sorgente = open(os.path.join(os.path.dirname(QUI), "MyCinema.py"), encoding="utf-8").read()
+        self.assertIn('any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])', sorgente)
+
     def test_backup_non_gira_in_modalita_sfondo(self):
         from core import attivita
         self.assertFalse("Backup di MyCinema e Jellyfin".startswith(attivita.IN_SFONDO))

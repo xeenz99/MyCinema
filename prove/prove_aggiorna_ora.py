@@ -60,5 +60,34 @@ class ProveAggiornaOra(unittest.TestCase):
         avvia.assert_not_called()
 
 
+
+def _prima_di_aggiornare_vera():
+    """La funzione vera di MyCinema.py (senza importare tutto il programma, che vuole Tk)."""
+    import ast
+    import logging
+    sorgente = (Path(__file__).resolve().parent.parent / "MyCinema.py").read_text(encoding="utf-8")
+    for nodo in ast.walk(ast.parse(sorgente)):
+        if isinstance(nodo, ast.FunctionDef) and nodo.name == "prima_di_aggiornare":
+            modulo = ast.Module(body=[nodo], type_ignores=[])
+            spazio = {"logging": logging}
+            exec(compile(modulo, "MyCinema.py", "exec"), spazio)
+            return spazio["prima_di_aggiornare"]
+    raise AssertionError("prima_di_aggiornare non trovata")
+
+
+class ProveAttesaLavori(unittest.TestCase):
+    def app(self, esiti):
+        esiti = iter(esiti)
+        return SimpleNamespace(_ferma_lavori=lambda: next(esiti), icona=None)
+
+    def test_un_lavoro_lento_a_fermarsi_non_annulla_l_aggiornamento(self):
+        f = _prima_di_aggiornare_vera()
+        self.assertTrue(f(self.app([False, True])))          # il backup si ferma al secondo tentativo
+
+    def test_lavori_che_non_si_fermano_mai_annullano(self):
+        f = _prima_di_aggiornare_vera()
+        self.assertFalse(f(self.app([False, False, False, False])))
+
+
 if __name__ == "__main__":
     unittest.main()

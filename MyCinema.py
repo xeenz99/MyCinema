@@ -810,7 +810,10 @@ class App(ctk.CTk):
         except Exception:
             da_fare = False
         if da_fare:
-            motivo = "stai guardando qualcosa" if getattr(self, "guardando", False) else \
+            from core import attivita
+            gia = any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])
+            motivo = "c'è già un backup in corso" if gia else \
+                "stai guardando qualcosa" if getattr(self, "guardando", False) else \
                 coordinatore.occupato(self, ignora="Backup")
             if motivo:   # non lo faccio sopra un altro lavoro pesante o mentre guardi: riprovo fra poco
                 logging.info("backup rimandato di 20 minuti (%s)", motivo)
@@ -1141,7 +1144,16 @@ class App(ctk.CTk):
     def prima_di_aggiornare(self):
         """Prima di avviare l'installer: chiudo l'icona, l'istanza e la finestra della nuova grafica (usa gli stessi
         file del programma: se resta aperta l'installer non riesce a sostituirli)."""
-        if not self._ferma_lavori():
+        # Il primo tentativo aspetta i lavori solo 250 ms: un backup o una copia a metà file ci mette di più a
+        # fermarsi (dicembre 2026: aggiornamento annullato per un backup che si è fermato 180 ms dopo).
+        # Per l'aggiornamento l'hai chiesto tu: riprovo fino a 3 volte (5 s l'una) prima di rinunciare.
+        ok = self._ferma_lavori()
+        for _ in range(3):
+            if ok:
+                break
+            logging.info("aspetto che i lavori in background finiscano prima di aggiornare")
+            ok = self._ferma_lavori()
+        if not ok:
             logging.error("Arresto incompleto: aggiornamento annullato per sicurezza.")
             return False
         if self.icona:

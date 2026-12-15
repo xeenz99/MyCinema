@@ -626,5 +626,107 @@ class ProveBackup(unittest.TestCase):
         with self.assertRaises(ValueError):
             backup.fai_pre_beta("../dati", "1.8.0-beta.1")
 
+
+    def test_copia_sqlite_database_grande_200_mib(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "grande.db"), os.path.join(base, "copia.db")
+            dimensione = 200 * 1024 * 1024
+            conn = sqlite3.connect(src)
+            try:
+                conn.execute("CREATE TABLE dati (contenuto BLOB NOT NULL)")
+                conn.execute("INSERT INTO dati VALUES (zeroblob(?))", (dimensione,))
+                conn.commit()
+            finally:
+                conn.close()
+
+            self.assertGreaterEqual(os.path.getsize(src), dimensione)
+            backup._copia_db(src, dst, attesa=5)
+            copia = sqlite3.connect(dst)
+            try:
+                self.assertEqual(copia.execute("SELECT length(contenuto) FROM dati").fetchone()[0],
+                                 dimensione)
+                self.assertEqual(copia.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            finally:
+                copia.close()
+
+    def test_copia_sqlite_wal_con_scritture_continue(self):
+        import sqlite3
+        import threading
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "scritture.db"), os.path.join(base, "copia.db")
+            iniziale = 30_000
+            conn = sqlite3.connect(src)
+            self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
+            conn.execute("PRAGMA wal_autocheckpoint=0")
+            conn.execute("CREATE TABLE dati (id INTEGER PRIMARY KEY, valore TEXT NOT NULL)")
+            conn.executemany("INSERT INTO dati(valore) VALUES (?)",
+                             [("x" * 1024,) for _ in range(iniziale)])
+            conn.commit()
+            conn.close()
+
+            avviato, termina = threading.Event(), threading.Event()
+            errori = []
+
+            def scrivi():
+                writer = sqlite3.connect(src, timeout=5)
+                try:
+                    avviato.set()
+                    indice = 0
+                    while not termina.is_set():
+                        try:
+                            writer.execute("INSERT INTO dati(valore) VALUES (?)",
+                                           (f"scrittura-concorrente-{indice}",))
+                            writer.commit()
+                            indice += 1
+                        except sqlite3.Error as exc:
+                            errori.append(str(exc))
+                            break
+                finally:
+                    writer.close()
+
+            thread = threading.Thread(target=scrivi, daemon=True)
+            thread.start()
+            self.assertTrue(avviato.wait(5))
+            try:
+                backup._copia_db(src, dst, attesa=5)
+            finally:
+                termina.set()
+                thread.join(10)
+
+            self.assertFalse(thread.is_alive(), "Il thread di scrittura non si è fermato")
+            self.assertEqual(errori, [])
+            sorgente = sqlite3.connect(src)
+            copia = sqlite3.connect(dst)
+            try:
+                righe_sorgente = sorgente.execute("SELECT count(*) FROM dati").fetchone()[0]
+                righe_copia = copia.execute("SELECT count(*) FROM dati").fetchone()[0]
+                self.assertGreater(righe_sorgente, iniziale)
+                self.assertGreaterEqual(righe_copia, iniziale)
+                self.assertLessEqual(righe_copia, righe_sorgente)
+                self.assertEqual(copia.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            finally:
+                sorgente.close()
+                copia.close()
+
+    def test_copia_sqlite_scadenza_durante_vacuum_into(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "scadenza.db"), os.path.join(base, "copia.db")
+            conn = sqlite3.connect(src)
+            try:
+                conn.execute("CREATE TABLE dati (valore TEXT NOT NULL)")
+                conn.executemany("INSERT INTO dati VALUES (?)",
+                                 [("x" * 2048,) for _ in range(20_000)])
+                conn.commit()
+            finally:
+                conn.close()
+
+            stop = backup._StopConScadenza(None, 60)
+            with mock.patch.object(stop, "scaduto", return_value=True):
+                with self.assertRaisesRegex(TimeoutError, "scadenza"):
+                    backup._copia_db(src, dst, attesa=5, stop=stop)
+            self.assertFalse(os.path.exists(dst), "La copia parziale non deve restare pubblicata")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

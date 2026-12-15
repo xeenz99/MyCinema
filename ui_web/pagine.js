@@ -373,16 +373,24 @@ P.uscite = () => apri(async () => {
   for (const x of extra) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(Object.assign({ extra: true }, x));
   for (const k in perGiorno) perGiorno[k].sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0));
   const codice = (x) => x.tipo === "film" ? "Film" : (x.st && x.ep ? sxey(x.st, x.ep) : "Nuovo");
-  const vocCal = (x) => x.extra
-    ? `<a href="${esc(x.link)}" class="g-voce g-extra" title="${esc(x.titolo)} · ${esc(codice(x))} · ${esc(x.motivo)}" aria-label="${esc(x.titolo)}, ${esc(codice(x))}, ${esc(x.motivo)}">
-        ${immagine(x.poster, x.titolo)}<span>${esc(codice(x))}</span></a>`
-    : `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}" aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}">
-        ${immagine(x.poster, x.serie)}<span>${sxey(x.st, x.ep)}</span></a>`;
+  const vocCal = (x) => {
+    const nome = x.extra ? x.titolo : x.serie;
+    const meta = x.extra ? codice(x) : sxey(x.st, x.ep);
+    const etichetta = x.extra
+      ? (x.motivo === "Consigliata per te" ? "Per te" : x.tipo === "film" ? "Al cinema" : "Popolare") : "";
+    const motivo = x.extra ? `, ${etichetta}` : "";
+    const link = x.extra ? x.link : `#/serie/${encodeURIComponent(x.id)}`;
+    return `<a href="${esc(link)}" class="g-voce${x.extra ? " g-extra" : ""}"
+        title="${esc(nome)} · ${esc(meta)}${motivo}" aria-label="${esc(nome)}, ${esc(meta)}${motivo}">
+        <span class="g-poster">${immagine(x.poster, nome)}${etichetta ? `<span class="g-etichetta">${esc(etichetta)}</span>` : ""}</span>
+        <span class="g-titolo">${esc(nome)}</span><span class="g-meta">${esc(meta)}</span></a>`;
+  };
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
-    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}" data-giorno="${iso(g)}" tabindex="0" role="button" aria-label="Uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}">
-      <div class="g-testa"><span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></div>
-      <div class="g-voci">${voci.slice(0, 3).map(vocCal).join("")}${voci.length > 3 ? `<span class="g-altri">+${voci.length - 3}</span>` : ""}</div></div>`;
+    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}">
+      <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">
+        <span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></button>
+      <div class="g-voci">${voci.slice(0, 2).map(vocCal).join("")}${voci.length > 2 ? `<span class="g-altri">+${voci.length - 2}</span>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
   const gruppi = [["Oggi", (x) => x.giorni === 0], ["Domani", (x) => x.giorni === 1], ["Questa settimana", (x) => x.giorni > 1 && x.giorni <= 7],
@@ -403,7 +411,7 @@ P.uscite = () => apri(async () => {
     <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">Per vedere anche le uscite di quello che non hai serve la chiave TMDB (Impostazioni).</div>' : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">Cerco serie e film in uscita che potrebbero piacerti…</div>' : ""}
-      ${calendario}${extra.length ? '<div class="leggenda-cal"><span class="g-mia"></span>Le tue serie <span class="g-da-scoprire"></span>Da scoprire: consigliate, popolari e film al cinema</div>' : ""}</section>
+      ${calendario}${extra.length ? '<div class="leggenda-cal"><span class="g-mia"></span>Le tue serie <b class="g-legenda-tag">Per te</b>Consigliate <b class="g-legenda-tag">Popolare</b>Altre serie <b class="g-legenda-tag">Al cinema</b>Film</div>' : ""}</section>
     ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>Da scoprire in uscita</h3>${etic("non le hai", "")}</div>
       <p class="spiega" style="margin:4px 0 14px">Serie che stanno per uscire (prima quelle consigliate in base a cosa guardi) e film in arrivo al cinema.</p>
       <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
@@ -424,9 +432,8 @@ P.uscite = () => apri(async () => {
   </div>`;
   $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
   const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra), ex.attivo && ex.tmdb);
-  $$("[data-giorno]").forEach((g) => {
-    g.addEventListener("click", (ev) => { if (!ev.target.closest("a")) apriGiorno(g.dataset.giorno); });
-    g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); apriGiorno(g.dataset.giorno); } });
+  $("[data-apri-giorno]").forEach((b) => {
+    b.addEventListener("click", () => apriGiorno(b.dataset.apriGiorno));
   });
   $$("[data-extra-lista]").forEach((b) => b.onclick = async () => {
     const x = extra[+b.dataset.extraLista];

@@ -785,9 +785,11 @@ function messaggioPlayerErrore(testo) {
   box.hidden = false;
   box.querySelector("[data-player-messaggio]").textContent = testo;
 }
-async function chiudiSessionePlayer(sid, beacon = false) {
+async function chiudiSessionePlayer(sid, beacon = false, pos = null) {
   if (!sid) return;
-  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid));
+  // con la posizione Jellyfin aggiorna «Riprendi» (TV, telefono) e segna visto a fine episodio
+  const conPos = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) : "";
+  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid) + conPos);
   if (beacon && navigator.sendBeacon) {
     try { navigator.sendBeacon(url, new Blob([], { type: "application/octet-stream" })); return; } catch (e) { /* fallback */ }
   }
@@ -965,7 +967,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         successivo.onclick = async () => {
           nascondiProssimo();
           sganciaFlusso();
-          await chiudiSessionePlayer(stato.sid);
+          await chiudiSessionePlayer(stato.sid, false, stato.posizione);
           stato.sid = null;
           dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
           stato.audio = null; stato.audioEsplicito = false;
@@ -989,11 +991,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         aggiornaTempo();
       }, { once: true });
       if (stato.ping) clearInterval(stato.ping);
-      stato.ping = setInterval(() => {
-        if (stato.sid && !stato.chiuso) fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" }).catch(() => {});
-      }, 30000);
+      stato.ping = setInterval(pingaPosizione, 15000);
     } catch (errore) {
-      if (stato.sid) await chiudiSessionePlayer(stato.sid);
+      if (stato.sid) await chiudiSessionePlayer(stato.sid, false, stato.posizione);
       stato.sid = null;
       messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
     }
@@ -1002,7 +1002,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
     sganciaFlusso();
-    await chiudiSessionePlayer(stato.sid);
+    await chiudiSessionePlayer(stato.sid, false, stato.posizione);
     stato.sid = null;
     await avviaFlusso(da);
   };
@@ -1014,7 +1014,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     audioSelect.disabled = true;
     try {
       sganciaFlusso();
-      await chiudiSessionePlayer(stato.sid);
+      await chiudiSessionePlayer(stato.sid, false, stato.posizione);
       stato.sid = null;
       stato.audio = Number(audioSelect.value);
       stato.audioEsplicito = true;
@@ -1046,6 +1046,16 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
   });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
+  // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
+  function pingaPosizione() {
+    if (!stato.sid || stato.chiuso) return;
+    const pos = Number(stato.posizione);
+    const extra = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
+    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST" }).catch(() => {});
+  }
+  video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
+  video.addEventListener("playing", pingaPosizione);
+  video.addEventListener("seeked", pingaPosizione);
   video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", "Pausa"); }));
   video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", "Riproduci"); }));
   // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori
@@ -1137,7 +1147,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   video.addEventListener("play", mostraComandi);
   video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
-  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true); };
+  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true, stato.posizione); };
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {
     if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
@@ -1192,7 +1202,7 @@ async function chiudiPlayer() {
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();
   stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
-  await chiudiSessionePlayer(stato.sid);
+  await chiudiSessionePlayer(stato.sid, false, stato.posizione);
   stato.root.remove();
   PLAYER = null;
 }

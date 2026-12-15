@@ -729,7 +729,7 @@ class Server:
                     if u.path not in ("/api/video/ping", "/api/video/chiudi"):
                         return self._manda(404, {"errore": "non trovato"})
                     from core.player import ErrorePlayer
-                    if set(q) - {"sid", "t"}:
+                    if set(q) - {"sid", "t", "pos", "pausa"}:
                         return self._manda(400, {"errore": "parametri non validi"})
                     try:
                         n = int(self.headers.get("Content-Length") or 0)
@@ -737,9 +737,10 @@ class Server:
                             self.rfile.read(n)
                         player = server._gestore_player()
                         sid = (q.get("sid") or [""])[0]
+                        pos = (q.get("pos") or [""])[0]
                         if u.path == "/api/video/ping":
-                            return self._manda(200, {"ok": player.ping(sid)})
-                        return self._manda(200, {"ok": player.chiudi(sid)})
+                            return self._manda(200, {"ok": player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")})
+                        return self._manda(200, {"ok": player.chiudi(sid, pos)})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                 try:

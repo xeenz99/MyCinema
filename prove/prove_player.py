@@ -602,10 +602,13 @@ class ProvePlayer(unittest.TestCase):
     def test_chiudi_via_post(self):
         from urllib.request import Request, urlopen
         from core.ui_web import Server
+        ricevuti = []
         class PlayerFinto:
-            def ping(self, sid):
+            def ping(self, sid, pos=None, pausa=False):
+                ricevuti.append(("ping", pos, pausa))
                 return sid == "a" * 32
-            def chiudi(self, sid):
+            def chiudi(self, sid, pos=None):
+                ricevuti.append(("chiudi", pos))
                 return sid == "a" * 32
             def chiudi_tutte(self):
                 pass
@@ -618,17 +621,59 @@ class ProvePlayer(unittest.TestCase):
         with patch("core.ui_web.impostazioni.carica", return_value={}):
             server.avvia()
         try:
-            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&t=chiave-locale"
+            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&pos=125.5&pausa=1&t=chiave-locale"
             richiesta_ping = Request(ping_url, data=b"", method="POST")
             with urlopen(richiesta_ping, timeout=5) as risposta:
                 self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
-            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&t=chiave-locale"
+            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&pos=130&t=chiave-locale"
             richiesta = Request(url, data=b"", method="POST")
             with urlopen(richiesta, timeout=5) as risposta:
                 self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+            self.assertEqual(ricevuti, [("ping", "125.5", True), ("chiudi", "130")])
         finally:
             server.chiudi()
 
+
+    def test_avanzamento_riportato_a_jellyfin(self):
+        sid = "c" * 32
+        self.p.sessions[sid] = {"token": "T", "item": "item-x", "url": "u", "base": "u", "device": "MyCinema-x",
+                                "mode": "conversione", "play": "ps", "media_source_id": "m", "audio": 2,
+                                "avviata": False, "pos": None, "last": time.monotonic()}
+        eventi = []
+        with patch.object(GestorePlayer, "_riporta", side_effect=lambda s, e, pausa=False: eventi.append((e, s.get("pos"), pausa))), \
+             patch.object(self.p, "_in_sottofondo", side_effect=lambda fn, *a: fn(*a)), \
+             patch.object(GestorePlayer, "_stop_encoding") as stop:
+            self.p.ping(sid)                       # senza posizione: niente a Jellyfin
+            self.assertEqual(eventi, [])
+            self.p.ping(sid, "notanumber")         # posizione non valida: ignorata
+            self.p.ping(sid, "-5")
+            self.assertEqual(eventi, [])
+            self.p.ping(sid, "61.5")               # primo: inizio + avanzamento
+            self.p.ping(sid, "90", True)           # pausa
+            self.assertTrue(self.p.chiudi(sid, "100"))
+        self.assertEqual(eventi, [("inizio", 61.5, False), ("progresso", 61.5, False), ("progresso", 90.0, True),
+                                  ("fine", 100.0, False)])
+        stop.assert_called_once()
+
+    def test_riporta_manda_il_corpo_giusto_senza_errori(self):
+        sessione = {"token": "T", "item": "item-x", "device": "MyCinema-x", "mode": "diretta", "play": "",
+                    "media_source_id": "m", "audio": None, "pos": 12.5}
+        mandati = []
+        class Risposta:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def finta(req, timeout=6):
+            mandati.append((req.full_url, json.loads(req.data.decode()), dict(req.headers)))
+            return Risposta()
+        with patch("core.player.urllib.request.urlopen", side_effect=finta):
+            self.assertTrue(GestorePlayer._riporta(sessione, "progresso", True))
+        url, corpo, intest = mandati[0]
+        self.assertTrue(url.endswith("/Sessions/Playing/Progress"))
+        self.assertEqual(corpo, {"ItemId": "item-x", "CanSeek": True, "IsPaused": True, "PlayMethod": "DirectPlay",
+                                 "MediaSourceId": "m", "PositionTicks": 125000000, "EventName": "Pause"})
+        self.assertIn("MyCinema-x", intest.get("Authorization", ""))
+        with patch("core.player.urllib.request.urlopen", side_effect=OSError("giù")):
+            self.assertFalse(GestorePlayer._riporta(sessione, "fine"))   # Jellyfin spento: nessuna eccezione
 
     def test_rid_sconosciuto_non_diventa_mai_url(self):
         sid = "6" * 32

@@ -269,6 +269,7 @@ def prova_backoff_pin_per_ip_persistente():
     with tempfile.TemporaryDirectory() as cartella, \
             patch("core.ui_web.android.cartella_dati", return_value=cartella), \
             patch("core.ui_web.impostazioni.carica", return_value={"web_pin": "123456"}), \
+            patch("core.ui_web.impostazioni.imposta"), \
             patch("core.ui_web.time.time", return_value=1000):
         tok, errore = server.accedi("errato", "telefono", "192.0.2.10")
         assert tok is None and errore == "PIN sbagliato."

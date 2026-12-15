@@ -36,11 +36,12 @@ diagnostica.configura_log(os.path.join(DATI, "mycinema.log"))
 # da arresto forzato o perdita di alimentazione.
 try:
     from core import backup
+    MYCINEMA_RECUPERATI = backup.recupera_ripristini_mycinema_interrotti(DATI)
     PROFILI_RECUPERATI = backup.recupera_ripristini_profili_interrotti(DATI)
 except Exception as errore_recupero:
-    logging.exception("recupero ripristino profilo interrotto")
+    logging.exception("recupero ripristino interrotto")
     messagebox.showerror(
-        "Recupero profilo necessario",
+        "Recupero dati necessario",
         "MyCinema ha trovato un ripristino interrotto e non è riuscito a completare "
         "il recupero automatico. I file temporanei sono stati conservati. "
         "Non eliminare le cartelle di backup o di recupero.\n\n"

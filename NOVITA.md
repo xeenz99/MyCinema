@@ -1,7 +1,7 @@
 **Uscite: anche quello che non hai**
 - Il calendario dei prossimi 30 giorni mostra anche serie e film che non hai: prima le serie consigliate in base a cosa guardi, poi le più seguite in onda e i film in arrivo al cinema (con il bordo tratteggiato, per distinguerli dalle tue).
 - Sotto, «Da scoprire in uscita»: ogni titolo si apre con un clic e si mette in «Da vedere».
-- Interruttore «Anche quello che non hai» sulla pagina stessa (si ricorda la scelta, per profilo). Serve la chiave TMDB.
+- Interruttore «Consigli in uscita» sulla pagina stessa (si ricorda la scelta, per profilo). Serve la chiave TMDB.
 
 **Scheda anche per i titoli che non hai**
 - Nei Consigliati, nella ricerca, nelle saghe, nella pagina di un attore e tra i titoli «non più sul PC» ogni titolo si apre con un clic.

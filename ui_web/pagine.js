@@ -304,9 +304,9 @@ async function extraRiga(tipo, id, dove, trailer) {
 P.uscite = () => apri(async () => {
   if (!ancoraQui("uscite")) return;
   const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
-  const az = `<label class="opzione interr-testata" title="Nel calendario anche serie e film che non hai: consigliati per te e in arrivo">
+  const az = `<label class="opzione interr-testata" title="Mostra nel calendario anche serie e film che non hai: consigliati per te, più seguiti e al cinema">
       <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
-      <span class="testo-op">Anche quello che non hai</span></label>${bp(IC.aggiorna + "Aggiorna", 'id="b-agg"')}`;
+      <span class="testo-op">Consigli in uscita</span></label>${bp(IC.aggiorna + "Aggiorna", 'id="b-agg"')}`;
   const extra = ex.attivo && ex.pronta ? ex.voci : [];
   if (d.senza_cartella) return paginaSenzaCartella("Uscite");
   if (!d.pronta) {

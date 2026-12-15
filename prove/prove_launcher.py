@@ -185,6 +185,27 @@ class ProveScelta(Base):
         self.assertEqual((codice, avviate), (0, ["2.0"]))
         self.assertNotIn("2.0", launcher.leggi_fallite())
 
+    def test_rientro_con_tempi_reali_usa_il_manifest(self):
+        # Tempi realistici: la beta è stata lasciata un'ora fa; adesso l'utente la sceglie di nuovo e
+        # active.txt viene riscritto con la beta in prima riga. Nel registro non c'è l'indizio della 1.7.14
+        # (la versione lasciata non è segnata): deve bastare il manifest scritto dopo il segno.
+        percorso = launcher.cartella_utente() / "versioni_fallite.json"
+        launcher.cartella_utente().mkdir(parents=True, exist_ok=True)
+        un_ora_fa = time.time() - 3600
+        percorso.write_text(json.dumps({"2.0": un_ora_fa}), encoding="utf-8")
+        os.utime(percorso, (un_ora_fa, un_ora_fa))
+        # installata due ore fa (prima del segno): non conta come reinstallazione
+        due_ore_fa = un_ora_fa - 3600
+        exe = launcher.eseguibile_versione(self.radice, "2.0")
+        for f in (exe, exe.parent / launcher.SEGNO_INSTALLAZIONE):
+            if f.exists():
+                os.utime(f, (due_ore_fa, due_ore_fa))
+        self.assertTrue(launcher.da_evitare(self.radice, "2.0"))   # senza la scelta sarebbe evitata
+        launcher.scrivi_manifest(self.manifest, "2.0", "1.0")
+        codice, avviate, _ = self.avvia([(ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["2.0"]))
+        self.assertNotIn("2.0", launcher.leggi_fallite())
+
     def test_rientro_esplicito_con_manifest_non_scrivibile_usa_registro_utente(self):
         # Il core 1.7.14 marca la versione lasciata, ma active.txt resta invariato.
         percorso = launcher.cartella_utente() / "versioni_fallite.json"

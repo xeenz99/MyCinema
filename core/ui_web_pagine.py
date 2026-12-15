@@ -1451,7 +1451,9 @@ class Pagine:
     def p_impostazioni(self, q):
         d = self._impostazioni(q)
         if q.get("_remoto"):
-            for k in ("tmdb_chiave", "cartella_dati", "backup_elenco", "ritorno"):
+            # Il telefono non deve ricevere percorsi locali, credenziali o dettagli interni del backup.
+            for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
+                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno"):
                 d.pop(k, None)
         return d
 
@@ -1518,11 +1520,11 @@ class Pagine:
         "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_ignora", "controlla",
         "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla", "tel_chiedi_visti",
         "tel_avvia", "tel_ferma", "tel_differenze", "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
-        "esito_riavvio_letto", "imposta",
+        "esito_riavvio_letto", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana", "notifiche"}
+                            "riepilogo_settimana"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")

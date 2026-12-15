@@ -1,8 +1,10 @@
 """Prove dedicate al controllo non distruttivo dell'archivio SQLite."""
 
 import os
+import sqlite3
 import sys
 import tempfile
+import threading
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
@@ -81,6 +83,60 @@ def main():
     assert altra["salvabile"] == {"ok": True}
     del archivio["non_serializzabile"]
     assert archivio_db.salva_tutti()["ok"]
+
+    # Un cambio della cartella dati non deve scartare modifiche ancora in cache.
+    percorso_precedente = percorso
+    nuovo_percorso = os.path.join(tempfile.mkdtemp(), "nuovo.db")
+    archivio["prima_del_cambio"] = {"conservato": True}
+    archivio_db._file = lambda: nuovo_percorso
+    archivio_db._connessione()
+    conn_precedente = sqlite3.connect(percorso_precedente)
+    try:
+        valore = conn_precedente.execute(
+            f"SELECT v FROM {archivio.tab} WHERE k = ?", ("prima_del_cambio",)
+        ).fetchone()
+        assert valore is not None and json.loads(valore[0]) == {"conservato": True}
+    finally:
+        conn_precedente.close()
+
+    # Più thread possono scrivere sulla stessa cache senza perdere aggiornamenti.
+    concorrente = archivio_db.archivio("concorrenza")
+
+    def scrivi_intervallo(inizio):
+        for i in range(inizio, inizio + 100):
+            concorrente[f"voce-{i}"] = {"numero": i}
+
+    thread = [threading.Thread(target=scrivi_intervallo, args=(n * 100,))
+              for n in range(4)]
+    for t in thread:
+        t.start()
+    for t in thread:
+        t.join()
+    assert archivio_db.salva_tutti()["ok"]
+    assert len(concorrente) == 400
+    assert concorrente["voce-399"] == {"numero": 399}
+
+    # La chiusura deve persistere i dati e una riapertura deve rileggerli.
+    concorrente["prima_della_chiusura"] = {"ok": True}
+    archivio_db.chiudi()
+    assert archivio_db._conn is None
+    riaperto = archivio_db.archivio("concorrenza")
+    assert riaperto["prima_della_chiusura"] == {"ok": True}
+    assert riaperto["voce-0"] == {"numero": 0}
+
+    # Se il salvataggio fallisce, chiudi() deve lasciare aperta la connessione
+    # e conservare la cache, così l'errore può essere corretto e ritentato.
+    riaperto["non_serializzabile"] = object()
+    try:
+        archivio_db.chiudi()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("La chiusura doveva fallire con una cache non serializzabile")
+    assert archivio_db._conn is not None
+    del riaperto["non_serializzabile"]
+    archivio_db.chiudi()
+    assert archivio_db._conn is None
 
     print("OK integrità SQLite:", esito)
     print("OK salvataggio centralizzato di tutte le cache")

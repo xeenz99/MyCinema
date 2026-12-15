@@ -34,7 +34,7 @@ Evolvere MyCinema in un centro di controllo multimediale domestico, mantenendo l
 - [x] Verifica dimensioni e SHA-256 delle copie nei backup pre-beta, con inventario nel manifest.
 - [x] Controllo preventivo dello spazio libero con margine prima di avviare la copia pre-beta.
 - Protezione da interruzioni durante la creazione del backup.
-- Ripristino controllato, con copia di sicurezza dello stato corrente.
+- [x] Ripristino controllato con copia di sicurezza, journal persistente e recupero/rollback al successivo avvio dopo un'interruzione.
 - [x] Salvataggio atomico e recuperabile delle impostazioni: copia .bak, preservazione dei JSON corrotti e recupero senza sovrascrittura durante la lettura.
 - Log coerenti, con errori utili e senza segreti.
 

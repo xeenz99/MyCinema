@@ -15,6 +15,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertEqual(blocco.count('href="${linkTitolo(v.tipo_tmdb, v.tmdb)}"'), 2)
         self.assertIn('aria-label="Apri la scheda di ${esc(v.nome)}"', blocco)
         self.assertIn("a.mini-poster", CSS)
+        # tutta la riga apre la scheda, ma i pulsanti (Trailer, Togli) e «Dove guardarlo» restano indipendenti
+        self.assertIn('data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"', blocco)
+        self.assertIn('if (ev.target.closest("a, button, .dove")) return;', blocco)
 
     def test_trascinamento_finestra_accetta_i_discendenti_dello_stato(self):
         self.assertIn('ev.target.closest("#stato")', JS)

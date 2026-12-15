@@ -1391,3 +1391,5 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .link-titolo:hover, .link-titolo:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
 .player-traccia[hidden] { display: none !important; }   /* senza tracce (o in errore) niente menu vuoti */
+.riga-apribile { cursor: pointer; transition: background .15s; }
+.riga-apribile:hover { background: rgba(255,255,255,.05); }

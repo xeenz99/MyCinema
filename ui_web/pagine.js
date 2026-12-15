@@ -278,7 +278,7 @@ P.da_recuperare = () => apri(async () => {
   const d = await pagina("da_recuperare");
   sfondoApp((d.voci[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Da recuperare", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo.", "", "Scopri")}
-    ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga" style="padding:14px 16px;align-items:flex-start">
+    ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga${v.tmdb ? " riga-apribile" : ""}" style="padding:14px 16px;align-items:flex-start"${v.tmdb ? ` data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"` : ""}>
       ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="Apri la scheda di ${esc(v.nome)}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
       <div class="corpo"><div class="t" style="font-size:16px">${v.tmdb ? `<a class="link-titolo" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}">${esc(v.nome)}</a>` : esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
@@ -289,6 +289,11 @@ P.da_recuperare = () => apri(async () => {
         ${bp(IC.x + "Togli", `data-togli="${i}"`, "pericolo")}</div></div>`).join("")}</div>`
       : `<div class="vuoto"><h2>La lista è vuota</h2>Nella scheda di una serie premi «+ Mancanti» sugli episodi che non hai, oppure «+ Da vedere» nei Consigliati.</div>`}
   </div>`;
+  // tutta la riga apre la scheda; pulsanti, link e «Dove guardarlo» fanno la loro azione
+  $$("[data-apri-scheda]").forEach((r) => r.addEventListener("click", (ev) => {
+    if (ev.target.closest("a, button, .dove")) return;
+    location.hash = r.dataset.apriScheda;
+  }));
   $$("[data-togli]").forEach((b) => b.onclick = async () => {
     const v = d.voci[+b.dataset.togli];
     await fai("lista_togli", { ids: v.ids });

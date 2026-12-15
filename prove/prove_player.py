@@ -1,7 +1,11 @@
 """Prove di sicurezza del proxy Jellyfin server-side."""
 import sys
+import collections
+import json
 import threading
+import time
 import unittest
+import urllib.parse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -28,11 +32,21 @@ class ProvePlayer(unittest.TestCase):
     def test_playlist_annidata_riscritta_senza_token(self):
         sid = "a" * 32
         base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
-        testo = '#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,URI="sub/list.m3u8?api_key=SEGRETO"\nseg/1.ts?api_key=SEGRETO\n'
+        self.p._registra_sessione(sid, {
+            "token": "TOKEN", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 0, "resources": {},
+            "access_suffix": "&t=chiave-locale",
+        })
+        testo = chr(10).join((
+            '#EXTM3U',
+            '#EXT-X-MEDIA:TYPE=SUBTITLES,URI="sub/list.m3u8?api_key=SEGRETO"',
+            'seg/1.ts?api_key=SEGRETO',
+        )) + chr(10)
         out = self.p._rewrite(testo, base, sid, "id")
         self.assertNotIn("SEGRETO", out)
+        self.assertIn("t=chiave-locale", out)
         self.assertEqual(out.count("/api/video/risorsa?sid=" + sid), 2)
-        self.assertIn("\n", out)
+        self.assertIn(chr(10), out)
 
     def test_id_non_in_libreria_404(self):
         dati = type("D", (), {"percorso": lambda *a: None})()
@@ -186,7 +200,7 @@ class ProvePlayer(unittest.TestCase):
                     with patch.object(self.p, "_json", side_effect=[{"MediaSources": [sorgente]}, dettaglio]):
                         info = self.p.info(dati, "id-film", "film")
         serializzato = repr(info)
-        for segreto in ("TOKEN-SEGRETO", "JELLYFIN-ID-SEGRETO", r"C:\Media"):
+        for segreto in ("TOKEN-SEGRETO", "JELLYFIN-ID-SEGRETO", r"C:\Media", "/Videos/", "127.0.0.1:8096"):
             self.assertNotIn(segreto, serializzato)
         self.assertEqual(info["posizione_ticks"], 120000000)
         self.assertEqual(info["modalita"], "diretta")
@@ -266,6 +280,248 @@ class ProvePlayer(unittest.TestCase):
                 "http://127.0.0.1:8096/Videos/altro/seg.ts",
                 "http://127.0.0.1:8096/Videos/id/master.m3u8", "c" * 32, "id",
             )
+
+
+    def test_validate_rifiuta_traversal_codifiche_e_backslash(self):
+        base = "http://127.0.0.1:8096"
+        percorsi = (
+            "/Videos/id/../../System/Configuration",
+            "/Videos/id/folder/../stream",
+            "/Videos/id/%2e%2e/%2e%2e/System/Configuration",
+            "/Videos/id/%2F..%2FSystem/Configuration",
+            "/Videos/id\\..\\System\\Configuration",
+            "/Videos/id/%255c..%255cSystem",
+        )
+        with self.assertRaises(ErrorePlayer):
+            self.p._validate(base + "/Videos/id/stream" + chr(10), "id")
+        for percorso in percorsi:
+            with self.subTest(percorso=percorso):
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._validate(base + percorso, "id")
+                self.assertEqual(errore.exception.codice, 404)
+
+    def test_risorsa_rifiuta_rid_sconosciuto_e_di_altra_sessione(self):
+        sid_a, sid_b = "1" * 32, "2" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        comune = {"token": "T", "item": "id", "url": base, "base": base,
+                  "mode": "diretta", "last": 1, "resources": {}}
+        self.p.sessions[sid_a] = dict(comune, resources={"a" * 32: base})
+        self.p.sessions[sid_b] = dict(comune, resources={"b" * 32: base})
+        with patch("core.player.urllib.request.urlopen") as apertura:
+            for sid, rid in ((sid_a, "c" * 32), (sid_a, "b" * 32), (sid_b, "a" * 32)):
+                with self.subTest(sid=sid, rid=rid):
+                    with self.assertRaises(ErrorePlayer) as errore:
+                        self.p.apri(sid, rid)
+                    self.assertEqual(errore.exception.codice, 404)
+            apertura.assert_not_called()
+
+    def test_nested_playlist_master_media_e_segmenti_solo_rid(self):
+        sid = "3" * 32
+        base = "http://127.0.0.1:8096/Videos/ITEM-PRIVATO/master.m3u8"
+        self.p._registra_sessione(sid, {
+            "token": "TOKEN-PRIVATO", "item": "ITEM-PRIVATO", "url": base,
+            "base": base, "mode": "diretta", "last": 1, "resources": {},
+            "access_suffix": "&t=chiave-locale",
+        })
+        master = self.p._rewrite(
+            chr(10).join(('#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=1000', 'media/list.m3u8')) + chr(10),
+            base, sid, "ITEM-PRIVATO",
+        )
+        self.assertNotIn("ITEM-PRIVATO", master)
+        self.assertNotIn("127.0.0.1:8096", master)
+        self.assertNotIn("/Videos/", master)
+        self.assertNotIn("TOKEN-PRIVATO", master)
+        self.assertIn("t=chiave-locale", master)
+        rid_master = urllib.parse.parse_qs(
+            urllib.parse.urlsplit(master.splitlines()[-1]).query
+        )["r"][0]
+        class Risposta:
+            status = 200
+            headers = {"Content-Type": "application/vnd.apple.mpegurl"}
+            def read(self, n=-1):
+                return b"#EXTM3U" + bytes((10,)) + b"seg/0001.ts?api_key=TOKEN-PRIVATO" + bytes((10,))
+            def close(self):
+                pass
+        with patch("core.player.urllib.request.urlopen", return_value=Risposta()):
+            media = self.p.apri(sid, rid_master)
+        self.assertIn(b"/api/video/risorsa?sid=", media["body"])
+        testo = media["body"].decode()
+        self.assertNotIn("ITEM-PRIVATO", testo)
+        self.assertNotIn("127.0.0.1:8096", testo)
+        self.assertNotIn("TOKEN-PRIVATO", testo)
+        self.assertNotIn("/Videos/", testo)
+        rid_segmento = urllib.parse.parse_qs(
+            urllib.parse.urlsplit(testo.splitlines()[-1]).query
+        )["r"][0]
+        self.assertIn(rid_segmento, self.p.sessions[sid]["resources"])
+
+    def test_ping_rinnova_ttl_oltre_120_secondi(self):
+        sid = "4" * 32
+        base = "http://127.0.0.1:8096/Videos/id/stream"
+        self.p.sessions[sid] = {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 100.0, "resources": {},
+        }
+        with patch("core.player.time.monotonic", return_value=220.0):
+            self.assertTrue(self.p.ping(sid))
+        with patch.object(self.p, "_stop_encoding") as stop:
+            rimossi = self.p._scadi(230.0)
+        self.assertEqual(rimossi, 0)
+        stop.assert_not_called()
+        self.assertIn(sid, self.p.sessions)
+
+    def test_quarta_sessione_chiude_la_piu_vecchia_e_ferma_conversione(self):
+        with patch.object(self.p, "_stop_encoding") as stop:
+            for indice in range(1, 5):
+                sid = str(indice) * 32
+                self.p._registra_sessione(sid, {
+                    "token": "T", "item": "id", "url": "http://127.0.0.1:8096/Videos/id/stream",
+                    "base": "http://127.0.0.1:8096/Videos/id/stream",
+                    "mode": "conversione" if indice == 1 else "diretta",
+                    "device": "dev-" + str(indice), "play": "play-" + str(indice),
+                    "last": float(indice), "resources": {},
+                })
+        self.assertEqual(len(self.p.sessions), 3)
+        self.assertNotIn("1" * 32, self.p.sessions)
+        self.assertEqual(list(self.p.sessions), ["2" * 32, "3" * 32, "4" * 32])
+        stop.assert_called_once()
+        self.assertEqual(stop.call_args.args[0]["device"], "dev-1")
+
+    def test_mappa_risorse_hls_massimo_5000_e_sfratto_fifo(self):
+        sid = "5" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        risorse = collections.OrderedDict(
+            (f"{indice:032x}", base) for indice in range(5000)
+        )
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 1, "resources": risorse,
+        })
+        url = self.p._registra_risorsa(sid, base, "id")
+        aggiornate = self.p.sessions[sid]["resources"]
+        self.assertEqual(len(aggiornate), 5000)
+        self.assertNotIn("00000000000000000000000000000000", aggiornate)
+        self.assertIn("r=", url)
+
+    def test_stop_encoding_tollera_sessione_senza_device(self):
+        with patch("core.player.urllib.request.urlopen") as apertura:
+            GestorePlayer._stop_encoding({
+                "mode": "conversione", "token": "T", "play": "play-1",
+            })
+        apertura.assert_not_called()
+
+    def test_creazione_gestore_player_serializzata(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        server._player_lock = threading.RLock()
+        server._player = None
+        creati = []
+        class PlayerFinto:
+            def __init__(self):
+                time.sleep(0.02)  # rende osservabile la finestra read-then-create se manca il lock
+                creati.append(self)
+        risultati = []
+        with patch("core.player.GestorePlayer", PlayerFinto):
+            thread = [threading.Thread(target=lambda: risultati.append(server._gestore_player()))
+                      for _ in range(8)]
+            for t in thread:
+                t.start()
+            for t in thread:
+                t.join(timeout=2)
+        self.assertEqual(len(creati), 1)
+        self.assertEqual(len(risultati), 8)
+        self.assertTrue(all(x is creati[0] for x in risultati))
+
+    def test_handler_locale_usa_t_nelle_url_restituite(self):
+        from core.ui_web import Server
+        class PlayerFinto:
+            def info(self, *args, access_suffix=""):
+                return {"sessione": "a" * 32,
+                        "flusso": "/api/video/flusso?sid=" + "a" * 32 + access_suffix}
+            def apri(self, sid, resource=None, range_header=None):
+                return {"status": 200, "headers": {"Content-Type": "video/mp4"},
+                        "body": b"vid", "response": None}
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            root = f"http://127.0.0.1:{server.porta}"
+            with self.assertRaises(HTTPError) as negato:
+                urlopen(root + "/api/video/info?id=x&tipo=film", timeout=5)
+            self.assertEqual(negato.exception.code, 403)
+            with urlopen(
+                root + "/api/video/info?id=x&tipo=film&t=chiave-locale", timeout=5
+            ) as risposta:
+                info = json.loads(risposta.read().decode())
+            self.assertIn("t=chiave-locale", info["flusso"])
+            with urlopen(root + info["flusso"], timeout=5) as flusso:
+                self.assertEqual(flusso.read(), b"vid")
+        finally:
+            server.chiudi()
+
+    def test_handler_rifiuta_u_e_accetta_solo_rid(self):
+        from core.ui_web import Server
+        class PlayerFinto:
+            def apri(self, *args, **kwargs):
+                raise AssertionError("apri non deve ricevere URL dal browser")
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            url = (
+                f"http://127.0.0.1:{server.porta}/api/video/risorsa"
+                f"?sid={'a' * 32}&u=http%3A%2F%2F127.0.0.1%3A8096%2FSystem%2FConfiguration"
+                "&t=chiave-locale"
+            )
+            with self.assertRaises(HTTPError) as errore:
+                urlopen(url, timeout=5)
+            self.assertEqual(errore.exception.code, 400)
+        finally:
+            server.chiudi()
+
+    def test_chiudi_via_post(self):
+        from urllib.request import Request, urlopen
+        from core.ui_web import Server
+        class PlayerFinto:
+            def ping(self, sid):
+                return sid == "a" * 32
+            def chiudi(self, sid):
+                return sid == "a" * 32
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&t=chiave-locale"
+            richiesta_ping = Request(ping_url, data=b"", method="POST")
+            with urlopen(richiesta_ping, timeout=5) as risposta:
+                self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&t=chiave-locale"
+            richiesta = Request(url, data=b"", method="POST")
+            with urlopen(richiesta, timeout=5) as risposta:
+                self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+        finally:
+            server.chiudi()
 
 
 if __name__ == "__main__":

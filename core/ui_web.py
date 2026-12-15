@@ -462,6 +462,8 @@ class Server:
         self.finestra = None   # il processo della finestra
         self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
         self._pin_lock = threading.RLock()
+        self._player_lock = threading.RLock()
+        self._player = None
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
@@ -594,7 +596,19 @@ class Server:
     def indirizzo(self):
         return f"http://127.0.0.1:{self.porta}/?t={self.chiave}"
 
+    def _gestore_player(self):
+        # La creazione è serializzata: due richieste simultanee non avviano due thread cleanup.
+        with self._player_lock:
+            if self._player is None:
+                from core.player import GestorePlayer
+                self._player = GestorePlayer()
+            return self._player
+
     def avvia(self):
+        if not hasattr(self, "_player_lock"):
+            self._player_lock = threading.RLock()
+        if not hasattr(self, "_player"):
+            self._player = None
         server = self
 
         class Gestore(BaseHTTPRequestHandler):
@@ -713,6 +727,23 @@ class Server:
                     return None
                 if not self._ok(q):
                     return self._manda(403, {"errore": "chiave"})
+                if u.path.startswith("/api/video/"):
+                    if u.path not in ("/api/video/ping", "/api/video/chiudi"):
+                        return self._manda(404, {"errore": "non trovato"})
+                    from core.player import ErrorePlayer
+                    if set(q) - {"sid", "t"}:
+                        return self._manda(400, {"errore": "parametri non validi"})
+                    try:
+                        n = int(self.headers.get("Content-Length") or 0)
+                        if n:
+                            self.rfile.read(n)
+                        player = server._gestore_player()
+                        sid = (q.get("sid") or [""])[0]
+                        if u.path == "/api/video/ping":
+                            return self._manda(200, {"ok": player.ping(sid)})
+                        return self._manda(200, {"ok": player.chiudi(sid)})
+                    except ErrorePlayer as exc:
+                        return self._manda(exc.codice, {"errore": str(exc)})
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
@@ -744,18 +775,34 @@ class Server:
                 if percorso.startswith("/api/video/"):
                     if self.remoto and not self._origine_video_ok():
                         return self._manda(403, {"errore": "origine"})
-                    from core.player import GestorePlayer, ErrorePlayer
-                    if not getattr(server, "_player", None): server._player = GestorePlayer()
+                    from core.player import ErrorePlayer
+                    parametri = {
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "t", "_remoto"},
+                        "/api/video/flusso": {"sid", "t", "_remoto"},
+                        "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
+                    }
+                    ammessi = parametri.get(percorso)
+                    if ammessi is None:
+                        return self._manda(404, {"errore": "non trovato"})
+                    if set(q) - ammessi:
+                        return self._manda(400, {"errore": "parametri non validi"})
                     try:
+                        player = server._gestore_player()
+                        suffix = "" if self.remoto else "&t=" + urllib.parse.quote(server.chiave, safe="")
                         if percorso == "/api/video/info":
-                            info = server._player.info(server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"), arg("bitrate"))
+                            info = player.info(
+                                server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
+                                arg("bitrate"), access_suffix=suffix,
+                            )
                             return self._manda(200, info)
                         if percorso == "/api/video/flusso":
-                            return self._manda_video(server._player.apri(arg("sid"), range_header=self.headers.get("Range")))
+                            return self._manda_video(
+                                player.apri(arg("sid"), range_header=self.headers.get("Range"))
+                            )
                         if percorso == "/api/video/risorsa":
-                            return self._manda_video(server._player.apri(arg("sid"), arg("u"), self.headers.get("Range")))
-                        if percorso == "/api/video/chiudi":
-                            return self._manda(200, {"ok": server._player.chiudi(arg("sid"))})
+                            return self._manda_video(
+                                player.apri(arg("sid"), arg("r"), self.headers.get("Range"))
+                            )
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                     return self._manda(404, {"errore": "non trovato"})

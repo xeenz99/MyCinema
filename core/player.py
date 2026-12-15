@@ -1,204 +1,494 @@
 """Proxy Jellyfin server-side per il player web: nessun token viene inviato al browser."""
-import json, logging, os, re, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import collections
+import json
+import logging
+import os
+import posixpath
+import re
+import secrets
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
 from core import streaming
 
-class ErrorePlayer(Exception):
-    def __init__(self,m="Video non disponibile",codice=404):
-        super().__init__(m); self.codice=codice
 
-def _h(token,device=None):
-    cliente=streaming.CLIENTE
+class ErrorePlayer(Exception):
+    def __init__(self, m="Video non disponibile", codice=404):
+        super().__init__(m)
+        self.codice = codice
+
+
+def _h(token, device=None):
+    cliente = streaming.CLIENTE
     if device:
-        cliente=cliente.replace('DeviceId="devicedesk-pc"',f'DeviceId="{device}"')
-    a=cliente+f', Token="{token}"'
-    return {"Authorization":a,"X-Emby-Authorization":a,"Accept":"*/*"}
-def _url(p): return urllib.parse.urljoin(streaming.INDIRIZZO.rstrip("/")+"/",p.lstrip("/"))
-def _safe(u):
-    p=urllib.parse.urlsplit(u); q=[(k,v) for k,v in urllib.parse.parse_qsl(p.query,keep_blank_values=True)
-       if k.lower() not in ("api_key","apikey","token","accesstoken","access_token","x-emby-token","authorization")]
-    return urllib.parse.urlunsplit((p.scheme,p.netloc,p.path,urllib.parse.urlencode(q),""))
+        cliente = cliente.replace('DeviceId="devicedesk-pc"', f'DeviceId="{device}"')
+    valore = cliente + f', Token="{token}"'
+    return {"Authorization": valore, "X-Emby-Authorization": valore, "Accept": "*/*"}
+
+
+def _url(percorso):
+    return urllib.parse.urljoin(streaming.INDIRIZZO.rstrip("/") + "/", percorso.lstrip("/"))
+
+
+def _safe(url):
+    parti = urllib.parse.urlsplit(url)
+    query = [
+        (k, v) for k, v in urllib.parse.parse_qsl(parti.query, keep_blank_values=True)
+        if k.lower() not in (
+            "api_key", "apikey", "token", "accesstoken", "access_token",
+            "x-emby-token", "authorization",
+        )
+    ]
+    return urllib.parse.urlunsplit((
+        parti.scheme, parti.netloc, parti.path, urllib.parse.urlencode(query), ""
+    ))
+
+
 def _profile():
-    return {"Name":"MyCinema Web","MaxStreamingBitrate":100000000,
-      "DirectPlayProfiles":[{"Container":"mp4,webm","Type":"Video","VideoCodec":"h264,vp8,vp9","AudioCodec":"aac,mp3,opus"}],
-      "TranscodingProfiles":[{"Container":"ts","Type":"Video","VideoCodec":"h264","AudioCodec":"aac","Protocol":"hls","Context":"Streaming","MaxAudioChannels":"2"}],
-      "SubtitleProfiles":[{"Format":"vtt","Method":"External"},{"Format":"srt","Method":"External"}]}
+    return {
+        "Name": "MyCinema Web",
+        "MaxStreamingBitrate": 100000000,
+        "DirectPlayProfiles": [{
+            "Container": "mp4,webm", "Type": "Video",
+            "VideoCodec": "h264,vp8,vp9", "AudioCodec": "aac,mp3,opus",
+        }],
+        "TranscodingProfiles": [{
+            "Container": "ts", "Type": "Video", "VideoCodec": "h264",
+            "AudioCodec": "aac", "Protocol": "hls", "Context": "Streaming",
+            "MaxAudioChannels": "2",
+        }],
+        "SubtitleProfiles": [
+            {"Format": "vtt", "Method": "External"},
+            {"Format": "srt", "Method": "External"},
+        ],
+    }
+
 
 class GestorePlayer:
+    LIMITE_SESSIONI = 3
+    LIMITE_RISORSE = 5000
+    TTL_SESSIONE = 120
+
     def __init__(self):
-        self.lock=threading.RLock(); self.sessions={}; self.stop=threading.Event()
-        threading.Thread(target=self._cleanup,daemon=True).start()
+        self.lock = threading.RLock()
+        self.sessions = collections.OrderedDict()
+        self.stop = threading.Event()
+        threading.Thread(target=self._cleanup, daemon=True).start()
+
     @staticmethod
-    def _json(method,url,token,body=None,device=None):
-        data=json.dumps(body).encode() if body is not None else None
-        req=urllib.request.Request(url,data=data,method=method,headers=_h(token,device))
-        if body is not None: req.add_header("Content-Type","application/json")
+    def _json(metodo, url, token, body=None, device=None):
+        dati = json.dumps(body).encode("utf-8") if body is not None else None
+        richiesta = urllib.request.Request(
+            url, data=dati, method=metodo, headers=_h(token, device)
+        )
+        if body is not None:
+            richiesta.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(req,timeout=30) as r:
-                x=r.read().decode("utf-8","replace"); return json.loads(x) if x.strip() else {}
-        except urllib.error.HTTPError as e: raise ErrorePlayer("Richiesta Jellyfin rifiutata",404 if e.code in (400,404) else 502) from e
-        except (urllib.error.URLError,TimeoutError,OSError) as e: raise ErrorePlayer("Jellyfin non raggiungibile",503) from e
-    def _resolve(self,dati,tipo,ident,st,ep):
-        if not isinstance(ident,str) or not ident or len(ident)>180: raise ErrorePlayer()
-        if tipo=="film":
-            path=dati.percorso({"film":ident})
-        elif tipo in ("episodio","serie","anime"):
-            # I parametri arrivano dalla query string: accetto solo interi decimali,
-            # senza segni, spazi, frazioni o conversioni permissive di int().
-            if not isinstance(st,str) or len(st)>6 or not re.fullmatch(r"[0-9]+",st):
+            with urllib.request.urlopen(richiesta, timeout=30) as risposta:
+                testo = risposta.read().decode("utf-8", "replace")
+                return json.loads(testo) if testo.strip() else {}
+        except urllib.error.HTTPError as exc:
+            codice = 404 if exc.code in (400, 404) else 502
+            raise ErrorePlayer("Richiesta Jellyfin rifiutata", codice) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
+
+    def _resolve(self, dati, tipo, ident, st, ep):
+        if not isinstance(ident, str) or not ident or len(ident) > 180:
+            raise ErrorePlayer()
+        if tipo == "film":
+            percorso = dati.percorso({"film": ident})
+        elif tipo in ("episodio", "serie", "anime"):
+            if not isinstance(st, str) or len(st) > 6 or not re.fullmatch(r"[0-9]+", st):
                 raise ErrorePlayer()
-            if not isinstance(ep,str) or len(ep)>6 or not re.fullmatch(r"[0-9]+",ep):
+            if not isinstance(ep, str) or len(ep) > 6 or not re.fullmatch(r"[0-9]+", ep):
                 raise ErrorePlayer()
-            stagione,episodio=int(st),int(ep)
-            if stagione<0 or episodio<1:
+            stagione, episodio = int(st), int(ep)
+            if stagione < 0 or episodio < 1:
                 raise ErrorePlayer()
-            path=dati.percorso({"serie":ident,"st":stagione,"ep":episodio})
-            if not isinstance(path,str) or not path or not os.path.isfile(path):
+            percorso = dati.percorso({"serie": ident, "st": stagione, "ep": episodio})
+            if not isinstance(percorso, str) or not percorso or not os.path.isfile(percorso):
                 raise ErrorePlayer("Questo episodio non è ancora su Jellyfin: riprova tra poco")
         else:
             raise ErrorePlayer()
-        if not isinstance(path,str) or not path: raise ErrorePlayer()
-        # Risoluzione esclusivamente per percorso locale conosciuto da MyCinema.
-        # _id_di(percorso) consulta l'indice del profilo Jellyfin attivo: non esegue SearchTerm.
+        if not isinstance(percorso, str) or not percorso:
+            raise ErrorePlayer()
         try:
-            item=streaming._id_di({"percorso":path})
+            # La ricerca parte esclusivamente dal percorso locale già noto a MyCinema.
+            item = streaming._id_di({"percorso": percorso})
         except Exception:
-            item=None
-        if not isinstance(item,str) or not item:
-            if tipo!="film":
+            item = None
+        if not isinstance(item, str) or not item:
+            if tipo != "film":
                 raise ErrorePlayer("Questo episodio non è ancora su Jellyfin: riprova tra poco")
             raise ErrorePlayer()
-        return path,item
+        return percorso, item
+
     @staticmethod
-    def _tracks(src):
-        ms=[]
-        for m in src.get("MediaSources") or []: ms.extend(m.get("MediaStreams") or [])
-        ms.extend(src.get("MediaStreams") or [])
-        a=[]; sub=[]
-        for i,t in enumerate(ms):
-            k=str(t.get("Type") or "").lower()
-            try: indice=int(t.get("Index",i))
-            except (TypeError,ValueError): indice=i
-            v={"indice":indice,"nome":str(t.get("DisplayTitle") or t.get("Title") or t.get("Language") or f"Traccia {i+1}")[:100],
-               "lingua":str(t.get("Language") or "")[:20]}
-            if k=="audio": a.append(v)
-            elif k=="subtitle": sub.append(dict(v,formato=str(t.get("Codec") or "").lower(),immagine=t.get("IsTextSubtitleStream") is False))
-        return a,sub
-    def info(self,dati,ident,tipo,st="",ep="",bitrate=None):
-        token=streaming.token_attivo()
-        if not token: raise ErrorePlayer("Jellyfin non configurato",503)
-        uid=streaming._id_utente(token); path,item=self._resolve(dati,tipo,ident,st,ep)
-        # Evita di associare un ID risolto sotto un profilo diverso se l'utente cambia profilo durante la richiesta.
-        if streaming.token_attivo() != token:
-            raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova",403)
-        sid=uuid.uuid4().hex; device="MyCinema-"+sid
-        endpoint=_url(f"/Items/{item}/PlaybackInfo?userId={urllib.parse.quote(uid)}")
-        body={"DeviceProfile":_profile(),"EnableDirectPlay":True,"EnableDirectStream":True,"EnableTranscoding":True}
-        if bitrate:
-            try: body["MaxStreamingBitrate"]=max(1500000,min(int(bitrate),100000000))
-            except (TypeError,ValueError): pass
-        result=self._json("POST",endpoint,token,body,device); srcs=result.get("MediaSources") or []
-        if not srcs: raise ErrorePlayer("Nessuna sorgente riproducibile")
-        # Jellyfin ordina le MediaSources mettendo per prima la versione predefinita.
-        # Manteniamo questo ordine: niente scelta arbitraria per nome o ordine del filesystem.
-        src=srcs[0]
-        # Se esiste una traccia italiana, la seleziona esplicitamente con MediaSourceId:
-        # Jellyfin ignora AudioStreamIndex quando manca l'identificativo della sorgente.
-        italiana=next((x for x in (src.get("MediaStreams") or [])
-                       if str(x.get("Type") or "").lower()=="audio" and
-                       str(x.get("Language") or "").lower() in ("ita","it","italian")),None)
-        if italiana is not None and src.get("Id") and italiana.get("Index") is not None:
-            body.update({"MediaSourceId":src["Id"],"AudioStreamIndex":int(italiana["Index"])})
-            result=self._json("POST",endpoint,token,body,device)
-            srcs=result.get("MediaSources") or srcs
-            src=next((x for x in srcs if x.get("Id")==body["MediaSourceId"]),srcs[0])
-        media=str(src.get("Id") or "")
-        direct=bool(src.get("SupportsDirectPlay"))
-        play=str(result.get("PlaySessionId") or "")
-        if not direct and not play:
-            raise ErrorePlayer("Jellyfin non ha creato una sessione di conversione",502)
-        target=(src.get("DirectStreamUrl") or f"/Videos/{item}/stream?static=true&mediaSourceId={media}") if direct else (src.get("TranscodingUrl") or f"/Videos/{item}/master.m3u8?mediaSourceId={media}&deviceId={device}&playSessionId={play}")
-        full=_safe(urllib.parse.urljoin(streaming.INDIRIZZO.rstrip("/")+"/",str(target).lstrip("/")))
-        self._validate(full,item)
-        dettagli=self._json("GET",_url(f"/Users/{urllib.parse.quote(uid)}/Items/{urllib.parse.quote(item)}?Fields=UserData,MediaSources,MediaStreams"),token)
-        tracce=dict(src)
-        if not tracce.get("MediaStreams"): tracce["MediaStreams"]=dettagli.get("MediaStreams") or []
-        audio,subs=self._tracks(tracce)
-        ud=dettagli.get("UserData") or src.get("UserData") or {}
-        duration=int(src.get("RunTimeTicks") or dettagli.get("RunTimeTicks") or 0)
-        pos=int(ud.get("PlaybackPositionTicks") or 0)
-        with self.lock: self.sessions[sid]={"token":token,"item":item,"url":full,"base":full,"device":device,"mode":"diretta" if direct else "conversione","play":play,"last":time.monotonic()}
-        return {"sessione":sid,"titolo":str(src.get("Name") or dettagli.get("Name") or path.replace("\\","/").rsplit("/",1)[-1])[:250],
-          "durata_ticks":duration,"durata_secondi":duration/1e7 if duration else 0,"posizione_ticks":pos,"posizione_secondi":pos/1e7,
-          "audio":audio,"sottotitoli":subs,"modalita":"diretta" if direct else "conversione",
-          "versione":str(src.get("Name") or "Versione predefinita")[:150],
-          "flusso":"/api/video/flusso?sid="+sid,"prossimo":self._next(dati,ident,st,ep) if tipo!="film" else None}
-    @staticmethod
-    def _next(dati,ident,st,ep):
-        try:
-            serie=dati._trova_serie(ident)
-            if not serie: return None
-            voci=sorted((int(a),int(b),p) for a,es in serie.get("locale",{}).items() for b,p in es.items()
-                        if str(a).isdigit() and str(b).isdigit() and isinstance(p,str))
-            nxt=next(((a,b,p) for a,b,p in voci if (a,b)>(int(st),int(ep))),None)
-            if not nxt: return None
-            return {"st":nxt[0],"ep":nxt[1],"titolo":nxt[2].replace("\\","/").rsplit("/",1)[-1].rsplit(".",1)[0]}
-        except Exception: return None
-    @staticmethod
-    def _validate(url,item):
-        p=urllib.parse.urlsplit(url); b=urllib.parse.urlsplit(streaming.INDIRIZZO)
-        m=re.match(r"^/Videos/([^/]+)(?:/|$)",p.path,re.I)
-        if p.scheme!=b.scheme or p.netloc.lower()!=b.netloc.lower() or not m or m.group(1)!=item:
-            raise ErrorePlayer("URL Jellyfin non valido",502)
-    def _session(self,sid):
-        if not isinstance(sid,str) or not re.fullmatch(r"[a-f0-9]{32}",sid): raise ErrorePlayer()
-        with self.lock:
-            s=self.sessions.get(sid)
-            if not s: raise ErrorePlayer()
-            s["last"]=time.monotonic(); return dict(s)
-    def apri(self,sid,resource=None,range_header=None):
-        s=self._session(sid); url=_safe(urllib.parse.urljoin(s["base"],resource) if resource else s["url"])
-        self._validate(url,s["item"]); h=_h(s["token"],s["device"])
-        if range_header and re.fullmatch(r"bytes=\d*-\d*",range_header.strip()): h["Range"]=range_header.strip()
-        try: r=urllib.request.urlopen(urllib.request.Request(url,headers=h),timeout=30)
-        except urllib.error.HTTPError as e: raise ErrorePlayer("Risorsa video non disponibile",e.code if e.code in (404,416) else 502) from e
-        except (urllib.error.URLError,TimeoutError,OSError) as e: raise ErrorePlayer("Jellyfin non raggiungibile",503) from e
-        ct=(r.headers.get("Content-Type") or "").lower()
-        if "mpegurl" in ct or url.lower().endswith(".m3u8"):
+    def _tracks(sorgente):
+        flussi = []
+        for media in sorgente.get("MediaSources") or []:
+            flussi.extend(media.get("MediaStreams") or [])
+        flussi.extend(sorgente.get("MediaStreams") or [])
+        audio, sottotitoli = [], []
+        for indice, traccia in enumerate(flussi):
+            tipo = str(traccia.get("Type") or "").lower()
             try:
-                txt=r.read(2097153).decode("utf-8","replace"); r.close()
-                if len(txt)>2097152: raise ErrorePlayer("Playlist troppo grande",502)
-                return {"status":200,"headers":{"Content-Type":"application/vnd.apple.mpegurl"},"body":self._rewrite(txt,url,sid,s["item"]).encode(),"response":None}
-            except Exception: r.close(); raise
-        return {"status":getattr(r,"status",200),"headers":{k:r.headers[k] for k in ("Content-Type","Content-Length","Content-Range","Accept-Ranges") if r.headers.get(k) is not None},"body":None,"response":r}
-    def _rewrite(self,txt,base,sid,item):
-        def proxy(uri):
-            u=_safe(urllib.parse.urljoin(base,uri.strip().strip('"'))); self._validate(u,item)
-            return "/api/video/risorsa?sid="+sid+"&u="+urllib.parse.quote(u,safe="")
-        lines=[]
-        for line in txt.splitlines():
-            if line.lstrip().startswith("#"): line=re.sub(r'URI="([^"]+)"',lambda m:'URI="'+proxy(m.group(1))+'"',line)
-            elif line.strip(): line=proxy(line)
-            lines.append(line)
-        return "\n".join(lines)+"\n"
-    def chiudi(self,sid):
-        with self.lock: s=self.sessions.pop(sid,None)
-        if s: self._stop_encoding(s)
-        return bool(s)
+                numero = int(traccia.get("Index", indice))
+            except (TypeError, ValueError):
+                numero = indice
+            voce = {
+                "indice": numero,
+                "nome": str(
+                    traccia.get("DisplayTitle") or traccia.get("Title")
+                    or traccia.get("Language") or f"Traccia {indice + 1}"
+                )[:100],
+                "lingua": str(traccia.get("Language") or "")[:20],
+            }
+            if tipo == "audio":
+                audio.append(voce)
+            elif tipo == "subtitle":
+                sottotitoli.append(dict(
+                    voce,
+                    formato=str(traccia.get("Codec") or "").lower(),
+                    immagine=traccia.get("IsTextSubtitleStream") is False,
+                ))
+        return audio, sottotitoli
+
+    def _registra_sessione(self, sid, sessione):
+        da_fermare = []
+        with self.lock:
+            while len(self.sessions) >= self.LIMITE_SESSIONI:
+                vecchio_sid = min(
+                    self.sessions,
+                    key=lambda chiave: self.sessions[chiave].get("last", 0),
+                )
+                da_fermare.append(self.sessions.pop(vecchio_sid))
+            self.sessions[sid] = sessione
+        for vecchia in da_fermare:
+            self._stop_encoding(vecchia)
+
+    def info(self, dati, ident, tipo, st="", ep="", bitrate=None, access_suffix=""):
+        token = streaming.token_attivo()
+        if not token:
+            raise ErrorePlayer("Jellyfin non configurato", 503)
+        uid = streaming._id_utente(token)
+        percorso, item = self._resolve(dati, tipo, ident, st, ep)
+        if streaming.token_attivo() != token:
+            raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
+
+        sid = uuid.uuid4().hex
+        device = "MyCinema-" + sid
+        endpoint = _url(f"/Items/{item}/PlaybackInfo?userId={urllib.parse.quote(uid)}")
+        corpo = {
+            "DeviceProfile": _profile(), "EnableDirectPlay": True,
+            "EnableDirectStream": True, "EnableTranscoding": True,
+        }
+        if bitrate:
+            try:
+                corpo["MaxStreamingBitrate"] = max(1500000, min(int(bitrate), 100000000))
+            except (TypeError, ValueError):
+                pass
+        risultato = self._json("POST", endpoint, token, corpo, device)
+        sorgenti = risultato.get("MediaSources") or []
+        if not sorgenti:
+            raise ErrorePlayer("Nessuna sorgente riproducibile")
+        sorgente = sorgenti[0]
+        italiana = next((
+            voce for voce in (sorgente.get("MediaStreams") or [])
+            if str(voce.get("Type") or "").lower() == "audio"
+            and str(voce.get("Language") or "").lower() in ("ita", "it", "italian")
+        ), None)
+        if italiana is not None and sorgente.get("Id") and italiana.get("Index") is not None:
+            corpo.update({
+                "MediaSourceId": sorgente["Id"],
+                "AudioStreamIndex": int(italiana["Index"]),
+            })
+            risultato = self._json("POST", endpoint, token, corpo, device)
+            sorgenti = risultato.get("MediaSources") or sorgenti
+            sorgente = next(
+                (voce for voce in sorgenti if voce.get("Id") == corpo["MediaSourceId"]),
+                sorgenti[0],
+            )
+
+        media_id = str(sorgente.get("Id") or "")
+        diretta = bool(sorgente.get("SupportsDirectPlay"))
+        play = str(risultato.get("PlaySessionId") or "")
+        if not diretta and not play:
+            raise ErrorePlayer("Jellyfin non ha creato una sessione di conversione", 502)
+        target = (
+            sorgente.get("DirectStreamUrl")
+            or f"/Videos/{item}/stream?static=true&mediaSourceId={media_id}"
+        ) if diretta else (
+            sorgente.get("TranscodingUrl")
+            or f"/Videos/{item}/master.m3u8?mediaSourceId={media_id}&deviceId={device}&playSessionId={play}"
+        )
+        flusso = _safe(urllib.parse.urljoin(
+            streaming.INDIRIZZO.rstrip("/") + "/", str(target).lstrip("/")
+        ))
+        self._validate(flusso, item)
+        dettagli = self._json(
+            "GET",
+            _url(
+                f"/Users/{urllib.parse.quote(uid)}/Items/{urllib.parse.quote(item)}"
+                "?Fields=UserData,MediaSources,MediaStreams"
+            ),
+            token,
+        )
+        tracce = dict(sorgente)
+        if not tracce.get("MediaStreams"):
+            tracce["MediaStreams"] = dettagli.get("MediaStreams") or []
+        audio, sottotitoli = self._tracks(tracce)
+        user_data = dettagli.get("UserData") or sorgente.get("UserData") or {}
+        durata = int(sorgente.get("RunTimeTicks") or dettagli.get("RunTimeTicks") or 0)
+        posizione = int(user_data.get("PlaybackPositionTicks") or 0)
+        self._registra_sessione(sid, {
+            "token": token,
+            "item": item,
+            "url": flusso,
+            "base": flusso,
+            "device": device,
+            "mode": "diretta" if diretta else "conversione",
+            "play": play,
+            "last": time.monotonic(),
+            "resources": collections.OrderedDict(),
+            "access_suffix": access_suffix,
+        })
+        return {
+            "sessione": sid,
+            "titolo": str(
+                sorgente.get("Name") or dettagli.get("Name")
+                or percorso.replace("\\", "/").rsplit("/", 1)[-1]
+            )[:250],
+            "durata_ticks": durata,
+            "durata_secondi": durata / 1e7 if durata else 0,
+            "posizione_ticks": posizione,
+            "posizione_secondi": posizione / 1e7,
+            "audio": audio,
+            "sottotitoli": sottotitoli,
+            "modalita": "diretta" if diretta else "conversione",
+            "versione": str(sorgente.get("Name") or "Versione predefinita")[:150],
+            "flusso": "/api/video/flusso?sid=" + sid + access_suffix,
+            "prossimo": self._next(dati, ident, st, ep) if tipo != "film" else None,
+        }
+
     @staticmethod
-    def _stop_encoding(s):
-        if s["mode"]!="conversione": return
+    def _next(dati, ident, st, ep):
         try:
-            req=urllib.request.Request(_url("/Videos/ActiveEncodings?deviceId="+urllib.parse.quote(s["device"])+"&playSessionId="+urllib.parse.quote(s["play"])),method="DELETE",headers=_h(s["token"],s["device"]))
-            with urllib.request.urlopen(req,timeout=8): pass
-        except Exception: logging.debug("stop encoding Jellyfin non riuscito",exc_info=True)
+            serie = dati._trova_serie(ident)
+            if not serie:
+                return None
+            voci = sorted(
+                (int(a), int(b), percorso)
+                for a, episodi in serie.get("locale", {}).items()
+                for b, percorso in episodi.items()
+                if str(a).isdigit() and str(b).isdigit() and isinstance(percorso, str)
+            )
+            prossimo = next(
+                ((a, b, percorso) for a, b, percorso in voci if (a, b) > (int(st), int(ep))),
+                None,
+            )
+            if not prossimo:
+                return None
+            return {
+                "st": prossimo[0],
+                "ep": prossimo[1],
+                "titolo": prossimo[2].replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0],
+            }
+        except Exception:
+            return None
+
+    @staticmethod
+    def _validate(url, item):
+        if not isinstance(url, str) or any(ord(carattere) < 32 or ord(carattere) == 127 for carattere in url):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+        parti = urllib.parse.urlsplit(url)
+        server = urllib.parse.urlsplit(streaming.INDIRIZZO)
+        if (
+            parti.scheme != server.scheme
+            or parti.netloc.lower() != server.netloc.lower()
+            or not isinstance(item, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", item)
+        ):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+
+        percorso = parti.path
+        for _ in range(10):
+            if re.search(r"%(?:2f|5c)", percorso, re.IGNORECASE):
+                raise ErrorePlayer("URL Jellyfin non valido", 404)
+            decodificato = urllib.parse.unquote(percorso)
+            if decodificato == percorso:
+                break
+            percorso = decodificato
+        else:
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+
+        if "\\" in percorso or any(ord(carattere) < 32 or ord(carattere) == 127 for carattere in percorso):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+        segmenti = percorso.split("/")
+        # Il controllo esplicito dei segmenti dot è intenzionale: non basta affidarsi
+        # alla normalizzazione, perché un traversal interno all'item può restare sotto /Videos/{item}.
+        if any(segmento in (".", "..") for segmento in segmenti):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+        if any(not segmento for segmento in segmenti[1:-1]):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+        normalizzato = posixpath.normpath(percorso)
+        base = f"/Videos/{item}"
+        if not normalizzato.startswith(base + "/"):
+            raise ErrorePlayer("URL Jellyfin non valido", 404)
+
+    def _session(self, sid):
+        if not isinstance(sid, str) or not re.fullmatch(r"[a-f0-9]{32}", sid):
+            raise ErrorePlayer()
+        with self.lock:
+            sessione = self.sessions.get(sid)
+            if not sessione:
+                raise ErrorePlayer()
+            sessione["last"] = time.monotonic()
+            sessione.setdefault("resources", collections.OrderedDict())
+            sessione.setdefault("access_suffix", "")
+            return dict(sessione)
+
+    def _registra_risorsa(self, sid, url, item):
+        self._validate(url, item)
+        with self.lock:
+            sessione = self.sessions.get(sid)
+            if not sessione:
+                raise ErrorePlayer()
+            risorse = sessione.setdefault("resources", collections.OrderedDict())
+            rid = uuid.uuid4().hex
+            risorse[rid] = url
+            while len(risorse) > self.LIMITE_RISORSE:
+                risorse.popitem(last=False)
+            return "/api/video/risorsa?sid=" + sid + "&r=" + rid + sessione.get("access_suffix", "")
+
+    def apri(self, sid, resource=None, range_header=None):
+        sessione = self._session(sid)
+        if resource is None:
+            url = sessione["url"]
+        else:
+            with self.lock:
+                url = sessione.get("resources", {}).get(resource)
+            if not url:
+                raise ErrorePlayer()
+        self._validate(url, sessione["item"])
+        intestazioni = _h(sessione["token"], sessione.get("device"))
+        if range_header and re.fullmatch(r"bytes=\d*-\d*", range_header.strip()):
+            intestazioni["Range"] = range_header.strip()
+        try:
+            risposta = urllib.request.urlopen(
+                urllib.request.Request(url, headers=intestazioni), timeout=30
+            )
+        except urllib.error.HTTPError as exc:
+            codice = exc.code if exc.code in (404, 416) else 502
+            raise ErrorePlayer("Risorsa video non disponibile", codice) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
+
+        tipo = (risposta.headers.get("Content-Type") or "").lower()
+        if "mpegurl" in tipo or url.lower().endswith(".m3u8"):
+            try:
+                testo = risposta.read(2097153).decode("utf-8", "replace")
+                risposta.close()
+                if len(testo) > 2097152:
+                    raise ErrorePlayer("Playlist troppo grande", 502)
+                return {
+                    "status": 200,
+                    "headers": {"Content-Type": "application/vnd.apple.mpegurl"},
+                    "body": self._rewrite(testo, url, sid, sessione["item"]).encode("utf-8"),
+                    "response": None,
+                }
+            except Exception:
+                risposta.close()
+                raise
+        return {
+            "status": getattr(risposta, "status", 200),
+            "headers": {
+                nome: risposta.headers[nome]
+                for nome in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
+                if risposta.headers.get(nome) is not None
+            },
+            "body": None,
+            "response": risposta,
+        }
+
+    def _rewrite(self, testo, base, sid, item):
+        def proxy(uri):
+            destinazione = _safe(urllib.parse.urljoin(base, uri.strip().strip('"')))
+            self._validate(destinazione, item)
+            return self._registra_risorsa(sid, destinazione, item)
+
+        righe = []
+        for riga in testo.splitlines():
+            if riga.lstrip().startswith("#"):
+                riga = re.sub(
+                    r'URI="([^"]+)"',
+                    lambda match: 'URI="' + proxy(match.group(1)) + '"',
+                    riga,
+                )
+            elif riga.strip():
+                riga = proxy(riga)
+            righe.append(riga)
+        return chr(10).join(righe) + chr(10)
+
+    def ping(self, sid):
+        self._session(sid)
+        return True
+
+    def chiudi(self, sid):
+        with self.lock:
+            sessione = self.sessions.pop(sid, None)
+        if sessione:
+            self._stop_encoding(sessione)
+        return bool(sessione)
+
+    @staticmethod
+    def _stop_encoding(sessione):
+        if (
+            sessione.get("mode") != "conversione"
+            or not sessione.get("device")
+            or not sessione.get("play")
+            or not sessione.get("token")
+        ):
+            return
+        try:
+            url = _url(
+                "/Videos/ActiveEncodings?deviceId="
+                + urllib.parse.quote(sessione["device"])
+                + "&playSessionId=" + urllib.parse.quote(sessione["play"])
+            )
+            richiesta = urllib.request.Request(
+                url, method="DELETE",
+                headers=_h(sessione["token"], sessione.get("device")),
+            )
+            with urllib.request.urlopen(richiesta, timeout=8):
+                pass
+        except Exception:
+            logging.debug("stop encoding Jellyfin non riuscito", exc_info=True)
+
+    def _scadi(self, ora):
+        with self.lock:
+            scadute = [
+                sid for sid, sessione in self.sessions.items()
+                if ora - sessione.get("last", 0) > self.TTL_SESSIONE
+            ]
+            vecchie = [self.sessions.pop(sid) for sid in scadute]
+        for sessione in vecchie:
+            self._stop_encoding(sessione)
+        return len(vecchie)
+
     def _cleanup(self):
         while not self.stop.wait(30):
-            now=time.monotonic()
-            with self.lock:
-                old=[v for v in self.sessions.values() if now-v["last"]>120]
-                self.sessions={k:v for k,v in self.sessions.items() if now-v["last"]<=120}
-            for s in old: self._stop_encoding(s)
+            self._scadi(time.monotonic())
+
     def chiudi_tutte(self):
         self.stop.set()
-        with self.lock: old=list(self.sessions.values()); self.sessions.clear()
-        for s in old: self._stop_encoding(s)
+        with self.lock:
+            vecchie = list(self.sessions.values())
+            self.sessions.clear()
+        for sessione in vecchie:
+            self._stop_encoding(sessione)

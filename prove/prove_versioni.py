@@ -1,0 +1,151 @@
+"""Confronto versioni, selezione canali e compatibilità cartelle beta."""
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import aggiornamenti, rollback
+import launcher
+
+
+def risposta_github(dati):
+    return io.BytesIO(json.dumps(dati).encode("utf-8"))
+
+
+def release(tag, prerelease=False, draft=False):
+    return {
+        "tag_name": tag,
+        "prerelease": prerelease,
+        "draft": draft,
+        "body": "novità",
+        "assets": [],
+        "zipball_url": "https://example.test/codice.zip",
+    }
+
+
+class ProveConfrontoVersioni(unittest.TestCase):
+    def test_ordinamento_beta_e_stabili(self):
+        versioni = ["1.7.14", "1.8.0-beta.1", "1.8.0-beta.2", "1.8.0", "1.8.1"]
+        chiavi = [aggiornamenti.numero(v) for v in versioni]
+        self.assertTrue(all(k is not None for k in chiavi))
+        self.assertEqual(chiavi, sorted(chiavi))
+
+    def test_tag_con_o_senza_v(self):
+        self.assertEqual(aggiornamenti.numero("v1.8.0-beta.2"),
+                         aggiornamenti.numero("1.8.0-beta.2"))
+        self.assertEqual(aggiornamenti._tag_versione({"tag_name": "v1.8.0-beta.2"}),
+                         "1.8.0-beta.2")
+
+    def test_versione_illeggibile_non_e_mai_piu_nuova(self):
+        for invalida in ("", "1.8", "1.8.0-beta", "1.8.0-beta.x", "release-1.9.0", "1.8.0.1"):
+            with self.subTest(versione=invalida):
+                self.assertIsNone(aggiornamenti.numero(invalida))
+                self.assertFalse(aggiornamenti._piu_nuova(invalida, "1.7.14"))
+                self.assertFalse(aggiornamenti._piu_nuova("1.8.0", invalida))
+
+    def test_stabile_interroga_solo_releases_latest(self):
+        stabile = release("v1.8.0")
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.7.14"), \
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(stabile)) as apertura:
+            info = aggiornamenti.controlla(canale="stabile")
+        self.assertEqual(info["versione"], "1.8.0")
+        self.assertFalse(info["beta"])
+        self.assertIn("/releases/latest", apertura.call_args.args[0].full_url)
+
+    def test_stabile_non_propone_prerelease(self):
+        prerelease = release("1.8.0-beta.2", prerelease=True)
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.7.14"), \
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(prerelease)):
+            self.assertIsNone(aggiornamenti.controlla(canale="stabile"))
+
+    def test_beta_sceglie_la_piu_nuova_tra_beta_e_stabile(self):
+        releases = [
+            release("v1.8.0-beta.2", prerelease=True),
+            release("1.8.0", prerelease=False),
+            release("1.8.0-beta.10", prerelease=True),
+            release("1.9.0-beta.1", prerelease=True, draft=True),
+        ]
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(releases)) as apertura:
+            info = aggiornamenti.controlla(canale="beta")
+        self.assertEqual(info["versione"], "1.8.0")
+        self.assertFalse(info["beta"])
+        self.assertIn("/releases?per_page=30", apertura.call_args.args[0].full_url)
+
+    def test_beta_sceglie_beta_successiva_se_stabile_non_disponibile(self):
+        releases = [
+            release("1.8.0-beta.10", prerelease=True),
+            release("1.8.0-beta.2", prerelease=True),
+            release("1.8.0", prerelease=False),
+            release("1.9.0-beta.1", prerelease=True, draft=True),
+        ]
+        releases[2]["draft"] = True
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(releases)):
+            info = aggiornamenti.controlla(canale="beta")
+        self.assertEqual(info["versione"], "1.8.0-beta.10")
+        self.assertTrue(info["beta"])
+
+    def test_beta_non_accetta_tag_e_flag_prerelease_incoerenti(self):
+        releases = [
+            release("1.8.0-beta.2", prerelease=False),
+            release("1.8.0", prerelease=True),
+        ]
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \
+             patch.object(aggiornamenti.urllib.request, "urlopen",
+                          return_value=risposta_github(releases)):
+            self.assertIsNone(aggiornamenti.controlla(canale="beta"))
+
+    def test_versione_windows_numerica(self):
+        self.assertEqual(aggiornamenti.versione_windows("1.8.0"), "1.8.0.0")
+        self.assertEqual(aggiornamenti.versione_windows("v1.8.0-beta.1"), "1.8.0.1")
+        self.assertEqual(aggiornamenti.versione_windows("1.8.0-beta.12"), "1.8.0.12")
+        with self.assertRaises(ValueError):
+            aggiornamenti.versione_windows("1.8.0-beta.x")
+
+
+class ProveCartelleVersioneBeta(unittest.TestCase):
+    def test_launcher_manifest_e_cartella_beta(self):
+        with tempfile.TemporaryDirectory() as temporanea:
+            radice = Path(temporanea)
+            beta = radice / "versions" / "1.8.0-beta.1"
+            beta.mkdir(parents=True)
+            exe = beta / "MyCinema.exe"
+            exe.touch()
+            manifest = radice / "active.txt"
+            launcher.scrivi_manifest(manifest, "1.8.0-beta.1", "1.7.14")
+            self.assertEqual(launcher.leggi_manifest(manifest), ("1.8.0-beta.1", "1.7.14"))
+            self.assertEqual(launcher.eseguibile_versione(radice, "1.8.0-beta.1"), exe)
+
+    def test_torna_indietro_risolve_la_cartella_beta(self):
+        with tempfile.TemporaryDirectory() as temporanea:
+            radice = Path(temporanea)
+            for versione in ("1.8.0-beta.1", "1.7.14"):
+                cartella = radice / "versions" / versione
+                cartella.mkdir(parents=True)
+                (cartella / "MyCinema.exe").touch()
+            (radice / "active.txt").write_text("1.8.0-beta.1\n1.7.14\n", encoding="utf-8")
+            with patch.object(rollback, "VERSIONE", "1.8.0-beta.1"), \
+                 patch.object(rollback, "radice_installazione", return_value=str(radice)), \
+                 patch.object(rollback, "backup_pre_beta", return_value=None):
+                stato = rollback.stato()
+            self.assertTrue(stato["disponibile"], stato)
+            self.assertEqual(stato["precedente"], "1.7.14")
+            self.assertEqual(rollback._eseguibile(str(radice), "1.8.0-beta.1"),
+                             str(radice / "versions" / "1.8.0-beta.1" / "MyCinema.exe"))
+
+
+if __name__ == "__main__":
+    unittest.main()

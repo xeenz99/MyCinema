@@ -279,8 +279,9 @@ P.da_recuperare = () => apri(async () => {
   sfondoApp((d.voci[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Da recuperare", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo.", "", "Scopri")}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga" style="padding:14px 16px;align-items:flex-start">
-      <span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>
-      <div class="corpo"><div class="t" style="font-size:16px">${esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
+      ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="Apri la scheda di ${esc(v.nome)}">${immagine(v.poster, v.nome)}</a>`
+        : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
+      <div class="corpo"><div class="t" style="font-size:16px">${v.tmdb ? `<a class="link-titolo" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}">${esc(v.nome)}</a>` : esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
         ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>esce ${esc(e.esce)}</small>` : ""}</span>`).join("")}</div>` : ""}
         ${v.trama && !v.episodi.length ? `<div class="s" style="margin-top:8px;max-width:820px">${esc(v.trama)}</div>` : ""}
         <div class="dove" data-dove="${i}"></div></div>

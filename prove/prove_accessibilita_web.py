@@ -8,6 +8,14 @@ CSS = (ROOT / "ui_web" / "app.css").read_text(encoding="utf-8")
 
 
 class ProveAccessibilitaWeb(unittest.TestCase):
+    def test_da_recuperare_apre_la_scheda_del_titolo(self):
+        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        blocco = pagine[pagine.index("P.da_recuperare ="):pagine.index("async function extraRiga")]
+        # poster e titolo sono link alla scheda TMDB (anche per i titoli che non hai), con un nome accessibile
+        self.assertEqual(blocco.count('href="${linkTitolo(v.tipo_tmdb, v.tmdb)}"'), 2)
+        self.assertIn('aria-label="Apri la scheda di ${esc(v.nome)}"', blocco)
+        self.assertIn("a.mini-poster", CSS)
+
     def test_trascinamento_finestra_accetta_i_discendenti_dello_stato(self):
         self.assertIn('ev.target.closest("#stato")', JS)
         self.assertIn('ev.target === testata ||', JS)

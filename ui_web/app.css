@@ -1384,3 +1384,8 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .player-comandi [data-player-tempo] { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
   .player-chiudi { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
 }
+
+/* «Da recuperare»: poster e titolo portano alla scheda */
+a.mini-poster { display: block; flex-shrink: 0; }
+.link-titolo { color: inherit; text-decoration: none; }
+.link-titolo:hover, .link-titolo:focus-visible { text-decoration: underline; text-underline-offset: 3px; }

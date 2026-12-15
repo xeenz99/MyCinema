@@ -190,6 +190,12 @@ def prova_elenco_azioni_dal_telefono():
     p = object.__new__(Pagine)
     assert {"consigli_scarta", "consigli_ripristina"} <= Pagine.DAL_TELEFONO
     assert "notifiche" not in Pagine.IMPOSTA_DAL_TELEFONO
+    p._impostazioni = lambda q: {"tmdb_chiave": "segreto", "cartella_dati": "C:/dati",
+                                  "cartella_media": "D:/film", "backup_cartella": "E:/backup",
+                                  "backup_errore": "errore in C:/dati", "ntfy_nome": "topic-privato",
+                                  "backup_tentativo": "15/12/2026", "versione": "1.7.14"}
+    remoto = Pagine.p_impostazioni(p, {"_remoto": True})
+    assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14"}
     for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
         r = Pagine.fai(p, {"azione": nome, "_remoto": True})
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)

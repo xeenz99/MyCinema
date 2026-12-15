@@ -172,6 +172,10 @@ def prova_origine_e_scadenza_sessione():
     assert not h._origine_ok()
     h.headers = {"Host": "telefono.local"}
     assert not h._origine_ok()
+    h.headers = {"Origin": "https://telefono.local", "Host": "telefono.local"}   # se un giorno ci sarà HTTPS
+    assert h._origine_ok()
+    h.headers = {"Origin": "http://telefono.local:47672", "Host": "telefono.local"}
+    assert not h._origine_ok()
 
     token = "sessione-test"
     impronta = hashlib.sha256(token.encode()).hexdigest()
@@ -208,9 +212,54 @@ def prova_elenco_azioni_dal_telefono():
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (chiave, r)
     return "telefono: azioni e impostazioni del PC rifiutate"
 
+
+def prova_pagine_remote_senza_segreti_ne_percorsi():
+    """Ogni pagina e risposta verso il telefono passa da ripulisci_remoto: niente chiavi, PIN o percorsi del PC."""
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    p.p_finta = lambda q: {"os_utente": "mario", "os_chiave": "chiave-os", "pin": "123456",
+                           "voci": [{"titolo": "Dune", "token": "t", "errore": "file in uso: C:\\Users\\x\\db.sqlite"}],
+                           "errore": "GET /3/search?api_key=segreto&query=x non riuscito"}
+    locale = Pagine.pagina(p, "finta", {})
+    assert locale["os_chiave"] == "chiave-os" and locale["pin"] == "123456"   # sul PC non cambia nulla
+    remoto = Pagine.pagina(p, "finta", {"_remoto": ["1"]})
+    testo = repr(remoto)
+    for segreto in ("chiave-os", "123456", "'token'", "C:\\", "Users", "api_key=segreto"):
+        assert segreto not in testo, (segreto, remoto)
+    assert remoto["os_utente"] == "mario" and remoto["voci"][0]["titolo"] == "Dune"
+    p.a_finta = lambda c: {"ok": False, "errore": "manca F:\\Film\\Dune.mkv"}
+    Pagine.DAL_TELEFONO = Pagine.DAL_TELEFONO | {"finta"}
+    try:
+        assert "Film" not in Pagine.fai(p, {"azione": "finta", "_remoto": True})["errore"]
+        assert "F:\\Film" in Pagine.fai(p, {"azione": "finta"})["errore"]
+    finally:
+        Pagine.DAL_TELEFONO = Pagine.DAL_TELEFONO - {"finta"}
+    assert "uscite_extra" in Pagine.IMPOSTA_DAL_TELEFONO   # lo switch «Consigli uscite» funziona anche dal telefono
+    return "telefono: pagine e risposte senza segreti né percorsi"
+
+
+def prova_accesso_ripulisce_sessioni_scadute():
+    """Al login le sessioni scadute o senza scadenza escono dal file (e dall'elenco dispositivi)."""
+    server = object.__new__(Server)
+    server._tentativi = []
+    salvate = {}
+    dati = {"web_pin": "123456", "web_sessioni": {
+        "vecchia": {"creato": "01/01/2026 10:00"}, "scaduta": {"scadenza": time.time() - 5},
+        "rotta": {"scadenza": "non-un-numero"}, "buona": {"scadenza": time.time() + 600}}}
+    with patch("core.ui_web.impostazioni.carica", return_value=dati), \
+            patch("core.ui_web.impostazioni.imposta", side_effect=lambda k, v: salvate.__setitem__(k, v)):
+        tok, errore = server.accedi("123456", "S24")
+        assert tok and not errore
+        assert not server._sessione_ok("mc=x")   # scadenza illeggibile: nessuna eccezione, solo «no»
+    rimaste = salvate["web_sessioni"]
+    assert set(rimaste) == {"buona", hashlib.sha256(tok.encode()).hexdigest()}, rimaste
+    return "login: sessioni scadute e vecchie tolte"
+
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
     print("OK", prova_origine_e_scadenza_sessione())
     print("OK", prova_elenco_azioni_dal_telefono())
     print("OK", prova_riassunto_credenziali_non_espone_segreti())
+    print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
+    print("OK", prova_accesso_ripulisce_sessioni_scadute())

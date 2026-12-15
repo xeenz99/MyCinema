@@ -1097,8 +1097,8 @@ P.impostazioni = () => apri(async () => {
             </select></div>`
           + interr("notifiche", d.notifiche, "Notifiche di Windows", "Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono."
             + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")))}
-        ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: <b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
-          + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo")}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
+        ${sez("Notifiche anche sul telefono", interr("ntfy_attivo", d.ntfy_attivo, "Attive", `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : "<b>lo trovi in MyCinema sul PC</b>"}. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
+          + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + "Copia il nome", 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + "Invia una prova", 'id="b-ntfy-prova"', "piccolo")}</div>`
           + interr("riepilogo_settimana", d.riepilogo_settimana, "Riepilogo della domenica sera", "Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni."))}
         ${sez("Pulizia automatica", interr("auto_cancella", d.auto_cancella, "Cancella da solo quello che hai già visto", "Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi.")
           + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Film finiti e finale di una serie</b><small>Quando li cancello dopo che li hai finiti.</small></span>
@@ -1139,7 +1139,7 @@ P.impostazioni = () => apri(async () => {
     b.onclick = () => finestraPulizia(p);
   });
   $("[data-avvio]").addEventListener("change", (e) => fai("avvio", { valore: e.target.checked }).then((r) => { if (r.ok) avviso(e.target.checked ? "MyCinema partirà con Windows" : "MyCinema non partirà più con Windows"); }));
-  $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
+  if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r = await fai("backup_cartella"); if (r.ok) { avviso("Salvato"); P.impostazioni(); } };

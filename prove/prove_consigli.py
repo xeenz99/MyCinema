@@ -54,6 +54,28 @@ class ProvePesi(unittest.TestCase):
                                    "totale": 37, "_mancano_tutti": []}}}
         self.assertTrue(media._serie_vista_per_consigli(finita))
 
+    def test_prima_stagione_corta_serve_piu_di_un_episodio(self):
+        def corta(visti, stato="In corso"):
+            return {"n_visti": visti, "info": {"stato": stato},
+                    "stagioni": {1: {"hai": [1, 2, 3, 4], "visti": list(range(1, visti + 1)), "totale": 4,
+                                     "_mancano_tutti": []}}}
+        self.assertFalse(media._serie_vista_per_consigli(corta(1)))   # 1 su 4 è il 25%, ma è un episodio solo
+        self.assertTrue(media._serie_vista_per_consigli(corta(2)))
+        self.assertFalse(media._serie_vista_per_consigli(corta(0)))
+        cancellata = {"n_visti": 2, "info": {"stato": "Cancellata"},
+                      "stagioni": {1: {"hai": [1, 2], "visti": [1, 2], "totale": 2, "_mancano_tutti": []}}}
+        self.assertTrue(media._serie_vista_per_consigli(cancellata))
+        una_su_due = {"n_visti": 1, "info": {"stato": "Cancellata"},
+                      "stagioni": {1: {"hai": [1, 2], "visti": [1], "totale": 2, "_mancano_tutti": []}}}
+        self.assertFalse(media._serie_vista_per_consigli(una_su_due))
+
+    def test_serie_vista_senza_file_resta_vista(self):
+        # finita e poi cancellata dal disco: gli episodi visti contano ancora
+        tolta = {"n_visti": 20, "info": {"stato": "Conclusa"},
+                 "stagioni": {1: {"hai": [], "visti": list(range(1, 21)), "totale": 20,
+                                  "_mancano_tutti": [(n, "", None) for n in range(1, 21)]}}}
+        self.assertTrue(media._serie_vista_per_consigli(tolta))
+
     def test_date_non_valide_ignorate(self):
         self.assertGreater(media.peso_serie(serie(10), ["manuale", "telefono"], OGGI), 1)
 

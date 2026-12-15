@@ -441,6 +441,14 @@ class Dati:
 
 
 # --------------------------------------------------------------------------- server
+
+def _numero(v):
+    """Un numero dal file delle impostazioni; qualsiasi valore strano vale 0 (= scaduto)."""
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
 class Server:
     def __init__(self, app):
         self.app = app
@@ -470,7 +478,7 @@ class Server:
         sessioni = impostazioni.carica().get("web_sessioni") or {}
         ora = time.time()
         return any(secrets.compare_digest(impronta, k) and isinstance(v, dict)
-                   and float(v.get("scadenza") or 0) > ora for k, v in sessioni.items())
+                   and _numero(v.get("scadenza")) > ora for k, v in sessioni.items())
 
     def accedi(self, pin, nome):
         ora = time.time()
@@ -482,7 +490,9 @@ class Server:
             self._tentativi.append(ora)
             return None, "PIN sbagliato."
         tok = secrets.token_urlsafe(32)
-        sessioni = dict(impostazioni.carica().get("web_sessioni") or {})
+        # le sessioni scadute (o vecchie, senza scadenza) non valgono più: via dal file e dall'elenco dispositivi
+        sessioni = {k: v for k, v in (impostazioni.carica().get("web_sessioni") or {}).items()
+                    if isinstance(v, dict) and _numero(v.get("scadenza")) > ora}
         # nel file delle impostazioni resta solo l'impronta: chi lo legge non può entrare
         sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:80],
                                                               "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
@@ -552,7 +562,7 @@ class Server:
                 try:
                     origine = urllib.parse.urlsplit((getattr(self, "headers", None) or {}).get("Origin") or "")
                     host = (getattr(self, "headers", None) or {}).get("Host") or ""
-                    return bool(origine.scheme == "http" and origine.netloc and
+                    return bool(origine.scheme in ("http", "https") and origine.netloc and
                                 origine.netloc.lower() == host.lower() and not origine.username and not origine.password)
                 except Exception:
                     return False

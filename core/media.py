@@ -286,7 +286,8 @@ def _ultima_data(date):
 
 
 def _serie_vista_per_consigli(s):
-    """Una serie diventa sorgente «vista» dopo 3 episodi, il 25% della prima stagione o se è finita."""
+    """Una serie diventa sorgente «vista» dopo 3 episodi, il 25% della prima stagione (almeno 2 episodi)
+    o se è finita e l'hai vista tutta."""
     if (s.get("n_visti") or 0) >= 3:
         return True
     stagioni = s.get("stagioni") or {}
@@ -297,10 +298,11 @@ def _serie_vista_per_consigli(s):
         len(prima.get("hai") or []) + len(prima.get("_mancano_tutti", prima.get("mancano")) or [])
         + len(prima.get("arrivo") or []),
     )
-    if totale_prima and visti_prima / totale_prima >= 0.25:
+    # almeno 2 episodi: con una prima stagione corta il 25% sarebbe un solo episodio (il caso Death Note)
+    if totale_prima and visti_prima >= 2 and visti_prima / totale_prima >= 0.25:
         return True
     info_serie = s.get("info") or {}
-    if info_serie.get("stato") == "Conclusa":
+    if info_serie.get("stato") in ("Conclusa", "Cancellata"):
         totale = sum(max(v.get("totale") or 0,
                          len(v.get("hai") or []) + len(v.get("_mancano_tutti", v.get("mancano")) or []))
                      for v in stagioni.values())

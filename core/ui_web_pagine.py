@@ -9,6 +9,7 @@ import datetime as dt
 from collections import deque
 import logging
 import os
+import re
 import urllib.parse
 import sys
 import threading
@@ -370,6 +371,28 @@ def minuti_riposo(v):
     return n if 1 <= n <= 720 else None
 
 
+
+# Chiavi che non devono mai arrivare al telefono, in qualsiasi pagina o risposta (anche annidate).
+SEGRETI_REMOTI = frozenset({"tmdb_chiave", "os_chiave", "os_password", "pin", "web_pin", "web_sessioni",
+                            "ntfy_nome", "ntfy_argomento", "password", "token", "api_key"})
+_PERCORSO = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\)[^\s'\"<>|]*")
+_CHIAVE_URL = re.compile(r"(?i)((?:api_key|apikey|token|key)=)[^&\s'\"]+")
+
+
+def _errore_remoto(testo):
+    """Dal testo di un errore per il telefono toglie percorsi del PC e chiavi nelle URL."""
+    return _CHIAVE_URL.sub(r"\1…", _PERCORSO.sub("…", str(testo)))
+
+
+def ripulisci_remoto(v):
+    """Copia della risposta senza segreti, con gli errori ripuliti: è quello che riceve il telefono."""
+    if isinstance(v, dict):
+        return {k: (_errore_remoto(x) if k == "errore" and isinstance(x, str) else ripulisci_remoto(x))
+                for k, x in v.items() if k not in SEGRETI_REMOTI}
+    if isinstance(v, (list, tuple)):
+        return [ripulisci_remoto(x) for x in v]
+    return v
+
 class Pagine:
     def __init__(self, app, dati):
         self.app = app
@@ -387,7 +410,8 @@ class Pagine:
         fn = getattr(self, "p_" + nome, None)
         if not fn:
             return {"errore": "pagina sconosciuta"}
-        return fn(q)
+        r = fn(q)
+        return ripulisci_remoto(r) if q.get("_remoto") else r
 
     # ------------------------------------------------------------------ banner della home
     def p_avvisi(self, q):
@@ -1524,7 +1548,7 @@ class Pagine:
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana"}
+                            "riepilogo_settimana", "uscite_extra"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")
@@ -1535,7 +1559,8 @@ class Pagine:
         if not fn:
             return {"ok": False, "errore": "azione sconosciuta"}
         r = fn(corpo)
-        return r if isinstance(r, dict) else {"ok": True}
+        r = r if isinstance(r, dict) else {"ok": True}
+        return ripulisci_remoto(r) if corpo.get("_remoto") else r
 
     def _job(self, chiave, titolo, fn, poi=None):
         ok = self.lavori.avvia(chiave, titolo, fn, poi)

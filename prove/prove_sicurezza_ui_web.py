@@ -294,8 +294,18 @@ def prova_backoff_pin_per_ip_persistente():
             dati = riavviato._carica_tentativi_pin()
             hash_ip2 = __import__("hashlib").sha256(b"192.0.2.11").hexdigest()
             assert hash_ip2 not in dati
-        # Scaduto il backoff, il PIN corretto azzera anche il primo IP.
+        # Terzo e quarto errore portano rispettivamente a 5 e 15 minuti.
         with patch("core.ui_web.time.time", return_value=1180):
+            tok, errore = riavviato.accedi("errato", "telefono", "192.0.2.10")
+            assert tok is None and errore == "PIN sbagliato."
+        with patch("core.ui_web.time.time", return_value=1480):
+            tok, errore = riavviato.accedi("errato", "telefono", "192.0.2.10")
+            assert tok is None and errore == "PIN sbagliato."
+        with patch("core.ui_web.time.time", return_value=1481):
+            tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
+            assert tok is None and "15 minuti" in errore
+        # Scaduto anche il quarto backoff, il PIN corretto azzera il contatore.
+        with patch("core.ui_web.time.time", return_value=2380):
             tok, errore = riavviato.accedi("123456", "telefono", "192.0.2.10")
             assert tok and not errore
             hash_ip1 = __import__("hashlib").sha256(b"192.0.2.10").hexdigest()
@@ -304,7 +314,7 @@ def prova_backoff_pin_per_ip_persistente():
         with open(riavviato._file_tentativi_pin(), encoding="utf-8") as f:
             contenuto = f.read()
         assert "192.0.2." not in contenuto and "123456" not in contenuto and "telefono" not in contenuto
-    return "PIN: IP indipendenti, attese 1/2 minuti, blocco persistente al riavvio e reset con PIN corretto"
+    return "PIN: IP indipendenti, attese 1/2/5/15 minuti, blocco persistente al riavvio e reset con PIN corretto"
 
 
 if __name__ == "__main__":

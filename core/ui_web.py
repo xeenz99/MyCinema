@@ -490,7 +490,7 @@ class Server:
             with open(self._file_tentativi_pin(), encoding="utf-8") as f:
                 dati = json.load(f)
             return dati if isinstance(dati, dict) else {}
-        except (OSError, ValueError, UnicodeError):
+        except FileNotFoundError:
             return {}
 
     def _salva_tentativi_pin(self, dati):
@@ -501,8 +501,14 @@ class Server:
     def accedi(self, pin, nome, indirizzo_ip="127.0.0.1"):
         ora = time.time()
         impronta_ip = hashlib.sha256(str(indirizzo_ip or "sconosciuto").encode("utf-8")).hexdigest()
-        with getattr(self, "_pin_lock", threading.RLock()):
-            tentativi = self._carica_tentativi_pin()
+        if not hasattr(self, "_pin_lock"):
+            self._pin_lock = threading.RLock()
+        with self._pin_lock:
+            try:
+                tentativi = self._carica_tentativi_pin()
+            except (OSError, ValueError, UnicodeError):
+                logging.exception("lettura blocco tentativi PIN")
+                return None, "Accesso temporaneamente non disponibile."
             stato = tentativi.get(impronta_ip) or {}
             bloccato_fino = _numero(stato.get("bloccato_fino"))
             if bloccato_fino > ora:

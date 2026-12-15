@@ -385,7 +385,7 @@ def prova_percorsi_dal_telefono_e_ritorno():
         assert r["fatto"] == segnaposto   # e la risposta torna di nuovo coperta
         non_valido = "…\\x #0000000000"
         prima = len(ricevuto)
-        r = Pagine.fai(p, {"azione": "finta", "dettagli": {"sorgente": [non_valido]}, "_remoto": True})
+        r = Pagine.fai(p, {"azione": "finta", "dettagli": {"sorgente": ["percorso: " + non_valido]}, "_remoto": True})
         assert r == {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}, r
         assert len(ricevuto) == prima, ricevuto                 # l'azione non deve partire
 

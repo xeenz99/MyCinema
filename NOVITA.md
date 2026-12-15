@@ -1,3 +1,8 @@
+**Quello che hai visto resta nelle sezioni**
+- Serie TV, Anime e Film mostrano anche i titoli che hai visto e poi cancellato dal PC, con «Vista» / «Visto» (o «In parte») e la nota «non più sul PC».
+- Nuovi filtri «Sul PC» e «Non più sul PC»; quelli finiti compaiono anche in «Finite».
+- Per i titoli cancellati prima di questa versione copertina e dati vengono ritrovati su TMDB, in sottofondo.
+
 **Ricerca globale**
 - La barra di ricerca cerca nella tua libreria e anche online: attori, registi, saghe e titoli che non hai.
 - Cerchi un attore o un regista: vedi chi è, i titoli che hai con lui (si aprono con un clic) e quanti altri ce ne sono.

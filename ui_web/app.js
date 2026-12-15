@@ -76,6 +76,7 @@ function metaTitolo(t) {
 
 // ------------------------------------------------------------------ schede (card)
 function cardTitolo(t, opz = {}) {
+  if (t.ex) return cardEx(t);
   const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
   let badge = "";
   if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
@@ -105,6 +106,18 @@ function cardTitolo(t, opz = {}) {
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
+}
+// titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
+function cardEx(t) {
+  const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
+  const finita = t.tipo === "film" || (t.totale && t.visti >= t.totale);
+  const sotto = t.tipo === "film" ? [t.anno, "Visto"].filter(Boolean).join(" · ")
+    : (finita ? `${t.totale} ep, tutti visti` : `${t.visti} di ${t.totale} episodi visti`);
+  const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
+  return `<div class="card card-ex" title="Non è più sul PC">
+    <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? "Visto" : "Vista") : "In parte"}</span>${voto}${avanz}
+      <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></div>`;
 }
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
@@ -589,19 +602,23 @@ const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
 async function paginaElenco(tipo) {
   if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
   if (!HOME.pronta) return paginaHome();
-  const tutti = HOME[tipo] || [];
-  const filtri = tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
-    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]];
+  const sulPc = HOME[tipo] || [];
+  const ex = (HOME.ex || {})[tipo] || [];
+  const tutti = sulPc.concat(ex);
+  const filtri = (tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
+    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]])
+    .concat(ex.length ? [["sul_pc", "Sul PC"], ["ex", "Non più sul PC"]] : []);
   const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
   FILTRI_ELENCO[tipo] = filtro;
   const passa = (t) => ({
     tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < (t.totale || t.episodi),
     da_iniziare: !t.visti, finite: (t.totale || t.episodi) && t.visti >= (t.totale || t.episodi), mancano: t.mancanti > 0,
+    sul_pc: !t.ex, ex: !!t.ex,
   }[filtro]);
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${lista.length} di ${tutti.length} nella libreria</div>
+    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} sul PC${ex.length ? ` · ${ex.length} visti e non più sul PC` : ""}` : `${lista.length} di ${tutti.length}`}</div>
     <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
     ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? "Nessun titolo con questo filtro" : "La libreria è vuota"}</h2>${tutti.length ? `Prova un altro filtro.${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>Mostra tutti</button>` : ""}` : "Quando aggiungerai film o serie, li troverai qui."}</div>`}
   </div>`;

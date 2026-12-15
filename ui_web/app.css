@@ -1209,3 +1209,5 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 }
 /* etichetta (es. «84 mancanti») e voto nella stessa copertina: l'etichetta va sotto il voto, non ci finisce sopra */
 .card .imm:has(.voto-angolo) > .badge { top: 42px; }
+.card-ex { cursor: default; }
+.card-ex .ex-nota { color: var(--debole); }

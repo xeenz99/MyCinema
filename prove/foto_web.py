@@ -55,6 +55,13 @@ for ep in range(1, 11):
     visti.segna("Dark", 1, ep, True)
 visti.segna_film("Inception", True, 2010)
 visti.segna_film("Seguito che non hai", True, 2019)  # visto ma non più sul PC (saga della ricerca)
+for ep in range(1, 7):   # serie vista e poi cancellata: deve restare in «Serie TV» come «Non più sul PC»
+    visti.segna("Lost", 1, ep, True)
+visti.segna("Cowboy Bebop", 1, 1, True)
+from core import archivio  # noqa: E402
+archivio.salva({"serie": {"lost": {"tipo": "serie", "titolo": "Lost", "anno": "2004", "immagine": None, "voto": 7.9,
+                                   "trama": "Sopravvissuti su un'isola misteriosa.", "totale": 6, "tmdb": 4607}},
+                "film": {}, "non_trovati": []})
 
 
 class Finta:

@@ -53,6 +53,7 @@ class Dati:
         self._ricordo = {}
         self.attori = {}            # id del titolo -> nomi degli attori (per la ricerca)
         self._attori_quando = 0
+        self._archivio_quando = 0      # ultima ricerca TMDB dei titoli non più sul PC
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -210,6 +211,7 @@ class Dati:
                 presi.add(b["id"])
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
+        ex = self._non_piu_sul_pc(a, serie, info_film, d)
         self._indice_attori(serie + film)
         for x in serie + film:
             if self.attori.get(x["id"]):
@@ -220,8 +222,46 @@ class Dati:
                 "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),
                 "anime": sorted([s for s in serie if s["tipo"] == "anime"], key=lambda x: x["titolo"].lower()),
                 "film": sorted(film, key=lambda x: x["titolo"].lower()),
+                "ex": ex,
                 "conteggi": {"serie": len(serie), "film": len(film),
                              "episodi": sum(s["episodi"] for s in serie)}}
+
+    def _non_piu_sul_pc(self, a, serie_brevi, info_film, dv):
+        """Ricorda le schede di quello che hai e ritorna i titoli visti che non sono più sul PC:
+        {"serie": [...], "anime": [...], "film": [...]} nello stesso formato delle card."""
+        from core import archivio
+        try:
+            per_id = {x["id"]: x for x in serie_brevi}
+            archivio.ricorda(
+                {catalogo.chiave(s["nome"]): archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
+                 for s in a.analisi or []},
+                {catalogo.chiave(t): archivio.scheda_film(t, an, info_film.get(p)) for t, an, p in a.film or []})
+            ks, kf = archivio.presenti(a.analisi, a.film)
+            serie, film = archivio.non_piu_sul_pc(dv, ks, kf)
+        except Exception:
+            logging.exception("titoli non più sul PC")
+            return {"serie": [], "anime": [], "film": []}
+        if any(not x["scheda"] for x in serie + film) and time.time() - self._archivio_quando > 600:
+            self._archivio_quando = time.time()
+            threading.Thread(target=archivio.completa_da_tmdb, args=(serie, film), daemon=True).start()
+        out = {"serie": [], "anime": [], "film": []}
+        for x in serie:
+            sc = x["scheda"] or {}
+            totale = max(sc.get("totale") or 0, x["visti"])
+            out[sc.get("tipo") or "serie"].append({
+                "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
+                "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "episodi": 0, "totale": totale,
+                "visti": x["visti"], "mancanti": 0, "per_stagione": [], "tmdb": sc.get("tmdb")})
+        for x in film:
+            sc = x["scheda"] or {}
+            out["film"].append({
+                "id": "ex-" + x["chiave"], "ex": True, "tipo": "film", "titolo": sc.get("titolo") or x["nome"],
+                "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or str(x.get("anno") or ""),
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "visto": True, "tmdb": sc.get("tmdb")})
+        for v in out.values():
+            v.sort(key=lambda t: t["titolo"].lower())
+        return out
 
     def _indice_attori(self, titoli):
         """In sottofondo, una volta al giorno: gli attori di ogni titolo (TMDB), per cercare anche per attore."""

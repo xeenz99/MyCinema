@@ -163,6 +163,12 @@ for _s in app.archivio_media.analisi:
         _s["stagioni"].setdefault(2, {"hai": [], "mancano": [], "arrivo": [], "totale": 0})
         _s["stagioni"][2]["mancano"] = [(n, f"Episodio {n}", _oggi - _dt.timedelta(days=d)) for n, d in ((1, 3), (2, 10))]
         _s["info"]["stato"] = "In attesa di rinnovo"
+    _s["info"]["generi"] = {
+        "Breaking Bad": ["Dramma", "Crime"], "Dark": ["Fantascienza", "Dramma"],
+        "The Office": ["Commedia"], "Stranger Things": ["Fantascienza", "Horror"],
+        "Frieren": ["Fantasy", "Avventura"], "Spy x Family": ["Animazione", "Commedia"],
+        "Chernobyl": ["Dramma", "Storia"], "Lost": ["Dramma", "Avventura"],
+    }.get(_s["nome"], ["Dramma"])
 app.pagine = {"sincronizza": TelFinto()}
 # dati finti per le altre pagine
 from core import attivita, da_vedere, raccolta, sonno  # noqa: E402
@@ -600,6 +606,22 @@ def verifica_chiavi_impostazioni_nel_blocco():
 
 
 print("browser:", edge)
+
+# Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
+url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"
+cmd_test_generi = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
+                   f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=900,700",
+                   "--virtual-time-budget=12000", "--dump-dom", url_test_generi]
+r_test_generi = subprocess.run(cmd_test_generi, timeout=90, capture_output=True, text=True, encoding="utf-8", errors="replace")
+match_test_generi = re.search(r'<pre id="prova-generi"[^>]*>(.*?)</pre>', r_test_generi.stdout or "", re.S)
+if not match_test_generi:
+    raise SystemExit("Prova JS Generi: output browser assente")
+test_generi = json.loads(html.unescape(match_test_generi.group(1)))
+if not all(test_generi.values()):
+    raise SystemExit(f"Prova JS Generi non superata: {test_generi}")
+esiti["prova_js_generi"] = test_generi
+print("prova JS Generi: chip, filtri e accenti OK")
+
 pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/serie/{sid}"),
           ("04_film", f"#/film/{fid}"), ("05_elenco_serie", "#/elenco/serie"), ("06_elenco_film", "#/elenco/film"),
           ("07_anime", "#/elenco/anime"), ("08_cerca", "#/cerca"), ("09_da_recuperare", "#/da_recuperare"),
@@ -613,7 +635,8 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("25_impostazioni_notifiche", "#/impostazioni/notifiche"),
           ("26_impostazioni_telefono", "#/impostazioni/telefono"),
           ("27_impostazioni_profili", "#/impostazioni/profili"),
-          ("28_impostazioni_backup", "#/impostazioni/backup")]
+          ("28_impostazioni_backup", "#/impostazioni/backup"),
+          ("29_genere_dramma", "#/genere/Dramma")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
 for nome, hash_ in pagine:
@@ -621,7 +644,7 @@ for nome, hash_ in pagine:
         impostazioni.imposta("streaming_scheda", schede_tv[nome])
     dest = os.path.join(USCITA, f"{nome}.png")
     altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                               "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono") else 900
+                               "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono", "29_genere_dramma") else 900
     cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
            f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
     r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
@@ -640,6 +663,7 @@ pagine_mobile_impostazioni = [
     ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
     ("mobile_impostazioni_profili", "#/impostazioni/profili"),
     ("mobile_impostazioni_backup", "#/impostazioni/backup"),
+    ("mobile_genere_dramma", "#/genere/Dramma"),
 ]
 for nome, hash_ in pagine_mobile_impostazioni:
     dest = os.path.join(USCITA, f"{nome}.png")
@@ -666,6 +690,7 @@ pagine_mobile = [
     ("mobile_serie", f"#/serie/{sid}"),
     ("mobile_film", f"#/film/{fid}"),
     ("mobile_streaming", "#/streaming"),
+    ("mobile_genere_dramma", "#/genere/Dramma"),
 ]
 for nome, hash_ in pagine_mobile:
     if nome == "mobile_streaming":

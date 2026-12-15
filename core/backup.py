@@ -455,6 +455,13 @@ def _registra_esito(esito, errore=""):
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
         avanzamento=None):
     """Esegue il backup e conserva l'esito dell'ultimo tentativo."""
+    # Un arresto già richiesto prima dell'avvio non è un tentativo di backup:
+    # non scrivere impostazioni né inizializzare le cartelle dati.
+    is_set = getattr(stop, "is_set", None)
+    if callable(is_set) and is_set():
+        return _fai(log=log, stop=stop, prefisso=prefisso, metadati=metadati,
+                    richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
+                    avanzamento=avanzamento)
     try:
         cart = _fai(log=log, stop=stop, prefisso=prefisso, metadati=metadati,
                     richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,

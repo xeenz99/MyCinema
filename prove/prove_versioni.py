@@ -3,6 +3,7 @@
 import io
 import json
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -87,8 +88,8 @@ class ProveConfrontoVersioni(unittest.TestCase):
             release("1.8.0-beta.2", prerelease=True),
             release("1.8.0", prerelease=False),
         ]
-        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \\
-             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \\
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.8.0-beta.1"), \
              patch.object(aggiornamenti.urllib.request, "urlopen",
                           return_value=risposta_github(releases)) as apertura:
             info = aggiornamenti.controlla()
@@ -98,8 +99,8 @@ class ProveConfrontoVersioni(unittest.TestCase):
 
     def test_utente_stabile_puo_scegliere_esplicitamente_il_canale_beta(self):
         releases = [release("1.8.0-beta.1", prerelease=True)]
-        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \\
-             patch.object(aggiornamenti, "VERSIONE", "1.7.14"), \\
+        with patch.object(aggiornamenti, "repo", return_value="prova/repo"), \
+             patch.object(aggiornamenti, "VERSIONE", "1.7.14"), \
              patch.object(aggiornamenti.urllib.request, "urlopen",
                           return_value=risposta_github(releases)):
             info = aggiornamenti.controlla(canale="beta")
@@ -143,6 +144,27 @@ class ProveConfrontoVersioni(unittest.TestCase):
             aggiornamenti.versione_windows("1.8.0-beta.65536")
 
 
+class ProveInstallazione(unittest.TestCase):
+    """Il percorso che scarica e installa deve restare intero: una funzione tolta per sbaglio
+    (successe con installato()) bloccherebbe ogni aggiornamento successivo dall'app."""
+
+    def test_installa_arriva_al_controllo_dell_installer(self):
+        with patch.object(sys, "frozen", True, create=True):
+            self.assertTrue(aggiornamenti.installato())
+            with self.assertRaisesRegex(RuntimeError, "manca l'installer"):
+                aggiornamenti.installa({"versione": "1.8.0"}, log=lambda *_: None)
+
+    def test_aggiornamento_automatico_usa_funzioni_esistenti(self):
+        # MyCinema.py chiama aggiornamenti.<nome>: ogni nome usato deve esistere nel modulo
+        import ast
+        radice = Path(__file__).resolve().parent.parent
+        albero = ast.parse((radice / "MyCinema.py").read_text(encoding="utf-8"))
+        usati = {n.attr for n in ast.walk(albero) if isinstance(n, ast.Attribute)
+                 and isinstance(n.value, ast.Name) and n.value.id == "aggiornamenti"}
+        mancanti = sorted(u for u in usati if not hasattr(aggiornamenti, u))
+        self.assertEqual(mancanti, [], mancanti)
+
+
 class ProveCartelleVersioneBeta(unittest.TestCase):
     def test_launcher_manifest_e_cartella_beta(self):
         with tempfile.TemporaryDirectory() as temporanea:
@@ -164,16 +186,16 @@ class ProveCartelleVersioneBeta(unittest.TestCase):
                 cartella.mkdir(parents=True)
                 (cartella / "MyCinema.exe").touch()
             manifest = radice / "active.txt"
-            manifest.write_text("1.8.0-beta.1\\n1.7.14\\n", encoding="utf-8")
-            with patch.object(rollback, "VERSIONE", "1.8.0-beta.1"), \\
-                 patch.object(rollback, "radice_installazione", return_value=str(radice)), \\
-                 patch.object(rollback, "backup_pre_beta", return_value=None), \\
-                 patch.object(rollback, "esporta_per_versione_precedente"), \\
-                 patch.object(rollback, "scarta_versione"), \\
+            manifest.write_text("1.8.0-beta.1\n1.7.14\n", encoding="utf-8")
+            with patch.object(rollback, "VERSIONE", "1.8.0-beta.1"), \
+                 patch.object(rollback, "radice_installazione", return_value=str(radice)), \
+                 patch.object(rollback, "backup_pre_beta", return_value=None), \
+                 patch.object(rollback, "esporta_per_versione_precedente"), \
+                 patch.object(rollback, "scarta_versione"), \
                  patch.object(rollback.sfondo, "NOME_LAUNCHER", "MyCinemaLauncher.exe"):
                 comando = rollback.torna_indietro()
             self.assertEqual(comando, [str(radice / "MyCinemaLauncher.exe")])
-            self.assertEqual(manifest.read_text(encoding="utf-8"), "1.7.14\\n1.8.0-beta.1\\n")
+            self.assertEqual(manifest.read_text(encoding="utf-8"), "1.7.14\n1.8.0-beta.1\n")
 
     def test_torna_indietro_risolve_la_cartella_beta(self):
         with tempfile.TemporaryDirectory() as temporanea:

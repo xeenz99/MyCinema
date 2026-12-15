@@ -58,6 +58,11 @@ def _piu_nuova(candidata, attuale):
     return nuova is not None and installata is not None and nuova > installata
 
 
+def installato():
+    """True se gira la versione installata (eseguibile), False se gira dal codice sorgente."""
+    return getattr(sys, "frozen", False)
+
+
 def versione_windows(valore):
     """Converte una versione MyCinema in quattro componenti numeriche per VersionInfoVersion."""
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
@@ -115,11 +120,14 @@ def controlla(timeout=10, canale="stabile"):
         # Non fidarsi del solo flag GitHub: tag beta e flag prerelease devono concordare.
         if beta != ("-beta." in versione.lower()):
             continue
-        candidati.append((_chiave_versione(versione), rel, beta))
+        info = _info_release(rel, beta=beta)
+        # prima quelle con l'installer già allegato: appena pubblicata, una release resta senza per
+        # qualche minuto (lo costruisce GitHub) e sceglierla farebbe fallire l'aggiornamento
+        pronta = bool(info["installer"]) or not installato()
+        candidati.append(((pronta, _chiave_versione(versione)), info))
     if not candidati:
         return None
-    _, migliore, beta = max(candidati, key=lambda x: x[0])
-    return _info_release(migliore, beta=beta)
+    return max(candidati, key=lambda x: x[0])[1]
 
 
 def novita_versione(versione=VERSIONE, timeout=10):

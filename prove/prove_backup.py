@@ -376,7 +376,9 @@ class ProveBackup(unittest.TestCase):
         self.assertLess(chiave("1.8.0-beta.10"), chiave("1.8.0"))
         self.assertLess(chiave("1.7.9"), chiave("1.8.0-beta.1"))
 
-    def test_controllo_beta_seleziona_solo_prerelease_piu_recente(self):
+    def test_controllo_beta_preferisce_la_release_con_installer_pronto(self):
+        # la 9.0.0 è più nuova ma non ha ancora l'installer (appena pubblicata): l'app installata
+        # deve proporre la beta installabile, non una versione che farebbe fallire l'aggiornamento
         releases = [
             {"tag_name": "v1.8.0-beta.3", "prerelease": True, "draft": False,
              "body": "Prova beta", "assets": [{"name": "MyCinema_Setup.exe",
@@ -386,12 +388,22 @@ class ProveBackup(unittest.TestCase):
         risposta = mock.MagicMock()
         risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
         with mock.patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"), \
+             mock.patch.object(aggiornamenti, "installato", return_value=True), \
              mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta) as apri:
             info = aggiornamenti.controlla(canale="beta")
         self.assertEqual(info["versione"], "1.8.0-beta.3")
         self.assertTrue(info["beta"])
         self.assertEqual(info["installer"], "https://esempio.invalid/setup.exe")
-        self.assertIn("/releases?per_page=30", apri.call_args.args[0].full_url)
+        self.assertIn("/releases?per_page=100", apri.call_args.args[0].full_url)
+        # quando anche la 9.0.0 ha l'installer, vince lei (la più nuova)
+        releases[1]["assets"] = [{"name": "MyCinema_Setup_9.0.0.exe", "browser_download_url": "https://esempio.invalid/9.exe"}]
+        risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
+        with mock.patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"), \
+             mock.patch.object(aggiornamenti, "installato", return_value=True), \
+             mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta):
+            info = aggiornamenti.controlla(canale="beta")
+        self.assertEqual(info["versione"], "9.0.0")
+        self.assertFalse(info["beta"])
 
     def test_aggiornamento_beta_si_blocca_se_backup_fallisce(self):
         info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}

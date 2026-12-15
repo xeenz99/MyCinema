@@ -370,8 +370,8 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         verifica_stop()
         log(f"Backup di MyCinema: {n} file")
         j = jellyfin_sorgente
+        nj = 0
         if j:
-            nj = 0
             for sotto in ("config", os.path.join("plugins", "configurations")):
                 verifica_stop()
                 if os.path.isdir(os.path.join(j, sotto)):

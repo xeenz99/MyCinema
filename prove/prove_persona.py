@@ -122,9 +122,14 @@ class ProvePersona(unittest.TestCase):
                 return {"number_of_episodes": 6}
             return {"id": 976, "name": "Attore"}
         with patch("core.tmdb.chiama", side_effect=fake):
-            tmdb.persona(976)
+            persona = tmdb.persona(976)
         self.assertEqual(len(chiamate), 15)
         self.assertEqual(chiamate, [f"/tv/{200+i}" for i in range(15)])
+        parti = {t["titolo"]: t["parte"] for t in persona["titoli"]}
+        for i in range(15):
+            self.assertEqual(parti[f"Serie {i}"], "protagonista")
+        for i in range(15, 20):
+            self.assertEqual(parti[f"Serie {i}"], "altro")
 
     def test_pagina_divisa_in_gruppi(self):
         from core.ui_web_pagine import Pagine

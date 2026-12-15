@@ -436,9 +436,13 @@ def _segnaposto_non_valido(v):
         return any(_segnaposto_non_valido(x) for x in v.values())
     if isinstance(v, (list, tuple)):
         return any(_segnaposto_non_valido(x) for x in v)
-    if isinstance(v, str) and _FORMATO_SEGNAPOSTO.fullmatch(v):
-        with _SEGNAPOSTI_LOCK:
-            return v not in _SEGNAPOSTI
+    if isinstance(v, str):
+        trovato = _FORMATO_SEGNAPOSTO.search(v)
+        if trovato:
+            segnaposto = trovato.group(0)
+            with _SEGNAPOSTI_LOCK:
+                # Un segnaposto incorporato in altro testo non è traducibile: bloccalo comunque.
+                return v != segnaposto or segnaposto not in _SEGNAPOSTI
     return False
 
 

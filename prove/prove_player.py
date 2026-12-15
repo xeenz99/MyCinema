@@ -146,6 +146,58 @@ class ProvePlayer(unittest.TestCase):
         self.assertIn("media-default", self.p.sessions[info["sessione"]]["url"])
         self.assertNotIn("media-4k", self.p.sessions[info["sessione"]]["url"])
 
+    def test_info_cambia_audio_mantiene_posizione_e_proxy_sottotitoli(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()
+        sorgente = {
+            "Id": "MEDIA-ID-PRIVATO", "Name": "Film", "RunTimeTicks": 900000000,
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream",
+            "MediaStreams": [
+                {"Type": "Audio", "Index": 0, "Language": "eng", "Title": "English"},
+                {"Type": "Audio", "Index": 2, "Language": "ita", "Title": "Italiano"},
+                {"Type": "Subtitle", "Index": 3, "Language": "ita", "Title": "Italiano", "Codec": "srt", "IsTextSubtitleStream": True},
+                {"Type": "Subtitle", "Index": 4, "Language": "ita", "Title": "PGS", "Codec": "pgs", "IsTextSubtitleStream": False},
+            ],
+        }
+        chiamate = []
+        def jellyfin(method, url, token, body=None, device=None):
+            chiamate.append((method, body, url))
+            if method == "GET":
+                return {"Name": "Film", "RunTimeTicks": 900000000, "UserData": {}}
+            return {"MediaSources": [sorgente], "PlaySessionId": "PLAY-PRIVATO"}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN-PRIVATO"):
+            with patch("core.player.streaming._id_utente", return_value="UTENTE-PRIVATO"):
+                with patch("core.player.streaming._id_di", return_value="ITEM-PRIVATO"):
+                    with patch.object(self.p, "_json", side_effect=jellyfin):
+                        info = self.p.info(dati, "film-locale", "film", audio="0", posizione="123.5")
+        post = [c for c in chiamate if c[0] == "POST"]
+        self.assertEqual(len(post), 2)
+        self.assertEqual(post[-1][1]["AudioStreamIndex"], 0)
+        self.assertEqual(post[-1][1]["StartTimeTicks"], 1235000000)
+        self.assertEqual(info["audio_selezionato"], 0)
+        self.assertEqual(info["posizione_secondi"], 123.5)
+        testo = repr(info)
+        for segreto in ("TOKEN-PRIVATO", "ITEM-PRIVATO", "MEDIA-ID-PRIVATO", "127.0.0.1:8096", "/Videos/"):
+            self.assertNotIn(segreto, testo)
+        sottotitoli = info["sottotitoli"]
+        self.assertEqual(len(sottotitoli), 2)
+        self.assertTrue(sottotitoli[0]["url"].startswith("/api/video/risorsa?sid="))
+        self.assertTrue(sottotitoli[1]["non_disponibile"])
+        sessione = self.p.sessions[info["sessione"]]
+        self.assertTrue(any("/Subtitles/3/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertFalse(any("/Subtitles/4/Stream.vtt" in u for u in sessione["resources"].values()))
+
+    def test_info_rifiuta_indice_audio_non_presente(self):
+        dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()
+        sorgente = {"Id": "media-id", "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream",
+                    "MediaStreams": [{"Type": "Audio", "Index": 0}]}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN"):
+            with patch("core.player.streaming._id_utente", return_value="utente"):
+                with patch("core.player.streaming._id_di", return_value="item-id"):
+                    with patch.object(self.p, "_json", return_value={"MediaSources": [sorgente]}):
+                        with self.assertRaises(ErrorePlayer) as errore:
+                            self.p.info(dati, "film", "film", audio="99")
+        self.assertEqual(errore.exception.codice, 400)
+
     def test_id_jellyfin_arbitrario_rifiutato(self):
         with self.assertRaises(ErrorePlayer):
             self.p._validate("http://127.0.0.1:8096/Videos/altro/stream", "giusto")
@@ -436,7 +488,9 @@ class ProvePlayer(unittest.TestCase):
     def test_handler_locale_usa_t_nelle_url_restituite(self):
         from core.ui_web import Server
         class PlayerFinto:
-            def info(self, *args, access_suffix=""):
+            def info(self, *args, audio=None, posizione=None, access_suffix=""):
+                self.audio = audio
+                self.posizione = posizione
                 return {"sessione": "a" * 32,
                         "flusso": "/api/video/flusso?sid=" + "a" * 32 + access_suffix}
             def apri(self, sid, resource=None, range_header=None):
@@ -458,9 +512,11 @@ class ProvePlayer(unittest.TestCase):
                 urlopen(root + "/api/video/info?id=x&tipo=film", timeout=5)
             self.assertEqual(negato.exception.code, 403)
             with urlopen(
-                root + "/api/video/info?id=x&tipo=film&t=chiave-locale", timeout=5
+                root + "/api/video/info?id=x&tipo=film&audio=2&posizione=17.25&t=chiave-locale", timeout=5
             ) as risposta:
                 info = json.loads(risposta.read().decode())
+            self.assertEqual(server._player.audio, "2")
+            self.assertEqual(server._player.posizione, "17.25")
             self.assertIn("t=chiave-locale", info["flusso"])
             with urlopen(root + info["flusso"], timeout=5) as flusso:
                 self.assertEqual(flusso.read(), b"vid")

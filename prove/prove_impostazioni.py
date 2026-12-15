@@ -105,6 +105,26 @@ def prova_salvataggio_diretto_preserva_json_corrotto():
     return "JSON danneggiato preservato prima della sostituzione"
 
 
+
+def prova_chiavi_ui_impostazioni_preservate():
+    """La riorganizzazione non deve rimuovere chiavi o comandi dalla UI."""
+    with open(os.path.join(os.path.dirname(QUI), "ui_web", "pagine.js"), encoding="utf-8") as f:
+        sorgente = f.read()
+    chiavi = (
+        "recupera_nuovi", "avvio", "sfondo", "jellyfin_guardiano",
+        "mentre_guardi", "notifiche", "ntfy_attivo", "riepilogo_settimana",
+        "auto_cancella", "cancella_finiti", "pulizia_cestino",
+        "backup_auto", "aggiorna_da_solo",
+    )
+    mancanti = [k for k in chiavi if k not in sorgente]
+    assert not mancanti, f"Chiavi UI perse: {mancanti}"
+    for comando in ('id="b-cart"', 'id="b-tmdb"', 'id="b-ntfy-prova"',
+                    'id="b-bk-ora"', 'id="b-bk-ripr"', 'id="b-agg"',
+                    'id="b-prof-agg"', 'id="b-pulizia"', 'id="sez-telefono-web"'):
+        assert comando in sorgente, f"Comando UI perso: {comando}"
+    return f"{len(chiavi)} chiavi e 9 comandi ancora presenti"
+
+
 def main():
     prove = [
         prova_copia_precedente_e_recupero_json_corrotto,
@@ -112,6 +132,7 @@ def main():
         prova_json_corrotto_senza_backup_preservato,
         prova_errore_serializzazione_non_tocca_file,
         prova_salvataggio_diretto_preserva_json_corrotto,
+        prova_chiavi_ui_impostazioni_preservate,
     ]
     for fn in prove:
         dettaglio = fn()

@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+import contextlib
 from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -230,11 +231,12 @@ class ProveBackup(unittest.TestCase):
                 if src.endswith("b_ko.json"):
                     raise OSError("permesso negato")
                 return copia_originale(src, dst, *args, **kwargs)
-            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
-                 mock.patch.object(backup.shutil, "copy2", side_effect=copia_selettiva), \\
-                 mock.patch.object(backup.impostazioni, "imposta") as salva:
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(backup.android, "cartella_dati", return_value=sorgente))
+                stack.enter_context(mock.patch.object(backup, "destinazione", return_value=destinazione))
+                stack.enter_context(mock.patch.object(backup, "cartella_jellyfin", return_value=None))
+                stack.enter_context(mock.patch.object(backup.shutil, "copy2", side_effect=copia_selettiva))
+                salva = stack.enter_context(mock.patch.object(backup.impostazioni, "imposta"))
                 with self.assertRaises(backup.BackupParzialeError):
                     backup.fai(log=lambda *_: None)
             self.assertEqual(os.listdir(destinazione), [])

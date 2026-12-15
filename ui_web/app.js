@@ -469,12 +469,12 @@ function schedaEpisodio(st, e) {
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
       ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
-      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda su…</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
   const bg = $("#ep-guarda");
-  if (bg) bg.onclick = () => guardaSu(dati, `${s.titolo} ${sxey(st.n, e.n)}`);
+  if (bg) bg.onclick = () => { chiudiModale(); apriPlayer(dati, s.titolo + " " + sxey(st.n, e.n)); };
 }
 async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);
@@ -750,6 +750,171 @@ function cardOnline(t, rif) {
     ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da recuperare</button>`}</div>`;
 }
 
+// ------------------------------------------------------------------ player web locale
+let PLAYER = null, HLS_SCRIPT = null;
+function caricaHlsLocale() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (HLS_SCRIPT) return HLS_SCRIPT;
+  HLS_SCRIPT = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vendor/hls.min.js";
+    script.async = true;
+    script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error("Lettore HLS non disponibile"));
+    script.onerror = () => reject(new Error("Lettore HLS non disponibile"));
+    document.head.appendChild(script);
+  });
+  return HLS_SCRIPT;
+}
+function messaggioPlayerErrore(testo) {
+  const box = $("#player-errore");
+  if (!box) return;
+  box.hidden = false;
+  box.querySelector("[data-player-messaggio]").textContent = testo;
+}
+async function chiudiSessionePlayer(sid, beacon = false) {
+  if (!sid) return;
+  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid));
+  if (beacon && navigator.sendBeacon) {
+    try { navigator.sendBeacon(url, new Blob([], { type: "application/octet-stream" })); return; } catch (e) { /* fallback */ }
+  }
+  try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
+}
+async function apriPlayer(dati, nome, riprendi = 0) {
+  if (PLAYER) await chiudiPlayer();
+  const root = document.createElement("section");
+  root.id = "player-web";
+  root.className = "player-web";
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-label", "Lettore video");
+  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">×</button>' +
+    '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
+    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
+    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">Ⅱ</button>' +
+    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">−10</button>' +
+    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
+    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">+10</button>' +
+    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
+    '<button type="button" data-azione="schermo" aria-label="Schermo intero">⛶</button>' +
+    '<button type="button" data-azione="successivo" hidden>Episodio successivo</button></div>';
+  document.body.appendChild(root);
+  const video = $(".player-video", root), barra = $('[data-azione="barra"]', root);
+  const tempo = $('[data-player-tempo]', root);
+  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, chiuso: false, pagehide: null };
+  PLAYER = stato;
+  const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const aggiornaTempo = () => {
+    const durata = Number.isFinite(video.duration) ? video.duration : 0;
+    tempo.textContent = fmt(video.currentTime) + " / " + fmt(durata);
+    barra.value = String(durata ? Math.round(video.currentTime / durata * 1000) : 0);
+  };
+  const urlInfo = () => {
+    const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
+    if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
+    return "/api/video/info?" + q.toString();
+  };
+  const avviaFlusso = async (posizione) => {
+    $("#player-errore", root).hidden = true;
+    try {
+      const risposta = await fetch(conChiave(urlInfo()));
+      let info = {};
+      try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
+      if (!risposta.ok) {
+        const errore = info.errore || "";
+        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error("Jellyfin non è raggiungibile. Controlla che il server sia acceso.");
+        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error("Questo episodio non è ancora disponibile su Jellyfin.");
+        throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
+      }
+      stato.info = info; stato.sid = info.sessione;
+      if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
+      if (info.modalita === "conversione") {
+        if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = info.flusso;
+        else {
+          let Hls;
+          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error("Questo video richiede la conversione e il browser non la supporta"); }
+          if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
+          stato.hls = new Hls({ enableWorker: true });
+          stato.hls.loadSource(info.flusso);
+          stato.hls.attachMedia(video);
+          stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
+            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore("Errore durante la riproduzione. Verifica la connessione a Jellyfin e riprova.");
+          });
+        }
+      } else video.src = info.flusso;
+      const successivo = $('[data-azione="successivo"]', root);
+      if (info.prossimo && dati.serie) {
+        successivo.hidden = false;
+        successivo.onclick = async () => {
+          await chiudiSessionePlayer(stato.sid);
+          if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
+          dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
+          await avviaFlusso(0);
+        };
+      } else successivo.hidden = true;
+      video.addEventListener("loadedmetadata", () => {
+        const da = posizione || Number(info.posizione_secondi) || 0;
+        if (da > 0 && da < video.duration) video.currentTime = da;
+        video.play().catch(() => {});
+        aggiornaTempo();
+      }, { once: true });
+      video.addEventListener("timeupdate", aggiornaTempo);
+      video.addEventListener("durationchange", aggiornaTempo);
+      if (stato.ping) clearInterval(stato.ping);
+      stato.ping = setInterval(() => {
+        if (stato.sid && !stato.chiuso) fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" }).catch(() => {});
+      }, 30000);
+    } catch (errore) {
+      if (stato.sid) await chiudiSessionePlayer(stato.sid);
+      stato.sid = null;
+      messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
+      $('[data-player-riprova]', root).onclick = () => avviaFlusso(stato.posizione);
+    }
+  };
+  $(".player-chiudi", root).onclick = () => chiudiPlayer();
+  root.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-azione]");
+    if (!b) return;
+    const az = b.dataset.azione;
+    if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
+    else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
+    else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+    else if (az === "schermo") { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+  });
+  barra.addEventListener("input", () => { if (video.duration) video.currentTime = video.duration * Number(barra.value) / 1000; });
+  $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
+  video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
+  video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });
+  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true); };
+  window.addEventListener("pagehide", stato.pagehide);
+  stato.tasti = (ev) => {
+    if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
+    if (ev.key === "Escape") { ev.preventDefault(); chiudiPlayer(); }
+    else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
+      ev.preventDefault();
+      if (ev.key === " ") video.paused ? video.play().catch(() => {}) : video.pause();
+      else if (ev.key === "ArrowLeft") video.currentTime = Math.max(0, video.currentTime - 10);
+      else if (ev.key === "ArrowRight") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+      else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+    }
+  };
+  document.addEventListener("keydown", stato.tasti);
+  await avviaFlusso(riprendi || 0);
+}
+async function chiudiPlayer() {
+  const stato = PLAYER;
+  if (!stato || stato.chiuso) return;
+  stato.chiuso = true;
+  if (stato.ping) clearInterval(stato.ping);
+  window.removeEventListener("pagehide", stato.pagehide);
+  document.removeEventListener("keydown", stato.tasti);
+  if (stato.hls) stato.hls.destroy();
+  stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
+  await chiudiSessionePlayer(stato.sid);
+  stato.root.remove();
+  PLAYER = null;
+}
+
 // ------------------------------------------------------------------ Guarda su…
 async function guardaSu(dati, nome) {
   const m = $("#modale");
@@ -857,7 +1022,7 @@ window.addEventListener("hashchange", vai);
 contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));
 document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-guarda]");
-  if (g) { ev.preventDefault(); return guardaSu(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
+  if (g) { ev.preventDefault(); return apriPlayer(JSON.parse(g.dataset.guarda), g.dataset.nome || ""); }
   if (ev.target.closest("[data-chiudi]")) return chiudiModale();
   const pc = ev.target.closest("[data-apri-pc]");
   if (pc) {

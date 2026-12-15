@@ -343,8 +343,6 @@ class Dati:
         stagioni = []
         prossimo_da_vedere = None
         for st in sorted(set(per_st) | set(s["locale"])):
-            if st == 0:
-                continue
             eps = []
             for n in sorted(set(per_st.get(st, {})) | set(s["locale"].get(st, {}))):
                 e = per_st.get(st, {}).get(n, {})
@@ -763,6 +761,8 @@ class Server:
                 with open(p, "rb") as fh:
                     corpo = fh.read()
                 tipo = mimetypes.guess_type(p)[0] or "application/octet-stream"
+                if p.lower().endswith(".js"):
+                    tipo = "application/javascript"
                 if tipo.startswith("text/") or tipo.endswith("javascript"):
                     tipo += "; charset=utf-8"
                 return self._manda(200, corpo, tipo)

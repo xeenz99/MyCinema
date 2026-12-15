@@ -1310,3 +1310,33 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .titolo-sezione .mini, .stagioni button .mini, .stagioni button[data-st] .mini, .ep .stato-ep { font-size: 12px; }
   .tondo[style] { width: 44px !important; height: 44px !important; }   /* «Togli» della Raccolta ha 34 px nello stile */
 }
+
+
+/* ---------------------------------------------------------------- player web a tutto schermo */
+.player-web { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 22px; background: #050508; color: #fff; }
+.player-web:fullscreen { width: 100vw; height: 100vh; }
+.player-chiudi { position: absolute; z-index: 2; top: 14px; right: 14px; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(25,25,32,.8); color: white; font-size: 30px; cursor: pointer; }
+.player-titolo { width: calc(100% - 64px); margin: 0 auto; text-align: center; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-palco { position: relative; width: 100%; max-width: 1500px; max-height: calc(100vh - 150px); margin: 0 auto; flex: 1; min-height: 0; display: grid; place-items: center; }
+.player-video { display: block; width: 100%; height: 100%; max-height: calc(100vh - 150px); object-fit: contain; background: #000; }
+.player-comandi { width: min(1500px,100%); margin: 0 auto; display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; }
+.player-comandi button { min-width: 42px; min-height: 42px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.09); color: white; cursor: pointer; }
+.player-comandi input[type="range"] { accent-color: var(--accento); min-width: 90px; }
+.player-comandi [data-azione="barra"] { flex: 1 1 180px; }
+.player-comandi [data-player-tempo] { min-width: 90px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.player-volume { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.player-volume input { width: 86px; }
+.player-errore { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.82); }
+.player-errore[hidden] { display: none; }
+.player-errore p { max-width: 520px; font-size: 15px; line-height: 1.5; }
+@media (max-width: 600px) {
+  .player-web { padding: 12px; gap: 10px; }
+  .player-titolo { font-size: 14px; }
+  .player-palco { flex: 0 0 auto; height: min(58vh, 430px); max-height: 58vh; }
+  .player-video { max-height: 58vh; }
+  .player-comandi { gap: 6px; }
+  .player-comandi button { min-width: 40px; min-height: 42px; padding: 0 9px; font-size: 12px; }
+  .player-comandi [data-azione="barra"] { flex-basis: 100%; order: 8; }
+  .player-comandi [data-player-tempo] { font-size: 12px; }
+  .player-volume { font-size: 12px; }
+}

@@ -391,13 +391,14 @@ class ProvePlayer(unittest.TestCase):
         sid = "5" * 32
         base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
         risorse = collections.OrderedDict(
-            (f"{indice:032x}", base) for indice in range(5000)
+            (f"{indice:032x}", f"http://127.0.0.1:8096/Videos/id/segment/{indice}.ts")
+            for indice in range(5000)
         )
         self.p._registra_sessione(sid, {
             "token": "T", "item": "id", "url": base, "base": base,
             "mode": "diretta", "last": 1, "resources": risorse,
         })
-        url = self.p._registra_risorsa(sid, base, "id")
+        url = self.p._registra_risorsa(sid, "http://127.0.0.1:8096/Videos/id/nuovo.ts", "id")
         aggiornate = self.p.sessions[sid]["resources"]
         self.assertEqual(len(aggiornate), 5000)
         self.assertNotIn("00000000000000000000000000000000", aggiornate)
@@ -520,6 +521,68 @@ class ProvePlayer(unittest.TestCase):
             richiesta = Request(url, data=b"", method="POST")
             with urlopen(richiesta, timeout=5) as risposta:
                 self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
+        finally:
+            server.chiudi()
+
+
+    def test_rid_sconosciuto_non_diventa_mai_url(self):
+        sid = "6" * 32
+        self.p.sessions[sid] = {
+            "token": "T", "item": "id",
+            "url": "http://127.0.0.1:8096/Videos/id/master.m3u8",
+            "mode": "diretta", "last": 1, "resources": {},
+        }
+        with patch.object(self.p, "_validate") as valida:
+            with patch("core.player.urllib.request.urlopen") as apertura:
+                with self.assertRaises(ErrorePlayer):
+                    self.p.apri(sid, "RID-SCONOSCIUTO")
+                valida.assert_not_called()
+                apertura.assert_not_called()
+
+    def test_registra_risorsa_riusa_rid_per_url_gia_visto(self):
+        sid = "7" * 32
+        base = "http://127.0.0.1:8096/Videos/id/master.m3u8"
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": base, "base": base,
+            "mode": "diretta", "last": 1, "resources": collections.OrderedDict(),
+        })
+        prima = self.p._registra_risorsa(sid, base, "id")
+        seconda = self.p._registra_risorsa(sid, base, "id")
+        self.assertEqual(prima, seconda)
+        self.assertEqual(len(self.p.sessions[sid]["resources"]), 1)
+
+    def test_playlist_m3u8_con_query_viene_riscritta(self):
+        sid = "8" * 32
+        url = "http://127.0.0.1:8096/Videos/id/master.m3u8?session=abc"
+        self.p._registra_sessione(sid, {
+            "token": "T", "item": "id", "url": url, "base": url,
+            "mode": "diretta", "last": 1, "resources": collections.OrderedDict(),
+        })
+        class Risposta:
+            status = 200
+            headers = {"Content-Type": "video/mp4"}
+            def read(self, n=-1): return b"#EXTM3U\nsegment.ts\n"
+            def close(self): pass
+        with patch("core.player.urllib.request.urlopen", return_value=Risposta()):
+            risultato = self.p.apri(sid)
+        self.assertEqual(risultato["headers"]["Content-Type"], "application/vnd.apple.mpegurl")
+        self.assertIn(b"/api/video/risorsa?sid=", risultato["body"])
+
+    def test_statico_vendor_hls_servito_con_mime_javascript(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        server.chiave = "chiave-test"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = None
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.porta}/vendor/hls.min.js", timeout=5) as risposta:
+                self.assertIn(risposta.headers.get_content_type(), ("application/javascript", "text/javascript"))
+                self.assertGreater(int(risposta.headers.get("Content-Length") or 0), 1000)
         finally:
             server.chiudi()
 

@@ -360,10 +360,20 @@ class GestorePlayer:
             if not sessione:
                 raise ErrorePlayer()
             risorse = sessione.setdefault("resources", collections.OrderedDict())
-            rid = uuid.uuid4().hex
-            risorse[rid] = url
-            while len(risorse) > self.LIMITE_RISORSE:
-                risorse.popitem(last=False)
+            per_url = sessione.setdefault(
+                "resources_by_url", {valore: chiave for chiave, valore in risorse.items()}
+            )
+            rid = per_url.get(url)
+            if rid and rid in risorse:
+                risorse.move_to_end(rid)
+            else:
+                rid = uuid.uuid4().hex
+                risorse[rid] = url
+                per_url[url] = rid
+                while len(risorse) > self.LIMITE_RISORSE:
+                    rimosso, url_rimossa = risorse.popitem(last=False)
+                    if per_url.get(url_rimossa) == rimosso:
+                        per_url.pop(url_rimossa, None)
             return "/api/video/risorsa?sid=" + sid + "&r=" + rid + sessione.get("access_suffix", "")
 
     def apri(self, sid, resource=None, range_header=None):
@@ -390,7 +400,7 @@ class GestorePlayer:
             raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
 
         tipo = (risposta.headers.get("Content-Type") or "").lower()
-        if "mpegurl" in tipo or url.lower().endswith(".m3u8"):
+        if "mpegurl" in tipo or urllib.parse.urlsplit(url).path.lower().endswith(".m3u8"):
             try:
                 testo = risposta.read(2097153).decode("utf-8", "replace")
                 risposta.close()

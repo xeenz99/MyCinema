@@ -27,12 +27,16 @@ class ProveBackup(unittest.TestCase):
                 f.write("{}")
 
             errori = []
-            with mock.patch.object(backup.shutil, "copy2", side_effect=OSError("disco non disponibile")):
-                copiati = backup._copia_cartella(sorgente, destinazione, errori=errori)
+            with self.assertLogs(level="WARNING") as registri:
+                with mock.patch.object(backup.shutil, "copy2", side_effect=OSError("disco non disponibile")):
+                    copiati = backup._copia_cartella(sorgente, destinazione, errori=errori)
 
             self.assertEqual(copiati, 0)
             self.assertEqual(len(errori), 1)
+            self.assertIn("dati.json", errori[0])
             self.assertIn("disco non disponibile", errori[0])
+            self.assertNotIn(base, errori[0])
+            self.assertNotIn(base, registri.output[0])
 
     def test_sorgente_mancante_non_produce_backup_vuoto(self):
         with tempfile.TemporaryDirectory() as base:

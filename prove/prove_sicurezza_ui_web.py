@@ -1,7 +1,9 @@
 """Prove di sicurezza del server web locale: loopback e chiave segreta."""
+import hashlib
 import io
 import os
 import sys
+import time
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -146,6 +148,38 @@ def prova_telefono_solo_con_sessione_del_pin():
     return "telefono: solo sessione del PIN, errori = accesso negato, azioni marcate remote"
 
 
+def prova_origine_e_scadenza_sessione():
+    """POST remoti solo dalla stessa origine; le sessioni scadono dopo 30 giorni."""
+    server = object.__new__(Server)
+    server.app = server.dati = server.pagine = object()
+    server.chiave = "chiave"
+    server.httpd = server._thread_server = server.porta = server.finestra = server.httpd_tel = None
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)):
+        server.avvia()
+    gestore = server._gestore
+    h = gestore.__new__(gestore)
+    h.server = type("Remoto", (), {"remoto": True})()
+    h.headers = {"Origin": "http://telefono.local", "Host": "telefono.local"}
+    assert h._origine_ok()
+    h.headers["Origin"] = "http://sito-esterno.example"
+    assert not h._origine_ok()
+    h.headers = {"Host": "telefono.local"}
+    assert not h._origine_ok()
+
+    token = "sessione-test"
+    impronta = hashlib.sha256(token.encode()).hexdigest()
+    with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
+        impronta: {"scadenza": time.time() + 60}}}):
+        assert server._sessione_ok("mc=" + token)
+    with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
+        impronta: {"scadenza": time.time() - 1}}}):
+        assert not server._sessione_ok("mc=" + token)
+    with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
+        impronta: {"creato": "15/12/2026 12:00"}}}):
+        assert not server._sessione_ok("mc=" + token)
+    return "POST vincolati all'origine e sessioni con scadenza server-side"
+
+
 def prova_elenco_azioni_dal_telefono():
     from core.ui_web_pagine import Pagine
     p = object.__new__(Pagine)
@@ -160,5 +194,6 @@ def prova_elenco_azioni_dal_telefono():
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
+    print("OK", prova_origine_e_scadenza_sessione())
     print("OK", prova_elenco_azioni_dal_telefono())
     print("OK", prova_riassunto_credenziali_non_espone_segreti())

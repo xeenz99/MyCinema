@@ -45,7 +45,7 @@ jobs:
           if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
           elseif ($daPubblicare) {
             # pubblicazione dal workflow: il commit scelto deve essere davvero quella versione
-            if ($nelCodice -ne $daPubblicare) { throw "Il commit scelto dice VERSIONE = $nelCodice, non ${daPubblicare}: niente pubblicazione" }
+            if ($nelCodice -ne $daPubblicare) { throw "Il commit scelto dice VERSIONE = $nelCodice, non $daPubblicare: niente pubblicazione" }
             $v = $daPubblicare
             "PUBBLICA=true" >> $env:GITHUB_ENV
           }

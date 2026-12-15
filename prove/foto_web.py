@@ -669,7 +669,6 @@ pagine_mobile_impostazioni = [
     ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
     ("mobile_impostazioni_profili", "#/impostazioni/profili"),
     ("mobile_impostazioni_backup", "#/impostazioni/backup"),
-    ("mobile_genere_dramma", "#/genere/Dramma"),
 ]
 for nome, hash_ in pagine_mobile_impostazioni:
     dest = os.path.join(USCITA, f"{nome}.png")

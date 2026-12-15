@@ -120,9 +120,24 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None,
     if not os.path.isdir(da):
         raise FileNotFoundError(f"Cartella sorgente non disponibile: {da}")
 
+    def dettaglio_errore(exc, percorso):
+        relativo = os.path.relpath(percorso, da)
+        dettaglio = getattr(exc, "strerror", None) or str(exc)
+        # I messaggi di sistema possono includere percorsi assoluti del PC.
+        for assoluto in (os.path.abspath(da), da, os.path.abspath(a), a):
+            if assoluto:
+                dettaglio = dettaglio.replace(assoluto, "<percorso>")
+        return relativo, dettaglio
+
     def segnala_errore(exc):
-        errori.append(str(exc))
-        logging.warning("backup: impossibile leggere una cartella (%s)", exc)
+        percorso = getattr(exc, "filename", None) or da
+        try:
+            relativo, dettaglio = dettaglio_errore(exc, percorso)
+        except (ValueError, OSError):
+            relativo, dettaglio = os.path.basename(percorso), getattr(exc, "strerror", None) or type(exc).__name__
+        errore = f"{relativo}: {dettaglio}"
+        errori.append(errore)
+        logging.warning("backup: impossibile leggere %s (%s)", relativo, dettaglio)
 
     n = 0
     for radice, dirs, nomi in os.walk(da, onerror=segnala_errore):
@@ -148,9 +163,10 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None,
                 if copiato is not None:
                     copiato(src)
             except Exception as exc:
-                errore = f"{src}: {exc}"
+                relativo, dettaglio = dettaglio_errore(exc, src)
+                errore = f"{relativo}: {dettaglio}"
                 errori.append(errore)
-                logging.warning("backup: non copiato %s (%s)", src, exc)
+                logging.warning("backup: non copiato %s (%s)", relativo, dettaglio)
     return n
 
 

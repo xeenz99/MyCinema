@@ -2,3 +2,6 @@
 - «Aggiorna ora» non si annulla più se un lavoro in sottofondo (per esempio un backup) ci mette qualche istante a fermarsi: MyCinema aspetta fino a 15 secondi invece di 0,25.
 - Il backup automatico non parte più due volte: se ce n'è già uno in corso, aspetta.
 - Backup con la barra di avanzamento: in «Cosa sta facendo» (backup automatico) e nel riquadro del lavoro (backup fatto a mano) vedi quanto ha copiato, per esempio «38 MB di 92 MB».
+
+**Lavori automatici più leggeri mentre guardi**
+- La pulizia automatica (episodi e film già visti) non cancella più a ogni episodio mentre guardi: aspetta che hai finito (5 minuti senza riproduzioni) e cancella tutto insieme. Così Jellyfin rilegge la libreria una volta sola invece che a ogni episodio, non interrompe di continuo le anteprime e il disco del film resta libero per lo streaming.

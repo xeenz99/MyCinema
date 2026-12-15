@@ -1559,6 +1559,14 @@ def cancella_in_automatico(app, stop=None):
     imp = impostazioni.carica()
     if not imp.get("auto_cancella", True):
         return
+    if getattr(app, "guardando", False):
+        # Mentre guardi niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
+        # anteprime), e scrive sul disco da cui arriva il video. Le faccio tutte insieme quando hai finito.
+        if not getattr(app, "_pulizia_in_attesa", False):
+            logging.info("stai guardando: la pulizia automatica aspetta che hai finito")
+        app._pulizia_in_attesa = True
+        return
+    app._pulizia_in_attesa = False
     try:
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
@@ -3552,6 +3560,12 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     stato["jellyfin_fermo"] = app.guardando
                 except Exception:
                     logging.exception("lavori pesanti jellyfin")
+            if not app.guardando and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():
+                logging.info("hai finito di guardare: faccio adesso la pulizia automatica rimandata")
+                try:   # una sola volta per tutta la serata: una sola rilettura di Jellyfin
+                    cancella_in_automatico(app, stop=stop)
+                except Exception:
+                    logging.exception("pulizia automatica rimandata")
             elif app.guardando and stato.get("giri", 0) % 5 == 0:
                 try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
                     from core import coordinatore

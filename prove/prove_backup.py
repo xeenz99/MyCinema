@@ -536,6 +536,59 @@ class ProveBackup(unittest.TestCase):
                 verifica_hash.assert_called_once()
                 copia.assert_not_called()
 
+    def test_recupero_ripristino_generale_interrotto_ripristina_copia_sicurezza(self):
+        with tempfile.TemporaryDirectory() as base:
+            dati = os.path.join(base, "dati")
+            backup_root = os.path.join(base, "backup")
+            sicurezza = os.path.join(backup_root, "Sicurezza ripristino prova")
+            os.makedirs(dati)
+            os.makedirs(os.path.join(sicurezza, "MyCinema"))
+            with open(os.path.join(dati, "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write('{"stato":"nuovo"}')
+            with open(os.path.join(sicurezza, "MyCinema", "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write('{"stato":"precedente"}')
+            staging = tempfile.mkdtemp(prefix=".mycinema-ripristino-", dir=base)
+            with open(os.path.join(staging, "ripristino.json"), "w", encoding="utf-8") as f:
+                json.dump({"versione": 1, "stato": "applicazione",
+                           "sicurezza": "Sicurezza ripristino prova"}, f)
+            with mock.patch.object(backup, "destinazione", return_value=backup_root):
+                recuperati = backup.recupera_ripristini_mycinema_interrotti(dati)
+            with open(os.path.join(dati, "preferenze.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["stato"], "precedente")
+            self.assertEqual(recuperati, [os.path.basename(staging)])
+            self.assertFalse(os.path.exists(staging))
+
+    def test_recupero_ripristino_generale_in_preparazione_non_modifica_dati(self):
+        with tempfile.TemporaryDirectory() as base:
+            dati = os.path.join(base, "dati")
+            os.makedirs(dati)
+            with open(os.path.join(dati, "preferenze.json"), "w", encoding="utf-8") as f:
+                f.write('{"stato":"originale"}')
+            staging = tempfile.mkdtemp(prefix=".mycinema-ripristino-", dir=base)
+            with open(os.path.join(staging, "ripristino.json"), "w", encoding="utf-8") as f:
+                json.dump({"versione": 1, "stato": "preparazione",
+                           "sicurezza": "Sicurezza ripristino prova"}, f)
+            with mock.patch.object(backup, "destinazione", return_value=os.path.join(base, "backup")):
+                recuperati = backup.recupera_ripristini_mycinema_interrotti(dati)
+            with open(os.path.join(dati, "preferenze.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["stato"], "originale")
+            self.assertEqual(recuperati, [])
+            self.assertFalse(os.path.exists(staging))
+
+    def test_recupero_ripristino_generale_senza_snapshot_conserva_staging(self):
+        with tempfile.TemporaryDirectory() as base:
+            dati = os.path.join(base, "dati")
+            backup_root = os.path.join(base, "backup")
+            os.makedirs(dati)
+            staging = tempfile.mkdtemp(prefix=".mycinema-ripristino-", dir=base)
+            with open(os.path.join(staging, "ripristino.json"), "w", encoding="utf-8") as f:
+                json.dump({"versione": 1, "stato": "applicazione",
+                           "sicurezza": "Sicurezza ripristino mancante"}, f)
+            with mock.patch.object(backup, "destinazione", return_value=backup_root):
+                with self.assertRaises(RuntimeError):
+                    backup.recupera_ripristini_mycinema_interrotti(dati)
+            self.assertTrue(os.path.isfile(os.path.join(staging, "ripristino.json")))
+
     def test_backup_pre_beta_rifiuta_versione_non_valida(self):
         with self.assertRaises(ValueError):
             backup.fai_pre_beta("../dati", "1.8.0-beta.1")

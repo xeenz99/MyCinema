@@ -726,13 +726,14 @@ class Pagine:
                 dv = visti.carica()
                 for x in candidati:
                     tipo_libreria = "film" if x["tipo_tmdb"] == "movie" else "serie"
-                    if mio(tipo_libreria, x["id"], x.get("titolo")):
+                    titolo_tmdb = x.get("titolo") or x.get("nome") or ""
+                    if mio(tipo_libreria, x["id"], titolo_tmdb):
                         continue
-                    chiave = catalogo.chiave(x.get("titolo") or "")
-                    if (tipo_libreria == "film" and visti.film_visto(dv, x.get("titolo") or "")) or (
+                    chiave = catalogo.chiave(titolo_tmdb)
+                    if (tipo_libreria == "film" and visti.film_visto(dv, titolo_tmdb)) or (
                             tipo_libreria == "serie" and bool((dv["serie"].get(chiave) or {}).get("episodi"))):
                         continue
-                    voce = {"tipo": tipo_libreria, "nome": x.get("titolo") or x.get("nome") or "",
+                    voce = {"tipo": tipo_libreria, "nome": titolo_tmdb,
                             "anno": x.get("anno") or "", "immagine": x.get("immagine"),
                             "trama": x.get("trama") or "", "url": x.get("url"), "tmdb_id": x["id"]}
                     scoperta.append({"tipo": x["tipo"], "titolo": voce["nome"], "anno": voce["anno"],

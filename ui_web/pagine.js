@@ -1211,11 +1211,6 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     for (const [id] of gruppi) menu.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo", id === primo);
     $("#impostazioni-vuoto").hidden = totale !== 0;
   });
-  window.addEventListener("popstate", () => {
-    if (!location.hash.startsWith("#/impostazioni/")) return;
-    const id = location.hash.split("/")[2] || "generale";
-    sezioneAperta = scegliSezione(id, false);
-  });
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); P.impostazioni(sezioneAperta); } };
   $("#b-tmdb").onclick = finestraTmdb;
   $$("[data-sel]").forEach(s => s.addEventListener("change", async () => {

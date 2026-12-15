@@ -470,7 +470,7 @@ for nome, hash_ in pagine:
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
                "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size=800,{altezza}",
                "--virtual-time-budget=20000", "--dump-dom", url]
-        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
         match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
         if not match:
             raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
@@ -494,7 +494,7 @@ url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&mutazione=raccolta#/
 cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
        "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
        "--virtual-time-budget=20000", "--dump-dom", url]
-r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
 match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
 if not match: raise SystemExit("Prova di mutazione responsive: misura assente")
 mutata = json.loads(html.unescape(match.group(1)))

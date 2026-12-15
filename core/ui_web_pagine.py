@@ -651,6 +651,106 @@ class Pagine:
             d["visti"] = sum(x["visti"] for x in d["stagioni"])
         return d
 
+    def p_genere(self, q):
+        """Titoli della libreria per genere e, su richiesta, suggerimenti TMDB non posseduti."""
+        from core import da_vedere, tmdb, visti
+        import unicodedata
+
+        genere = str((q.get("genere") or [""])[0]).strip()[:80]
+        if not genere:
+            return {"errore": "Genere non valido"}
+
+        def normalizza(testo):
+            testo = unicodedata.normalize("NFD", str(testo or "").casefold())
+            return "".join(c for c in testo if unicodedata.category(c) != "Mn")
+
+        dati = self.dati.home()
+        if not dati.get("pronta"):
+            return {"pronta": False, "messaggio": dati.get("messaggio") or "La libreria non è ancora pronta.",
+                    "errore": dati.get("errore")}
+
+        titoli = []
+        for tipo in ("serie", "anime", "film"):
+            titoli.extend(dict(x) for x in dati.get(tipo) or [])
+            titoli.extend(dict(x) for x in (dati.get("ex") or {}).get(tipo) or [])
+
+        # I film della Home possono non avere ancora i generi nella scheda breve;
+        # i titoli ex più vecchi possono precedere il salvataggio dei generi nell'archivio.
+        # Recuperiamo i dettagli solo dal PC e li conserviamo nella cache locale.
+        if tmdb.attivo():
+            for titolo in titoli:
+                if titolo.get("generi") or not titolo.get("tmdb"):
+                    continue
+                tipo_tmdb = "movie" if titolo.get("tipo") == "film" else "tv"
+                try:
+                    dettaglio = self.dati._cache(
+                        f"genere_dettagli:{tipo_tmdb}:{titolo['tmdb']}", 30 * 24 * 3600,
+                        lambda tipo=tipo_tmdb, tid=titolo["tmdb"]: tmdb.chiama(f"/{tipo}/{tid}", durata=30 * 24 * 3600) or {})
+                    titolo["generi"] = [g.get("name") for g in dettaglio.get("genres") or [] if g.get("name")]
+                except Exception:
+                    titolo["generi"] = []
+
+        trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
+        altri = {}
+        for titolo in trovati:
+            for g in titolo.get("generi") or []:
+                if normalizza(g) != normalizza(genere):
+                    altri.setdefault(normalizza(g), g)
+
+        tmdb_attivo = tmdb.attivo()
+        scoperta = []
+        errore_scoperta = ""
+        if tmdb_attivo and (q.get("scoperta") or ["0"])[0] == "1":
+            def cerca_tmdb():
+                risultati = []
+                for tipo_tmdb in ("movie", "tv"):
+                    nomi = tmdb.generi(tipo_tmdb)
+                    ids = [gid for gid, nome in nomi.items() if normalizza(nome) == normalizza(genere)]
+                    for gid in ids:
+                        parametri = {"sort_by": "popularity.desc", "page": 1, "with_genres": gid}
+                        if tipo_tmdb == "movie":
+                            parametri["region"] = "IT"
+                        risposta = tmdb.chiama(f"/discover/{tipo_tmdb}", durata=6 * 3600, **parametri) or {}
+                        for r in risposta.get("results") or []:
+                            if not r.get("id"):
+                                continue
+                            voce = tmdb._film(r) if tipo_tmdb == "movie" else tmdb._serie_breve(r)
+                            voce["generi"] = [nomi[x] for x in r.get("genre_ids") or [] if x in nomi]
+                            risultati.append({"tipo_tmdb": tipo_tmdb, "tipo": "film" if tipo_tmdb == "movie" else
+                                              ("anime" if tmdb._anime(r) else "serie"), **voce})
+                return risultati
+
+            try:
+                candidati = self.dati._cache(f"genere_discover:{normalizza(genere)}", 6 * 3600, cerca_tmdb)
+                mio = self._miei()
+                dv = visti.carica()
+                for x in candidati:
+                    tipo_libreria = "film" if x["tipo_tmdb"] == "movie" else "serie"
+                    if mio(tipo_libreria, x["id"], x.get("titolo")):
+                        continue
+                    chiave = catalogo.chiave(x.get("titolo") or "")
+                    if (tipo_libreria == "film" and visti.film_visto(dv, x.get("titolo") or "")) or (
+                            tipo_libreria == "serie" and bool((dv["serie"].get(chiave) or {}).get("episodi"))):
+                        continue
+                    voce = {"tipo": tipo_libreria, "nome": x.get("titolo") or x.get("nome") or "",
+                            "anno": x.get("anno") or "", "immagine": x.get("immagine"),
+                            "trama": x.get("trama") or "", "url": x.get("url"), "tmdb_id": x["id"]}
+                    scoperta.append({"tipo": x["tipo"], "titolo": voce["nome"], "anno": voce["anno"],
+                        "voto": x.get("voto"), "trama": voce["trama"], "generi": x.get("generi") or [],
+                        "poster": _img(x.get("immagine")), "link": None, "voce": voce,
+                        "in_lista": da_vedere.contiene(voce), "visto": False})
+                # TMDB può restituire duplicati tra pagine/lingue: conserva una sola scheda per tipo e ID.
+                unici = {}
+                for x in scoperta:
+                    unici[(x["tipo"], x["voce"]["tmdb_id"])] = x
+                scoperta = list(unici.values())[:30]
+            except Exception as exc:
+                errore_scoperta = f"Ricerca TMDB non riuscita: {exc}"
+
+        return {"pronta": True, "genere": genere, "titoli": trovati,
+                "altri_generi": sorted(altri.values(), key=lambda x: x.casefold()),
+                "tmdb": tmdb_attivo, "scoperta": scoperta, "errore_scoperta": errore_scoperta}
+
     def p_cerca(self, q):
         """Ricerca globale: attori e registi (con quelli che hai), saghe (quante ne hai), titoli online."""
         from core import da_vedere, tmdb, visti

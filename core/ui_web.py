@@ -697,7 +697,7 @@ class Server:
                 return self._proxy_locale() and str((getattr(self, "headers", None) or {}).get("X-Forwarded-Proto", "")).lower() == "https"
 
             def _origine_ok(self):
-                """Blocca POST cross-origin dal browser: il telefono usa sempre la stessa origine HTTP."""
+                """Blocca POST cross-origin: Origin deve coincidere con Host, anche sull'HTTPS Tailscale."""
                 try:
                     origine = urllib.parse.urlsplit((getattr(self, "headers", None) or {}).get("Origin") or "")
                     host = (getattr(self, "headers", None) or {}).get("Host") or ""

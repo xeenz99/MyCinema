@@ -159,6 +159,44 @@ def da_evitare(radice, versione, fallite=None):
     return exe is None or istante_installazione(exe) <= fallite[versione] + MARGINE_S
 
 
+def _riabilita_scelta_esplicita(manifest, versione, precedente, fallite):
+    """Riabilita solo una versione scelta esplicitamente dopo il suo guasto.
+
+    Percorso principale: active.txt in prima riga, riscritto dopo il segno
+    (con il margine richiesto per evitare collisioni di timestamp).
+
+    Compatibilità con i core precedenti: scarta_versione() registra il segno
+    della versione che si lascia a time.time() + MARGINE_S e poi prova a
+    scrivere active.txt. Se il manifest non è scrivibile, la versione scelta
+    resta in prima riga ma il registro per utente contiene il segno della
+    versione lasciata, riconoscibile perché è successivo all'mtime del JSON
+    di MARGINE_S. segna_fallita() dell'avviatore, invece, registra l'istante
+    reale e non produce questo indicatore.
+    """
+    if versione not in fallite:
+        return False
+    try:
+        scritto = manifest.stat().st_mtime
+    except OSError:
+        scritto = 0.0
+    esplicita_manifest = scritto > fallite[versione] + MARGINE_S
+
+    esplicita_registro = False
+    if precedente in fallite:
+        try:
+            aggiornato = _file_fallite().stat().st_mtime
+            esplicita_registro = fallite[precedente] > aggiornato + (MARGINE_S / 2)
+        except OSError:
+            pass
+
+    if not (esplicita_manifest or esplicita_registro):
+        return False
+    fallite.pop(versione, None)
+    _salva_fallite(fallite)
+    _log(f"{versione}: scelta esplicita successiva, rimuovo il precedente segno di errore")
+    return True
+
+
 def eseguibile_versione(radice, versione):
     if not versione:
         return None
@@ -310,6 +348,9 @@ def main():
             return 2
 
     fallite = leggi_fallite()
+    # active.txt è la fonte della scelta esplicita. Una riscrittura successiva
+    # al segno di errore riabilita solo la versione in prima riga.
+    _riabilita_scelta_esplicita(manifest, attiva, precedente, fallite)
     exe = eseguibile_versione(radice, attiva)
     if exe is None or (da_evitare(radice, attiva, fallite) and eseguibile_versione(radice, precedente)):
         motivo = "mancante" if exe is None else "fallita in precedenza"

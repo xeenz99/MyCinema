@@ -168,6 +168,54 @@ class ProveScelta(Base):
         self.assertEqual((codice, avviate), (0, ["2.0", "1.0"]))
         self.assertTrue(salva.called)
 
+    def test_scelta_esplicita_beta_dopo_ritorno_alla_stabile_riabilita_beta(self):
+        # Simula le due operazioni del core 1.7.14: scarta la versione lasciata,
+        # poi riscrive active.txt con quella scelta.
+        percorso = launcher.cartella_utente() / "versioni_fallite.json"
+        launcher.cartella_utente().mkdir(parents=True, exist_ok=True)
+        percorso.write_text(json.dumps({"2.0": time.time() + launcher.MARGINE_S}), encoding="utf-8")
+        time.sleep(0.03)
+        launcher.scrivi_manifest(self.manifest, "1.0", "2.0")
+        dati = launcher.leggi_fallite()
+        dati["1.0"] = time.time() + launcher.MARGINE_S
+        percorso.write_text(json.dumps(dati), encoding="utf-8")
+        time.sleep(0.03)
+        launcher.scrivi_manifest(self.manifest, "2.0", "1.0")
+        codice, avviate, _ = self.avvia([(ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["2.0"]))
+        self.assertNotIn("2.0", launcher.leggi_fallite())
+
+    def test_rientro_esplicito_con_manifest_non_scrivibile_usa_registro_utente(self):
+        # Il core 1.7.14 marca la versione lasciata, ma active.txt resta invariato.
+        percorso = launcher.cartella_utente() / "versioni_fallite.json"
+        launcher.cartella_utente().mkdir(parents=True, exist_ok=True)
+        percorso.write_text(json.dumps({"2.0": time.time() - 60}), encoding="utf-8")
+        time.sleep(0.03)
+        percorso.write_text(json.dumps({"2.0": time.time() - 60, "1.0": time.time() + launcher.MARGINE_S}),
+                            encoding="utf-8")
+        codice, avviate, _ = self.avvia([(ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["2.0"]))
+        self.assertNotIn("2.0", launcher.leggi_fallite())
+
+    def test_guasto_automatico_resta_evitato_dopo_il_ripiego(self):
+        codice, avviate, _ = self.avvia([(ProcessoFinto(1), launcher.GUASTO),
+                                        (ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["2.0", "1.0"]))
+        self.assertEqual(launcher.leggi_manifest(self.manifest), ("1.0", "2.0"))
+        self.assertIn("2.0", launcher.leggi_fallite())
+        codice, avviate, _ = self.avvia([(ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["1.0"]))
+
+    def test_manifest_scritto_prima_del_segno_non_riabilita(self):
+        launcher.scrivi_manifest(self.manifest, "2.0", "1.0")
+        scritto_prima = self.manifest.stat().st_mtime
+        dati = {"2.0": scritto_prima + launcher.MARGINE_S + 1}
+        launcher.cartella_utente().mkdir(parents=True, exist_ok=True)
+        (launcher.cartella_utente() / "versioni_fallite.json").write_text(json.dumps(dati), encoding="utf-8")
+        codice, avviate, _ = self.avvia([(ProcessoFinto(0), launcher.PRONTO)])
+        self.assertEqual((codice, avviate), (0, ["1.0"]))
+        self.assertIn("2.0", launcher.leggi_fallite())
+
     def test_versione_fallita_si_riprova_se_reinstallata(self):
         launcher.segna_fallita("2.0")
         self.assertTrue(launcher.da_evitare(self.radice, "2.0"))

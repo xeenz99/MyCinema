@@ -96,6 +96,14 @@ class ProveRitorno(Base):
         self.assertEqual(json.loads((copie[0] / "visti.json").read_text()), {"serie": {}, "film": {}})
         self.assertTrue((self.dati / rollback.SEGNO_RITORNO).is_file())
 
+    def test_versione_scelta_esplicitamente_viene_riabilitata(self):
+        self.migra()
+        launcher.segna_fallita("1.7.8")
+        self.assertIn("1.7.8", launcher.leggi_fallite())
+        rollback.torna_indietro(con_dati=False, log=lambda *_: None)
+        self.assertNotIn("1.7.8", launcher.leggi_fallite())
+        self.assertIn("1.8.0-beta.1", launcher.leggi_fallite())
+
     def test_manifest_in_sola_lettura_vale_la_scelta_per_utente(self):
         """Installazione in Programmi: active.txt non scrivibile, l'avviatore deve comunque partire dalla 1.7.8."""
         self.migra()

@@ -85,6 +85,20 @@ def scarta_versione(versione):
     os.replace(tmp, _file_scartate())
 
 
+def riabilita_versione(versione):
+    """Rimuove dal registro la versione scelta esplicitamente dall'utente."""
+    dati = _leggi_scartate()
+    if versione not in dati:
+        return False
+    dati.pop(versione, None)
+    os.makedirs(cartella_launcher_utente(), exist_ok=True)
+    tmp = _file_scartate() + ".nuovo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dati, f)
+    os.replace(tmp, _file_scartate())
+    return True
+
+
 def backup_pre_beta(versione=VERSIONE):
     """Il backup pre-beta più recente fatto prima di installare questa versione, o None."""
     from core import backup
@@ -317,6 +331,9 @@ def torna_indietro(con_dati=False, log=print):
         backup.ripristina_mycinema(st["backup"]["nome"])
     else:
         esporta_per_versione_precedente(log)
+    # La destinazione è stata scelta esplicitamente: non deve restare esclusa
+    # da un precedente guasto o da un ritorno effettuato in passato.
+    riabilita_versione(st["precedente"])
     scarta_versione(VERSIONE)
     try:   # se l'installazione è scrivibile aggiorno anche active.txt (non indispensabile)
         tmp = os.path.join(st["radice"], NOME_MANIFEST + ".nuovo")

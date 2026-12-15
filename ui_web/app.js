@@ -110,7 +110,7 @@ function cardTitolo(t, opz = {}) {
     : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : "Tutto visto"));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)} su…" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
@@ -145,7 +145,7 @@ function cardContinua(c) {
       <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
       ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
     </a>
-    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)} su…" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
   </div>`;
 }
 function fila(titolo, elementi, html, opz = {}) {
@@ -370,7 +370,7 @@ async function paginaSerie(id) {
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>Stagione ${st.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${st.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
           }).join("")}
             ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
@@ -391,8 +391,8 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="Stagione ${st.n}, ${st.visti} di ${st.totale} episodi visti">
-      Stagione ${st.n}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
+      ${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
@@ -463,18 +463,20 @@ function schedaEpisodio(st, e) {
   const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
-    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>Stagione ${st.n}, episodio ${e.n}</span>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, episodio ${e.n}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || "Nessuna trama disponibile.")}</p>
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
       ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
-      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button><button type="button" class="bp" id="ep-guarda-su">Guarda su…</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
   const bg = $("#ep-guarda");
   if (bg) bg.onclick = () => { chiudiModale(); apriPlayer(dati, s.titolo + " " + sxey(st.n, e.n)); };
+  const bt = $("#ep-guarda-su");
+  if (bt) bt.onclick = () => { chiudiModale(); guardaSu(dati, s.titolo + " " + sxey(st.n, e.n)); };
 }
 async function segnaVisto(stN, eps, visto) {
   const st = SERIE.stagioni.find((x) => x.n === stN);
@@ -797,10 +799,12 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">+10</button>' +
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">⛶</button>' +
-    '<button type="button" data-azione="successivo" hidden>Episodio successivo</button></div>';
+    '<button type="button" data-azione="successivo" hidden>Episodio successivo</button>' +
+    '<button type="button" data-azione="guarda-tv">Guarda su TV…</button></div>';
   document.body.appendChild(root);
   const video = $(".player-video", root), barra = $('[data-azione="barra"]', root);
   const tempo = $('[data-player-tempo]', root);
+  const titoloPlayer = $(".player-titolo", root);
   const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, chiuso: false, pagehide: null };
   PLAYER = stato;
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
@@ -808,6 +812,17 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     const durata = Number.isFinite(video.duration) ? video.duration : 0;
     tempo.textContent = fmt(video.currentTime) + " / " + fmt(durata);
     barra.value = String(durata ? Math.round(video.currentTime / durata * 1000) : 0);
+  };
+  video.addEventListener("timeupdate", () => { stato.posizione = video.currentTime; aggiornaTempo(); });
+  video.addEventListener("durationchange", aggiornaTempo);
+  video.addEventListener("error", () => {
+    if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
+  });
+  const sganciaFlusso = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
   };
   const urlInfo = () => {
     const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
@@ -846,10 +861,12 @@ async function apriPlayer(dati, nome, riprendi = 0) {
       if (info.prossimo && dati.serie) {
         successivo.hidden = false;
         successivo.onclick = async () => {
+          sganciaFlusso();
           await chiudiSessionePlayer(stato.sid);
           stato.sid = null;
-          if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
           dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
+          stato.nome = stato.nome.replace(/\s+S\d+E\d+$/i, "") + " " + sxey(dati.st, dati.ep);
+          titoloPlayer.textContent = stato.nome;
           await avviaFlusso(0);
         };
       } else successivo.hidden = true;
@@ -859,11 +876,6 @@ async function apriPlayer(dati, nome, riprendi = 0) {
         video.play().catch(() => {});
         aggiornaTempo();
       }, { once: true });
-      video.addEventListener("timeupdate", () => { stato.posizione = video.currentTime; aggiornaTempo(); });
-      video.addEventListener("durationchange", aggiornaTempo);
-      video.addEventListener("error", () => {
-        if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
-      });
       if (stato.ping) clearInterval(stato.ping);
       stato.ping = setInterval(() => {
         if (stato.sid && !stato.chiuso) fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" }).catch(() => {});
@@ -876,15 +888,14 @@ async function apriPlayer(dati, nome, riprendi = 0) {
   };
   const riprova = async () => {
     stato.posizione = video.currentTime || stato.posizione;
+    sganciaFlusso();
     await chiudiSessionePlayer(stato.sid);
     stato.sid = null;
-    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
-    video.pause(); video.removeAttribute("src"); video.load();
     await avviaFlusso(stato.posizione);
   };
   $('[data-player-riprova]', root).onclick = riprova;
   $(".player-chiudi", root).onclick = () => chiudiPlayer();
-  root.addEventListener("click", (ev) => {
+  root.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-azione]");
     if (!b) return;
     const az = b.dataset.azione;
@@ -892,6 +903,12 @@ async function apriPlayer(dati, nome, riprendi = 0) {
     else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
     else if (az === "schermo") { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+    else if (az === "guarda-tv") {
+      const datiTv = Object.assign({}, stato.dati);
+      const nomeTv = stato.nome;
+      await chiudiPlayer();
+      await guardaSu(datiTv, nomeTv);
+    }
   });
   barra.addEventListener("input", () => { if (video.duration) video.currentTime = video.duration * Number(barra.value) / 1000; });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });

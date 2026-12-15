@@ -342,7 +342,7 @@ class Dati:
         oggi = dt.date.today()
         stagioni = []
         prossimo_da_vedere = None
-        for st in sorted(set(per_st) | set(s["locale"])):
+        for st in sorted(set(per_st) | set(s["locale"]), key=lambda n: (n == 0, n)):
             eps = []
             for n in sorted(set(per_st.get(st, {})) | set(s["locale"].get(st, {}))):
                 e = per_st.get(st, {}).get(n, {})
@@ -354,7 +354,7 @@ class Dati:
                         "data_iso": _data(data),
                         "arrivo": bool(data and data > oggi), "trama": (e.get("overview") or "")[:300]}
                 eps.append(voce)
-                if hai and not visto and prossimo_da_vedere is None:
+                if st != 0 and hai and not visto and prossimo_da_vedere is None:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
             stagioni.append({"n": st, "episodi": eps, "hai": sum(1 for x in eps if x["hai"]),
                              "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})

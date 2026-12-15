@@ -604,8 +604,12 @@ class ProvePlayer(unittest.TestCase):
                     with patch("core.visti.carica", return_value={}):
                         with patch("core.visti.episodi_visti", return_value=set()):
                             risultato = dati.serie("serie-test")
-        self.assertEqual([x["n"] for x in risultato["stagioni"]], [0, 1])
-        self.assertTrue(risultato["stagioni"][0]["episodi"][0]["hai"])
+        self.assertEqual([x["n"] for x in risultato["stagioni"]], [1, 0])
+        self.assertTrue(risultato["stagioni"][1]["episodi"][0]["hai"])
+        self.assertEqual(
+            (risultato["prossimo_da_vedere"]["st"], risultato["prossimo_da_vedere"]["ep"]),
+            (1, 1),
+        )
 
 
 if __name__ == "__main__":

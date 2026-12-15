@@ -641,14 +641,16 @@ def ripristina_mycinema(nome):
     sicurezza_nome = "Sicurezza ripristino " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S.%f")
     sicurezza = os.path.join(base, sicurezza_nome)
     archivio_db = None
+    mantieni_staging = False
+    journal = os.path.join(staging_root, "ripristino.json")
     try:
+        _scrivi_journal_ripristino(journal, {
+            "versione": 1, "stato": "preparazione", "sicurezza": sicurezza_nome,
+        })
         _copia_per_ripristino(da, staging)
         _verifica_cartella_ripristino(staging)
 
-        # Nessuna eccezione viene ignorata: senza snapshot completo non si procede.
         os.makedirs(base, exist_ok=True)
-        # Anche lo stato attuale deve essere leggibile e integro per poter
-        # garantire un rollback affidabile.
         _verifica_cartella_ripristino(attiva)
         from core import archivio_db as modulo_archivio
         archivio_db = modulo_archivio
@@ -656,25 +658,36 @@ def ripristina_mycinema(nome):
         _copia_per_ripristino(attiva, os.path.join(sicurezza, "MyCinema"))
         _verifica_cartella_ripristino(os.path.join(sicurezza, "MyCinema"))
 
+        _scrivi_journal_ripristino(journal, {
+            "versione": 1, "stato": "applicazione", "sicurezza": sicurezza_nome,
+        })
         try:
             _sincronizza_ripristino(staging, attiva)
+            _scrivi_journal_ripristino(journal, {
+                "versione": 1, "stato": "confermato", "sicurezza": sicurezza_nome,
+            })
         except Exception as errore_applicazione:
             try:
                 _sincronizza_ripristino(os.path.join(sicurezza, "MyCinema"), attiva)
+                _scrivi_journal_ripristino(journal, {
+                    "versione": 1, "stato": "annullato", "sicurezza": sicurezza_nome,
+                })
             except Exception as errore_rollback:
+                mantieni_staging = True
                 raise RuntimeError(
-                    f"Ripristino fallito ({errore_applicazione}); anche il ripristino di sicurezza "
-                    f"ha incontrato un errore ({errore_rollback}). La copia di sicurezza è conservata in: {sicurezza}"
+                    f"Ripristino fallito ({errore_applicazione}); rollback non completato "
+                    f"({errore_rollback}). Il recupero verrà ritentato all'avvio. "
+                    f"Copia di sicurezza: {sicurezza}"
                 ) from errore_applicazione
             raise RuntimeError(
                 f"Ripristino non applicato: {errore_applicazione}. I dati precedenti sono stati ripristinati."
             ) from errore_applicazione
         return True
     except Exception:
-        # Se la copia di sicurezza non è stata completata, non è stato ancora modificato alcun dato.
         raise
     finally:
-        shutil.rmtree(staging_root, ignore_errors=True)
+        if not mantieni_staging:
+            shutil.rmtree(staging_root, ignore_errors=True)
         if archivio_db is not None:
             # Il file impostazioni può essere stato sostituito: forza una rilettura
             # prima che l'applicazione esegua la normale chiusura.
@@ -693,6 +706,70 @@ def _scrivi_journal_ripristino(percorso, dati):
         f.flush()
         os.fsync(f.fileno())
     os.replace(temporaneo, percorso)
+
+
+def recupera_ripristini_mycinema_interrotti(radice_dati=None):
+    """Completa il rollback dei ripristini generali interrotti prima dell'avvio."""
+    radice_dati = os.path.abspath(radice_dati or android.cartella_dati())
+    parent = os.path.dirname(radice_dati)
+    if not os.path.isdir(parent):
+        return []
+    recuperati = []
+    for nome in os.listdir(parent):
+        if not nome.startswith(".mycinema-ripristino-"):
+            continue
+        staging_root = os.path.abspath(os.path.join(parent, nome))
+        if os.path.dirname(staging_root) != parent or os.path.islink(staging_root):
+            continue
+        journal = os.path.join(staging_root, "ripristino.json")
+        if os.path.islink(journal):
+            raise RuntimeError(f"Journal di recupero non sicuro: {journal}")
+        if not os.path.isfile(journal):
+            try:
+                contenuto = os.listdir(staging_root)
+            except OSError as exc:
+                raise RuntimeError(f"Staging di ripristino non leggibile: {staging_root}") from exc
+            if contenuto:
+                raise RuntimeError(
+                    f"Ripristino incompleto senza journal: {staging_root}. "
+                    "I file sono stati conservati per controllo manuale."
+                )
+            os.rmdir(staging_root)
+            continue
+        try:
+            with open(journal, encoding="utf-8") as f:
+                dati = json.load(f)
+            if (not isinstance(dati, dict) or type(dati.get("versione")) is not int
+                    or dati.get("versione") != 1):
+                raise ValueError("Versione o struttura del journal non supportata")
+            stato = dati.get("stato")
+            if stato not in ("preparazione", "applicazione", "confermato", "annullato"):
+                raise ValueError("Stato del ripristino non valido")
+            sicurezza_nome = dati.get("sicurezza")
+            if (not isinstance(sicurezza_nome, str)
+                    or not sicurezza_nome.startswith("Sicurezza ripristino ")
+                    or os.path.basename(sicurezza_nome) != sicurezza_nome):
+                raise ValueError("Nome della copia di sicurezza non valido")
+            if stato == "applicazione":
+                base_configurata = destinazione()
+                if not base_configurata:
+                    raise RuntimeError("Cartella dei backup non configurata")
+                base = os.path.abspath(base_configurata)
+                sicurezza = os.path.abspath(os.path.join(base, sicurezza_nome))
+                if os.path.commonpath([base, sicurezza]) != base or os.path.islink(sicurezza):
+                    raise RuntimeError("Percorso della copia di sicurezza non sicuro")
+                precedente = os.path.join(sicurezza, "MyCinema")
+                _verifica_cartella_ripristino(precedente)
+                _sincronizza_ripristino(precedente, radice_dati)
+                recuperati.append(nome)
+            shutil.rmtree(staging_root)
+        except Exception as exc:
+            raise RuntimeError(
+                f"È stato trovato un ripristino MyCinema interrotto in {staging_root}, "
+                f"ma il recupero automatico non è riuscito: {exc}. "
+                "La copia di sicurezza e i file temporanei sono stati conservati."
+            ) from exc
+    return recuperati
 
 
 def recupera_ripristini_profili_interrotti(radice_dati=None):

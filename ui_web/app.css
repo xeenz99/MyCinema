@@ -1245,3 +1245,4 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 /* ▶ al passaggio del mouse: in alto al centro, nel flusso (non finisce più sopra «Prossimo» e sulla trama) */
 .card .sopra-play { position: static; order: -1; flex: none; margin: 4px auto auto; }
 .card .sopra-trama { -webkit-line-clamp: 4; }
+.titolo-sez .mini, .titolo-sezione .mini { font-size: 14px; font-weight: 600; color: var(--debole); margin-left: 6px; letter-spacing: 0; }

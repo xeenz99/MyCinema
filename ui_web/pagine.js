@@ -1287,14 +1287,26 @@ P.persona = (id) => apri(async () => {
   let d;
   try { d = await pagina("persona", "&id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (d.errore) return errorePagina(new Error(d.errore));
-  sfondoApp(d.foto || ((d.nella[0] || d.altri[0]) || {}).poster);
+  const gruppi = d.gruppi || [];
+  sfondoApp(d.foto || ((d.nella[0] || ((gruppi[0] || {}).voci || [])[0]) || {}).poster);
   const nato = d.nascita ? new Date(d.nascita).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "";
-  const cardP = (t, i, mio) => `<${mio ? `a href="${t.link}"` : (t.voce && t.voce.tmdb_id ? `a href="${linkTitolo(t.voce.tipo, t.voce.tmdb_id)}"` : "div")} class="card">
+  // ogni titolo apre la sua scheda: quella della libreria se ce l'hai, altrimenti quella del titolo online
+  const cardP = (t, rif) => {
+    const mio = !!t.link;
+    const href = mio ? t.link : (t.voce && t.voce.tmdb_id ? linkTitolo(t.voce.tipo, t.voce.tmdb_id) : "");
+    const tag = href ? "a" : "div";
+    return `<${tag}${href ? ` href="${href}"` : ""} class="card">
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
         ${mio ? '<span class="badge visto">Ce l\'hai</span>' : ""}</div>
-      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.ruolo].filter(Boolean).join(" · "))}</div>
-      ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-lista-p="${i}"`, "piccolo primario")}</div>`}
-    </${mio || (t.voce && t.voce.tmdb_id) ? "a" : "div"}>`;
+      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? "Film" : "Serie", t.ruolo].filter(Boolean).join(" · "))}</div>
+      ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
+    </${tag}>`;
+  };
+  const sezione = (g, gi) => {
+    const hai = g.voci.filter((t) => t.link).length;
+    return `<h2 class="titolo-sez">${esc(g.titolo)} <span class="mini">${g.voci.length}${hai ? ` · ${hai} ce l'hai` : ""}</span></h2>
+      <div class="griglia">${g.voci.map((t, i) => cardP(t, `${gi}-${i}`)).join("")}</div>`;
+  };
   contenuto.innerHTML = `<div class="pagina pagina-std">
     <div class="persona-testa">
       <div class="persona-foto">${d.foto ? `<img src="${esc(conChiave(d.foto))}" alt="">` : `<div class="segnaposto" style="background:${tinta(d.nome)}">${esc(d.nome)}</div>`}</div>
@@ -1304,12 +1316,13 @@ P.persona = (id) => apri(async () => {
         ${d.bio ? `<p class="persona-bio">${esc(d.bio)}</p>` : ""}
         <button type="button" class="b b-vetro b-piccolo" onclick="history.back()">${ICONE.indietro}Indietro</button></div>
     </div>
-    ${d.nella.length ? `<h2 class="titolo-sez">Nella tua libreria</h2><div class="griglia">${d.nella.map((t, i) => cardP(t, i, true)).join("")}</div>` : ""}
-    ${d.altri.length ? `<h2 class="titolo-sez">Altri titoli</h2><div class="griglia">${d.altri.map((t, i) => cardP(t, i, false)).join("")}</div>` : ""}
+    ${gruppi.map(sezione).join("") || `<p class="spiega">Nessun film o serie trovato per questa persona.</p>`}
   </div>`;
   $$("[data-lista-p]").forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation();
-    const t = d.altri[+b.dataset.listaP];
+    const [gi, i] = b.dataset.listaP.split("-").map(Number);
+    const t = gruppi[gi].voci[i];
     await fai("lista_aggiungi", { voci: [t.voce] });
+    t.in_lista = true;
     b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
     avviso(`${t.titolo} aggiunto a «Da recuperare»`);
   });

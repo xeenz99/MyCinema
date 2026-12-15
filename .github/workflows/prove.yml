@@ -80,6 +80,16 @@ jobs:
           "Suite completa: $full"
           "File modificati: $($files -join ', ')"
       - run: python -m pip install -r requisiti.txt
+      - name: Prove unitarie (tutti i file prove_*.py con unittest, trovati da soli)
+        shell: pwsh
+        run: |
+          $moduli = Get-ChildItem prove -Filter "prove_*.py" | Where-Object {
+            $t = Get-Content $_.FullName -Raw
+            $t -match "unittest\.TestCase" -and $t -match '__name__ == "__main__"'
+          } | ForEach-Object { "prove." + $_.BaseName }
+          "Moduli: $($moduli.Count)"
+          python -m unittest -v @moduli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prove della sincronia con Jellyfin
         id: sync
         if: steps.changes.outputs.sync == 'true'

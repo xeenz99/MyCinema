@@ -362,6 +362,32 @@ def cast(tipo, id_tmdb, quanti=18):
              "foto": FOTO + a["profile_path"] if a.get("profile_path") else None} for a in (d.get("cast") or [])[:quanti]]
 
 
+# Talk show (10767), notiziari (10763) e reality (10764): ospitate, non ruoli.
+GENERI_NON_RUOLI = {10763, 10764, 10767}
+_SE_STESSO = re.compile(r"(?i)\b(self|himself|herself|themselves|host|guest|sé stess[oa]|se stess[oa]|ospite|conduttore)\b")
+ORDINE_PARTI = {"protagonista": 0, "regia": 1, "altro": 2}
+
+
+def fa_parte_del_cast(r):
+    """Un ruolo vero in un film o in una serie: no talk show, reality, notiziari, né «sé stesso» nei documentari."""
+    if r.get("_parte") == "regia":
+        return True
+    if GENERI_NON_RUOLI & set(r.get("genre_ids") or []):
+        return False
+    return not _SE_STESSO.search(r.get("character") or "")
+
+
+def parte_nel_cast(r):
+    """«protagonista» o «altro». Film: fra i primi tre nei titoli di testa (ordine TMDB 0-2).
+    Serie: nel cast fisso, cioè presente in almeno 8 episodi."""
+    if r.get("media_type") == "movie":
+        ordine = r.get("order")
+        return "protagonista" if isinstance(ordine, int) and ordine <= 2 else "altro"
+    episodi = r.get("episode_count") or 0
+    return "protagonista" if episodi >= 8 else "altro"
+
+
+
 def persona(id_persona):
     """Un attore: dati, biografia e i titoli in cui ha recitato (i più noti prima)."""
     p = chiama(f"/person/{id_persona}", durata=7 * 86400) or {}
@@ -369,26 +395,35 @@ def persona(id_persona):
         en = chiama(f"/person/{id_persona}", durata=7 * 86400, language="en-US") or {}
         p["biography"] = en.get("biography") or ""
     c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
-    titoli, gia = [], set()
-    regia = [dict(r, character="Regia") for r in c.get("crew") or [] if r.get("job") in ("Director", "Creator")]
-    for r in sorted((c.get("cast") or []) + regia, key=lambda x: -(x.get("popularity") or 0)):
+    titoli = {}
+    regia = [dict(r, character="Regia", _parte="regia") for r in c.get("crew") or []
+             if r.get("job") in ("Director", "Creator")]
+    for r in (c.get("cast") or []) + regia:
         tipo = "film" if r.get("media_type") == "movie" else "serie"
-        chiave_t = (tipo, r["id"])
-        if chiave_t in gia or not (r.get("poster_path")):
+        if not r.get("poster_path") or not r.get("id") or not fa_parte_del_cast(r):
             continue
-        if tipo == "serie" and (r.get("episode_count") or 0) <= 1 and r.get("character", "").lower() in ("", "self", "himself", "herself"):
-            continue   # ospitate nei talk show
-        gia.add(chiave_t)
-        titoli.append({"tipo": tipo, "id": r["id"], "titolo": r.get("title") or r.get("name") or "",
-                       "anno": (r.get("release_date") or r.get("first_air_date") or "")[:4],
-                       "ruolo": r.get("character") or "", "voto": round(r.get("vote_average") or 0, 1) or None,
-                       "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
-                       "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"})
+        parte = r.get("_parte") or parte_nel_cast(r)
+        chiave_t = (tipo, r["id"])
+        gia = titoli.get(chiave_t)
+        # stesso titolo due volte (attore e regista, o due personaggi): tengo la parte più importante
+        if gia and ORDINE_PARTI[gia["parte"]] <= ORDINE_PARTI[parte]:
+            continue
+        titoli[chiave_t] = {"tipo": tipo, "id": r["id"], "titolo": r.get("title") or r.get("name") or "",
+                            "anno": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+                            "ruolo": r.get("character") or "", "parte": parte,
+                            "voto": round(r.get("vote_average") or 0, 1) or None,
+                            "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
+                            "noto": (r.get("vote_count") or 0, r.get("popularity") or 0),
+                            "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"}
+    # i più conosciuti prima (voti ricevuti, non la popolarità del momento che premia i talk show)
+    titoli = sorted(titoli.values(), key=lambda t: (-t["noto"][0], -t["noto"][1]))
+    for t in titoli:
+        del t["noto"]
     return {"id": p.get("id"), "nome": p.get("name", ""), "bio": p.get("biography") or "",
             "mestiere": p.get("known_for_department") or "",
             "nascita": p.get("birthday"), "luogo": p.get("place_of_birth") or "",
             "foto": "https://image.tmdb.org/t/p/h632" + p["profile_path"] if p.get("profile_path") else None,
-            "titoli": titoli[:60]}
+            "titoli": titoli[:150]}
 
 
 def cerca_globale(testo):

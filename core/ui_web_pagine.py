@@ -685,7 +685,8 @@ class Pagine:
         except Exception as exc:
             return {"errore": str(exc)}
         mio_link = self._miei()
-        nella, altri = [], []
+        nella = []
+        gruppi = {"protagonista": [], "altro": [], "regia": []}
         for t in p.get("titoli") or []:
             mio = mio_link(t["tipo"], t["id"], t["titolo"])
             voce = {"tipo": t["tipo"], "nome": t["titolo"], "anno": t["anno"], "immagine": t["immagine"],
@@ -694,11 +695,18 @@ class Pagine:
                  "poster": _img(t["immagine"]), "tipo": t["tipo"], "trama": t["trama"], "tmdb": t["id"],
                  "tipo_tmdb": "movie" if t["tipo"] == "film" else "tv", "url": t["url"]}
             if mio:
-                nella.append(dict(x, link=mio))
+                x = dict(x, link=mio)
+                nella.append(x)
             else:
-                altri.append(dict(x, voce=voce, in_lista=da_vedere.contiene(voce)))
+                x = dict(x, voce=voce, in_lista=da_vedere.contiene(voce))
+            gruppi.get(t.get("parte") or "altro", gruppi["altro"]).append(x)
+        nomi = {"protagonista": "Da protagonista", "altro": "Altri ruoli", "regia": "Regia"}
+        # quelli che hai prima, poi gli altri (già in ordine di notorietà); regia prima se è un regista
+        ordine = ["regia", "protagonista", "altro"] if p.get("mestiere") == "Directing" else ["protagonista", "altro", "regia"]
+        sezioni = [{"chiave": k, "titolo": nomi[k], "voci": sorted(gruppi[k], key=lambda v: not v.get("link"))[:60]}
+                   for k in ordine if gruppi[k]]
         return {"nome": p.get("nome"), "bio": p.get("bio"), "nascita": p.get("nascita"), "luogo": p.get("luogo"),
-                "foto": _img(p.get("foto")), "nella": nella, "altri": altri[:40]}
+                "foto": _img(p.get("foto")), "nella": nella, "gruppi": sezioni}
 
     # ------------------------------------------------------------------ da recuperare
     def p_da_recuperare(self, q):

@@ -3,11 +3,15 @@
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
+#ifndef VersionInfoVersion
+  #define VersionInfoVersion "1.0.0.0"
+#endif
 
 [Setup]
 AppId={{2DDCA96D-D179-4791-9943-C6621E7B5CE4}
 AppName={#AppName}
 AppVersion={#AppVersion}
+VersionInfoVersion={#VersionInfoVersion}
 AppPublisher={#AppName}
 CloseApplications=yes
 RestartApplications=no

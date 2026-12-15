@@ -96,7 +96,11 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
     assert "addEventListener(\"fetch\", () => {})" in sw
     assert "caches.open" not in sw and "cache.put" not in sw and "cache.add" not in sw
     assert "/api/" not in sw and "/api/video/" not in sw
-    return "manifest PWA e icone valide; service worker non mette in cache API o video"
+    with open(os.path.join(root, "ui_web", "pagine.js"), encoding="utf-8") as f:
+        js = f.read()
+    assert "data-ts-https" in js and 'fai("telefono_https", { valore })' in js
+    assert "login.tailscale.com/admin/dns" in js
+    return "manifest PWA e icone valide; toggle HTTPS collegato; service worker non mette in cache API o video"
 
 
 if __name__ == "__main__":

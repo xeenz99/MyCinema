@@ -1435,3 +1435,13 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-traccia select { width: 100%; max-width: none; min-height: 40px; font-size: 13px; }
   .player-comandi [data-azione="successivo"], .player-comandi [data-azione="guarda-tv"] { order: 8; flex: 1 1 calc(50% - 4px); min-width: 0; font-size: 12px; }
 }
+
+/* Carta «Prossimo episodio» sopra il video, in basso a destra */
+.player-prossimo { position: absolute; z-index: 3; right: 14px; bottom: 14px; max-width: min(420px, calc(100% - 28px)); display: flex; flex-direction: column;
+  gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(12,12,18,.92); border: 1px solid rgba(255,255,255,.15); color: #fff; font-size: 14px; }
+.player-prossimo[hidden] { display: none; }
+.player-prossimo-azioni { display: flex; gap: 8px; }
+.player-prossimo-azioni .bp { min-height: 44px; flex: 1 1 auto; }
+@media (max-height: 560px) {
+  .player-prossimo { bottom: auto; top: 58px; right: 12px; }   /* in orizzontale sopra i comandi, che stanno in basso */
+}

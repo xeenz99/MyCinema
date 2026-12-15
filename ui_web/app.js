@@ -792,6 +792,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">×</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>Guarda ora</button><button type="button" class="bp" data-prossimo-annulla>Annulla</button></span></div>' +
     '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
     '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">Ⅱ</button>' +
     '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">−10</button>' +
@@ -936,6 +937,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       if (info.prossimo && dati.serie) {
         successivo.hidden = false;
         successivo.onclick = async () => {
+          nascondiProssimo();
           sganciaFlusso();
           await chiudiSessionePlayer(stato.sid);
           stato.sid = null;
@@ -946,6 +948,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           await avviaFlusso(0);
         };
       } else successivo.hidden = true;
+      nascondiProssimo();
+      stato.prossimo = info.prossimo && dati.serie ? info.prossimo : null;
+      stato.prossimoAnnullato = false;
       video.addEventListener("loadedmetadata", () => {
         const da = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
         const durataAttesa = Number(info.durata_secondi) || 0;
@@ -1019,6 +1024,39 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
   video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
   video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });
+  // «Prossimo episodio» come nelle app di streaming: compare negli ultimi 30 secondi e, a fine episodio,
+  // parte da solo dopo 10 secondi (Annulla lo ferma). Resta visibile anche quando i comandi sono nascosti.
+  const cartaProssimo = $(".player-prossimo", root), testoProssimo = $("[data-prossimo-testo]", root);
+  let contoProssimo = null;
+  const etichettaProssimo = () => {
+    const p = stato.prossimo; if (!p) return "";
+    return "Prossimo episodio: " + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
+  };
+  function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; }
+  const vaiAlProssimo = () => { nascondiProssimo(); const b = $('[data-azione="successivo"]', root); if (!b.hidden) b.click(); };
+  $("[data-prossimo-vai]", root).addEventListener("click", vaiAlProssimo);
+  $("[data-prossimo-annulla]", root).addEventListener("click", () => { stato.prossimoAnnullato = true; nascondiProssimo(); });
+  video.addEventListener("timeupdate", () => {
+    if (!stato.prossimo || stato.prossimoAnnullato || contoProssimo || !video.currentSrc) return;
+    const durata = Number(stato.info?.durata_secondi) || video.duration;
+    const resto = durata - (stato.offset + video.currentTime);
+    const mostra = Number.isFinite(resto) && resto > 0 && resto <= 30;
+    if (mostra && cartaProssimo.hidden) testoProssimo.textContent = etichettaProssimo();
+    cartaProssimo.hidden = !mostra;
+  });
+  video.addEventListener("ended", () => {
+    if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso) return;
+    let secondi = 10;
+    cartaProssimo.hidden = false;
+    testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
+    clearInterval(contoProssimo);
+    contoProssimo = setInterval(() => {
+      secondi -= 1;
+      if (stato.chiuso) return nascondiProssimo();
+      if (secondi <= 0) return vaiAlProssimo();
+      testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
+    }, 1000);
+  });
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
   let timerComandi = null, eraNascosto = false;

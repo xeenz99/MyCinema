@@ -2,8 +2,8 @@
 
 **Aggiornata:** 15/12/2026
 **Repository:** xeenz99/MyCinema
-**Branch di lavoro:** `chatgpt/1.7.14` (base approvata `hardening/stabilita-1.7.x` @ `b7366a3`).
-**Riferimento 1.7.14:** in preparazione; nessuna release o tag creati.
+**Branch di lavoro:** `chatgpt/1.8-pre` (base `hardening/stabilita-1.7.x` @ `1dbe03c`).
+**Riferimento 1.7.14:** pubblicata; tag `v1.7.14` = `hardening/stabilita-1.7.x` @ `1dbe03c`.
 **Obiettivo finale:** MyCinema 1.8.0 e prima beta (`1.8.0-beta.1`)
 
 > Sostituisce la roadmap del 14/12/2026. Le percentuali sono stimate dal codice e dalle prove realmente
@@ -30,7 +30,7 @@
 | 1.7.11 | Vecchia installazione «piatta» spostata e poi eliminata; lavori «a basso regime» mentre guardi invece che in pausa; «Aggiorna ora» corretto; una sola copia del programma anche aprendolo di fila |
 | 1.7.12 | Consigliati rinnovati, ricerca globale (attori, registi, saghe, titoli online), scheda dei titoli che non hai, titoli visti e cancellati restano nelle sezioni, Uscite con consigli e giorno cliccabile, riposo con minuti personalizzati, copertine scaricate e compresse, Jellyfin vede prima i file nuovi |
 | **1.7.13** | **Approvata da Claude; suite Windows e installer verdi sul commit `748cad2`. Il tag viene creato dall'utente.** |
-| **1.7.14** | **In sviluppo** |
+| **1.7.14** | **Pubblicata**: tag `v1.7.14`, target `1dbe03c`; suite completa Windows, installer, avviatore, Jellyfin e audit dati verdi. |
 
 ### Contenuto della 1.7.13 (pronta)
 
@@ -88,26 +88,19 @@
 - [x] Correzioni aggiuntive di sicurezza e ripulitura delle risposte remote approvate da Claude (revisione `6a693d8`).
 - [x] CI verde sulla base integrata `b7366a3`: suite completa, installer, avviatore, Jellyfin e audit dati.
 
-### Blocco 4 — documentazione 1.7.14 ✅ COMPLETATO
-- [x] Roadmap aggiornata e novità 1.7.14 preparate: commit `5e97ebc`.
+### Blocchi 4–7 — 1.7.14 ✅ CHIUSI DOPO REVISIONE CLAUDE
+- [x] Blocco 4: documentazione e novità 1.7.14.
+- [x] Blocco 5: PIN con due errori concessi, blocco progressivo dal terzo, contatori dimenticati dopo 24 ore senza errori, archivio limitato e file corrotto messo da parte.
+- [x] Blocco 6: sanitizzazione ricorsiva; esclusione degli URL dalla pulizia; percorsi completi sostituiti con segnaposto reversibili solo nel processo PC.
+- [x] La prima prova delle pagine remote testava soltanto il dispatcher: Claude l'ha sostituita con `prove/foto_web.py`, che esercita 24 pagine reali come dal telefono e verifica che i valori trappola restino visibili sul PC.
+- [x] Blocco 7: guida aggiornata ai nomi reali della grafica e backup aggiuntivo prima del ripristino del profilo Collaudo.
+- [x] Claude ha corretto e revisionato i blocchi nel commit `e5699e4`.
+- [x] `prove.yml` esegue automaticamente tutti i `prove_*.py` con unittest (31 moduli).
+- [x] Suite completa Windows, installer, avviatore, Jellyfin e audit dati verdi sulla release 1.7.14.
 
-### Blocco 5 — PIN più robusto 🟡 IMPLEMENTATO, PROVE DA ESEGUIRE
-- [x] Tentativi separati per IP, con identificatore SHA-256 (l'IP non è salvato in chiaro).
-- [x] Attese progressive di 1, 2, 5 e 15 minuti.
-- [x] Stato persistente su file JSON con scrittura atomica; lettura/scrittura non disponibile = accesso negato.
-- [x] Prova automatica aggiunta per IP indipendenti, progressione, riavvio simulato e reset con PIN corretto.
-- [ ] Esecuzione della prova e revisione su Windows da parte di Claude.
+**Lezione per le prove:** verificare sempre che il caso positivo sia presente prima di controllarne l'assenza; una prova deve fallire se la funzione è rotta.
 
-### Blocco 6 — non esposizione dei dati 🟡 IMPLEMENTATO, PROVE DA ESEGUIRE
-- [x] La sanitizzazione rimuove percorsi locali e chiavi URL da tutte le stringhe remote, non soltanto dai campi `errore`.
-- [x] Prova aggiunta per verificare tutte le route `p_*` attraverso il dispatcher con risposte finte e chiavi/percorsi trappola.
-- [ ] Invocazione individuale dei corpi reali delle pagine: non ancora eseguita, perché richiede fixture isolate per le rispettive dipendenze; nessuna pagina viene dichiarata verificata nel proprio corpo.
-- [ ] Esecuzione delle prove e revisione su Windows da parte di Claude.
-
-### Blocco 7 — guida al collaudo reale ✅ DOCUMENTAZIONE COMPLETATA
-- [x] Creata `docs/COLLAUDO_PROFILI_TELEFONO.md` con prove PC, smartphone, Wi-Fi, Tailscale, ripristino selettivo e ritorno versione.
-
-**Nota:** i test dei blocchi 5 e 6 sono stati scritti ma non eseguiti in questo ambiente; non sono dichiarati superati.
+**Collaudo reale:** la guida è pronta, ma non è ancora documentato un esito reale completo su PC e smartphone.
 
 ### Già completato nella 1.7.13
 
@@ -122,12 +115,12 @@ Per questi file attendere accordo esplicito dell'utente.
 
 ## 4. LAVORI DI CLAUDE
 
-- [x] Rebase e integrazione di profili e web app telefono in `hardening/stabilita-1.7.x`.
-- [x] Revisione sicurezza aggiuntiva (commit `6a693d8`); CI verde sulla base `b7366a3`.
-- [ ] Revisione dei blocchi 4–7 sul branch `chatgpt/1.7.14`.
-- [ ] Suite completa e controlli di rilascio, a cura di Claude prima della 1.7.14.
-- [ ] Collaudo reale sul PC e sul telefono; i prompt UAC li gestisce l'utente.
-- [ ] Monitoraggio dei registri: backup, scansioni Jellyfin e pulizia.
+- [x] Revisione e correzione dei blocchi 4–7 (commit `e5699e4`).
+- [x] Decisione di integrazione nell'hardening e preparazione/pubblicazione della 1.7.14.
+- [x] Suite completa Windows, installer, avviatore, Jellyfin e audit dati: tutto verde sulla release `1dbe03c`.
+- [ ] Revisione del branch `chatgpt/1.8-pre` e decisione su cosa integrare.
+- [ ] Collaudo reale su PC e smartphone; l'utente gestisce i prompt UAC.
+- [ ] Decisione sulle proposte di hardening web del Blocco 10.
 
 ---
 
@@ -177,47 +170,50 @@ settimanale, Cinema in tasca (copia sul telefono).
 
 ---
 
-## 8. REGOLE DI COLLABORAZIONE (invariate, più due)
+## 8. RUOLI E REGOLE DI COLLABORAZIONE
 
-1. Lavorare solo sul branch concordato; mai `main` o `sviluppo`.
-2. Prima di modificare un file, verificare che l'altro non ci stia lavorando.
-3. Non sovrascrivere modifiche altrui: fetch e rebase prima di ogni push.
-4. Comunicare sempre file modificati, commit, prove e risultati.
-5. Nessuna operazione distruttiva sui dati reali senza autorizzazione.
-6. Prove mirate durante lo sviluppo; suite completa e installer **solo** prima di ogni rilascio.
-7. Le release le crea l'utente dal sito GitHub: tag `vX.Y.Z` (con la «v»), target
-   `hardening/stabilita-1.7.x`. Gli assistenti non possono creare tag.
-8. **Nuova:** ogni versione va in `core/versione.py` e `NOVITA.md` (che contiene solo le novità della
-   versione in uscita).
-9. **Nuova:** prima di pubblicare, chiedere all'utente se vuole aggiungere altro.
+- **ChatGPT:** svolge lo sviluppo assegnato (funzioni, correzioni, prove e documenti), esclusivamente sul proprio branch e sui blocchi concordati. Non introduce funzioni o cambia priorità senza via libera di Claude; dubbi e proposte finiscono nel resoconto.
+- **Claude:** responsabile dell'operazione; revisiona e corregge il lavoro di ChatGPT, decide cosa entra nell'hardening e prepara i rilasci. Scrive codice solo per correggere il lavoro di ChatGPT o per richieste dirette dell'utente.
+- Quando Claude corregge ChatGPT, registra le correzioni nel resoconto di revisione. ChatGPT deve leggerle prima di continuare e applicare le lezioni apprese.
+
+Regole operative:
+1. Lavorare solo sul branch assegnato; mai modificare `main`, `sviluppo` o `rilascio/*` senza autorizzazione.
+2. Prima di ogni push: fetch e rebase; non sovrascrivere il lavoro altrui.
+3. Comunicare commit, file, prove realmente eseguite e problemi rimasti.
+4. Nessuna operazione distruttiva sui dati reali senza autorizzazione.
+5. Prove mirate durante lo sviluppo; suite completa e installer prima di ogni release, gestiti da Claude.
+6. Nessun merge, tag o release da parte di ChatGPT.
+7. Ogni versione va aggiornata in `core/versione.py` e `NOVITA.md` solo quando assegnato e approvato.
 
 ---
 
 ## 9. CRITERI PER LA PRIMA BETA (`1.8.0-beta.1`)
 
-| Criterio | Stato |
-|---|---|
-| Problemi P0 risolti | ✅ |
-| Backup e rollback verificati end-to-end | 🟡 prove automatiche ok, manca il collaudo reale |
-| Suite completa Windows superata | ✅ CI verde sulla base integrata `b7366a3` |
-| Installer e avviatore verificati | ✅ CI verde su `b7366a3` |
-| Profili collaudati | ⏳ in attesa del collaudo reale |
-| Parte mobile verificata | ⏳ in attesa del collaudo reale |
-| ~~MyCinema Downloader integrato~~ | rinviato dopo la beta (decisione dell'utente) |
-| Nessun problema noto di perdita o corruzione dati | ✅ ad oggi (il backup bloccato non perdeva dati: restava in una cartella temporanea) |
+| Criterio | Stato attuale | Evidenza | Cosa manca |
+|---|---|---|---|
+| Problemi P0 risolti | ✅ Risolti per la 1.7.14 | Release `v1.7.14` su `1dbe03c`; suite e audit verdi | Claude conferma che non siano emersi nuovi P0 nel collaudo reale |
+| Backup e rollback end-to-end | 🟡 Prove automatiche verdi; collaudo reale non documentato | Prove automatiche e `docs/COLLAUDO_PROFILI_TELEFONO.md`, sezioni 1, 4 e 9 | Eseguire backup, ripristino selettivo e ritorno versione su PC reale, annotando esito e preservazione degli altri profili/dati |
+| Suite completa Windows | ✅ Verde sulla 1.7.14 | CI della release `1dbe03c` | Rieseguire sulla build candidata `1.8.0-beta.1` prima della pubblicazione |
+| Installer e avviatore | ✅ Verificati sulla 1.7.14 | CI della release `1dbe03c` | Verifica completa sulla build beta candidata |
+| Profili collaudati | ⏳ Non ancora dimostrati sul PC reale | Guida, sezioni 1–4; non contiene un verbale di esecuzione | Creare Collaudo, verificare preferenze separate, backup e ripristino del solo profilo |
+| Parte mobile verificata | ⏳ Non ancora dimostrata su smartphone reale | Guida, sezioni 5–8; non contiene un verbale di esecuzione | Accesso Wi-Fi e Tailscale, PIN, pagine, revoca sessione e assenza di dati riservati |
+| MyCinema Downloader | Rinviato dopo la beta | Decisione dell'utente riportata nella sezione 7 | Nessuna attività per la beta |
+| Nessun problema noto di perdita/corruzione dati | ✅ Nessun problema noto nella base pubblicata | Prove automatiche, audit dati e suite Windows verdi su `1dbe03c` | Mantenere il controllo nel collaudo reale e nella suite pre-release |
 
-**Percorso proposto:** base integrata `b7366a3` → 1.7.14 (PIN più robusto, prova automatica di non esposizione e collaudo documentato) → collaudo reale sul PC e sul telefono → `1.8.0-beta.1` → correzioni → `1.8.0-beta.2` → `1.8.0`.
+**Percorso:** 1.7.14 pubblicata (`1dbe03c`) → collaudo reale PC e smartphone → revisione Claude e completamento dei criteri → build candidata `1.8.0-beta.1` → suite completa e installer → pubblicazione beta autorizzata → correzioni e beta successive.
+
+**Lavoro di sviluppo in corso:** Blocco 8 (protagonisti nelle miniserie) sul branch `chatgpt/1.8-pre`; codice e prove sono da eseguire/revisionare prima di considerarlo pronto per la beta.
 
 ---
 
 ## 10. ISTRUZIONI OPERATIVE PER CHATGPT
 
-1. Lavorare esclusivamente su `chatgpt/1.7.14`, creato da `hardening/stabilita-1.7.x` @ `b7366a3`.
-2. Non unire nulla all'hardening; non toccare `main` o `sviluppo`; nessun tag o release.
-3. Prima di modificare `MyCinema.py`, `ui/pagine_media.py`, `core/coordinatore.py`, `core/attivita.py`, `core/aggiornamenti.py`, `core/tmdb.py`, `core/media.py` o `ui_web/*`, avvisare l'utente e attendere autorizzazione esplicita.
-4. Blocchi 4–7 nell'ordine concordato: roadmap e novità; PIN più robusto; prova automatica di non esposizione; guida al collaudo reale.
-5. Prove mirate durante lo sviluppo; suite completa solo a cura di Claude prima del rilascio.
-6. Alla fine di ogni blocco: commit, file, prove effettivamente eseguite e problemi rimasti.
+1. Lavorare esclusivamente su `chatgpt/1.8-pre`, creato da `hardening/stabilita-1.7.x` @ `1dbe03c`.
+2. Non unire nulla all'hardening; non modificare `main`, `sviluppo` o `rilascio/*`; nessun tag o release.
+3. `core/tmdb.py` è autorizzato soltanto per il Blocco 8. Prima di modificare `MyCinema.py`, `ui/pagine_media.py`, `core/coordinatore.py`, `core/attivita.py`, `core/aggiornamenti.py`, `core/media.py` o `ui_web/*`, avvisare l'utente e attendere autorizzazione esplicita.
+4. Blocchi assegnati: 8 (codice e prove), 9 (documenti), 10 (solo resoconto/proposte, niente codice).
+5. Prove mirate durante lo sviluppo; suite completa e release sono responsabilità di Claude.
+6. Alla fine di ogni blocco: commit, file, prove realmente eseguite e problemi rimasti.
 
 **Obiettivo comune: portare MyCinema 1.8.0 a una prima beta affidabile, senza compromettere i dati degli
 utenti.**

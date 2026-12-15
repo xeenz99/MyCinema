@@ -80,7 +80,7 @@ class ProveConfrontoVersioni(unittest.TestCase):
             info = aggiornamenti.controlla(canale="beta")
         self.assertEqual(info["versione"], "1.8.0")
         self.assertFalse(info["beta"])
-        self.assertIn("/releases?per_page=30", apertura.call_args.args[0].full_url)
+        self.assertIn("/releases?per_page=100", apertura.call_args.args[0].full_url)
 
     def test_beta_sceglie_beta_successiva_se_stabile_non_disponibile(self):
         releases = [

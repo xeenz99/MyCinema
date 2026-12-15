@@ -91,6 +91,74 @@ def prova_server_solo_locale_e_chiave():
     return "server vincolato a localhost, API protette e chiave rinnovata alla chiusura"
 
 
+def prova_telefono_solo_con_sessione_del_pin():
+    """Server per il telefono: la chiave locale non apre le API, serve il cookie della sessione del PIN;
+    un controllo che va in errore vale come rifiuto; le azioni arrivano marcate come remote."""
+    server = object.__new__(Server)
+    server.chiave = "chiave-di-prova"
+    sessioni_valide = {"mc=buono"}
+    server._sessione_ok = lambda cookie: (cookie or "") in sessioni_valide
+    gestore = None
+
+    def crea(indirizzo, g):
+        nonlocal gestore
+        gestore = g
+        return ServerFinto(indirizzo, g)
+
+    server.app = server.dati = server.pagine = object()
+    server.httpd = server._thread_server = server.porta = server.finestra = None
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=crea):
+        server.avvia()
+    h = gestore.__new__(gestore)
+    h.server = type("Remoto", (), {"remoto": True})()
+    risposte = []
+    h._manda = lambda codice, corpo, *a, **k: risposte.append((codice, corpo))
+    chiamate = []
+    h._api_get = lambda percorso, query: chiamate.append(percorso)
+
+    h.headers = {}
+    h.path = "/api/stato?t=chiave-di-prova"     # la chiave del PC non basta dal telefono
+    h.do_GET()
+    assert risposte[-1][0] == 403 and not chiamate
+
+    h.headers = {"Cookie": "mc=sbagliato"}
+    h.do_GET()
+    assert risposte[-1][0] == 403 and not chiamate
+
+    h.headers = {"Cookie": "mc=buono"}
+    h.do_GET()
+    assert chiamate == ["/api/stato"]
+
+    def guasto(_):
+        raise RuntimeError("impostazioni illeggibili")
+    server._sessione_ok = guasto                 # errore nel controllo = accesso negato, non 500
+    h.do_GET()
+    assert risposte[-1][0] == 403
+
+    server._sessione_ok = lambda cookie: True
+    ricevuti = []
+    server.azione = lambda percorso, corpo: ricevuti.append(corpo) or {"ok": True}
+    h.headers = {"Cookie": "mc=buono", "Content-Length": "2"}
+    h.rfile = io.BytesIO(b"{}")
+    h.path = "/api/fai"
+    h.do_POST()
+    assert ricevuti == [{"_remoto": True}]       # Pagine applica l'elenco DAL_TELEFONO
+    return "telefono: solo sessione del PIN, errori = accesso negato, azioni marcate remote"
+
+
+def prova_elenco_azioni_dal_telefono():
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
+        r = Pagine.fai(p, {"azione": nome, "_remoto": True})
+        assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)
+    for chiave in ("tmdb_chiave", "cartella_media", "jellyfin_password", "web_pin", "web_sessioni"):
+        r = Pagine.fai(p, {"azione": "imposta", "chiave": chiave, "valore": "x", "_remoto": True})
+        assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (chiave, r)
+    return "telefono: azioni e impostazioni del PC rifiutate"
+
 if __name__ == "__main__":
     print("OK", prova_server_solo_locale_e_chiave())
+    print("OK", prova_telefono_solo_con_sessione_del_pin())
+    print("OK", prova_elenco_azioni_dal_telefono())
     print("OK", prova_riassunto_credenziali_non_espone_segreti())

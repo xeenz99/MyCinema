@@ -489,7 +489,7 @@ class Server:
 
     def avvia_telefono(self):
         """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""
-        if self.httpd_tel:
+        if getattr(self, "httpd_tel", None):
             return True
         try:
             self.httpd_tel = ThreadingHTTPServer(("0.0.0.0", self.PORTA_TELEFONO), self._gestore)
@@ -503,7 +503,8 @@ class Server:
         return True
 
     def ferma_telefono(self):
-        if self.httpd_tel:
+        # chiudere deve funzionare sempre, anche se la parte telefono non è mai partita
+        if getattr(self, "httpd_tel", None):
             try:
                 self.httpd_tel.shutdown()
                 self.httpd_tel.server_close()
@@ -539,12 +540,20 @@ class Server:
 
             @property
             def remoto(self):
-                return getattr(self.server, "remoto", False)
+                # Senza «server» (gestore creato a mano, come nelle prove) è il server locale: vale la chiave.
+                # Prima qui partiva un AttributeError e la richiesta finiva in un errore 500 invece del 403.
+                return bool(getattr(getattr(self, "server", None), "remoto", False))
 
             def _ok(self, q):
-                if self.remoto:
-                    return server._sessione_ok(self.headers.get("Cookie"))
-                return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
+                """Accesso alle API: dal telefono solo con la sessione del PIN (la chiave locale non basta),
+                in locale solo con la chiave. Qualsiasi errore durante il controllo vale come «no»."""
+                try:
+                    if self.remoto:
+                        return server._sessione_ok((getattr(self, "headers", None) or {}).get("Cookie"))
+                    return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
+                except Exception:
+                    logging.exception("controllo accesso ui web")
+                    return False
 
             def do_GET(self):
                 u = urllib.parse.urlparse(self.path)

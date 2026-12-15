@@ -348,6 +348,15 @@ class Lavori:
 
 
 # --------------------------------------------------------------------------- le pagine
+def minuti_riposo(v):
+    """«45 min» / «45» / 45 -> 45 (tra 1 e 720), altrimenti None."""
+    try:
+        n = int(str(v).strip().split()[0])
+    except (ValueError, IndexError):
+        return None
+    return n if 1 <= n <= 720 else None
+
+
 class Pagine:
     def __init__(self, app, dati):
         self.app = app
@@ -1059,7 +1068,8 @@ class Pagine:
                              "stai guardando qualcosa sulla TV.",
                     "opzioni": [
                         {"tipo": "scelta", "chiave": "riposo_min", "testo": "Riposo dopo",
-                         "valori": ["15 min", "30 min", "60 min", "Mai"], "valore": imp.get("riposo_min", "30 min")},
+                         "valori": ["15 min", "30 min", "60 min", "Mai"], "valore": imp.get("riposo_min", "30 min"),
+                         "personalizzabile": {"min": 1, "max": 720}},
                         {"tipo": "si_no", "chiave": "sveglio_streaming", "testo": "Tienilo sveglio mentre guardo",
                          "valore": imp.get("sveglio_streaming", True)},
                         {"tipo": "si_no", "chiave": "torna_a_dormire",
@@ -1276,11 +1286,15 @@ class Pagine:
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "riposo_min":
+            minuti = 0 if v == "Mai" else minuti_riposo(v)
+            if minuti is None:
+                return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
+            v = "Mai" if not minuti else f"{minuti} min"
         impostazioni.imposta(k, v)
         if k == "riposo_min":
             from core import streaming
-            threading.Thread(target=lambda: streaming.imposta_riposo(0 if v == "Mai" else int(str(v).split()[0])),
-                             daemon=True).start()
+            threading.Thread(target=lambda: streaming.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}
 
     def a_apri_url(self, c):

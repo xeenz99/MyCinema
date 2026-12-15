@@ -49,6 +49,16 @@ function interr(chiave, valore, testo, sotto = "", attr = "data-imposta") {
 function segmenti(chiave, valori, valore, attr = "data-segmento") {
   return `<span class="segmenti" role="group">${valori.map((v) => `<button type="button" ${attr}="${esc(chiave)}" data-valore="${esc(v)}" class="${v === valore ? "attivo" : ""}">${esc(v)}</button>`).join("")}</span>`;
 }
+// scelta con «Altro…»: un numero di minuti a piacere (es. riposo dopo 45 min)
+function sceltaMinuti(o) {
+  const altro = !o.valori.includes(o.valore);
+  const n = altro ? parseInt(o.valore, 10) || "" : "";
+  const seg = segmenti(o.chiave, o.valori, o.valore).replace(/<\/span>$/,
+    `<button type="button" data-altro="${esc(o.chiave)}" class="${altro ? "attivo" : ""}">${altro && n ? `${n} min` : "Altro…"}</button></span>`);
+  return `<span class="scelta-minuti">${seg}<span class="min-perso" data-per="${esc(o.chiave)}" ${altro ? "" : "hidden"}>
+    <input class="campo" type="number" inputmode="numeric" min="${o.personalizzabile.min}" max="${o.personalizzabile.max}" value="${n}" data-minuti="${esc(o.chiave)}" aria-label="${esc(o.testo)}: minuti">
+    <span>min</span></span></span>`;
+}
 function kpi(v, t, spento = false) {
   return `<div class="kpi ${spento ? "spento" : ""}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`;
 }
@@ -106,12 +116,32 @@ function chiedi(titolo, nota, campi, si = "Salva") {
 }
 // caselle e scelte delle impostazioni: salvate subito
 document.addEventListener("change", (ev) => {
+  const m = ev.target.closest("[data-minuti]");
+  if (m) {
+    const n = parseInt(m.value, 10);
+    if (!(n >= +m.min && n <= +m.max)) { avviso(`Scrivi un numero di minuti tra ${m.min} e ${m.max}`, "errore"); return; }
+    fai("imposta", { chiave: m.dataset.minuti, valore: `${n} min` }).then((r) => {
+      if (!r.ok) return;
+      avviso(`Salvato: ${n} min`);
+      const al = $(`[data-altro="${m.dataset.minuti}"]`);
+      if (al) al.textContent = `${n} min`;
+    });
+  }
   const el = ev.target.closest("[data-imposta]");
   if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) avviso("Salvato"); });
 });
 document.addEventListener("click", (ev) => {
   const s = ev.target.closest("[data-segmento]");
+  const al = ev.target.closest("[data-altro]");
+  if (al) {
+    $$(`[data-segmento="${al.dataset.altro}"]`).forEach((b) => b.classList.remove("attivo"));
+    al.classList.add("attivo");
+    const box = $(`.min-perso[data-per="${al.dataset.altro}"]`);
+    if (box) { box.hidden = false; $("input", box).focus(); }
+  }
   if (s) {
+    $$(`[data-altro="${s.dataset.segmento}"]`).forEach((b) => { b.classList.remove("attivo"); b.textContent = "Altro…"; });
+    $$(`.min-perso[data-per="${s.dataset.segmento}"]`).forEach((b) => { b.hidden = true; });
     $$(`[data-segmento="${s.dataset.segmento}"]`).forEach((b) => b.classList.toggle("attivo", b === s));
     fai("imposta", { chiave: s.dataset.segmento, valore: s.dataset.valore }).then((r) => { if (r.ok) avviso("Salvato"); });
   }
@@ -668,7 +698,7 @@ function passo(p) {
   const num = p.colore === "ok" && p.compatto ? TICK : (IC_PASSO[p.n] || esc(String(p.n)));
   const puls = (p.pulsanti || []).map((b) => bp(esc(b.testo), `data-st-azione='${esc(JSON.stringify(b))}'`, b.primario ? "primario" : "")).join("");
   const opz = (p.opzioni || []).map((o) => o.tipo === "si_no" ? interr(o.chiave, o.valore, o.testo)
-    : `<div class="opzione" style="align-items:center"><span class="testo-op">${esc(o.testo)}</span>${segmenti(o.chiave, o.valori, o.valore)}</div>`).join("");
+    : `<div class="opzione" style="align-items:center"><span class="testo-op">${esc(o.testo)}</span>${o.personalizzabile ? sceltaMinuti(o) : segmenti(o.chiave, o.valori, o.valore)}</div>`).join("");
   return `<section class="riquadro ${p.compatto ? "compatto" : ""}"><div class="passo">
     <span class="num ${p.colore}">${num}</span>
     <div class="p-titolo"><b>${esc(p.titolo)}</b>${etic(p.stato, p.colore)}</div>

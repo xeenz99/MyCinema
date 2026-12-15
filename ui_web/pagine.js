@@ -487,16 +487,22 @@ function paginaSenzaCartella(titolo) {
       const id = assegna(el);
       if (el.querySelector("h3")?.textContent.trim() === "Avvio e sottofondo") {
         const righe = [...el.querySelectorAll(".opzione")];
-        const visione = document.createElement("section"); visione.className = "riquadro";
-        const vh = document.createElement("h3"); vh.textContent = "Durante la visione"; visione.append(vh);
-        const corpo = document.createElement("div"); corpo.style.marginTop = "8px"; visione.append(corpo);
+        const creaGruppo = (dest, titolo) => {
+          const box = document.createElement("section"); box.className = "riquadro";
+          const h = document.createElement("h3"); h.textContent = titolo; box.append(h);
+          const corpo = document.createElement("div"); corpo.style.marginTop = "8px"; box.append(corpo);
+          dest.append(box); return corpo;
+        };
+        const generale = creaGruppo(pannelli.generale, "Avvio e sottofondo");
+        const visione = creaGruppo(pannelli.visione, "Durante la visione");
+        const notifiche = creaGruppo(pannelli.notifiche, "Notifiche di Windows");
         for (const row of righe) {
           const key = row.querySelector("[data-imposta]")?.getAttribute("data-imposta") || row.querySelector("[data-sel]")?.getAttribute("data-sel");
-          if (["jellyfin_guardiano","mentre_guardi"].includes(key)) corpo.append(row);
-          else if (key === "notifiche") pannelli.notifiche.append(row);
-          else pannelli.generale.append(row);
+          if (["jellyfin_guardiano","mentre_guardi"].includes(key)) visione.append(row);
+          else if (key === "notifiche") notifiche.append(row);
+          else generale.append(row);
         }
-        pannelli.visione.append(visione); el.remove();
+        el.remove();
       } else pannelli[id].append(el);
     }
     const testata = colonne.parentElement;

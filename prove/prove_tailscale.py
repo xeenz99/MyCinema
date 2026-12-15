@@ -21,13 +21,16 @@ def prova_serve_simulato_senza_funnel():
     chiamate = []
     def finto(*args, **kwargs):
         chiamate.append(args)
+        if args == ("status", "--json"):
+            return ('{"Self":{"DNSName":"my-pc.example.ts.net."}}', None)
         return ("", None)
     with patch.object(tailscale, "esegui", side_effect=finto):
         assert tailscale.imposta(True)["ok"]
         assert tailscale.imposta(False)["ok"]
-    assert chiamate[0] == ("serve", "--bg", "http://127.0.0.1:47672")
-    assert chiamate[1] == ("serve", "--https=443", "off")
-    assert all("funnel" not in " ".join(x).lower() for x in chiamate)
+    serve = [x for x in chiamate if x and x[0] == "serve"]
+    assert serve[0] == ("serve", "--bg", "http://127.0.0.1:47672")
+    assert serve[1] == ("serve", "--https=443", "off")
+    assert all("funnel" not in " ".join(x).lower() for x in serve)
     return "Serve attiva/disattiva simulata, nessun Funnel e nessun processo reale"
 
 

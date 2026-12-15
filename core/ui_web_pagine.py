@@ -678,6 +678,96 @@ class Pagine:
                 "in_corso": [self._serie_mini(s) for s in a.analisi
                              if (s.get("info") or {}).get("stato") == "In corso" and not (s.get("info") or {}).get("prossimo")]}
 
+    # ------------------------------------------------------------------ uscite: anche quello che non hai
+    def p_uscite_extra(self, q):
+        """Serie e film che non hai in uscita nei prossimi 30 giorni: prima i consigliati per te, poi i più attesi."""
+        from core import da_vedere, tmdb
+        attivo = bool(impostazioni.carica().get("uscite_extra", True))
+        if not attivo:
+            return {"attivo": False}
+        if not tmdb.attivo():
+            return {"attivo": True, "tmdb": False}
+        r = self.lavori.risultato("uscite_extra")
+        vecchio = r is None or time.time() - r.get("quando", 0) > 12 * 3600
+        if vecchio and not self.lavori.in_corso("uscite_extra"):
+            self.lavori.avvia("uscite_extra", "Cerco le prossime uscite", self._calcola_uscite_extra, silenzioso=True)
+        if r is None:
+            return {"attivo": True, "tmdb": True, "pronta": False}
+        mio = self._miei()
+        voci = []
+        for x in r["voci"]:
+            if mio(x["tipo"], x["tmdb"], x["titolo"]):
+                continue   # nel frattempo l'hai preso: è già tra le tue uscite
+            v = dict(x, poster=_img(x.get("immagine")), link=f"#/titolo/{x['tipo']}-{x['tmdb']}")
+            v["voce"] = {"tipo": x["tipo"], "nome": x["titolo"], "anno": x.get("anno"), "immagine": x.get("immagine"),
+                         "trama": x.get("trama") or "", "url": None, "tmdb_id": x["tmdb"]}
+            v["in_lista"] = da_vedere.contiene(v["voce"])
+            voci.append(v)
+        return {"attivo": True, "tmdb": True, "pronta": True, "voci": voci}
+
+    def _calcola_uscite_extra(self, log):
+        from core import tmdb
+        oggi = dt.date.today()
+        fine = oggi + dt.timedelta(days=30)
+        mio = self._miei()
+
+        def nel_mese(data):
+            try:
+                g = dt.date.fromisoformat(str(data)[:10])
+            except ValueError:
+                return None
+            return g if oggi <= g <= fine else None
+
+        # serie: prima quelle consigliate a te, poi quelle in onda più seguite
+        candidate = []
+        c = self.lavori.risultato("consigli") or {}
+        for gruppo in ("serie", "anime"):
+            for i in (c.get(gruppo) or [])[:25]:
+                if i.get("id"):
+                    candidate.append((i["id"], "Consigliata per te"))
+        for pagina in (1, 2):
+            for i in (tmdb.chiama("/tv/on_the_air", durata=12 * 3600, page=pagina) or {}).get("results") or []:
+                if (i.get("popularity") or 0) >= 20:
+                    candidate.append((i["id"], "Popolare"))
+        voci, viste = [], set()
+        log("Cerco i prossimi episodi")
+        for sid, motivo in candidate:
+            if sid in viste or len(voci) >= 40:
+                continue
+            viste.add(sid)
+            d = tmdb.chiama(f"/tv/{sid}", durata=12 * 3600) or {}
+            prossimo = d.get("next_episode_to_air") or {}
+            g = nel_mese(prossimo.get("air_date"))
+            nome = d.get("name") or d.get("original_name") or ""
+            if not g or not nome or mio("serie", sid, nome):
+                continue
+            voci.append({"tipo": "serie", "tmdb": sid, "titolo": nome, "anno": (d.get("first_air_date") or "")[:4],
+                         "iso": g.isoformat(), "st": prossimo.get("season_number"), "ep": prossimo.get("episode_number"),
+                         "ep_titolo": prossimo.get("name") or "", "motivo": motivo,
+                         "anime": tmdb._anime(d), "voto": round(d.get("vote_average") or 0, 1) or None,
+                         "immagine": tmdb.IMG + d["poster_path"] if d.get("poster_path") else None,
+                         "trama": (d.get("overview") or "")[:300], "nuova": prossimo.get("episode_number") == 1})
+        # film in uscita in Italia
+        log("Cerco i film in uscita")
+        film = []
+        for pagina in (1, 2):
+            film += (tmdb.chiama("/movie/upcoming", durata=12 * 3600, region="IT", page=pagina) or {}).get("results") or []
+        for f in sorted(film, key=lambda x: -(x.get("popularity") or 0)):
+            g = nel_mese(f.get("release_date"))
+            titolo = f.get("title") or f.get("original_title") or ""
+            if not g or not titolo or f["id"] in viste or mio("film", f["id"], titolo):
+                continue
+            viste.add(f["id"])
+            voci.append({"tipo": "film", "tmdb": f["id"], "titolo": titolo, "anno": str(g.year), "iso": g.isoformat(),
+                         "motivo": "Al cinema", "voto": round(f.get("vote_average") or 0, 1) or None,
+                         "immagine": tmdb.IMG + f["poster_path"] if f.get("poster_path") else None,
+                         "trama": (f.get("overview") or "")[:300]})
+            if sum(1 for v in voci if v["tipo"] == "film") >= 20:
+                break
+        ordine = {"Consigliata per te": 0, "Popolare": 1, "Al cinema": 2}
+        voci.sort(key=lambda v: (v["iso"], ordine.get(v["motivo"], 3)))
+        return {"quando": time.time(), "voci": voci, "testo": f"Uscite: {len(voci)} titoli che non hai"}
+
     @staticmethod
     def _serie_mini(s):
         i = s.get("info") or {}
@@ -1326,7 +1416,7 @@ class Pagine:
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
-                    "streaming_scheda",
+                    "streaming_scheda", "uscite_extra",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:

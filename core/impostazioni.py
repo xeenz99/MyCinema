@@ -33,6 +33,7 @@ PREDEFINITE = {
     "tel_chiedi_visto": True,
     "riepilogo_settimana": True,
     "riepilogo_ultimo": "",
+    "uscite_extra": True,         # Uscite: anche serie e film che non hai (consigliati e in arrivo)
 }
 
 _cache = {"firma": None, "dati": None}
@@ -42,7 +43,7 @@ _ultimo_recupero = None
 CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
-    "riepilogo_settimana", "riepilogo_ultimo",
+    "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
 })
 
 

@@ -285,6 +285,37 @@ def _p_titolo_finto(q):
     finally:
         _tmdb.attivo, _tmdb.chiama = vero, vera
 srv.pagine.p_titolo = _p_titolo_finto
+# uscite di quello che non hai: TMDB finto (serie in onda e film al cinema nei prossimi giorni)
+import datetime as _dt  # noqa: E402
+def _fra(g):
+    return (_dt.date.today() + _dt.timedelta(days=g)).isoformat()
+def _chiama_uscite(percorso, *a, **k):
+    if percorso == "/tv/on_the_air":
+        return {"results": [{"id": 501, "popularity": 80}, {"id": 502, "popularity": 60}]} if k.get("page") == 1 else {"results": []}
+    if percorso.startswith("/tv/"):
+        sid = int(percorso.split("/")[2])
+        return {"id": sid, "name": {501: "Serie in arrivo", 502: "Nuova serie di prova"}.get(sid, "Altra"),
+                "first_air_date": "2024-01-01", "vote_average": 8.1, "overview": "Trama.", "origin_country": ["US"],
+                "next_episode_to_air": {"air_date": _fra(2 if sid == 501 else 9), "season_number": 2 if sid == 501 else 1,
+                                        "episode_number": 4 if sid == 501 else 1, "name": "Episodio"}}
+    if percorso == "/movie/upcoming":
+        return {"results": [{"id": 601, "title": "Film al cinema", "release_date": _fra(5), "popularity": 90, "vote_average": 0}]} \
+            if k.get("page") == 1 else {"results": []}
+    return {}
+_p_uscite_extra = srv.pagine.p_uscite_extra
+def _p_uscite_extra_finto(q):
+    vero, vera = _tmdb.attivo, _tmdb.chiama
+    _tmdb.attivo, _tmdb.chiama = (lambda: True), _chiama_uscite
+    try:
+        r = _p_uscite_extra(q)
+        for _ in range(50):   # il calcolo gira in un thread: aspetto che finisca con il TMDB finto
+            if not srv.pagine.lavori.in_corso("uscite_extra"):
+                break
+            time.sleep(0.1)
+        return _p_uscite_extra(q) if not r.get("pronta") and r.get("attivo") else r
+    finally:
+        _tmdb.attivo, _tmdb.chiama = vero, vera
+srv.pagine.p_uscite_extra = _p_uscite_extra_finto
 # senza internet i consigli sono vuoti: per le schermate ne metto di finti (stessa forma di tmdb.consigli_pesati)
 _c = (srv.pagine.lavori._v.get("consigli") or {})
 if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):

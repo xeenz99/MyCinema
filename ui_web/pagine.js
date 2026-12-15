@@ -303,8 +303,11 @@ async function extraRiga(tipo, id, dove, trailer) {
 // ================================================================== Uscite
 P.uscite = () => apri(async () => {
   if (!ancoraQui("uscite")) return;
-  const d = await pagina("uscite");
-  const az = bp(IC.aggiorna + "Aggiorna", 'id="b-agg"');
+  const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
+  const az = `<label class="opzione interr-testata" title="Nel calendario anche serie e film che non hai: consigliati per te e in arrivo">
+      <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
+      <span class="testo-op">Anche quello che non hai</span></label>${bp(IC.aggiorna + "Aggiorna", 'id="b-agg"')}`;
+  const extra = ex.attivo && ex.pronta ? ex.voci : [];
   if (d.senza_cartella) return paginaSenzaCartella("Uscite");
   if (!d.pronta) {
     contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "", "", "Scopri")}${attendi("Controllo le uscite delle tue serie…")}</div>`;
@@ -318,12 +321,19 @@ P.uscite = () => apri(async () => {
   const nomiG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
   const perGiorno = {};
   for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
+  for (const x of extra) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(Object.assign({ extra: true }, x));
+  for (const k in perGiorno) perGiorno[k].sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0));
+  const codice = (x) => x.tipo === "film" ? "Film" : (x.st && x.ep ? sxey(x.st, x.ep) : "Nuovo");
+  const vocCal = (x) => x.extra
+    ? `<a href="${esc(x.link)}" class="g-voce g-extra" title="${esc(x.titolo)} · ${esc(codice(x))} · ${esc(x.motivo)}" aria-label="${esc(x.titolo)}, ${esc(codice(x))}, ${esc(x.motivo)}">
+        ${immagine(x.poster, x.titolo)}<span>${esc(codice(x))}</span></a>`
+    : `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}" aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}">
+        ${immagine(x.poster, x.serie)}<span>${sxey(x.st, x.ep)}</span></a>`;
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
-    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.length ? "pieno" : ""}" role="group" aria-label="${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}">
+    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}" role="group" aria-label="${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}">
       <div class="g-testa"><span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></div>
-      <div class="g-voci">${voci.slice(0, 3).map((x) => `<a href="#/serie/${encodeURIComponent(x.id)}" class="g-voce" title="${esc(x.serie)} ${sxey(x.st, x.ep)}" aria-label="${esc(x.serie)} ${sxey(x.st, x.ep)}, ${esc(x.data)}">
-        ${immagine(x.poster, x.serie)}<span>${sxey(x.st, x.ep)}</span></a>`).join("")}${voci.length > 3 ? `<span class="g-altri">+${voci.length - 3}</span>` : ""}</div></div>`;
+      <div class="g-voci">${voci.slice(0, 3).map(vocCal).join("")}${voci.length > 3 ? `<span class="g-altri">+${voci.length - 3}</span>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
   const gruppi = [["Oggi", (x) => x.giorni === 0], ["Domani", (x) => x.giorni === 1], ["Questa settimana", (x) => x.giorni > 1 && x.giorni <= 7],
@@ -341,7 +351,17 @@ P.uscite = () => apri(async () => {
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Cosa esce delle tue serie, e cosa ti manca.", az, "Scopri")}
-    <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi", "info")}</div>${calendario}</section>
+    <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
+      ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">Per vedere anche le uscite di quello che non hai serve la chiave TMDB (Impostazioni).</div>' : ""}
+      ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">Cerco serie e film in uscita che potrebbero piacerti…</div>' : ""}
+      ${calendario}${extra.length ? '<div class="leggenda-cal"><span class="g-mia"></span>Le tue serie <span class="g-da-scoprire"></span>Da scoprire: consigliate, popolari e film al cinema</div>' : ""}</section>
+    ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>Da scoprire in uscita</h3>${etic("non le hai", "")}</div>
+      <p class="spiega" style="margin:4px 0 14px">Serie che stanno per uscire (prima quelle consigliate in base a cosa guardi) e film in arrivo al cinema.</p>
+      <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
+        <a href="${esc(x.link)}" class="card-link"><div class="imm">${immagine(x.poster, x.titolo)}<span class="badge ${x.motivo === "Consigliata per te" ? "nuovo" : ""}">${esc(x.motivo)}</span>${x.voto ? `<span class="voto-angolo">★ ${esc(x.voto)}</span>` : ""}</div>
+        <div class="titolo">${esc(x.titolo)}</div></a>
+        <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? "al cinema" : (x.nuova ? (x.st === 1 ? "nuova serie" : `stagione ${x.st}`) : codice(x)))}</div>
+        ${x.in_lista ? '<span class="badge visto">In lista</span>' : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}Da vedere</button>`}</div>`).join("")}</div></section>` : ""}
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + "Tutti in «Da recuperare»", 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
@@ -353,6 +373,14 @@ P.uscite = () => apri(async () => {
       ${d.attesa.length ? `<div class="gruppo-titolo">In attesa di rinnovo</div>${mini(d.attesa)}` : ""}
       ${d.concluse.length ? `<div class="gruppo-titolo">Concluse</div>${mini(d.concluse)}` : ""}</section>` : ""}
   </div>`;
+  $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
+  $$("[data-extra-lista]").forEach((b) => b.onclick = async () => {
+    const x = extra[+b.dataset.extraLista];
+    await fai("lista_aggiungi", { voci: [x.voce] });
+    x.in_lista = true; b.outerHTML = '<span class="badge visto">In lista</span>';
+    avviso(`${x.titolo} aggiunto a «Da recuperare»`);
+  });
+  if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(P.uscite, 5000);
   $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso("Aggiorno la libreria e le uscite"); HOME = null; setTimeout(P.uscite, 1500); };
   $$("[data-rec]").forEach((b) => b.onclick = async () => {
     const x = d.recenti[+b.dataset.rec];

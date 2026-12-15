@@ -1227,3 +1227,12 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 .riga-gruppo { align-items: flex-start; }
 .riga-gruppo .gruppo-voce { font-size: 14px; color: var(--tenue); margin-top: 3px; }
 .riga-gruppo .gruppo-voce + .gruppo-voce { padding-top: 3px; border-top: 1px solid var(--bordo); margin-top: 5px; }
+/* Uscite: anche quello che non hai */
+.interr-testata { display: inline-flex; align-items: center; gap: 10px; padding: 0; margin-right: 10px; border: 0; background: none; font-size: 14px; }
+.g-voce.g-extra { opacity: .72; outline: 2px dashed rgba(255, 255, 255, .6); outline-offset: 1px; }
+.g-voce.g-extra span { background: rgba(255, 255, 255, .85); color: #111; }
+.g-voce.g-extra:hover { opacity: 1; }
+.leggenda-cal { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--tenue); flex-wrap: wrap; }
+.leggenda-cal span { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.leggenda-cal .g-mia { background: var(--accento); margin-left: 0; }
+.leggenda-cal .g-da-scoprire { border: 1.5px dashed rgba(255, 255, 255, .45); margin-left: 12px; }

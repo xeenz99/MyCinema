@@ -1487,6 +1487,9 @@ async function telefonoWeb() {
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp("Nuovo PIN", 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
         ${bp(IC.copia + "Copia", `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
+      <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">Indirizzo sicuro (HTTPS) con Tailscale</b><small>Accessibile solo ai dispositivi collegati alla tua rete Tailscale. Non attiva Funnel.</small></span>
+        <label class="interruttore"><input type="checkbox" data-ts-https ${d.tailscale_https ? "checked" : ""}><span></span></label></div>
+      ${!d.tailscale.nome_https ? `<p class="spiega" style="margin:4px 0 8px">${esc(d.tailscale.errore || "Nome HTTPS non disponibile.")} <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">Apri impostazioni DNS di Tailscale</a></p>` : ""}
       <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + "Manda il link al telefono", 'id="tw-link"', "primario piccolo")}</div>
       <p class="spiega" style="margin:10px 0 4px">Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi: <b>Android</b> › menu del browser › «Aggiungi a schermata Home»; <b>iPhone</b> › Condividi › «Aggiungi alla schermata Home». Avrai l'icona di MyCinema come un'app.</p>
       ${d.dispositivi.length ? `<div class="gruppo-titolo">Telefoni collegati</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
@@ -1498,6 +1501,20 @@ async function telefonoWeb() {
   });
   if ($("#tw-pin")) $("#tw-pin").onclick = async () => { await fai("telefono_pin"); telefonoWeb(); };
   if ($("#tw-link")) $("#tw-link").onclick = () => fai("telefono_link");
+  const tsHttps = $("[data-ts-https]", el);
+  if (tsHttps) tsHttps.addEventListener("change", async () => {
+    const valore = tsHttps.checked;
+    tsHttps.disabled = true;
+    const r = await fai("telefono_https", { valore });
+    if (!r.ok) {
+      tsHttps.checked = !valore;
+      avviso(r.errore || "Non riesco a modificare l'indirizzo HTTPS.");
+    } else {
+      avviso(r.testo || "Indirizzo HTTPS aggiornato.");
+      setTimeout(telefonoWeb, 300);
+    }
+    tsHttps.disabled = false;
+  });
   $$("[data-copia]", el).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); avviso("Copiato"); } catch (e) { avviso(b.dataset.copia); } });
   $$("[data-tw-togli]", el).forEach((b) => b.onclick = async () => { await fai("telefono_togli", { id: b.dataset.twTogli }); telefonoWeb(); });
 }

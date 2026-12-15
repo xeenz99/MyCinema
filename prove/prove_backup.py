@@ -211,7 +211,11 @@ class ProveBackup(unittest.TestCase):
                     backup.fai(log=lambda *_: None)
 
             self.assertEqual(os.listdir(destinazione), [])
-            salva_impostazione.assert_not_called()
+            chiamate = [c.args for c in salva_impostazione.call_args_list]
+            self.assertIn(("backup_ultimo_esito", "fallito"), chiamate)
+            self.assertTrue(any(c[0] == "backup_ultimo_errore" and "scrittura negata" in c[1]
+                                for c in chiamate))
+            self.assertFalse(any(c[0] == "backup_ultimo" for c in chiamate))
 
     def test_rotazione_non_elimina_copie_di_sicurezza_ripristino(self):
         with tempfile.TemporaryDirectory() as base:
@@ -244,6 +248,27 @@ class ProveBackup(unittest.TestCase):
                 and not d.startswith("Sicurezza ripristino ")
             ]
             self.assertEqual(len(normali), backup.TENERE)
+
+
+    def test_backup_riuscito_registra_esito_persistente(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                 mock.patch.object(backup.impostazioni, "imposta") as salva:
+                cartella = backup.fai(log=lambda *_: None)
+            self.assertTrue(os.path.isdir(cartella))
+            chiamate = [c.args for c in salva.call_args_list]
+            self.assertIn(("backup_ultimo_esito", "riuscito"), chiamate)
+            self.assertIn(("backup_ultimo_errore", ""), chiamate)
+            self.assertTrue(any(c[0] == "backup_ultimo_tentativo" for c in chiamate))
+            self.assertTrue(any(c[0] == "backup_ultimo" for c in chiamate))
+
 
     def test_backup_completo_viene_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
@@ -288,7 +313,9 @@ class ProveBackup(unittest.TestCase):
                 with self.assertRaises(InterruptedError):
                     backup.fai(log=lambda *_: None, stop=stop)
             self.assertEqual(os.listdir(destinazione), [])
-            salva_impostazione.assert_not_called()
+            chiamate = [c.args for c in salva_impostazione.call_args_list]
+            self.assertIn(("backup_ultimo_esito", "interrotto"), chiamate)
+            self.assertFalse(any(c[0] == "backup_ultimo" for c in chiamate))
 
 
 

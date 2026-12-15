@@ -370,7 +370,7 @@ async function paginaSerie(id) {
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
           }).join("")}
             ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
@@ -858,6 +858,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     for (const traccia of sottotitoli) {
       const opzione = document.createElement("option");
       opzione.value = traccia.url || "";
+      opzione.dataset.indice = String(traccia.indice);
       opzione.textContent = traccia.immagine || traccia.non_disponibile
         ? traccia.nome + " — non disponibili nel browser"
         : traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
@@ -865,6 +866,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       sottotitoliSelect.appendChild(opzione);
     }
     subWrap.hidden = sottotitoli.length === 0;
+    const scelta = Array.from(sottotitoliSelect.options).find((o) => o.dataset.indice === stato.sottotitolo && !o.disabled);
+    if (scelta) sottotitoliSelect.value = scelta.value;
   };
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
@@ -877,7 +880,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const metadati = (stato.info?.sottotitoli || []).find((voce) => voce.url === url);
     track.srclang = metadati?.lingua || "und";
     track.src = url;
-    track.addEventListener("load", () => { track.track.mode = "showing"; }, { once: true });
+    track.addEventListener("load", () => {
+      // I WebVTT arrivano con tempi assoluti: se il flusso parte più avanti, si spostano dello stesso scarto.
+      const scarto = stato.offset;
+      if (scarto > 0) for (const cue of Array.from(track.track.cues || [])) {
+        if (cue.endTime - scarto <= 0) { track.track.removeCue(cue); continue; }
+        cue.startTime = Math.max(0, cue.startTime - scarto); cue.endTime -= scarto;
+      }
+      track.track.mode = "showing";
+    }, { once: true });
     video.appendChild(track);
     try { track.track.mode = "showing"; } catch (e) { /* il browser attiva la traccia al caricamento */ }
   };
@@ -902,7 +913,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       }
       stato.info = info; stato.sid = info.sessione;
       stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
-      stato.offset = Number(posizione) > 0 && info.modalita === "conversione" ? Number(posizione) : 0;
+      stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
       if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
       if (info.modalita === "conversione") {
@@ -934,9 +945,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         };
       } else successivo.hidden = true;
       video.addEventListener("loadedmetadata", () => {
-        const da = posizione || Number(info.posizione_secondi) || 0;
-        const avancoNoServidor = Number(posizione) > 0 && info.modalita === "conversione";
-        if (!avancoNoServidor && da > 0 && da < video.duration) video.currentTime = da;
+        const da = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
+        const durataAttesa = Number(info.durata_secondi) || 0;
+        // Un flusso convertito può avere la timeline completa (tempi assoluti: si va a «da») oppure partire
+        // già da «da» (tempi relativi: si somma lo scarto). Lo dice la durata del flusso rispetto a quella del titolo.
+        const relativo = info.modalita === "conversione" && da > 0 && durataAttesa > 0 && Number.isFinite(video.duration) &&
+          Math.abs(video.duration - (durataAttesa - da)) < Math.abs(video.duration - durataAttesa);
+        stato.offset = relativo ? da : 0;
+        if (!relativo && da > 0 && da < video.duration) video.currentTime = da;
+        if (sottotitoliSelect.value) applicaSottotitoli();
         video.play().catch(() => {});
         aggiornaTempo();
       }, { once: true });
@@ -973,7 +990,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await avviaFlusso(da);
     } finally { audioSelect.disabled = false; }
   });
-  sottotitoliSelect.addEventListener("change", applicaSottotitoli);
+  sottotitoliSelect.addEventListener("change", () => {
+    stato.sottotitolo = sottotitoliSelect.selectedOptions[0]?.dataset.indice || null;
+    applicaSottotitoli();
+  });
   $(".player-chiudi", root).onclick = () => chiudiPlayer();
   root.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-azione]");

@@ -150,7 +150,7 @@ class ProvePlayer(unittest.TestCase):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()
         sorgente = {
             "Id": "MEDIA-ID-PRIVATO", "Name": "Film", "RunTimeTicks": 900000000,
-            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/item-id/stream",
+            "SupportsDirectPlay": True, "DirectStreamUrl": "/Videos/ITEM-PRIVATO/stream",
             "MediaStreams": [
                 {"Type": "Audio", "Index": 0, "Language": "eng", "Title": "English"},
                 {"Type": "Audio", "Index": 2, "Language": "ita", "Title": "Italiano"},
@@ -184,8 +184,8 @@ class ProvePlayer(unittest.TestCase):
         self.assertTrue(sottotitoli[0]["url"].startswith("/api/video/risorsa?sid="))
         self.assertTrue(sottotitoli[1]["non_disponibile"])
         sessione = self.p.sessions[info["sessione"]]
-        self.assertTrue(any("/Subtitles/3/1235000000/Stream.vtt" in u for u in sessione["resources"].values()))
-        self.assertFalse(any("/Subtitles/4/1235000000/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertTrue(any("/Subtitles/3/0/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertFalse(any("/Subtitles/4/" in u for u in sessione["resources"].values()))
         url_locale = sottotitoli[0]["url"]
         rid = urllib.parse.parse_qs(urllib.parse.urlsplit(url_locale).query)["r"][0]
         class RispostaVtt:

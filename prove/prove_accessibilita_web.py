@@ -22,7 +22,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('setAttribute("aria-label", `Episodi della stagione ${st.n}`)', JS)
 
     def test_avanzamento_stagioni_esposto_come_progressbar(self):
-        self.assertIn('role="progressbar" aria-label="Avanzamento stagione ${st.n}"', JS)
+        # La stagione 0 si chiama «Speciali» (17B-1): l'etichetta resta descrittiva per entrambe.
+        self.assertIn('role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}"', JS)
         self.assertIn('aria-valuemin="0" aria-valuemax="100"', JS)
         self.assertIn('aria-valuenow="${Math.min(100, p)}"', JS)
 

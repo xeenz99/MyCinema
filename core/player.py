@@ -311,7 +311,8 @@ class GestorePlayer:
                 sottotitolo["non_disponibile"] = True
                 continue
             url_sottotitolo = _url(
-                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/{avvio_flusso_ticks}/Stream.vtt"
+                # Tempi sempre assoluti (inizio 0): è il browser ad allinearli se il flusso convertito parte più avanti.
+                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/0/Stream.vtt"
             )
             self._validate(url_sottotitolo, item)
             sottotitolo["url"] = self._registra_risorsa(sid, url_sottotitolo, item)

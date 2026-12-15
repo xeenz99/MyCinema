@@ -1162,7 +1162,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     }
     const vuoto = $("#impostazioni-vuoto");
     if (vuoto) vuoto.hidden = true;
-    if (aggiornaUrl && location.hash !== "#/impostazioni/"+id) history.pushState({pagina:"impostazioni",sezione:id},"","#/impostazioni/"+id);
+    if (aggiornaUrl && location.hash !== "#/impostazioni/"+id) location.hash = "#/impostazioni/"+id;
     return id;
   };
   window.selezionaSezioneImpostazioni = scegliSezione;

@@ -616,6 +616,36 @@ class Server:
                 except OSError:
                     pass
 
+            def _manda_video(self, risultato):
+                risposta, corpo = risultato.get("response"), risultato.get("body")
+                intestazioni = risultato.get("headers") or {}
+                self.send_response(int(risultato.get("status") or 200))
+                for nome in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                    if intestazioni.get(nome) is not None: self.send_header(nome, str(intestazioni[nome]))
+                if corpo is not None: self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                try:
+                    if corpo is not None: self.wfile.write(corpo)
+                    elif risposta is not None:
+                        while True:
+                            blocco = risposta.read(64 * 1024)
+                            if not blocco: break
+                            self.wfile.write(blocco)
+                except OSError: pass
+                finally:
+                    if risposta is not None: risposta.close()
+
+            def _origine_video_ok(self):
+                intestazioni = getattr(self, "headers", None) or {}
+                origine = intestazioni.get("Origin") or intestazioni.get("Referer") or ""
+                try:
+                    p = urllib.parse.urlsplit(origine); host = intestazioni.get("Host") or ""
+                    return bool(p.scheme in ("http", "https") and p.netloc and
+                                p.netloc.lower() == host.lower() and not p.username and not p.password)
+                except Exception: return False
+
             @property
             def remoto(self):
                 # Senza «server» (gestore creato a mano, come nelle prove) è il server locale: vale la chiave.
@@ -711,6 +741,24 @@ class Server:
                 if self.remoto:
                     q["_remoto"] = ["1"]
                 arg = (lambda k: (q.get(k) or [""])[0])
+                if percorso.startswith("/api/video/"):
+                    if self.remoto and not self._origine_video_ok():
+                        return self._manda(403, {"errore": "origine"})
+                    from core.player import GestorePlayer, ErrorePlayer
+                    if not getattr(server, "_player", None): server._player = GestorePlayer()
+                    try:
+                        if percorso == "/api/video/info":
+                            info = server._player.info(server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"), arg("bitrate"))
+                            return self._manda(200, info)
+                        if percorso == "/api/video/flusso":
+                            return self._manda_video(server._player.apri(arg("sid"), range_header=self.headers.get("Range")))
+                        if percorso == "/api/video/risorsa":
+                            return self._manda_video(server._player.apri(arg("sid"), arg("u"), self.headers.get("Range")))
+                        if percorso == "/api/video/chiudi":
+                            return self._manda(200, {"ok": server._player.chiudi(arg("sid"))})
+                    except ErrorePlayer as exc:
+                        return self._manda(exc.codice, {"errore": str(exc)})
+                    return self._manda(404, {"errore": "non trovato"})
                 if percorso == "/img":
                     p = media.locandina(arg("u"))
                     if not p:
@@ -749,6 +797,10 @@ class Server:
 
     def chiudi(self):
         """Arresta il server locale e libera la porta usata dalla nuova grafica."""
+        player = getattr(self, "_player", None)
+        if player:
+            player.chiudi_tutte()
+            self._player = None
         self.ferma_telefono()
         httpd, self.httpd = self.httpd, None
         if httpd is None:

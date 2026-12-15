@@ -65,6 +65,8 @@ def imposta(attivo):
         return {"ok": False, "errore": errore}
     risultato = stato()
     if attivo and not risultato.get("nome_https"):
+        # Evita di lasciare una configurazione Serve attiva ma senza un indirizzo HTTPS utilizzabile.
+        esegui("serve", "--https=443", "off")
         return {"ok": False, "errore": risultato.get("errore") or
                 "Nome HTTPS Tailscale non disponibile. Controlla HTTPS Certificates: https://login.tailscale.com/admin/dns"}
     return {"ok": True, **risultato}

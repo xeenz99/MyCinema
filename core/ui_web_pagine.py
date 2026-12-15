@@ -2550,7 +2550,7 @@ class Pagine:
         try:
             ui = getattr(self.app, "ui", None)
             stato = ui.tailscale_stato() if ui else {}
-            if stato.get("nome_https"):
+            if impostazioni.carica().get("web_tailscale_https") and stato.get("nome_https"):
                 out.insert(0, {"dove": "Indirizzo sicuro (HTTPS)", "url": stato["nome_https"]})
         except Exception:
             pass

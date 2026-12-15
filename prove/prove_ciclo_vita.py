@@ -707,7 +707,10 @@ class ProveCicloVita(unittest.TestCase):
         aggiornamenti.programma_avvio(root, ["setup.exe"], lambda: False,
                                       lambda ms, callback: differiti.append((ms, callback)))
         root.callback()
-        self.assertEqual(differiti, [])
+        # non lancia l'installer: riprova a fermare i lavori (stessa preparazione), mai avvia_e_chiudi
+        self.assertEqual(len(differiti), 1)
+        self.assertEqual(differiti[0][0], aggiornamenti.ATTESA_ARRESTO[0])
+        self.assertEqual(differiti[0][1].__name__, "prepara")
 
     def test_programma_avvio_prepara_solo_sul_thread_ui_e_schedula_dopo_chiusura(self):
         class Radice:

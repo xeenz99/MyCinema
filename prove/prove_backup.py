@@ -65,6 +65,31 @@ class ProveBackup(unittest.TestCase):
                     backup.fai(log=lambda *_: None, scadenza=60)
             self.assertEqual(os.listdir(destinazione), [])   # niente copia a metà, niente «(in corso»
 
+    def test_database_occupato_non_blocca_il_backup_per_sempre(self):
+        """Connection.backup() riprova all'infinito su un database occupato: il backup restava «in corso» per ore."""
+        import sqlite3
+        import time
+        with tempfile.TemporaryDirectory() as base:
+            src, dst = os.path.join(base, "a.db"), os.path.join(base, "b.db")
+            c = sqlite3.connect(src)
+            c.execute("create table t(x)")
+            c.executemany("insert into t values(?)", [(i,) for i in range(100)])
+            c.commit()
+            c.close()
+            occupato = sqlite3.connect(src, isolation_level=None)
+            occupato.execute("BEGIN EXCLUSIVE")   # un altro programma sta scrivendo
+            inizio = time.monotonic()
+            with self.assertRaises(RuntimeError):
+                backup._copia_db(src, dst, attesa=0.5)
+            self.assertLess(time.monotonic() - inizio, 10)
+            self.assertFalse(os.path.exists(dst))
+            occupato.execute("ROLLBACK")
+            occupato.close()
+            backup._copia_db(src, dst, attesa=0.5)
+            d = sqlite3.connect(dst)
+            self.assertEqual(d.execute("select count(*) from t").fetchone()[0], 100)
+            d.close()
+
     def test_avanzamento_del_backup(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

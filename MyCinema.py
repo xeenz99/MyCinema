@@ -1188,7 +1188,12 @@ class App(ctk.CTk):
                 logging.warning("aggiornamenti: %s", exc)
                 if manuale and not self._chiusura.is_set():
                     self.after(0, lambda: messagebox.showwarning(APP, f"Non riesco a controllare gli aggiornamenti:\n{exc}"))
+                elif not manuale and getattr(self, "_agg_riprova", 0) < 3 and not self._chiusura.is_set():
+                    # spesso è il PC appena risvegliato senza rete: riprovo fra 10 minuti invece che fra 6 ore
+                    self._agg_riprova = getattr(self, "_agg_riprova", 0) + 1
+                    self.after(0, lambda: self.after(10 * 60 * 1000, lambda: self.controlla_aggiornamenti(beta=beta)))
                 return
+            self._agg_riprova = 0
             if info:
                 def aggiorna_ui():
                     if self._chiusura.is_set():
@@ -1235,9 +1240,16 @@ class App(ctk.CTk):
 
     def _avvia_aggiornamento(self, comando):
         """Passa al thread UI prima di chiudere: dopo il segnale di stop usa il vero after di Tk."""
+        def avvisa():
+            try:
+                messagebox.showwarning(APP, "Non sono riuscito a fermare tutti i lavori per aggiornare.\n"
+                                            "Chiudi MyCinema dall'icona vicino all'orologio e riaprilo: "
+                                            "l'aggiornamento ripartirà da solo.")
+            except Exception:
+                pass
         aggiornamenti.programma_avvio(
             self, comando, self.prima_di_aggiornare,
-            lambda ms, callback: super(App, self).after(ms, callback))
+            lambda ms, callback: super(App, self).after(ms, callback), avvisa=avvisa)
 
     def _aggiorna_da_solo(self, info):
         """«Installa da solo gli aggiornamenti»: la versione nuova si installa quando nessuno usa il PC (da 10 minuti)

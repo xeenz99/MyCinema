@@ -75,6 +75,28 @@ def _prima_di_aggiornare_vera():
     raise AssertionError("prima_di_aggiornare non trovata")
 
 
+class ProveAggiornamentoAnnullato(unittest.TestCase):
+    """Un lavoro che non si ferma subito non deve lasciare MyCinema «a metà»: si riprova, poi si avvisa."""
+
+    def esegui(self, esiti, volte=3):
+        esiti = iter(esiti)
+        coda, lanciati, avvisi = [], [], []
+        root = SimpleNamespace(after=lambda ms, cb: coda.append(cb))
+        with patch.object(aggiornamenti, "avvia_e_chiudi", side_effect=lanciati.append):
+            aggiornamenti.programma_avvio(root, ["setup.exe"], lambda: next(esiti),
+                                          lambda ms, cb: coda.append(cb), avvisa=lambda: avvisi.append(1),
+                                          tentativi=(1, volte))
+            while coda:
+                coda.pop(0)()
+        return lanciati, avvisi
+
+    def test_si_ferma_al_secondo_controllo_e_aggiorna(self):
+        self.assertEqual(self.esegui([False, True]), ([["setup.exe"]], []))
+
+    def test_non_si_ferma_mai_avvisa_e_non_installa(self):
+        self.assertEqual(self.esegui([False] * 10), ([], [1]))
+
+
 class ProveAttesaLavori(unittest.TestCase):
     def app(self, esiti):
         esiti = iter(esiti)

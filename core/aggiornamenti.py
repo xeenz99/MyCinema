@@ -8,6 +8,7 @@
 
 import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -162,14 +163,31 @@ def installa(info, avanzamento=None, log=print):
     return [pyw, os.path.join(cartella, "MyCinema.py")]
 
 
-def programma_avvio(root, comando, prepara_chiusura, programma_differito):
-    """Prepara la chiusura sul thread UI e pianifica l'installer senza il wrapper che blocca after."""
+ATTESA_ARRESTO = (5_000, 24)   # se un lavoro non si ferma subito: ricontrollo ogni 5 s, per 2 minuti
+
+
+def programma_avvio(root, comando, prepara_chiusura, programma_differito, avvisa=None, tentativi=ATTESA_ARRESTO):
+    """Prepara la chiusura sul thread UI e pianifica l'installer senza il wrapper che blocca after.
+
+    Se qualche lavoro non si è ancora fermato non avvio l'installer su file in uso, ma non lascio nemmeno
+    MyCinema «a metà» (lavori già fermati e programma ancora aperto, come a dicembre 2026): ricontrollo
+    ogni 5 secondi e appena è tutto fermo aggiorno. Dopo 2 minuti rinuncio e lo dico."""
+    ogni_ms, volte = tentativi
+    stato = {"n": 0}
+
     def prepara():
         risultato = prepara_chiusura()
-        # Se una risorsa non si chiude, non avviare l'installer su file ancora in uso.
-        if risultato is False:
+        if risultato is not False:
+            programma_differito(800, lambda: avvia_e_chiudi(comando))
             return
-        programma_differito(800, lambda: avvia_e_chiudi(comando))
+        stato["n"] += 1
+        if stato["n"] <= volte:
+            logging.info("aggiornamento: aspetto che i lavori in background si fermino (%d/%d)", stato["n"], volte)
+            programma_differito(ogni_ms, prepara)
+        else:
+            logging.error("aggiornamento annullato: alcuni lavori non si sono fermati in 2 minuti")
+            if avvisa:
+                avvisa()
     root.after(0, prepara)
 
 

@@ -47,15 +47,29 @@ def destinazione():
     return impostazioni.carica().get("backup_cartella") or destinazione_predefinita()
 
 
-def _copia_db(da, a):
-    """Copia coerente di un database SQLite, anche se è aperto da un altro programma."""
-    sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=30)
+ATTESA_DB_S = 30   # quanto aspetto un database occupato da un altro programma prima di rinunciare
+
+
+def _copia_db(da, a, attesa=ATTESA_DB_S):
+    """Copia coerente di un database SQLite, anche se è aperto da un altro programma.
+
+    Non usa Connection.backup(): se il database resta occupato (Jellyfin che scrive mentre guardi, o un'altra
+    connessione con una transazione aperta) quella riprova all'infinito senza mai restituire il controllo,
+    e il backup restava «in corso» per ore (dicembre 2026, due volte). VACUUM INTO legge tutto in una sola
+    transazione di lettura, rispetta l'attesa massima e se non ce la fa alza un errore: il backup fallisce
+    pulito e riprova più tardi."""
+    if os.path.exists(a):
+        os.remove(a)
+    sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
     try:
-        dest = sqlite3.connect(a)
-        try:
-            sorgente.backup(dest)
-        finally:
-            dest.close()
+        sorgente.execute("VACUUM INTO ?", (a,))
+    except sqlite3.OperationalError as exc:
+        if os.path.exists(a):
+            try:
+                os.remove(a)
+            except OSError:
+                pass
+        raise RuntimeError(f"Database occupato, non riesco a copiarlo adesso: {os.path.basename(da)} ({exc})") from exc
     finally:
         sorgente.close()
 

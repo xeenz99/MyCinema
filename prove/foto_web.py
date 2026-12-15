@@ -506,6 +506,7 @@ def verifica_impostazioni_dom():
             raise AssertionError("Target pagina DevTools non disponibile")
         u = urlparse(pagina_target["webSocketDebuggerUrl"])
         sock = socket.create_connection((u.hostname, u.port), timeout=10)
+        sock.settimeout(35)
         chiave = base64.b64encode(os.urandom(16)).decode("ascii")
         richiesta = (f"GET {u.path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\n"
                      f"Upgrade: websocket\r\nConnection: Upgrade\r\n"

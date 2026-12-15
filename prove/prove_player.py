@@ -228,6 +228,25 @@ class ProvePlayer(unittest.TestCase):
             with self.assertRaises(ErrorePlayer):
                 GestorePlayer._validate("http://127.0.0.1:8096/videos/abc123def/../../System/Info", "abc123def")
 
+    def test_segmenti_sigla_riassunto_coda_in_secondi_senza_id(self):
+        def finto(metodo, url, token, body=None, device=None):
+            self.assertIn("/MediaSegments/item-x?", url)
+            return {"Items": [
+                {"Id": "SEG-PRIVATO", "ItemId": "item-x", "Type": "Outro", "StartTicks": 24000000000, "EndTicks": 25500000000},
+                {"Id": "SEG-PRIVATO", "Type": "Intro", "StartTicks": 600000000, "EndTicks": 1500000000},
+                {"Type": "Recap", "StartTicks": 0, "EndTicks": 450000000},
+                {"Type": "Intro", "StartTicks": 100, "EndTicks": 200},          # troppo corto: scartato
+                {"Type": "Commercial", "StartTicks": 0, "EndTicks": 900000000},  # tipo sconosciuto: scartato
+            ]}
+        with patch.object(self.p, "_json", side_effect=finto):
+            seg = self.p._segmenti("item-x", "TOKEN")
+        self.assertEqual(seg, [{"tipo": "riassunto", "inizio": 0.0, "fine": 45.0},
+                               {"tipo": "sigla", "inizio": 60.0, "fine": 150.0},
+                               {"tipo": "coda", "inizio": 2400.0, "fine": 2550.0}])
+        self.assertNotIn("SEG-PRIVATO", repr(seg))
+        with patch.object(self.p, "_json", side_effect=ErrorePlayer("x", 404)):
+            self.assertEqual(self.p._segmenti("item-x", "TOKEN"), [])
+
     def test_id_jellyfin_arbitrario_rifiutato(self):
         with self.assertRaises(ErrorePlayer):
             self.p._validate("http://127.0.0.1:8096/Videos/altro/stream", "giusto")

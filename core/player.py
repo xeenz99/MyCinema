@@ -171,6 +171,25 @@ class GestorePlayer:
                 ))
         return audio, sottotitoli
 
+    def _segmenti(self, item, token):
+        """Sigla, riassunto e titoli di coda da Jellyfin (Intro Skipper), in secondi; [] se non ci sono."""
+        try:
+            r = self._json("GET", _url(
+                f"/MediaSegments/{urllib.parse.quote(item)}"
+                "?includeSegmentTypes=Intro&includeSegmentTypes=Recap&includeSegmentTypes=Outro"), token) or {}
+        except Exception:   # plugin assente, Jellyfin vecchio o errore: il player funziona lo stesso
+            return []
+        out = []
+        for voce in (r.get("Items") if isinstance(r, dict) else None) or []:
+            tipo = {"intro": "sigla", "recap": "riassunto", "outro": "coda"}.get(str(voce.get("Type") or "").lower())
+            try:
+                inizio, fine = int(voce.get("StartTicks")) / 1e7, int(voce.get("EndTicks")) / 1e7
+            except (TypeError, ValueError):
+                continue
+            if tipo and 0 <= inizio < fine and fine - inizio >= 2:
+                out.append({"tipo": tipo, "inizio": round(inizio, 2), "fine": round(fine, 2)})
+        return sorted(out, key=lambda x: x["inizio"])[:10]
+
     def _registra_sessione(self, sid, sessione):
         da_fermare = []
         with self.lock:
@@ -289,6 +308,7 @@ class GestorePlayer:
             ),
             token,
         )
+        segmenti = self._segmenti(item, token)
         tracce = dict(sorgente)
         if not tracce.get("MediaStreams"):
             tracce["MediaStreams"] = dettagli.get("MediaStreams") or []
@@ -340,6 +360,7 @@ class GestorePlayer:
             "posizione_secondi": posizione_secondi if posizione_secondi is not None else posizione / 1e7,
             "audio": audio,
             "audio_selezionato": int(scelta_audio["Index"]) if scelta_audio is not None else None,
+            "segmenti": segmenti,
             "sottotitoli": sottotitoli,
             "modalita": "diretta" if diretta else "conversione",
             "versione": str(sorgente.get("Name") or "Versione predefinita")[:150],

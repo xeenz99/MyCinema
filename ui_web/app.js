@@ -792,6 +792,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">×</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<button type="button" class="player-salta" hidden data-salta></button>' +
     '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>Guarda ora</button><button type="button" class="bp" data-prossimo-annulla>Annulla</button></span></div>' +
     '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
     '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">Ⅱ</button>' +
@@ -1040,22 +1041,46 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (!stato.prossimo || stato.prossimoAnnullato || contoProssimo || !video.currentSrc) return;
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     const resto = durata - (stato.offset + video.currentTime);
-    const mostra = Number.isFinite(resto) && resto > 0 && resto <= 30;
+    // con i titoli di coda segnati da Jellyfin la carta compare lì; altrimenti negli ultimi 30 secondi
+    const coda = (stato.info?.segmenti || []).find((x) => x.tipo === "coda");
+    const pos = stato.offset + video.currentTime;
+    const mostra = Number.isFinite(resto) && resto > 0 && (coda ? pos >= coda.inizio : resto <= 30);
     if (mostra && cartaProssimo.hidden) testoProssimo.textContent = etichettaProssimo();
     cartaProssimo.hidden = !mostra;
   });
-  video.addEventListener("ended", () => {
-    if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso) return;
+  const avviaContoProssimo = () => {
+    if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
     let secondi = 10;
     cartaProssimo.hidden = false;
     testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
-    clearInterval(contoProssimo);
     contoProssimo = setInterval(() => {
       secondi -= 1;
       if (stato.chiuso) return nascondiProssimo();
       if (secondi <= 0) return vaiAlProssimo();
       testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
     }, 1000);
+  };
+  video.addEventListener("ended", avviaContoProssimo);
+  // Sigla, riassunto e titoli di coda (Intro Skipper su Jellyfin): «Salta sigla» / «Salta riassunto» mentre
+  // scorrono; all'inizio dei titoli di coda parte il conto del prossimo episodio.
+  const pulsanteSalta = $("[data-salta]", root);
+  const segmenti = (tipo) => (stato.info?.segmenti || []).filter((s) => !tipo || s.tipo === tipo);
+  pulsanteSalta.addEventListener("click", () => {
+    const s = segmenti().find((x) => x.tipo === pulsanteSalta.dataset.tipo && x.inizio === Number(pulsanteSalta.dataset.inizio));
+    pulsanteSalta.hidden = true;
+    if (s) video.currentTime = Math.max(0, Math.min((video.duration || Infinity) - 1, s.fine - stato.offset));
+  });
+  video.addEventListener("timeupdate", () => {
+    if (!video.currentSrc) return;
+    const pos = stato.offset + video.currentTime;
+    const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto") && pos >= x.inizio && pos < x.fine - 1);
+    if (s) {
+      pulsanteSalta.textContent = s.tipo === "sigla" ? "Salta sigla ⏭" : "Salta riassunto ⏭";
+      pulsanteSalta.dataset.tipo = s.tipo; pulsanteSalta.dataset.inizio = String(s.inizio);
+    }
+    pulsanteSalta.hidden = !s;
+    const coda = segmenti("coda")[0];
+    if (coda && pos >= coda.inizio && pos < coda.fine) avviaContoProssimo();
   });
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.

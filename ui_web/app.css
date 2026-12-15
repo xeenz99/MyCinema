@@ -1445,3 +1445,12 @@ a.mini-poster { display: block; flex-shrink: 0; }
 @media (max-height: 560px) {
   .player-prossimo { bottom: auto; top: 58px; right: 12px; }   /* in orizzontale sopra i comandi, che stanno in basso */
 }
+
+/* «Salta sigla» / «Salta riassunto»: in basso a sinistra sopra il video, visibile anche con i comandi nascosti */
+.player-salta { position: absolute; z-index: 3; left: 14px; bottom: 14px; min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.35); background: rgba(12,12,18,.88); color: #fff; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.player-salta[hidden] { display: none; }
+.player-salta:hover, .player-salta:focus-visible { background: var(--accento); border-color: transparent; }
+@media (max-height: 560px) {
+  .player-salta { bottom: auto; top: 58px; left: 12px; }
+}

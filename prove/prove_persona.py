@@ -47,6 +47,8 @@ CREDITI = {
 def chiama_finta(percorso, **_):
     if percorso.endswith("/combined_credits"):
         return CREDITI
+    if percorso == "/tv/21":
+        return {"number_of_episodes": 6}
     if percorso.startswith("/tv/"):
         return {"number_of_episodes": 2}
     return {"id": 976, "name": "Jason Statham", "biography": "Attore.", "known_for_department": "Acting"}

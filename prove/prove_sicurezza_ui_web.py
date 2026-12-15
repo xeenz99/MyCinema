@@ -389,6 +389,19 @@ def prova_percorsi_dal_telefono_e_ritorno():
         assert r == {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}, r
         assert len(ricevuto) == prima, ricevuto                 # l'azione non deve partire
 
+        # il caso reale più comune: la Raccolta rimanda il segnaposto da solo, ma il PC è stato riavviato
+        prima = len(ricevuto)
+        r = Pagine.fai(p, {"azione": "finta", "sorgente": non_valido, "_remoto": True})
+        assert r["ok"] is False and "La pagina è vecchia" in r["errore"], r
+        assert len(ricevuto) == prima, ricevuto
+        # un segnaposto VALIDO ma dentro altro testo non si può ritradurre: bloccato anche lui
+        r = Pagine.fai(p, {"azione": "finta", "sorgente": "vedi " + segnaposto, "_remoto": True})
+        assert r["ok"] is False and "La pagina è vecchia" in r["errore"], r
+        assert len(ricevuto) == prima, ricevuto
+        # dal PC (non remoto) nessun controllo: lì i segnaposto non esistono
+        Pagine.fai(p, {"azione": "finta", "sorgente": non_valido})
+        assert ricevuto[-1] == non_valido
+
         normale = "…testo normale"
         r = Pagine.fai(p, {"azione": "finta", "sorgente": normale, "_remoto": True})
         assert r["ok"] and ricevuto[-1] == normale, (r, ricevuto)

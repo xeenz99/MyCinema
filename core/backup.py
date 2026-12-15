@@ -65,7 +65,16 @@ def _copia_db(da, a, attesa=ATTESA_DB_S):
         try:
             dest = sqlite3.connect(a, timeout=attesa)
             try:
-                sorgente.backup(dest)
+                # La Backup API può riprovare all'infinito se è la destinazione a essere
+                # bloccata da un'altra connessione. Eseguiamo copie a blocchi e interrompiamo
+                # al primo SQLITE_BUSY/LOCKED: il timeout della connessione da solo non basta.
+                def controlla_avanzamento(stato, restante, totale):
+                    if stato in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                        raise TimeoutError(
+                            f"Database destinazione occupato, ripristino interrotto: {os.path.basename(a)}"
+                        )
+
+                sorgente.backup(dest, pages=256, progress=controlla_avanzamento, sleep=0.1)
             finally:
                 dest.close()
         finally:

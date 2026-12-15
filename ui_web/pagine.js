@@ -1181,6 +1181,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       for (const [id] of gruppi) {
         pannelli[id].querySelectorAll(".opzione,.riga").forEach(el => { el.hidden = false; });
         pannelli[id].querySelectorAll(".riquadro").forEach(el => { el.hidden = false; });
+        menu.querySelector('[data-sezione="'+id+'"]').hidden = false;
       }
       scegliSezione(sezioneAperta, false);
       return;
@@ -1203,6 +1204,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
         }
         box.hidden = trovateBox === 0;
       });
+      if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;
       pannelli[id].hidden = trovati === 0;
       menu.querySelector('[data-sezione="'+id+'"]').hidden = trovati === 0;
       if (trovati && primo === null) primo = id;

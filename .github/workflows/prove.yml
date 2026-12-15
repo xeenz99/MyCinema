@@ -61,7 +61,7 @@ jobs:
 
           if ($genericCore) { $backup = $true; $restore = $true; $settings = $true; $sqlite = $true }
           $screen = $full
-          $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(core/(ui_web|ui_web_pagine|tailscale)\.py|ui_web/.*|prove/(foto_web|prove_accessibilita_web|prove_sicurezza_ui_web|prove_tailscale)\.py)$')
+          $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(core/(ui_web|ui_web_pagine|tailscale)\.py|ui_web/.*|prove/(foto_web|prove_accessibilita_web|prove_sicurezza_ui_web|prove_tailscale|prove_generi)\.py)$')
           $giro = $full -or (Has-File '^(ui_web/app\.js|prove/foto_web\.py)$')
           "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "generic_core=$($genericCore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
@@ -154,6 +154,11 @@ jobs:
         if: steps.changes.outputs.web == 'true'
         continue-on-error: true
         run: python prove/prove_tailscale.py
+      - name: Pagina Generi (prove dati, filtri e normalizzazione)
+        id: generi
+        if: steps.changes.outputs.web == 'true'
+        continue-on-error: true
+        run: python prove/prove_generi.py
       - name: Nuova grafica (schermate con Edge)
         id: web
         if: steps.changes.outputs.web == 'true'
@@ -198,5 +203,5 @@ jobs:
           name: risultati-prove
           path: risultati
       - name: Esito
-        if: always() && (steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure' || steps.screen.outcome == 'failure' || steps.web_security.outcome == 'failure' || steps.web_tailscale.outcome == 'failure' || steps.web.outcome == 'failure' || steps.giro.outcome == 'failure')
+        if: always() && (steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure' || steps.screen.outcome == 'failure' || steps.web_security.outcome == 'failure' || steps.web_tailscale.outcome == 'failure' || steps.generi.outcome == 'failure' || steps.web.outcome == 'failure' || steps.giro.outcome == 'failure')
         run: exit 1

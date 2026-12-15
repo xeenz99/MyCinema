@@ -756,9 +756,9 @@ class ProveBackup(unittest.TestCase):
             occupato.execute("CREATE TABLE prova (id INTEGER)")
             occupato.execute("BEGIN EXCLUSIVE")
             try:
-                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                     mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                     mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                      mock.patch.object(backup.impostazioni, "imposta"):
                     cartella = backup.fai(log=lambda *_: None)
                 self.assertTrue(os.path.isdir(cartella))
@@ -788,10 +788,10 @@ class ProveBackup(unittest.TestCase):
                 return copia_originale(da, a, attesa=0.1, stop=stop)
 
             try:
-                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                     mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
-                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \\
+                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                     mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
                      mock.patch.object(backup.impostazioni, "imposta"):
                     with self.assertRaisesRegex(backup.BackupParzialeError, "dati.db"):
                         backup.fai(log=lambda *_: None)

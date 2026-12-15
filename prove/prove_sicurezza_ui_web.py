@@ -145,7 +145,8 @@ def prova_telefono_solo_con_sessione_del_pin():
     h._api_get = lambda percorso, query: chiamate.append(percorso)
     ricevuti = []
     server.azione = lambda percorso, corpo: ricevuti.append(corpo) or {"ok": True}
-    h.headers = {"Cookie": "mc=buono", "Content-Length": "2"}
+    h.headers = {"Cookie": "mc=buono", "Content-Length": "2",
+                 "Origin": "http://telefono.local", "Host": "telefono.local"}
     h.rfile = io.BytesIO(b"{}")
     h.path = "/api/fai"
     h.do_POST()

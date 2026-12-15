@@ -278,10 +278,10 @@ class ProveBackup(unittest.TestCase):
             with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
 
-            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
-                 mock.patch.object(backup, "destinazione", return_value=destinazione), \\
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
-                 mock.patch.object(backup.os, "replace", side_effect=OSError("pubblicazione negata")), \\
+            with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup.os, "replace", side_effect=OSError("pubblicazione negata")), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 with self.assertRaisesRegex(OSError, "pubblicazione negata"):
                     backup.fai(log=lambda *_: None)

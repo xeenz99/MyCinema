@@ -46,7 +46,7 @@ def stato():
     try:
         dati = json.loads(testo or "{}")
         nome = str(((dati.get("Self") or {}).get("DNSName")) or "").rstrip(".")
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, AttributeError):
         return {"attivo": False, "nome_https": "", "errore": "Risposta di Tailscale non valida."}
     return {"attivo": bool(nome), "nome_https": f"https://{nome}" if nome else "",
             "errore": "" if nome else "MagicDNS/HTTPS non risulta disponibile. Attiva HTTPS Certificates nel pannello Tailscale.",

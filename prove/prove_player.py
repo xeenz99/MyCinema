@@ -184,7 +184,16 @@ class ProvePlayer(unittest.TestCase):
         self.assertTrue(sottotitoli[1]["non_disponibile"])
         sessione = self.p.sessions[info["sessione"]]
         self.assertTrue(any("/Subtitles/3/1235000000/Stream.vtt" in u for u in sessione["resources"].values()))
-        self.assertFalse(any("/Subtitles/4/Stream.vtt" in u for u in sessione["resources"].values()))
+        self.assertFalse(any("/Subtitles/4/1235000000/Stream.vtt" in u for u in sessione["resources"].values()))
+        url_locale = sottotitoli[0]["url"]
+        rid = urllib.parse.parse_qs(urllib.parse.urlsplit(url_locale).query)["r"][0]
+        class RispostaVtt:
+            status = 200
+            headers = {"Content-Type": "text/vtt", "Content-Length": "14"}
+        with patch("core.player.urllib.request.urlopen", return_value=RispostaVtt()):
+            risposta_vtt = self.p.apri(info["sessione"], rid)
+        self.assertEqual(risposta_vtt["headers"]["Content-Type"], "text/vtt")
+        self.assertIsNotNone(risposta_vtt["response"])
 
     def test_info_rifiuta_indice_audio_non_presente(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\\Media\\film.mp4"})()

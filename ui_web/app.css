@@ -1329,6 +1329,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 .player-errore { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.82); }
 .player-errore[hidden] { display: none; }
 .player-errore p { max-width: 520px; font-size: 15px; line-height: 1.5; }
+.player-errore .bp { min-width: 44px; min-height: 44px; font-size: 12px; }
 @media (max-width: 600px) {
   .player-web { padding: 12px; gap: 10px; }
   .player-titolo { font-size: 14px; }

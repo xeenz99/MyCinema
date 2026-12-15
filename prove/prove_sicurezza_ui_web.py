@@ -457,7 +457,7 @@ def prova_html_e_js_serviti_senza_segreti_jellyfin():
     risposte = []
     h._manda = lambda codice, corpo, tipo="application/json", cache=None: risposte.append((codice, corpo, tipo))
     with patch("core.ui_web.cartella_web", return_value=cartella_web()):
-        for percorso in ("/index.html", "/app.js"):
+        for percorso in ("/index.html", "/app.js", "/pagine.js", "/sw.js", "/vendor/hls.min.js"):
             risposte.clear()
             h._statico(percorso)
             assert risposte and risposte[0][0] == 200, percorso

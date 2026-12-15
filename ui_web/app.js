@@ -1259,6 +1259,7 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
       const st = getComputedStyle(el), r = el.getBoundingClientRect();
       if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorrevoli)) continue;
       const controllo = el.matches("button, [role='button'], input[type='checkbox'], input[type='radio']") ||
+        (ambito !== document.body && el.matches("select")) ||
         (el.matches("a[href]") && st.display !== "inline");
       const conTesto = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
       // un contenitore o uno sfondo tagliato dal genitore va bene; un bottone o un testo oltre il bordo no
@@ -1267,7 +1268,8 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
         elementiFuori.push({ elemento: descrivi(el), destra: Math.round(r.right), larghezza: Math.round(r.width) });
       // una casella dentro un'etichetta cliccabile si misura sull'etichetta (è quella che si tocca)
       const zona = el.matches("input[type='checkbox'], input[type='radio']") && el.closest("label") ? el.closest("label").getBoundingClientRect() : r;
-      if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < 32))
+      const altezzaMinima = ambito !== document.body ? 40 : 32;
+      if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < altezzaMinima))
         controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(zona.width), altezza: Math.round(zona.height),
           testo: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40) });
       if (conTesto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {

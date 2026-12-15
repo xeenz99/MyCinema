@@ -809,7 +809,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const titoloPlayer = $(".player-titolo", root);
   const audioSelect = $('[data-player-audio]', root);
   const sottotitoliSelect = $('[data-player-sottotitoli]', root);
-  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, audio: null, chiuso: false, pagehide: null };
+  const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, chiuso: false, pagehide: null };
   PLAYER = stato;
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const aggiornaTempo = () => {
@@ -818,7 +818,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     barra.value = String(durata ? Math.round(video.currentTime / durata * 1000) : 0);
   };
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
-  video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = video.currentTime; aggiornaTempo(); });
+  video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
   video.addEventListener("error", () => {
     if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
@@ -900,6 +900,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
       }
       stato.info = info; stato.sid = info.sessione;
+      stato.offset = Number(posizione) > 0 && info.modalita === "conversione" ? Number(posizione) : 0;
       impostaTracce(info);
       if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
       if (info.modalita === "conversione") {
@@ -947,7 +948,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
   };
   const riprova = async () => {
-    const da = (video.currentSrc && video.currentTime) || stato.posizione;
+    const da = video.currentSrc ? stato.offset + video.currentTime : stato.posizione;
     stato.posizione = da;
     sganciaFlusso();
     await chiudiSessionePlayer(stato.sid);
@@ -957,7 +958,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   $('[data-player-riprova]', root).onclick = riprova;
   audioSelect.addEventListener("change", async () => {
     if (stato.audio === Number(audioSelect.value)) return;
-    const da = (video.currentSrc && video.currentTime) || stato.posizione;
+    const da = video.currentSrc ? stato.offset + video.currentTime : stato.posizione;
     stato.posizione = da;
     audioSelect.disabled = true;
     try {

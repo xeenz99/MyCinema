@@ -50,6 +50,21 @@ def riepilogo_credenziali_jellyfin(utente):
     """Mostra l'identità Jellyfin senza esporre password o token nella UI."""
     return f"utente «{utente or 'non configurato'}» · password configurata (non mostrata)"
 
+
+def _serie_ammissibile_uscite(d, tmdb):
+    """Esclude talk/news/reality e programmi quotidiani con oltre 100 episodi nella stagione."""
+    generi = {g.get("id") for g in d.get("genres") or [] if isinstance(g, dict)}
+    if tmdb.GENERI_NON_RUOLI & generi:
+        return False
+    prossimo = d.get("next_episode_to_air") or {}
+    try:
+        numero_episodio = int(prossimo.get("episode_number") or 0)
+    except (TypeError, ValueError):
+        numero_episodio = 0
+    return numero_episodio <= 100
+
+
+
 def gb(byte):
     byte = byte or 0
     return f"{byte / 1024 ** 3:.1f} GB" if byte >= 1024 ** 3 else f"{byte / 1024 ** 2:.0f} MB"
@@ -854,7 +869,7 @@ class Pagine:
                 for i in (d.get("results") or [])[:10]:
                     det = tmdb.chiama(f"/tv/{i['id']}", durata=12 * 3600) or {}
                     pr = det.get("next_episode_to_air") or {}
-                    if pr.get("air_date") != data:
+                    if pr.get("air_date") != data or not _serie_ammissibile_uscite(det, tmdb):
                         continue
                     out.append({"tipo": "serie", "tmdb": i["id"], "titolo": det.get("name") or i.get("name") or "",
                                 "iso": data, "st": pr.get("season_number"), "ep": pr.get("episode_number"),
@@ -889,10 +904,15 @@ class Pagine:
                 "pagina": pagina}
 
     def _calcola_uscite_extra(self, log):
-        from core import tmdb
+        from core import tmdb, visti
         oggi = dt.date.today()
         fine = oggi + dt.timedelta(days=30)
         mio = self._miei()
+        dati_visti = visti.carica()
+        nessun_visto = not bool(dati_visti.get("film")) and not any(
+            (voce.get("episodi") or {}) for voce in (dati_visti.get("serie") or {}).values()
+            if isinstance(voce, dict)
+        )
 
         def nel_mese(data):
             try:
@@ -908,10 +928,15 @@ class Pagine:
             for i in (c.get(gruppo) or [])[:25]:
                 if i.get("id"):
                     candidate.append((i["id"], "Consigliata per te"))
+        popolari = []
         for pagina in (1, 2):
-            for i in (tmdb.chiama("/tv/on_the_air", durata=12 * 3600, page=pagina) or {}).get("results") or []:
-                if (i.get("popularity") or 0) >= 20:
-                    candidate.append((i["id"], "Popolare"))
+            popolari.extend((tmdb.chiama("/tv/on_the_air", durata=12 * 3600, page=pagina) or {}).get("results") or [])
+        if nessun_visto:
+            popolari.sort(key=lambda i: (i.get("original_language") not in ("it", "en"),
+                                         -(i.get("popularity") or 0)))
+        for i in popolari:
+            if (i.get("popularity") or 0) >= 20:
+                candidate.append((i["id"], "Popolare"))
         # anime in onda (animazione giapponese con episodi nel mese)
         anime = tmdb.chiama("/discover/tv", durata=12 * 3600, with_genres="16", with_origin_country="JP",
                             sort_by="popularity.desc", **{"air_date.gte": oggi.isoformat(),
@@ -928,20 +953,25 @@ class Pagine:
             prossimo = d.get("next_episode_to_air") or {}
             g = nel_mese(prossimo.get("air_date"))
             nome = d.get("name") or d.get("original_name") or ""
-            if not g or not nome or mio("serie", sid, nome):
+            if not g or not nome or mio("serie", sid, nome) or not _serie_ammissibile_uscite(d, tmdb):
                 continue
             voci.append({"tipo": "serie", "tmdb": sid, "titolo": nome, "anno": (d.get("first_air_date") or "")[:4],
                          "iso": g.isoformat(), "st": prossimo.get("season_number"), "ep": prossimo.get("episode_number"),
                          "ep_titolo": prossimo.get("name") or "", "motivo": motivo,
                          "anime": tmdb._anime(d), "voto": round(d.get("vote_average") or 0, 1) or None,
                          "immagine": tmdb.IMG + d["poster_path"] if d.get("poster_path") else None,
-                         "trama": (d.get("overview") or "")[:300], "nuova": prossimo.get("episode_number") == 1})
+                         "trama": (d.get("overview") or "")[:300], "nuova": prossimo.get("episode_number") == 1,
+                         "_priorita_lingua": int(nessun_visto and motivo == "Popolare" and
+                                                 d.get("original_language") not in ("it", "en"))})
         # film in uscita in Italia
         log("Cerco i film in uscita")
         film = []
         for pagina in (1, 2):
             film += (tmdb.chiama("/movie/upcoming", durata=12 * 3600, region="IT", page=pagina) or {}).get("results") or []
-        for f in sorted(film, key=lambda x: -(x.get("popularity") or 0)):
+        ordinamento_film = (lambda x: (x.get("original_language") not in ("it", "en"),
+                                             -(x.get("popularity") or 0))) if nessun_visto else \
+                          (lambda x: (-(x.get("popularity") or 0),))
+        for f in sorted(film, key=ordinamento_film):
             g = nel_mese(f.get("release_date"))
             titolo = f.get("title") or f.get("original_title") or ""
             if not g or not titolo or f["id"] in viste or mio("film", f["id"], titolo):
@@ -950,11 +980,14 @@ class Pagine:
             voci.append({"tipo": "film", "tmdb": f["id"], "titolo": titolo, "anno": str(g.year), "iso": g.isoformat(),
                          "motivo": "Al cinema", "voto": round(f.get("vote_average") or 0, 1) or None,
                          "immagine": tmdb.IMG + f["poster_path"] if f.get("poster_path") else None,
-                         "trama": (f.get("overview") or "")[:300]})
+                         "trama": (f.get("overview") or "")[:300],
+                         "_priorita_lingua": int(nessun_visto and f.get("original_language") not in ("it", "en"))})
             if sum(1 for v in voci if v["tipo"] == "film") >= 20:
                 break
         ordine = {"Consigliata per te": 0, "Popolare": 1, "Anime in onda": 1, "Al cinema": 2}
-        voci.sort(key=lambda v: (v["iso"], ordine.get(v["motivo"], 3)))
+        voci.sort(key=lambda v: (v["iso"], ordine.get(v["motivo"], 3), v.get("_priorita_lingua", 0)))
+        for voce in voci:
+            voce.pop("_priorita_lingua", None)
         return {"quando": time.time(), "voci": voci, "testo": f"Uscite: {len(voci)} titoli che non hai"}
 
     @staticmethod

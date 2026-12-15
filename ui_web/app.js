@@ -825,6 +825,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   const sganciaFlusso = () => {
     video.pause();
+    video.querySelectorAll("track").forEach((traccia) => traccia.remove());
     video.removeAttribute("src");
     video.load();
     if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
@@ -871,7 +872,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const track = document.createElement("track");
     track.kind = "subtitles";
     track.label = opzione.textContent;
-    track.srclang = "und";
+    const metadati = (stato.info?.sottotitoli || []).find((voce) => voce.url === url);
+    track.srclang = metadati?.lingua || "und";
     track.src = url;
     track.addEventListener("load", () => { track.track.mode = "showing"; }, { once: true });
     video.appendChild(track);
@@ -1247,7 +1249,8 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
   };
   const misura = () => {
     const larghezza = document.documentElement.clientWidth, elementiFuori = [], controlliPiccoli = [], testiPiccoli = [];
-    for (const el of document.body.querySelectorAll("*")) {
+    const ambito = document.querySelector(".player-web") || document.body;
+    for (const el of ambito.querySelectorAll("*")) {
       const st = getComputedStyle(el), r = el.getBoundingClientRect();
       if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0 || !r.width || !r.height || el.closest(scorrevoli)) continue;
       const controllo = el.matches("button, [role='button'], input[type='checkbox'], input[type='radio']") ||

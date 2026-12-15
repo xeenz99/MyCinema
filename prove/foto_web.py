@@ -508,6 +508,29 @@ for nome, hash_ in pagine:
         if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
         print("responsive", chiave, "OK")
 
+# Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.
+base_query = base.split("#", 1)[0]
+sep = "&" if "?" in base_query else "?"
+url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&foto_player=1#/home"
+cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
+       "--virtual-time-budget=22000", "--dump-dom", url]
+r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+if not match:
+    raise SystemExit("Misura responsive player assente")
+misura_player = json.loads(html.unescape(match.group(1)))
+esiti["responsive_player_390"] = misura_player
+problemi_player = []
+if misura_player["overflowOrizzontale"]: problemi_player.append("overflow orizzontale")
+if misura_player["elementiFuori"]: problemi_player.append(f"elementi fuori: {misura_player['elementiFuori'][:5]}")
+if misura_player["controlliPiccoli"]: problemi_player.append(f"controlli piccoli: {misura_player['controlliPiccoli'][:5]}")
+if misura_player["testiPiccoli"]: problemi_player.append(f"testi sotto 12px: {misura_player['testiPiccoli'][:5]}")
+if problemi_player:
+    raise SystemExit("Player non supera l'audit a 390 px: " + "; ".join(problemi_player))
+print("responsive player 390px OK")
+
+
 # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
 base_query = base.split("#", 1)[0]
 sep = "&" if "?" in base_query else "?"

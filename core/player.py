@@ -229,6 +229,8 @@ class GestorePlayer:
                 voce for voce in flussi_audio
                 if str(voce.get("Language") or "").lower() in ("ita", "it", "italian")
             ), None)
+            if scelta_audio is None and flussi_audio:
+                scelta_audio = next((voce for voce in flussi_audio if voce.get("IsDefault")), flussi_audio[0])
         if scelta_audio is not None and sorgente.get("Id") and scelta_audio.get("Index") is not None:
             corpo.update({
                 "MediaSourceId": sorgente["Id"],

@@ -20,6 +20,11 @@ import tempfile
 from core import android, impostazioni
 
 TENERE = 7
+
+
+class BackupParzialeError(RuntimeError):
+    """Il backup ha copiato alcuni file, ma ne ha saltati altri: non è pubblicabile."""
+
 SALTA_MYCINEMA = {"locandine", "platform-tools", "migliora_lavoro", "migliora_anteprima", "realesrgan"}
 SALTA_FILE = (".log", ".importato", ".tmp", "-wal", "-shm")
 
@@ -395,7 +400,10 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         if errori:
             shutil.rmtree(tmp, ignore_errors=True)
             primo = errori[0]
-            raise RuntimeError(f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}")
+            messaggio = f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}"
+            if n + nj > 0:
+                raise BackupParzialeError(messaggio)
+            raise RuntimeError(messaggio)
 
         verifica_stop()
         with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
@@ -474,6 +482,9 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                     avanzamento=avanzamento)
     except InterruptedError as exc:
         _registra_esito("interrotto", str(exc))
+        raise
+    except BackupParzialeError as exc:
+        _registra_esito("parziale", f"{type(exc).__name__}: {exc}")
         raise
     except Exception as exc:
         _registra_esito("fallito", f"{type(exc).__name__}: {exc}")

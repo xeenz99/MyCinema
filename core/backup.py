@@ -296,8 +296,8 @@ def _mb(byte):
     return f"{byte / 1048576:.0f} MB" if byte >= 10 * 1048576 else f"{byte / 1048576:.1f} MB"
 
 
-def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
-        avanzamento=None):
+def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
+         avanzamento=None):
     """avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
     scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti)."""
@@ -434,6 +434,38 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     for d in vecchi[:-TENERE]:
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     impostazioni.imposta("backup_ultimo", nome)
+    return cart
+
+
+
+def _registra_esito(esito, errore=""):
+    """Conserva l'esito dell'ultimo tentativo senza alterare l'esito del backup."""
+    valori = {
+        "backup_ultimo_tentativo": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "backup_ultimo_esito": esito,
+        "backup_ultimo_errore": str(errore)[:1200],
+    }
+    for chiave, valore in valori.items():
+        try:
+            impostazioni.imposta(chiave, valore)
+        except Exception:
+            logging.exception("backup: impossibile salvare lo stato %s", chiave)
+
+
+def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
+        avanzamento=None):
+    """Esegue il backup e conserva l'esito dell'ultimo tentativo."""
+    try:
+        cart = _fai(log=log, stop=stop, prefisso=prefisso, metadati=metadati,
+                    richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
+                    avanzamento=avanzamento)
+    except InterruptedError as exc:
+        _registra_esito("interrotto", str(exc))
+        raise
+    except Exception as exc:
+        _registra_esito("fallito", f"{type(exc).__name__}: {exc}")
+        raise
+    _registra_esito("riuscito")
     return cart
 
 

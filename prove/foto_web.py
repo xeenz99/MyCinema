@@ -214,6 +214,12 @@ for nome, url in (("home", "/api/home"), ("stato", "/api/stato")):
         home = d
 sid = home["serie"][0]["id"]
 fid = home["film"][0]["id"]
+with urllib.request.urlopen(
+        f"http://127.0.0.1:{srv.porta}/api/pagina?nome=genere&genere=Dramma&t={srv.chiave}", timeout=60) as r:
+    genere_test = json.loads(r.read())
+if not genere_test.get("pronta") or not any(x.get("titolo") == "Breaking Bad" for x in genere_test.get("titoli") or []):
+    raise SystemExit(f"Pagina API genere non restituisce la libreria di prova: {genere_test}")
+esiti["pagina_genere_api"] = {"titoli": len(genere_test["titoli"]), "tmdb": genere_test["tmdb"]}
 with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/serie?id={sid}&t={srv.chiave}", timeout=60) as r:
     s = json.loads(r.read())
 esiti["serie"] = {"titolo": s.get("titolo"), "stagioni": len(s.get("stagioni") or []), "errore": s.get("errore")}

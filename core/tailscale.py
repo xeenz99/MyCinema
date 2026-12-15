@@ -32,7 +32,7 @@ def esegui(*argomenti, timeout=15):
         return None, f"Non riesco ad avviare Tailscale: {exc}"
     if p.returncode:
         testo = (p.stderr or p.stdout or "").strip()
-        if any(x in testo.lower() for x in ("permission denied", "access is denied", "requires elevated", "not permitted", "must be run as")):
+        if any(x in testo.lower() for x in ("permission denied", "access is denied", "requires elevated", "not permitted", "must be run as", "administrator", "admin privileges")):
             return None, ("Servono i privilegi di amministratore. Non apro richieste UAC automaticamente. "
                           f"Esegui da Terminale come amministratore: {COMANDO_AMMINISTRATORE}")
         return None, testo or f"Tailscale ha restituito il codice {p.returncode}."
@@ -60,6 +60,8 @@ def imposta(attivo):
         # Rimuove esclusivamente l'handler HTTPS Serve sulla porta standard; non usa mai Funnel.
         _, errore = esegui("serve", "--https=443", "off")
     if errore:
+        if any(x in errore.lower() for x in ("https", "certificate", "certificates", "dns")):
+            errore += " Se HTTPS Certificates non è attivo, abilitalo qui: https://login.tailscale.com/admin/dns"
         return {"ok": False, "errore": errore}
     return {"ok": True, **stato()}
 

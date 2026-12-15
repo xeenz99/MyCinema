@@ -485,6 +485,8 @@ def _registra_esito(esito, errore=""):
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
         avanzamento=None):
     """Esegue il backup e conserva l'esito dell'ultimo tentativo."""
+    iniziato = time.monotonic()
+    logging.info("backup: avvio (tipo=%s)", "pre-beta" if metadati else "ordinario")
     # Un arresto già richiesto prima dell'avvio non è un tentativo di backup:
     # non scrivere impostazioni né inizializzare le cartelle dati.
     is_set = getattr(stop, "is_set", None)
@@ -497,15 +499,19 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                     richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
                     avanzamento=avanzamento)
     except InterruptedError as exc:
+        logging.info("backup: interrotto dopo %.1f s", time.monotonic() - iniziato)
         _registra_esito("interrotto", str(exc))
         raise
     except BackupParzialeError as exc:
+        logging.warning("backup: parziale dopo %.1f s (%s)", time.monotonic() - iniziato, type(exc).__name__)
         _registra_esito("parziale", f"{type(exc).__name__}: {exc}")
         raise
     except Exception as exc:
+        logging.exception("backup: fallito dopo %.1f s (%s)", time.monotonic() - iniziato, type(exc).__name__)
         _registra_esito("fallito", f"{type(exc).__name__}: {exc}")
         raise
     _registra_esito("riuscito")
+    logging.info("backup: completato in %.1f s", time.monotonic() - iniziato)
     return cart
 
 
@@ -631,6 +637,8 @@ def _percorsi_sovrapposti(primo, secondo):
 
 def ripristina_mycinema(nome):
     """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
+    iniziato = time.monotonic()
+    logging.info("ripristino MyCinema: avvio")
     base_configurata = destinazione()
     if not base_configurata:
         raise RuntimeError("cartella dei backup non configurata")
@@ -709,8 +717,10 @@ def ripristina_mycinema(nome):
             raise RuntimeError(
                 f"Ripristino non applicato: {errore_applicazione}. I dati precedenti sono stati ripristinati."
             ) from errore_applicazione
+        logging.info("ripristino MyCinema: completato in %.1f s", time.monotonic() - iniziato)
         return True
     except Exception:
+        logging.exception("ripristino MyCinema: errore dopo %.1f s", time.monotonic() - iniziato)
         raise
     finally:
         if not mantieni_staging:
@@ -898,6 +908,8 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
 
 def ripristina_profilo(nome, profilo_id):
     """Ripristina un solo profilo senza toccare gli altri o le impostazioni macchina."""
+    iniziato = time.monotonic()
+    logging.info("ripristino profilo: avvio")
     import re
     from core import profili
 
@@ -1061,8 +1073,10 @@ def ripristina_profilo(nome, profilo_id):
             "aveva_credenziale": aveva_credenziale,
             "confermato": True,
         })
+        logging.info("ripristino profilo: completato in %.1f s", time.monotonic() - iniziato)
         return {"profilo": profilo_id, "sicurezza": sicurezza if os.path.isdir(sicurezza) else None}
     except Exception as errore:
+        logging.exception("ripristino profilo: errore dopo %.1f s", time.monotonic() - iniziato)
         try:
             if applicato_nuovo and os.path.isdir(destinazione_profilo):
                 shutil.rmtree(destinazione_profilo)

@@ -18,6 +18,23 @@ from core import backup, aggiornamenti  # noqa: E402
 
 
 class ProveBackup(unittest.TestCase):
+    def test_backup_registra_avvio_e_completamento_info(self):
+        with mock.patch.object(backup, "_fai", return_value="cartella-test"), \
+             mock.patch.object(backup, "_registra_esito"):
+            with self.assertLogs(level="INFO") as registri:
+                self.assertEqual(backup.fai(log=lambda *_: None), "cartella-test")
+        messaggi = "\\n".join(registri.output)
+        self.assertIn("backup: avvio", messaggi)
+        self.assertIn("backup: completato in", messaggi)
+
+    def test_backup_registra_eccezione_con_durata(self):
+        with mock.patch.object(backup, "_fai", side_effect=OSError("errore simulato")), \
+             mock.patch.object(backup, "_registra_esito"):
+            with self.assertLogs(level="ERROR") as registri:
+                with self.assertRaises(OSError):
+                    backup.fai(log=lambda *_: None)
+        self.assertIn("backup: fallito dopo", "\\n".join(registri.output))
+
     def test_copia_cartella_registra_file_non_copiati(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "sorgente")

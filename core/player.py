@@ -172,7 +172,7 @@ class GestorePlayer:
         for vecchia in da_fermare:
             self._stop_encoding(vecchia)
 
-    def info(self, dati, ident, tipo, st="", ep="", bitrate=None, access_suffix=""):
+    def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):
         token = streaming.token_attivo()
         if not token:
             raise ErrorePlayer("Jellyfin non configurato", 503)
@@ -193,20 +193,46 @@ class GestorePlayer:
                 corpo["MaxStreamingBitrate"] = max(1500000, min(int(bitrate), 100000000))
             except (TypeError, ValueError):
                 pass
+        posizione_secondi = None
+        if posizione not in (None, ""):
+            try:
+                posizione_secondi = float(posizione)
+                if not 0 <= posizione_secondi <= 86400:
+                    raise ValueError
+                corpo["StartTimeTicks"] = int(posizione_secondi * 10_000_000)
+            except (TypeError, ValueError, OverflowError):
+                raise ErrorePlayer("Posizione di riproduzione non valida", 400)
         risultato = self._json("POST", endpoint, token, corpo, device)
         sorgenti = risultato.get("MediaSources") or []
         if not sorgenti:
             raise ErrorePlayer("Nessuna sorgente riproducibile")
         sorgente = sorgenti[0]
-        italiana = next((
+        flussi_audio = [
             voce for voce in (sorgente.get("MediaStreams") or [])
             if str(voce.get("Type") or "").lower() == "audio"
-            and str(voce.get("Language") or "").lower() in ("ita", "it", "italian")
-        ), None)
-        if italiana is not None and sorgente.get("Id") and italiana.get("Index") is not None:
+        ]
+        scelta_audio = None
+        if audio not in (None, ""):
+            try:
+                indice_richiesto = int(audio)
+            except (TypeError, ValueError):
+                raise ErrorePlayer("Traccia audio non valida", 400)
+            scelta_audio = next(
+                (voce for voce in flussi_audio
+                 if str(voce.get("Index", "")) == str(indice_richiesto)),
+                None,
+            )
+            if scelta_audio is None:
+                raise ErrorePlayer("Traccia audio non disponibile", 400)
+        else:
+            scelta_audio = next((
+                voce for voce in flussi_audio
+                if str(voce.get("Language") or "").lower() in ("ita", "it", "italian")
+            ), None)
+        if scelta_audio is not None and sorgente.get("Id") and scelta_audio.get("Index") is not None:
             corpo.update({
                 "MediaSourceId": sorgente["Id"],
-                "AudioStreamIndex": int(italiana["Index"]),
+                "AudioStreamIndex": int(scelta_audio["Index"]),
             })
             risultato = self._json("POST", endpoint, token, corpo, device)
             sorgenti = risultato.get("MediaSources") or sorgenti
@@ -254,10 +280,24 @@ class GestorePlayer:
             "device": device,
             "mode": "diretta" if diretta else "conversione",
             "play": play,
+            "media_source_id": media_id,
             "last": time.monotonic(),
             "resources": collections.OrderedDict(),
             "access_suffix": access_suffix,
         })
+        for sottotitolo in sottotitoli:
+            if sottotitolo.get("immagine"):
+                sottotitolo["non_disponibile"] = True
+                continue
+            indice = sottotitolo.get("indice")
+            if indice is None or not media_id:
+                sottotitolo["non_disponibile"] = True
+                continue
+            url_sottotitolo = _url(
+                f"/Videos/{item}/{urllib.parse.quote(media_id)}/Subtitles/{int(indice)}/Stream.vtt"
+            )
+            self._validate(url_sottotitolo, item)
+            sottotitolo["url"] = self._registra_risorsa(sid, url_sottotitolo, item)
         return {
             "sessione": sid,
             "titolo": str(
@@ -266,9 +306,10 @@ class GestorePlayer:
             )[:250],
             "durata_ticks": durata,
             "durata_secondi": durata / 1e7 if durata else 0,
-            "posizione_ticks": posizione,
-            "posizione_secondi": posizione / 1e7,
+            "posizione_ticks": int(posizione_secondi * 1e7) if posizione_secondi is not None else posizione,
+            "posizione_secondi": posizione_secondi if posizione_secondi is not None else posizione / 1e7,
             "audio": audio,
+            "audio_selezionato": int(scelta_audio["Index"]) if scelta_audio is not None else None,
             "sottotitoli": sottotitoli,
             "modalita": "diretta" if diretta else "conversione",
             "versione": str(sorgente.get("Name") or "Versione predefinita")[:150],

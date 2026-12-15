@@ -777,7 +777,7 @@ class Server:
                         return self._manda(403, {"errore": "origine"})
                     from core.player import ErrorePlayer
                     parametri = {
-                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "t", "_remoto"},
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "t", "_remoto"},
                         "/api/video/flusso": {"sid", "t", "_remoto"},
                         "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
                     }
@@ -792,7 +792,8 @@ class Server:
                         if percorso == "/api/video/info":
                             info = player.info(
                                 server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
-                                arg("bitrate"), access_suffix=suffix,
+                                arg("bitrate"), audio=arg("audio"), posizione=arg("posizione"),
+                                access_suffix=suffix,
                             )
                             return self._manda(200, info)
                         if percorso == "/api/video/flusso":

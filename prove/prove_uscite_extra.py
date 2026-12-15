@@ -16,7 +16,9 @@ def fra(g):
 
 def chiama_base(percorso, *a, **k):
     if percorso == "/tv/on_the_air":
-        return {"results": [{"id": 2, "popularity": 50}, {"id": 3, "popularity": 50}, {"id": 4, "popularity": 1}]} \
+        return {"results": [{"id": 2, "popularity": 50, "original_language": "en"},
+                            {"id": 3, "popularity": 50, "original_language": "en"},
+                            {"id": 4, "popularity": 1, "original_language": "en"}]} \
             if k.get("page") == 1 else {}
     if percorso.startswith("/tv/"):
         sid = int(percorso.split("/")[2])
@@ -55,7 +57,8 @@ class ProveUsciteExtra(unittest.TestCase):
                     "poster_path": "/p.jpg", "overview": "", "vote_average": 7}
         dettagli = {11: det(11, "Talk show", "en", (10767,)), 12: det(12, "Reality", "en", (10764,)),
                     13: det(13, "Quotidiano", "ko", ep=994), 14: det(14, "Drama coreano", "ko", (18,)),
-                    15: det(15, "Drama inglese", "en", (18,))}
+                    15: det(15, "Drama inglese", "en", (18,)), 16: det(16, "Anime giapponese", "ja", (16,)),
+                    17: det(17, "Soap", "it", (10766,))}
 
         def chiama(percorso, **k):
             if percorso == "/discover/tv":
@@ -71,15 +74,14 @@ class ProveUsciteExtra(unittest.TestCase):
                             _miei=lambda: (lambda *_: None), lavori=SimpleNamespace(risultato=lambda k: None))
         with mock.patch.object(tmdb, "attivo", return_value=True), \
              mock.patch.object(tmdb, "chiama", side_effect=chiama), \
-             mock.patch.object(tmdb, "_anime", return_value=False), \
+             mock.patch.object(tmdb, "_anime", side_effect=lambda d: d.get("original_language") == "ja"), \
              mock.patch.object(visti, "carica", return_value={"serie": {}, "film": {}}), \
              mock.patch("core.da_vedere.contiene", return_value=False):
             r = ui_web_pagine.Pagine.p_uscite_giorno(p, {"data": [giorno], "pagina": ["2"]})
         titoli = [v["titolo"] for v in r["voci"]]
-        self.assertEqual(set(titoli), {"Drama coreano", "Drama inglese", "Film al cinema"}, titoli)
-        # profilo senza visti: italiano e inglese prima dello straniero, anche se meno popolari
-        self.assertLess(titoli.index("Film al cinema"), titoli.index("Drama coreano"))
-        self.assertLess(titoli.index("Drama inglese"), titoli.index("Drama coreano"))
+        self.assertEqual(set(titoli), {"Drama inglese", "Anime giapponese", "Film al cinema"}, titoli)
+        self.assertNotIn("Drama coreano", titoli)
+        self.assertNotIn("Soap", titoli)
 
     def _dettaglio(self, sid, nome, lingua="en", generi=(), episodio=12):
         return {
@@ -93,8 +95,9 @@ class ProveUsciteExtra(unittest.TestCase):
             "poster_path": "/poster.jpg", "overview": "Trama di prova", "vote_average": 7.5,
         }
 
-    def _calcola(self, serie, film=(), dati_visti=None):
-        lavori = SimpleNamespace(risultato=lambda nome: {} if nome == "consigli" else None)
+    def _calcola(self, serie, film=(), dati_visti=None, consigli=(), anime=()):
+        lavori = SimpleNamespace(risultato=lambda nome: {"serie": [{"id": i} for i in consigli]}
+                                 if nome == "consigli" else None)
         pagina = SimpleNamespace(lavori=lavori, _miei=lambda: (lambda *_: False))
         dettagli = {x["id"]: x for x in serie}
         popolari = [{"id": x["id"], "popularity": x.get("popularity", 50),
@@ -109,7 +112,7 @@ class ProveUsciteExtra(unittest.TestCase):
             if percorso == "/tv/on_the_air":
                 return {"results": popolari if kwargs.get("page") == 1 else []}
             if percorso == "/discover/tv":
-                return {"results": []}
+                return {"results": [{"id": i} for i in anime]}
             if percorso == "/movie/upcoming":
                 return {"results": film_api if kwargs.get("page") == 1 else []}
             if percorso.startswith("/tv/"):
@@ -117,7 +120,6 @@ class ProveUsciteExtra(unittest.TestCase):
             raise AssertionError(f"Chiamata TMDB inattesa: {percorso}")
 
         with mock.patch.object(tmdb, "chiama", side_effect=chiama), \
-             mock.patch.object(tmdb, "_anime", return_value=False), \
              mock.patch.object(visti, "carica", return_value=dati_visti or {"serie": {}, "film": {}}):
             return ui_web_pagine.Pagine._calcola_uscite_extra(pagina, lambda *_: None)["voci"]
 
@@ -128,6 +130,7 @@ class ProveUsciteExtra(unittest.TestCase):
             self._dettaglio(3, "Reality", generi=(10764,)),
             self._dettaglio(4, "Quotidiano", episodio=994),
             self._dettaglio(5, "Drama", generi=(18,), episodio=12),
+            self._dettaglio(6, "Soap", generi=(10766,), episodio=12),
         ]
         voci = self._calcola(serie)
         self.assertEqual([x["titolo"] for x in voci], ["Drama"])
@@ -148,8 +151,8 @@ class ProveUsciteExtra(unittest.TestCase):
         voci = self._calcola(serie, film)
         nomi_serie = [x["titolo"] for x in voci if x["tipo"] == "serie"]
         nomi_film = [x["titolo"] for x in voci if x["tipo"] == "film"]
-        self.assertEqual(nomi_serie, ["Serie italiana", "Serie inglese", "Serie francese"])
-        self.assertEqual(nomi_film, ["Film inglese", "Film italiano", "Film francese"])
+        self.assertEqual(nomi_serie, ["Serie italiana", "Serie inglese"])
+        self.assertEqual(nomi_film, ["Film inglese", "Film italiano"])
         self.assertTrue(all("_priorita_lingua" not in x for x in voci))
 
     def test_profilo_con_visti_mantiene_ordine_di_popolarita(self):
@@ -163,7 +166,26 @@ class ProveUsciteExtra(unittest.TestCase):
         visti_esistenti = {"serie": {"una-serie": {"episodi": {"1x1": "manuale"}}},
                            "film": {"un-film": {"data": "manuale"}}}
         voci = self._calcola(serie, dati_visti=visti_esistenti)
-        self.assertEqual([x["titolo"] for x in voci], ["Serie francese", "Serie italiana", "Serie inglese"])
+        self.assertEqual([x["titolo"] for x in voci], ["Serie italiana", "Serie inglese"])
+
+
+    def test_popolari_solo_it_en_ma_consigliata_coreana_e_anime_giapponese_restano(self):
+        serie = [
+            self._dettaglio(40, "Drama coreano", "ko", (18,)),
+            self._dettaglio(41, "Serie francese", "fr", (18,)),
+            self._dettaglio(42, "Serie tedesca", "de", (18,)),
+            self._dettaglio(43, "Serie inglese", "en", (18,)),
+            self._dettaglio(44, "Anime giapponese", "ja", (16,)),
+        ]
+        for x in serie:
+            x["popularity"] = 80
+        voci = self._calcola(serie, consigli=(40,), anime=(44,))
+        per_titolo = {x["titolo"]: x["motivo"] for x in voci}
+        self.assertEqual(per_titolo.get("Drama coreano"), "Consigliata per te")
+        self.assertNotIn("Serie francese", per_titolo)
+        self.assertNotIn("Serie tedesca", per_titolo)
+        self.assertEqual(per_titolo.get("Serie inglese"), "Popolare")
+        self.assertEqual(per_titolo.get("Anime giapponese"), "Anime in onda")
 
     def test_spento(self):
         with mock.patch("core.impostazioni.carica", return_value={"uscite_extra": False}):

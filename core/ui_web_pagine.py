@@ -52,9 +52,9 @@ def riepilogo_credenziali_jellyfin(utente):
 
 
 def _serie_ammissibile_uscite(d, tmdb):
-    """Esclude talk/news/reality e programmi quotidiani con oltre 100 episodi nella stagione."""
+    """Esclude talk/news/reality/soap e programmi quotidiani con oltre 100 episodi nella stagione."""
     generi = {g.get("id") for g in d.get("genres") or [] if isinstance(g, dict)}
-    if tmdb.GENERI_NON_RUOLI & generi:
+    if (tmdb.GENERI_NON_RUOLI | {10766}) & generi:
         return False
     prossimo = d.get("next_episode_to_air") or {}
     try:
@@ -873,11 +873,13 @@ class Pagine:
                 for i in (d.get("results") or [])[:10]:
                     det = tmdb.chiama(f"/tv/{i['id']}", durata=12 * 3600) or {}
                     pr = det.get("next_episode_to_air") or {}
-                    if pr.get("air_date") != data or not _serie_ammissibile_uscite(det, tmdb):
+                    anime = tmdb._anime(det)
+                    if (pr.get("air_date") != data or not _serie_ammissibile_uscite(det, tmdb)
+                            or (not anime and det.get("original_language") not in ("it", "en"))):
                         continue
                     out.append({"tipo": "serie", "tmdb": i["id"], "titolo": det.get("name") or i.get("name") or "",
                                 "iso": data, "st": pr.get("season_number"), "ep": pr.get("episode_number"),
-                                "motivo": "Anime in onda" if tmdb._anime(det) else "Popolare",
+                                "motivo": "Anime in onda" if anime else "Popolare",
                                 "voto": round(det.get("vote_average") or 0, 1) or None,
                                 "immagine": tmdb.IMG + det["poster_path"] if det.get("poster_path") else None,
                                 "trama": (det.get("overview") or "")[:300], "nuova": pr.get("episode_number") == 1,
@@ -948,7 +950,7 @@ class Pagine:
             popolari.sort(key=lambda i: (i.get("original_language") not in ("it", "en"),
                                          -(i.get("popularity") or 0)))
         for i in popolari:
-            if (i.get("popularity") or 0) >= 20:
+            if (i.get("popularity") or 0) >= 20 and i.get("original_language") in ("it", "en"):
                 candidate.append((i["id"], "Popolare"))
         # anime in onda (animazione giapponese con episodi nel mese)
         anime = tmdb.chiama("/discover/tv", durata=12 * 3600, with_genres="16", with_origin_country="JP",

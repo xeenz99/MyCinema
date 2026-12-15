@@ -2,9 +2,8 @@
 
 **Aggiornata:** 15/12/2026
 **Repository:** xeenz99/MyCinema
-**Branch di lavoro:** `hardening/stabilita-1.7.x`
-**Riferimento approvato 1.7.13:** commit `748cad2` (suite Windows e installer superati); sviluppo successivo: `1.7.14`.
-**Branch beta (non ancora integrato):** `claude/profili` (3 commit propri, 33 indietro rispetto a hardening)
+**Branch di lavoro:** `chatgpt/1.7.14` (base approvata `hardening/stabilita-1.7.x` @ `b7366a3`).
+**Riferimento 1.7.14:** in preparazione; nessuna release o tag creati.
 **Obiettivo finale:** MyCinema 1.8.0 e prima beta (`1.8.0-beta.1`)
 
 > Sostituisce la roadmap del 14/12/2026. Le percentuali sono stimate dal codice e dalle prove realmente
@@ -17,10 +16,10 @@
 | Fase | Avanzamento | Stato |
 |---|---:|---|
 | 1. Stabilità e protezione dati | 97% | 🟢 Quasi completa |
-| 2. Profili e gestione dati | 90% | 🟡 Integrazione nel ramo principale e collaudo |
-| 3. Affidabilità, manutenzione e lavori automatici | 97% | 🟢 Quasi completa |
-| 4. Funzioni avanzate e accesso mobile | 85% | 🟡 Web app telefono da completare |
-| 5. Aggiornamenti, rollback e beta | 75% | 🟡 Collaudo reale e beta da preparare |
+| 2. Profili e gestione dati | 100% | 🟢 Integrati; collaudo reale in attesa |
+| 3. Affidabilità, manutenzione e lavori automatici | 100% | 🟢 Blocchi 2 e 3 completati |
+| 4. Funzioni avanzate e accesso mobile | 95% | 🟡 Integrata; collaudo reale in attesa |
+| 5. Aggiornamenti, rollback e beta | 80% | 🟡 Collaudo reale e beta da preparare |
 
 ### Versioni stabili pubblicate dal 14/12
 
@@ -75,18 +74,19 @@
 - [x] Guida passo-passo per controllare un backup, ripristinare MyCinema, ripristinare un singolo profilo e tornare alla versione precedente: `docs/PROCEDURE_BACKUP_RIPRISTINO.md` (commit `2a01282`).
 - [x] Avvio della versione successiva: `core/versione.py` impostato a `1.7.14` e `NOVITA.md` svuotato per raccogliere solo le novità della nuova versione.
 
-### Blocco 2 — prove aggiuntive sul backup (prossimo)
+### Blocco 2 — prove aggiuntive sul backup ✅ COMPLETATO
 
-- [ ] Database grandi (centinaia di MB).
-- [ ] Database in WAL con scritture continue durante la copia.
-- [ ] Scadenza mentre è in corso `VACUUM INTO`.
-- Solo prove e diagnosi: non cambiare il comportamento del backup senza avvisare prima l'utente.
+- [x] Database grandi (centinaia di MB).
+- [x] Database in WAL con scritture continue durante la copia.
+- [x] Scadenza mentre è in corso `VACUUM INTO`.
+- [x] Nessuna modifica al comportamento runtime del backup; prove e diagnosi approvate da Claude.
 
-### Blocco 3 — audit sicurezza web app telefono (in attesa)
+### Blocco 3 — audit sicurezza web app telefono ✅ COMPLETATO
 
-- [ ] Attendere che Claude esegua il rebase di `claude/profili` su `hardening/stabilita-1.7.x` e confermi che è pronto.
-- [ ] Poi verificare PIN, sessioni, elenco `DAL_TELEFONO`, origine delle richieste e token.
-- Non iniziare l'audit prima del via libera di Claude.
+- [x] Audit di PIN, sessioni, elenco `DAL_TELEFONO`, origine delle richieste e token.
+- [x] Rebase e integrazione di profili e web app telefono approvati da Claude.
+- [x] Correzioni aggiuntive di sicurezza e ripulitura delle risposte remote approvate da Claude (revisione `6a693d8`).
+- [x] CI verde sulla base integrata `b7366a3`: suite completa, installer, avviatore, Jellyfin e audit dati.
 
 ### Già completato nella 1.7.13
 
@@ -99,17 +99,14 @@ Per questi file attendere accordo esplicito dell'utente.
 
 ---
 
-## 4. LAVORI DI CLAUDE (PROSSIMI)
+## 4. LAVORI DI CLAUDE
 
-1. **Pubblicazione 1.7.13** (manca solo il tag dell'utente), poi controllo sul PC che il backup automatico
-   finisca davvero.
-2. **Rebase di `claude/profili` su `hardening/stabilita-1.7.x`** (33 commit di distanza): profili nella
-   grafica nuova, impostazioni personali per profilo (ntfy, «Da recuperare»), web app telefono.
-3. **Web app telefono**: correggere la prova di sicurezza che fallisce, completare le pagine, verificare
-   l'accesso dalla rete locale con PIN.
-4. **Collaudo reale sul PC** (autorizzato dall'utente): prima un backup su E:, poi conferma dell'utente,
-   installazione della beta, rollback e ripristino. I prompt UAC li gestisce l'utente.
-5. **Lavori automatici**: monitorare i registri dopo la 1.7.13 (backup, scansioni di Jellyfin, pulizia).
+- [x] Rebase e integrazione di profili e web app telefono in `hardening/stabilita-1.7.x`.
+- [x] Revisione sicurezza aggiuntiva (commit `6a693d8`); CI verde sulla base `b7366a3`.
+- [ ] Revisione dei blocchi 4–7 sul branch `chatgpt/1.7.14`.
+- [ ] Suite completa e controlli di rilascio, a cura di Claude prima della 1.7.14.
+- [ ] Collaudo reale sul PC e sul telefono; i prompt UAC li gestisce l'utente.
+- [ ] Monitoraggio dei registri: backup, scansioni Jellyfin e pulizia.
 
 ---
 
@@ -130,21 +127,18 @@ Per questi file attendere accordo esplicito dell'utente.
 
 ### Profili
 
-- [x] Separazione delle impostazioni personali, migrazione del profilo principale, backup e ripristino
-      selettivo (con le prove).
-- [ ] Integrazione nel ramo principale (rebase di `claude/profili`).
-- [ ] Collaudo pratico su Windows: accesso, cambio profilo, migrazione, ripristino selettivo, notifiche
-      ntfy per profilo.
+- [x] Separazione delle impostazioni personali, migrazione del profilo principale, backup e ripristino selettivo.
+- [x] Integrazione in `hardening/stabilita-1.7.x` (revisione Claude, base `b7366a3`).
+- [ ] Collaudo pratico su Windows: accesso, cambio profilo, impostazioni separate, ripristino selettivo e ntfy per profilo.
 
 ---
 
 ## 6. FASE 4 — ACCESSO MOBILE
 
-- [x] Web app telefono avviata su `claude/profili` (accesso con PIN, azioni permesse solo da elenco).
-- [ ] Rebase sulla versione attuale.
-- [ ] Prova di sicurezza che fallisce da correggere.
-- [ ] Audit di sicurezza (ChatGPT).
-- [ ] Verifica reale da smartphone in rete locale.
+- [x] Web app telefono integrata in `hardening/stabilita-1.7.x` (base `b7366a3`).
+- [x] Accesso con PIN, sessioni, azioni consentite tramite elenco e risposte remote ripulite.
+- [x] Audit di sicurezza e correzioni revisionati da Claude.
+- [ ] Verifica reale da smartphone in Wi-Fi e Tailscale, compreso scollegamento dispositivo.
 
 Già nella versione stabile: interfaccia responsive, «L'ho visto» dal telefono via ntfy, riepilogo
 settimanale, Cinema in tasca (copia sul telefono).
@@ -184,25 +178,25 @@ settimanale, Cinema in tasca (copia sul telefono).
 |---|---|
 | Problemi P0 risolti | ✅ |
 | Backup e rollback verificati end-to-end | 🟡 prove automatiche ok, manca il collaudo reale |
-| Suite completa Windows superata | ✅ (ultima: 15/12, commit `748cad2`) |
-| Installer e avviatore verificati | ✅ in CI, compreso l'aggiornamento da 1.7.3 |
-| Profili collaudati | ⏳ |
-| Parte mobile verificata | ⏳ |
+| Suite completa Windows superata | ✅ CI verde sulla base integrata `b7366a3` |
+| Installer e avviatore verificati | ✅ CI verde su `b7366a3` |
+| Profili collaudati | ⏳ in attesa del collaudo reale |
+| Parte mobile verificata | ⏳ in attesa del collaudo reale |
 | ~~MyCinema Downloader integrato~~ | rinviato dopo la beta (decisione dell'utente) |
 | Nessun problema noto di perdita o corruzione dati | ✅ ad oggi (il backup bloccato non perdeva dati: restava in una cartella temporanea) |
 
-**Percorso proposto:** 1.7.13 → rebase e integrazione di profili e web app telefono → collaudo reale sul
-PC dell'utente → `1.8.0-beta.1` → correzioni → `1.8.0-beta.2` → `1.8.0`.
+**Percorso proposto:** base integrata `b7366a3` → 1.7.14 (PIN più robusto, prova automatica di non esposizione e collaudo documentato) → collaudo reale sul PC e sul telefono → `1.8.0-beta.1` → correzioni → `1.8.0-beta.2` → `1.8.0`.
 
 ---
 
-## 10. COSA CHIEDO A CHATGPT ORA
+## 10. ISTRUZIONI OPERATIVE PER CHATGPT
 
-1. Usare il branch `hardening/stabilita-1.7.x`; riferimento 1.7.13 approvato: `748cad2`.
-2. Procedere in ordine: guida completata, poi prove aggiuntive sul backup; audit telefono solo dopo il rebase di Claude.
-3. Non modificare i file elencati al §3 senza avvisare.
-4. Per la sicurezza della web app telefono aspettare il rebase di `claude/profili` (lo segnalerà Claude).
-5. Alla fine di ogni blocco: breve riepilogo con modifiche, commit, prove e problemi rimasti.
+1. Lavorare esclusivamente su `chatgpt/1.7.14`, creato da `hardening/stabilita-1.7.x` @ `b7366a3`.
+2. Non unire nulla all'hardening; non toccare `main` o `sviluppo`; nessun tag o release.
+3. Prima di modificare `MyCinema.py`, `ui/pagine_media.py`, `core/coordinatore.py`, `core/attivita.py`, `core/aggiornamenti.py`, `core/tmdb.py`, `core/media.py` o `ui_web/*`, avvisare l'utente e attendere autorizzazione esplicita.
+4. Blocchi 4–7 nell'ordine concordato: roadmap e novità; PIN più robusto; prova automatica di non esposizione; guida al collaudo reale.
+5. Prove mirate durante lo sviluppo; suite completa solo a cura di Claude prima del rilascio.
+6. Alla fine di ogni blocco: commit, file, prove effettivamente eseguite e problemi rimasti.
 
 **Obiettivo comune: portare MyCinema 1.8.0 a una prima beta affidabile, senza compromettere i dati degli
 utenti.**

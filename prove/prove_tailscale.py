@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import struct
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -121,7 +122,12 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
     assert "orientation" not in manifest
     assert manifest["start_url"] == "/" and manifest["scope"] == "/"
     for icona in manifest["icons"]:
-        assert os.path.isfile(os.path.join(root, "ui_web", icona["src"].lstrip("/")))
+        percorso = os.path.join(root, "ui_web", icona["src"].lstrip("/"))
+        assert os.path.isfile(percorso)
+        with open(percorso, "rb") as immagine:
+            intestazione = immagine.read(24)
+        assert intestazione[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+        assert struct.unpack(">II", intestazione[16:24]) == tuple(int(x) for x in icona["sizes"].split("x"))
     with open(os.path.join(root, "ui_web", "sw.js"), encoding="utf-8") as f:
         sw = f.read()
     assert "addEventListener(\"fetch\", () => {})" in sw

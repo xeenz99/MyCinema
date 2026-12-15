@@ -131,7 +131,7 @@ function fila(titolo, elementi, html, opz = {}) {
   const id = "f" + Math.random().toString(36).slice(2, 8);
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)}</h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div><span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span>
+    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
       ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || "Vedi tutto")}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
@@ -650,17 +650,76 @@ function cerca(tutti, q) {
   }
   return risultati.sort((a, b) => b.punti - a.punti || a.t.titolo.localeCompare(b.t.titolo));
 }
+let CERCA_ULTIMA = "";
 async function paginaCerca(q) {
   if (!HOME) { try { HOME = await api("/api/home"); } catch (e) { return errorePagina(e); } }
   const testo = (q || "").trim();
+  CERCA_ULTIMA = testo;
   const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];
   const ris = testo ? cerca(tutti, testo) : tutti.map((t) => ({ t, perche: "" }));
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
     <h1>${testo ? "Risultati" : "Tutta la libreria"}</h1>
-    <div class="sottotitolo">${testo ? `${ris.length} per «${esc(q)}»` : `${tutti.length} titoli · prova «film 2017», un attore, un genere o «anime»`}</div>
+    <div class="sottotitolo">${testo ? `«${esc(q)}» · nella tua libreria e online` : `${tutti.length} titoli · cerca un titolo, un attore, un regista, una saga, un genere o un anno`}</div>
+    ${testo ? `<h2 class="titolo-sezione">Nella tua libreria <span class="mini">${ris.length}</span></h2>` : ""}
     ${ris.length ? `<div class="griglia">${ris.map((r) => cardTitolo(r.t, { perche: r.perche })).join("")}</div>`
-      : `<div class="vuoto"><h2>Nessun risultato</h2>Cerca per titolo, attore, genere, anno («2017») o tipo («film», «serie», «anime»).</div>`}
+      : `<div class="vuoto vuoto-piccolo">${testo ? "Niente nella tua libreria con queste parole." : "La libreria è vuota."}</div>`}
+    <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi("Cerco attori, saghe e titoli online…")}</div>` : ""}</div>
   </div>`;
+  if (testo.length < 2) return;
+  clearTimeout(window.tCercaOnline);
+  window.tCercaOnline = setTimeout(() => cercaOnline(testo), 350);
+}
+async function cercaOnline(testo) {
+  let d;
+  try { d = await api(`/api/pagina?nome=cerca&q=${encodeURIComponent(testo)}`); } catch (e) { d = { errore: e.message }; }
+  const box = $("#cerca-online");
+  if (!box || testo !== CERCA_ULTIMA) return;          // nel frattempo hai scritto altro
+  if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">Per cercare anche attori, saghe e titoli che non hai serve la chiave TMDB (Impostazioni).</p>`; return; }
+  const parti = [];
+  // attori e registi: chi è e quali dei suoi titoli hai
+  for (const p of d.persone || []) {
+    parti.push(`<section class="cerca-persona">
+      <a class="faccia-grande" href="#/persona/${p.id}">${p.foto ? `<img src="${esc(conChiave(p.foto))}" alt="" loading="lazy">` : esc(p.nome.slice(0, 2))}</a>
+      <div class="corpo"><div class="occhiello">${esc(p.mestiere || "Persona")}</div><h2><a href="#/persona/${p.id}">${esc(p.nome)}</a></h2>
+        <div class="spiega">${p.nella.length ? `Ce l'hai in <b>${p.nella.length}</b> ${p.nella.length === 1 ? "titolo" : "titoli"}` : "Non hai ancora niente con questa persona"}${p.totale > p.nella.length ? ` · altri ${p.totale - p.nella.length} online` : ""}</div>
+        ${p.nella.length ? `<div class="mini-poster">${p.nella.slice(0, 10).map((t) => `<a href="${t.link}" title="${esc(t.titolo)}${t.ruolo ? " · " + esc(t.ruolo) : ""}"><span class="mp">${immagine(t.poster, t.titolo)}</span><span class="tt">${esc(t.titolo)}</span></a>`).join("")}</div>` : ""}
+        <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">Tutti i suoi titoli</a></div></section>`);
+  }
+  // saghe: quante ne hai e quali mancano
+  for (const s of d.saghe || []) {
+    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
+  }
+  if ((d.titoli || []).length) {
+    parti.push(`<h2 class="titolo-sezione">Altri titoli online <span class="mini">${d.titoli.length}</span></h2>
+      <div class="griglia">${d.titoli.map((t, i) => cardOnline(t, `t-${i}`)).join("")}</div>`);
+  }
+  box.innerHTML = parti.length ? parti.join("") : `<p class="spiega" style="margin-top:28px">${d.errore ? "Ricerca online non riuscita: " + esc(d.errore) : "Nessun attore, saga o altro titolo online con queste parole."}</p>`;
+  collegaFile();
+  const trova = (rif) => {
+    if (rif.startsWith("t-")) return d.titoli[+rif.slice(2)];
+    const [sid, i] = rif.slice(1).split("-");
+    return (d.saghe.find((s) => String(s.id) === sid) || { parti: [] }).parti[+i];
+  };
+  $$("[data-cerca-lista]", box).forEach((b) => b.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    const t = trova(b.dataset.cercaLista);
+    if (!t || !t.voce) return;
+    const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
+    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+  }));
+}
+// titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
+function cardOnline(t, rif) {
+  const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
+  const sotto = [t.anno, t.tipo === "film" ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV"].filter(Boolean).join(" · ");
+  if (t.link) {
+    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">Ce l'hai</span>${voto}</div>
+      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
+  }
+  return `<div class="card card-online"><div class="imm">${immagine(t.poster, t.titolo)}${voto}
+      <span class="sopra"><span class="sopra-dopo">Non ce l'hai</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div>
+    ${t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da vedere</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ Guarda su…

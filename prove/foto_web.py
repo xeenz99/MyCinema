@@ -231,6 +231,27 @@ for chiave in ("streaming", "statistiche", "consigli", "anteprima"):
         time.sleep(1)
     v = srv.pagine.lavori._v.get(chiave) or {}
     esiti["lavoro_" + chiave] = [v.get("esito"), v.get("testo")]
+# ricerca globale senza internet: risultati finti con dentro titoli veri della libreria di prova
+from core import tmdb as _tmdb
+_film0, _serie0 = home["film"][0]["titolo"], home["serie"][0]["titolo"]
+def _fp(i, titolo, tipo="film"):
+    return {"id": 9000 + i, "titolo": titolo, "nome": titolo, "anno": str(2000 + i), "trama": "Trama di prova.",
+            "immagine": None, "voto": 7.5, "anime": False, "tipo": tipo, "url": None}
+_fake = {"persone": [{"id": 77, "nome": "Attore Di Prova", "foto": None, "mestiere": "Acting", "popolarita": 50}],
+         "saghe": [{"id": 55, "nome": "Saga di prova", "sfondo": None,
+                    "parti": [_fp(1, _film0), _fp(2, "Seguito che non hai"), _fp(3, "Terzo capitolo")]}],
+         "titoli": [_fp(4, "Titolo online", "serie"), _fp(5, "Altro film online")]}
+_tmdb.cerca_globale = lambda testo: _fake
+_tmdb.persona = lambda pid: {"titoli": [dict(_fp(6, _serie0, "serie"), ruolo="Protagonista"), _fp(7, "Film senza"), _fp(8, _film0)]}
+_p_cerca = srv.pagine.p_cerca
+def _p_cerca_finto(q):
+    vero = _tmdb.attivo
+    _tmdb.attivo = lambda: True
+    try:
+        return _p_cerca(q)
+    finally:
+        _tmdb.attivo = vero
+srv.pagine.p_cerca = _p_cerca_finto
 # senza internet i consigli sono vuoti: per le schermate ne metto di finti (stessa forma di tmdb.consigli_pesati)
 _c = (srv.pagine.lavori._v.get("consigli") or {})
 if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):

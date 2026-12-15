@@ -1,3 +1,9 @@
+**Ricerca globale**
+- La barra di ricerca cerca nella tua libreria e anche online: attori, registi, saghe e titoli che non hai.
+- Cerchi un attore o un regista: vedi chi è, i titoli che hai con lui (si aprono con un clic) e quanti altri ce ne sono.
+- Cerchi una saga (per esempio «Spider-Man» o «Harry Potter»): la vedi tutta in ordine, con «Ne hai 3 di 8», «Ce l'hai» su quelli che hai e «+ Da vedere» su quelli che mancano.
+- Gli altri titoli trovati online si aggiungono a «Da recuperare» con un clic.
+
 **Consigliati rinnovati**
 - Consigli più azzeccati: contano di più le serie che hai finito o che stai guardando e quelle viste di recente; poco quelle mai iniziate o lasciate a metà da tempo.
 - Sotto ogni titolo c'è il perché: «Perché hai visto Dark e The Last of Us».
@@ -8,6 +14,7 @@
 
 **Correzioni**
 - Home: il carosello in evidenza non cambia più lo sfondo delle altre pagine dopo che sei uscito dalla Home.
+- Righe di titoli: il numero accanto al titolo della riga non finisce più lontano quando c'è una descrizione.
 
 **Correzioni importanti**
 - «Aggiorna ora» nella grafica nuova chiudeva MyCinema senza installare l'aggiornamento. Ora l'installazione parte davvero.

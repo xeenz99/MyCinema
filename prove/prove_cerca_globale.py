@@ -1,0 +1,80 @@
+"""Ricerca globale: attori e saghe divisi tra quello che hai e quello che manca."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core import impostazioni, tmdb, ui_web_pagine  # noqa: E402
+
+P = ui_web_pagine.Pagine
+
+
+def film(i, titolo):
+    return {"id": i, "titolo": titolo, "anno": "2017", "trama": "t", "immagine": None, "voto": 7, "anime": False,
+            "tipo": "film", "url": None}
+
+
+class ProveCercaGlobale(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
+        self._env.start()
+        impostazioni._cache.update({"firma": None, "dati": None})
+        serie = {"nome": "The Last of Us", "info": {"fonte": "tmdb", "id": 100088, "nome": "The Last of Us"}}
+        arc = SimpleNamespace(analisi=[serie], film=[("Spider-Man Homecoming", 2017, "F:/h.mkv")])
+        self.dati = SimpleNamespace(arc=lambda: arc, _id_serie=lambda s: "thelastofus",
+                                    _id_film=lambda t, a: "spidermanhomecoming2017",
+                                    _cache=lambda chiave, durata, fn: fn())
+        self.pag = SimpleNamespace(dati=self.dati)
+        self.pag._miei = lambda: P._miei(self.pag)
+
+    def tearDown(self):
+        self._env.stop()
+        self.tmp.cleanup()
+
+    def cerca(self, risultato, persona=None):
+        with patch.object(tmdb, "attivo", return_value=True), \
+             patch.object(tmdb, "cerca_globale", return_value=risultato), \
+             patch.object(tmdb, "persona", return_value=persona or {"titoli": []}), \
+             patch("core.media.analizza_libreria", SimpleNamespace(film_info={"F:/h.mkv": {"id": 315635}})), \
+             patch("core.da_vedere.contiene", return_value=False):
+            return P.p_cerca(self.pag, {"q": ["spider"]})
+
+    def test_saga_quanti_ne_hai(self):
+        d = self.cerca({"persone": [], "titoli": [], "saghe": [{"id": 531241, "nome": "Spider-Man (MCU)", "sfondo": None,
+                        "parti": [film(315635, "Spider-Man: Homecoming"), film(429617, "Far from Home"),
+                                  film(634649, "No Way Home")]}]})
+        s = d["saghe"][0]
+        self.assertEqual(s["hai"], 1)
+        self.assertEqual(s["parti"][0]["link"], "#/film/spidermanhomecoming2017")
+        self.assertIsNone(s["parti"][1]["link"])
+        self.assertEqual(s["parti"][1]["voce"]["tmdb_id"], 429617)
+
+    def test_attore_con_i_titoli_che_hai(self):
+        persona = {"titoli": [{"tipo": "serie", "id": 100088, "titolo": "The Last of Us", "anno": "2023", "ruolo": "Joel",
+                               "immagine": None, "voto": 8.6, "trama": "", "url": None},
+                              {"tipo": "film", "id": 1, "titolo": "Gladiator II", "anno": "2024", "ruolo": "Marcus",
+                               "immagine": None, "voto": 6.8, "trama": "", "url": None}]}
+        d = self.cerca({"persone": [{"id": 1253360, "nome": "Pedro Pascal", "foto": None, "mestiere": "Acting"}],
+                        "saghe": [], "titoli": []}, persona)
+        p = d["persone"][0]
+        self.assertEqual((p["mestiere"], p["totale"]), ("Attore", 2))
+        self.assertEqual([t["titolo"] for t in p["nella"]], ["The Last of Us"])
+        self.assertEqual(p["nella"][0]["link"], "#/serie/thelastofus")
+
+    def test_titoli_online_solo_quelli_che_non_hai(self):
+        d = self.cerca({"persone": [], "saghe": [], "titoli": [film(315635, "Spider-Man: Homecoming"),
+                                                                film(9, "Spider-Man: Un nuovo universo")]})
+        self.assertEqual([t["titolo"] for t in d["titoli"]], ["Spider-Man: Un nuovo universo"])
+
+    def test_senza_tmdb(self):
+        with patch.object(tmdb, "attivo", return_value=False):
+            self.assertEqual(P.p_cerca(self.pag, {"q": ["x"]}), {"tmdb": False})
+
+
+if __name__ == "__main__":
+    unittest.main()

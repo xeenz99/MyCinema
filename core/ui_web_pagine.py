@@ -9,6 +9,7 @@ import datetime as dt
 from collections import deque
 import logging
 import os
+import urllib.parse
 import sys
 import threading
 import time
@@ -419,6 +420,85 @@ class Pagine:
             c = []
         return {"cast": [dict(a, foto=_img(a.get("foto"))) for a in c]}
 
+    def _miei(self):
+        """Funzione (tipo, id_tmdb, titolo) -> link alla scheda nella libreria, o None se non ce l'hai."""
+        from core import media
+        a = self.dati.arc()
+        mie_serie, info_film = {}, {}
+        for s in a.analisi or []:
+            i = s.get("info") or {}
+            sid = self.dati._id_serie(s)
+            for k in {catalogo.chiave(s["nome"]), catalogo.chiave(i.get("nome") or "")} - {""}:
+                mie_serie[k] = sid
+            if i.get("fonte") == "tmdb" and i.get("id"):
+                mie_serie[f"id:{i['id']}"] = sid
+        for t, an, perc in a.film or []:
+            fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
+            fid = self.dati._id_film(t, an)
+            info_film[catalogo.chiave(t)] = fid
+            if fi.get("id"):
+                info_film[f"id:{fi['id']}"] = fid
+
+        def link(tipo, id_tmdb, titolo):
+            if tipo == "film":
+                mio = info_film.get(f"id:{id_tmdb}") or info_film.get(catalogo.chiave(titolo or ""))
+                return f"#/film/{urllib.parse.quote(str(mio), safe='')}" if mio else None
+            mio = mie_serie.get(f"id:{id_tmdb}") or mie_serie.get(catalogo.chiave(titolo or ""))
+            return f"#/serie/{urllib.parse.quote(str(mio), safe='')}" if mio else None
+        return link
+
+    def p_cerca(self, q):
+        """Ricerca globale: attori e registi (con quelli che hai), saghe (quante ne hai), titoli online."""
+        from core import da_vedere, tmdb
+        testo = (q.get("q") or [""])[0].strip()[:80]
+        if not tmdb.attivo():
+            return {"tmdb": False}
+        if len(testo) < 2:
+            return {"tmdb": True, "persone": [], "saghe": [], "titoli": []}
+        try:
+            r = self.dati._cache(f"cerca:{testo.lower()}", 3600, lambda: tmdb.cerca_globale(testo))
+        except Exception as exc:
+            return {"tmdb": True, "errore": str(exc), "persone": [], "saghe": [], "titoli": []}
+        mio = self._miei()
+
+        def scheda(t):
+            tipo = t.get("tipo") or "serie"
+            titolo = t.get("titolo") or t.get("nome") or ""
+            voce = {"tipo": tipo, "nome": titolo, "anno": t.get("anno"), "immagine": t.get("immagine"),
+                    "trama": t.get("trama") or "", "url": t.get("url"), "tmdb_id": t.get("id")}
+            link = mio(tipo, t.get("id"), titolo)
+            return {"titolo": titolo, "anno": t.get("anno") or "", "voto": t.get("voto"), "poster": _img(t.get("immagine")),
+                    "tipo": "anime" if t.get("anime") and tipo != "film" else tipo, "trama": t.get("trama") or "",
+                    "link": link, "voce": None if link else voce,
+                    "in_lista": False if link else da_vedere.contiene(voce)}
+
+        persone = []
+        for p in r.get("persone") or []:
+            try:
+                dett = self.dati._cache(f"persona:{p['id']}", 86400, lambda pid=p["id"]: tmdb.persona(pid))
+            except Exception:
+                dett = {}
+            titoli = dett.get("titoli") or []
+            nella = []
+            for t in titoli:
+                link = mio(t["tipo"], t["id"], t["titolo"])
+                if link:
+                    nella.append({"titolo": t["titolo"], "anno": t["anno"], "ruolo": t.get("ruolo") or "",
+                                  "poster": _img(t["immagine"]), "link": link})
+            persone.append({"id": p["id"], "nome": p["nome"], "foto": _img(p["foto"]),
+                            "mestiere": {"Acting": "Attore", "Directing": "Regia", "Writing": "Sceneggiatura"}.get(
+                                p.get("mestiere"), p.get("mestiere") or ""),
+                            "nella": nella, "totale": len(titoli)})
+        saghe = []
+        for s in r.get("saghe") or []:
+            parti = [scheda(x) for x in s["parti"]]
+            saghe.append({"id": s["id"], "nome": s["nome"], "sfondo": _img(s.get("sfondo")), "parti": parti,
+                          "hai": sum(1 for x in parti if x["link"])})
+        gia = {(x["titolo"], x["anno"]) for s in saghe for x in s["parti"]}
+        titoli = [x for x in (scheda(t) for t in r.get("titoli") or []) if (x["titolo"], x["anno"]) not in gia]
+        return {"tmdb": True, "persone": persone, "saghe": saghe,
+                "titoli": [x for x in titoli if not x["link"]][:18]}
+
     def p_persona(self, q):
         from core import da_vedere, tmdb
         pid = (q.get("id") or [""])[0]
@@ -428,35 +508,17 @@ class Pagine:
             p = self.dati._cache(f"persona:{pid}", 86400, lambda: tmdb.persona(pid))
         except Exception as exc:
             return {"errore": str(exc)}
-        a = self.dati.arc()
-        mie_serie = {}
-        for s in a.analisi or []:
-            i = s.get("info") or {}
-            for k in {catalogo.chiave(s["nome"]), catalogo.chiave(i.get("nome") or "")}:
-                mie_serie[k] = catalogo.chiave(s["nome"])
-            if i.get("fonte") == "tmdb" and i.get("id"):
-                mie_serie[f"id:{i['id']}"] = catalogo.chiave(s["nome"])
-        info_film = {}
-        from core import media
-        for t, an, perc in a.film or []:
-            fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
-            fid = self.dati._id_film(t, an)
-            info_film[catalogo.chiave(t)] = fid
-            if fi.get("id"):
-                info_film[f"id:{fi['id']}"] = fid
+        mio_link = self._miei()
         nella, altri = [], []
         for t in p.get("titoli") or []:
-            if t["tipo"] == "serie":
-                mio = mie_serie.get(f"id:{t['id']}") or mie_serie.get(catalogo.chiave(t["titolo"]))
-            else:
-                mio = info_film.get(f"id:{t['id']}") or info_film.get(catalogo.chiave(t["titolo"]))
+            mio = mio_link(t["tipo"], t["id"], t["titolo"])
             voce = {"tipo": t["tipo"], "nome": t["titolo"], "anno": t["anno"], "immagine": t["immagine"],
                     "trama": t["trama"], "url": t["url"], "tmdb_id": t["id"]}
             x = {"titolo": t["titolo"], "anno": t["anno"], "ruolo": t["ruolo"], "voto": t["voto"],
                  "poster": _img(t["immagine"]), "tipo": t["tipo"], "trama": t["trama"], "tmdb": t["id"],
                  "tipo_tmdb": "movie" if t["tipo"] == "film" else "tv", "url": t["url"]}
             if mio:
-                nella.append(dict(x, link=("#/film/" if t["tipo"] == "film" else "#/serie/") + mio))
+                nella.append(dict(x, link=mio))
             else:
                 altri.append(dict(x, voce=voce, in_lista=da_vedere.contiene(voce)))
         return {"nome": p.get("nome"), "bio": p.get("bio"), "nascita": p.get("nascita"), "luogo": p.get("luogo"),

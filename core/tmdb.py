@@ -364,7 +364,8 @@ def persona(id_persona):
         p["biography"] = en.get("biography") or ""
     c = chiama(f"/person/{id_persona}/combined_credits", durata=7 * 86400) or {}
     titoli, gia = [], set()
-    for r in sorted(c.get("cast") or [], key=lambda x: -(x.get("popularity") or 0)):
+    regia = [dict(r, character="Regia") for r in c.get("crew") or [] if r.get("job") in ("Director", "Creator")]
+    for r in sorted((c.get("cast") or []) + regia, key=lambda x: -(x.get("popularity") or 0)):
         tipo = "film" if r.get("media_type") == "movie" else "serie"
         chiave_t = (tipo, r["id"])
         if chiave_t in gia or not (r.get("poster_path")):
@@ -378,9 +379,37 @@ def persona(id_persona):
                        "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
                        "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"})
     return {"id": p.get("id"), "nome": p.get("name", ""), "bio": p.get("biography") or "",
+            "mestiere": p.get("known_for_department") or "",
             "nascita": p.get("birthday"), "luogo": p.get("place_of_birth") or "",
             "foto": "https://image.tmdb.org/t/p/h632" + p["profile_path"] if p.get("profile_path") else None,
             "titoli": titoli[:60]}
+
+
+def cerca_globale(testo):
+    """Ricerca su TMDB per la barra in alto: persone, saghe e titoli (in italiano)."""
+    testo = (testo or "").strip()
+    if len(testo) < 2:
+        return {"persone": [], "saghe": [], "titoli": []}
+    persone = [r for r in (chiama("/search/person", query=testo, durata=86400) or {}).get("results") or []
+               if r.get("profile_path") and (r.get("popularity") or 0) >= 1][:3]
+    saghe = []
+    for r in ((chiama("/search/collection", query=testo, durata=86400) or {}).get("results") or [])[:2]:
+        c = chiama(f"/collection/{r['id']}", durata=7 * 86400) or {}
+        parti = sorted((x for x in c.get("parts") or [] if x.get("poster_path")),
+                       key=lambda x: x.get("release_date") or "9999")
+        if len(parti) >= 2:
+            saghe.append({"id": c.get("id"), "nome": c.get("name") or r.get("name") or "",
+                          "sfondo": SFONDO_GRANDE + c["backdrop_path"] if c.get("backdrop_path") else None,
+                          "parti": [_film(x) for x in parti]})
+    titoli = []
+    for r in ((chiama("/search/multi", query=testo, durata=86400) or {}).get("results") or [])[:20]:
+        if r.get("media_type") == "movie" and r.get("poster_path"):
+            titoli.append(_film(r))
+        elif r.get("media_type") == "tv" and r.get("poster_path"):
+            titoli.append(_serie_breve(r))
+    return {"persone": [{"id": r["id"], "nome": r.get("name") or "", "foto": FOTO + r["profile_path"],
+                         "mestiere": r.get("known_for_department") or "", "popolarita": r.get("popularity") or 0}
+                        for r in persone], "saghe": saghe, "titoli": titoli}
 
 
 def trailer(tipo, id_tmdb):

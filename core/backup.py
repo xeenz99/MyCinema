@@ -50,7 +50,7 @@ def destinazione():
 ATTESA_DB_S = 30   # quanto aspetto un database occupato da un altro programma prima di rinunciare
 
 
-def _copia_db(da, a, attesa=ATTESA_DB_S):
+def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None):
     """Copia coerente di un database SQLite, anche se è aperto da un altro programma.
 
     Non usa Connection.backup(): se il database resta occupato (Jellyfin che scrive mentre guardi, o un'altra
@@ -69,6 +69,8 @@ def _copia_db(da, a, attesa=ATTESA_DB_S):
                 # bloccata da un'altra connessione. Eseguiamo copie a blocchi e interrompiamo
                 # al primo SQLITE_BUSY/LOCKED: il timeout della connessione da solo non basta.
                 def controlla_avanzamento(stato, restante, totale):
+                    if stop is not None and stop.is_set():
+                        raise InterruptedError("Ripristino interrotto durante la copia del database.")
                     if stato in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                         raise TimeoutError(
                             f"Database destinazione occupato, ripristino interrotto: {os.path.basename(a)}"
@@ -81,7 +83,15 @@ def _copia_db(da, a, attesa=ATTESA_DB_S):
             sorgente.close()
         return
     sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
+
+    def interrompi_se_richiesto():
+        return 1 if stop is not None and stop.is_set() else 0
+
     try:
+        # Il timeout SQLite gestisce i lock; il progress handler permette invece
+        # di rispettare stop/scadenza anche durante VACUUM INTO su DB molto grandi.
+        if stop is not None:
+            sorgente.set_progress_handler(interrompi_se_richiesto, 1000)
         sorgente.execute("VACUUM INTO ?", (a,))
     except sqlite3.OperationalError as exc:
         if os.path.exists(a):
@@ -89,8 +99,13 @@ def _copia_db(da, a, attesa=ATTESA_DB_S):
                 os.remove(a)
             except OSError:
                 pass
+        if stop is not None and stop.is_set():
+            if isinstance(stop, _StopConScadenza) and stop.scaduto():
+                raise TimeoutError("Backup interrotto: superata la scadenza prevista.") from exc
+            raise InterruptedError("Backup interrotto durante la copia del database.") from exc
         raise RuntimeError(f"Database occupato, non riesco a copiarlo adesso: {os.path.basename(da)} ({exc})") from exc
     finally:
+        sorgente.set_progress_handler(None, 0)
         sorgente.close()
 
 
@@ -121,7 +136,7 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None,
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             try:
                 if nome.lower().endswith(".db"):
-                    _copia_db(src, dst)
+                    _copia_db(src, dst, stop=stop)
                 else:
                     shutil.copy2(src, dst)
                 n += 1
@@ -364,7 +379,7 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
                 if nome_db.lower().endswith(".db"):
                     os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
                     try:
-                        _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db))
+                        _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop)
                         verifica_stop()
                         nj += 1
                         if copiato:

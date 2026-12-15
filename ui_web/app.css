@@ -1393,3 +1393,45 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-traccia[hidden] { display: none !important; }   /* senza tracce (o in errore) niente menu vuoti */
 .riga-apribile { cursor: pointer; transition: background .15s; }
 .riga-apribile:hover { background: rgba(255,255,255,.05); }
+
+/* Player con schermo basso (telefono in orizzontale): video a tutta altezza, comandi sopra con una
+   sfumatura, che spariscono dopo 3 s di riproduzione e tornano al primo tocco. */
+@media (max-height: 560px) {
+  .player-web { padding: 0; gap: 0; justify-content: stretch; overflow: hidden; }
+  .player-titolo { position: absolute; z-index: 2; top: 0; left: 0; right: 0; width: auto; margin: 0; padding: 12px 70px 22px 16px;
+    text-align: left; font-size: 14px; background: linear-gradient(rgba(0,0,0,.8), transparent); }
+  .player-chiudi { top: 6px; right: 10px; width: 44px; height: 44px; font-size: 26px; }
+  .player-palco { flex: none; display: block; width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; }
+  .player-video { width: 100%; height: 100%; max-height: none; }
+  .player-comandi { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 22px 12px 10px;
+    gap: 6px; flex-wrap: wrap; background: linear-gradient(transparent, rgba(0,0,0,.88) 45%); }
+  .player-comandi [data-azione="barra"] { flex: 1 1 100%; order: -1; }
+  .player-volume { display: none; }   /* sul telefono si usano i tasti del volume */
+  .player-traccia { flex: 0 1 auto; min-height: 40px; }
+  .player-traccia select { max-width: 180px; }
+  .player-comandi, .player-titolo, .player-chiudi { transition: opacity .25s; }
+  .player-web.comandi-nascosti .player-comandi, .player-web.comandi-nascosti .player-titolo,
+  .player-web.comandi-nascosti .player-chiudi { opacity: 0; pointer-events: none; }
+  .player-web.comandi-nascosti { cursor: none; }
+}
+
+/* Player sul telefono in verticale: video senza bande nere, barra subito sotto, comandi raccolti. */
+@media (max-width: 600px) and (min-height: 561px) {
+  .player-web { justify-content: flex-start; padding: 10px 12px 16px; gap: 10px; overflow-y: auto; }
+  .player-titolo { width: auto; margin: 0; padding: 0 56px 0 2px; min-height: 44px; display: flex; align-items: center;
+    text-align: left; font-size: 15px; white-space: normal; line-height: 1.25; }
+  .player-chiudi { top: 10px; right: 10px; width: 44px; height: 44px; font-size: 26px; }
+  .player-palco { flex: none; height: auto; max-height: none; }
+  .player-video { width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 60vh; border-radius: 10px; }
+  .player-comandi { gap: 10px 8px; justify-content: center; }
+  .player-comandi [data-azione="barra"] { order: 1; flex: 1 1 100%; margin: 0; }
+  .player-comandi [data-player-tempo] { order: 2; flex: 1 1 100%; text-align: right; margin-top: -6px; font-size: 12px; opacity: .85; }
+  .player-comandi [data-azione="indietro"] { order: 3; }
+  .player-comandi [data-azione="play"] { order: 4; min-width: 56px; min-height: 56px; font-size: 18px; background: var(--accento); border-color: transparent; }
+  .player-comandi [data-azione="avanti"] { order: 5; }
+  .player-comandi [data-azione="schermo"] { order: 6; }
+  .player-volume { display: none; }   /* sul telefono si usano i tasti del volume */
+  .player-traccia { order: 7; flex: 1 1 calc(50% - 4px); min-width: 0; flex-direction: column; align-items: stretch; gap: 4px; font-size: 12px; max-width: none; }
+  .player-traccia select { width: 100%; max-width: none; min-height: 40px; font-size: 13px; }
+  .player-comandi [data-azione="successivo"], .player-comandi [data-azione="guarda-tv"] { order: 8; flex: 1 1 calc(50% - 4px); min-width: 0; font-size: 12px; }
+}

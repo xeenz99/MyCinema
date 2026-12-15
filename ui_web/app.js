@@ -1019,6 +1019,25 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
   video.addEventListener("play", () => { $('[data-azione="play"]', root).textContent = "Ⅱ"; });
   video.addEventListener("pause", () => { $('[data-azione="play"]', root).textContent = "▶"; });
+  // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
+  // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
+  let timerComandi = null, eraNascosto = false;
+  const mostraComandi = () => {
+    root.classList.remove("comandi-nascosti");
+    clearTimeout(timerComandi);
+    timerComandi = setTimeout(() => {
+      if (!video.paused && !stato.chiuso && matchMedia("(max-height: 560px)").matches &&
+          !root.querySelector(".player-comandi").contains(document.activeElement)) root.classList.add("comandi-nascosti");
+    }, 3000);
+  };
+  root.addEventListener("pointerdown", () => { eraNascosto = root.classList.contains("comandi-nascosti"); mostraComandi(); });
+  root.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse") mostraComandi(); });
+  video.addEventListener("click", () => {
+    if (eraNascosto) { eraNascosto = false; return; }   // il primo tocco fa solo ricomparire i comandi
+    if (video.paused) video.play().catch(() => {}); else video.pause();
+  });
+  video.addEventListener("play", mostraComandi);
+  video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
   stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true); };
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {

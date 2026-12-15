@@ -740,5 +740,85 @@ class ProveBackup(unittest.TestCase):
                     backup._copia_db(src, dst, attesa=5, stop=stop)
             self.assertFalse(os.path.exists(dst), "La copia parziale non deve restare pubblicata")
 
+
+    def test_backup_esclude_database_webview_occupato_nella_cartella_finestra(self):
+        """Lo storage WebView2 è cache di processo: non deve rendere parziale il backup."""
+        import sqlite3
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            webview = os.path.join(sorgente, "finestra", "EBWebView", "Default")
+            os.makedirs(webview)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            db = os.path.join(webview, "declarative_performance_observer.db")
+            occupato = sqlite3.connect(db, isolation_level=None)
+            occupato.execute("CREATE TABLE prova (id INTEGER)")
+            occupato.execute("BEGIN EXCLUSIVE")
+            try:
+                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                     mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                     mock.patch.object(backup.impostazioni, "imposta"):
+                    cartella = backup.fai(log=lambda *_: None)
+                self.assertTrue(os.path.isdir(cartella))
+                self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
+                self.assertFalse(os.path.exists(os.path.join(cartella, "MyCinema", "finestra")))
+            finally:
+                occupato.execute("ROLLBACK")
+                occupato.close()
+
+    def test_database_occupato_fuori_dalle_esclusioni_rende_backup_parziale(self):
+        """Un DB occupato in una cartella normale resta un errore bloccante."""
+        import sqlite3
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "backup")
+            cartella = os.path.join(sorgente, "dati_utente")
+            os.makedirs(cartella)
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            db = os.path.join(cartella, "dati.db")
+            occupato = sqlite3.connect(db, isolation_level=None)
+            occupato.execute("CREATE TABLE prova (id INTEGER)")
+            occupato.execute("BEGIN EXCLUSIVE")
+            copia_originale = backup._copia_db
+
+            def copia_con_attesa_breve(da, a, stop=None):
+                return copia_originale(da, a, attesa=0.1, stop=stop)
+
+            try:
+                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \\
+                     mock.patch.object(backup, "destinazione", return_value=destinazione), \\
+                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \\
+                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \\
+                     mock.patch.object(backup.impostazioni, "imposta"):
+                    with self.assertRaisesRegex(backup.BackupParzialeError, "dati.db"):
+                        backup.fai(log=lambda *_: None)
+            finally:
+                occupato.execute("ROLLBACK")
+                occupato.close()
+
+    def test_ripristino_non_cancella_ne_modifica_la_cartella_finestra(self):
+        """La cartella WebView2 già presente resta intatta anche se assente nel backup."""
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "backup", "MyCinema")
+            attiva = os.path.join(base, "dati")
+            os.makedirs(sorgente)
+            webview = os.path.join(attiva, "finestra", "EBWebView", "Default")
+            os.makedirs(webview)
+            profilo = os.path.join(webview, "Preferences")
+            with open(profilo, "w", encoding="utf-8") as f:
+                f.write('{"profilo":"da conservare"}')
+            with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+
+            backup._sincronizza_ripristino(sorgente, attiva)
+
+            with open(profilo, encoding="utf-8") as f:
+                self.assertEqual(f.read(), '{"profilo":"da conservare"}')
+            self.assertTrue(os.path.isdir(webview))
+            self.assertTrue(os.path.isfile(os.path.join(attiva, "impostazioni.json")))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

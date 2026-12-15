@@ -138,6 +138,11 @@ def prova_telefono_solo_con_sessione_del_pin():
     assert risposte[-1][0] == 403
 
     server._sessione_ok = lambda cookie: True
+    h._api_get = lambda percorso, query: (_ for _ in ()).throw(RuntimeError("dettaglio interno segreto"))
+    h.headers = {"Cookie": "mc=buono"}
+    h.do_GET()
+    assert risposte[-1] == (500, {"errore": "Operazione non riuscita"})
+    h._api_get = lambda percorso, query: chiamate.append(percorso)
     ricevuti = []
     server.azione = lambda percorso, corpo: ricevuti.append(corpo) or {"ok": True}
     h.headers = {"Cookie": "mc=buono", "Content-Length": "2"}
@@ -183,9 +188,13 @@ def prova_origine_e_scadenza_sessione():
 def prova_elenco_azioni_dal_telefono():
     from core.ui_web_pagine import Pagine
     p = object.__new__(Pagine)
+    assert {"consigli_scarta", "consigli_ripristina"} <= Pagine.DAL_TELEFONO
+    assert "notifiche" not in Pagine.IMPOSTA_DAL_TELEFONO
     for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
         r = Pagine.fai(p, {"azione": nome, "_remoto": True})
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)
+    r = Pagine.fai(p, {"azione": "imposta", "chiave": "notifiche", "valore": False, "_remoto": True})
+    assert r == {"ok": False, "errore": "Questa si fa dal PC."}
     for chiave in ("tmdb_chiave", "cartella_media", "jellyfin_password", "web_pin", "web_sessioni"):
         r = Pagine.fai(p, {"azione": "imposta", "chiave": chiave, "valore": "x", "_remoto": True})
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (chiave, r)

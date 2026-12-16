@@ -165,8 +165,8 @@ function cardTitolo(t, opz = {}) {
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   const finita = t.tipo === "film" || (t.totale && t.visti >= t.totale);
-  const sotto = t.tipo === "film" ? [t.anno, tr("web.visto", "Visto")].filter(Boolean).join(" · ")
-    : (finita ? `${t.totale} ep, tutti visti` : `${t.visti} di ${t.totale} episodi visti`);
+  const sotto = t.tipo === "film" ? [t.anno, tr("web.visto", "Watched")].filter(Boolean).join(" · ")
+    : (finita ? `${t.totale} ${tr("web.episodi", "episodes")}, ${tr("web.tutto_visto", "all watched").toLowerCase()}` : `${t.visti} ${tr("web.di", "of")} ${t.totale} ${tr("web.episodi", "episodes")} ${tr("web.visti", "watched").toLowerCase()}`);
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
   const vai = linkTitolo(t.tipo, t.tmdb);
   return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="${tr("web.non_piu_pc", "Non è più sul PC")}">
@@ -683,9 +683,9 @@ async function paginaElenco(tipo) {
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} sul PC${ex.length ? ` · ${ex.length} visti e non più sul PC` : ""}` : `${lista.length} di ${tutti.length}`}</div>
+    <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} ${tr("web.sul_pc", "on PC")}${ex.length ? ` · ${ex.length} ${tr("web.stato_visto_pc", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`}</div>
     <div class="filtri" role="group" aria-label="${tr("web.filtri_per", "Filters for {type}").replace("{type}", nomeTipo(tipo))}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
-    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : "${tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}"}</div>`}
+    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}</div>`}
   </div>`;
   $$("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
@@ -853,10 +853,10 @@ async function paginaCerca(q) {
   const ris = testo ? cerca(tutti, testo) : tutti.map((t) => ({ t, perche: "" }));
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
     <h1>${testo ? tr("web.risultati", "Results") : tr("web.tutta_libreria", "All library")}</h1>
-    <div class="sottotitolo">${testo ? `«${esc(q)}» · nella tua libreria e online` : `${tutti.length} titoli · cerca un titolo, un attore, un regista, una saga, un genere o un anno`}</div>
+    <div class="sottotitolo">${testo ? `«${esc(q)}» · ${tr("web.nella_libreria_online", "in your library and online")}` : tr("web.righe_cerca_online", "{count} titles · search {terms}").replace("{count}", tutti.length).replace("{terms}", tr("web.cerca_titolo_attore_regista", "titles, actors, directors, franchises, genres or years"))}</div>
     ${testo ? `<h2 class="titolo-sezione">${tr("web.nella_tua_libreria", "In your library")} <span class="mini">${ris.length}</span></h2>` : ""}
     ${ris.length ? `<div class="griglia">${ris.map((r) => cardTitolo(r.t, { perche: r.perche })).join("")}</div>`
-      : `<div class="vuoto vuoto-piccolo">${testo ? "Niente nella tua libreria con queste parole." : "La libreria è vuota."}</div>`}
+      : `<div class="vuoto vuoto-piccolo">${testo ? tr("web.niente_risultati_libreria", "Nothing in your library matches these words.") : tr("web.libreria_vuota", "Your library is empty.")}</div>`}
     <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi(tr("web.cerco_online", "Searching for actors, franchises and titles online…"))}</div>` : ""}</div>
   </div>`;
   if (testo.length < 2) return;
@@ -1171,7 +1171,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         else {
           let Hls;
           try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support")); }
-          if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
+          if (!Hls || !Hls.isSupported()) throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support"));
           stato.hls = new Hls({ enableWorker: true });
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);

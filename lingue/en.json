@@ -30,5 +30,10 @@
   "lingua.descrizione": "Applies immediately. “Follow Windows” uses the PC display language.",
   "lingua.windows": "Follow Windows",
   "lingua.italiano": "Italian",
-  "lingua.inglese": "English"
+  "lingua.inglese": "English",
+  "ricerca.placeholder": "Search titles, actors, genres, years…",
+  "ricerca.etichetta": "Search your library",
+  "finestra.riduci": "Minimize",
+  "finestra.ingrandisci": "Maximize",
+  "finestra.chiudi": "Close"
 }

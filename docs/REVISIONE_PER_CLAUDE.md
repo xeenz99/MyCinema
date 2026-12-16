@@ -4,6 +4,8 @@ Revisione di lunedì 21 dicembre 2026 · ramo **hardening/stabilita-1.7.x**
 
 ## Da controllare per primi
 
+- **Beta.13.** Pubblicata dal commit b01c128 dopo il [collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49915585443). Vedi lo stato dei lavori per le verifiche e il passaggio all’audit.
+
 - **Pubblicazioni.** [Beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata dopo il [collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) e la [verifica di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49902623712). Backup pre-beta verificato su un altro volume. Installazione sul PC dell’utente ancora da verificare prima della RC. Notifica accettata da ntfy.
 - **Regole prioritarie.** Il backup dei dati è obbligatorio prima di ogni beta. Il passaggio alla stabile 1.8.0 richiede anche il «pubblica» dell’utente. Vedi [AGENTS.md](../AGENTS.md).
 - **Cronologia.** Dal commit 139a1f8 il workflow allega i risultati all’esecuzione di Actions. Il ramo storico dei risultati resta intatto. Il commit 6f40cf7 controlla il ripiego su macchine Windows isolate.
@@ -35,6 +37,7 @@ Orari UTC del 2026 ricavati dalle release GitHub. La beta.2 compare nel piano di
 | 16/12 13:27 | [v1.8.0-beta.10](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.10) | [b14ed86d](https://github.com/xeenz99/MyCinema/commit/b14ed86d8f7cb7da017697e97dc8bb7aad20f08e) | Evitare lo zoom involontario con due dita sulla web app, su Android e nel player. |
 | 16/12 15:38 | [v1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) | [c9d02b68](https://github.com/xeenz99/MyCinema/commit/c9d02b68e5ce69ddb7baf74c1b41f2aeb8bad786) | Rendere ripetibile la migrazione da DeviceDesk, proteggere i registri e vincolare entrambi i pacchetti allo stesso collaudo. |
 | 16/12 20:55 | [v1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) | [bbcac409](https://github.com/xeenz99/MyCinema/commit/bbcac409023351108ad7ece37dc2478772cb4c6b) | Correggere il player, il conteggio degli episodi e lo storico, proteggere le copie sul telefono e preparare il passaggio alle RC. |
+| 16/12 22:20 | [v1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13) | [b01c128b](https://github.com/xeenz99/MyCinema/commit/b01c128b3c6c5905ddaf830eeba5c5d83550b2d3) | Localizzazione IT/EN, attesa degli aggiornamenti dopo il limite GitHub e sfumatura condivisa delle schede. |
 
 ## Modifiche ai workflow
 
@@ -1203,3 +1206,6 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - [bfd10558](https://github.com/xeenz99/MyCinema/commit/bfd105581aa8f9bca49cb128bdbddbbb2f32c21c) **Aggiorna la consegna con il nuovo collaudo della beta.13** — Registra il commit e487530, l’esito delle undici prove locali e il collegamento al collaudo completo.
 - [b01c128b](https://github.com/xeenz99/MyCinema/commit/b01c128b3c6c5905ddaf830eeba5c5d83550b2d3) **Attendi una porta DevTools leggibile prima del collaudo Edge** — Gestisce file bloccato o non ancora completo all’avvio di Edge entro il timeout esistente. Verifica DOM eseguita in Edge locale senza cambiare le asserzioni.
 - **Aggiorna la consegna dopo la correzione dell’avvio Edge** — Collega la suite di b01c128 e indica la verifica locale superata sulle Impostazioni.
+
+- [12f68c1b](https://github.com/xeenz99/MyCinema/commit/12f68c1b3f1fe61bc96f53d00536d8f901a70091) **Integrazione della consegna.** [5385d84](https://github.com/xeenz99/MyCinema/commit/5385d84) collega il collaudo di b01c128. L’unione [12f68c1](https://github.com/xeenz99/MyCinema/commit/12f68c1) preserva la pianificazione di AI Doctor di 2ddfeae senza riscrivere il ramo.
+- **Registra la beta.13 pubblicata e archivia la pianificazione precedente** — Verifica suite e pubblicazione di b01c128, download HTTP 200 per installer e APK. Conserva pianificazione e note storiche, aggiorna la consegna per il nuovo audit.

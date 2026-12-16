@@ -1,8 +1,9 @@
 # Registro delle modifiche
 
 
-## In collaudo · 1.8.0-beta.13
+## [1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13) · 16/12/2026
 
+- Pubblicata come pre-release dopo il [collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49915585443). Verificata la disponibilità di installer e APK.
 - Integrati i cataloghi IT/EN, le preferenze di lingua, le pagine web, i dialoghi Android e i testi dell’installer.
 - Eliminato il bordo orizzontale dello sfondo dietro i generi nelle schede su PC e telefono.
 - I controlli ravvicinati degli aggiornamenti ora condividono l’ultima risposta recente. Attesa automatica dopo un limite GitHub e messaggio localizzato.

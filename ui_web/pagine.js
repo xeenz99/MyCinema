@@ -1239,8 +1239,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     const p=x.pulizia, info=$("#pul-info"), b=$("#b-pulizia");
     if (!info) return;
     if (!p) { info.textContent=t("settings.cleanup_none", "Nothing to clean up: there are no watched files to delete."); return; }
-    info.textContent=p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche l'episodio dopo.`
-      : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
+    info.textContent=p.sicuri ? t("settings.cleanup_watched", "{count} files ({size}) you have watched. With automatic cleanup enabled, they are removed after you watch the next episode.").replace("{count}", p.n).replace("{size}", p.peso)
+      : t("settings.cleanup_recent", "{count} files ({size}) recently opened in the PC player: you may have finished watching them.").replace("{count}", p.n).replace("{size}", p.peso);
     b.disabled=false; b.onclick=()=>finestraPulizia(p);
   });
   // tema MyCinema su Jellyfin (fai() mostra già esito o errore)

@@ -468,5 +468,17 @@
   "activity.recently_finished": "Recently finished",
   "activity.disk_users": "Current disk activity",
   "activity.checking": "Checking…",
-  "activity.check": "Check"
+  "activity.check": "Check",
+  "preview.title": "Name preview",
+  "preview.checking_online": "Checking names online…",
+  "preview.description": "Only checked files are renamed. Files verified online are preselected; check uncertain ones only if they are correct. You can edit a show name in its box. Your choices are remembered.",
+  "preview.verified": "verified",
+  "preview.to_check": "to check",
+  "preview.left_unchanged": "left unchanged",
+  "preview.verified_online": "verified online",
+  "preview.was": "was",
+  "preview.none_found": "No recognised TV shows or movies in this folder",
+  "preview.undo_pc": "Undo PC sorting",
+  "preview.save_sort_pc": "Save and sort on PC too",
+  "preview.save_choices": "Save choices"
 }

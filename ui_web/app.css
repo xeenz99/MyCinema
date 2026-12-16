@@ -1882,7 +1882,6 @@ html, body { touch-action: pan-x pan-y; }
 .card .stato-visione span { font-size: 13px; line-height: 1; }
 .card .stato-visione.completo { color: #62ddac; }
 .card .stato-visione.iniziato { color: #ffad79; }
-.card .stato-visione.iniziato span { font-size: 10px; }
 .card .stato-visione + .titolo { margin-top: 3px; min-height: 0; }
 .card .stato-pc { margin-top: 5px; font-size: 12px; line-height: 1.4; color: var(--tenue); }
 .card .stato-pc.assente { color: #b6bfd5; }

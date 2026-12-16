@@ -79,6 +79,22 @@ def prova_ricerca_genere_inglese_con_interfaccia_inglese():
     return "filtro e nome genere funzionano in inglese"
 
 
+def prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua():
+    def home():
+        d = dati_finti()
+        d["serie"][0]["generi"] = ["Drama"]
+        return d
+    for lingua_ui, genere_cercato in (("it", "Drama"), ("it", "Dramma"),
+                                      ("en", "Drama"), ("en", "Dramma")):
+        p = pagina_finta()
+        p.dati.home = home
+        with patch("core.lingua.lingua_attiva", return_value=lingua_ui), \
+             patch("core.tmdb.attivo", return_value=False):
+            r = p.p_genere({"genere": [genere_cercato], "scoperta": ["0"]})
+        assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"], (lingua_ui, genere_cercato, r)
+    return "nome inglese e italiano accettati sia con interfaccia italiana sia inglese"
+
+
 def prova_discover_server_side_senza_esporre_chiave():
     p = pagina_finta()
     def chiama(percorso, **_kw):
@@ -129,7 +145,8 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 
 def main():
     prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
-             prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_discover_server_side_senza_esporre_chiave,
+             prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua,
+             prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())

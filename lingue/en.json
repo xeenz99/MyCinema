@@ -1124,5 +1124,7 @@
   "web.series_status_in_production": "In production",
   "web.series_status_planned": "Planned",
   "web.series_status_pilot": "Pilot",
-  "server.tmdb_unavailable": "TMDB is not responding. Try again later."
+  "server.tmdb_unavailable": "TMDB is not responding. Try again later.",
+  "files.fix_audio_for": "Fix audio for {file}",
+  "files.download_subtitles_for": "Download subtitles for {file}"
 }

@@ -1124,5 +1124,7 @@
   "web.series_status_in_production": "In produzione",
   "web.series_status_planned": "Annunciata",
   "web.series_status_pilot": "Episodio pilota",
-  "server.tmdb_unavailable": "TMDB non risponde. Riprova più tardi."
+  "server.tmdb_unavailable": "TMDB non risponde. Riprova più tardi.",
+  "files.fix_audio_for": "Sistema l'audio di {file}",
+  "files.download_subtitles_for": "Scarica i sottotitoli per {file}"
 }

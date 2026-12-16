@@ -57,3 +57,9 @@ Verificare il documento unico e la ricostruzione della base di `chatgpt/consigli
 ## Blocco 24 — scheda persona e stati TMDB (16/12/2026)
 - Run `49821492894` sul commit `3757abe59008c5ded4e8c5a9ad68789ed6068b01` supera 25 minuti ancora in esecuzione: classificata CI BLOCCATA, come le run `49819832562`, `49820822614` e `49821292596`.
 - Localizzate le intestazioni dei gruppi nella scheda persona, gli stati TMDB della scheda titolo e il messaggio generico di errore TMDB. Aggiunte 10 chiavi IT/EN e prova mirata.
+
+
+## Blocco 24 — Controllo file e accessibilità (16/12/2026)
+- Audit delle pagine `P.anteprima`, `P.raccolta` e `P.controllo`: nei primi due template le etichette statiche visibili erano già basate su chiavi IT/EN; nomi, percorsi e motivi mostrati sono dati dinamici del server o della libreria.
+- In `P.controllo` localizzati i due nomi accessibili dei pulsanti per singolo file (correzione audio e download sottotitoli) e il breadcrumb «Strumenti», riusando `menu.strumenti` già presente. Aggiunte due chiavi IT/EN e prova mirata.
+- Prove non eseguite localmente in questo passaggio; CI non attesa e nessun esito dichiarato.

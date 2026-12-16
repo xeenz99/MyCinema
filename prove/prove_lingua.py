@@ -1103,6 +1103,24 @@ class ProveLingua(unittest.TestCase):
             for chiave, valore in valori.items():
                 self.assertEqual(catalogo[chiave], valore)
 
+    def test_controllo_file_etichette_accessibili_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            pagine = f.read()
+        inizio = pagine.index("P.controllo =")
+        fine = pagine.index("// ================================================================== Cosa sta facendo", inizio)
+        controllo = pagine[inizio:fine]
+        self.assertIn('t("files.fix_audio_for", "Fix audio for {file}")', controllo)
+        self.assertIn('t("files.download_subtitles_for", "Download subtitles for {file}")', controllo)
+        self.assertIn('t("menu.strumenti", "Tools")', controllo)
+        self.assertNotIn('aria-label="Sistema audio per', controllo)
+        self.assertNotIn('aria-label="Scarica sottotitoli per', controllo)
+        for codice, expected in (("it", {"files.fix_audio_for": "Sistema l'audio di {file}", "files.download_subtitles_for": "Scarica i sottotitoli per {file}"}), ("en", {"files.fix_audio_for": "Fix audio for {file}", "files.download_subtitles_for": "Download subtitles for {file}"})):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            for chiave, valore in expected.items():
+                self.assertEqual(catalogo[chiave], valore)
+
 
 if __name__ == "__main__":
     unittest.main()

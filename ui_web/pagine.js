@@ -729,11 +729,11 @@ P.controllo = () => apri(async () => {
         ${g.spiega ? `<p class="spiega">${esc(g.spiega)}</p>` : ""}
         <div class="righe" style="margin-top:10px">${g.voci.map((v) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.rel)}</div>
           <div class="s ${g.colore === "dim" ? "" : "warn"}">${esc(v.problemi.join("  ·  "))}</div></div>
-          <div class="fine">${g.chiave === "tv" && v.audio ? bp(t("files.fix_audio", "Fix audio"), `aria-label="Sistema audio per ${esc(v.rel)}" data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
-            ${v.sub ? bp(t("files.download_subtitles", "Download subtitles"), `aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
+          <div class="fine">${g.chiave === "tv" && v.audio ? bp(t("files.fix_audio", "Fix audio"), `aria-label="${t("files.fix_audio_for", "Fix audio for {file}").replace("{file}", esc(v.rel))}" data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
+            ${v.sub ? bp(t("files.download_subtitles", "Download subtitles"), `aria-label="${t("files.download_subtitles_for", "Download subtitles for {file}").replace("{file}", esc(v.rel))}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
     }).join("");
   }
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("files.title", "File check"), t("files.description", "Audio, subtitles and TV compatibility."), `<div class="azioni">${az}</div>`, "Strumenti")}${corpo}</div>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("files.title", "File check"), t("files.description", "Audio, subtitles and TV compatibility."), `<div class="azioni">${az}</div>`, t("menu.strumenti", "Tools"))}${corpo}</div>`;
   $("#b-contr").onclick = () => fai("controlla");
   $("#b-sinc").onclick = () => fai("sincronizza_sub");
   $("#b-acc").onclick = () => accountSottotitoli(d);

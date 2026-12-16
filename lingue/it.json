@@ -125,5 +125,7 @@
   "settings.sezioni": "Sezioni impostazioni",
   "settings.salvato": "Salvato",
   "settings.cartella_scelta": "Cartella scelta: leggo la libreria",
-  "settings.https_errore": "Non riesco a modificare l'indirizzo HTTPS."
+  "settings.https_errore": "Non riesco a modificare l'indirizzo HTTPS.",
+  "settings.installa_update_desc": "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.",
+  "settings.ntfy_copiato": "Nome copiato: incollalo nell'app ntfy"
 }

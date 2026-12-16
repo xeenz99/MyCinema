@@ -875,11 +875,11 @@ async function oraStreaming() {
   if (!el) return;
   const r = o.risorse;
   const gb = (n) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : (n / 1024 ** 2).toFixed(0) + " MB";
-  const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>${t("streaming.pc_resources", "PC resources")}</h3><span class="etic ok">${t("streaming.refresh_10s", "Refresh every 10 s")}</span></div>' +
+  const pannelloRisorse = r ? `<section class="riquadro"><div class="r-testa"><h3>${t("streaming.pc_resources", "PC resources")}</h3><span class="etic ok">${t("streaming.refresh_10s", "Refresh every 10 s")}</span></div>` +
     '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", t("streaming.disk_free", "Disk · free") + " " + gb(r.disco_libero)) + '</div>' +
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
   const aSpazio = o.analisi_spazio;
-  const pannelloSpazio = '<section class="riquadro"><div class="r-testa"><h3>${t("streaming.library_space", "Library storage")}</h3>' +
+  const pannelloSpazio = `<section class="riquadro"><div class="r-testa"><h3>${t("streaming.library_space", "Library storage")}</h3>` +
     bp(o.spazio_in_corso ? t("streaming.analysis_running", "Analysing…") : t("streaming.analyse_space", "Analyse storage"), 'id="b-spazio-analizza" ' + (o.spazio_in_corso ? "disabled" : ""), "piccolo") +
     '</div>' + (aSpazio ? (aSpazio.errore ? '<p class="spiega">' + esc(aSpazio.errore) + '</p>' :
       '<div class="kpi-fila" style="margin-top:12px">' + kpi(gb(aSpazio.totale_byte), "Libreria occupata") +
@@ -890,11 +890,11 @@ async function oraStreaming() {
       (aSpazio.cartelle.length ? '<h4 style="margin-top:14px">Spazio per cartella</h4><div class="righe">' +
         aSpazio.cartelle.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
           '</div></div><div class="fine">' + gb(x.byte) + '</div></div>').join("") + '</div>' : '') +
-      (aSpazio.file_grandi.length ? '<h4 style="margin-top:14px">${t("streaming.largest_files", "Largest files")}</h4><div class="righe">' +
+      (aSpazio.file_grandi.length ? `<h4 style="margin-top:14px">${t("streaming.largest_files", "Largest files")}</h4><div class="righe">` +
         aSpazio.file_grandi.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
           '</div><div class="s">' + esc(x.percorso) + '</div></div><div class="fine">' + gb(x.byte) +
           '</div></div>').join("") + '</div>' : '')) :
-      '<p class="spiega" style="margin-top:12px">${t("streaming.space_scan_prompt", "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.")}</p>') +
+      `<p class="spiega" style="margin-top:12px">${t("streaming.space_scan_prompt", "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.")}</p>`) +
     '</section>';
   const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
     o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";

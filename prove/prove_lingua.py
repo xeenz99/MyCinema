@@ -673,6 +673,17 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
 
+    def test_pannelli_streaming_interpolano_le_traduzioni(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('const pannelloRisorse = r ? `', js)
+        self.assertIn('const pannelloSpazio = `', js)
+        self.assertIn('`<h4 style="margin-top:14px">${t("streaming.largest_files"', js)
+        self.assertIn('`<p class="spiega" style="margin-top:12px">${t("streaming.space_scan_prompt"', js)
+        self.assertNotIn("'<section class=\"riquadro\"><div class=\"r-testa\"><h3>${t(\"streaming.pc_resources\"", js)
+        self.assertNotIn("'<section class=\"riquadro\"><div class=\"r-testa\"><h3>${t(\"streaming.library_space\"", js)
+
 
 if __name__ == "__main__":
     unittest.main()

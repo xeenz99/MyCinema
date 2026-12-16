@@ -317,5 +317,6 @@
   "raccolta.desc": "I download arrivano da soli nella libreria, già in ordine.",
   "controllo.desc": "Audio, sottotitoli e compatibilità con la TV.",
   "controllo.jellyfin": "Serve Jellyfin per leggere le tracce dei file",
-  "controllo.installalo": "Installalo da «TV e streaming»: porta con sé gli strumenti (ffprobe/ffmpeg) che uso per il controllo."
+  "controllo.installalo": "Installalo da «TV e streaming»: porta con sé gli strumenti (ffprobe/ffmpeg) che uso per il controllo.",
+  "cons.sceltabase": "Scelti in base a quello che guardi."
 }

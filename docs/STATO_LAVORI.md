@@ -8,10 +8,10 @@
 | Ramo e candidata | hardening/stabilita-1.7.x · [a4a2cb6](https://github.com/xeenz99/MyCinema/commit/a4a2cb6). I commit documentali successivi non cambiano la candidata. |
 | Avanzamento | 2 fasi su 4 (50%). Integrazione e verifiche mirate completate. Restano collaudo completo e pubblicazione verificata. |
 | Superato in locale | 60 prove mirate e 7 prove Generi. Cambio lingua e player in Edge. 58 misure responsive e 18 combinazioni delle schede con sfondo progressivo. Backup pre-beta di 46 file verificato. |
-| GitHub | [Primo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49905803488) e [secondo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49908458150) falliti nei controlli Windows. Correzioni incluse in a4a2cb6. [Collaudo della candidata](https://github.com/xeenz99/MyCinema/actions/runs/49910704948) in corso. |
+| GitHub | [Primo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49905803488) e [secondo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49908458150) falliti nei controlli Windows. Correzioni incluse in a4a2cb6. [Terzo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49910704948) fallito in preparazione di una prova sui profili. Il nuovo commit ripete il collaudo completo. |
 | File | core/lingua.py, core/aggiornamenti.py, core/ui_web*.py, ui_web, installer/MyCinema.iss, Android, prove pertinenti e NOVITA.md. |
 | Problemi aperti | Il collaudo completo deve confermare le correzioni. Apparecchi fisici non verificati. Le schermate classiche di emergenza e i messaggi di programmi esterni possono mostrare testo italiano. |
-| Prossimo passo | Attendere l’esito di 49910704948. Verificare tutti i controlli sul commit a4a2cb6 e le Issue. Solo se verdi inviare il tag v1.8.0-beta.13 e verificare la pre-release, installer e APK. |
+| Prossimo passo | Attendere il collaudo sul commit che include la correzione del test sui profili. Verificare l’esito sul riferimento esatto e le Issue. Solo se verdi inviare il tag v1.8.0-beta.13 e verificare la pre-release, installer e APK. |
 | Modello | Sol Medium. Sol High solo se emerge una regressione complessa. |
 
 
@@ -63,3 +63,5 @@ Il primo collaudo di a469607 ha superato installer, APK e aggiornamenti. Due pro
 Correzione grafica aggiunta alla candidata: i livelli di sfondo su PC e telefono seguono l’altezza effettiva della testata e sfumano al margine inferiore. Verificate schede film, serie e anime a 390 e 412 px in due lingue, con generi su più righe, descrizioni lunghe e fino a 14 stagioni. La geometria e la sfumatura sono verificate anche a 1366 px.
 
 Nel secondo collaudo la prova Generi partiva prima del caricamento della lingua. È stata messa dopo l’inizializzazione del catalogo. Edge locale ha poi superato il controllo del collegamento e dell’etichetta accessibile e tutte le 58 misure previste a 390 e 412 px. Questi esiti sono locali. La pubblicazione richiede ancora il nuovo collaudo integrale di GitHub.
+
+Nel terzo collaudo la cartella temporanea dei profili era già stata creata quando la prova tentava di crearla. La prova ora espone LOCALAPPDATA solo dopo aver preparato le impostazioni simulate. Le asserzioni di isolamento restano invariate.

@@ -14,8 +14,7 @@ from core import impostazioni, profili  # noqa: E402
 class ProveImpostazioniProfili(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
-        self._env.start()
+        self.addCleanup(self.tmp.cleanup)
         self.dati = Path(self.tmp.name) / "MyCinema"
         self.dati.mkdir()
         # installazione esistente: argomento ntfy nel file globale, profilo principale già migrato
@@ -23,11 +22,12 @@ class ProveImpostazioniProfili(unittest.TestCase):
             {"ntfy_attivo": True, "ntfy_argomento": "mycinema-vecchio", "cartella_media": "E:\\FILM"}), encoding="utf-8")
         (self.dati / "profili" / "principale").mkdir(parents=True)
         (self.dati / "profili" / "principale" / "preferenze.json").write_text(json.dumps({"auto_cancella": False}))
+        # Esponi il percorso solo quando i dati di prova sono completi. Un worker
+        # ancora attivo potrebbe altrimenti creare la cartella durante la preparazione.
+        ambiente = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
         impostazioni._cache.update({"firma": None, "dati": None})
-
-    def tearDown(self):
-        self._env.stop()
-        self.tmp.cleanup()
 
     def test_principale_non_perde_l_argomento_ntfy(self):
         imp = impostazioni.carica()

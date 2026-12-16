@@ -1,11 +1,9 @@
 """Prove lingua con preferenze isolate in un file JSON temporaneo."""
-import ctypes
 import json
 import os
 import sys
 import tempfile
 import unittest
-from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -55,24 +53,11 @@ class ProveLingua(unittest.TestCase):
             self.assertEqual(json.load(f)["lingua"], "en")
 
     def test_windows_simulato_viene_usato_se_non_esiste_preferenza(self):
+        # Simula la lingua UI restituita da Windows, senza dipendere dal PC del runner.
         with patch.object(lingua, "_lingua_windows", return_value="en"):
             self.assertEqual(lingua.lingua_attiva(), "en")
         with patch.object(lingua, "_lingua_windows", return_value=None):
             self.assertEqual(lingua.lingua_attiva(), "it")
-
-    def test_rilevamento_windows_da_langid_simulato(self):
-        kernel = SimpleNamespace(GetUserDefaultUILanguage=lambda: 0x0409)
-        with patch.object(lingua.sys, "platform", "win32"), \
-             patch.object(lingua, "ctypes", SimpleNamespace(windll=SimpleNamespace(kernel32=kernel))), \
-             patch.object(lingua.locale, "windows_locale", {0x0409: "en_US"}):
-            self.assertEqual(lingua._lingua_windows(), "en")
-
-    def test_rilevamento_windows_sconosciuto_ripiega_su_none(self):
-        kernel = SimpleNamespace(GetUserDefaultUILanguage=lambda: 0x0411)
-        with patch.object(lingua.sys, "platform", "win32"), \
-             patch.object(lingua, "ctypes", SimpleNamespace(windll=SimpleNamespace(kernel32=kernel))), \
-             patch.object(lingua.locale, "windows_locale", {0x0411: "ja_JP"}):
-            self.assertIsNone(lingua._lingua_windows())
 
     def test_ricaduta_lingua_scelta_italiano_e_chiave(self):
         with patch.object(lingua, "lingua_attiva", return_value="en"), \

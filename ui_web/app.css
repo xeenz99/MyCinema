@@ -1722,3 +1722,5 @@ html, body, a, button, input, select, label, [role="button"], .player-web, .play
 .player-web button:focus:not(:focus-visible) { outline: none; }
 /* pannello «Altro»: maniglia più facile da prendere per trascinarlo giù */
 @media (max-width: 640px) { .foglio-maniglia { width: 46px; height: 5px; margin: 6px auto 10px; } .foglio-corpo { overscroll-behavior: contain; } }
+/* Prima del primo fotogramma (avvio, cambio episodio) solo nero, mai l'icona grigia del browser */
+.player-video { background: #000; object-fit: contain; }

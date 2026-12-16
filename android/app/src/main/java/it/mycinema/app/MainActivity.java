@@ -242,6 +242,14 @@ public class MainActivity extends Activity {
 
     // Schermo intero chiesto dalla pagina (requestFullscreen): la vista del video copre tutto.
     private class Cromo extends WebChromeClient {
+        // Niente icona grigia «play» prima del primo fotogramma: un'immagine nera di 1 pixel
+        @Override
+        public android.graphics.Bitmap getDefaultVideoPoster() {
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+            b.eraseColor(Color.BLACK);
+            return b;
+        }
+
         @Override
         public void onShowCustomView(View view, CustomViewCallback callback) {
             if (vistaSchermoIntero != null) { callback.onCustomViewHidden(); return; }

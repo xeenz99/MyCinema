@@ -964,7 +964,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("aria-label", "Lettore video");
   root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">' + PIC.chiudi + '</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
-    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
+    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>' +
     '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
     '<button type="button" data-azione="play" class="player-centro-play" aria-label="Pausa">' + PIC.pausa + '</button>' +
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button></div>' +

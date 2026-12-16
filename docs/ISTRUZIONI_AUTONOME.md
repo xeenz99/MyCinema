@@ -24,3 +24,7 @@ Le beta.10 e .11 restano raggiungibili dai rispettivi link anche se compaiono so
 ## Stabile e ripristino
 
 Per la 1.8.0 stabile verificare almeno 48 ore senza errori, esito positivo dei controlli, ritorno alla versione precedente e note italiane con problemi noti. Comunicare che la versione è pronta e attendere l’esplicito «pubblica» dell’utente. In caso di guasto ripristinare per prima cosa la precedente, conservare la release guasta come pre-release e usare `git revert` per annullare una modifica.
+
+## Vincoli aggiuntivi per la beta.12
+
+Prima del tag completare in tre commit distinti i comandi del player, il conteggio degli episodi mancanti e gli stati delle locandine con storico. Eseguire prove automatiche e ispezionare il risultato grafico su PC e nei formati smartphone. Completare il collaudo UI e installer sullo stesso commit. Non modificare i workflow per questo blocco. Registrare l’esito in [STATO_LAVORI.md](STATO_LAVORI.md), poi riprendere la roadmap sospesa.

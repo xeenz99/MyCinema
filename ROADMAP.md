@@ -16,6 +16,12 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 
 ## In sviluppo
 
+- **P1 · Prima della beta.12** Uniformare riduzione e chiusura del player su PC e telefono, verificando entrambi i comandi.
+- **P1 · Prima della beta.12** Distinguere gli episodi mancanti da quelli presenti ancora da vedere e verificare il caso Dexter.
+- **P1 · Prima della beta.12** Separare stato di visione e disponibilità sulle locandine. Verificare lo storico di Sakamoto Days dopo la rimozione dei file.
+
+La roadmap ordinaria riprende dopo le tre verifiche dal controllo del rollback e dalla pulizia compatibile dei riferimenti a DeviceDesk. Vedi [stato dei lavori](docs/STATO_LAVORI.md).
+
 - **P1** Beta.12 di passaggio per riconoscere le RC, proteggere i file temporanei durante la sincronizzazione e riprovare la chiusura della Raccolta.
 
 - **P1** Monitoraggio della beta.11 e verifica su dispositivi reali. Per la stabile restano da documentare il ritorno alla versione precedente e almeno 48 ore senza segnalazioni.

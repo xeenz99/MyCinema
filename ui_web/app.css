@@ -635,8 +635,8 @@ body.cornice.ingrandita #bordo-alto { display: none; }
 .avanz.stagioni-barra { display: flex; gap: 3px; background: none; }
 .avanz.stagioni-barra > span { height: 100%; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
 .avanz.stagioni-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--accento), var(--accento-2)); }
-.riprendi-punto { display: flex; align-items: center; gap: 12px; margin-top: 12px; max-width: 320px; color: var(--tenue); font-size: 13px; font-weight: 600; }
-.riprendi-punto .barra-vista { flex: 1; margin: 0; height: 4px; }
+.riprendi-punto { display: flex; align-items: center; gap: 12px; margin-top: 12px; max-width: 460px; color: var(--tenue); font-size: 13px; font-weight: 600; }
+.riprendi-punto .barra-vista { flex: 0 0 160px; margin: 0; height: 4px; }
 .per-stagione { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; max-width: 620px; }
 .ps-riga { display: grid; grid-template-columns: 96px 1fr minmax(200px, auto); gap: 14px; align-items: center; font-size: 13.5px; }
 .ps-riga b { font-weight: 750; }

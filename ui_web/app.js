@@ -392,14 +392,14 @@ function collegaFile() {
 }
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
-async function puntoDaRiprendere(cerca) {
+async function puntoDaRiprendere(cerca, cosa = "") {
   let h;
   try { h = await homeFresca(); } catch (e) { return; }
   const c = ((h && h.continua) || []).find(cerca), azioni = $(".scheda-info .azioni");
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
   if (!c || !pct || !azioni || $(".riprendi-punto")) return;
   azioni.insertAdjacentHTML("afterend", `<div class="riprendi-punto"><span class="barra-vista" role="progressbar" aria-label="Punto in cui ti eri fermato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
-    <span>${c.resto ? `Mancano ${esc(c.resto)} min` : `${pct}% visto`}</span></div>`);
+    <span>Sei arrivato qui${cosa ? " in " + esc(cosa) : ""} · ${c.resto ? `mancano ${esc(c.resto)} min` : `${pct}% visto`}</span></div>`);
 }
 
 // ------------------------------------------------------------------ scheda serie
@@ -448,7 +448,7 @@ async function paginaSerie(id) {
     <div id="cast"></div>
   </div>`;
   disegnaStagioni();
-  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep);
+  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep));
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
 }

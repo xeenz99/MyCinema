@@ -129,7 +129,7 @@ document.addEventListener("change", (ev) => {
     });
   }
   const el = ev.target.closest("[data-imposta]");
-  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) avviso("Salvato"); });
+  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) avviso(t("raccolta.saved", "Saved")); });
 });
 document.addEventListener("click", (ev) => {
   const s = ev.target.closest("[data-segmento]");
@@ -658,37 +658,37 @@ P.raccolta = () => apri(async () => {
       <p class="spiega">${t("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
         <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : `<div class="s warn">${t("raccolta.folder_missing", "Folder not found")}</div>`}</div>
-        <div class="fine">${segmenti(c.percorso, ["Sposta", "Copia"], c.modo === "copia" ? "Copia" : "Sposta", "data-modo")}
-          <button type="button" class="tondo" style="width:34px;height:34px" aria-label="Togli" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
-        || '<div class="mini-vuoto">Nessuna cartella: aggiungine una.</div>'}</div>
-      <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + "Aggiungi cartella…", 'id="b-agg-cart"')}
+        <div class="fine">${segmenti(c.percorso, [t("raccolta.move", "Move"), t("raccolta.copy", "Copy")], c.modo === "copia" ? t("raccolta.copy", "Copy") : t("raccolta.move", "Move"), "data-modo")}
+          <button type="button" class="tondo" style="width:34px;height:34px" aria-label="${t("raccolta.remove", "Remove")}" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
+        || `<div class="mini-vuoto">${t("raccolta.no_sources", "No folders: add one.")}</div>`}</div>
+      <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + t("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
         ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
     </section>
-    ${d.dubbi.length ? `<section class="riquadro"><div class="r-testa"><h3>Da controllare</h3>${etic(String(d.dubbi.length), "warn")}</div>
-      <p class="spiega">Non sono sicuro di questi: non li sposto finché non me lo dici tu. Con le notifiche sul telefono accese puoi rispondere anche da lì («Va bene» o «Lascia stare»).</p>
+    ${d.dubbi.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("raccolta.review", "Needs review")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
+      <p class="spiega">${t("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
-        <div class="fine">${v.nuovo ? bp(TICK + "Va bene", `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp("Nome serie…", `data-nome="${i}"`, "piccolo") : ""}
-          ${bp("Lascia stare", `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("")}</div></section>` : ""}
-    <section class="riquadro"><h3>Ultimi arrivi</h3>
+        <div class="fine">${v.nuovo ? bp(TICK + t("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(t("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+          ${bp(t("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("")}</div></section>` : ""}
+    <section class="riquadro"><h3>${t("raccolta.recent", "Recent additions")}</h3>
       <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o) => `<div class="riga"><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
-        <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? "copiato" : "spostato"}</div></div>
-        <div class="fine">${bp(IC.annulla + "Annulla", `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
-        : '<div class="mini-vuoto">Ancora niente. Aggiungi una cartella e premi «Raccogli ora».</div>'}</div></section>
+        <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? t("raccolta.copied", "copied") : t("raccolta.moved", "moved")}</div></div>
+        <div class="fine">${bp(IC.annulla + t("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
+         : `<div class="mini-vuoto">${t("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div></section>
   </div>`;
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
   $("#b-dest").onclick = async () => {
     const r = await fai("raccolta_destinazione");
     if (!r.ok) { if (r.errore) avviso(r.errore, "errore"); return; }
-    avviso("Destinazione cambiata");
-    if (r.chiede_libreria && await conferma("Vuoi che anche la libreria (MyCinema e Jellyfin) usi questa cartella? Le cartelle vecchie restano visibili in Jellyfin, ma MyCinema leggerà solo la nuova.", "Sì, usa anche la libreria")) {
+    avviso(t("raccolta.destination_changed", "Destination changed"));
+    if (r.chiede_libreria && await conferma(t("raccolta.use_library_confirm", "Should the library (MyCinema and Jellyfin) also use this folder? Old folders remain visible in Jellyfin, but MyCinema will read only the new one."), t("raccolta.use_library_yes", "Yes, use it for the library"))) {
       const x = await fai("raccolta_libreria_segue");
-      if (x.ok) { HOME = null; avviso(x.avviso || "Libreria aggiornata", x.avviso ? "errore" : undefined); } else if (x.errore) avviso(x.errore, "errore");
+      if (x.ok) { HOME = null; avviso(x.avviso || t("raccolta.library_updated", "Library updated"), x.avviso ? "errore" : undefined); } else if (x.errore) avviso(x.errore, "errore");
     }
     P.raccolta();
   };
   if ($("#b-dest-pred")) $("#b-dest-pred").onclick = async () => { await fai("raccolta_destinazione_predefinita"); P.raccolta(); };
-  $("#b-agg-cart").onclick = async () => { const r = await fai("raccolta_aggiungi"); if (r.ok) { avviso("Cartella aggiunta"); P.raccolta(); } };
+  $("#b-agg-cart").onclick = async () => { const r = await fai("raccolta_aggiungi"); if (r.ok) { avviso(t("raccolta.folder_added", "Folder added")); P.raccolta(); } };
   $$("[data-suggerita]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", { percorso: b.dataset.suggerita }); P.raccolta(); });
   $$("[data-togli-cart]").forEach((b) => b.onclick = async () => { await fai("raccolta_togli", { percorso: b.dataset.togliCart }); P.raccolta(); });
   $$("[data-modo]").forEach((b) => b.onclick = async () => {
@@ -700,13 +700,13 @@ P.raccolta = () => apri(async () => {
   $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente }); P.raccolta(); });
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];
-    const r = await chiedi("Nome della serie", esc(v.rel), [{ testo: "Come si chiama la serie?", esempio: "es. The Last of Us" }]);
+    const r = await chiedi(t("raccolta.series_name", "Series name"), esc(v.rel), [{ testo: t("raccolta.series_name_question", "What is the series called?"), esempio: "e.g. The Last of Us" }]);
     if (r && r[0].trim()) fai("raccolta_nome", { sorgente: v.sorgente, nome: r[0].trim() });
   });
   $$("[data-annulla]").forEach((b) => b.onclick = async () => {
     const o = d.storico.find((x) => x.i === +b.dataset.annulla);
     const r = await fai("raccolta_annulla", { i: o.i, nuovo: o.nuovo });
-    if (r.ok) { avviso("Annullato: " + o.nuovo); HOME = null; P.raccolta(); }
+    if (r.ok) { avviso(t("raccolta.undone", "Undone: {name}").replace("{name}", o.nuovo)); HOME = null; P.raccolta(); }
   });
 });
 

@@ -522,7 +522,7 @@ def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
 
     # La sessione ottenuta via proxy HTTPS riceve Secure; la stessa intestazione falsificata dalla LAN no.
     inviati = []
-    server.accedi = lambda pin, nome, ip: ("token-test", None)
+    server.accedi = lambda pin, nome, ip, modo="": ("token-test", None)
     h.path = "/api/accedi"
     h.headers.update({"Content-Length": "13", "User-Agent": "Chrome", "X-Forwarded-Proto": "https"})
     h.rfile = io.BytesIO(b'{"pin":"123"}')

@@ -21,7 +21,7 @@ class ProveIstanzaUnica(unittest.TestCase):
             sfondo.PORTA = {porta}
             sfondo.istanza_unica(lambda: None)
             print("PRIMA", flush=True)
-            time.sleep(3)
+            time.sleep(10)  # mantiene vivo il proprietario della porta anche su runner CI lenti
         """)
         return subprocess.Popen([sys.executable, "-c", codice], stdout=subprocess.PIPE, text=True)
 

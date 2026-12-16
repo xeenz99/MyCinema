@@ -429,10 +429,12 @@ class ProveLingua(unittest.TestCase):
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
                 self.assertIn(f't("{chiave}"', blocco)
+        self.assertIn('t("settings.update_available_title"', js)
+        self.assertIn('t("settings.update_available_body"', js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
-            self.assertTrue(all(k in catalogo for k in chiavi))
+            self.assertTrue(all(k in catalogo for k in chiavi + ("settings.update_available_title", "settings.update_available_body")))
 
     def test_pagina_controllo_file_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))

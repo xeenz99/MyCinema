@@ -106,6 +106,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Cromo());
 
         String indirizzo = prefs.getString(CHIAVE_INDIRIZZO, null);
+        // All'avvio si manda subito il segnale di risveglio (Wake on LAN) al PC: se dorme si accende mentre l'app
+        // carica (la pagina «Il PC non risponde» riprova da sola); se è già acceso il segnale non fa niente.
+        if (savedInstanceState == null) svegliaPc(true);
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else if (indirizzo == null) {
@@ -190,11 +193,14 @@ public class MainActivity extends Activity {
     }
 
     /** Wake on LAN: «pacchetto magico» (6×FF + 16 volte il MAC) in broadcast sulla rete di casa, porte 9 e 7. */
-    private void svegliaPc() {
+    private void svegliaPc() { svegliaPc(false); }
+
+    /** silenzioso: all'avvio dell'app, senza avvisi né ricaricamenti (se il PC è già acceso non succede niente). */
+    private void svegliaPc(boolean silenzioso) {
         final String mac = prefs.getString("mac", null);
         final String casa = prefs.getString(CHIAVE_INDIRIZZO, "");
         if (mac == null) return;
-        Toast.makeText(this, "Sveglio il PC… riprovo tra 20 secondi", Toast.LENGTH_LONG).show();
+        if (!silenzioso) Toast.makeText(this, "Sveglio il PC… riprovo tra 20 secondi", Toast.LENGTH_LONG).show();
         new Thread(() -> {
             try {
                 byte[] m = new byte[6];
@@ -222,7 +228,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { /* niente: si riprova comunque */ }
         }).start();
-        web.postDelayed(() -> web.reload(), 20000);
+        if (!silenzioso) web.postDelayed(() -> web.reload(), 20000);
     }
 
     private class Navigazione extends WebViewClient {
@@ -449,16 +455,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        inPausaDa = System.currentTimeMillis();
         CookieManager.getInstance().flush();
         // nel riquadro PiP il video deve continuare
         boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
         if (!pip) web.onPause();
     }
 
+    private long inPausaDa = 0;
+
     @Override
     protected void onResume() {
         super.onResume();
         web.onResume();
+        // tornando nell'app dopo un po' (il PC potrebbe essersi addormentato): di nuovo il segnale di risveglio
+        if (inPausaDa > 0 && System.currentTimeMillis() - inPausaDa > 5 * 60 * 1000) svegliaPc(true);
+        inPausaDa = 0;
     }
 
     @Override

@@ -1779,3 +1779,19 @@ html, body, a, button, input, select, label, [role="button"], .player-web, .play
 /* nel riquadro PiP dell'app si vede solo il video, a tutto schermo, anche se era ridotto */
 .player-web.mini.in-pip { inset: 0 !important; width: auto !important; border-radius: 0; border: 0; }
 @media (min-width: 900px) { .player-web.mini { bottom: 20px !important; right: 20px !important; width: 400px !important; } }
+/* doppio tocco ±10 */
+.player-doppio { position: absolute; z-index: 5; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 18px; border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; font-weight: 700; font-size: 13px; pointer-events: none; }
+.player-doppio.sx { left: 12%; } .player-doppio.dx { right: 12%; }
+.player-doppio svg { width: 30px; height: 30px; }
+.player-doppio[hidden] { display: none !important; }
+.player-web.mini .player-doppio { display: none !important; }
+/* «Sigla saltata · Annulla» e interruttore nel pannello ⚙ */
+.player-saltata { position: absolute; z-index: 7; left: 18px; bottom: 96px; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px;
+  border-radius: 999px; background: rgba(15, 15, 20, .88); border: 1px solid rgba(255, 255, 255, .18); color: #fff; font-weight: 700; }
+.player-saltata[hidden] { display: none !important; }
+.player-saltata .bp { min-height: 36px; padding: 0 14px; }
+.player-interruttore { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.player-interruttore input { width: 20px; height: 20px; accent-color: var(--accento); }
+.player-web.mini .player-saltata, .player-web.in-pip .player-saltata { display: none !important; }
+.player-web.mini.in-pip { transform: none !important; opacity: 1 !important; }

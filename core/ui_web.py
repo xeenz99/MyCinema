@@ -514,6 +514,19 @@ class Server:
 
     ultimo_telefono = 0.0
 
+    def rileggi_continua(self):
+        """Dopo la chiusura del player: rilegge da Jellyfin «Continua a guardare» (in sottofondo, dopo un attimo
+        perché Jellyfin registri la posizione), così la Home mostra subito il punto giusto."""
+        def lavora():
+            time.sleep(2.5)
+            try:
+                a = self.dati.arc()
+                if getattr(a, "analisi", None) is not None and hasattr(a, "_leggi_jellyfin"):
+                    a._leggi_jellyfin()
+            except Exception:
+                logging.debug("rilettura di Continua a guardare", exc_info=True)
+        threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()
+
     def telefono_attivo(self, secondi=10 * 60):
         """True se il telefono (web app o app Android) ha usato MyCinema negli ultimi «secondi»."""
         return bool(self.ultimo_telefono) and time.monotonic() - self.ultimo_telefono < secondi
@@ -839,7 +852,10 @@ class Server:
                         pos = (q.get("pos") or [""])[0]
                         if u.path == "/api/video/ping":
                             return self._manda(200, {"ok": player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")})
-                        return self._manda(200, {"ok": player.chiudi(sid, pos)})
+                        chiusa = player.chiudi(sid, pos)
+                        if chiusa:
+                            server.rileggi_continua()
+                        return self._manda(200, {"ok": chiusa})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                 try:

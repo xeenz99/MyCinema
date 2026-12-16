@@ -992,6 +992,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
+    '<label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> Salta la sigla da sola</label>' +
+    '<label class="player-traccia">Velocità <select data-player-velocita aria-label="Velocità di riproduzione"><option value="0.75">0,75×</option><option value="1" selected>Normale</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select></label>' +
     '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
     '<div class="player-pip-barra" aria-hidden="true"><i></i></div><div class="player-pip-tempo" aria-hidden="true"></div>' +
     '<div class="player-carica" aria-hidden="true"></div>' +
@@ -1075,6 +1077,17 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     video.load();
     if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
   };
+  // Audio e sottotitoli scelti si ricordano per ogni serie (per lingua e nome: gli indici cambiano da un episodio all'altro)
+  const chiaveTracce = dati.serie ? "mycinema-tracce-" + dati.serie : null;
+  const leggiTracce = () => { try { return chiaveTracce ? JSON.parse(localStorage.getItem(chiaveTracce) || "null") : null; } catch (e) { return null; } };
+  const salvaTracce = (parte) => {
+    if (!chiaveTracce) return;
+    try { localStorage.setItem(chiaveTracce, JSON.stringify(Object.assign(leggiTracce() || {}, parte))); } catch (e) { /* niente */ }
+  };
+  const descrivi = (t) => t ? { lingua: t.lingua || "", nome: t.nome || "" } : null;
+  const trovaTraccia = (elenco, pref) => !pref ? null
+    : elenco.find((t) => (t.lingua || "") === pref.lingua && (t.nome || "") === pref.nome)
+      || elenco.find((t) => pref.lingua && (t.lingua || "") === pref.lingua) || null;
   const impostaTracce = (info) => {
     const audio = info.audio || [];
     stato.audio = null;
@@ -1110,8 +1123,27 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       sottotitoliSelect.appendChild(opzione);
     }
     subWrap.hidden = sottotitoli.length === 0;
+    const pref = leggiTracce();
+    if (pref && !stato.tracceRicordate) {
+      if (pref.sottotitoli === "off") stato.sottotitolo = null;
+      else if (pref.sottotitoli) {
+        const t = trovaTraccia(sottotitoli.filter((x) => x.url && !x.immagine && !x.non_disponibile), pref.sottotitoli);
+        if (t) stato.sottotitolo = String(t.indice);
+      }
+    }
     const scelta = Array.from(sottotitoliSelect.options).find((o) => o.dataset.indice === stato.sottotitolo && !o.disabled);
     if (scelta) sottotitoliSelect.value = scelta.value;
+    // audio ricordato diverso da quello proposto: si riparte con quello (una volta per episodio)
+    if (pref && pref.audio && !stato.tracceRicordate && !stato.audioEsplicito) {
+      const t = trovaTraccia(audio, pref.audio);
+      if (t && Number(t.indice) !== stato.audio) setTimeout(() => {
+        if (stato.chiuso) return;
+        audioSelect.value = String(t.indice);
+        audioSelect.dispatchEvent(new Event("change"));
+      }, 0);
+    }
+    stato.tracceRicordate = true;
+    stato.tracceInfo = info;
   };
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
@@ -1237,13 +1269,22 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.sid = null;
       stato.audio = Number(audioSelect.value);
       stato.audioEsplicito = true;
+      salvaTracce({ audio: descrivi((stato.tracceInfo?.audio || []).find((t) => Number(t.indice) === stato.audio)) });
       await avviaFlusso(da);
     } finally { audioSelect.disabled = false; }
   });
   sottotitoliSelect.addEventListener("change", () => {
     stato.sottotitolo = sottotitoliSelect.selectedOptions[0]?.dataset.indice || null;
+    salvaTracce({ sottotitoli: stato.sottotitolo === null ? "off"
+      : descrivi((stato.tracceInfo?.sottotitoli || []).find((t) => String(t.indice) === stato.sottotitolo)) });
     applicaSottotitoli();
   });
+  // velocità: vale per tutto il video (anche dopo un cambio audio, che ricarica il flusso)
+  const velocitaSelect = $("[data-player-velocita]", root);
+  stato.velocita = 1;
+  velocitaSelect.addEventListener("change", () => { stato.velocita = Number(velocitaSelect.value) || 1; video.playbackRate = stato.velocita; });
+  video.addEventListener("loadedmetadata", () => { if (stato.velocita !== 1) video.playbackRate = stato.velocita; });
+  video.addEventListener("ratechange", () => { if (stato.velocita && video.playbackRate !== stato.velocita && !video.seeking) video.playbackRate = stato.velocita; });
   $(".player-chiudi", root).onclick = () => chiudiPlayer();
   root.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-azione]");
@@ -1349,6 +1390,33 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const s = segmenti().find((x) => x.tipo === pulsanteSalta.dataset.tipo && x.inizio === Number(pulsanteSalta.dataset.inizio));
     pulsanteSalta.hidden = true;
     if (s) video.currentTime = Math.max(0, Math.min((video.duration || Infinity) - 1, s.fine - stato.offset));
+  });
+  // «Salta la sigla da sola» (scelta ricordata su questo dispositivo): appena parte la sigla si salta, con «Annulla»
+  const saltaAuto = $("[data-player-salta-auto]", root);
+  try { saltaAuto.checked = localStorage.getItem("mycinema-salta-auto") === "1"; } catch (e) { /* niente */ }
+  saltaAuto.addEventListener("change", () => { try { localStorage.setItem("mycinema-salta-auto", saltaAuto.checked ? "1" : "0"); } catch (e) { /* niente */ } });
+  const sigleSaltate = new Set();
+  const avvisoSaltata = document.createElement("div");
+  avvisoSaltata.className = "player-saltata"; avvisoSaltata.hidden = true;
+  avvisoSaltata.innerHTML = '<span>Sigla saltata</span><button type="button" class="bp">Annulla</button>';
+  root.appendChild(avvisoSaltata);
+  let timerSaltata = null, ultimaSaltata = null;
+  $("button", avvisoSaltata).addEventListener("click", (e) => {
+    e.stopPropagation();
+    avvisoSaltata.hidden = true;
+    if (ultimaSaltata) video.currentTime = Math.max(0, ultimaSaltata.inizio - stato.offset);
+  });
+  video.addEventListener("timeupdate", () => {
+    if (!saltaAuto.checked || !video.currentSrc || video.paused) return;
+    const pos = stato.offset + video.currentTime;
+    const s = segmenti("sigla").find((x) => pos >= x.inizio && pos < x.fine - 2);
+    if (!s || sigleSaltate.has(s.inizio)) return;
+    sigleSaltate.add(s.inizio);   // una volta sola: con «Annulla» la sigla si può guardare
+    ultimaSaltata = s;
+    video.currentTime = Math.max(0, Math.min((video.duration || Infinity) - 1, s.fine - stato.offset));
+    avvisoSaltata.hidden = false;
+    clearTimeout(timerSaltata);
+    timerSaltata = setTimeout(() => { avvisoSaltata.hidden = true; }, 5000);
   });
   video.addEventListener("timeupdate", () => {
     if (!video.currentSrc) return;
@@ -1461,11 +1529,86 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.addEventListener("touchend", fineGesto, { passive: true });
   root.addEventListener("touchcancel", fineGesto, { passive: true });
   video.addEventListener("click", (e) => { if (gestoFatto) { e.stopImmediatePropagation(); gestoFatto = false; } }, true);
+  // Doppio tocco sul video: a sinistra −10 s, a destra +10 s (come su YouTube/Netflix), con un segnale sul lato
+  let ultimoTocco = { t: 0, lato: "" };
+  const segnaleDoppio = document.createElement("div");
+  segnaleDoppio.className = "player-doppio"; segnaleDoppio.hidden = true;
+  root.appendChild(segnaleDoppio);
+  let timerDoppio = null;
+  video.addEventListener("click", (e) => {
+    if (root.classList.contains("mini") || root.classList.contains("bloccato") || !matchMedia("(pointer: coarse)").matches) return;
+    const r = video.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const lato = x < r.width * 0.4 ? "sx" : x > r.width * 0.6 ? "dx" : "";
+    const ora = Date.now();
+    if (lato && ultimoTocco.lato === lato && ora - ultimoTocco.t < 320) {
+      e.stopImmediatePropagation();
+      ultimoTocco = { t: 0, lato: "" };
+      const passo = lato === "sx" ? -10 : 10;
+      video.currentTime = Math.max(0, Math.min((video.duration || Infinity) - 1, video.currentTime + passo));
+      segnaleDoppio.className = "player-doppio " + lato;
+      segnaleDoppio.innerHTML = (lato === "sx" ? PIC.indietro : PIC.avanti) + "<span>" + (lato === "sx" ? "−10 s" : "+10 s") + "</span>";
+      segnaleDoppio.hidden = false;
+      clearTimeout(timerDoppio);
+      timerDoppio = setTimeout(() => { segnaleDoppio.hidden = true; }, 650);
+      return;
+    }
+    ultimoTocco = { t: ora, lato };
+  }, true);
   video.addEventListener("click", (e) => {
     if (!root.classList.contains("mini")) return;
     e.stopImmediatePropagation();
+    if (miniTrascinato) { miniTrascinato = false; return; }   // era un trascinamento, non un tocco
     riduciPlayer(false);
   }, true);
+  // Mini-player: si trascina dove si vuole; scorrendolo di lato con decisione si chiude (come su YouTube)
+  let miniTocco = null, miniTrascinato = false;
+  const miniSposta = { x: 0, y: 0 };
+  const applicaSposta = (x, y) => { root.style.transform = (x || y) ? `translate(${x}px, ${y}px)` : ""; };
+  root.addEventListener("touchstart", (e) => {
+    if (!root.classList.contains("mini") || e.touches.length !== 1 || e.target.closest("button")) { miniTocco = null; return; }
+    const t = e.touches[0];
+    miniTocco = { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, dy: 0 };
+    root.style.transition = "none";
+  }, { passive: true });
+  root.addEventListener("touchmove", (e) => {
+    if (!miniTocco) return;
+    const t = e.touches[0];
+    miniTocco.dx = t.clientX - miniTocco.x; miniTocco.dy = t.clientY - miniTocco.y;
+    if (Math.abs(miniTocco.dx) + Math.abs(miniTocco.dy) < 8) return;
+    miniTrascinato = true;
+    e.preventDefault();
+    applicaSposta(miniSposta.x + miniTocco.dx, miniSposta.y + miniTocco.dy);
+    root.style.opacity = String(Math.max(0.35, 1 - Math.abs(miniTocco.dx) / 400));
+  }, { passive: false });
+  const fineMini = () => {
+    if (!miniTocco) return;
+    const { dx, dy, t } = miniTocco;
+    miniTocco = null;
+    root.style.transition = "transform .2s ease, opacity .2s ease";
+    const veloce = Date.now() - t < 300 && Math.abs(dx) > 60;
+    if (miniTrascinato && Math.abs(dx) > Math.abs(dy) * 1.5 && (Math.abs(dx) > 150 || veloce)) {
+      applicaSposta(miniSposta.x + (dx > 0 ? 500 : -500), miniSposta.y + dy);
+      root.style.opacity = "0";
+      setTimeout(() => chiudiPlayer(), 200);
+      return;
+    }
+    root.style.opacity = "";
+    if (!miniTrascinato) return;
+    // resta dove l'hai lasciato, ma sempre dentro lo schermo
+    const r = root.getBoundingClientRect();
+    const margine = 8;
+    let x = miniSposta.x + dx, y = miniSposta.y + dy;
+    if (r.left < margine) x += margine - r.left;
+    if (r.right > innerWidth - margine) x -= r.right - (innerWidth - margine);
+    if (r.top < margine) y += margine - r.top;
+    if (r.bottom > innerHeight - margine) y -= r.bottom - (innerHeight - margine);
+    miniSposta.x = x; miniSposta.y = y;
+    applicaSposta(x, y);
+    setTimeout(() => { miniTrascinato = false; }, 350);
+  };
+  root.addEventListener("touchend", fineMini, { passive: true });
+  root.addEventListener("touchcancel", fineMini, { passive: true });
 
   // --- Riquadro sopra le altre app (Picture-in-Picture): Chrome/Android/PC con l'API standard, iPhone con Safari ---
   const pipStandard = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
@@ -1558,6 +1701,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.chiuso || si === root.classList.contains("mini")) return;
     stato.mini = si;
     root.classList.toggle("mini", si);
+    root.style.transition = ""; root.style.opacity = "";
+    applicaSposta(si ? miniSposta.x : 0, si ? miniSposta.y : 0);
     if (si) {
       $(".player-pannello", root).hidden = true;
       if (root.classList.contains("bloccato")) bloccaTocchi(false);
@@ -1734,6 +1879,9 @@ function esciSchermoIntero() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 async function chiudiPlayer() {
+  // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
+  HOME_T = 0;
+  setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; vai(); } }, 3500);
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   stato.chiuso = true;

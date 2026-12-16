@@ -29,6 +29,12 @@ jobs:
             const note = fs.readFileSync('NOVITA.md', 'utf8')
             if (note.split(/\r?\n/)[0] !== '# Novità della versione ' + versione)
               throw Error('Mancano le note della beta')
+            const corrente = note.split(/^## Novità della /m)[0]
+            const prove = corrente.split(/^## COSA PROVARE\r?$/m)[1]?.split(/^## /m)[0]
+            if (!prove || !['PC', 'Telefono', 'TV'].every(d => prove.includes('**' + d + '**')))
+              throw Error('Mancano le prove concrete per PC, telefono o TV')
+            if (!/^## Problemi noti\r?$/m.test(corrente))
+              throw Error('Manca la sezione dei problemi noti')
             const ramo = 'hardening/stabilita-1.7.x'
             const {data} = await github.rest.actions.listWorkflowRuns({
               ...context.repo, workflow_id: 'prove.yml', branch: ramo,
@@ -79,4 +85,6 @@ jobs:
           foreach ($file in $exe, $apk) {
             if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Pacchetto mancante o vuoto" }
           }
-          gh release create $env:GITHUB_REF_NAME $exe $apk --verify-tag --prerelease --title "MyCinema $v" --notes-file NOVITA.md
+          $note = (Get-Content NOVITA.md -Raw -Encoding utf8) -split '(?m)^## Novità della ', 2
+          $note[0].Trim() | Set-Content note-beta.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME $exe $apk --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md

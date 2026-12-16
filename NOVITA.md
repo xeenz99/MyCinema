@@ -4,6 +4,12 @@
 - Il registro del PC oscura i parametri di accesso riconosciuti per la web app, Jellyfin e i servizi esterni, anche quando compaiono nei dettagli di un errore.
 - L’installer Windows e l’APK Android provengono dallo stesso collaudo. Se uno dei due manca o le prove falliscono, la beta non viene pubblicata.
 
+## COSA PROVARE
+
+- **PC** — Installa la beta sopra la versione attuale, riapri MyCinema e verifica che profilo, preferenze e ultimi episodi visti siano rimasti al loro posto.
+- **Telefono** — Aggiorna l’app Android con l’APK della beta oppure apri la web app. Seleziona lo stesso profilo del PC, avvia un episodio, mettilo in pausa dopo qualche minuto e torna alla scheda. Controlla che mostri il punto raggiunto.
+- **TV** — Apri Jellyfin con lo stesso utente e riprendi l’episodio dal punto lasciato sul telefono. Verifica che il video non ricominci dall’inizio e che audio e sottotitoli siano selezionabili.
+
 ## Problemi noti
 
 La correzione della migrazione non riapre le importazioni già segnate come concluse dalle versioni precedenti.

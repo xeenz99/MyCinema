@@ -1654,6 +1654,27 @@ class Pagine:
                       "testo": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci "
                                "a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si "
                                "collega, apri Tailscale sul PC e controlla che risulti «Connected»."})
+        # I testi della procedura TV/Streaming vengono tradotti sul server, mantenendo invariati i dati dinamici.
+        from core.lingua import t as _t
+        traduzioni = {"Jellyfin acceso":"streaming.sum.jellyfin_on","Jellyfin non pronto":"streaming.sum.jellyfin_not_ready","Rete pubblica: la TV non vede il PC":"streaming.sum.public_network","Risveglio":"streaming.sum.wake","Risveglio da attivare":"streaming.sum.wake_enable","Scheda video":"streaming.sum.gpu","Scheda video spenta":"streaming.sum.gpu_off","Salta intro":"streaming.sum.skip_intro","Salta intro spento":"streaming.sum.skip_intro_off","Fuori casa":"streaming.sum.away","Fuori casa non attivo":"streaming.sum.away_off","pronto":"streaming.state.ready","da fare":"streaming.state.todo","rete pubblica":"streaming.state.public_network","sulla TV":"streaming.state.on_tv","nessun cavo":"streaming.state.no_cable","attivo":"streaming.state.active","da attivare":"streaming.state.enable","consigliato":"streaming.state.recommended","riserva":"streaming.state.backup","con TMDB":"streaming.state.with_tmdb","serve TMDB":"streaming.state.need_tmdb","tutti attivi":"streaming.state.all_active","da sistemare":"streaming.state.fix","a posto":"streaming.state.ok","installato":"streaming.state.installed","da installare":"streaming.state.install","fatto":"streaming.state.done","sul telefono":"streaming.state.phone","indirizzo pronto":"streaming.state.address_ready","dopo l'accesso":"streaming.state.after_login","importante":"streaming.state.important","Jellyfin sul PC":"streaming.conf.jellyfin_title","Apri Jellyfin":"streaming.conf.open_jellyfin","Aggiorna librerie":"streaming.conf.refresh_libraries","Installa e configura":"streaming.conf.install_configure","App sulla TV Samsung":"streaming.conf.tv_app","Rendi privata la rete":"streaming.conf.make_private","Risveglio dal riposo":"streaming.conf.wake_title","Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo via cavo.":"streaming.conf.no_wired_card","Il PC non si sospende?":"streaming.conf.wake_question","Attiva il risveglio":"streaming.conf.enable_wake","Funziona già":"streaming.conf.already_works","Scheda video per lo streaming":"streaming.conf.gpu_title","Attiva la scheda video":"streaming.conf.enable_gpu","Se il PC non si sveglia":"streaming.conf.if_pc_not_wake","Riposo automatico":"streaming.comfort.sleep_title","Riposo dopo":"streaming.comfort.sleep_after","Tienilo sveglio mentre guardo":"streaming.comfort.keep_awake","Se si sveglia e nessuno lo usa, torna a dormire":"streaming.comfort.sleep_if_idle","Torna a dormire dopo":"streaming.comfort.sleep_again_after","«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto metto in pausa e torno dov'eri":"streaming.comfort.awake_prompt","«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare":"streaming.comfort.movie_prompt","Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro in corso, nessun gioco a schermo intero)":"streaming.comfort.auto_sleep","Salta la sigla":"streaming.comfort.skip_title","Saghe sulla TV":"streaming.comfort.saga_title","Crea le saghe ora":"streaming.comfort.create_sagas","Extra di Jellyfin":"streaming.comfort.extra_title","Attiva tutto":"streaming.comfort.enable_all","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.comfort.preview_line","PC leggero":"streaming.comfort.pc_light","Sistema":"streaming.comfort.setup","Tailscale sul PC":"streaming.away.pc_title","Installa Tailscale":"streaming.away.install","Accedi":"streaming.away.sign_in","Accedi a Tailscale":"streaming.away.sign_in_tailscale","Tailscale sul telefono":"streaming.away.phone_title","Nell'app Jellyfin del telefono":"streaming.away.jellyfin_phone","Copia l'indirizzo":"streaming.away.copy_address","Da sapere":"streaming.away.know"}
+        def traduci(valore):
+            if not isinstance(valore, str):
+                return valore
+            for originale, chiave in traduzioni.items():
+                valore = valore.replace(originale, _t(chiave))
+            return valore
+        pezzi = [(traduci(testo), colore) for testo, colore in pezzi]
+        for gruppo in (conf, com, fuori):
+            for passo in gruppo:
+                for campo in ("titolo", "stato", "testo"):
+                    if campo in passo:
+                        passo[campo] = traduci(passo[campo])
+                for pulsante in passo.get("pulsanti", []):
+                    pulsante["testo"] = traduci(pulsante.get("testo", ""))
+                for opzione in passo.get("opzioni", []):
+                    opzione["testo"] = traduci(opzione.get("testo", ""))
+        problema = _t("streaming.tab_setup", "Setup") if problema else None
+
         return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
                 "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
 

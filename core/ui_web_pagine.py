@@ -593,7 +593,7 @@ class Pagine:
                 return None
             img = lambda k, base=tmdb.IMG: base + r[k] if r.get(k) else None   # noqa: E731
             d = {"tmdb": tid, "voto": round(r.get("vote_average") or 0, 1) or None,
-                 "generi": _generi.lista_it([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
+                 "generi": _generi.lista_attiva([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
                  "immagine": img("poster_path"), "sfondo": img("backdrop_path", tmdb.SFONDO_GRANDE),
                  "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{tid}?language=it-IT"}
             if tipo == "film":
@@ -736,7 +736,7 @@ class Pagine:
                             if not r.get("id"):
                                 continue
                             voce = tmdb._film(r) if tipo_tmdb == "movie" else tmdb._serie_breve(r)
-                            voce["generi"] = _generi.lista_it([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
+                            voce["generi"] = _generi.lista_attiva([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
                             risultati.append({"tipo_tmdb": tipo_tmdb, "tipo": "film" if tipo_tmdb == "movie" else
                                               ("anime" if tmdb._anime(r) else "serie"), **voce})
                 return risultati
@@ -1151,7 +1151,7 @@ class Pagine:
                     "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
                     "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_it(i.get("generi"), 4),
+                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_attiva(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
                     "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),

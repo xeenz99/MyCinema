@@ -201,14 +201,14 @@ def _film(r):
             "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
             "sfondo": SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None,
             "voto": round(r.get("vote_average") or 0, 1) or None, "anime": _anime(r),
-            "url": f"https://www.themoviedb.org/movie/{r['id']}?language=it-IT", "tipo": "film"}
+            "url": f"https://www.themoviedb.org/movie/{r['id']}?language={lingua_tmdb()}", "tipo": "film"}
 
 
 def _serie_breve(r):
     return {"id": r["id"], "nome": r.get("name") or r.get("original_name", ""), "anno": (r.get("first_air_date") or "")[:4],
             "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
             "voto": round(r.get("vote_average") or 0, 1) or None, "anime": _anime(r),
-            "url": f"https://www.themoviedb.org/tv/{r['id']}?language=it-IT", "tipo": "serie"}
+            "url": f"https://www.themoviedb.org/tv/{r['id']}?language={lingua_tmdb()}", "tipo": "serie"}
 
 
 def generi(tipo):
@@ -463,7 +463,7 @@ def persona(id_persona, precisa=True):
                             "voto": round(r.get("vote_average") or 0, 1) or None,
                             "trama": r.get("overview") or "", "immagine": IMG + r["poster_path"],
                             "noto": (r.get("vote_count") or 0, r.get("popularity") or 0),
-                            "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language=it-IT"}
+                            "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{r['id']}?language={lingua_tmdb()}"}
     # i più conosciuti prima (voti ricevuti, non la popolarità del momento che premia i talk show)
     titoli = sorted(titoli.values(), key=lambda t: (-t["noto"][0], -t["noto"][1]))
     for t in titoli:

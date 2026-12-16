@@ -24,7 +24,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -55,7 +54,10 @@ jobs:
           echo "KS_FILE=$KS" >> "$GITHUB_ENV"
       - name: Compila l'APK
         working-directory: android
-        run: gradle --no-daemon --stacktrace assembleRelease -PversioneNome="$VERSIONE"
+        # l'SDK Android è già sul runner (ANDROID_HOME)
+        run: |
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+          gradle --no-daemon --stacktrace assembleRelease -PversioneNome="$VERSIONE"
       - name: Prepara il file
         run: |
           mkdir -p uscita

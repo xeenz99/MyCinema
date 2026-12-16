@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `db0a3105a308839fa38482a85deccc952780aee3` (registro aggiornato dopo beta.10).
+- HEAD aggiornato: `IN AGGIORNAMENTO` (correzioni mirate prove Blocco 24 dopo beta.10).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -34,6 +34,8 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Run `49799838750` sul commit `536ece367258380391c96cc85f93591be601f9e2`, ROSSA per due problemi indipendenti: `prove_sicurezza_ui_web.py` confrontava un messaggio solo italiano mentre il runner Windows usa la lingua inglese; `foto_web.py` eseguiva `--dump-dom` senza attesa esplicita del completamento delle chiamate asincrone, perciò l'audit non vedeva i testi della pagina Impostazioni. Cataloghi, prove lingua, suite e controlli Tailscale/generi erano verdi.
+- Correzione in corso: l'asserzione sicurezza confronta `lingua.t("server.solo_pc")`, verificando la traduzione attiva; l'audit DOM aggiunge un'attesa headless esplicita di 20 secondi prima di controllare il markup renderizzato.
 - Run rossa analizzata: `49788260192`, commit testato `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.
 - Causa: due asserzioni obsolete in `prove/prove_accessibilita_web.py` non riconoscevano le etichette accessibili localizzate. Il codice applicativo usa già `web.episode_open_details` e `web.cast`; nessuna regressione funzionale dimostrata.
 - Correzione: aggiornate le asserzioni per verificare le nuove stringhe localizzabili, mantenendo i controlli su tastiera, carosello condiviso e descrizione accessibile.
@@ -69,4 +71,4 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nei commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` e `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca`; verificata la regola che mantiene `maximum-scale=1`, `user-scalable=no` e `setSupportZoom(false)`.
 
 ## Prossimo passo
-Prima di proseguire rileggere le istruzioni aggiornate e questo registro; chiudere il Blocco 24, risolvendo l'audit DOM `foto_web.py` e verificando le CI. Poi preparare `chatgpt/consigliati` da Blocco 24 + hardening aggiornato. Nessun lavoro sullo schermo intero PC.
+Controllare la nuova CI al prossimo punto utile; se l'audit DOM resta rosso, usare l'esito e il DOM diagnostico per correggere la causa senza abbassare i controlli. Poi completare il censimento delle stringhe e chiudere Blocco 24. Solo dopo passare a Consigliati. Nessun lavoro sullo schermo intero PC.

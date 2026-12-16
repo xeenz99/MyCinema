@@ -9,6 +9,7 @@ import time
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import lingua
 from core.ui_web import Server
 from core.ui_web_pagine import riepilogo_credenziali_jellyfin
 
@@ -206,7 +207,7 @@ def prova_elenco_azioni_dal_telefono():
     assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14"}
     for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
         r = Pagine.fai(p, {"azione": nome, "_remoto": True})
-        assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)
+        assert r == {"ok": False, "errore": lingua.t("server.solo_pc")}, (nome, r)
     r = Pagine.fai(p, {"azione": "imposta", "chiave": "notifiche", "valore": False, "_remoto": True})
     assert r == {"ok": False, "errore": "Questa si fa dal PC."}
     for chiave in ("tmdb_chiave", "cartella_media", "jellyfin_password", "web_pin", "web_sessioni"):

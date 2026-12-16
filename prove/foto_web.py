@@ -657,7 +657,7 @@ try:
             _audit_lingue[_codice][_nome] = {"screenshot": os.path.basename(_dest), "errori_js": []}
         _cmd = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
                 f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1200",
-                "--virtual-time-budget=15000", "--dump-dom", base + "#/impostazioni/generale"]
+                "--virtual-time-budget=15000", "--timeout=20000", "--dump-dom", base + "#/impostazioni/generale"]
         _r = subprocess.run(_cmd, timeout=120, capture_output=True, text=True,
                             encoding="utf-8", errors="replace")
         _dom = _r.stdout or ""

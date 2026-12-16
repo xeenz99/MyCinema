@@ -12,6 +12,7 @@ sys.path.insert(0, ROOT)
 os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_generi_"))
 
 from core.ui_web_pagine import Pagine  # noqa: E402
+from core.ui_web import Dati  # noqa: E402
 
 
 def dati_finti():
@@ -101,6 +102,19 @@ def prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua():
     return "nome inglese e italiano accettati sia con interfaccia italiana sia inglese"
 
 
+def prova_generi_nella_lingua_attiva_nella_home_web():
+    dati = Dati(SimpleNamespace())
+    serie = {"nome": "Serie test", "locale": {1: {1: "episodio.mkv"}}, "stagioni": {},
+             "info": {"generi": ["Drama"], "nome": "Serie test"}}
+    with patch("core.lingua.lingua_attiva", return_value="en"):
+        r = dati._serie_breve(serie)
+    assert r["generi"] == ["Drama"], r["generi"]
+    with patch("core.lingua.lingua_attiva", return_value="it"):
+        r = dati._serie_breve(serie)
+    assert r["generi"] == ["Dramma"], r["generi"]
+    return "i generi restituiti dalla Home web seguono la lingua selezionata"
+
+
 def prova_discover_server_side_senza_esporre_chiave():
     p = pagina_finta()
     def chiama(percorso, **_kw):
@@ -152,7 +166,7 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 def main():
     prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
              prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua,
-             prova_discover_server_side_senza_esporre_chiave,
+             prova_generi_nella_lingua_attiva_nella_home_web, prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())

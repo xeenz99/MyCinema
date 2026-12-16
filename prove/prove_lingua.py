@@ -74,7 +74,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         self.assertIn("document.documentElement.lang = LINGUA_WEB;", js)
         self.assertNotIn("document.documentElement.lang = codice;", js)
-        self.assertIn('DOMContentLoaded", async () => { await caricaLinguaWeb(); vai();', js)
+        self.assertIn('DOMContentLoaded", async () => { await caricaLinguaWeb(); registraServiceWorker(); vai();', js)
         self.assertNotIn("\ncaricaLinguaWeb();\n", js)
         self.assertIn('await caricaLinguaWeb(); registraServiceWorker(); vai();', js)
         self.assertIn('register("/sw.js?lang=" + lingua)', js)
@@ -166,7 +166,7 @@ class ProveLingua(unittest.TestCase):
                 percorso = os.path.join(radice, "prove", modulo)
                 risultato = subprocess.run(
                     [sys.executable, percorso], cwd=radice, env=env,
-                    capture_output=True, text=True, timeout=90
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90
                 )
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")

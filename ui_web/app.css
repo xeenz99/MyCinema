@@ -1799,3 +1799,7 @@ html, body, a, button, input, select, label, [role="button"], .player-web, .play
 .player-interruttore input { width: 20px; height: 20px; accent-color: var(--accento); }
 .player-web.mini .player-saltata, .player-web.in-pip .player-saltata { display: none !important; }
 .player-web.mini.in-pip { transform: none !important; opacity: 1 !important; }
+
+/* PC: schermo intero della finestra (cornice integrata) e barra del player trascinabile */
+body.cornice .player-web:not(.mini) .player-titolo { cursor: default; }
+body.pc-pieno #comandi-finestra, body.pc-pieno #bordo-alto { display: none !important; }

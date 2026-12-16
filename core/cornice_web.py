@@ -39,10 +39,28 @@ if WINDOWS:
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
     user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
 
+    class WINDOWPLACEMENT(ctypes.Structure):
+        _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("showCmd", wintypes.UINT),
+                    ("ptMinPosition", wintypes.POINT), ("ptMaxPosition", wintypes.POINT),
+                    ("rcNormalPosition", wintypes.RECT)]
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                    ("dwFlags", wintypes.DWORD)]
+
+    user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(WINDOWPLACEMENT)]
+    user32.SetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(WINDOWPLACEMENT)]
+    user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user32.MonitorFromWindow.restype = wintypes.HMONITOR
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+
     class NCCALCSIZE_PARAMS(ctypes.Structure):
         _fields_ = [("rgrc", wintypes.RECT * 3), ("lppos", ctypes.c_void_p)]
 
-GWL_WNDPROC = -4
+GWL_WNDPROC, GWL_STYLE = -4, -16
+WS_OVERLAPPEDWINDOW = 0x00CF0000
+SWP_SCHERMO = 0x0200 | 0x0020   # NOOWNERZORDER | FRAMECHANGED
+MONITOR_DEFAULTTONEAREST = 2
 WM_NCCALCSIZE, WM_NCLBUTTONDOWN, WM_SYSCOMMAND, WM_CLOSE = 0x0083, 0x00A1, 0x0112, 0x0010
 HTCAPTION, HTTOP = 2, 12
 SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE = 3, 6, 9
@@ -126,6 +144,30 @@ class Cornice:
     def chiudi(self):
         user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
 
+    def schermo_intero(self, si):
+        """Schermo intero vero (il video copre tutto il monitor, barra di Windows compresa): tolgo bordi e
+        barra e porto la finestra alle misure del monitor; all'uscita torna com'era (anche se era ingrandita)."""
+        pieno = getattr(self, "_pieno", None)
+        if si and pieno is None:
+            stile = int(_GetLong(self.hwnd, GWL_STYLE) or 0)
+            posto = WINDOWPLACEMENT()
+            posto.length = ctypes.sizeof(WINDOWPLACEMENT)
+            user32.GetWindowPlacement(self.hwnd, ctypes.byref(posto))
+            info = MONITORINFO()
+            info.cbSize = ctypes.sizeof(MONITORINFO)
+            user32.GetMonitorInfoW(user32.MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST), ctypes.byref(info))
+            self._pieno = (stile, posto)
+            _SetLong(self.hwnd, GWL_STYLE, stile & ~WS_OVERLAPPEDWINDOW)
+            r = info.rcMonitor
+            user32.SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_SCHERMO)
+        elif not si and pieno is not None:
+            stile, posto = pieno
+            self._pieno = None
+            _SetLong(self.hwnd, GWL_STYLE, stile)
+            user32.SetWindowPlacement(self.hwnd, ctypes.byref(posto))
+            user32.SetWindowPos(self.hwnd, None, 0, 0, 0, 0, SWP_FLAGS)
+        return getattr(self, "_pieno", None) is not None
+
 
 class ApiFinestra:
     """Quello che la pagina può chiedere alla finestra (window.pywebview.api.*)."""
@@ -172,6 +214,11 @@ class ApiFinestra:
     def chiudi(self):
         if self._cornice:
             self._cornice.chiudi()
+
+    def schermo_intero(self, si):
+        if not self._cornice:
+            return False
+        return bool(self._nel_thread(lambda: self._cornice.schermo_intero(bool(si))))
 
 
 def hwnd_finestra(w, titolo):

@@ -1,4 +1,13 @@
-# Novità della versione 1.8.0-beta.7
+# Novità della versione 1.8.0-beta.8
+
+Ottava beta della 1.8.0: correzioni al player sul PC e a «Continua a guardare».
+
+- **Schermo intero sul PC:** il pulsante (o il tasto F) ora porta il video su tutto il monitor; Esc o lo stesso pulsante tornano alla finestra com'era.
+- **La finestra si sposta anche col video aperto:** trascina dalla barra in alto del player (dove c'è il titolo); doppio clic per ingrandirla.
+- **«Continua a guardare» con una sola scheda per serie:** se stai guardando un episodio non compare anche quello dopo.
+- **La barretta sotto «Continua» dice cosa indica:** «Sei arrivato qui in S01E14 · mancano 12 min».
+
+## Novità della 1.8.0-beta.7
 
 Settima beta della 1.8.0: lo stesso punto di ripresa su PC, telefono e app, e qualche comodità in più.
 

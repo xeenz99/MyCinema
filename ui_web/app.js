@@ -1335,7 +1335,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (az === "pip") attivaPip();
     else if (az === "rotazione") cambiaRotazione();
     else if (az === "mini") riduciPlayer(true);
-    else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
+    else if (az === "schermo") { if (cornicePc()) alternaSchermoIntero(root); else if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
       const nomeTv = stato.nome;
@@ -1742,6 +1742,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     root.style.transition = ""; root.style.opacity = "";
     applicaSposta(si ? miniSposta.x : 0, si ? miniSposta.y : 0);
     if (si) {
+      if (PC_PIENO) schermoInteroPc(false);
       $(".player-pannello", root).hidden = true;
       if (root.classList.contains("bloccato")) bloccaTocchi(false);
       root.classList.remove("telefono-pieno", "comandi-nascosti");
@@ -1835,15 +1836,23 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   stato.tasti = (ev) => {
     if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
     if (root.classList.contains("bloccato") && ev.key !== "Escape") { ev.preventDefault(); return; }
-    if (ev.key === "Escape") { ev.preventDefault(); chiudiPlayer(); }
+    if (ev.key === "Escape") { ev.preventDefault(); if (PC_PIENO) schermoInteroPc(false); else chiudiPlayer(); }
     else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
       ev.preventDefault();
       if (ev.key === " ") video.paused ? video.play().catch(() => {}) : video.pause();
       else if (ev.key === "ArrowLeft") video.currentTime = Math.max(0, video.currentTime - 10);
       else if (ev.key === "ArrowRight") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
-      else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {}); }
+      else alternaSchermoIntero(root);
     }
   };
+  // PC con cornice integrata: la barra alta del player (titolo) sposta la finestra; doppio clic la ingrandisce
+  root.addEventListener("mousedown", (ev) => {
+    const f = cornicePc();
+    if (!f || ev.button !== 0 || PC_PIENO || stato.mini) return;
+    if (!(ev.target === root || (ev.target instanceof Element && ev.target.closest(".player-titolo")))) return;
+    if (ev.target === root && ev.clientY > 70) return;
+    if (ev.detail >= 2) f.ingrandisci(); else f.trascina();
+  });
   document.addEventListener("keydown", stato.tasti);
   if (anteprima) {
     impostaTracce({
@@ -1911,7 +1920,23 @@ document.addEventListener("fullscreenchange", () => {
     setTimeout(() => { if (PLAYER && !PLAYER.chiuso && !(PLAYER.inPip && PLAYER.inPip()) && !document.fullscreenElement) chiudiPlayer(); }, 250);
   }
 });
+// Finestra di MyCinema sul PC (cornice integrata): lo schermo intero del browser riempirebbe solo la finestra,
+// quindi lo chiede alla finestra stessa, che copre tutto il monitor.
+let PC_PIENO = false;
+function cornicePc() { return document.body.classList.contains("cornice") && window.pywebview && window.pywebview.api; }
+async function schermoInteroPc(si) {
+  const f = cornicePc();
+  if (!f || !f.schermo_intero) return false;
+  try { PC_PIENO = !!(await f.schermo_intero(!!si)); } catch (e) { PC_PIENO = false; }
+  document.body.classList.toggle("pc-pieno", PC_PIENO);
+  return true;
+}
+function alternaSchermoIntero(root) {
+  if (cornicePc()) return schermoInteroPc(!PC_PIENO);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {});
+}
 function esciSchermoIntero() {
+  if (PC_PIENO) schermoInteroPc(false);
   if (ANDROID) { android("schermoIntero", false); android("schermoAcceso", false); android("videoInCorso", false); android("luminosita", -1); }
   try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

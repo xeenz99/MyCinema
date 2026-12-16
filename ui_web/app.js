@@ -204,6 +204,8 @@ async function paginaHome() {
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
+      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="Titolo precedente">${ICONE.sx}</button>
+      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="Titolo successivo">${ICONE.dx}</button>` : ""}
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
@@ -267,6 +269,7 @@ function avviaHero(ev) {
   };
   mostra(0);
   punti.forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
+  $$(".hero-freccia", hero).forEach((b) => b.addEventListener("click", () => { mostra(i + Number(b.dataset.heroPasso)); riparti(); }));
   hero.addEventListener("mouseenter", () => hero.classList.add("in-pausa"));
   hero.addEventListener("mouseleave", () => { if (!hero.contains(document.activeElement)) riparti(); });
   hero.addEventListener("focusin", () => hero.classList.add("in-pausa"));
@@ -278,19 +281,23 @@ function avviaHero(ev) {
     punti[i]?.focus();
     riparti();
   });
-  hero.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch") return;
-    toccoX = e.clientX;
+  // Scorrimento col dito: eventi touch, perché il browser annulla i pointer appena il gesto diventa uno scorrimento.
+  // Conta solo un gesto soprattutto orizzontale (in verticale la pagina scorre come sempre).
+  let toccoY = null;
+  hero.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { toccoX = null; return; }
+    toccoX = e.touches[0].clientX; toccoY = e.touches[0].clientY;
     hero.classList.add("in-pausa");
   }, { passive: true });
-  hero.addEventListener("pointerup", (e) => {
+  hero.addEventListener("touchend", (e) => {
     if (toccoX === null) return;
-    const delta = e.clientX - toccoX;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - toccoX, dy = t.clientY - toccoY;
     toccoX = null;
-    if (Math.abs(delta) > 45) mostra(i + (delta < 0 ? 1 : -1));
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) mostra(i + (dx < 0 ? 1 : -1));
     riparti();
   }, { passive: true });
-  hero.addEventListener("pointercancel", () => { toccoX = null; riparti(); }, { passive: true });
+  hero.addEventListener("touchcancel", () => { toccoX = null; riparti(); }, { passive: true });
   riparti();
 }
 function collegaFile() {
@@ -873,17 +880,28 @@ function cardOnline(t, rif) {
 
 // ------------------------------------------------------------------ player web locale
 let PLAYER = null, HLS_SCRIPT = null;
+// App Android di MyCinema: espone luminosità e volume veri, schermo acceso, schermo intero e PiP del telefono.
+const ANDROID = (typeof window !== "undefined" && window.MyCinemaAndroid) || null;
+window.mycinemaComando = (cmd) => { if (PLAYER && !PLAYER.chiuso && PLAYER.comando) PLAYER.comando(String(cmd)); };
+const android = (nome, ...arg) => { try { return ANDROID && typeof ANDROID[nome] === "function" ? ANDROID[nome](...arg) : undefined; } catch (e) { return undefined; } };
 // icone del player (SVG, nitide a ogni dimensione)
 const PIC = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
-  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.2 6.3v11.4a.6.6 0 0 1-.95.49L3.1 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49zM20.4 6.3v11.4a.6.6 0 0 1-.95.49L12.3 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49z" fill="currentColor"/></svg>',
-  avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L13.75 5.81a.6.6 0 0 0-.95.49zM3.6 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L4.55 5.81a.6.6 0 0 0-.95.49z" fill="currentColor"/></svg>',
+  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   ingranaggio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   schermo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   successivo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.5v11a1 1 0 0 0 1.5.85l8.2-5.5a1 1 0 0 0 0-1.7L7.5 5.65A1 1 0 0 0 6 6.5z" fill="currentColor"/><rect x="16.5" y="5.5" width="2.5" height="13" rx="1" fill="currentColor"/></svg>',
   tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  lucchetto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  aperto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  rotazione: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M3.5 13.5a8.5 8.5 0 0 0 6 7"/><path d="M7.2 21.2 9.5 20.5 8.8 18.2"/><path d="M20.5 10.5a8.5 8.5 0 0 0-6-7"/><path d="M16.8 2.8 14.5 3.5l.7 2.3"/></g></svg>',
+  rotazioneBloccata: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="9" rx="1.6"/><rect x="15.5" y="15" width="6" height="5" rx="1"/><path d="M16.8 15v-1.4a1.7 1.7 0 0 1 3.4 0V15"/></g></svg>',
+  pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor"/></svg>',
+  sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 };
 function caricaHlsLocale() {
   if (window.Hls) return Promise.resolve(window.Hls);
@@ -937,12 +955,18 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
     '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
+    '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
+    '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
+    '<button type="button" data-azione="rotazione" aria-label="Rotazione: bloccata in orizzontale" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
     '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
-    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>';
+    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
+    '<div class="player-pip-barra" aria-hidden="true"><i></i></div>' +
+    '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
+    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
   document.body.appendChild(root);
   // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
   // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:
@@ -961,7 +985,43 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const posizione = stato.offset + video.currentTime;
     tempo.textContent = fmt(posizione) + " / " + fmt(durata);
     barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
+    const pipBarra = $(".player-pip-barra i", root);
+    if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
+    aggiornaSessioneMedia(durata, posizione);
   };
+  // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
+  // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
+  const saltaDi = (secondi) => { video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + secondi)); };
+  const vaiAlSecondo = (assoluto) => {
+    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, Number(assoluto) - stato.offset));
+  };
+  let ultimoStatoMedia = 0;
+  function aggiornaSessioneMedia(durata, posizione) {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+    const ora = Date.now();
+    if (ora - ultimoStatoMedia < 1000) return;
+    ultimoStatoMedia = ora;
+    try {
+      if (durata > 0) navigator.mediaSession.setPositionState({ duration: durata, playbackRate: video.playbackRate || 1,
+                                                              position: Math.max(0, Math.min(durata, posizione)) });
+    } catch (e) { /* niente */ }
+  }
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: nome || "MyCinema", artist: "MyCinema" }); } catch (e) { /* niente */ }
+    const azione = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* non supportata */ } };
+    azione("play", () => video.play().catch(() => {}));
+    azione("pause", () => video.pause());
+    azione("seekbackward", (d) => saltaDi(-((d && d.seekOffset) || 10)));
+    azione("seekforward", (d) => saltaDi((d && d.seekOffset) || 10));
+    azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
+  }
+  stato.comando = (cmd) => {
+    if (cmd === "indietro") saltaDi(-10);
+    else if (cmd === "avanti") saltaDi(10);
+    else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+  };
+  video.addEventListener("play", () => android("statoRiproduzione", true));
+  video.addEventListener("pause", () => android("statoRiproduzione", false));
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
@@ -1152,6 +1212,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
     else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+    else if (az === "blocca") bloccaTocchi(true);
+    else if (az === "pip") attivaPip();
+    else if (az === "rotazione") cambiaRotazione();
     else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
@@ -1166,11 +1229,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
   // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
-  function pingaPosizione() {
+  function pingaPosizione(uscendo = false) {
     if (!stato.sid || stato.chiuso) return;
     const pos = Number(stato.posizione);
     const extra = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
-    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST" }).catch(() => {});
+    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST", keepalive: uscendo === true }).catch(() => {});
   }
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
   video.addEventListener("playing", pingaPosizione);
@@ -1266,10 +1329,225 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   video.addEventListener("play", mostraComandi);
   video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
-  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true, stato.posizione); };
+
+  // --- Telefono: scorrendo in verticale a sinistra si regola la luminosità, a destra il volume ---
+  // Una pagina web non può cambiare la luminosità del telefono: si schiarisce o scurisce l'immagine del video.
+  const indicatore = $(".player-indicatore", root);
+  let timerIndicatore = null, gesto = null, gestoFatto = false;
+  // Nell'app Android si regola la luminosità VERA dello schermo (0,01–1) e il volume di sistema.
+  const LUM_MIN = ANDROID ? 0.01 : 0.2, LUM_MAX = ANDROID ? 1 : 1.5;
+  let luminosita = 1;
+  if (ANDROID) { const l = Number(android("luminositaAttuale")); luminosita = l > 0 ? l : 0.5; }
+  else { try { const l = parseFloat(localStorage.getItem("mycinema-luminosita")); if (l >= LUM_MIN && l <= LUM_MAX) luminosita = l; } catch (e) { /* niente */ } }
+  const applicaLuminosita = () => {
+    if (ANDROID) { android("luminosita", luminosita); return; }
+    video.style.filter = luminosita === 1 ? "" : `brightness(${luminosita.toFixed(2)})`;
+  };
+  if (!ANDROID) applicaLuminosita();
+  const mostraIndicatore = (tipo, frazione, testo) => {
+    $("[data-indicatore-icona]", indicatore).innerHTML = tipo === "luce" ? PIC.sole : PIC.volume;
+    $("[data-indicatore-livello]", indicatore).style.height = Math.round(Math.max(0, Math.min(1, frazione)) * 100) + "%";
+    $("[data-indicatore-testo]", indicatore).textContent = testo;
+    indicatore.classList.toggle("a-destra", tipo === "volume");
+    indicatore.hidden = false;
+    clearTimeout(timerIndicatore);
+    timerIndicatore = setTimeout(() => { indicatore.hidden = true; }, 900);
+  };
+  root.addEventListener("touchstart", (e) => {
+    gesto = null;
+    if (root.classList.contains("bloccato") || e.touches.length !== 1) return;
+    if (e.target.closest("button, input, select, label, .player-prossimo, .player-errore, .player-pannello")) return;
+    const t = e.touches[0], r = root.getBoundingClientRect();
+    // i bordi in alto e in basso sono dei gesti di sistema (tendina, barra di navigazione)
+    if (t.clientY < r.top + 36 || t.clientY > r.bottom - 36) return;
+    const sinistra = t.clientX < r.left + r.width / 2;
+    gesto = { x: t.clientX, y: t.clientY, altezza: r.height, tipo: sinistra ? "luce" : "volume", attivo: false,
+              inizio: sinistra ? luminosita : (ANDROID ? Number(android("volumeAttuale")) || 0 : video.volume) };
+  }, { passive: true });
+  root.addEventListener("touchmove", (e) => {
+    if (!gesto || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - gesto.x, dy = gesto.y - t.clientY;
+    if (!gesto.attivo) {
+      if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      gesto.attivo = true; gesto.y = t.clientY; gestoFatto = true;
+      return;
+    }
+    e.preventDefault();
+    const passo = dy / Math.max(160, gesto.altezza * 0.75);
+    if (gesto.tipo === "luce") {
+      luminosita = Math.max(LUM_MIN, Math.min(LUM_MAX, gesto.inizio + passo * (LUM_MAX - LUM_MIN)));
+      if (!ANDROID && Math.abs(luminosita - 1) < 0.04) luminosita = 1;   // aggancio al valore normale
+      applicaLuminosita();
+      mostraIndicatore("luce", (luminosita - LUM_MIN) / (LUM_MAX - LUM_MIN), Math.round(luminosita * 100) + "%");
+    } else {
+      const v = Math.max(0, Math.min(1, gesto.inizio + passo));
+      if (ANDROID) {
+        android("volume", v);
+        mostraIndicatore("volume", v, Math.round(v * 100) + "%");
+        return;
+      }
+      video.volume = v; video.muted = v === 0;
+      const vol = $('[data-azione="volume"]', root); if (vol) vol.value = String(v);
+      // iPhone: il volume del video lo decidono solo i tasti
+      if (Math.abs(video.volume - v) > 0.01) mostraIndicatore("volume", 1, "Usa i tasti del volume");
+      else mostraIndicatore("volume", v, Math.round(v * 100) + "%");
+    }
+  }, { passive: false });
+  const fineGesto = () => {
+    if (gesto && gesto.attivo && gesto.tipo === "luce" && !ANDROID) { try { localStorage.setItem("mycinema-luminosita", String(luminosita)); } catch (e) { /* niente */ } }
+    gesto = null;
+    setTimeout(() => { gestoFatto = false; }, 350);
+  };
+  root.addEventListener("touchend", fineGesto, { passive: true });
+  root.addEventListener("touchcancel", fineGesto, { passive: true });
+  video.addEventListener("click", (e) => { if (gestoFatto) { e.stopImmediatePropagation(); gestoFatto = false; } }, true);
+
+  // --- Riquadro sopra le altre app (Picture-in-Picture): Chrome/Android/PC con l'API standard, iPhone con Safari ---
+  const pipStandard = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
+  const pipSafari = typeof video.webkitSupportsPresentationMode === "function" && video.webkitSupportsPresentationMode("picture-in-picture");
+  $('[data-azione="pip"]', root).hidden = !(pipStandard || pipSafari || android("pipDisponibile"));
+  const inPip = () => document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  stato.inPip = inPip;
+  const attivaPip = async () => {
+    if (ANDROID) { android("pip"); return; }
+    try {
+      if (inPip()) {
+        if (document.exitPictureInPicture && document.pictureInPictureElement) await document.exitPictureInPicture();
+        else if (pipSafari) video.webkitSetPresentationMode("inline");
+        return;
+      }
+      if (pipStandard) await video.requestPictureInPicture();
+      else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
+    } catch (e) { mostraIndicatore("volume", 0, "Riquadro non disponibile"); }
+  };
+  stato.pipAndroid = (e) => { root.classList.toggle("in-pip", !!(e && e.detail)); };
+  window.addEventListener("mycinema-pip", stato.pipAndroid);
+  // Tornando dal riquadro il player torna a schermo intero e in orizzontale sul telefono. Il browser però lo concede
+  // solo dopo un tocco: se non riesce da solo compare un grande pulsante «Tocca per tornare a schermo intero».
+  const tornaPieno = document.createElement("button");
+  tornaPieno.type = "button";
+  tornaPieno.className = "player-torna-pieno";
+  tornaPieno.hidden = true;
+  tornaPieno.innerHTML = PIC.schermo + "<span>Tocca per tornare a schermo intero</span>";
+  root.appendChild(tornaPieno);
+  tornaPieno.addEventListener("click", (e) => {
+    e.stopPropagation();
+    tornaPieno.hidden = true;
+    schermoInteroOrizzontale(root, true);
+  });
+  const ripristinaPieno = () => {
+    if (stato.chiuso || !matchMedia("(pointer: coarse)").matches || ANDROID) return;
+    if (!stato.soloSchermoIntero && !appSchermoIntero()) return;
+    schermoInteroOrizzontale(root, true);
+    setTimeout(() => {
+      if (stato.chiuso || inPip()) return;
+      const pieno = !!document.fullscreenElement || appSchermoIntero();
+      const verticale = matchMedia("(orientation: portrait)").matches;
+      tornaPieno.hidden = pieno && !verticale;
+    }, 500);
+  };
+  stato.ripristinaPieno = ripristinaPieno;
+  video.addEventListener("leavepictureinpicture", ripristinaPieno);
+  document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) tornaPieno.hidden = true; });
+  const quandoRuota = () => { if (!matchMedia("(orientation: portrait)").matches && (document.fullscreenElement || appSchermoIntero())) tornaPieno.hidden = true; };
+  window.addEventListener("orientationchange", quandoRuota);
+  window.addEventListener("resize", quandoRuota);
+
+  // --- Blocco della rotazione: orizzontale bloccato (predefinito) oppure rotazione libera, ricordata sul telefono ---
+  const bRotazione = $('[data-azione="rotazione"]', root);
+  const mostraRotazione = () => {
+    const libera = rotazioneLibera();
+    bRotazione.innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
+    bRotazione.setAttribute("aria-pressed", String(!libera));
+    bRotazione.setAttribute("aria-label", libera ? "Rotazione libera: tocca per bloccare in orizzontale" : "Bloccato in orizzontale: tocca per la rotazione libera");
+    bRotazione.title = libera ? "Rotazione libera" : "Bloccato in orizzontale";
+  };
+  const cambiaRotazione = () => {
+    const libera = !rotazioneLibera();
+    try { localStorage.setItem("mycinema-rotazione-libera", libera ? "1" : "0"); } catch (e) { /* niente */ }
+    applicaRotazione();
+    mostraRotazione();
+    mostraIndicatore("volume", 0, libera ? "Rotazione libera" : "Orizzontale");
+    $("[data-indicatore-icona]", indicatore).innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
+  };
+  mostraRotazione();
+
+  // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
+  const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);
+  let timerBlocco = null;
+  const mostraSblocca = () => {
+    avvisoBlocco.hidden = false;
+    clearTimeout(timerBlocco);
+    timerBlocco = setTimeout(() => { avvisoBlocco.hidden = true; }, 2500);
+  };
+  const bloccaTocchi = (si) => {
+    root.classList.toggle("bloccato", si);
+    blocco.hidden = !si;
+    $(".player-pannello", root).hidden = true;
+    if (si) { if (root.contains(document.activeElement)) document.activeElement.blur(); mostraSblocca(); }
+    else { avvisoBlocco.hidden = true; clearTimeout(timerBlocco); mostraComandi(); }
+  };
+  stato.bloccaTocchi = bloccaTocchi;
+  blocco.addEventListener("click", (e) => {
+    if (e.target.closest(".player-sblocca")) { bloccaTocchi(false); return; }
+    mostraSblocca();
+  });
+  // Passando a un'altra app il browser può «congelare» la pagina (pagehide con persisted): la sessione resta aperta,
+  // si salva solo la posizione. La sessione si chiude solo quando la pagina viene davvero chiusa.
+  stato.pagehide = (e) => {
+    if (!stato.sid) return;
+    if (e && e.persisted) { pingaPosizione(true); return; }
+    chiudiSessionePlayer(stato.sid, true, stato.posizione);
+  };
+  // Tornando nell'app: se intanto la sessione è scaduta (timer fermi in sottofondo) o il video si è perso,
+  // riparte da solo dal punto in cui eri, invece dello schermo nero a 0:00.
+  let ripresaInCorso = false;
+  const controllaRitorno = async () => {
+    if (document.hidden || stato.chiuso || PLAYER !== stato || ripresaInCorso || !stato.sid) return;
+    ripresaInCorso = true;
+    try {
+      let viva = true;
+      try {
+        const r = await fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" });
+        viva = r.ok;
+      } catch (e) { viva = false; }
+      await new Promise((ok) => setTimeout(ok, 600));
+      if (stato.chiuso || PLAYER !== stato) return;
+      const perso = !!video.error || video.readyState === 0 || !video.currentSrc;
+      if (!viva || perso) await riprova();
+      if (appSchermoIntero() && matchMedia("(pointer: coarse)").matches) schermoInteroOrizzontale(root, true);
+    } finally { ripresaInCorso = false; }
+  };
+  // Schermo acceso durante la visione (anche nel riquadro PiP sopra MyCinema): Screen Wake Lock, dove esiste.
+  // Il browser lo toglie quando la pagina va in sottofondo: si richiede di nuovo al ritorno, se il video è in corso.
+  stato.blocchiSchermo = null;
+  const tieniAcceso = async () => {
+    if (ANDROID) { if (!stato.chiuso && !video.paused) { android("schermoAcceso", true); android("videoInCorso", true); } return; }
+    if (stato.chiuso || video.paused || document.hidden || stato.blocchiSchermo || !navigator.wakeLock) return;
+    try {
+      stato.blocchiSchermo = await navigator.wakeLock.request("screen");
+      stato.blocchiSchermo.addEventListener("release", () => { stato.blocchiSchermo = null; });
+    } catch (e) { stato.blocchiSchermo = null; }
+  };
+  const lasciaSpegnere = () => {
+    if (ANDROID) { android("schermoAcceso", false); android("videoInCorso", false); }
+    const b = stato.blocchiSchermo; stato.blocchiSchermo = null;
+    if (b) b.release().catch(() => {});
+  };
+  stato.lasciaSpegnere = lasciaSpegnere;
+  video.addEventListener("playing", tieniAcceso);
+  video.addEventListener("pause", lasciaSpegnere);
+  video.addEventListener("ended", lasciaSpegnere);
+  stato.visibilita = () => {
+    if (document.hidden) pingaPosizione(true); else { controllaRitorno(); tieniAcceso(); }
+  };
+  stato.pageshow = (e) => { if (e.persisted) controllaRitorno(); };
+  document.addEventListener("visibilitychange", stato.visibilita);
+  window.addEventListener("pageshow", stato.pageshow);
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {
     if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
+    if (root.classList.contains("bloccato") && ev.key !== "Escape") { ev.preventDefault(); return; }
     if (ev.key === "Escape") { ev.preventDefault(); chiudiPlayer(); }
     else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
       ev.preventDefault();
@@ -1294,20 +1572,60 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   }
   await avviaFlusso(riprendi || 0);
 }
+// App installata e aperta dall'icona: è già a schermo intero, quindi niente richiesta a Chrome (e niente suo avviso
+// «trascina dall'alto…»). Basta bloccare l'orizzontale; il tasto Indietro chiude il player grazie a una voce di cronologia.
+function rotazioneLibera() {
+  try { return localStorage.getItem("mycinema-rotazione-libera") === "1"; } catch (e) { return false; }
+}
+// Applica la scelta: nell'app Android lo fa l'app; nel browser serve lo schermo intero (o l'app installata).
+function applicaRotazione() {
+  const libera = rotazioneLibera();
+  if (ANDROID) { android("rotazioneLibera", libera); return; }
+  try {
+    if (libera) screen.orientation?.unlock?.();
+    else { const l = screen.orientation?.lock?.("landscape"); if (l && l.catch) l.catch(() => {}); }
+  } catch (e) { /* niente */ }
+}
+function appSchermoIntero() {
+  if (ANDROID) return true;   // nell'app Android lo schermo intero lo gestisce l'app, senza chiederlo al browser
+  try { return matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; }
+}
 function schermoInteroOrizzontale(el, telefono = false) {
+  if (appSchermoIntero()) {
+    // il player viene registrato subito dopo questa chiamata: si aspetta la fine del codice in corso
+    if (telefono) queueMicrotask(() => {
+      if (!PLAYER || PLAYER.root !== el || PLAYER.chiuso) return;
+      el.classList.add("telefono-pieno");
+      if (!PLAYER.voceIndietro) {
+        try { history.pushState({ mycinemaPlayer: true }, "", location.href); PLAYER.voceIndietro = true; } catch (e) { /* niente */ }
+      }
+    });
+    if (ANDROID) { if (telefono) { android("rotazioneLibera", rotazioneLibera()); android("schermoIntero", true); } return; }
+    applicaRotazione();
+    return;
+  }
   try {
     const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : null;
     if (p && p.then) p.then(() => {
       // sul telefono il player vive solo a schermo intero e in orizzontale: uscendo (Indietro) si chiude
       if (telefono && PLAYER && PLAYER.root === el) { PLAYER.soloSchermoIntero = true; el.classList.add("telefono-pieno"); }
+      if (rotazioneLibera()) return undefined;
       return screen.orientation?.lock?.("landscape");
     }).catch(() => {});
   } catch (e) { /* schermo intero non disponibile: resta nella pagina */ }
 }
+window.addEventListener("popstate", () => {
+  if (PLAYER && PLAYER.voceIndietro && !PLAYER.chiuso) { PLAYER.voceIndietro = false; chiudiPlayer(); }
+});
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) chiudiPlayer();
+  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) {
+    // passando al riquadro (PiP) il browser esce dallo schermo intero: il video deve continuare
+    if (PLAYER.inPip && PLAYER.inPip()) return;
+    setTimeout(() => { if (PLAYER && !PLAYER.chiuso && !(PLAYER.inPip && PLAYER.inPip()) && !document.fullscreenElement) chiudiPlayer(); }, 250);
+  }
 });
 function esciSchermoIntero() {
+  if (ANDROID) { android("schermoIntero", false); android("schermoAcceso", false); android("videoInCorso", false); android("luminosita", -1); }
   try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
@@ -1316,8 +1634,18 @@ async function chiudiPlayer() {
   if (!stato || stato.chiuso) return;
   stato.chiuso = true;
   esciSchermoIntero();
+  // chiuso con la X: toglie la voce di cronologia aggiunta all'apertura (così Indietro non «salta» una pagina)
+  if (stato.voceIndietro) { stato.voceIndietro = false; try { history.back(); } catch (e) { /* niente */ } }
   if (stato.ping) clearInterval(stato.ping);
   window.removeEventListener("pagehide", stato.pagehide);
+  if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
+  if (stato.lasciaSpegnere) stato.lasciaSpegnere();
+  if (stato.pipAndroid) window.removeEventListener("mycinema-pip", stato.pipAndroid);
+  if ("mediaSession" in navigator) {
+    for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
+    try { navigator.mediaSession.metadata = null; } catch (e) { /* niente */ }
+  }
+  if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();
   stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
@@ -1403,6 +1731,7 @@ async function vai() {
     : pagina === "film" ? "film"
     : pagina === "serie" ? "serie"
     : pagina;
+  setTimeout(() => { if (typeof segnaAltro === "function") segnaAltro(); }, 0);
   $$("#barra a[data-pagina]").forEach((a) => {
     const attiva = a.dataset.pagina === voceAttiva;
     a.classList.toggle("attiva", attiva);
@@ -1511,7 +1840,93 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
+window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+
+// App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
+async function preparaSveglia() {
+  if (!ANDROID) return;
+  try {
+    const d = await pagina("telefono_web");
+    if (d && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(d.mac || "")) android("memorizzaSveglia", d.mac);
+  } catch (e) { /* niente */ }
+}
+
+// ------------------------------------------------------------------ telefono: indirizzo sicuro
+// Aperto dal telefono con http (rete di casa) mentre l'indirizzo HTTPS di Tailscale è attivo: lo propone una volta
+// per sessione. Con https l'app si installa a schermo intero e lo schermo resta acceso durante i video.
+async function proponiHttps() {
+  try {
+    if (ANDROID || location.protocol !== "http:" || !matchMedia("(pointer: coarse)").matches) return;
+    if (sessionStorage.getItem("mycinema-https-visto")) return;
+  } catch (e) { return; }
+  let d;
+  try { d = await pagina("telefono_web"); } catch (e) { return; }
+  if (!d || !d.https || !/^https:\/\/[a-z0-9.-]+$/i.test(d.https)) return;
+  const box = document.createElement("div");
+  box.className = "banner-https";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Indirizzo sicuro disponibile");
+  box.innerHTML = `<div class="banner-https-testo"><b>Usa l'indirizzo sicuro</b>
+      <span>Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.</span></div>
+    <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">Apri</a><button type="button" class="b b-vetro" data-https-dopo>Non ora</button></div>`;
+  document.body.appendChild(box);
+  $("[data-https-dopo]", box).onclick = () => {
+    try { sessionStorage.setItem("mycinema-https-visto", "1"); } catch (e) { /* niente */ }
+    box.remove();
+  };
+}
+
+// ------------------------------------------------------------------ telefono: barra in basso
+// Cinque voci chiare con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello
+// con tutte le altre pagine divise per gruppo, Impostazioni compresa.
+const VOCI_PRINCIPALI = new Set(["home", "serie", "anime", "film"]);
+function menuTelefono() {
+  const barra = $("#barra");
+  if (!barra || $("#barra-altro")) return;
+  $$("#barra .voci a[data-pagina]").forEach((a) => { if (VOCI_PRINCIPALI.has(a.dataset.pagina)) a.classList.add("voce-principale"); });
+  const altro = document.createElement("button");
+  altro.type = "button";
+  altro.id = "barra-altro";
+  altro.setAttribute("aria-haspopup", "dialog");
+  altro.setAttribute("aria-expanded", "false");
+  altro.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span>';
+  $(".voci", barra).appendChild(altro);
+  // pannello: gruppi presi dai separatori del menu, più Impostazioni
+  const gruppi = [];
+  let corrente = { titolo: "", voci: [] };
+  $$(".voci > *", barra).forEach((el) => {
+    if (el.classList.contains("separatore")) { if (corrente.voci.length) gruppi.push(corrente); corrente = { titolo: el.textContent.trim(), voci: [] }; }
+    else if (el.matches("a[data-pagina]") && !VOCI_PRINCIPALI.has(el.dataset.pagina)) corrente.voci.push(el);
+  });
+  if (corrente.voci.length) gruppi.push(corrente);
+  const imp = $(".basso a[data-pagina]", barra);
+  if (imp) gruppi.push({ titolo: "", voci: [imp] });
+  const voceIndirizzo = ANDROID ? '<button type="button" class="foglio-voce" data-cambia-indirizzo><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Indirizzo del PC</span></button>' : "";
+  const foglio = document.createElement("div");
+  foglio.id = "foglio-altro";
+  foglio.hidden = true;
+  foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="Altre pagine"><div class="foglio-maniglia" aria-hidden="true"></div>' +
+    gruppi.map((g) => (g.titolo ? `<div class="foglio-titolo">${esc(g.titolo)}</div>` : '<div class="foglio-titolo foglio-vuoto"></div>') +
+      '<div class="foglio-griglia">' + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
+    (voceIndirizzo ? '<div class="foglio-griglia" style="margin-top:8px">' + voceIndirizzo + "</div>" : "") + "</div>";
+  document.body.appendChild(foglio);
+  const bIndirizzo = $("[data-cambia-indirizzo]", foglio);
+  if (bIndirizzo) bIndirizzo.onclick = () => android("cambiaIndirizzo");
+  const chiudi = () => { foglio.hidden = true; altro.setAttribute("aria-expanded", "false"); };
+  altro.onclick = () => { const apri = foglio.hidden; foglio.hidden = !apri; altro.setAttribute("aria-expanded", String(apri)); };
+  foglio.addEventListener("click", (e) => { if (e.target.closest("[data-chiudi-foglio], a")) chiudi(); });
+  window.addEventListener("hashchange", chiudi);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !foglio.hidden) chiudi(); });
+  segnaAltro();
+}
+function segnaAltro() {
+  const altro = $("#barra-altro");
+  if (!altro) return;
+  const attiva = $("#barra a[data-pagina].attiva");
+  const fuori = !!attiva && !VOCI_PRINCIPALI.has(attiva.dataset.pagina);
+  altro.classList.toggle("attiva", fuori);
+  $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
+}
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
 

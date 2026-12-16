@@ -1563,3 +1563,153 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Stato del tema Jellyfin */
 .tema-jellyfin-errore { color: var(--attenzione) !important; margin-top: 2px !important; }
+
+/* Carosello della Home: col dito si scorre in orizzontale (la pagina continua a scorrere in verticale);
+   sul PC due frecce ai lati, visibili passando col mouse. */
+.hero { touch-action: pan-y; }
+.hero-freccia {
+  position: absolute; z-index: 4; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .25); background: rgba(7, 7, 11, .55); color: #fff;
+  cursor: pointer; opacity: 0; transition: opacity .2s ease, background .2s ease;
+}
+.hero-freccia.sx { left: 6px; }
+.hero-freccia.dx { right: 6px; }
+.hero-freccia svg { width: 26px; height: 26px; stroke-width: 2.2; }
+.hero:hover .hero-freccia, .hero-freccia:focus-visible { opacity: 1; }
+.hero-freccia:hover { background: rgba(7, 7, 11, .85); }
+@media (pointer: coarse) { .hero-freccia { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-freccia { transition: none; } }
+
+/* Player: indicatore di luminosità/volume (gesti col dito) e blocco dei tocchi */
+.player-indicatore {
+  position: absolute; z-index: 1006; top: 50%; left: 9%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; min-width: 64px;
+  border-radius: 18px; background: rgba(7, 7, 11, .72); color: #fff; pointer-events: none;
+}
+.player-indicatore.a-destra { left: auto; right: 9%; }
+.player-indicatore svg { width: 24px; height: 24px; }
+.player-indicatore-barra { position: relative; width: 6px; height: 110px; border-radius: 6px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.player-indicatore-barra i { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 6px; }
+.player-indicatore b { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.player-blocco { position: absolute; inset: 0; z-index: 1010; background: transparent; touch-action: none; }
+.player-blocco-avviso {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 13px; text-shadow: 0 1px 4px #000;
+}
+.player-sblocca {
+  width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .35); background: rgba(7, 7, 11, .7); color: #fff;
+}
+.player-sblocca svg { width: 28px; height: 28px; }
+.player-web.bloccato .player-comandi, .player-web.bloccato .player-centro, .player-web.bloccato .player-chiudi,
+.player-web.bloccato .player-titolo, .player-web.bloccato .player-pannello, .player-web.bloccato .player-salta { visibility: hidden; }
+.player-web [data-azione="blocca"] svg { width: 20px; height: 20px; }
+/* Il blocco serve solo sui touch: sul PC il pulsante non compare */
+@media (pointer: fine) { .player-web [data-azione="blocca"] { display: none; } }
+
+/* Telefono in orizzontale: X sempre sopra il titolo (prima il titolo la copriva e non si poteva toccare);
+   comandi come Netflix: barra e tempo sulla stessa riga, sotto ⚙ e lucchetto a sinistra, episodio successivo a destra. */
+.player-chiudi { z-index: 6; }
+@media (max-height: 560px) {
+  .player-chiudi { z-index: 6; }
+  .player-comandi { justify-content: flex-start; align-items: center; column-gap: 10px; row-gap: 4px; padding: 26px 18px 10px; }
+  .player-comandi [data-azione="barra"] { order: -2; flex: 1 1 0; min-width: 0; }
+  .player-comandi [data-player-tempo] { order: -1; flex: 0 0 auto; min-width: 0; font-size: 13px; text-align: right; }
+  .player-comandi::after { content: ""; order: 0; flex-basis: 100%; height: 0; }   /* a capo dopo barra e tempo */
+  .player-comandi [data-azione="ingranaggio"] { order: 1; }
+  .player-comandi [data-azione="blocca"] { order: 2; }
+  .player-comandi [data-azione="pip"] { order: 2; }
+  .player-comandi [data-azione="rotazione"] { order: 2; }
+  .player-comandi [data-azione="schermo"] { order: 3; }
+  .player-comandi [data-azione="successivo"] { order: 4; margin-left: auto; }
+}
+.player-web [data-azione="pip"] svg { width: 22px; height: 22px; }
+.player-comandi [data-azione="pip"][hidden] { display: none; }
+
+/* Telefono: barra in basso con 5 voci chiare (icona + nome) e pannello «Altro» */
+#barra .voci #barra-altro, #foglio-altro { display: none; }
+@media (max-width: 640px) {
+  #barra .voci { overflow: visible; justify-content: space-around; gap: 0; }
+  #barra .voci > a:not(.voce-principale), #barra .voci > .separatore, #barra .basso { display: none !important; }
+  #barra .voci a.voce-principale, #barra .voci #barra-altro {
+    display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 54px; padding: 4px 2px; border: 0; border-radius: 12px; background: none; color: var(--tenue); font: inherit; cursor: pointer;
+  }
+  #barra .voci a.voce-principale span, #barra-altro span {
+    display: block !important; opacity: 1 !important; font-size: 11px; font-weight: 650; line-height: 1.1; white-space: nowrap;
+  }
+  #barra .voci a.voce-principale svg, #barra-altro svg { width: 23px; height: 23px; }
+  #barra-altro svg { fill: currentColor; stroke: none; }
+  #barra .voci a.voce-principale.attiva, #barra-altro.attiva, #barra-altro[aria-expanded="true"] { color: var(--testo); background: none; }
+  #barra .voci a.voce-principale.attiva svg, #barra-altro.attiva svg { color: var(--accento); }
+  #barra .voci a.voce-principale.attiva::before, #barra-altro.attiva::before {
+    content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; bottom: auto; width: auto; border-radius: 0 0 3px 3px; background: var(--accento);
+  }
+  #barra-altro { position: relative; }
+  #foglio-altro:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 25; }   /* sotto la barra: «Altro» resta toccabile */
+  .foglio-corpo { animation: foglio-su .22s ease-out; }
+  .foglio-velo { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+  .foglio-corpo {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 78vh; overflow-y: auto;
+    padding: 8px 16px calc(80px + env(safe-area-inset-bottom, 0px)); border-radius: 22px 22px 0 0;
+    background: #121218; border-top: 1px solid var(--bordo); box-shadow: 0 -20px 60px rgba(0, 0, 0, .6);
+  }
+  .foglio-maniglia { width: 40px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .25); margin: 4px auto 6px; }
+  .foglio-titolo { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); margin: 14px 4px 8px; }
+  .foglio-titolo.foglio-vuoto { margin: 6px 0; height: 1px; background: var(--bordo); }
+  .foglio-griglia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .foglio-griglia a, .foglio-griglia .foglio-voce {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 6px;
+    border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); color: var(--testo); text-align: center;
+    font-size: 12.5px; font-weight: 600; text-decoration: none;
+  }
+  .foglio-griglia .foglio-voce { font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .foglio-griglia a svg, .foglio-griglia .foglio-voce svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .foglio-griglia a.attiva { border-color: rgba(255, 122, 61, .6); background: rgba(255, 122, 61, .14); }
+  .foglio-griglia a.attiva svg { color: var(--accento); }
+}
+.banner-https {
+  position: fixed; z-index: 950; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px;
+  background: #15151c; border: 1px solid rgba(255, 122, 61, .45); box-shadow: 0 16px 50px rgba(0, 0, 0, .55); color: var(--testo);
+}
+.banner-https-testo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.4; }
+.banner-https-testo b { font-size: 15px; }
+.banner-https-testo span { color: var(--tenue); }
+.banner-https-azioni { display: flex; gap: 8px; }
+.banner-https-azioni .b { min-height: 42px; }
+@keyframes foglio-su { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .foglio-corpo { animation: none !important; } }
+
+/* App Android nel riquadro PiP: solo il video */
+.player-web.in-pip .player-comandi, .player-web.in-pip .player-centro, .player-web.in-pip .player-chiudi,
+.player-web.in-pip .player-titolo, .player-web.in-pip .player-salta, .player-web.in-pip .player-prossimo,
+.player-web.in-pip .player-indicatore, .player-web.in-pip .player-pannello { display: none !important; }
+
+/* Riquadro PiP dell'app: sottile barra di avanzamento sotto il video */
+.player-pip-barra { display: none; }
+.player-web.in-pip .player-pip-barra { display: block; position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .25); }
+.player-pip-barra i { display: block; height: 100%; width: 0; background: var(--accento); }
+/* icone ±10 con il numero leggibile anche piccole */
+.player-web [data-azione="indietro"] svg, .player-web [data-azione="avanti"] svg { overflow: visible; }
+.player-centro button[data-azione="indietro"] svg, .player-centro button[data-azione="avanti"] svg { width: 34px; height: 34px; }
+
+/* Ritorno dal riquadro PiP: il browser rimette lo schermo intero solo dopo un tocco */
+.player-torna-pieno {
+  position: absolute; z-index: 1008; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 26px; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, .3); background: rgba(7, 7, 11, .85); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.player-torna-pieno[hidden] { display: none; }
+.player-torna-pieno svg { width: 34px; height: 34px; }
+.player-indicatore[hidden], .player-blocco[hidden], .player-blocco-avviso[hidden], .player-pip-barra[hidden], .banner-https[hidden] { display: none !important; }
+/* Indicatore luminosità/volume più snello */
+.player-indicatore { left: 6%; min-width: 0; width: 40px; padding: 9px 0 8px; gap: 6px; border-radius: 20px; background: rgba(7, 7, 11, .5); backdrop-filter: blur(6px); }
+.player-indicatore.a-destra { right: 6%; }
+.player-indicatore svg { width: 18px; height: 18px; }
+.player-indicatore-barra { width: 4px; height: 84px; }
+.player-indicatore b { font-size: 10.5px; font-weight: 700; }
+/* il blocco della rotazione serve solo sui telefoni */
+@media (pointer: fine) { .player-web [data-azione="rotazione"] { display: none; } }
+.player-web [data-azione="rotazione"][aria-pressed="true"] { color: var(--accento); border-color: rgba(255, 122, 61, .45); }

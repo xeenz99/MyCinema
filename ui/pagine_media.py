@@ -3542,6 +3542,13 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             except Exception:
                 elementi = set()
             ora_guarda = bool(elementi)
+            try:   # anche il player di MyCinema (telefono, app Android, browser) tiene sveglio il PC
+                ui = getattr(app, "ui", None)
+                gp = getattr(ui, "_player", None) if ui else None
+                if gp is not None and gp.in_uso():
+                    ora_guarda = True
+            except Exception:
+                logging.debug("stato player per il riposo", exc_info=True)
             if ora_guarda:
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)

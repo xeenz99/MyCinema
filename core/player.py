@@ -334,6 +334,7 @@ class GestorePlayer:
             "pos": None,
             "start_ticks": avvio_flusso_ticks,
             "last": time.monotonic(),
+            "in_visione": time.monotonic(),
             "resources": collections.OrderedDict(),
             "access_suffix": access_suffix,
         })
@@ -613,6 +614,8 @@ class GestorePlayer:
                 raise ErrorePlayer()
             if pos is not None:
                 sessione["pos"] = pos
+                if not pausa:
+                    sessione["in_visione"] = time.monotonic()
             primo = not sessione.get("avviata") and pos is not None
             if primo:
                 sessione["avviata"] = True
@@ -662,6 +665,17 @@ class GestorePlayer:
                 pass
         except Exception:
             logging.debug("stop encoding Jellyfin non riuscito", exc_info=True)
+
+    PAUSA_SVEGLIO = 20 * 60   # in pausa da più di 20 minuti: il PC può tornare a riposare
+
+    def in_uso(self):
+        """True se qualcuno sta guardando dal player (telefono, app o browser): il PC non deve andare a riposo.
+        Conta la riproduzione e le pause brevi; un player lasciato in pausa per ore non tiene sveglio il PC."""
+        ora = time.monotonic()
+        with self.lock:
+            return any(ora - s.get("last", 0) <= self.TTL_SESSIONE
+                       and ora - s.get("in_visione", 0) <= self.PAUSA_SVEGLIO
+                       for s in self.sessions.values())
 
     def _scadi(self, ora):
         with self.lock:

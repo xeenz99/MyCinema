@@ -4,13 +4,29 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 
 - **Guarda direttamente in MyCinema, sul PC e sul telefono:** tocca «Guarda» e il film o l'episodio parte nel browser, senza aprire altre app. Sul telefono si apre a schermo intero in orizzontale, come Netflix: comandi grandi al centro (indietro 10 s, pausa, avanti 10 s), un tocco mostra o nasconde i comandi, Indietro chiude il video.
 - **Audio, sottotitoli e TV in un tocco:** l'ingranaggio ⚙ raccoglie la scelta della lingua dell'audio (riprende dallo stesso punto), i sottotitoli e «Guarda su TV…» per mandarlo all'app Jellyfin della TV.
+- **App Android (APK):** MyCinema come app vera sul telefono. Al primo avvio chiedi l'indirizzo del PC (quello di casa o l'https di Tailscale); nel player regola la luminosità e il volume veri del telefono, tiene lo schermo acceso anche nel riquadro e, premendo Home durante un video, continua nel riquadro da sola. L'APK è allegato alla release: scaricalo dal telefono e installalo (la prima volta Android chiede di permettere l'installazione da quella fonte).
+- **Il PC resta acceso mentre guardi dal telefono:** finché il player di MyCinema (telefono, app o browser) sta riproducendo, il PC non va a riposo; in pausa da più di 20 minuti può tornare a riposare.
+- **PC a riposo o spento:** invece della pagina d'errore del browser compare «Il PC non risponde», che riprova da sola ogni 5 secondi e riapre MyCinema appena il PC torna raggiungibile (nell'app Android anche con «Sveglia il PC»).
+- **Svegliare il PC dall'app Android:** se il PC è a riposo, l'app mostra «Sveglia il PC» e lo accende dalla rete di casa (Wake on LAN, PC collegato col cavo e risveglio attivo come per la TV).
+- **Gesti come nelle app di streaming:** sul telefono scorri in su o in giù sul lato sinistro per la luminosità dell'immagine e sul lato destro per il volume (su iPhone il volume resta ai tasti).
+- **Riquadro sopra le altre app (PiP):** un pulsante tra i comandi riduce il video a un riquadro, così continui a guardarlo mentre usi altre app (Android, iPhone e PC).
+- **Schermo sempre acceso mentre guardi:** durante la visione il telefono non si spegne più da solo (serve l'indirizzo https; in pausa torna a spegnersi normalmente).
+- **Comandi anche nel riquadro:** nel PiP ci sono «indietro 10 s», pausa e «avanti 10 s» con la barra dell'avanzamento; gli stessi comandi compaiono anche nella notifica del telefono. Le icone ±10 ora sono una freccia circolare con il numero «10», come nelle app di streaming.
+- **Ritorno dal riquadro:** chiudendo il PiP il video torna a schermo intero in orizzontale (nell'app da solo; nel browser, se il telefono lo chiede, con un tocco sul pulsante al centro).
+- **Blocco della rotazione:** un pulsante tra i comandi sceglie tra «bloccato in orizzontale» (arancione, come prima) e «rotazione libera»; la scelta resta per i video successivi.
+- **Blocco dei tocchi:** il lucchetto tra i comandi blocca lo schermo durante la visione, così niente pause o salti per sbaglio; tocca lo schermo e poi il lucchetto per sbloccare.
+- **Comandi in orizzontale più ordinati:** barra e minutaggio sulla stessa riga, ⚙ e lucchetto a sinistra, «Episodio successivo» a destra; la X in alto ora chiude sempre il video.
 - **Salta sigla e prossimo episodio:** «Salta sigla» e «Salta riassunto» quando Jellyfin li conosce; sui titoli di coda compare il prossimo episodio, che parte da solo dopo 10 secondi (con «Annulla»).
+- **Cambiare app senza perdere il video:** se passi a un'altra app e poi torni, il video riparte da solo dal punto in cui eri (prima restava nero a 0:00 e bisognava chiuderlo e riaprirlo).
 - **Riprendi sempre dal punto giusto:** il player avvisa Jellyfin di dove sei arrivato, così se inizi sul telefono e continui sulla TV (o viceversa) «Riprendi» parte da lì, e a fine episodio risulta visto.
 - **Sicuro anche dal telefono:** il video passa sempre dal PC con il tuo PIN; il telefono non riceve mai chiavi o indirizzi di Jellyfin.
 - **Impostazioni più chiare:** divise in sette sezioni (Generale, Visione, Pulizia e spazio, Notifiche, Telefono, Profili, Backup e versioni) con un menu e una ricerca, invece di un'unica pagina lunghissima.
-- **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera.
+- **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera. Aperta dall'icona è già a schermo intero: i video partono senza l'avviso di Chrome «trascina dall'alto…» e senza l'indirizzo in alto.
 - **Esplora per genere:** tocca «Dramma», «Commedia» o un altro genere per vedere tutti i film, le serie e gli anime di quel genere, con filtri per tipo e per ordine, più i suggerimenti da scoprire.
 - **Jellyfin con lo stile di MyCinema sulla TV:** un interruttore in Impostazioni › Visione applica a Jellyfin colori e caratteri simili a MyCinema; si spegne in un attimo e torna tutto com'era.
+- **Barra in basso del telefono più chiara:** cinque voci con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello con tutte le altre pagine divise per gruppo, Impostazioni compresa.
+- **Passaggio all'indirizzo sicuro:** se apri MyCinema dal telefono con l'indirizzo di casa (http) e l'HTTPS di Tailscale è attivo, ti propone di passare all'indirizzo sicuro.
+- **Vetrina della Home più comoda:** sul telefono scorri col dito a destra e a sinistra tra i titoli in evidenza; sul PC compaiono due frecce ai lati passando col mouse.
 - **Generi in italiano:** spariti «Action & Adventure», «Sci-Fi & Fantasy» e simili.
 - **«Da recuperare» cliccabile:** tocca un titolo per aprirne la scheda.
 - **Elenchi sempre aggiornati e più veloci:** un film cancellato dalla pulizia automatica non resta più negli elenchi, e la Home si apre più in fretta con librerie grandi.

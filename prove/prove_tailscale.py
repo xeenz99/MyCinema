@@ -124,6 +124,7 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
     p = object.__new__(Pagine)
     p.app = SimpleNamespace(ui=SimpleNamespace(httpd_tel=object(),
                              tailscale_stato=lambda: {"attivo": True, "nome_https": "https://my-pc.example.ts.net", "errore": ""}))
+    p._mac_pc = lambda: "AA:BB:CC:DD:EE:FF"
     p._indirizzi_telefono = lambda: [{"dove": "Indirizzo sicuro (HTTPS)", "url": "https://my-pc.example.ts.net"}]
     dati = {"web_telefono": True, "web_pin": "123456", "web_tailscale_https": True, "web_sessioni": {}}
     with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati):
@@ -131,8 +132,14 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
         remoto = Pagine.p_telefono_web(p, {"_remoto": True})
     assert locale["tailscale_https"] and locale["tailscale"]["nome_https"] == "https://my-pc.example.ts.net"
     assert locale["indirizzi"][0]["url"].startswith("https://")
-    assert remoto == {"attivo": True}
-    return "pagina Telefono: link HTTPS e stato disponibili localmente, nessun dato extra remoto"
+    # al telefono (già entrato col PIN) arriva solo l'indirizzo sicuro, per proporgli di passarci:
+    # mai PIN, elenco indirizzi, dispositivi o stato di Tailscale
+    # (più il MAC della scheda via cavo, per il risveglio del PC dall'app Android)
+    assert remoto == {"attivo": True, "https": "https://my-pc.example.ts.net", "mac": "AA:BB:CC:DD:EE:FF"}
+    dati_off = dict(dati, web_tailscale_https=False)
+    with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati_off):
+        assert Pagine.p_telefono_web(p, {"_remoto": True}) == {"attivo": True, "https": "", "mac": "AA:BB:CC:DD:EE:FF"}
+    return "pagina Telefono: link HTTPS e stato disponibili localmente; al telefono solo l'indirizzo sicuro, niente altro"
 
 
 def prova_manifest_e_service_worker_senza_cache_api_video():
@@ -150,7 +157,8 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
         assert struct.unpack(">II", intestazione[16:24]) == tuple(int(x) for x in icona["sizes"].split("x"))
     with open(os.path.join(root, "ui_web", "sw.js"), encoding="utf-8") as f:
         sw = f.read()
-    assert "addEventListener(\"fetch\", () => {})" in sw
+    # solo le aperture di pagina passano dal service worker (avviso «Il PC non risponde» generato al volo)
+    assert 'e.request.mode !== "navigate"' in sw
     assert "caches.open" not in sw and "cache.put" not in sw and "cache.add" not in sw
     assert "/api/" not in sw and "/api/video/" not in sw
     with open(os.path.join(root, "ui_web", "pagine.js"), encoding="utf-8") as f:

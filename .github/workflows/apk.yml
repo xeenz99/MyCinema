@@ -1,0 +1,75 @@
+# App Android di MyCinema (APK): su richiesta e quando viene creato un tag di release (allegata alla release).
+name: App Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches:
+      - hardening/stabilita-1.7.x
+    paths:
+      - "android/**"
+      - ".github/workflows/apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Versione
+        run: |
+          V=$(python3 -c "import re;print(re.search(r'VERSIONE = \"([^\"]+)\"', open('core/versione.py', encoding='utf-8').read()).group(1))")
+          echo "VERSIONE=$V" >> "$GITHUB_ENV"
+          echo "Versione: $V"
+      - name: Chiave di firma
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/firma.jks"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASSWORD" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+            echo "::add-mask::$KS_PASSWORD"
+            echo "KS_PASS=$KS_PASSWORD" >> "$GITHUB_ENV"
+          else
+            # Senza la chiave nei Secrets: chiave nuova a ogni build (per aggiornare va disinstallata la versione precedente)
+            P=$(openssl rand -hex 16)
+            echo "::add-mask::$P"
+            keytool -genkeypair -v -keystore "$KS" -alias mycinema -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$P" -keypass "$P" -dname "CN=MyCinema, O=MyCinema, C=IT" >/dev/null
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+            echo "::warning::Chiave di firma temporanea: aggiungi ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD nei Secrets per aggiornamenti senza disinstallare."
+          fi
+          echo "KS_FILE=$KS" >> "$GITHUB_ENV"
+      - name: Compila l'APK
+        working-directory: android
+        # l'SDK Android è già sul runner (ANDROID_HOME)
+        run: |
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+          gradle --no-daemon --stacktrace assembleRelease -PversioneNome="$VERSIONE"
+      - name: Prepara il file
+        run: |
+          mkdir -p uscita
+          cp android/app/build/outputs/apk/release/app-release.apk "uscita/MyCinema_Android_${VERSIONE}.apk"
+          ls -l uscita
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyCinema-Android
+          path: uscita/*.apk
+      - name: Allega alla release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: uscita/*.apk
+          prerelease: ${{ contains(github.ref_name, '-') }}

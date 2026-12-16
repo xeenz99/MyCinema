@@ -1,0 +1,43 @@
+// App Android di MyCinema: un contenitore (WebView) per la web app del PC, con accesso a luminosità, volume,
+// schermo acceso e PiP del telefono. Nessuna libreria esterna: solo il framework Android.
+plugins { id "com.android.application" }
+
+def versioneNome = (project.findProperty("versioneNome") ?: "0.0.0-locale").toString()
+def numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace "it.mycinema.app"
+    compileSdk 34
+    defaultConfig {
+        applicationId "it.mycinema.app"
+        minSdk 26
+        targetSdk 34
+        versionCode numeroBuild
+        versionName versioneNome
+    }
+    signingConfigs {
+        release {
+            def file = System.getenv("KS_FILE")
+            if (file) {
+                storeFile new File(file)
+                storePassword System.getenv("KS_PASS")
+                keyAlias "mycinema"
+                keyPassword System.getenv("KS_PASS")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

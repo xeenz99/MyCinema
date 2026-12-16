@@ -432,7 +432,7 @@ P.uscite = () => apri(async () => {
         <div class="usciti">${usciti}</div></section>`
       : `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic(t("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${t("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
     <section class="riquadro"><div class="r-testa"><h3>${t("page.coming_up", "Coming up")}</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
-      ${arrivo || '<div class="mini-vuoto">${t("page.no_announced_episodes", "No announced episodes for your shows.")}</div>'}</section>
+      ${arrivo || `<div class="mini-vuoto">${t("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
     ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>${t("page.show_status", "Your shows’ status")}</h3>
       ${d.in_corso.length ? `<div class="gruppo-titolo">${t("page.airing_unannounced", "Ongoing, new episodes not announced yet")}</div>${mini(d.in_corso)}` : ""}
       ${d.attesa.length ? `<div class="gruppo-titolo">${t("page.awaiting_renewal", "Awaiting renewal")}</div>${mini(d.attesa)}` : ""}
@@ -1403,7 +1403,7 @@ P.persona = (id) => apri(async () => {
     const tag = href ? "a" : "div";
     return `<${tag}${href ? ` href="${href}"` : ""} class="card">
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
-        ${mio ? '<span class="badge visto">${t("web.owned", "Owned")}</span>' : ""}</div>
+        ${mio ? `<span class="badge visto">${t("web.owned", "Owned")}</span>` : ""}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? "Film" : "Serie", t.ruolo].filter(Boolean).join(" · "))}</div>
       ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + t("web.to_catch_up", "To catch up"), `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
     </${tag}>`;
@@ -1457,7 +1457,7 @@ P.titolo = (rif) => apri(async () => {
   const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${t("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", t.saga.parti.filter((p) => p.hai).length).replace("{total}", t.saga.parti.length)}${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} ${t("web.watched_lower", "watched")}` : ""}</span></div>
       <div class="scorri">${t.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${esc(p.link)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.6"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">${t("web.this_title", "This title")}</span>' : (p.visto ? '<span class="badge visto">${t("web.watched", "Watched")}</span>' : (p.hai ? '<span class="badge visto">${t("web.owned", "Owned")}</span>' : '<span class="badge">${t("web.not_owned", "Not owned")}</span>'))}</div>
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${t("web.this_title", "This title")}</span>` : (p.visto ? `<span class="badge visto">${t("web.watched", "Watched")}</span>` : (p.hai ? `<span class="badge visto">${t("web.owned", "Owned")}</span>` : `<span class="badge">${t("web.not_owned", "Not owned")}</span>`))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">

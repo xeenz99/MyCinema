@@ -973,6 +973,10 @@ class ProveLingua(unittest.TestCase):
         for chiave in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]:
             with self.subTest(chiave=chiave):
                 self.assertTrue(any((funzione + '("' + chiave + '"') in app or (funzione + '("' + chiave + '"') in pagine for funzione in ("t", "tr")))
+        self.assertNotIn("'<div class=\\\"mini-vuoto\\\">${t(", pagine)
+        self.assertNotIn("'<span class=\\\"badge", pagine)
+        for chiave in ("web.owned", "web.this_title", "web.watched", "web.not_owned", "page.no_announced_episodes"):
+            self.assertIn('t("' + chiave + '"', pagine)
         meta = app[app.index("function metaTitolo(t)"):app.index("// ------------------------------------------------------------------ schede (card)")]
         riepilogo = app[app.index("function riassuntoStagioni(t)"):app.index("function cardContinua")]
         self.assertNotIn('t("web.', meta, "metaTitolo(t) deve usare tr() per non chiamare il titolo come funzione")

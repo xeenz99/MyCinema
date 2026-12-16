@@ -47,6 +47,13 @@ class ProveLingua(unittest.TestCase):
         self.addCleanup(lingua._reset_cache)
         self.addCleanup(setattr, lingua, "_CARTELLA_LINGUE", self.old_dir)
 
+    def test_come_windows_rimuove_preferenza_e_usa_locale(self):
+        with patch.object(lingua, "_lingua_windows", return_value="en"):
+            self.assertEqual(lingua.imposta_lingua("auto"), "auto")
+            self.assertEqual(lingua.lingua_attiva(), "en")
+        with open(self.preferenze, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["lingua"], "")
+
     def test_preferenza_salvata_prevale_su_windows(self):
         with patch.object(lingua, "_lingua_windows", return_value="it"):
             self.assertEqual(lingua.imposta_lingua("en"), "en")

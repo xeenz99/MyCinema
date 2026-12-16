@@ -1722,7 +1722,7 @@ class Pagine:
         if q.get("_remoto"):
             # Il telefono non deve ricevere percorsi locali, credenziali o dettagli interni del backup.
             for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
-                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno"):
+                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
         return d
 

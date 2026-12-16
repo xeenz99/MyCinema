@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- Ultimo commit codice/prove: `1d75df031cacf85511ac50110f5bb83c4ee5b16b`; ultimo commit registro/istruzioni in questo aggiornamento: in preparazione.
+- Ultimo commit codice/prove: `1d75df031cacf85511ac50110f5bb83c4ee5b16b`; documentazione riallineata a beta.10 nel commit `ffeb9e1224c1245cefe3e613ecc5e154bb055cb7`.
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -67,7 +67,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - `prove/prove_sicurezza_ui_web.py`: l'errore remoto «solo PC» ora è confrontato con `lingua.t("server.solo_pc")`, evitando l'aspettativa fissa italiana su runner Windows in inglese.
 - `prove/foto_web.py`: il dump DOM dell'audit impostazioni attende fino a 20 secondi (`--timeout=20000`) oltre al budget virtuale, per consentire il completamento del rendering asincrono.
 - Rilettura GitHub dei due file completata; SHA blob: sicurezza `0cd1635484e96841a39a39d099a5780518b54486`, foto `f4d93b3446727f13d6410bbaf6c51d72a122fdec`.
-- CI precedente: run `49799838750` ROSSA; nuova CI sul commit di correzione non ancora verificata.
+- CI precedente: run `49799838750` ROSSA; il commit codice/prove `1d75df0` è stato pushato prima del commit documentale, ma la relativa run va ancora verificata.
 
 ## Aggiornamento finale utente — 16/12/2026, beta.10
 - Claude ha pubblicato le beta 6–10; hardening remoto `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e`. La beta.10 disattiva lo zoom col pizzico in app, web app e player.

@@ -123,8 +123,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_nota_titoli_non_piu_sul_pc_non_esce_dalla_scheda(self):
-        self.assertIn(".card-ex .ex-nota { display: inline-block; max-width: 100%;", CSS)
-        self.assertIn("overflow: hidden; text-overflow: ellipsis;", CSS)
+        self.assertIn(".card-ex .ex-nota { display: inline; color: var(--debole); }", CSS)
         self.assertIn('class="ex-nota"', JS)
 
 

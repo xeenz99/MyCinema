@@ -594,7 +594,7 @@ async function finestraTmdb() {
     <label class="etichetta-campo" for="tmdb-k">Chiave TMDB</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="incolla qui la chiave" autocomplete="off">
     <label class="opzione" style="margin-top:8px"><span class="interr"><input type="checkbox" id="tmdb-it" ${imp.nomi_italiani ? "checked" : ""}><i></i></span>
       <span class="testo-op">Usa i nomi italiani anche per rinominare i file (serie, episodi e film)</span></label>
-    <div class="piede">${bp("Annulla", "data-chiudi", "fantasma")}${bp("Salva", 'id="tmdb-salva"', "primario")}</div>`);
+    <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp("Salva", 'id="tmdb-salva"', "primario")}</div>`);
   $("#tmdb-salva").onclick = async () => {
     $("#tmdb-salva").textContent = "Provo la chiave…";
     const r = await fai("tmdb", { chiave: $("#tmdb-k").value, italiano: $("#tmdb-it").checked });
@@ -1309,40 +1309,40 @@ function finestraRitorno(r) {
       <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>Solo il programma</b><small>Visti, liste e telefono restano come adesso. Consigliato.</small></span></label>
       ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>Programma e dati di prima</b><small>Rimette i dati com'erano il ${esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))}, prima di installare la ${esc(r.versione)}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.</small></span></label>` : ""}
     </div>
-    <div class="piede">${bp("Annulla", "data-chiudi", "fantasma")}${bp(IC.annulla + "Torna indietro", 'id="b-rit-ok"', "primario")}</div>`, true);
+    <div class="piede">${bp("Annulla", "data-chiudi", "fantasma")}${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>`, true);
   $("#b-rit-ok").onclick = async () => {
     const conDati = ($("input[name=rit]:checked") || {}).value === "1";
-    if (conDati && !(await conferma("Rimetto i dati di prima dell'aggiornamento? Quelli di adesso finiscono in una copia di sicurezza.", "Rimetti i dati"))) return;
+    if (conDati && !(await conferma(t("backup.rollback_data_confirm", "Restore the data from before the update? A safety copy of the current data will be made first."), t("backup.restore_data", "Restore data")))) return;
     chiudiModale();
     const r2 = await fai("torna_indietro", { con_dati: conDati });
-    if (r2.ok) avviso("Preparo il ritorno: MyCinema si riapre da solo");
+    if (r2.ok) avviso(t("backup.rollback_preparing", "Preparing rollback: MyCinema will restart automatically"));
   };
 }
 function ripristina(elenco, profili) {
   if (!elenco.length) return avviso(t("backup.none_found", "No backups found in the selected folder"), "errore");
-  apriModale(t("backup.restore_title", "Restore from backup"), `<p class="nota">Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto (poi MyCinema si chiude: riaprilo). Per Jellyfin c'è un file LEGGIMI dentro ogni backup.</p>
+  apriModale(t("backup.restore_title", "Restore from backup"), `<p class="nota">${t("backup.restore_description", "Restores MyCinema settings, watched status and data as they were on the selected date. MyCinema then closes; reopen it. Each backup contains a README for Jellyfin.")}</p>
     <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
     chiudiModale();
     const altri = (profili && profili.elenco) || [];
     if (altri.length > 1) {
-      apriModale(t("backup.what_to_restore", "What should be restored?"), `<p class="nota">Backup del ${esc(n)}.</p><div class="righe">
+      apriModale(t("backup.what_to_restore", "What should be restored?"), `<p class="nota">${t("backup.backup_date", "Backup from {date}.").replace("{date}", esc(n))}</p><div class="righe">
         <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">${t("backup.all_myczinema", "All MyCinema")}</span><span class="s">${t("backup.all_profiles", "Settings and data for all profiles")}</span></span></button>
-        ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">Solo «${esc(v.nome)}»</span><span class="s">${t("backup.other_profiles_unchanged", "Other profiles stay as they are")}</span></span></button>`).join("")}</div>`);
+        ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">${t("backup.only_profile", "Only {profile}").replace("{profile}", esc(v.nome))}</span><span class="s">${t("backup.other_profiles_unchanged", "Other profiles stay as they are")}</span></span></button>`).join("")}</div>`);
       const scelta = await new Promise((ok) => {
         $("[data-tutto]").onclick = () => ok("");
         $$("[data-solo]").forEach((x) => x.onclick = () => ok(x.dataset.solo));
       });
       chiudiModale();
       if (scelta) {
-        if (!(await conferma("Ripristino solo quel profilo? I suoi dati di adesso vengono sostituiti (prima ne salvo una copia). MyCinema si riapre da solo.", "Ripristina"))) return;
+        if (!(await conferma(t("backup.restore_profile_confirm", "Restore only this profile? Its current data will be replaced after a safety copy. MyCinema will restart automatically."), t("backup.restore", "Restore")))) return;
         const r = await fai("backup_ripristina_profilo", { nome: n, profilo: scelta });
         if (r.ok) avviso(t("backup.restoring_profile", "Restoring profile: MyCinema will restart"));
         return;
       }
     }
-    if (!(await conferma(`Ripristino i dati di MyCinema del ${n}? Quelli di adesso vengono sostituiti. Poi MyCinema si chiude: riaprilo.`, "Ripristina"))) return;
+    if (!(await conferma(t("backup.restore_date_confirm", "Restore MyCinema data from {date}? Current data will be replaced. MyCinema will close; reopen it.").replace("{date}", n), t("backup.restore", "Restore")))) return;
     const r = await fai("backup_ripristina", { nome: n });
     if (r.ok) avviso(t("backup.restore_done", "Done: MyCinema is closing. Reopen it."));
   });

@@ -468,5 +468,17 @@
   "activity.recently_finished": "Finiti di recente",
   "activity.disk_users": "Chi usa il disco adesso",
   "activity.checking": "Controllo…",
-  "activity.check": "Controlla"
+  "activity.check": "Controlla",
+  "preview.title": "Anteprima dei nomi",
+  "preview.checking_online": "Controllo i nomi online…",
+  "preview.description": "Si rinominano SOLO i file spuntati. Sono già spuntati quelli verificati online; spunta quelli incerti solo se sono corretti. Puoi modificare il nome di una serie nel suo riquadro. Le scelte vengono ricordate.",
+  "preview.verified": "verificati",
+  "preview.to_check": "da controllare",
+  "preview.left_unchanged": "lasciati come sono",
+  "preview.verified_online": "verificata online",
+  "preview.was": "era",
+  "preview.none_found": "Nessuna serie o film riconosciuto in questa cartella",
+  "preview.undo_pc": "Annulla il riordino del PC",
+  "preview.save_sort_pc": "Salva e riordina anche sul PC",
+  "preview.save_choices": "Salva le scelte"
 }

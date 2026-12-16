@@ -290,6 +290,28 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
 
+    def test_pagina_controllo_file_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.controllo =")
+        fine = js.index("// ================================================================== Cosa sta facendo", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "files.title", "files.subtitle_account", "files.sync_subtitles",
+            "files.scan_library", "files.need_jellyfin_title", "files.need_jellyfin_body",
+            "files.scan_prompt_title", "files.scan_prompt_body", "files.checked",
+            "files.perfect", "files.issues", "files.fix_audio",
+            "files.download_subtitles", "files.description",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_schede_online_usano_catalogo_italiano_e_inglese(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:

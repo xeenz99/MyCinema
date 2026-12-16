@@ -1011,5 +1011,17 @@
   "web.add_profile": "Aggiungi profilo…",
   "web.carousel": "carosello",
   "web.slide_number": "Diapositiva {index} di {total}",
-  "web.item_count_aria": "{count} elementi"
+  "web.item_count_aria": "{count} elementi",
+  "page.my_series": "Le tue serie",
+  "page.no_episodes_for_series": "Nessun episodio delle tue serie.",
+  "page.releases_suggestions": "Consigli in uscita",
+  "web.title_added_to_catchup": "{title} aggiunto a «Da recuperare»",
+  "web.choose_media_folder_title": "Scegli la cartella dei tuoi film e serie",
+  "web.choose_media_folder_description": "MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.",
+  "phonepage.pair_instruction_intro": "Sul telefono (stessa rete Wi-Fi del PC):",
+  "phonepage.pair_instruction_1": "Impostazioni › Opzioni sviluppatore › Debug wireless › attivalo",
+  "phonepage.pair_instruction_2": "Scegli «Associa dispositivo con codice di accoppiamento»",
+  "phonepage.pair_instruction_3": "Scrivi qui indirizzo e codice che vedi sul telefono",
+  "phonepage.pair_instruction_4": "Poi copia «Indirizzo IP e porta» dalla schermata Debug wireless",
+  "phonepage.pair_address_label": "Indirizzo per l'associazione"
 }

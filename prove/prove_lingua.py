@@ -953,5 +953,36 @@ class ProveLingua(unittest.TestCase):
             self.assertTrue(all(k in catalogo for k in ["web.carousel","web.slide_number","web.item_count_aria"]), f"Chiavi carosello mancanti in {codice}.json")
 
 
+    def test_localizzazione_finestra_uscite_cartella_e_associazione(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in (
+            "page.my_series", "page.no_episodes_for_series", "page.releases_suggestions",
+            "web.title_added_to_catchup", "web.choose_media_folder_title",
+            "web.choose_media_folder_description", "phonepage.pair_instruction_intro",
+            "phonepage.pair_instruction_1", "phonepage.pair_instruction_2",
+            "phonepage.pair_instruction_3", "phonepage.pair_instruction_4",
+            "phonepage.pair_address_label"
+        ):
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', js)
+        attesi = {
+            "it": {
+                "web.choose_media_folder_title": "Scegli la cartella dei tuoi film e serie",
+                "phonepage.pair_address_label": "Indirizzo per l'associazione",
+            },
+            "en": {
+                "web.choose_media_folder_title": "Choose your movies and TV folder",
+                "phonepage.pair_address_label": "Pairing address",
+            },
+        }
+        for codice, valori in attesi.items():
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            for chiave, valore in valori.items():
+                self.assertEqual(catalogo[chiave], valore)
+
+
 if __name__ == "__main__":
     unittest.main()

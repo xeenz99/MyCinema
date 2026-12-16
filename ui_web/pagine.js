@@ -328,16 +328,16 @@ async function giornoUscite(data, mie, conConsigli) {
       <div class="fine">${x.in_lista ? '<span class="etic ok">' + tr("page.in_lista", "In lista") + '</span>' : bp(IC.piu + tr("menu.da_recuperare", "Da recuperare"), `data-g-lista="${i}"`, "piccolo primario")}</div></div>`;
   const disegna = () => {
     apriModale(titolo.charAt(0).toUpperCase() + titolo.slice(1), `
-      <div class="gruppo-titolo">Le tue serie</div>
-      <div class="righe">${mie.length ? mie.map(rigaMia).join("") : '<div class="mini-vuoto">Nessun episodio delle tue serie.</div>'}</div>
-      ${conConsigli ? `<div class="gruppo-titolo" style="margin-top:18px">Consigli in uscita</div>
+      <div class="gruppo-titolo">${t("page.my_series", "Your shows")}</div>
+      <div class="righe">${mie.length ? mie.map(rigaMia).join("") : `<div class="mini-vuoto">${t("page.no_episodes_for_series", "No episodes from your shows.")}</div>`}</div>
+      ${conConsigli ? `<div class="gruppo-titolo" style="margin-top:18px">${t("page.releases_suggestions", "Upcoming recommendations")}</div>
         <div class="righe">${consigli.length ? consigli.map(rigaConsiglio).join("") : `<div class="mini-vuoto">${pagina ? tr("page.nessun_altro_titolo_uscita", "Nessun altro titolo in uscita questo giorno.") : tr("web.cerco", "Cerco…")}</div>`}</div>
         ${altri && pagina ? `<div class="piede">${bp(IC.aggiorna + tr("page.altri_consigli", "Altri consigli"), 'id="g-altri"')}</div>` : ""}` : ""}`, true);
     $$("[data-g-lista]").forEach((b) => b.onclick = async () => {
       const x = consigli[+b.dataset.gLista];
       await fai("lista_aggiungi", { voci: [x.voce] });
-      x.in_lista = true; b.outerHTML = '<span class="etic ok">In lista</span>';
-      avviso(`${x.titolo} aggiunto a «Da recuperare»`);
+      x.in_lista = true; b.outerHTML = '<span class="etic ok">' + t("page.in_lista", "In list") + '</span>';
+      avviso(t("web.title_added_to_catchup", "{title} added to “To Catch Up”").replace("{title}", x.titolo));
     });
     const a = $("#g-altri");
     if (a) a.onclick = () => { a.disabled = true; a.textContent = t("web.searching", "Searching…"); carica(); };
@@ -465,7 +465,7 @@ P.uscite = () => apri(async () => {
 });
 function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
-    <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
+    <div class="vuoto"><h2>${t("web.choose_media_folder_title", "Choose your movies and TV folder")}</h2>${t("web.choose_media_folder_description", "MyCinema recognises shows, seasons and episodes even when filenames are messy.")}<br><br>
     ${bp(IC.cartella + t("web.choose_folder", "Choose folder…"), 'id="b-cart"', "primario")}</div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso(t("web.folder_selected_reading", "Folder selected: reading the library")); vai(); } };
 }
@@ -1038,9 +1038,12 @@ async function sfogliaTelefono(partenza) {
   mostra(partenza && partenza.startsWith("/sdcard") ? partenza : "/sdcard");
 }
 async function associaTelefono() {
-  const r = await chiedi(t("phonepage.pair_title", "Pair phone over Wi-Fi"), `Sul telefono (stessa rete Wi-Fi del PC):<br>1. Impostazioni › Opzioni sviluppatore › Debug wireless › attivalo<br>
-    2. «Associa dispositivo con codice di accoppiamento»<br>3. Scrivi qui indirizzo e codice che vedi<br>4. Poi, nella schermata Debug wireless, copia «Indirizzo IP e porta»`,
-    [{ testo: "Indirizzo per l'associazione", esempio: "192.168.1.23:41235" }, { testo: t("phonepage.pair_code", "6-digit code"), esempio: "123456" },
+  const r = await chiedi(t("phonepage.pair_title", "Pair phone over Wi-Fi"), `${t("phonepage.pair_instruction_intro", "On your phone (connected to the same Wi-Fi network as the PC):")}<br>
+    1. ${t("phonepage.pair_instruction_1", "Settings › Developer options › Wireless debugging › turn it on")}<br>
+    2. ${t("phonepage.pair_instruction_2", "Choose “Pair device with pairing code”")}<br>
+    3. ${t("phonepage.pair_instruction_3", "Enter the address and code shown on the phone")}<br>
+    4. ${t("phonepage.pair_instruction_4", "Then copy “IP address and port” from the Wireless debugging screen")}`,
+    [{ testo: t("phonepage.pair_address_label", "Pairing address"), esempio: "192.168.1.23:41235" }, { testo: t("phonepage.pair_code", "6-digit code"), esempio: "123456" },
      { testo: t("phonepage.pair_ip_port", "IP address and port (Wireless debugging screen)"), esempio: "192.168.1.23:37011" }], t("phonepage.pair_action", "Pair and connect"));
   if (!r) return;
   avviso(t("phonepage.pairing", "Pairing…"));

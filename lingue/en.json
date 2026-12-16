@@ -1011,5 +1011,17 @@
   "web.add_profile": "Add profile…",
   "web.carousel": "carousel",
   "web.slide_number": "Slide {index} of {total}",
-  "web.item_count_aria": "{count} items"
+  "web.item_count_aria": "{count} items",
+  "page.my_series": "Your shows",
+  "page.no_episodes_for_series": "No episodes from your shows.",
+  "page.releases_suggestions": "Upcoming recommendations",
+  "web.title_added_to_catchup": "{title} added to “To Catch Up”",
+  "web.choose_media_folder_title": "Choose your movies and TV folder",
+  "web.choose_media_folder_description": "MyCinema recognises shows, seasons and episodes even when filenames are messy.",
+  "phonepage.pair_instruction_intro": "On your phone (connected to the same Wi-Fi network as the PC):",
+  "phonepage.pair_instruction_1": "Settings › Developer options › Wireless debugging › turn it on",
+  "phonepage.pair_instruction_2": "Choose “Pair device with pairing code”",
+  "phonepage.pair_instruction_3": "Enter the address and code shown on the phone",
+  "phonepage.pair_instruction_4": "Then copy “IP address and port” from the Wireless debugging screen",
+  "phonepage.pair_address_label": "Pairing address"
 }

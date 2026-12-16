@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `e86b54828d70ce13996f518dd715d52a10fb57ca` (correzione delle prove accessibilità; genitore `6ebaafb7e7b6efd172756052f76d375d4b808727`).
+- HEAD aggiornato: `b2637e10d42189316642e4380f925118a833d990` (registro CI; genitore `e86b54828d70ce13996f518dd715d52a10fb57ca`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale da includere nei rami di lavoro: `origin/hardening/stabilita-1.7.x`; SHA da riverificare prima della prossima integrazione.
 - Il contenuto esistente di questo registro riportava in precedenza un SHA hardening `fc9061a6d631892d76b79224eac1a923fe000b00`; non considerarlo attuale senza nuova verifica.
@@ -47,10 +47,10 @@ Ultimo aggiornamento: 2026-12-16
 
 ## CI e prove
 - Verifica post-commit precedente: i tre documenti sono stati riletti da GitHub; nessun troncamento rilevato.
-- Commit `e86b54828d70ce13996f518dd715d52a10fb57ca`: modificati `prove/prove_accessibilita_web.py` e questo registro. Rilettura GitHub completata: i due assert ora verificano `web.episode_open_details` e `t("web.cast", "Cast")`; contenuti presenti e non troncati.
+- Commit `e86b54828d70ce13996f518dd715d52a10fb57ca`: modificati `prove/prove_accessibilita_web.py` e registro. Rilettura GitHub completata: assert allineati a `web.episode_open_details` e `t("web.cast", "Cast")`.
 - Nessuna nuova run CI avviata o verificata da questo commit.
 - CI Blocco 24: run `49788260192` sul commit `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`, conclusa ROSSA. Log: 548 test, 2 failure entrambe in `prove/prove_accessibilita_web.py`; asserzioni statiche non aggiornate al markup localizzato in `ui_web/app.js` (`episode_open_details` e `t("web.cast", "Cast")`). Le prove di localizzazione cataloghi e invocazione diretta erano verdi. Correzione mirata delle due asserzioni in questo commit; CI sul nuovo SHA da controllare dopo lavoro successivo.
 - Nessuna dichiarazione di CI verde.
 
 ## Prossimo passo
-Proseguire l'audit finale della localizzazione del Blocco 24, individuando le etichette residue non tradotte e aggiungendo prove mirate; verificare la run `49799038534` dopo almeno 5 minuti di lavoro successivo. Non aspettare la CI.
+Completare la localizzazione dei testi residui nelle pagine Uscite, profili e associazione telefono; aggiungere test mirati e controllare la run `49799038534` al prossimo punto utile. Non attendere la CI.

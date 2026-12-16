@@ -188,7 +188,9 @@ class Dati:
                           catalogo.chiave((x.get("info") or {}).get("nome") or "") == catalogo.chiave(nome)), None)
                 if not s:
                     continue
-                k = (self._id_serie(s), v["stagione"], v["episodio"])
+                # una sola scheda per serie: prima arrivano gli episodi a metà («continua»), poi i «prossimi» di
+                # Jellyfin; se stai guardando E14 non deve comparire anche E15
+                k = ("s", self._id_serie(s))
                 if k in gia:
                     continue
                 gia.add(k)

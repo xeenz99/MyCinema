@@ -721,6 +721,9 @@ class ProveLingua(unittest.TestCase):
         with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
             js = f.read()
         self.assertIn("from core.lingua import t as _t", js)
+        for chiave in ["streaming.body.server_running_prefix","streaming.body.libraries_prefix","streaming.body.library_auto_update","streaming.body.jellyfin_not_configured","streaming.body.install_jellyfin","streaming.body.tv_setup_prefix","streaming.body.tv_setup_fallback","streaming.body.tv_login","streaming.body.public_network","streaming.body.private_network","streaming.body.wol_phone","streaming.body.wol_widget","streaming.body.wol_address","streaming.body.wol_port","streaming.body.wol_smartthings","streaming.body.wol_enable","streaming.body.wol_bios","streaming.body.wol_usb","streaming.body.modern_standby","streaming.body.gpu_active","streaming.body.gpu_enable","streaming.body.phone_backup","streaming.body.sleep_auto","streaming.body.skip_intro","streaming.body.install_intro_plugin","streaming.body.sagas","streaming.body.preview","streaming.body.pc_light","streaming.body.tailscale_installed","streaming.body.tailscale_installing","streaming.body.connected","streaming.body.tailscale_login","streaming.body.devices_connected","streaming.body.tailscale_phone","streaming.body.jellyfin_address_prefix","streaming.body.jellyfin_home_login","streaming.body.address_after_login","streaming.body.away_note"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', js)
         inizio = js.index("def _streaming_passi(self, st):")
         fine = js.index("# ------------------------------------------------------------------ al telefono", inizio)
         funzione = js[inizio:fine]

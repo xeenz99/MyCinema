@@ -28,3 +28,5 @@
 - Punto 3: generi/calendario superato dall’utente.
 - Punto 4: controllo aggiornamenti superato dall’utente.
 - Punto 5: episodio guardato sulla TV prima dell’aggiornamento; sul telefono ripresa dall’episodio precedente. P1 da investigare, distinguere cache, stato Jellyfin, profilo/account e migrazione; non modificare cronologia reale durante le prove. Verificare anche posizione e ripresa tra dispositivi prima/dopo aggiornamento. Causa non confermata.
+
+- Ulteriore anomalia durante il collaudo lingua: dopo le prove fra dispositivi, selezionando italiano dal PC l’interfaccia rimane inglese. Verificare ripetizione IT→EN→IT, persistenza effettiva lato server e aggiornamento dei client; causa non confermata.

@@ -252,5 +252,6 @@
   "web.visti": "Visti",
   "web.libreria_non_pronta": "La libreria non è ancora pronta…",
   "web.righe_cerca_online": "{count} titoli · cerca {terms}",
-  "web.stato_visto_pc": "Visto, non è più sul PC"
+  "web.stato_visto_pc": "Visto, non è più sul PC",
+  "web.di": "di"
 }

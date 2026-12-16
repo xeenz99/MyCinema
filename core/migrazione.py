@@ -31,16 +31,24 @@ def da_devicedesk():
         return []
     os.makedirs(nuova, exist_ok=True)
     fatti = []
+    completa = False
     try:
+        # Ogni file/cartella si copia prima con un nome provvisorio e poi si rinomina: se la copia si interrompe
+        # a metà non resta un file incompleto che al prossimo avvio verrebbe scambiato per già copiato.
         for nome in FILE + [os.path.basename(p) for p in glob.glob(os.path.join(vecchia, "sync_*.json"))]:
             da, a = os.path.join(vecchia, nome), os.path.join(nuova, nome)
             if os.path.isfile(da) and not os.path.exists(a):
-                shutil.copy2(da, a)
+                provvisorio = a + ".migrazione"
+                shutil.copy2(da, provvisorio)
+                os.replace(provvisorio, a)
                 fatti.append(nome)
         for nome in CARTELLE:
             da, a = os.path.join(vecchia, nome), os.path.join(nuova, nome)
             if os.path.isdir(da) and not os.path.exists(a):
-                shutil.copytree(da, a)
+                provvisorio = a + ".migrazione"
+                shutil.rmtree(provvisorio, ignore_errors=True)
+                shutil.copytree(da, provvisorio)
+                os.replace(provvisorio, a)
                 fatti.append(nome + "/")
         # impostazioni: unisco (quelle di MyCinema, se ci sono, hanno la precedenza)
         try:
@@ -60,8 +68,12 @@ def da_devicedesk():
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(unite, f, indent=2, ensure_ascii=False)
             fatti.append("impostazioni.json")
+        completa = True
     except Exception:
         logging.exception("migrazione da DeviceDesk")
+    if not completa:
+        # niente segno: al prossimo avvio riprende da dove si è fermata (i file già copiati vengono saltati)
+        return fatti
     with open(segno, "w", encoding="utf-8") as f:
         json.dump({"copiati": fatti}, f, ensure_ascii=False, indent=1)
     return fatti

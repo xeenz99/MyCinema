@@ -153,6 +153,16 @@ class ProveLingua(unittest.TestCase):
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")
 
+    def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
+        # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta
+        self.patch_carica.stop()
+        with patch.object(lingua.impostazioni, "carica", return_value={"lingua": "en"}) as letture:
+            lingua._reset_cache()
+            for _ in range(50):
+                lingua.t("menu.home")
+            self.assertEqual(letture.call_count, 1)
+        self.patch_carica.start()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ from core import impostazioni
 LINGUE_SUPPORTATE = ("it", "en")
 _CARTELLA_LINGUE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "lingue")
 _CACHE = {}
+_PREFERITA = {}   # «valore»: lingua scelta letta una volta dalle impostazioni; aggiornata da imposta_lingua()
 
 
 def _lingua_windows():
@@ -48,10 +49,12 @@ def _carica(codice):
 
 def lingua_attiva():
     """Preferenza salvata, lingua UI Windows, infine italiano."""
-    try:
-        preferita = str(impostazioni.carica().get("lingua", "")).strip().lower()
-    except Exception:
-        preferita = ""
+    if "valore" not in _PREFERITA:
+        try:
+            _PREFERITA["valore"] = str(impostazioni.carica().get("lingua", "")).strip().lower()
+        except Exception:
+            _PREFERITA["valore"] = ""
+    preferita = _PREFERITA["valore"]
     if preferita in LINGUE_SUPPORTATE:
         return preferita
     windows = _lingua_windows()
@@ -64,6 +67,7 @@ def imposta_lingua(codice):
     if codice not in LINGUE_SUPPORTATE:
         raise ValueError("Lingua non supportata: " + codice)
     impostazioni.imposta("lingua", codice)
+    _PREFERITA["valore"] = codice
     return codice
 
 
@@ -95,3 +99,4 @@ def t(chiave, **valori):
 def _reset_cache():
     """Utilità interna per prove e ricaricamento esplicito dei cataloghi."""
     _CACHE.clear()
+    _PREFERITA.clear()

@@ -59,7 +59,6 @@ class ProveMigrazione(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 migrazione.da_devicedesk()
 
-    @unittest.expectedFailure
     def test_interruzione_a_meta_deve_poter_riprendere_al_secondo_avvio(self):
         # Il requisito è che un'interruzione non scriva il marcatore di completamento.
         self._json(self.vecchia, "correzioni_nomi.json", {"A": "B"})
@@ -79,6 +78,23 @@ class ProveMigrazione(unittest.TestCase):
         self.assertFalse(os.path.exists(segno), "una migrazione incompleta non deve risultare completata")
         copiati = migrazione.da_devicedesk()
         self.assertIn("da_vedere.json", copiati)
+
+    def test_copia_interrotta_a_meta_file_non_lascia_un_file_incompleto(self):
+        # un file mezzo copiato non deve essere scambiato per già copiato al secondo avvio
+        self._json(self.vecchia, "da_vedere.json", ["X", "Y"])
+
+        def copia_a_meta(src, dst):
+            with open(dst, "w", encoding="utf-8") as f:
+                f.write('["X"')
+            raise OSError("disco staccato")
+
+        with patch.object(migrazione.shutil, "copy2", side_effect=copia_a_meta):
+            migrazione.da_devicedesk()
+        self.assertFalse(os.path.exists(os.path.join(self.nuova, "da_vedere.json")))
+        self.assertIn("da_vedere.json", migrazione.da_devicedesk())
+        with open(os.path.join(self.nuova, "da_vedere.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), ["X", "Y"])
+        self.assertTrue(os.path.isfile(os.path.join(self.nuova, "migrato_da_devicedesk.json")))
 
 
 if __name__ == "__main__":

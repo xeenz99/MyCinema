@@ -144,7 +144,7 @@ document.addEventListener("click", (ev) => {
     $$(`[data-altro="${s.dataset.segmento}"]`).forEach((b) => { b.classList.remove("attivo"); b.textContent = "Altro…"; });
     $$(`.min-perso[data-per="${s.dataset.segmento}"]`).forEach((b) => { b.hidden = true; });
     $$(`[data-segmento="${s.dataset.segmento}"]`).forEach((b) => b.classList.toggle("attivo", b === s));
-    fai("imposta", { chiave: s.dataset.segmento, valore: s.dataset.valore }).then((r) => { if (r.ok) avviso("Salvato"); });
+    fai("imposta", { chiave: s.dataset.segmento, valore: s.dataset.valore }).then((r) => { if (r.ok) avviso(t("raccolta.saved", "Saved")); });
   }
   const u = ev.target.closest("[data-url]");
   if (u) { ev.preventDefault(); apriUrl(u.dataset.url); }
@@ -973,7 +973,7 @@ P.telefono = () => apri(async () => {
             ${op("prossimi", t("phonepage.next_episodes", "Only the next 3 episodes to watch and unwatched movies"), t("phonepage.next_desc", "As you watch, the next ones are copied automatically."))}
             ${op("togli_visti", t("phonepage.remove_watched", "Remove watched items from the phone"), t("phonepage.remove_watched_desc", "An episode after you watch the next one, and a movie as soon as it’s watched (only files copied by MyCinema)."))}
             ${interr("chiedi_visto", d.chiedi_visto, t("phonepage.notify_watched", "“✓ I watched it” notification for every copied video"), t("phonepage.notify_watched_desc", "For when you watch with VLC or your phone’s player. ntfy notifications are required (Settings)."), "data-tel")}
-            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>Video copiati prima di attivare le notifiche?</small></span>${bp(IC.campana + t("phonepage.ask_watched", "Ask “I watched it” for videos already on the phone"), 'id="b-tel-chiedi"', "piccolo")}</div>
+            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>${t("phonepage.old_videos_question", "Videos copied before notifications were enabled?")}</small></span>${bp(IC.campana + t("phonepage.ask_watched", "Ask “I watched it” for videos already on the phone"), 'id="b-tel-chiedi"', "piccolo")}</div>
             ${op("altrove", t("phonepage.skip_existing", "Don’t copy files already elsewhere on the phone"), t("phonepage.same_name_size", "Same name and size."))}
             ${op("specchio", t("phonepage.mirror", "Remove from the phone files deleted from the PC"), t("phonepage.mycinema_only", "Only files copied by MyCinema."))}
             ${op("doppia", t("phonepage.faster", "Faster: cable and Wi-Fi together"), t("phonepage.both_connected", "When the phone is connected in both ways."))}
@@ -984,7 +984,7 @@ P.telefono = () => apri(async () => {
             ${op("ordina_pc", t("phonepage.rename_pc", "Organise names in the PC folder too"), t("phonepage.undo_preview", "You can undo this in the preview."))}
           </div></section>
           <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.wifi", "Wi-Fi connection")}</h3><span id="tel-wifi"></span></div>
-            <p class="spiega">Con il telefono collegato una volta col cavo basta «Attiva Wi-Fi». Per non dipendere mai dal cavo: «Associa senza cavo» (Debug wireless di Android).</p>
+            <p class="spiega">${t("phonepage.wifi_explanation", "Connect the phone once by cable and tap “Enable Wi-Fi”. To avoid using the cable again, choose “Pair wirelessly” (Android Wireless debugging).")}</p>
             <div class="azioni" style="gap:8px">${bp(IC.wifi + t("phonepage.enable_wifi", "Enable Wi-Fi (with cable)"), 'id="b-wifi"')}${bp(t("phonepage.pair_wireless", "Pair wirelessly…"), 'id="b-associa"')}</div></section>
         </div>
         <div>
@@ -996,7 +996,7 @@ P.telefono = () => apri(async () => {
           </section>
         </div>
       </div></div>`;
-    const salva = (k, v) => fai("tel_imposta", { chiave: k, valore: v }).then((r) => { if (r.ok) avviso("Salvato"); });
+    const salva = (k, v) => fai("tel_imposta", { chiave: k, valore: v }).then((r) => { if (r.ok) avviso(t("raccolta.saved", "Saved")); });
     $$("[data-tel]").forEach((c) => c.addEventListener("change", () => salva(c.dataset.tel, c.checked)));
     $("#tel-pc").addEventListener("change", (e) => salva("pc", e.target.value.trim()));
     $("#tel-tel").addEventListener("change", (e) => salva("tel", e.target.value.trim()));

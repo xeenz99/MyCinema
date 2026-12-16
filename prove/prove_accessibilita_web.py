@@ -148,7 +148,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_caroselli_conservano_nome_specifico_della_sezione(self):
         self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
-        self.assertIn('aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+        self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
+        self.assertIn('web.titoli_sezione', JS)
 
     def test_selettore_consigliati_comunica_categoria_attiva(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")

@@ -231,7 +231,7 @@
   "web.finite": "Finite",
   "web.con_episodi_da_scaricare": "Con episodi da scaricare",
   "web.sul_pc": "Sul PC",
-  "web.filtri_per": "Filtri per {tipo}",
+  "web.filtri_per": "Filtri per {type}",
   "web.nessun_titolo_filtro": "Nessun titolo con questo filtro",
   "web.prova_altro_filtro": "Prova un altro filtro.",
   "web.mostra_tutti": "Mostra tutti",

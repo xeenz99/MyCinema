@@ -963,7 +963,12 @@ class ProveLingua(unittest.TestCase):
             "web.choose_media_folder_description", "phonepage.pair_instruction_intro",
             "phonepage.pair_instruction_1", "phonepage.pair_instruction_2",
             "phonepage.pair_instruction_3", "phonepage.pair_instruction_4",
-            "phonepage.pair_address_label"
+            "phonepage.pair_address_label", "web.profiles_title", "web.profile_in_use",
+            "web.jellyfin_account", "web.profile_pc_account", "web.profiles_description",
+            "web.new_profile_title", "web.profile_login_instruction", "web.profile_name",
+            "web.jellyfin_user", "web.jellyfin_password", "web.verify_and_add_profile",
+            "web.switch_profile_confirm", "web.switch_profile_title",
+            "web.separate_profile_confirm", "web.separate_profile_title"
         ):
             with self.subTest(chiave=chiave):
                 self.assertIn(f't("{chiave}"', js)
@@ -971,6 +976,10 @@ class ProveLingua(unittest.TestCase):
             "it": {
                 "web.choose_media_folder_title": "Scegli la cartella dei tuoi film e serie",
                 "phonepage.pair_address_label": "Indirizzo per l'associazione",
+                "web.profiles_title": "Profili",
+                "web.profile_in_use": "in uso",
+                "web.new_profile_title": "Nuovo profilo",
+                "web.switch_profile_title": "Cambia profilo",
             },
             "en": {
                 "web.choose_media_folder_title": "Choose your movies and TV folder",

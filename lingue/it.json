@@ -457,5 +457,16 @@
   "files.issues": "con qualcosa da sapere",
   "files.fix_audio": "Sistema audio",
   "files.download_subtitles": "Scarica sottotitoli",
-  "files.description": "Audio, sottotitoli e compatibilità con la TV."
+  "files.description": "Audio, sottotitoli e compatibilità con la TV.",
+  "activity.in_progress": "In corso",
+  "activity.idle": "a riposo",
+  "activity.nothing_idle": "Niente: MyCinema è a riposo",
+  "activity.waiting": "In attesa",
+  "activity.watching": "Stai guardando qualcosa",
+  "activity.low_power": "I lavori continuano a basso regime e la copia sul telefono va piano, per non disturbare la visione",
+  "activity.wait_finish": "Raccolta e copia sul telefono aspettano che finisci",
+  "activity.recently_finished": "Finiti di recente",
+  "activity.disk_users": "Chi usa il disco adesso",
+  "activity.checking": "Controllo…",
+  "activity.check": "Controlla"
 }

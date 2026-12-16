@@ -47,3 +47,8 @@ Verificare il documento unico e la ricostruzione della base di `chatgpt/consigli
 ## Blocco 24 — localizzazione impostazioni e streaming (16/12/2026)
 - Le run `49819832562` (commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`) e `49820822614` (commit `bbbe53c1735ddaf8976aeea85953334e5530796a`) risultano ancora in esecuzione oltre 25 minuti al controllo: entrambe classificate CI BLOCCATA, nessuna dichiarata verde.
 - Audit indipendente di `P.streaming` e `P.impostazioni`: trovati messaggi non localizzati nel dialogo copia indirizzo, fallback nome ntfy, etichetta versione/provenienza aggiornamenti e label cartella/ultimo backup riuscito. Localizzati con chiavi esistenti o 7 nuove chiavi IT/EN; aggiunta prova mirata in `prove/prove_lingua.py`.
+
+
+## Blocco 24 — privacy ntfy (16/12/2026)
+- Run `49821292596` sul commit `90da94ed053706f9c0bddb9ea9be684b3640b807` supera 25 minuti ancora in esecuzione: classificata CI BLOCCATA, come le run `49819832562` e `49820822614`.
+- Durante l'audit di `P.impostazioni` è stata localizzata la nota privacy del topic ntfy, prima hardcoded in italiano. Aggiunta chiave `settings.ntfy_privacy_note` in entrambi i cataloghi e prova di regressione.

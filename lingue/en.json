@@ -1113,5 +1113,6 @@
   "settings.update_source": "Updates come from github.com/{repo}.",
   "settings.update_requires_confirmation": "They are installed after your confirmation.",
   "settings.folder": "Folder",
-  "settings.last_successful": "Last successful"
+  "settings.last_successful": "Last successful",
+  "settings.ntfy_privacy_note": "Keep it private: anyone who knows it can read the notifications."
 }

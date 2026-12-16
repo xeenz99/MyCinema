@@ -1113,5 +1113,6 @@
   "settings.update_source": "Gli aggiornamenti arrivano da github.com/{repo}.",
   "settings.update_requires_confirmation": "Si installano dopo la tua conferma.",
   "settings.folder": "Cartella",
-  "settings.last_successful": "Ultimo riuscito"
+  "settings.last_successful": "Ultimo riuscito",
+  "settings.ntfy_privacy_note": "Tienilo per te: chi lo conosce può leggere gli avvisi."
 }

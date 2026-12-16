@@ -29,6 +29,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - La specifica è registrata in `docs/ISTRUZIONI_AUTONOME.md`; il Blocco 33 resta da eseguire dopo Consigliati e Blocco 32. Non modificare `android/` prima dei Blocchi 32–33.
 
 ## Blocco 24 — punto noto
+- Completato ulteriore controllo della funzione `P.impostazioni`: localizzata anche la nota privacy del nome ntfy (chi lo conosce può leggere gli avvisi), con chiave `settings.ntfy_privacy_note` e prova IT/EN dedicata.
 - Audit delle pagine `P.streaming` e `P.impostazioni`: localizzati i messaggi del dialogo di copia indirizzo, il fallback del nome ntfy, l'etichetta versione e la descrizione della provenienza aggiornamenti, più le etichette Cartella/Ultimo riuscito del backup. Aggiunte 7 chiavi IT/EN e prova dedicata.
 - Localizzazione residua individuata in `ui_web/app.js` e `ui_web/pagine.js`: fallback player «Riproduzione»/PiP, etichette «al cinema», «nuova serie», «stagione N», intestazione vuota «Usciti e non li hai» e conteggio episodi. Corrette usando chiavi esistenti o aggiungendo `player.pip_unavailable` in entrambi i cataloghi; prova di regressione dedicata aggiunta.
 - Il registro precedente documenta selettore lingua, cataloghi IT/EN, molte localizzazioni web/server/player/PWA/notifiche e prove dedicate.
@@ -42,6 +43,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Run `49821292596` sul commit `90da94ed053706f9c0bddb9ea9be684b3640b807`: ancora in esecuzione oltre 25 minuti al controllo del 16/12/2026; classificata **CI BLOCCATA**. Restano BLOCCATE anche `49819832562` e `49820822614`; non attendere e non dichiarare verdi.
 - Run `49820822614` sul commit `bbbe53c1735ddaf8976aeea85953334e5530796a`: ancora in esecuzione oltre 25 minuti al controllo del 16/12/2026; classificata **CI BLOCCATA**. Anche la run `49819832562` (commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`) resta oltre 25 minuti e classificata BLOCCATA. Non attendere né dichiarare verde.
 - Run `49819832562` sul commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`: ancora in esecuzione oltre 25 minuti al controllo del 16/12/2026; classificata **CI BLOCCATA**. Il commit include la correzione delle asserzioni `t(...)`/`tr(...)` che aveva causato la run rossa `49819361363` sul commit precedente. Non dichiarare verde; proseguire con audit localizzazione indipendente.
 - Run `49818831215` sul commit `a819b6f756400f3d41147bcc765416e23de64629`, ROSSA per asserzioni statiche che cercavano solo `t(...)` dopo la correzione di shadowing in `tr(...)`. Corrette le verifiche di localizzazione per accettare entrambi gli alias; il test di esecuzione diretta falliva a cascata per gli stessi assert.
@@ -108,4 +110,4 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nei commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` e `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca`; verificata la regola che mantiene `maximum-scale=1`, `user-scalable=no` e `setSupportZoom(false)`.
 
 ## Prossimo passo
-Proseguire il censimento dei testi hardcoded in `ui_web/pagine.js`, funzione `P.impostazioni` (dalla sezione Aggiornamenti in avanti) e completare il controllo dei messaggi di errore/etichette nelle pagine streaming. La CI `49819832562` e `49820822614` è classificata BLOCCATA oltre 25 minuti: non attenderle. L'audit Edge skeleton è già annotato dopo tre tentativi; non ripetere lo stesso tentativo. Poi verificare i cataloghi e chiudere Blocco 24, senza passare a Consigliati finché il blocco non è completo. Nessun lavoro sullo schermo intero PC.
+Proseguire il censimento delle etichette residue nelle funzioni `P.persona` e `P.titolo` in `ui_web/pagine.js`, verificando titoli, conteggi e stati dinamici. Poi passare agli altri template non ancora coperti, mantenendo le prove IT/EN. Le run `49819832562`, `49820822614` e `49821292596` sono BLOCCATE oltre 25 minuti: non attenderle. L'audit Edge skeleton è già annotato dopo tre tentativi; non ripetere lo stesso tentativo. Nessuna chiusura del Blocco 24 finché il censimento e le verifiche indipendenti non sono completati. Nessun lavoro sullo schermo intero PC.

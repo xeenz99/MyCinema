@@ -1044,10 +1044,10 @@ async function sfogliaTelefono(partenza) {
   mostra(partenza && partenza.startsWith("/sdcard") ? partenza : "/sdcard");
 }
 async function associaTelefono() {
-  const r = await chiedi("Associa il telefono via Wi-Fi", `Sul telefono (stessa rete Wi-Fi del PC):<br>1. Impostazioni › Opzioni sviluppatore › Debug wireless › attivalo<br>
+  const r = await chiedi(t("phonepage.pair_title", "Pair phone over Wi-Fi"), `Sul telefono (stessa rete Wi-Fi del PC):<br>1. Impostazioni › Opzioni sviluppatore › Debug wireless › attivalo<br>
     2. «Associa dispositivo con codice di accoppiamento»<br>3. Scrivi qui indirizzo e codice che vedi<br>4. Poi, nella schermata Debug wireless, copia «Indirizzo IP e porta»`,
-    [{ testo: "Indirizzo per l'associazione", esempio: "192.168.1.23:41235" }, { testo: "Codice di 6 cifre", esempio: "123456" },
-     { testo: "Indirizzo IP e porta (schermata Debug wireless)", esempio: "192.168.1.23:37011" }], "Associa e collega");
+    [{ testo: "Indirizzo per l'associazione", esempio: "192.168.1.23:41235" }, { testo: t("phonepage.pair_code", "6-digit code"), esempio: "123456" },
+     { testo: t("phonepage.pair_ip_port", "IP address and port (Wireless debugging screen)"), esempio: "192.168.1.23:37011" }], t("phonepage.pair_action", "Pair and connect"));
   if (!r) return;
   avviso(t("phonepage.pairing", "Pairing…"));
   const x = await fai("tel_associa", { pair: r[0], codice: r[1], connetti: r[2] });

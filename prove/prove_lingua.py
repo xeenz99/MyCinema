@@ -243,6 +243,30 @@ class ProveLingua(unittest.TestCase):
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")
 
+    def test_pagina_raccolta_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.raccolta =")
+        fine = js.index("// ================================================================== Controllo file", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "raccolta.move", "raccolta.copy", "raccolta.remove", "raccolta.no_sources",
+            "raccolta.add_folder", "raccolta.review", "raccolta.review_desc",
+            "raccolta.accept", "raccolta.series_name", "raccolta.leave",
+            "raccolta.recent", "raccolta.copied", "raccolta.moved", "raccolta.undo",
+            "raccolta.empty", "raccolta.destination_changed", "raccolta.use_library_confirm",
+            "raccolta.use_library_yes", "raccolta.library_updated", "raccolta.folder_added",
+            "raccolta.saved", "raccolta.series_name_question", "raccolta.undone",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_schede_online_usano_catalogo_italiano_e_inglese(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:

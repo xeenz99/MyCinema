@@ -779,10 +779,12 @@ class Server:
                 q = urllib.parse.parse_qs(u.query)
                 try:
                     # Cataloghi pubblici e di sola lettura: servono anche alla PWA sul telefono.
-                    if u.path in ("/traduzioni/it.json", "/traduzioni/en.json"):
+                    if u.path in ("/traduzioni/it.json", "/traduzioni/en.json", "/traduzioni/attiva.json"):
                         from core import lingua
-                        codice = u.path.rsplit("/", 1)[-1][:-5]
-                        return self._manda(200, lingua._carica(codice))
+                        codice = lingua.lingua_attiva() if u.path.endswith("attiva.json") else u.path.rsplit("/", 1)[-1][:-5]
+                        catalogo = dict(lingua._carica(codice))
+                        catalogo["__lingua__"] = codice
+                        return self._manda(200, catalogo)
                     if u.path.startswith("/api/") or u.path == "/img":
                         if not self._ok(q):
                             return self._manda(403, {"errore": "chiave"})

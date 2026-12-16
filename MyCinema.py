@@ -1124,8 +1124,11 @@ class App(ctk.CTk):
                 logging.error("Salvataggio SQLite non completato: %s", esito_db)
         else:
             logging.error("Salvataggio SQLite rinviato: ci sono ancora lavori in esecuzione.")
-        self._arresto_componenti_ok = bool(server_ok and finestra_ok and osservatore_ok and istanza_ok)
-        self._arresto_ok = bool(self._arresto_componenti_ok and thread_ok and locandine_ok and db_ok)
+        # Conserva solo gli esiti che non vengono ricontrollati. L'osservatore
+        # della Raccolta può terminare tra il primo e il secondo tentativo.
+        self._arresto_componenti_ok = bool(server_ok and finestra_ok and istanza_ok)
+        self._arresto_ok = bool(self._arresto_componenti_ok and osservatore_ok
+                                and thread_ok and locandine_ok and db_ok)
         return self._arresto_ok
 
     def destroy(self):

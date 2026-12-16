@@ -1164,4 +1164,6 @@ In ordine topologico, dai primi interventi sul ramo ai più recenti. Le date son
 
 La voce dell’ultimo commit è identificata dall’oggetto e dai file perché Git assegna l’impronta solo dopo aver salvato il contenuto. Al successivo aggiornamento aggiungere il collegamento al commit e registrare la nuova voce.
 
-- **Crea il registro per Claude con la cronologia del ramo, dei workflow e delle beta** — Aggiunge questo documento per rendere verificabili i cambiamenti dalla 1.7.8 e distinguere i rilasci dalle sole attività di sviluppo.
+- [895f8de](https://github.com/xeenz99/MyCinema/commit/895f8de22d62c37b840bbe382fa6c93df45deda0) **Crea il registro per Claude con la cronologia del ramo, dei workflow e delle beta** — Aggiunge questo documento per rendere verificabili i cambiamenti dalla 1.7.8 e distinguere i rilasci dalle sole attività di sviluppo.
+
+- **Ricontrolla la chiusura della Raccolta senza conservare il primo timeout** — In MyCinema.py un primo ritardo impediva anche la successiva uscita a lavori conclusi. Le tre prove di prove/prove_ciclo_vita.py verificano il secondo tentativo, il blocco se il lavoro è ancora attivo e il blocco se il salvataggio fallisce.

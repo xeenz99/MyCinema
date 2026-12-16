@@ -47,6 +47,46 @@ class AppFinto:
         return True
 
 
+class ProveNuovoTentativoChiusura(unittest.TestCase):
+    def prova_arresto(self, secondo_esito, salvataggio=True):
+        # Esegue il metodo reale senza importare MyCinema e avviare la migrazione.
+        import ast
+        import logging
+        from pathlib import Path
+        from types import SimpleNamespace
+        from core import ciclo_vita
+
+        sorgente = (Path(QUI).parent / "MyCinema.py").read_text(encoding="utf-8")
+        metodo = next(n for n in ast.walk(ast.parse(sorgente))
+                      if isinstance(n, ast.FunctionDef) and n.name == "_ferma_lavori")
+        salva = mock.Mock(return_value={"ok": salvataggio})
+        spazio = dict(ciclo_vita=ciclo_vita, logging=logging, sfondo=mock.Mock(),
+                      chiudi_lavori_media=mock.Mock(return_value=True),
+                      archivio_db=SimpleNamespace(salva_tutti=salva))
+        exec(compile(ast.Module(body=[metodo], type_ignores=[]), "MyCinema.py", "exec"), spazio)
+        ferma = spazio["_ferma_lavori"]
+        app = AppFinto()
+        app._sentinella_stop = threading.Event()
+        app.osservatore_raccolta = mock.Mock()
+        app.osservatore_raccolta.chiudi.side_effect = [False, secondo_esito]
+        with self.assertLogs(level="ERROR"):
+            self.assertFalse(ferma(app))
+        salva.assert_not_called()
+        esito = ferma(app)
+        self.assertEqual(salva.call_count, int(secondo_esito))
+        return esito
+
+    def test_osservatore_lento_non_blocca_il_secondo_tentativo(self):
+        self.assertTrue(self.prova_arresto(True))
+
+    def test_osservatore_attivo_impedisce_ancora_la_chiusura(self):
+        self.assertFalse(self.prova_arresto(False))
+
+    def test_salvataggio_fallito_impedisce_ancora_la_chiusura(self):
+        with self.assertLogs(level="ERROR"):
+            self.assertFalse(self.prova_arresto(True, salvataggio=False))
+
+
 class ProveCicloVita(unittest.TestCase):
     def test_notifica_non_invia_se_app_chiusa(self):
         stop = threading.Event()

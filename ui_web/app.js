@@ -2355,17 +2355,28 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
   const larghezzaRichiesta = parseInt(parametri.get("larghezza") || "0", 10);
   if (larghezzaRichiesta && window === window.top) {
     const altezzaRichiesta = parseInt(parametri.get("altezza") || "800", 10);
-    window.addEventListener("load", () => {
+    window.addEventListener("DOMContentLoaded", () => {
       const interno = new URL(location.href);
       interno.searchParams.delete("larghezza");
       const riquadro = document.createElement("iframe");
       riquadro.style.cssText = `position:fixed;left:0;top:0;border:0;z-index:2147483647;width:${larghezzaRichiesta}px;height:${altezzaRichiesta}px;background:#000`;
       riquadro.src = interno.href;
       document.body.appendChild(riquadro);
+      const scadenza = Date.now() + 17000;
       const copia = () => {
         let dentro = null;
         try { dentro = riquadro.contentDocument && riquadro.contentDocument.getElementById("misura"); } catch (e) { /* stessa origine */ }
-        if (!dentro || !dentro.textContent) { setTimeout(copia, 250); return; }
+        if (!dentro || !dentro.textContent) {
+          if (Date.now() < scadenza) setTimeout(copia, 250);
+          else {
+            const pre = document.createElement("pre");
+            pre.id = "misura";
+            pre.hidden = true;
+            pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta" });
+            document.body.appendChild(pre);
+          }
+          return;
+        }
         const pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true;
         pre.textContent = dentro.textContent; document.body.appendChild(pre);
       };
@@ -2443,7 +2454,16 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }
     pre.textContent = JSON.stringify(report);
   };
-  window.addEventListener("load", () => setTimeout(misura, 6500), { once: true });
+  window.addEventListener("DOMContentLoaded", () => {
+    const player = parametri.get("foto_player") === "1";
+    function misuraQuandoPronta() {
+      const pronta = player ? document.querySelector(".player-web") :
+        contenuto.firstElementChild && !contenuto.querySelector(".scheletro-hero, :scope > .attesa");
+      if (pronta) setTimeout(misura, 650); // lascia terminare l'animazione di ingresso
+      else setTimeout(misuraQuandoPronta, 100);
+    }
+    misuraQuandoPronta();
+  }, { once: true });
 })();
 
 if (new URLSearchParams(location.search).get("foto_player") === "1") {

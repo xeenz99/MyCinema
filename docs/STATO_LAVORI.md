@@ -1,6 +1,6 @@
 # Stato dei lavori · 16 dicembre 2026
 
-Il primo collaudo della beta.12 riguarda il commit fb6857d. Il tag resta sospeso fino a un nuovo collaudo sul codice aggiornato.
+Il collaudo di d23624a ha superato installer, APK e aggiornamenti. Il controllo finale non ha ricevuto la misura della seconda schermata Home a 390 px. Si ripete la suite completa su GitHub Actions dopo la correzione.
 
 | Priorità | Intervento | Verifica prevista |
 |---|---|---|
@@ -8,7 +8,7 @@ Il primo collaudo della beta.12 riguarda il commit fb6857d. Il tag resta sospeso
 | P1 | Conteggio degli episodi | Dexter con 84 assenti. Escludi visti, doppioni, episodi futuri e file disponibili. |
 | P1 | Stati e storico | Sakamoto Days con disponibilità parziale, completa e assente. Controlla che restino le visioni. |
 
-La prova usa dati sintetici e schermate del browser. Lo screenshot originale di Sakamoto Days non era allegato al messaggio. La fase successiva resta la pulizia compatibile di DeviceDesk in un commit separato.
+La prova usa dati sintetici e schermate del browser. Lo screenshot originale di Sakamoto Days non era allegato al messaggio. La fase successiva è il Blocco 24. La pulizia di DeviceDesk resta sospesa.
 
 ## Verifiche locali della candidata aggiornata
 

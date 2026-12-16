@@ -210,7 +210,7 @@ srv.pagine.controllo = [
     {"percorso": os.path.join(cart, "Film", "Inception (2010).mkv"), "rel": "Film/Inception (2010).mkv", "info": {},
      "problemi": []}]
 base = f"http://127.0.0.1:{srv.porta}/?t={srv.chiave}"
-print("server:", base)
+print("Server di prova locale avviato.")
 # controllo delle risposte
 esiti = {}
 for nome, url in (("home", "/api/home"), ("stato", "/api/stato")):
@@ -772,6 +772,8 @@ for nome, hash_ in pagine:
             raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
         dati = json.loads(html.unescape(match.group(1)))
         chiave = f"{nome}@{larghezza}"
+        if dati.get("errore"):
+            raise SystemExit(f"{chiave}: {dati['errore']}")
         if dati["viewport"]["larghezza"] != larghezza:   # la prova deve misurare davvero la larghezza del telefono
             raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
         esiti["responsive_mobile"][chiave] = dati

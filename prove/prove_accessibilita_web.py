@@ -201,7 +201,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn("misura=1&larghezza={larghezza}&altezza={altezza}", foto)
         self.assertIn('dati["viewport"]["larghezza"] != larghezza', foto)
         self.assertIn('riquadro.style.cssText', JS)
-        self.assertIn("setTimeout(misura, 6500)", JS)   # con --dump-dom requestAnimationFrame non arriva mai
+        self.assertIn('if (pronta) setTimeout(misura,', JS)
+        self.assertIn('setTimeout(misuraQuandoPronta,', JS)
+        self.assertIn('Misurazione mobile non pronta', JS)
         self.assertIn('"overflowOrizzontale"', foto)
         self.assertIn('"controlliPiccoli"', foto)
         self.assertIn('"testiPiccoli"', foto)

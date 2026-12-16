@@ -1,6 +1,6 @@
 # Stato lavori ChatGPT — MyCinema
 
-Ultimo aggiornamento: 2026-12-16
+Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Fonte delle regole
 - Regole operative uniche: `docs/ISTRUZIONI_AUTONOME.md`. A ogni «continua» rileggere prima quel file e poi questo registro.
@@ -10,8 +10,7 @@ Ultimo aggiornamento: 2026-12-16
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
 - HEAD aggiornato: `536ece367258380391c96cc85f93591be601f9e2` (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
-- Hardening attuale da includere nei rami di lavoro: `origin/hardening/stabilita-1.7.x`; SHA da riverificare prima della prossima integrazione.
-- Il contenuto esistente di questo registro riportava in precedenza un SHA hardening `fc9061a6d631892d76b79224eac1a923fe000b00`; non considerarlo attuale senza nuova verifica.
+- Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
 
 ## Ordine vincolante
@@ -55,5 +54,12 @@ Ultimo aggiornamento: 2026-12-16
 - Nessuna run ancora associata al commit `536ece367258380391c96cc85f93591be601f9e2` al controllo.
 - Nessuna dichiarazione di CI verde.
 
+## Aggiornamento finale utente — 16/12/2026
+- Beta.6, beta.7, beta.8 e beta.9 pubblicate da Claude; hardening corrente `010e9bba13058b64c6e05dc33b9968188c06d3be`.
+- Prossimo numero libero: beta.10; pubblicazione ChatGPT ammessa solo con blocchi revisionati/ammessi e tutte e sei le prove verdi, ramo `rilascio/1.8.0-beta.N`, release pre-release. Se impossibile, fornire link alla release.
+- Correzione schermo intero player PC annullata: già presente in beta.9; non toccare l'eventuale branch `chatgpt/schermo-intero-pc`.
+- Audit schermate: controlli toccabili ≥40×32 px; testo ≥12 px; usare `::before` per ampliare hit area senza alterare l'aspetto, quando necessario.
+- Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; Blocco 24 resta il primo lavoro da chiudere.
+
 ## Prossimo passo
-Controllare la correttezza del test profili aggiornato; proseguire la localizzazione delle stringhe residue in Uscite/impostazioni. Isolare la causa dell'audit DOM `foto_web.py` e verificare le run già avviate al prossimo punto utile, senza attendere.
+Prima di proseguire rileggere le istruzioni aggiornate e questo registro; chiudere il Blocco 24, risolvendo l'audit DOM `foto_web.py` e verificando le CI. Poi preparare `chatgpt/consigliati` da Blocco 24 + hardening aggiornato. Nessun lavoro sullo schermo intero PC.

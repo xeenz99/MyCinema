@@ -1,6 +1,6 @@
 # ISTRUZIONI AUTONOME — MYCINEMA
 
-**Ultimo aggiornamento: 16/12/2026**
+**Ultimo aggiornamento: 16/12/2026 — aggiornamento finale valido fino a lunedì**
 **Validità: fino a lunedì 21/12/2026 o a nuova istruzione esplicita dell'utente.**
 **Repository:** `xeenz99/MyCinema`
 
@@ -21,14 +21,14 @@ Questo è il documento unico e prevalente delle regole operative per ChatGPT. In
 Seguire questo ordine, senza saltare i blocchi:
 
 1. **Blocco 24 — localizzazione completa in inglese:** completare audit, correzioni, cataloghi, prove e controlli di localizzazione.
-2. **`chatgpt/consigliati` — Consigliati per sezione:** creare/portare il ramo dalla base del Blocco 24, includendo anche l'hardening attuale `origin/hardening/stabilita-1.7.x`. Riutilizzare il sistema TMDB e la pagina «Consigliati» esistenti. Non aggiungere `lingue/` all'hardening. Non aspettare la CI del Blocco 24 per sviluppare; se la CI del 24 diventa rossa, correggere sul ramo del Blocco 24 e riportare la correzione nei rami successivi.
+2. **`chatgpt/consigliati` — Consigliati per sezione:** partire da `chatgpt/blocco-24` e includere l'hardening attuale `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9). Riutilizzare il sistema TMDB e la pagina «Consigliati» esistenti. Non aggiungere `lingue/` all'hardening. Non aspettare la CI del Blocco 24 per sviluppare; se la CI del 24 diventa rossa, correggere sul ramo del Blocco 24 e riportare la correzione nei rami successivi.
 3. **Blocco 32 — Continua fuori casa.**
 4. **Blocco 33 — Modalità download.**
 5. **Blocchi 25–31**, nell'ordine e secondo le specifiche già assegnate.
 6. **Blocco 34 — preparazione e chiusura del contenuto 1.8.0 stabile.**
 7. **Lista di riserva R1–R7**, solo dopo il Blocco 34 e fuori dal contenuto della 1.8.0.
 
-Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere l'hardening attuale `origin/hardening/stabilita-1.7.x`. Il ramo di lavoro deve inoltre contenere le correzioni dei blocchi precedenti che gli sono necessarie. Prima di creare o aggiornare un ramo, verificare gli SHA reali dei riferimenti remoti. Non simulare merge: verificare gli alberi, i genitori e i contenuti effettivi. Se la combinazione delle basi crea conflitti, risolverli in modo controllato senza sovrascrivere il lavoro altrui; documentare in DUBBI ogni conflitto non risolvibile in sicurezza.
+Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere l'hardening attuale `origin/hardening/stabilita-1.7.x`. Prima di iniziare ciascun blocco, aggiornare/fondere nuovamente l'hardening remoto: Claude può averlo aggiornato nel frattempo. Per Consigliati la base richiesta è `chatgpt/blocco-24` più hardening @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9), da riverificare su GitHub prima dell'operazione. Il ramo di lavoro deve inoltre contenere le correzioni dei blocchi precedenti che gli sono necessarie. Prima di creare o aggiornare un ramo, verificare gli SHA reali dei riferimenti remoti. Non simulare merge: verificare gli alberi, i genitori e i contenuti effettivi. Se la combinazione delle basi crea conflitti, risolverli in modo controllato senza sovrascrivere il lavoro altrui; documentare in DUBBI ogni conflitto non risolvibile in sicurezza.
 
 ### Lista di riserva
 
@@ -66,8 +66,8 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 ## 5. Beta e rilasci
 
 - Le beta si preparano solo con blocchi revisionati e ammessi secondo i criteri sopra, seguendo la procedura beta già definita nei documenti di progetto.
-- Prossimo numero libero: **1.8.0-beta.9**. **beta.8 appartiene a Claude**: non riutilizzarla, non sovrascriverla e non pubblicarla.
-- Nessuna beta viene pubblicata da ChatGPT. Claude gestisce preparazione finale, autorizzazione, tag e release.
+- Claude ha pubblicato le beta **1.8.0-beta.6, beta.7, beta.8 e beta.9**. L'hardening aggiornato è `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9). Non modificare né ripubblicare quelle beta.
+- Il prossimo numero libero è **1.8.0-beta.10**. ChatGPT può pubblicare beta.10 e successive soltanto quando i blocchi inclusi sono completati, revisionati e ammessi, e tutte e sei le prove previste dalla procedura sono verdi. Usare il branch `rilascio/1.8.0-beta.N` e la procedura esistente, con release marcata pre-release. Se non è possibile creare la release con gli strumenti disponibili, fornire all'utente il link alla release creata; non simulare la pubblicazione.
 - Nessuna pubblicazione della **1.8.0 stabile** da parte di ChatGPT. La stabile è responsabilità esclusiva di Claude.
 - Dopo il Blocco 34 non aggiungere nuove funzioni o voci R1–R7 al contenuto 1.8.0; solo correzioni bloccanti richieste da Claude per la verifica finale.
 
@@ -78,6 +78,8 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 - Non modificare alcun file in `.github/workflows/`, compresi `prove.yml`, `apk.yml` o altri workflow.
 - `core/versione.py` e `NOVITA.md` si possono modificare **solo** su branch `rilascio/*`; poiché ChatGPT non lavora su quei branch, non modificarli.
 - `android/` si può modificare esclusivamente nei Blocchi **32 e 33** e soltanto per le attività previste da quei blocchi.
+- **Audit schermate:** ogni controllo toccabile deve misurare almeno **40×32 px** e ogni testo almeno **12 px**. Applicare questi minimi già quando si aggiungono pulsanti o etichette; se necessario estendere la zona di tocco con `::before` senza ingrandire l'aspetto visivo.
+- La correzione urgente «schermo intero del player sul PC» è **annullata**: Claude l'ha già realizzata nella beta.9. Se esiste il branch `chatgpt/schermo-intero-pc`, lasciarlo intatto e non lavorarci più.
 - Non inserire mai PIN, password, token, chiavi API, segreti o credenziali nel codice, nelle prove, nei log o nei documenti. Usare esclusivamente i meccanismi sicuri già previsti (ad es. GitHub Secrets per firma APK).
 - Non indebolire autenticazione PIN, controlli Origin, allowlist, TTL delle sessioni, protezioni Tailscale/funnel o sanitizzazione delle risposte remote.
 - Nessuna operazione distruttiva sui dati reali, nessuna cancellazione o migrazione irreversibile senza protezione e autorizzazione esplicita.

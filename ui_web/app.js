@@ -706,7 +706,7 @@ function paginaGenere(genere) {
     };
     lista.sort(ordina);
     const altri = [...new Map(tutti.flatMap((t) => (t.generi || []).filter((g) => norm(g) !== norm(genere))
-      .map((g) => [norm(g), g])).values()].sort((a, b) => a.localeCompare(b, "it"));
+      .map((g) => [norm(g), g]))).values()].sort((a, b) => a.localeCompare(b, "it"));
     const opzioni = (chiave, voci, corrente) => `<div class="genere-filtro-riga"><b>${chiave}</b><div class="filtri">${voci.map(([k, n]) =>
       `<button type="button" data-genere-filtro="${chiave.toLowerCase()}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
     const tipi = [["tutti", "Tutti"], ["film", "Film"], ["serie", "Serie TV"], ["anime", "Anime"]];

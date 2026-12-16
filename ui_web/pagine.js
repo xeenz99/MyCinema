@@ -1529,7 +1529,7 @@ async function telefonoWeb() {
     // fai() mostra già l'errore o il testo della risposta: qui niente secondo avviso
     if (!r.ok) {
       tsHttps.checked = !valore;
-      if (!r.errore) avviso("Non riesco a modificare l'indirizzo HTTPS.", "errore");
+      if (!r.errore) avviso(t("settings.https_errore","Non riesco a modificare l'indirizzo HTTPS."), "errore");
     } else {
       setTimeout(telefonoWeb, 300);
     }

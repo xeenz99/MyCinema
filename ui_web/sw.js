@@ -22,14 +22,19 @@ button.primo{background:#ff7a3d;border-color:#ff7a3d;color:#120a05}.azioni{displ
 <button type="button" id="riprova">Riprova ora</button><button type="button" id="indirizzo" hidden>Cambia indirizzo</button></div>
 <p id="nota"></p></main><script>
 const app = window.MyCinemaAndroid;
+let ricarico = false;
 const prova = async () => {
-  try { const r = await fetch("/manifest.json", { cache: "no-store" }); if (r.ok) location.reload(); } catch (e) {}
+  if (ricarico) return;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+  try { const r = await fetch("/manifest.json", { cache: "no-store", signal: ctl.signal }); if (r.ok && !ricarico) { ricarico = true; location.reload(); } } catch (e) {}
+  clearTimeout(t);
 };
-setInterval(prova, 5000);
+let giro = setInterval(prova, 5000);
+const veloce = () => { clearInterval(giro); giro = setInterval(prova, 1500); prova(); };
 document.getElementById("riprova").onclick = prova;
 if (app) {
   const s = document.getElementById("sveglia"), i = document.getElementById("indirizzo");
-  if (app.puoSvegliare && app.puoSvegliare()) { s.hidden = false; s.onclick = () => { app.sveglia(); document.getElementById("nota").textContent = "Ho mandato il segnale di risveglio: il PC impiega di solito 10–30 secondi."; }; }
+  if (app.puoSvegliare && app.puoSvegliare()) { s.hidden = false; s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = "Ho mandato il segnale di risveglio: il PC impiega di solito 10–30 secondi."; }; }
   i.hidden = false; i.onclick = () => app.cambiaIndirizzo();
 }
 </script></body></html>`;

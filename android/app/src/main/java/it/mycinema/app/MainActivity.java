@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
         final String mac = prefs.getString("mac", null);
         final String casa = prefs.getString(CHIAVE_INDIRIZZO, "");
         if (mac == null) return;
-        if (!silenzioso) Toast.makeText(this, "Sveglio il PC… riprovo tra 20 secondi", Toast.LENGTH_LONG).show();
+        if (!silenzioso) Toast.makeText(this, "Sveglio il PC… riapro MyCinema appena risponde", Toast.LENGTH_LONG).show();
         new Thread(() -> {
             try {
                 byte[] m = new byte[6];
@@ -228,7 +228,39 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { /* niente: si riprova comunque */ }
         }).start();
-        if (!silenzioso) web.postDelayed(() -> web.reload(), 20000);
+        if (!silenzioso) aspettaPc(casa);
+    }
+
+    private volatile int attesaPc = 0;
+
+    /** Dopo il risveglio: prova il PC ogni 1,5 s (per al massimo 2 minuti) e ricarica appena risponde,
+     *  invece di aspettare un tempo fisso. Un nuovo «Sveglia» annulla l'attesa precedente. */
+    private void aspettaPc(String casa) {
+        if (casa == null || casa.isEmpty()) return;
+        final int mia = ++attesaPc;
+        final String prova = origine(casa) + "/manifest.json";
+        new Thread(() -> {
+            long fine = System.currentTimeMillis() + 120000;
+            while (mia == attesaPc && System.currentTimeMillis() < fine && !isFinishing()) {
+                java.net.HttpURLConnection c = null;
+                try {
+                    c = (java.net.HttpURLConnection) new java.net.URL(prova).openConnection();
+                    c.setConnectTimeout(1500);
+                    c.setReadTimeout(1500);
+                    c.setUseCaches(false);
+                    if (c.getResponseCode() == 200) {
+                        runOnUiThread(() -> { if (mia == attesaPc) { erroreMostrato = false; web.reload(); } });
+                        return;
+                    }
+                } catch (Exception e) {
+                    /* PC ancora addormentato: riprovo */
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+            }
+            if (mia == attesaPc) runOnUiThread(() -> { if (!isFinishing()) web.reload(); });
+        }).start();
     }
 
     private class Navigazione extends WebViewClient {

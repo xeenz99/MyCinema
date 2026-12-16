@@ -10,6 +10,7 @@ Sesta beta della 1.8.0: il mini-player, nuovi comandi nel player e qualche comod
 - **«Continua a guardare» subito aggiornato** quando chiudi il video.
 - **L'episodio si carica in anticipo:** mentre guardi, il telefono scarica tutto l'episodio che riesce a tenere in memoria (non solo il minuto dopo): se esci di casa e il Wi‑Fi cade, il video continua con quello già caricato.
 - **Il PC si sveglia da solo all'apertura dell'app Android** (e quando ci torni dopo qualche minuto): se dorme si accende mentre l'app carica. Serve il PC collegato col cavo e il telefono sulla rete di casa.
+- **Dopo «Sveglia il PC» MyCinema si riapre appena il PC risponde**, senza più aspettare 20 secondi fissi.
 - **Più sicurezza:** la notifica «Apri MyCinema sul telefono» non contiene più il PIN.
 
 ## Novità della 1.8.0-beta.5

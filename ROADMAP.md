@@ -44,6 +44,15 @@ La roadmap ordinaria riprende dopo le tre verifiche dal controllo del rollback e
 - **P5** Telecomando TV, invio DLNA e tema Jellyfin rimovibile.
 - **P5** Analisi dei duplicati senza eliminazioni automatiche e download da fonti autorizzate.
 
+### MyCinema AI Doctor — proposta approvata dall'utente (16/12/2026)
+
+- **P5 · Candidata 1.9.0, da valutare nel nuovo audit.** Stato: proposta approvata per la pianificazione; sviluppo non iniziato. Trasferire questa voce nella nuova roadmap quando si archivia quella precedente, dopo la beta.12 e la beta dedicata al completamento del Blocco 24. Non anticipare lo sviluppo né fissare una versione definitiva prima dell'approvazione della nuova roadmap.
+- **Architettura ibrida senza costi API o abbonamenti aggiuntivi:** monitoraggio tradizionale leggero continuo, IA locale facoltativa tramite Ollama (modello 4B quantizzato come base, 8B facoltativo per approfondimenti), esportazione manuale dei rapporti per Codex o Claude tramite gli accessi già disponibili. Nessuna API a pagamento, nessun cloud obbligatorio; diagnostica utilizzabile offline.
+- **Funzioni:** raccolta e classificazione di errori, crash e anomalie; deduplicazione e storico dei problemi; analisi dei log, CPU/RAM/GPU/disco, player, Jellyfin, database, backup, aggiornamenti e sincronizzazione; pulsante «Segnala un problema» con contesto tecnico; rapporti esportabili; segnalazioni GitHub facoltative con autorizzazione esplicita; collaudatore automatico in ambiente isolato, inclusi screenshot su richiesta e controlli di regressione.
+- **Hardware di riferimento:** RTX 2070 8 GB e Ryzen 5 3600. Misurare il consumo reale di VRAM/RAM, CPU, GPU e latenza. Elaborazioni IA in coda, preferibilmente a PC inattivo; sospenderle durante gaming, visione e transcodifica Jellyfin; liberare il modello dalla VRAM dopo l'analisi. Il monitoraggio leggero continua finché il PC è acceso; non risvegliarlo per l'IA.
+- **Privacy e sicurezza:** dati diagnostici locali, minimizzazione e oscuramento di PIN/token/credenziali/percorsi sensibili, limite di spazio e conservazione configurabile. Nessun invio automatico di dati, screenshot o log, nessuna modifica autonoma a codice o dati, nessuna operazione distruttiva. IA facoltativa e disattivabile; distinguere diagnosi ipotetiche dai problemi verificati.
+- **Fattibilità e collaudo:** riutilizzare la diagnostica esistente; verificare licenze dei modelli, requisiti, impatto durante lo streaming, funzionamento offline e senza Ollama, classificazione e deduplicazione su errori simulati, redazione dei dati sensibili. Nessun costo aggiuntivo per API/abbonamenti, salvo normale consumo elettrico. Suddividere in traguardi con prove e beta progressive dopo ogni punto importante approvato.
+
 ## Problemi aperti
 
 - **P1** Le migrazioni già marcate come concluse dalle versioni precedenti non vengono ripetute automaticamente. Valutare una verifica in sola lettura prima di proporre il recupero.

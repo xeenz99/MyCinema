@@ -974,9 +974,9 @@ P.telefono = () => apri(async () => {
             ${op("togli_visti", "Togli dal telefono quello che hai già visto", "Un episodio quando hai visto anche quello dopo, un film appena visto (solo i file copiati da MyCinema).")}
             ${interr("chiedi_visto", d.chiedi_visto, "Notifica «✓ L'ho visto» per ogni video copiato", "Per quando guardi con VLC o il lettore del telefono. Servono le notifiche ntfy (Impostazioni).", "data-tel")}
             <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>Video copiati prima di attivare le notifiche?</small></span>${bp(IC.campana + "Chiedi «L'ho visto» per quelli già sul telefono", 'id="b-tel-chiedi"', "piccolo")}</div>
-            ${op("altrove", "Non copiare i file già presenti altrove sul telefono", "Stesso nome e dimensione.")}
-            ${op("specchio", "Togli dal telefono i file che cancelli dal PC", "Solo quelli copiati da MyCinema.")}
-            ${op("doppia", "Più veloce: cavo e Wi-Fi insieme", "Se il telefono è collegato in tutti e due i modi.")}
+            ${op("altrove", t("phonepage.skip_existing", "Don’t copy files already elsewhere on the phone"), t("phonepage.same_name_size", "Same name and size."))}
+            ${op("specchio", t("phonepage.mirror", "Remove from the phone files deleted from the PC"), t("phonepage.mycinema_only", "Only files copied by MyCinema."))}
+            ${op("doppia", t("phonepage.faster", "Faster: cable and Wi-Fi together"), t("phonepage.both_connected", "When the phone is connected in both ways."))}
           </div></section>
           <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.names", "TV show and movie names")}</h3><div class="azioni">${bp(IC.occhio + t("phonepage.preview_names", "Preview names"), 'id="b-anteprima"', "piccolo")}</div></div><div style="margin-top:6px">
             ${op("ordina", "Rinomina e ordina per serie e stagione", "Serie TV › Nome › Stagione 01")}
@@ -1012,33 +1012,33 @@ P.telefono = () => apri(async () => {
   }
   // parte che cambia: stato, avanzamento, registro
   $("#tel-stato").textContent = d.in_corso ? t("phonepage.syncing", "Syncing…") : (d.finito || t("phonepage.ready", "Ready"));
-  $("#tel-wifi").innerHTML = d.wifi.length ? etic("ultimo: " + d.wifi[d.wifi.length - 1], "ok") : etic(t("phonepage.not_configured", "not configured"), "dim");
+  $("#tel-wifi").innerHTML = d.wifi.length ? etic(t("phonepage.last_wifi", "last: ") + d.wifi[d.wifi.length - 1], "ok") : etic(t("phonepage.not_configured", "not configured"), "dim");
   $("#b-tel-vai").disabled = d.in_corso;
   $("#b-tel-ferma").disabled = !d.in_corso;
   $("#tel-av").innerHTML = d.avanz ? `<div class="t" style="font-weight:700;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.avanz.file || "")}</div>
     <div class="barra-av ${d.in_corso ? "" : "ok"}"><i style="width:${Math.round(d.avanz.frazione * 100)}%"></i></div><div class="s" style="color:var(--tenue);font-size:12.5px;margin-top:8px">${esc(d.avanz.testo)}</div>` : "";
   const log = $("#tel-log"), testo = d.log.join("\n"), giu = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
-  if (log.textContent !== testo) { log.textContent = testo || "Qui vedi cosa succede: file copiati, tolti, errori."; if (giu) log.scrollTop = log.scrollHeight; }
+  if (log.textContent !== testo) { log.textContent = testo || t("phonepage.log_empty", "Here you can see what happens: files copied, removed, and errors."); if (giu) log.scrollTop = log.scrollHeight; }
   clearTimeout(window.timerPagina);
   window.timerPagina = setTimeout(P.telefono, d.in_corso ? 1200 : 3000);
 });
 async function sfogliaTelefono(partenza) {
-  apriModale("Cartella sul telefono", `<div id="sf-corpo">${attendi("Cerco il telefono…")}</div>`);
+  apriModale(t("phonepage.phone_folder", "Phone folder"), `<div id="sf-corpo">${attendi(t("phonepage.searching_phone", "Looking for the phone…"))}</div>`);
   const mostra = async (percorso, nuova) => {
     const r = await api("/api/fai", { azione: "tel_cartelle", percorso, nuova });
     const el = $("#sf-corpo");
     if (!el) return;
     if (!r.ok && !r.percorso) { el.innerHTML = `<div class="vuoto" style="padding:20px 0">${esc(r.errore)}</div>`; return; }
     const p = r.percorso, su = p !== r.radice ? p.replace(/\/[^/]+$/, "") : null;
-    el.innerHTML = `<div class="riga" style="background:none;padding:4px 0"><div class="corpo"><div class="t mono">${esc(p.replace(r.radice, "Memoria del telefono"))}</div></div>
-        ${su ? bp("Su", 'id="sf-su"', "piccolo") : ""}</div>
+    el.innerHTML = `<div class="riga" style="background:none;padding:4px 0"><div class="corpo"><div class="t mono">${esc(p.replace(r.radice, t("phonepage.phone_storage", "Phone storage")))}</div></div>
+        ${su ? bp(t("phonepage.up", "Up"), 'id="sf-su"', "piccolo") : ""}</div>
       <div class="cartelle-tel">${r.ok ? (r.nomi.length ? r.nomi.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-sf="${esc(n)}"><span class="ic-riga">${IC.cartella}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")
-        : '<div class="mini-vuoto">Nessuna sottocartella: puoi usare questa o crearne una nuova.</div>') : `<div class="mini-vuoto">${esc(r.errore)}</div>`}</div>
-      <div class="percorso" style="margin-top:6px"><input class="campo" id="sf-nome" placeholder="Nome di una nuova cartella qui dentro" autocomplete="off">${bp(IC.piu + "Crea", 'id="sf-nuova"')}</div>
-      <div class="piede"><span class="spazio"></span>${bp("Usa questa cartella", 'id="sf-usa"', "primario")}</div>`;
+         : `<div class="mini-vuoto">${t("phonepage.no_subfolders", "No subfolders: you can use this folder or create one.")}</div>`) : `<div class="mini-vuoto">${esc(r.errore)}</div>`}</div>
+      <div class="percorso" style="margin-top:6px"><input class="campo" id="sf-nome" placeholder="${t("phonepage.new_folder_name", "Name of a new folder here")}" autocomplete="off">${bp(IC.piu + t("phonepage.create", "Create"), 'id="sf-nuova"')}</div>
+      <div class="piede"><span class="spazio"></span>${bp(t("phonepage.use_folder", "Use this folder"), 'id="sf-usa"', "primario")}</div>`;
     $$("[data-sf]", el).forEach((b) => b.onclick = () => mostra(p + "/" + b.dataset.sf));
     if ($("#sf-su")) $("#sf-su").onclick = () => mostra(su);
-    $("#sf-usa").onclick = async () => { chiudiModale(); await fai("tel_imposta", { chiave: "tel", valore: p }); $("#tel-tel").value = p; avviso("Salvato"); };
+    $("#sf-usa").onclick = async () => { chiudiModale(); await fai("tel_imposta", { chiave: "tel", valore: p }); $("#tel-tel").value = p; avviso(t("raccolta.saved", "Saved")); };
     $("#sf-nuova").onclick = () => { const n = $("#sf-nome").value.trim(); if (n) mostra(p, n); };
   };
   mostra(partenza && partenza.startsWith("/sdcard") ? partenza : "/sdcard");
@@ -1049,9 +1049,9 @@ async function associaTelefono() {
     [{ testo: "Indirizzo per l'associazione", esempio: "192.168.1.23:41235" }, { testo: "Codice di 6 cifre", esempio: "123456" },
      { testo: "Indirizzo IP e porta (schermata Debug wireless)", esempio: "192.168.1.23:37011" }], "Associa e collega");
   if (!r) return;
-  avviso("Associo…");
+  avviso(t("phonepage.pairing", "Pairing…"));
   const x = await fai("tel_associa", { pair: r[0], codice: r[1], connetti: r[2] });
-  if (x.ok) avviso("Collegato via Wi-Fi!");
+  if (x.ok) avviso(t("phonepage.connected_wifi", "Connected over Wi-Fi!"));
 }
 
 // ------------------------------------------------------------------ anteprima dei nomi

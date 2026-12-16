@@ -290,6 +290,27 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
 
+    def test_pagina_attivita_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.attivita =")
+        fine = js.index("// ================================================================== TV e streaming", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "activity.in_progress", "activity.idle", "activity.nothing_idle",
+            "activity.waiting", "activity.watching", "activity.low_power",
+            "activity.wait_finish", "activity.recently_finished",
+            "activity.disk_users", "activity.checking", "activity.check",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_pagina_controllo_file_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

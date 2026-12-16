@@ -4,7 +4,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit di sviluppo: `c48895153f496409999cbe6cdd34d16e6dee88a6` — corregge la sintassi dei template TV/Streaming e rende attive le interpolazioni di traduzione.
+- Ultimo commit di sviluppo: `2246b3226c4feb127df1e26337cc3a39f94d911e` — completa la localizzazione dei testi delle schede TV/Streaming e degli stati.
 - Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
@@ -40,11 +40,14 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Localizzata la schermata «Ora» di TV/Streaming: risorse PC e rete, spazio libreria, diagnostica server, rete/dispositivi, storico errori, riproduzione e dispositivi collegati. Aggiunte 37 chiavi nei due cataloghi e prova dedicata. Commit `6cfd976`.
 - [x] Localizzata la finestra di precisione sigle/prossimo episodio (titolo, descrizione, pulsanti, stagione, sigle e titoli di coda), con prova dedicata e 8 chiavi bilingui. Commit `c00d371`.
 - [x] Corretta la sintassi dei template introdotti nei due passaggi precedenti: rimosse le barre inverse residue prima dei backtick e delle interpolazioni, che rendevano il codice JavaScript non valido. Commit `c488951`.
+- [x] Localizzati sul backend i titoli, gli stati, i pulsanti, le opzioni e le descrizioni delle schede «Configurazione», «Comodità» e «Fuori casa», mantenendo intatti i valori usati come identificatori di navigazione; aggiunte 108 chiavi bilingui complessive e prove dedicate. Commit `2d85460`, `4531b38`, `2329df5`.
+- [x] Localizzato il pulsante «Dettagli» e tradotti gli stati aggiuntivi della procedura streaming. Commit `2246b32`.
+- [x] La diagnostica firewall Jellyfin scadeva ripetutamente dopo 8 secondi sui runner Windows (TimeoutExpired in `Get-NetFirewallRule`); portato il limite a 20 secondi e aggiunta prova mirata del timeout e del fallback sicuro. Commit `eada0dc`.
 
 ## Da completare — punto per punto
 1. [ ] Verificare l'esito finale della run `49775056364` quando il lavoro successivo avrà accumulato almeno 5 minuti; non sospendere il lavoro per attendere la CI.
 2. [x] Confermato: il passaggio 24 «Nuova grafica (schermate con Edge)» della run `49775056364` è verde; prosegue il passaggio 25 «Giro delle pagine con screenshot».
-3. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer). Schermata «Ora» e finestra precisione TV/Streaming localizzate; prossimo controllo: testi dinamici dei passaggi configurazione/Comodità/Fuori casa e contenuti generati dal backend, poi altre pagine e messaggi server.
+3. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer). Le quattro schede TV/Streaming e i testi dinamici dei passaggi sono stati localizzati; prossimo controllo: stringhe residue nel resto di `ui_web/pagine.js`, messaggi server e notifiche.
 4. [ ] Per ogni gruppo di stringhe corretto, aggiungere o aggiornare prove mirate e mantenere identiche le chiavi e i segnaposto nei due cataloghi.
 5. [ ] Verificare che il selettore lingua si applichi subito e in modo coerente a PC, browser e PWA; verificare anche la scelta «Come Windows».
 6. [ ] Verificare TMDB con il parametro lingua e la resa bilingue dei generi, inclusa la ricerca/filtraggio italiano e inglese.
@@ -57,7 +60,7 @@ Ultimo aggiornamento: 2026-12-16
 - Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: prove unitarie e passaggi 9–24 **verdi**, ma il passaggio 25 ha fallito per span.ex-nota fuori viewport nella schermata 05_elenco_serie@390; corretto il CSS nel commit `49d2bfd`.
 - Run [49777544230](https://github.com/xeenz99/MyCinema/actions/runs/49777544230), commit `c62bf57`: fallite le prove lingua perché il nuovo test cercava le chiamate letterali delle chiavi login.wait_one e login.wait_many, mentre il codice sceglie la chiave dinamicamente; corretto il test nel commit `195e660`.
 - Run [49777859792](https://github.com/xeenz99/MyCinema/actions/runs/49777859792), commit `195e660`: fallita per l'asserzione obsoleta della prova accessibilità (`inline-block`), corretta nel commit `bcad84d`.
-- Run [49780356477](https://github.com/xeenz99/MyCinema/actions/runs/49780356477), commit `c58c518`: fallita perché `prove/prove_windows.py`/verifiche tecniche avevano esito non zero, nonostante i 27 controlli raccolti in `prove.json` fossero tutti OK; da isolare separatamente. Run [49783052399](https://github.com/xeenz99/MyCinema/actions/runs/49783052399), commit `6cfd976`: fallita nelle prove lingua per due cause: il test dei template cercava il backtick senza barra inversa e la prova diretta di `prove_lingua.py` falliva a cascata; la correzione sintattica è nel commit `c488951`. Run [49783135656](https://github.com/xeenz99/MyCinema/actions/runs/49783135656), commit `c00d371`: in corso all'ultimo controllo. Run [49783259513](https://github.com/xeenz99/MyCinema/actions/runs/49783259513), commit `c488951`: in corso.
+- Run [49780356477](https://github.com/xeenz99/MyCinema/actions/runs/49780356477), commit `c58c518`: fallita con errore tecnico in una prova Windows; i 27 controlli registrati in `prove.json` erano OK. Run [49783052399](https://github.com/xeenz99/MyCinema/actions/runs/49783052399), commit `6cfd976`, e [49783135656](https://github.com/xeenz99/MyCinema/actions/runs/49783135656), commit `c00d371`: fallite nelle prove lingua a causa dei backtick/interpolazioni escapati; corretti in `c488951`. Run [49783259513](https://github.com/xeenz99/MyCinema/actions/runs/49783259513), commit `c488951`: fallita per timeout di `Get-NetFirewallRule` dopo 8 secondi; portato il timeout a 20 secondi nel commit `eada0dc` con prova dedicata. Run [49783604435](https://github.com/xeenz99/MyCinema/actions/runs/49783604435), commit `2d85460`; [49783695886](https://github.com/xeenz99/MyCinema/actions/runs/49783695886), commit `2329df5`; [49783854453](https://github.com/xeenz99/MyCinema/actions/runs/49783854453), commit `eada0dc`; [49784046795](https://github.com/xeenz99/MyCinema/actions/runs/49784046795), commit `4531b38`: in corso. Run [49784143687](https://github.com/xeenz99/MyCinema/actions/runs/49784143687), commit `2246b32`: in coda.
 - Run [49777751599](https://github.com/xeenz99/MyCinema/actions/runs/49777751599), commit `49d2bfd`, e run [49777802009](https://github.com/xeenz99/MyCinema/actions/runs/49777802009), commit `f70bd40`: in corso all'ultimo controllo; non attendere, controllare al prossimo passo.
 - Il commit documentale `e9d8901` non ha generato una nuova run CI.
 - Run precedenti hanno mostrato i difetti della pagina Impostazioni e del test Service Worker; le correzioni sono incluse nel branch attuale.
@@ -65,7 +68,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Ultimo aggiornamento di sessione
 - Roadmap condivisa aggiornata nel commit documentale `d28a4a8` con piano 1.8.0, beta.4–beta.6 e lista di riserva R1–R7 (esclusa dalla 1.8.0).
-- Dopo il commit `c488951` verificare le prove lingua e proseguire l'audit dei testi dinamici generati dal backend per le schede TV/Streaming; controllare le run recenti senza attenderle. non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
+- Dopo il commit `2246b32` continuare l'audit delle altre schermate e dei messaggi server; controllare le run recenti senza attenderle. non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
 
 ## Vincoli operativi
 - Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.

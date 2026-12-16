@@ -4,7 +4,8 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit di sviluppo: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
+- Ultimo commit sul branch: `e9d890146463edea3e6b975fe0da972cf1062da1` — aggiornamento di questo documento.
+- Ultimo commit di codice: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
 
@@ -36,8 +37,9 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Ultima CI nota
 - Run [49774677705](https://github.com/xeenz99/MyCinema/actions/runs/49774677705), commit `ad764fa`: **fallita** nella suite unitaria per la prova concorrente `test_quattro_copie_insieme_ne_resta_una` (un processo vincitore terminava dopo 3 secondi su runner CI lento); aumentata la durata a 10 secondi nel commit `ee547f0`.
-- Run [49774949545](https://github.com/xeenz99/MyCinema/actions/runs/49774949545), commit `8e16d94`: **in corso** al controllo; le prove lingua dirette erano verdi, la suite unitaria era in esecuzione.
-- Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: **in corso/avvio** al controllo.
+- Run [49774949545](https://github.com/xeenz99/MyCinema/actions/runs/49774949545), commit `8e16d94`: **in corso** al controllo; le prove lingua dirette erano verdi, la suite unitaria e le prove generali erano in esecuzione.
+- Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: **in corso** al controllo; suite unitaria, prove tecniche beta.3, Jellyfin, ADB, ciclo di vita, backup, ripristino, impostazioni, pulizia e SQLite risultavano verdi; prove generali ancora in corso.
+- Il commit documentale `e9d8901` non ha generato una nuova run CI.
 - Run precedenti hanno mostrato i difetti della pagina Impostazioni e del test Service Worker; le correzioni sono incluse nel branch attuale.
 - Non dichiarare la CI verde finché una run riferita all'ultimo commit non termina con `success`.
 

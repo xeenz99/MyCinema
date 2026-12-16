@@ -523,5 +523,9 @@
   "page.show_status": "Your shows’ status",
   "page.airing_unannounced": "Ongoing, new episodes not announced yet",
   "page.awaiting_renewal": "Awaiting renewal",
-  "page.ended": "Ended"
+  "page.ended": "Ended",
+  "cons.categories": "Recommendation categories",
+  "cons.because_watched": "Because you watched {title}",
+  "cons.all_seen": "You’ve seen all the suggestions; I’ll look for more.",
+  "cons.restored": "Dismissed titles restored to recommendations"
 }

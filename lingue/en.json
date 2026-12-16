@@ -136,7 +136,7 @@
   "settings.cartella_dati_desc": "Settings, watched status, lists, log, ADB and poster cache.",
   "settings.lingua": "Language",
   "telefono.attiva": "Use MyCinema on your phone too",
-  "telefono.descrizione": "On your S24 or iPhone, use your browser to access your library, new releases, lists, mark items watched with one tap and use “Play on…” for your TV. At home or away with Tailscale. Only people who know the PIN can sign in.",
+  "telefono.descrizione": "On your phone, use your browser to access your library, new releases and lists, mark items as watched with one tap, and use “Play on…” for your TV. At home or away with Tailscale. Only people who know the PIN can sign in.",
   "telefono.pin": "PIN",
   "telefono.pin_una_volta": "You only need to enter it once on each phone.",
   "telefono.nuovo_pin": "New PIN",

@@ -19,6 +19,13 @@ async function caricaLinguaWeb() {
       "Cinema in tasca":"menu.cinema_in_tasca","Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
       "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
       "Cosa sta facendo":"menu.cosa_sta_facendo","Impostazioni":"menu.impostazioni"};
+    const cerca = $("#cerca-input");
+    if (cerca) {
+      cerca.placeholder = t("ricerca.placeholder", cerca.placeholder);
+      cerca.setAttribute("aria-label", t("ricerca.etichetta", "Cerca nella libreria"));
+    }
+    const comandi = [["#cf-riduci","finestra.riduci"],["#cf-ingrandisci","finestra.ingrandisci"],["#cf-chiudi","finestra.chiudi"]];
+    comandi.forEach(([selettore, chiave]) => { const el = $(selettore); if (el) el.setAttribute("aria-label", t(chiave, el.getAttribute("aria-label") || "")); });
     document.querySelectorAll("#barra a[data-pagina], #barra .separatore span").forEach(el => {
       const span = el.querySelector("span");
       const testo = span?.textContent.trim() || el.textContent.trim();

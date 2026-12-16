@@ -664,7 +664,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ["activity.origin","activity.no_recent","activity.disk_read_failed","activity.title","activity.description"]
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js, f"Chiave non usata nell'interfaccia: {chiave}")
         self.assertIn('testa(t("activity.title"', js)
         self.assertIn('t("activity.disk_prompt"', js)
         self.assertNotIn("'<div class=\"mini-vuoto\">${t(\"activity.disk_prompt\"", js)

@@ -70,6 +70,11 @@ def prova_ricerca_genere_inglese_con_interfaccia_inglese():
     p = pagina_finta()
     def home():
         d = dati_finti()
+        for tipo in ("serie", "anime", "film"):
+            for voce in d[tipo]:
+                voce["generi"] = []
+            for voce in d["ex"][tipo]:
+                voce["generi"] = []
         d["serie"][0]["generi"] = ["Drama"]
         return d
     p.dati.home = home

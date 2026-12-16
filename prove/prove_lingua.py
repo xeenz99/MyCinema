@@ -327,6 +327,8 @@ class ProveLingua(unittest.TestCase):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
+        self.assertIn('|| `<div class="vuoto"><h2>${t("preview.none_found"', blocco)
+        self.assertNotIn("|| '<div class=\"vuoto\"><h2>${t(\"preview.none_found\"", blocco)
 
     def test_pagina_statistiche_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))

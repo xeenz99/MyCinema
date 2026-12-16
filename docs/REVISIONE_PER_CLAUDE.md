@@ -1,0 +1,37 @@
+# Rapporto per Claude — MyCinema
+
+Aggiornato: 16/12/2026
+
+## Stato della consegna
+È stato consolidato il documento unico delle regole operative in `docs/ISTRUZIONI_AUTONOME.md`. Il registro operativo è `docs/STATO_LAVORI_CHATGPT.md`. Da ora, a ogni ripresa, ChatGPT deve rileggere prima le istruzioni e poi il registro.
+
+## Riepilogo
+- Branch documentale: `chatgpt/blocco-24`.
+- HEAD di partenza verificato: `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.
+- Commit in preparazione: aggiornamento documentale per istruzioni, stato e rapporto.
+- Nessun codice applicativo modificato.
+- Nessun workflow, player, Android, versione o NOVITA modificato.
+- Nessun merge in hardening, tag o release.
+- Nessuna prova applicativa eseguita: modifica solo documentale.
+- CI: non verificata in questo passaggio.
+
+## Regole principali raccolte
+- Ordine: Blocco 24 → Consigliati (Blocco 24 + hardening) → 32 → 33 → 25–31 → 34 → R1–R7.
+- Autonomia completa, nessuna richiesta di conferma; dubbi registrati qui e soluzione prudente.
+- Non attendere CI; controllo dopo almeno 5 minuti; run oltre 25 minuti ancora attiva = CI bloccata.
+- Prova rossa: correggere sul ramo del blocco e propagare la correzione; dopo 3 tentativi falliti annotare e passare oltre.
+- Commit frequenti; aggiornare stato a ogni commit; rileggere da GitHub tutti i file modificati dopo ogni commit.
+- Claude è responsabile della revisione esterna, integrazione hardening e rilasci. ChatGPT non fa merge in hardening, tag o release.
+- Prossimo numero beta libero beta.9; beta.8 è di Claude; solo blocchi revisionati e ammessi possono entrare in beta.
+- Divieti: main/sviluppo/rilascio, workflow, Android fuori dai blocchi 32–33, core/versione.py e NOVITA fuori da rilascio, segreti/PIN/password nel codice.
+- A lunedì o fine piano, rapporto finale per ogni ramo con SHA, funzione, file, CI/run ID, problemi e dubbi.
+
+## DUBBI — decisioni prudenti adottate
+
+1. **Branch `chatgpt/consigliati` già creato sulla base sbagliata.** Il ramo esisteva ed era basato su `hardening/stabilita-1.7.x`, mentre la nuova istruzione richiede che derivi da `chatgpt/blocco-24` e includa anche l'hardening attuale. Non usare force-push né sovrascrivere la storia. Ricostruire la combinazione con merge commit controllati o con un branch temporaneo verificabile; poi aggiornare il nome richiesto senza riscrivere la storia pubblicata. Se la piattaforma non consente di spostare il ref in sicurezza, conservare il ramo esistente e documentare il limite, senza fingere che la base sia corretta.
+2. **Hardening corrente.** Il precedente registro citava SHA `fc9061a6d631892d76b79224eac1a923fe000b00`, ma non va assunto come attuale. Leggere il ref remoto prima di creare ogni ramo e includere lo SHA effettivo.
+3. **CI Blocco 24.** La nuova istruzione impone di proseguire senza aspettarla. Se la CI diventa rossa, la correzione va fatta sul ramo Blocco 24 e poi propagata nei rami derivati; se il ramo Consigliati è già in lavorazione, integrare appena la correzione è disponibile.
+4. **Revisione e CI.** «Pronto per revisione» significa che il lavoro assegnato è stato implementato e documentato; non equivale ad approvazione e non autorizza una beta. La beta resta vincolata agli esiti del revisore e alle prove verdi previste.
+
+## Richiesta a Claude
+Verificare il documento unico e la ricostruzione della base di `chatgpt/consigliati`. Non integrare nulla in hardening fino alla propria decisione. Nessuna beta o release è richiesta da questo aggiornamento.

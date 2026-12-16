@@ -684,6 +684,22 @@ class ProveLingua(unittest.TestCase):
         self.assertNotIn("'<section class=\"riquadro\"><div class=\"r-testa\"><h3>${t(\"streaming.pc_resources\"", js)
         self.assertNotIn("'<section class=\"riquadro\"><div class=\"r-testa\"><h3>${t(\"streaming.library_space\"", js)
 
+    def test_schermata_streaming_ora_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("async function oraStreaming() {")
+        fine = js.index("async function finestraPrecisione()", inizio)
+        schermata = js[inizio:fine]
+        chiavi = ["streaming.network","streaming.receiving","streaming.sent","streaming.library_used","streaming.files_analysed","streaming.free_disk_space","streaming.read_only_analysis","streaming.some_unreadable","streaming.folder_space","streaming.server_diagnostics","streaming.status_check","streaming.network_devices","streaming.not_detected","streaming.local_ip","streaming.connected_devices","streaming.adapter","streaming.active_sessions_note","streaming.try_tv","streaming.jellyfin_connection_works","streaming.error_history","streaming.recent_errors","streaming.no_errors","streaming.no_recent_logs","streaming.jellyfin_unresponsive","streaming.check_setup","streaming.now_playing","streaming.playing_count","streaming.on_device","streaming.at_minute","streaming.move_to","streaming.nobody_watching","streaming.connected_jellyfin_devices","streaming.watching","streaming.no_active_devices","streaming.start_on_device","streaming.moved","streaming.analysis_start_failed"]
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', schermata)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi streaming mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

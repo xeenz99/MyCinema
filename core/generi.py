@@ -58,6 +58,8 @@ def it(nome):
 
 
 GENERI_EN = {
+    "azione": "Action", "crime": "Crime", "fantasy": "Fantasy", "horror": "Horror",
+    "thriller": "Thriller", "western": "Western", "reality": "Reality", "anime": "Anime",
     "azione e avventura": "Action & Adventure", "fantascienza e fantasy": "Sci-Fi & Fantasy",
     "guerra e politica": "War & Politics", "bambini": "Kids", "notiziari": "News",
     "soap opera": "Soap", "talk show": "Talk", "avventura": "Adventure", "commedia": "Comedy",

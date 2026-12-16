@@ -530,7 +530,7 @@ P.consigliati = () => apri(async () => {
   const righe = (d.righe || []).filter((r) => r.gruppo === SCHEDA_CONS && !CONS.genere);
   sfondoApp((voci[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("menu.consigliati", "Recommendations"), t("cons.sceltibase_desc", "Based on what you watch, especially shows you have finished or are watching."), az, t("menu.scopri", "Discover"))}${avvisoTmdb}
-    <div class="schede" role="group" aria-label="Categoria consigliati">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
+    <div class="schede" role="group" aria-label="${t("cons.categories", "Recommendation categories")}">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
     <div class="filtri-consigli">
       <select class="campo" id="cons-ordine" aria-label="${t("cons.ordina", "Sort recommendations")}">
         <option value="per_te"${CONS.ordine === "per_te" ? " selected" : ""}>${t("cons.per_te", "For you")}</option>
@@ -541,7 +541,7 @@ P.consigliati = () => apri(async () => {
     ${voci.length ? `<div class="griglia-consigli">${voci.map((c, i) => schedaConsiglio(c, i, "p")).join("")}</div>
       <p class="spiega" style="margin-top:12px">${filtrate.length > PER_PAGINA ? t("cons.pagina", "Suggestions {start}–{end} of {total}: “More suggestions” shows the next ones.").replace("{start}", inizio + 1).replace("{end}", inizio + voci.length).replace("{total}", filtrate.length) : ""}</p>`
       : `<div class="vuoto"><h2>${t("cons.nessun", "No suggestions in “{category}”{genre}").replace("{category}", nomi[SCHEDA_CONS]).replace("{genre}", CONS.genere ? ` for “${esc(CONS.genere)}”` : "")}</h2>${SCHEDA_CONS === "film" && !d.tmdb ? t("cons.tmdb_serve", "A TMDB key is required for movies.") : t("cons.servono", "Your library needs titles recognised online and an internet connection.")}</div>`}
-    <div class="righe-consigli">${righe.map((r, ri) => fila(`Perché hai visto ${r.sorgente}`, r.voci, (c, i) => `<${c.tmdb ? `a href="${linkTitolo(c.tipo_tmdb, c.tmdb)}"` : `button type="button" data-riga="${ri}" data-i="${i}"`} class="card">
+    <div class="righe-consigli">${righe.map((r, ri) => fila(t("cons.because_watched", "Because you watched {title}").replace("{title}", r.sorgente), r.voci, (c, i) => `<${c.tmdb ? `a href="${linkTitolo(c.tipo_tmdb, c.tmdb)}"` : `button type="button" data-riga="${ri}" data-i="${i}"`} class="card">
         <div class="imm">${immagine(c.poster, c.titolo)}${c.voto ? `<span class="voto-angolo">★ ${esc(c.voto)}</span>` : ""}</div>
         <div class="titolo">${esc(c.titolo)}</div><div class="sotto">${esc([c.anno, c.generi[0]].filter(Boolean).join(" · "))}</div></${c.tmdb ? "a" : "button"}>`)).join("")}</div>
     ${d.scartati ? `<p class="spiega" style="margin-top:26px">${t("cons.scartati", "You dismissed {count} {titles} with “Not interested”.").replace("{count}", d.scartati).replace("{titles}", d.scartati === 1 ? t("cons.titolo", "title") : t("cons.titoli", "titles"))} ${bp(t("cons.rimetti", "Restore recommendations"), 'id="b-rimetti"', "fantasma piccolo")}</p>` : ""}
@@ -557,8 +557,8 @@ P.consigliati = () => apri(async () => {
   };
   const metti = async (c, b) => {
     await fai("lista_aggiungi", { voci: [c.voce] });
-    c.in_lista = true; if (b) b.outerHTML = bp(TICK + "In lista", "disabled");
-    avviso(`${c.titolo} aggiunto a «Da recuperare»`);
+    c.in_lista = true; if (b) b.outerHTML = bp(TICK + t("web.in_lista", "In list"), "disabled");
+    avviso(t("web.aggiunto_lista", "{title} added to To Catch Up").replace("{title}", c.titolo));
   };
   $$("[data-scheda]").forEach((b) => b.onclick = () => { SCHEDA_CONS = b.dataset.scheda; P.consigliati(); });
   $$("[data-genere]").forEach((b) => b.onclick = () => { CONS.genere = b.dataset.genere; CONS.inizio[SCHEDA_CONS] = 0; P.consigliati(); });
@@ -571,11 +571,11 @@ P.consigliati = () => apri(async () => {
     if (prossimo < filtrate.length) { CONS.inizio[SCHEDA_CONS] = prossimo; P.consigliati(); contenuto.scrollTo?.({ top: 0, behavior: "smooth" }); return; }
     // visti tutti: ne cerco di nuovi (e ricomincio dall'inizio)
     CONS.inizio[SCHEDA_CONS] = 0;
-    avviso("Hai visto tutti i consigli: ne cerco di nuovi");
+    avviso(t("cons.all_seen", "You’ve seen all the suggestions; I’ll look for more."));
     await fai("consigli"); P.consigliati();
   };
   if ($("#b-tmdb")) $("#b-tmdb").onclick = finestraTmdb;
-  if ($("#b-rimetti")) $("#b-rimetti").onclick = async () => { await fai("consigli_ripristina"); avviso("Titoli scartati rimessi tra i consigli"); P.consigliati(); };
+  if ($("#b-rimetti")) $("#b-rimetti").onclick = async () => { await fai("consigli_ripristina"); avviso(t("cons.restored", "Dismissed titles restored to recommendations")); P.consigliati(); };
   voci.forEach((c, i) => { if (c.tmdb) extraRiga(c.tipo_tmdb, c.tmdb, $(`[data-dove="p-${i}"]`), $(`[data-trailer="p-${i}"]`)); });
 });
 function dettaglioConsiglio(c, metti, scarta) {

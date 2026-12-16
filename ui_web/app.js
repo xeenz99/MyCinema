@@ -1184,11 +1184,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
   // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
-  function pingaPosizione() {
+  function pingaPosizione(uscendo = false) {
     if (!stato.sid || stato.chiuso) return;
     const pos = Number(stato.posizione);
     const extra = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
-    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST" }).catch(() => {});
+    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST", keepalive: uscendo === true }).catch(() => {});
   }
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
   video.addEventListener("playing", pingaPosizione);
@@ -1390,7 +1390,38 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (e.target.closest(".player-sblocca")) { bloccaTocchi(false); return; }
     mostraSblocca();
   });
-  stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true, stato.posizione); };
+  // Passando a un'altra app il browser può «congelare» la pagina (pagehide con persisted): la sessione resta aperta,
+  // si salva solo la posizione. La sessione si chiude solo quando la pagina viene davvero chiusa.
+  stato.pagehide = (e) => {
+    if (!stato.sid) return;
+    if (e && e.persisted) { pingaPosizione(true); return; }
+    chiudiSessionePlayer(stato.sid, true, stato.posizione);
+  };
+  // Tornando nell'app: se intanto la sessione è scaduta (timer fermi in sottofondo) o il video si è perso,
+  // riparte da solo dal punto in cui eri, invece dello schermo nero a 0:00.
+  let ripresaInCorso = false;
+  const controllaRitorno = async () => {
+    if (document.hidden || stato.chiuso || PLAYER !== stato || ripresaInCorso || !stato.sid) return;
+    ripresaInCorso = true;
+    try {
+      let viva = true;
+      try {
+        const r = await fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" });
+        viva = r.ok;
+      } catch (e) { viva = false; }
+      await new Promise((ok) => setTimeout(ok, 600));
+      if (stato.chiuso || PLAYER !== stato) return;
+      const perso = !!video.error || video.readyState === 0 || !video.currentSrc;
+      if (!viva || perso) await riprova();
+      if (appSchermoIntero() && matchMedia("(pointer: coarse)").matches) schermoInteroOrizzontale(root, true);
+    } finally { ripresaInCorso = false; }
+  };
+  stato.visibilita = () => {
+    if (document.hidden) pingaPosizione(true); else controllaRitorno();
+  };
+  stato.pageshow = (e) => { if (e.persisted) controllaRitorno(); };
+  document.addEventListener("visibilitychange", stato.visibilita);
+  window.addEventListener("pageshow", stato.pageshow);
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {
     if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
@@ -1469,6 +1500,8 @@ async function chiudiPlayer() {
   if (stato.voceIndietro) { stato.voceIndietro = false; try { history.back(); } catch (e) { /* niente */ } }
   if (stato.ping) clearInterval(stato.ping);
   window.removeEventListener("pagehide", stato.pagehide);
+  if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
+  if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();
   stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();

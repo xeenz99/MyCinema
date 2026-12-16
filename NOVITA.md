@@ -9,6 +9,7 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Blocco dei tocchi:** il lucchetto tra i comandi blocca lo schermo durante la visione, così niente pause o salti per sbaglio; tocca lo schermo e poi il lucchetto per sbloccare.
 - **Comandi in orizzontale più ordinati:** barra e minutaggio sulla stessa riga, ⚙ e lucchetto a sinistra, «Episodio successivo» a destra; la X in alto ora chiude sempre il video.
 - **Salta sigla e prossimo episodio:** «Salta sigla» e «Salta riassunto» quando Jellyfin li conosce; sui titoli di coda compare il prossimo episodio, che parte da solo dopo 10 secondi (con «Annulla»).
+- **Cambiare app senza perdere il video:** se passi a un'altra app e poi torni, il video riparte da solo dal punto in cui eri (prima restava nero a 0:00 e bisognava chiuderlo e riaprirlo).
 - **Riprendi sempre dal punto giusto:** il player avvisa Jellyfin di dove sei arrivato, così se inizi sul telefono e continui sulla TV (o viceversa) «Riprendi» parte da lì, e a fine episodio risulta visto.
 - **Sicuro anche dal telefono:** il video passa sempre dal PC con il tuo PIN; il telefono non riceve mai chiavi o indirizzi di Jellyfin.
 - **Impostazioni più chiare:** divise in sette sezioni (Generale, Visione, Pulizia e spazio, Notifiche, Telefono, Profili, Backup e versioni) con un menu e una ricerca, invece di un'unica pagina lunghissima.

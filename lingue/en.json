@@ -527,5 +527,8 @@
   "cons.categories": "Recommendation categories",
   "cons.because_watched": "Because you watched {title}",
   "cons.all_seen": "You’ve seen all the suggestions; I’ll look for more.",
-  "cons.restored": "Dismissed titles restored to recommendations"
+  "cons.restored": "Dismissed titles restored to recommendations",
+  "activity.disk_prompt": "Select “Check” to see which programs are reading or writing most to disk and over the network.",
+  "streaming.largest_files": "Largest files",
+  "streaming.space_scan_prompt": "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content."
 }

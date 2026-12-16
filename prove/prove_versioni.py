@@ -29,6 +29,17 @@ def release(tag, prerelease=False, draft=False):
 
 
 class ProveConfrontoVersioni(unittest.TestCase):
+    def setUp(self):
+        # Qui si verifica la selezione delle release, con un catalogo diverso per scenario.
+        def risposta_senza_cache(percorso, timeout, tipo):
+            richiesta = aggiornamenti.urllib.request.Request("https://api.github.com/repos/" + percorso)
+            with aggiornamenti.urllib.request.urlopen(richiesta, timeout=timeout) as risposta:
+                return json.loads(risposta.read().decode())
+
+        patcher = patch.object(aggiornamenti, "_risposta_github", side_effect=risposta_senza_cache)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_ordinamento_beta_e_stabili(self):
         versioni = ["1.7.14", "1.8.0-beta.1", "1.8.0-beta.2", "1.8.0", "1.8.1"]
         chiavi = [aggiornamenti.numero(v) for v in versioni]

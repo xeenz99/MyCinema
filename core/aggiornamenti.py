@@ -6,6 +6,8 @@
   del programma (config e dati restano), poi lo riavvia.
 """
 
+import datetime as dt
+from email.utils import parsedate_to_datetime
 import io
 import json
 import logging
@@ -15,6 +17,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -103,6 +108,92 @@ def _info_release(rel, beta=False):
             "codice": rel.get("zipball_url"), "beta": bool(beta)}
 
 
+INTERVALLO_CONTROLLO = 300
+ATTESA_LIMITE = 900
+_BLOCCO_GITHUB = threading.Lock()
+_RISPOSTE_GITHUB = {}
+_TENTATIVI_GITHUB = {}
+_PAUSA_GITHUB = 0.0
+
+
+class ControlloNonDisponibile(RuntimeError):
+    """Il controllo non è riuscito. L'ultima risposta valida resta disponibile."""
+
+    def __init__(self, chiave, **valori):
+        from . import lingua
+        super().__init__(lingua.t(chiave, **valori))
+
+
+def _ritardo_limite(intestazioni, adesso):
+    attese = []
+    retry = intestazioni.get("Retry-After")
+    if retry:
+        try:
+            attese.append(int(retry))
+        except ValueError:
+            try:
+                data = parsedate_to_datetime(retry)
+                if data.tzinfo is None:
+                    data = data.replace(tzinfo=dt.timezone.utc)
+                attese.append(data.timestamp() - adesso)
+            except (TypeError, ValueError, OverflowError):
+                pass
+    reset = intestazioni.get("X-RateLimit-Reset")
+    if reset:
+        try:
+            attese.append(int(reset) - adesso)
+        except ValueError:
+            pass
+    return max(INTERVALLO_CONTROLLO, *attese) if attese else ATTESA_LIMITE
+
+
+def _errore_limite(secondi):
+    return ControlloNonDisponibile("updates.rate_limited", minuti=max(1, int((secondi + 59) // 60)))
+
+
+def _risposta_github(percorso, timeout, tipo):
+    """Riusa i risultati recenti e impedisce richieste concorrenti o durante la sospensione."""
+    global _PAUSA_GITHUB
+    with _BLOCCO_GITHUB:
+        ora = time.monotonic()
+        precedente = _RISPOSTE_GITHUB.get(percorso)
+        if precedente is not None and ora - precedente[0] < INTERVALLO_CONTROLLO:
+            return precedente[1]
+        if ora < _PAUSA_GITHUB:
+            raise _errore_limite(_PAUSA_GITHUB - ora)
+        ultimo = _TENTATIVI_GITHUB.get(percorso)
+        if ultimo is not None and ora - ultimo < INTERVALLO_CONTROLLO:
+            raise ControlloNonDisponibile("updates.retry_later")
+        _TENTATIVI_GITHUB[percorso] = ora
+        richiesta = urllib.request.Request("https://api.github.com/repos/" + percorso, headers=UA)
+        try:
+            with urllib.request.urlopen(richiesta, timeout=timeout) as risposta:
+                dati = json.loads(risposta.read().decode())
+                intestazioni = getattr(risposta, "headers", {})
+                if intestazioni.get("X-RateLimit-Remaining") == "0":
+                    _PAUSA_GITHUB = time.monotonic() + _ritardo_limite(intestazioni, time.time())
+        except urllib.error.HTTPError as errore:
+            intestazioni = errore.headers or {}
+            limite = errore.code == 429 or (errore.code == 403 and (
+                intestazioni.get("X-RateLimit-Remaining") == "0" or intestazioni.get("Retry-After") or
+                b"rate limit" in errore.read(4096).lower()
+            ))
+            errore.close()
+            if limite:
+                attesa = _ritardo_limite(intestazioni, time.time())
+                _PAUSA_GITHUB = time.monotonic() + attesa
+                raise _errore_limite(attesa) from None
+            if errore.code == 404 and "/releases/tags/" in percorso:
+                return None
+            raise ControlloNonDisponibile("updates.check_failed") from None
+        except (OSError, ValueError):
+            raise ControlloNonDisponibile("updates.check_failed") from None
+        if not isinstance(dati, tipo) or (tipo is list and not all(isinstance(v, dict) for v in dati)):
+            raise ControlloNonDisponibile("updates.check_failed")
+        _RISPOSTE_GITHUB[percorso] = (time.monotonic(), dati)
+        return dati
+
+
 def controlla(timeout=10, canale="stabile"):
     """Le stabili usano latest; beta e RC seguono il canale di prova fino alla stabile."""
     r = repo()
@@ -112,9 +203,7 @@ def controlla(timeout=10, canale="stabile"):
     if canale == "stabile" and attuale is not None and attuale[3] != STABILE:
         canale = "beta"
     if canale == "stabile":
-        req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            rel = json.loads(resp.read().decode())
+        rel = _risposta_github(f"{r}/releases/latest", timeout, dict) or {}
         versione = _tag_versione(rel)
         if rel.get("draft") or rel.get("prerelease") or not versione:
             return None
@@ -123,9 +212,7 @@ def controlla(timeout=10, canale="stabile"):
         return _info_release(rel)
     if canale != "beta":
         raise ValueError("Canale aggiornamenti non riconosciuto.")
-    req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases?per_page=100", headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        releases = json.loads(resp.read().decode())
+    releases = _risposta_github(f"{r}/releases?per_page=100", timeout, list) or []
     candidati = []
     for rel in releases:
         if rel.get("draft"):
@@ -151,12 +238,12 @@ def novita_versione(versione=VERSIONE, timeout=10):
     """Le novità della versione indicata (di base quella installata), prese dalla sua pagina su GitHub."""
     r = repo()
     for tag in (f"v{versione}", versione):
-        req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/tags/{tag}", headers=UA)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return (json.loads(resp.read().decode()).get("body") or "").strip()
-        except Exception:
-            continue
+            release = _risposta_github(f"{r}/releases/tags/{tag}", timeout, dict)
+        except ControlloNonDisponibile:
+            break
+        if release is not None:
+            return (release.get("body") or "").strip()
     return ""
 
 

@@ -1,10 +1,12 @@
 """Prove tecniche beta.3: cache della data di aggiunta serie e messaggio installer."""
 import os
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.ui_web import Dati
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core.ui_web import Dati  # noqa: E402
 
 
 class ProveAggiuntoSerie(unittest.TestCase):

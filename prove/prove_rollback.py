@@ -221,9 +221,6 @@ class ProveRipiegoAvviatore(Base):
         self.assertEqual(set(launcher.FILE_PERSONALI), set(percorsi_profili.FILE_PERSONALI))
 
     def test_ripiego_automatico_esporta_e_poi_si_riallinea(self):
-        cartella = self.migra()
-        (self.dati / "impostazioni.json").write_text(json.dumps({"tema": "Scuro"}), encoding="utf-8")
-        (cartella / "preferenze.json").write_text(json.dumps({"ntfy_argomento": "mycinema-tel"}), encoding="utf-8")
         for giro in range(10):
             with self.subTest(esecuzione=giro + 1):
                 self.utente = Path(self.tmp.name) / f"utente-ripiego-{giro}"

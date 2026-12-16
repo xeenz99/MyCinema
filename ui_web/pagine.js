@@ -1059,24 +1059,24 @@ P.anteprima = () => apri(async () => {
   if (!ancoraQui("anteprima")) return;
   let d = await pagina("anteprima");
   if (d.ferma) { await fai("anteprima"); d = { pronta: false }; }
-  const az = `${bp(ICONE.indietro + "Cinema in tasca", 'data-torna', "fantasma")}`;
+  const az = `${bp(ICONE.indietro + t("phonepage.title", "Pocket Cinema"), 'data-torna', "fantasma")}`;
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "", az, "Cinema in tasca")}${attendi("Controllo i nomi online…")}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("preview.title", "Name preview"), "", az, t("phonepage.title", "Pocket Cinema"))}${attendi(t("preview.checking_online", "Checking names online…"))}</div>`;
     $("[data-torna]").onclick = () => { location.hash = "#/telefono"; };
     window.timerPagina = setTimeout(P.anteprima, 2000);
     return;
   }
   const tel = await pagina("telefono");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Anteprima dei nomi", "Si rinominano SOLO i file spuntati. Sono già spuntati quelli verificati online (serie, stagione ed episodio esistono davvero); quelli «da controllare» li spunti tu se sono giusti. Il nome di una serie si corregge scrivendolo nel suo riquadro. Le scelte vengono ricordate.", az, "Cinema in tasca")}
-    <div class="riepilogo">${etic(d.sicuri + " verificati", "ok")}${etic(d.dubbi + " da controllare", "warn")}${etic(d.esclusi + " lasciati come sono", "dim")}</div>
-    ${d.gruppi.map((g, gi) => `<section class="riquadro"><div class="r-testa">${g.film ? "<h3>Film</h3>" : `<span style="color:var(--tenue)">Serie</span><input class="campo" style="width:340px" data-nome-serie="${esc(g.nome)}" value="${esc(g.nome)}">`}
-        ${etic(g.dubbio ? "da controllare" : "verificata online", g.dubbio ? "warn" : "ok")}</div>
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("preview.title", "Name preview"), t("preview.description", "Only checked files are renamed. Files verified online are preselected; check uncertain ones only if they are correct. You can edit a show name in its box. Your choices are remembered."), az, t("phonepage.title", "Pocket Cinema"))}
+    <div class="riepilogo">${etic(d.sicuri + " " + t("preview.verified", "verified"), "ok")}${etic(d.dubbi + " " + t("preview.to_check", "to check"), "warn")}${etic(d.esclusi + " " + t("preview.left_unchanged", "left unchanged"), "dim")}</div>
+    ${d.gruppi.map((g, gi) => `<section class="riquadro"><div class="r-testa">${g.film ? `<h3>${t("menu.film", "Movies")}</h3>` : `<span style="color:var(--tenue)">${t("menu.serie_tv", "TV Shows")}</span>`<input class="campo" style="width:340px" data-nome-serie="${esc(g.nome)}" value="${esc(g.nome)}">`}
+        ${etic(g.dubbio ? t("preview.to_check", "to check") : t("preview.verified_online", "verified online"), g.dubbio ? "warn" : "ok")}</div>
       <div style="margin-top:8px">${g.voci.map((v) => `<label class="spunta"><input type="checkbox" data-rel="${esc(v.rel)}" ${v.spuntato ? "checked" : ""}>
-        <span class="corpo"><b>${esc(v.nuovo)}</b><small class="${v.dubbio ? "warn" : ""}">era: ${esc(v.originale)}${v.motivo ? "  ·  " + esc(v.motivo) : ""}</small></span></label>`).join("")}</div></section>`).join("")
-      || '<div class="vuoto"><h2>Nessuna serie o film riconosciuto in questa cartella</h2></div>'}
+        <span class="corpo"><b>${esc(v.nuovo)}</b><small class="${v.dubbio ? "warn" : ""}">${t("preview.was", "was")}: ${esc(v.originale)}${v.motivo ? "  ·  " + esc(v.motivo) : ""}</small></span></label>`).join("")}</div></section>`).join("")
+      || '<div class="vuoto"><h2>${t("preview.none_found", "No recognised TV shows or movies in this folder")}</h2></div>'}
     <div class="azioni" style="position:sticky;bottom:20px;justify-content:flex-end;gap:10px;padding:14px;border-radius:18px;background:rgba(22,22,32,.9);border:1px solid var(--bordo);backdrop-filter:blur(18px)">
-      ${tel.annulla_pc ? bp(IC.annulla + "Annulla il riordino del PC", 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
-      ${bp("Salva e riordina anche sul PC", 'id="ant-pc"')}${bp("Salva le scelte", 'id="ant-salva"', "primario")}</div>
+      ${tel.annulla_pc ? bp(IC.annulla + t("preview.undo_pc", "Undo PC sorting"), 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
+      ${bp(t("preview.save_sort_pc", "Save and sort on PC too"), 'id="ant-pc"')}${bp(t("preview.save_choices", "Save choices"), 'id="ant-salva"', "primario")}</div>
   </div>`;
   $("[data-torna]").onclick = () => { location.hash = "#/telefono"; };
   const scelte = () => ({

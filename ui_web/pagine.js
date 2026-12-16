@@ -1097,8 +1097,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;
   const gruppi = [
-    ["generale","Generale"],["visione","Visione"],["pulizia","Pulizia e spazio"],
-    ["notifiche","Notifiche"],["telefono","Telefono"],["profili","Profili"],["backup","Backup e versioni"]
+    ["generale",t("impostazioni.generale","Generale")],["visione",t("impostazioni.visione","Visione")],["pulizia",t("impostazioni.pulizia","Pulizia e spazio")],
+    ["notifiche",t("impostazioni.notifiche","Notifiche")],["telefono",t("impostazioni.telefono","Telefono")],["profili",t("impostazioni.profili","Profili")],["backup",t("impostazioni.backup","Backup e versioni")]
   ];
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
   const linguaScelta = selettore(t("lingua.titolo", "Lingua dell'app"), t("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "auto",
@@ -1143,20 +1143,20 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
     + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
   const htmlSezioni = [
-    sezione("generale", `<h2 class="impostazioni-titolo">Generale</h2>${sez("Lingua", linguaScelta)}${libreria}${avvio}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">Visione</h2>${nuovi}${visione}${jellyfinTema}`),
-    sezione("pulizia", `<h2 class="impostazioni-titolo">Pulizia e spazio</h2>${pulizia}`),
-    sezione("notifiche", `<h2 class="impostazioni-titolo">Notifiche</h2>${notificheWindows}${notificheTelefono}`),
-    sezione("telefono", `<h2 class="impostazioni-titolo">Telefono</h2>${telefono}`),
-    sezione("profili", `<h2 class="impostazioni-titolo">Profili</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">Backup e versioni</h2>${backup}${aggiornamenti}${dati}`)
+    sezione("generale", `<h2 class="impostazioni-titolo">${t("impostazioni.generale","Generale")}</h2>${sez("Lingua", linguaScelta)}${libreria}${avvio}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">${t("impostazioni.visione","Visione")}</h2>${nuovi}${visione}${jellyfinTema}`),
+    sezione("pulizia", `<h2 class="impostazioni-titolo">${t("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
+    sezione("notifiche", `<h2 class="impostazioni-titolo">${t("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
+    sezione("telefono", `<h2 class="impostazioni-titolo">${t("impostazioni.telefono","Telefono")}</h2>${telefono}`),
+    sezione("profili", `<h2 class="impostazioni-titolo">${t("impostazioni.profili","Profili")}</h2>${profili}`),
+    sezione("backup", `<h2 class="impostazioni-titolo">${t("impostazioni.backup","Backup e versioni")}</h2>${backup}${aggiornamenti}${dati}`)
   ].join("");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Impostazioni", `MyCinema ${esc(d.versione)}`, "", "Sistema")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", "Sistema")}
     <div class="impostazioni-strumenti">
-      <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="Cerca un'impostazione" aria-label="Cerca un'impostazione"></label>
+      <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="${t("impostazioni.cerca","Cerca un'impostazione")}" aria-label="${t("impostazioni.cerca","Cerca un'impostazione")}"></label>
       <nav class="impostazioni-menu" aria-label="Sezioni impostazioni">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${nome}</button>`).join("")}</nav>
     </div>
-    <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>Nessuna impostazione trovata</p></div></div>`;
+    <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>${t("impostazioni.vuoto","Nessuna impostazione trovata")}</p></div></div>`;
   const menu = $(".impostazioni-menu");
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   const scegliSezione = (id, aggiornaUrl = false) => {

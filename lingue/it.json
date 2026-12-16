@@ -1063,5 +1063,19 @@
   "web.see_all_in_section": "Vedi tutti i titoli di {section}",
   "web.saga_watched_count": "{count} visti",
   "web.open_episode_pc_aria": "Apri l'episodio {number} sul PC",
-  "web.watch_episode_aria": "Guarda l'episodio {number}"
+  "web.watch_episode_aria": "Guarda l'episodio {number}",
+  "web.resume_episode": "Riprendi {episode}",
+  "web.airs_on": "esce {date}",
+  "page.tomorrow": "domani",
+  "page.in_days": "tra {count} giorni",
+  "page.episodes_from_your_shows": "{count} episodi delle tue serie",
+  "page.extra_to_discover": "{count} da scoprire",
+  "page.for_you": "Per te",
+  "page.popular": "Popolare",
+  "page.other_series": "Altre serie",
+  "page.recommended_for_you": "Consigliata per te",
+  "web.person": "Persona",
+  "web.born_on": "Nato il {date}",
+  "web.titles_in_library": "{count} nella tua libreria",
+  "web.no_titles_for_person": "Nessun film o serie trovato per questa persona."
 }

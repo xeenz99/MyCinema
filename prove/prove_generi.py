@@ -157,7 +157,7 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
     with open(os.path.join(ROOT, "ui_web", "pagine.js"), encoding="utf-8") as f:
         pagine = f.read()
     assert 'href="#/genere/${encodeURIComponent(g)}"' in js
-    assert 'aria-label="Vedi tutti i titoli:' in js
+    assert 'tr("web.see_all_titles_for", "See all titles for {genre}")' in js
     assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
     assert "data-genere-altro" in js and 't("web.genre_reset_filters", "Reset filters")' in js
     assert "metaTitolo(t)" in js and "metaTitolo(t)" in pagine

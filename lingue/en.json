@@ -1063,5 +1063,19 @@
   "web.see_all_in_section": "See all titles in {section}",
   "web.saga_watched_count": "{count} watched",
   "web.open_episode_pc_aria": "Open episode {number} on PC",
-  "web.watch_episode_aria": "Watch episode {number}"
+  "web.watch_episode_aria": "Watch episode {number}",
+  "web.resume_episode": "Resume {episode}",
+  "web.airs_on": "airs {date}",
+  "page.tomorrow": "tomorrow",
+  "page.in_days": "in {count} days",
+  "page.episodes_from_your_shows": "{count} episodes from your shows",
+  "page.extra_to_discover": "{count} to discover",
+  "page.for_you": "For you",
+  "page.popular": "Popular",
+  "page.other_series": "Other shows",
+  "page.recommended_for_you": "Recommended for you",
+  "web.person": "Person",
+  "web.born_on": "Born on {date}",
+  "web.titles_in_library": "{count} in your library",
+  "web.no_titles_for_person": "No movies or shows found for this person."
 }

@@ -294,7 +294,7 @@ function avviaHero(ev) {
       ${metaTitolo(t)}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? "Riprendi " + sxey(t.azione.st, t.azione.ep) : "Guarda"}</button>` : ""}
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? tr("web.resume_episode", "Resume {episode}").replace("{episode}", sxey(t.azione.st, t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
         <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
     const p = $("#hero-poster");
@@ -419,7 +419,7 @@ async function paginaSerie(id) {
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
           <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
-          <div class="tipo">${s.tipo === "anime" ? "Anime" : "Serie TV"}${s.stato ? " · " + esc(s.stato) : ""}</div>
+          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>

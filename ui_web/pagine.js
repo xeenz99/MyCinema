@@ -281,7 +281,7 @@ P.da_recuperare = () => apri(async () => {
       ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="${t("web.open_title_for", "Open the title {title}").replace("{title}", esc(v.nome))}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
       <div class="corpo"><div class="t" style="font-size:16px">${v.tmdb ? `<a class="link-titolo" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}">${esc(v.nome)}</a>` : esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
-        ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>esce ${esc(e.esce)}</small>` : ""}</span>`).join("")}</div>` : ""}
+        ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>${t("web.airs_on", "airs {date}").replace("{date}", esc(e.esce))}</small>` : ""}</span>`).join("")}</div>` : ""}
         ${v.trama && !v.episodi.length ? `<div class="s" style="margin-top:8px;max-width:820px">${esc(v.trama)}</div>` : ""}
         <div class="dove" data-dove="${i}"></div></div>
       <div class="fine">${v.tmdb ? bp(ICONE.trailer + tr("web.trailer", "Trailer"), `data-trailer="${i}" hidden`) : (v.url ? bp(tr("web.scheda", "Scheda"), `data-url="${esc(v.url)}"`) : "")}
@@ -324,7 +324,7 @@ async function giornoUscite(data, mie, conConsigli) {
   const codice = (x) => x.tipo === "film" ? "Film al cinema" : (x.st && x.ep ? sxey(x.st, x.ep) + (x.nuova ? (x.st === 1 ? " · nuova serie" : " · nuova stagione") : "") : "");
   const rigaConsiglio = (x, i) => `<div class="riga">${miniPoster(x.poster, x.titolo)}
       <div class="corpo"><div class="t"><a href="${esc(x.link)}" data-chiudi>${esc(x.titolo)}</a> <span class="ep-cod">${esc(codice(x))}</span></div>
-        <div class="s">${esc(x.motivo)}${x.voto ? ` · ★ ${esc(x.voto)}` : ""}</div></div>
+        <div class="s">${esc(x.motivo === "Consigliata per te" ? t("page.recommended_for_you", "Recommended for you") : x.motivo === "Popolare" ? t("page.popular", "Popular") : x.motivo)}${x.voto ? ` · ★ ${esc(x.voto)}` : ""}</div></div>
       <div class="fine">${x.in_lista ? '<span class="etic ok">' + tr("page.in_lista", "In lista") + '</span>' : bp(IC.piu + tr("menu.da_recuperare", "Da recuperare"), `data-g-lista="${i}"`, "piccolo primario")}</div></div>`;
   const disegna = () => {
     apriModale(titolo.charAt(0).toUpperCase() + titolo.slice(1), `
@@ -397,7 +397,7 @@ P.uscite = () => apri(async () => {
     const voci = perGiorno[iso(g)] || [];
     return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}">
       <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="${t("web.open_releases_on", "Open releases for {date}, {count} titles").replace("{date}", g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "long", day: "numeric", month: "long" })).replace("{count}", voci.length)}">
-        <span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></button>
+        <span>${k === 0 ? t("stats.today", "Today") : k === 1 ? t("page.tomorrow", "Tomorrow") : g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "short" })}</span><b>${g.getDate()}</b></button>
       <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="${t("web.more_titles_on", "More {count} titles on day {day}").replace("{count}", voci.length - perCasella).replace("{day}", g.getDate())}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
@@ -406,7 +406,7 @@ P.uscite = () => apri(async () => {
   const riga = (x) => `<a class="riga uscita" href="#/serie/${encodeURIComponent(x.id)}">
       <span class="uscita-data"><b>${x.giorno ?? "?"}</b><small>${esc(x.mese || "")}</small></span>${miniPoster(x.poster, x.serie)}
       <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div>
-      <div class="fine">${x.giorni != null ? `<span class="conto">${x.giorni === 0 ? "oggi" : x.giorni === 1 ? "domani" : `tra ${x.giorni} giorni`}</span>` : ""}</div></a>`;
+      <div class="fine">${x.giorni != null ? `<span class="conto">${x.giorni === 0 ? t("stats.today", "Today") : x.giorni === 1 ? t("page.tomorrow", "Tomorrow") : t("page.in_days", "in {count} days").replace("{count}", x.giorni)}</span>` : ""}</div></a>`;
   const arrivo = gruppi.map(([t, f]) => { const v = d.arrivo.filter(f); return v.length ? `<div class="gruppo-titolo">${t}<span class="etic">${v.length}</span></div><div class="righe">${v.map(riga).join("")}</div>` : ""; }).join("");
   // usciti e non li hai: schede grandi
   const usciti = d.recenti.map((x, i) => `<article class="uscito">
@@ -416,17 +416,17 @@ P.uscite = () => apri(async () => {
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
-    <section class="riquadro"><div class="r-testa"><h3>${t("page.next_30_days", "Next 30 days")}</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
-      ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">${t("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>' : ""}
-      ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">${t("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>' : ""}
-      ${calendario}${extra.length ? '<div class="leggenda-cal"><span class="g-mia"></span>Le tue serie <b class="g-legenda-tag">Per te</b>Consigliate <b class="g-legenda-tag">Popolare</b>Altre serie <b class="g-legenda-tag">Al cinema</b>Film</div>' : ""}</section>
+    <section class="riquadro"><div class="r-testa"><h3>${t("page.next_30_days", "Next 30 days")}</h3>${etic(t("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length), "info")}${extra.length ? etic(t("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
+      ${ex.attivo && !ex.tmdb ? `<div class="mini-vuoto">${t("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>` : ""}
+      ${ex.attivo && ex.tmdb && !ex.pronta ? `<div class="mini-vuoto">${t("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>` : ""}
+      ${calendario}${extra.length ? `<div class="leggenda-cal"><span class="g-mia"></span>${t("page.my_series", "Your shows")} <b class="g-legenda-tag">${t("page.for_you", "For you")}</b>${t("menu.consigliati", "Recommended")} <b class="g-legenda-tag">${t("page.popular", "Popular")}</b>${t("page.other_series", "Other shows")} <b class="g-legenda-tag">${t("page.al_cinema", "In cinemas")}</b>${t("menu.film", "Movies")}</div>` : ""}</section>
     ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("page.discover_upcoming", "Discover upcoming titles")}</h3>${etic(t("page.you_dont_have_them", "You don’t have these"), "")}</div>
       <p class="spiega" style="margin:4px 0 14px">${t("page.upcoming_explanation", "Shows coming soon (recommended first based on what you watch) and movies arriving in cinemas.")}</p>
       <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
         <a href="${esc(x.link)}" class="card-link"><div class="imm">${immagine(x.poster, x.titolo)}<span class="badge ${x.motivo === "Consigliata per te" ? "nuovo" : ""}">${esc(x.motivo)}</span>${x.voto ? `<span class="voto-angolo">★ ${esc(x.voto)}</span>` : ""}</div>
         <div class="titolo">${esc(x.titolo)}</div></a>
-        <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? "al cinema" : (x.nuova ? (x.st === 1 ? "nuova serie" : `stagione ${x.st}`) : codice(x)))}</div>
-        ${x.in_lista ? '<span class="badge visto">In lista</span>' : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}Da recuperare</button>`}</div>`).join("")}</div></section>` : ""}
+        <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? "al cinema" : (x.nuova ? (x.st === 1 ? "nuova serie" : `stagione ${x.st}`) : codice(x)))}</div>
+        ${x.in_lista ? `<span class="badge visto">${t("page.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}${t("page.to_catch_up", "To catch up")}</button>`}</div>`).join("")}</div></section>` : ""}
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("page.released_missing", "Released but not in your library")}</h3>${etic(t("page.last_30_days", "last 30 days"), "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + t("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
@@ -446,8 +446,8 @@ P.uscite = () => apri(async () => {
   $$("[data-extra-lista]").forEach((b) => b.onclick = async () => {
     const x = extra[+b.dataset.extraLista];
     await fai("lista_aggiungi", { voci: [x.voce] });
-    x.in_lista = true; b.outerHTML = '<span class="badge visto">In lista</span>';
-    avviso(`${x.titolo} aggiunto a «Da recuperare»`);
+    x.in_lista = true; b.outerHTML = `<span class="badge visto">${t("page.in_lista", "In list")}</span>`;
+    avviso(t("web.aggiunto_lista", "{title} added to “To Catch Up”").replace("{title}", x.titolo));
   });
   if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(P.uscite, 5000);
   $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso(t("web.refresh_library_releases", "Refreshing the library and releases")); HOME = null; setTimeout(P.uscite, 1500); };
@@ -1416,13 +1416,13 @@ P.persona = (id) => apri(async () => {
   contenuto.innerHTML = `<div class="pagina pagina-std">
     <div class="persona-testa">
       <div class="persona-foto">${d.foto ? `<img src="${esc(conChiave(d.foto))}" alt="">` : `<div class="segnaposto" style="background:${tinta(d.nome)}">${esc(d.nome)}</div>`}</div>
-      <div><div class="occhiello">Persona</div><h1 style="margin:0;font-size:52px;letter-spacing:-.03em;font-family:var(--font-titoli)">${esc(d.nome)}</h1>
-        <div class="meta" style="margin-top:10px">${nato ? `<span>Nato il ${esc(nato)}</span>` : ""}${d.luogo ? `<span>${esc(d.luogo)}</span>` : ""}
-          <span class="chip">${d.nella.length} nella tua libreria</span></div>
+      <div><div class="occhiello">${t("web.person", "Person")}</div><h1 style="margin:0;font-size:52px;letter-spacing:-.03em;font-family:var(--font-titoli)">${esc(d.nome)}</h1>
+        <div class="meta" style="margin-top:10px">${nato ? `<span>${t("web.born_on", "Born on {date}").replace("{date}", esc(nato))}</span>` : ""}${d.luogo ? `<span>${esc(d.luogo)}</span>` : ""}
+          <span class="chip">${t("web.titles_in_library", "{count} in your library").replace("{count}", d.nella.length)}</span></div>
         ${d.bio ? `<p class="persona-bio">${esc(d.bio)}</p>` : ""}
-        <button type="button" class="b b-vetro b-piccolo" onclick="history.back()">${ICONE.indietro}Indietro</button></div>
+        <button type="button" class="b b-vetro b-piccolo" onclick="history.back()">${ICONE.indietro}${t("web.back", "Back")}</button></div>
     </div>
-    ${gruppi.map(sezione).join("") || `<p class="spiega">Nessun film o serie trovato per questa persona.</p>`}
+    ${gruppi.map(sezione).join("") || `<p class="spiega">${t("web.no_titles_for_person", "No movies or shows found for this person.")}</p>`}
   </div>`;
   $$("[data-lista-p]").forEach((b) => b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation();
     const [gi, i] = b.dataset.listaP.split("-").map(Number);

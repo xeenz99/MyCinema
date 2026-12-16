@@ -277,7 +277,7 @@ P.da_recuperare = () => apri(async () => {
   if (!ancoraQui("da_recuperare")) return;
   const d = await pagina("da_recuperare");
   sfondoApp((d.voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Da recuperare", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo.", "", "Scopri")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), "", tr("menu.scopri", "Scopri"))}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga${v.tmdb ? " riga-apribile" : ""}" style="padding:14px 16px;align-items:flex-start"${v.tmdb ? ` data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"` : ""}>
       ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="Apri la scheda di ${esc(v.nome)}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
@@ -285,9 +285,9 @@ P.da_recuperare = () => apri(async () => {
         ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>esce ${esc(e.esce)}</small>` : ""}</span>`).join("")}</div>` : ""}
         ${v.trama && !v.episodi.length ? `<div class="s" style="margin-top:8px;max-width:820px">${esc(v.trama)}</div>` : ""}
         <div class="dove" data-dove="${i}"></div></div>
-      <div class="fine">${v.tmdb ? bp(ICONE.trailer + "Trailer", `data-trailer="${i}" hidden`) : (v.url ? bp("Scheda", `data-url="${esc(v.url)}"`) : "")}
-        ${bp(IC.x + "Togli", `data-togli="${i}"`, "pericolo")}</div></div>`).join("")}</div>`
-      : `<div class="vuoto"><h2>La lista è vuota</h2>Nella scheda di una serie premi «+ Mancanti» sugli episodi che non hai, oppure «+ Da vedere» nei Consigliati.</div>`}
+      <div class="fine">${v.tmdb ? bp(ICONE.trailer + tr("web.trailer", "Trailer"), `data-trailer="${i}" hidden`) : (v.url ? bp(tr("web.scheda", "Scheda"), `data-url="${esc(v.url)}"`) : "")}
+        ${bp(IC.x + tr("web.togli", "Remove"), `data-togli="${i}"`, "pericolo")}</div></div>`).join("")}</div>`
+      : `<div class="vuoto"><h2>${tr("page.lista_vuota", "La lista è vuota")}</h2>${tr("page.lista_vuota_desc", "Nella scheda di una serie premi «+ Mancanti» sugli episodi che non hai, oppure «+ Da vedere» nei Consigliati.")}</div>`}
   </div>`;
   // tutta la riga apre la scheda; pulsanti, link e «Dove guardarlo» fanno la loro azione
   $$("[data-apri-scheda]").forEach((r) => r.addEventListener("click", (ev) => {
@@ -308,7 +308,7 @@ async function extraRiga(tipo, id, dove, trailer) {
     if (x.trailer && trailer) { trailer.hidden = false; trailer.onclick = () => apriUrl(x.trailer); }
     if (dove && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 5);
-      dove.innerHTML = s.length ? `<span>Dove guardarlo</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
+      dove.innerHTML = s.length ? `<span>${tr("web.dove_guardarlo", "Where to watch")}</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
     }
   } catch (e) { /* facoltativo */ }
 }
@@ -326,14 +326,14 @@ async function giornoUscite(data, mie, conConsigli) {
   const rigaConsiglio = (x, i) => `<div class="riga">${miniPoster(x.poster, x.titolo)}
       <div class="corpo"><div class="t"><a href="${esc(x.link)}" data-chiudi>${esc(x.titolo)}</a> <span class="ep-cod">${esc(codice(x))}</span></div>
         <div class="s">${esc(x.motivo)}${x.voto ? ` · ★ ${esc(x.voto)}` : ""}</div></div>
-      <div class="fine">${x.in_lista ? '<span class="etic ok">In lista</span>' : bp(IC.piu + "Da recuperare", `data-g-lista="${i}"`, "piccolo primario")}</div></div>`;
+      <div class="fine">${x.in_lista ? '<span class="etic ok">' + tr("page.in_lista", "In lista") + '</span>' : bp(IC.piu + tr("menu.da_recuperare", "Da recuperare"), `data-g-lista="${i}"`, "piccolo primario")}</div></div>`;
   const disegna = () => {
     apriModale(titolo.charAt(0).toUpperCase() + titolo.slice(1), `
       <div class="gruppo-titolo">Le tue serie</div>
       <div class="righe">${mie.length ? mie.map(rigaMia).join("") : '<div class="mini-vuoto">Nessun episodio delle tue serie.</div>'}</div>
       ${conConsigli ? `<div class="gruppo-titolo" style="margin-top:18px">Consigli in uscita</div>
-        <div class="righe">${consigli.length ? consigli.map(rigaConsiglio).join("") : `<div class="mini-vuoto">${pagina ? "Nessun altro titolo in uscita questo giorno." : "Cerco…"}</div>`}</div>
-        ${altri && pagina ? `<div class="piede">${bp(IC.aggiorna + "Altri consigli", 'id="g-altri"')}</div>` : ""}` : ""}`, true);
+        <div class="righe">${consigli.length ? consigli.map(rigaConsiglio).join("") : `<div class="mini-vuoto">${pagina ? tr("page.nessun_altro_titolo_uscita", "Nessun altro titolo in uscita questo giorno.") : tr("web.cerco", "Cerco…")}</div>`}</div>
+        ${altri && pagina ? `<div class="piede">${bp(IC.aggiorna + tr("page.altri_consigli", "Altri consigli"), 'id="g-altri"')}</div>` : ""}` : ""}`, true);
     $$("[data-g-lista]").forEach((b) => b.onclick = async () => {
       const x = consigli[+b.dataset.gLista];
       await fai("lista_aggiungi", { voci: [x.voce] });
@@ -361,11 +361,11 @@ P.uscite = () => apri(async () => {
   const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
   const az = `<label class="opzione interr-testata" title="Mostra nel calendario anche serie e film che non hai: consigliati per te, più seguiti e al cinema">
       <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
-      <span class="testo-op">Consigli in uscita</span></label>${bp(IC.aggiorna + "Aggiorna", 'id="b-agg"')}`;
+      <span class="testo-op">Consigli in uscita</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
   const extra = ex.attivo && ex.pronta ? ex.voci : [];
   if (d.senza_cartella) return paginaSenzaCartella("Uscite");
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "", "", "Scopri")}${attendi("Controllo le uscite delle tue serie…")}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "", "", "Scopri")}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
     window.timerPagina = setTimeout(P.uscite, 4000);
     return;
   }
@@ -415,7 +415,7 @@ P.uscite = () => apri(async () => {
         <div class="u-az">${x.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "Cosa esce delle tue serie, e cosa ti manca.", az, "Scopri")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Uscite"), tr("page.uscite_desc", "Cosa esce delle tue serie, e cosa ti manca."), az, tr("menu.scopri", "Scopri"))}
     <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">Per vedere anche le uscite di quello che non hai serve la chiave TMDB (Impostazioni).</div>' : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">Cerco serie e film in uscita che potrebbero piacerti…</div>' : ""}

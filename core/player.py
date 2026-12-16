@@ -83,7 +83,10 @@ class GestorePlayer:
     LIMITE_RISORSE = 5000
     TTL_SESSIONE = 120
 
-    def __init__(self):
+    def __init__(self, alla_fine=None):
+        # chiamata dopo che la posizione finale è arrivata a Jellyfin (chiusura, app lasciata, sessione scaduta):
+        # serve ad aggiornare «Continua a guardare» anche sugli altri dispositivi
+        self.alla_fine = alla_fine
         self.lock = threading.RLock()
         self.sessions = collections.OrderedDict()
         self.stop = threading.Event()
@@ -600,6 +603,11 @@ class GestorePlayer:
             if sessione.get("avviata"):
                 self._riporta(sessione, "fine")
             self._stop_encoding(sessione)
+            if sessione.get("avviata") and self.alla_fine and not self.stop.is_set():
+                try:
+                    self.alla_fine()
+                except Exception:
+                    logging.debug("aggiornamento dopo la visione non riuscito", exc_info=True)
         if in_sottofondo:
             self._in_sottofondo(lavoro)
         else:

@@ -519,7 +519,7 @@ class ProvePlayer(unittest.TestCase):
         server._player = None
         creati = []
         class PlayerFinto:
-            def __init__(self):
+            def __init__(self, alla_fine=None):
                 time.sleep(0.02)  # rende osservabile la finestra read-then-create se manca il lock
                 creati.append(self)
         risultati = []
@@ -780,6 +780,40 @@ class ProvePlayer(unittest.TestCase):
                             risultato = dati.serie("serie-test")
         self.assertIsNone(risultato["prossimo_da_vedere"])
 
+
+
+class ProveFineVisione(unittest.TestCase):
+    """Dopo la visione «Continua a guardare» va riletto anche se il telefono non chiude il player."""
+
+    def _sessione(self, p, sid):
+        p._registra_sessione(sid, {"token": "T", "item": "id", "url": "u", "base": "u", "mode": "diretta",
+                                   "last": time.monotonic(), "resources": {}, "avviata": True, "pos": 120.0})
+
+    def test_chiusura_e_scadenza_avvisano_alla_fine(self):
+        chiamate = []
+        p = GestorePlayer(alla_fine=lambda: chiamate.append(1))
+        try:
+            with patch.object(GestorePlayer, "_riporta", return_value=True), \
+                    patch.object(GestorePlayer, "_stop_encoding"):
+                self._sessione(p, "a" * 32)
+                p._termina(p.sessions.pop("a" * 32), in_sottofondo=False)
+                self.assertEqual(chiamate, [1])
+                self._sessione(p, "b" * 32)   # app lasciata: nessuna chiusura, la sessione scade
+                with patch.object(p, "_termina", wraps=lambda s, in_sottofondo=True: p.__class__._termina(p, s, False)):
+                    p._scadi(time.monotonic() + p.TTL_SESSIONE + 5)
+                self.assertEqual(chiamate, [1, 1])
+        finally:
+            p.chiudi_tutte()
+
+    def test_visione_mai_iniziata_non_rilegge(self):
+        chiamate = []
+        p = GestorePlayer(alla_fine=lambda: chiamate.append(1))
+        try:
+            with patch.object(GestorePlayer, "_stop_encoding"):
+                p._termina({"avviata": False}, in_sottofondo=False)
+            self.assertEqual(chiamate, [])
+        finally:
+            p.chiudi_tutte()
 
 if __name__ == "__main__":
     unittest.main()

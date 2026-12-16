@@ -13,6 +13,15 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto");
 let HOME = null;              // ultimi dati della home (servono anche a elenchi e ricerca)
 let HOME_T = 0;               // quando sono stati letti: elenchi e ricerca li rileggono se hanno più di 30 s
+// Tornando alla finestra (es. dopo aver guardato dal telefono) la Home si rilegge, se è vecchia di più di 30 s:
+// così «Continua a guardare» mostra il punto lasciato sull'altro dispositivo.
+function homeAggiornataAlRitorno() {
+  if (document.hidden || PLAYER || !HOME || Date.now() - HOME_T < 30000) return;
+  if (!/^(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) return;
+  HOME_T = 0; vai();
+}
+window.addEventListener("focus", homeAggiornataAlRitorno);
+document.addEventListener("visibilitychange", homeAggiornataAlRitorno);
 // Prima un elenco usava la HOME letta all'apertura: un film cancellato dalla pulizia restava lì finché non
 // si tornava alla home. Ora si rilegge se è vecchia (la risposta del server è in cache, costa poco).
 async function homeFresca() {
@@ -376,6 +385,17 @@ function collegaFile() {
   $$(".card[data-sfondo]").forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
 }
 
+// Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
+async function puntoDaRiprendere(cerca) {
+  let h;
+  try { h = await homeFresca(); } catch (e) { return; }
+  const c = ((h && h.continua) || []).find(cerca), azioni = $(".scheda-info .azioni");
+  const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
+  if (!c || !pct || !azioni || $(".riprendi-punto")) return;
+  azioni.insertAdjacentHTML("afterend", `<div class="riprendi-punto"><span class="barra-vista" role="progressbar" aria-label="Punto in cui ti eri fermato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
+    <span>${c.resto ? `Mancano ${esc(c.resto)} min` : `${pct}% visto`}</span></div>`);
+}
+
 // ------------------------------------------------------------------ scheda serie
 let SERIE = null, STAGIONE = null;
 async function paginaSerie(id) {
@@ -422,6 +442,7 @@ async function paginaSerie(id) {
     <div id="cast"></div>
   </div>`;
   disegnaStagioni();
+  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep);
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
 }
@@ -632,6 +653,7 @@ async function paginaFilm(id) {
       bottoneVisto.disabled = false;
     }
   });
+  puntoDaRiprendere((c) => c.tipo === "film" && c.film === f.id);
   extra("movie", f.tmdb);
   mostraCast("movie", f.tmdb);
   const bs = $("#b-saga-lista");

@@ -290,6 +290,16 @@ def _diagnostica_server(st, token_configurato):
     return righe
 
 # --------------------------------------------------------------------------- lavori in sottofondo
+
+def _descrivi_dispositivo(ua, modo=""):
+    """Vedi core.ui_web.descrivi_dispositivo (import lento: ui_web importa questo modulo)."""
+    try:
+        from core.ui_web import descrivi_dispositivo
+        return descrivi_dispositivo(ua, modo)
+    except Exception:
+        logging.exception("nome dispositivo")
+        return "Dispositivo"
+
 class Lavori:
     """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
 
@@ -2706,7 +2716,8 @@ class Pagine:
         ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts,
-                "dispositivi": [{"id": k[:10], "nome": v.get("nome", ""), "creato": v.get("creato", "")}
+                "dispositivi": [{"id": k[:10], "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
+                                 "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
 
     def a_telefono_https(self, c):

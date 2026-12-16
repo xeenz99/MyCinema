@@ -10,6 +10,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -486,6 +487,60 @@ class Dati:
 
 # --------------------------------------------------------------------------- server
 
+# Codici Samsung più comuni → nome commerciale (gli altri restano col codice, es. «SM-A546B»)
+MODELLI_NOTI = {"SM-S921": "Galaxy S24", "SM-S926": "Galaxy S24+", "SM-S928": "Galaxy S24 Ultra",
+                "SM-S931": "Galaxy S25", "SM-S936": "Galaxy S25+", "SM-S938": "Galaxy S25 Ultra",
+                "SM-S911": "Galaxy S23", "SM-S916": "Galaxy S23+", "SM-S918": "Galaxy S23 Ultra"}
+
+
+def descrivi_dispositivo(ua, modo=""):
+    """Nome leggibile di un telefono collegato, dal suo User-Agent: con che cosa è entrato (app MyCinema,
+    icona sulla Home, Chrome, Samsung Internet…), sistema e, se il telefono lo dice, il modello.
+    Così due accessi dallo stesso telefono con app diverse si distinguono nell'elenco."""
+    ua = str(ua or "")
+    if not ua.strip() or ua.strip() == "Telefono":
+        return "Dispositivo"
+    if "MyCinemaAndroid" in ua or "; wv)" in ua:
+        app = "App MyCinema"
+    elif "SamsungBrowser" in ua:
+        app = "Samsung Internet"
+    elif "EdgA/" in ua or "EdgiOS/" in ua or "Edg/" in ua:
+        app = "Edge"
+    elif "Firefox/" in ua or "FxiOS/" in ua:
+        app = "Firefox"
+    elif "OPR/" in ua or "OPT/" in ua:
+        app = "Opera"
+    elif "CriOS/" in ua or re.search(r"\bChrom", ua):   # «Chrom» anche nelle vecchie sessioni tagliate a 80
+        app = "Chrome"
+    elif "Safari" in ua or "iPhone" in ua or "iPad" in ua:
+        app = "Safari"
+    else:
+        app = "Browser"
+    if modo == "schermata" and app != "App MyCinema":
+        app = f"Icona sulla Home ({app})"
+    if "iPhone" in ua:
+        sistema = "iPhone"
+    elif "iPad" in ua:
+        sistema = "iPad"
+    elif "Android" in ua:
+        m = re.search(r"Android (\d+)", ua)
+        # Chrome dichiara sempre «Android 10; K»: versione finta, meglio non mostrarla
+        sistema = f"Android {m.group(1)}" if m and "; K)" not in ua else "Android"
+    elif "Windows" in ua:
+        sistema = "Windows"
+    elif "Macintosh" in ua:
+        sistema = "Mac"
+    else:
+        sistema = "Dispositivo"
+    parti = [app, sistema]
+    m = re.search(r"Android [\d.]+; ([^;)]+)", ua)
+    if m:
+        modello = m.group(1).split(" Build/")[0].strip()
+        if modello and modello not in ("K", "Mobile", "wv") and len(modello) <= 30:
+            parti.append(MODELLI_NOTI.get(modello[:7], modello))
+    return " · ".join(parti)
+
+
 def _numero(v):
     """Un numero dal file delle impostazioni; qualsiasi valore strano vale 0 (= scaduto)."""
     try:
@@ -516,9 +571,10 @@ class Server:
 
     def rileggi_continua(self):
         """Dopo la chiusura del player: rilegge da Jellyfin «Continua a guardare» (in sottofondo, dopo un attimo
-        perché Jellyfin registri la posizione), così la Home mostra subito il punto giusto."""
+        perché Jellyfin registri la posizione), così la Home mostra subito il punto giusto. Vale anche quando
+        il telefono non chiude il player (app lasciata, schermo spento): la sessione scade e si rilegge lo stesso."""
         def lavora():
-            time.sleep(2.5)
+            time.sleep(1.5)
             try:
                 a = self.dati.arc()
                 if getattr(a, "analisi", None) is not None and hasattr(a, "_leggi_jellyfin"):
@@ -581,7 +637,7 @@ class Server:
         impostazioni._scrivi_atomico(self._file_tentativi_pin(),
                                      json.dumps(dati, ensure_ascii=False, separators=(",", ":")))
 
-    def accedi(self, pin, nome, indirizzo_ip="127.0.0.1"):
+    def accedi(self, pin, nome, indirizzo_ip="127.0.0.1", modo=""):
         ora = time.time()
         impronta_ip = hashlib.sha256(str(indirizzo_ip or "sconosciuto").encode("utf-8")).hexdigest()
         if not hasattr(self, "_pin_lock"):
@@ -624,7 +680,7 @@ class Server:
         sessioni = {k: v for k, v in (impostazioni.carica().get("web_sessioni") or {}).items()
                     if isinstance(v, dict) and _numero(v.get("scadenza")) > ora}
         # nel file delle impostazioni resta solo l'impronta: chi lo legge non può entrare
-        sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:80],
+        sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:300], "modo": modo,
                                                               "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
                                                               "scadenza": ora + 30 * 24 * 3600}
         impostazioni.imposta("web_sessioni", sessioni)
@@ -686,7 +742,7 @@ class Server:
         with self._player_lock:
             if self._player is None:
                 from core.player import GestorePlayer
-                self._player = GestorePlayer()
+                self._player = GestorePlayer(alla_fine=self.rileggi_continua)
             return self._player
 
     def avvia(self):
@@ -824,7 +880,8 @@ class Server:
                     except Exception:
                         corpo = {}
                     ip = self._ip_pin()
-                    tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120], ip)
+                    tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:300], ip,
+                                                modo="schermata" if corpo.get("modo") == "schermata" else "")
                     if not tok:
                         return self._manda(200, {"ok": False, "errore": errore})
                     corpo = json.dumps({"ok": True}).encode()
@@ -852,9 +909,7 @@ class Server:
                         pos = (q.get("pos") or [""])[0]
                         if u.path == "/api/video/ping":
                             return self._manda(200, {"ok": player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")})
-                        chiusa = player.chiudi(sid, pos)
-                        if chiusa:
-                            server.rileggi_continua()
+                        chiusa = player.chiudi(sid, pos)   # «Continua a guardare» si rilegge da solo (alla_fine)
                         return self._manda(200, {"ok": chiusa})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})

@@ -1545,7 +1545,7 @@ async function telefonoWeb() {
       <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + "Manda il link al telefono", 'id="tw-link"', "primario piccolo")}</div>
       <p class="spiega" style="margin:10px 0 4px">Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi: <b>Android</b> › menu del browser › «Aggiungi a schermata Home»; <b>iPhone</b> › Condividi › «Aggiungi alla schermata Home». Avrai l'icona di MyCinema come un'app.</p>
       ${d.dispositivi.length ? `<div class="gruppo-titolo">Telefoni collegati</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
-        <div class="corpo"><div class="t">${esc(/iphone/i.test(x.nome) ? "iPhone" : /android/i.test(x.nome) ? "Android" : "Dispositivo")}</div><div class="s">dal ${esc(x.creato)}</div></div>
+        <div class="corpo"><div class="t">${esc(x.nome || "Dispositivo")}</div><div class="s">dal ${esc(x.creato)}</div></div>
         <div class="fine">${bp("Scollega", `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
   $("[data-tw]", el).addEventListener("change", async (e) => {
     const r = await fai("telefono_web", { valore: e.target.checked });

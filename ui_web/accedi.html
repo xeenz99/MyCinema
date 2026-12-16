@@ -54,7 +54,8 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   e.textContent = "";
   try {
     const r = await (await fetch("/api/accedi", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: document.getElementById("pin").value }) })).json();
+      body: JSON.stringify({ pin: document.getElementById("pin").value,
+        modo: matchMedia("(display-mode: standalone)").matches ? "schermata" : "browser" }) })).json();
     if (r.ok) location.replace("/"); else e.textContent = r.errore || "Non riuscito";
   } catch (x) { e.textContent = "Il PC non risponde: è acceso?"; }
 });

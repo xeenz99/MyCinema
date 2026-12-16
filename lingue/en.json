@@ -530,5 +530,14 @@
   "cons.restored": "Dismissed titles restored to recommendations",
   "activity.disk_prompt": "Select “Check” to see which programs are reading or writing most to disk and over the network.",
   "streaming.largest_files": "Largest files",
-  "streaming.space_scan_prompt": "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content."
+  "streaming.space_scan_prompt": "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.",
+  "settings.cleanup_none": "Nothing to clean up: there are no watched files to delete.",
+  "settings.start_with_windows": "MyCinema will start with Windows",
+  "settings.no_start_windows": "MyCinema will no longer start with Windows",
+  "settings.up_to_date_title": "You’re up to date",
+  "settings.up_to_date_body": "You already have the latest version ({version}). Here are the changes in this version:",
+  "settings.changes": "Improvements and fixes.",
+  "settings.update_later": "Later",
+  "settings.update_now": "Update now",
+  "settings.downloading_update": "Downloading the update: MyCinema will restart automatically"
 }

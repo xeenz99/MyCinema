@@ -403,5 +403,22 @@
   "phonepage.stop": "Ferma",
   "phonepage.log": "Registro",
   "phonepage.syncing": "Sincronizzo…",
-  "phonepage.not_configured": "non configurato"
+  "phonepage.not_configured": "non configurato",
+  "phonepage.skip_existing": "Non copiare i file già presenti altrove sul telefono",
+  "phonepage.same_name_size": "Stesso nome e dimensione.",
+  "phonepage.mirror": "Togli dal telefono i file che cancelli dal PC",
+  "phonepage.mycinema_only": "Solo quelli copiati da MyCinema.",
+  "phonepage.faster": "Più veloce: cavo e Wi-Fi insieme",
+  "phonepage.both_connected": "Se il telefono è collegato in tutti e due i modi.",
+  "phonepage.last_wifi": "ultimo: ",
+  "phonepage.log_empty": "Qui vedi cosa succede: file copiati, tolti, errori.",
+  "phonepage.searching_phone": "Cerco il telefono…",
+  "phonepage.phone_storage": "Memoria del telefono",
+  "phonepage.up": "Su",
+  "phonepage.no_subfolders": "Nessuna sottocartella: puoi usare questa o crearne una nuova.",
+  "phonepage.new_folder_name": "Nome di una nuova cartella qui dentro",
+  "phonepage.create": "Crea",
+  "phonepage.use_folder": "Usa questa cartella",
+  "phonepage.pairing": "Associo…",
+  "phonepage.connected_wifi": "Collegato via Wi-Fi!"
 }

@@ -633,8 +633,12 @@ _lingua_precedente = impostazioni.carica().get("lingua", "")
 _audit_lingue = {}
 try:
     for _codice, _attesi in (
-        ("it", ("Impostazioni", "Generale", "Cerca un'impostazione")),
-        ("en", ("Settings", "General", "Search settings")),
+        ("it", ("Impostazioni", "Generale", "Cerca un'impostazione",
+                "Cartella dei film e delle serie", "Avvia con Windows", "Pulizia automatica",
+                "Nel Cestino", "Riepilogo della domenica sera", "MyCinema sul telefono")),
+        ("en", ("Settings", "General", "Search settings",
+                "Movies and TV folders", "Start with Windows", "Automatic cleanup",
+                "Recycle Bin", "Sunday evening summary", "MyCinema on your phone")),
     ):
         lingua.imposta_lingua(_codice)
         _audit_lingue[_codice] = {}

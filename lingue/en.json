@@ -403,5 +403,22 @@
   "phonepage.stop": "Stop",
   "phonepage.log": "Log",
   "phonepage.syncing": "Syncing…",
-  "phonepage.not_configured": "not configured"
+  "phonepage.not_configured": "not configured",
+  "phonepage.skip_existing": "Don’t copy files already elsewhere on the phone",
+  "phonepage.same_name_size": "Same name and size.",
+  "phonepage.mirror": "Remove from the phone files deleted from the PC",
+  "phonepage.mycinema_only": "Only files copied by MyCinema.",
+  "phonepage.faster": "Faster: cable and Wi-Fi together",
+  "phonepage.both_connected": "When the phone is connected in both ways.",
+  "phonepage.last_wifi": "last: ",
+  "phonepage.log_empty": "Here you can see what happens: files copied, removed, and errors.",
+  "phonepage.searching_phone": "Looking for the phone…",
+  "phonepage.phone_storage": "Phone storage",
+  "phonepage.up": "Up",
+  "phonepage.no_subfolders": "No subfolders: you can use this folder or create one.",
+  "phonepage.new_folder_name": "Name of a new folder here",
+  "phonepage.create": "Create",
+  "phonepage.use_folder": "Use this folder",
+  "phonepage.pairing": "Pairing…",
+  "phonepage.connected_wifi": "Connected over Wi-Fi!"
 }

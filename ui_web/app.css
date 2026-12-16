@@ -1844,3 +1844,7 @@ body.pc-pieno .player-web.comandi-nascosti .player-comandi, body.pc-pieno .playe
 body.pc-pieno .player-web.comandi-nascosti .player-chiudi, body.pc-pieno .player-web.comandi-nascosti .player-riduci,
 body.pc-pieno .player-web.comandi-nascosti .player-centro { opacity: 0; pointer-events: none; }
 body.pc-pieno .player-web.comandi-nascosti { cursor: none; }
+
+/* niente zoom col pizzico (Safari ignora user-scalable=no): si scorre e si tocca, ma due dita non ingrandiscono */
+html, body { touch-action: pan-x pan-y; }
+.player-web { touch-action: pan-x pan-y; }

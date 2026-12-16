@@ -1,4 +1,8 @@
-# Novità della versione 1.8.0-beta.9
+# Novità della versione 1.8.0-beta.10
+
+- **Niente più zoom col pizzico** nell'app Android, nella web app del telefono e nel player: due dita non ingrandiscono più la pagina per sbaglio. Lo scorrimento e i gesti del player restano uguali.
+
+## Novità della 1.8.0-beta.9
 
 Correzioni allo schermo intero sul PC.
 

@@ -2434,3 +2434,6 @@ if (new URLSearchParams(location.search).get("foto_player") === "1") {
   if (document.readyState === "complete") mostraPlayerAnteprima();
   else window.addEventListener("load", mostraPlayerAnteprima, { once: true });
 }
+
+// iPhone/iPad: Safari ignora user-scalable=no, il pizzico si ferma qui
+["gesturestart", "gesturechange"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));

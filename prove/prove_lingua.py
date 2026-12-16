@@ -243,6 +243,27 @@ class ProveLingua(unittest.TestCase):
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")
 
+    def test_installer_localizza_interfaccia_e_messaggi_in_italiano_e_inglese(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "installer", "MyCinema.iss"), encoding="utf-8") as f:
+            iss = f.read()
+        self.assertIn('[Languages]', iss)
+        self.assertIn('MessagesFile: "compiler:Languages\\\\Italian.isl"', iss)
+        self.assertIn('MessagesFile: "compiler:Languages\\\\English.isl"', iss)
+        richiesti = (
+            "DesktopIconTask", "IconsGroup", "UninstallShortcut", "PowerShellMissing",
+            "SafeShutdownStartFailed", "CloseMyCinema", "ActiveVersionWriteFailed",
+            "ActiveVersionMoveFailed", "LaunchMyCinema",
+        )
+        for chiave in richiesti:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f"italian.{chiave}=", iss)
+                self.assertIn(f"english.{chiave}=", iss)
+                self.assertIn(f"CustomMessage('{chiave}')", iss)
+        self.assertIn('Description: "{cm:DesktopIconTask}"', iss)
+        self.assertIn('Name: "{group}\\\\{cm:UninstallShortcut}"', iss)
+        self.assertIn('Description: "{cm:LaunchMyCinema}"', iss)
+
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
         # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta
         self.patch_carica.stop()

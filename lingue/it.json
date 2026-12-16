@@ -182,5 +182,9 @@
   "web.riprova": "Riprova",
   "web.leggo_libreria": "Leggo la libreria…",
   "web.primo_controllo_online": "La prima volta controllo le serie online: qualche minuto",
-  "web.dettagli": "Dettagli"
+  "web.dettagli": "Dettagli",
+  "web.mancanti": "mancanti",
+  "web.scorri_sinistra": "Scorri a sinistra in",
+  "web.scorri_destra": "Scorri a destra in",
+  "web.titoli_sezione": "Titoli nella sezione"
 }

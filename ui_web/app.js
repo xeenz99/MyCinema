@@ -1416,8 +1416,26 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       if (appSchermoIntero() && matchMedia("(pointer: coarse)").matches) schermoInteroOrizzontale(root, true);
     } finally { ripresaInCorso = false; }
   };
+  // Schermo acceso durante la visione (anche nel riquadro PiP sopra MyCinema): Screen Wake Lock, dove esiste.
+  // Il browser lo toglie quando la pagina va in sottofondo: si richiede di nuovo al ritorno, se il video è in corso.
+  stato.blocchiSchermo = null;
+  const tieniAcceso = async () => {
+    if (stato.chiuso || video.paused || document.hidden || stato.blocchiSchermo || !navigator.wakeLock) return;
+    try {
+      stato.blocchiSchermo = await navigator.wakeLock.request("screen");
+      stato.blocchiSchermo.addEventListener("release", () => { stato.blocchiSchermo = null; });
+    } catch (e) { stato.blocchiSchermo = null; }
+  };
+  const lasciaSpegnere = () => {
+    const b = stato.blocchiSchermo; stato.blocchiSchermo = null;
+    if (b) b.release().catch(() => {});
+  };
+  stato.lasciaSpegnere = lasciaSpegnere;
+  video.addEventListener("playing", tieniAcceso);
+  video.addEventListener("pause", lasciaSpegnere);
+  video.addEventListener("ended", lasciaSpegnere);
   stato.visibilita = () => {
-    if (document.hidden) pingaPosizione(true); else controllaRitorno();
+    if (document.hidden) pingaPosizione(true); else { controllaRitorno(); tieniAcceso(); }
   };
   stato.pageshow = (e) => { if (e.persisted) controllaRitorno(); };
   document.addEventListener("visibilitychange", stato.visibilita);
@@ -1501,6 +1519,7 @@ async function chiudiPlayer() {
   if (stato.ping) clearInterval(stato.ping);
   window.removeEventListener("pagehide", stato.pagehide);
   if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
+  if (stato.lasciaSpegnere) stato.lasciaSpegnere();
   if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();

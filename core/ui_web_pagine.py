@@ -1823,7 +1823,7 @@ class Pagine:
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
-                    "streaming_scheda", "uscite_extra",
+                    "streaming_scheda", "uscite_extra", "lingua",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:

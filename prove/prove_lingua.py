@@ -781,6 +781,52 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi web mancanti in {codice}.json")
 
+    def test_etichette_accessibili_stagioni_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('t("web.season_button_aria"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertIn("web.season_button_aria", catalogo)
+
+    def test_azioni_e_messaggi_web_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in ["web.action_failed","web.minutes_range_error","web.minutes_saved","web.refresh_library_releases","web.folder_selected_reading","web.tmdb_setup_title","web.opensubtitles_connected","web.saved","web.choices_saved_rechecking","web.reorder_cancelled","web.use_this","web.separate_main_profile_data","web.checking_account","web.switching_profile_restart","web.choose_backup_folder_first","web.backup_separate_restart","web.searching_person_titles"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.action_failed","web.minutes_range_error","web.minutes_saved","web.refresh_library_releases","web.folder_selected_reading","web.tmdb_setup_title","web.opensubtitles_connected","web.saved","web.choices_saved_rechecking","web.reorder_cancelled","web.use_this","web.separate_main_profile_data","web.checking_account","web.switching_profile_restart","web.choose_backup_folder_first","web.backup_separate_restart","web.searching_person_titles"]), f"Chiavi azioni web mancanti in {codice}.json")
+
+    def test_testi_tmdb_file_e_rollback_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in ["web.open_tmdb","web.tmdb_key","web.paste_key_here","web.use_italian_names","web.testing_key","web.fix_all_audio","web.download_all_subtitles","web.program_only","web.program_only_desc","web.program_and_data","web.previous_data_desc"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.open_tmdb","web.tmdb_key","web.paste_key_here","web.use_italian_names","web.testing_key","web.fix_all_audio","web.download_all_subtitles","web.program_only","web.program_only_desc","web.program_and_data","web.previous_data_desc"]), f"Chiavi TMDB/file/rollback mancanti in {codice}.json")
+
+    def test_testi_tmdb_file_e_rollback_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in ["web.tmdb_setup_instructions","web.save"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.tmdb_setup_instructions","web.save"]), f"Chiavi TMDB mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -555,8 +555,8 @@ async function segnaVisto(stN, eps, visto) {
   disegnaStagioni();
   try {
     await api("/api/visto", { serie: SERIE.id, st: stN, episodi: eps, visto });
-    avviso(eps.length > 1 ? (visto ? `Stagione ${stN} segnata come vista` : `Stagione ${stN} segnata come da vedere`)
-      : (visto ? `${sxey(stN, eps[0])} visto` : `${sxey(stN, eps[0])} da vedere`));
+    avviso(eps.length > 1 ? (visto ? t("web.season_marked_watched", "Season {number} marked as watched").replace("{number}", stN) : t("web.season_marked_unwatched", "Season {number} marked as unwatched").replace("{number}", stN))
+      : (visto ? t("web.episode_marked_watched", "{episode} watched").replace("{episode}", sxey(stN, eps[0])) : t("web.episode_marked_unwatched", "{episode} to watch").replace("{episode}", sxey(stN, eps[0]))));
     HOME = null;
   } catch (e) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);

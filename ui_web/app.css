@@ -1559,3 +1559,7 @@ a.mini-poster { display: block; flex-shrink: 0; }
 @media (max-width: 640px) {
   .meta a.chip { display: inline-flex; align-items: center; min-height: 32px; min-width: 40px; justify-content: center; padding: 0 12px; }
 }
+
+
+/* Stato del tema Jellyfin */
+.tema-jellyfin-errore { color: var(--attenzione) !important; margin-top: 2px !important; }

@@ -1,0 +1,80 @@
+"""Prove isolate per il tema Jellyfin MyCinema: server simulato, nessuna rete reale."""
+import unittest
+from unittest.mock import patch
+
+from core import tema_jellyfin
+
+
+class TemaJellyfin(unittest.TestCase):
+    def setUp(self):
+        self.branding = {"CustomCss": "", "LoginDisclaimer": "Disclaimer utente",
+                         "SplashscreenEnabled": True, "Other": "keep"}
+        self.impostazioni = {}
+
+    def fake_branding(self):
+        return dict(self.branding), "token-admin"
+
+    def fake_write(self, branding, token):
+        self.branding = dict(branding)
+
+    def fake_server(self):
+        return {"StartupWizardCompleted": True}
+
+    def run_tema(self, nome):
+        with patch.object(tema_jellyfin, "_branding", side_effect=self.fake_branding), \
+             patch.object(tema_jellyfin, "_scrivi", side_effect=self.fake_write), \
+             patch.object(tema_jellyfin, "_css_tema", wraps=tema_jellyfin._css_tema), \
+             patch.object(tema_jellyfin.impostazioni, "carica", side_effect=lambda: dict(self.impostazioni)), \
+             patch.object(tema_jellyfin.impostazioni, "salva", side_effect=lambda x: self.impostazioni.update(x)):
+            return getattr(tema_jellyfin, nome)()
+
+    def test_applica_su_css_vuoto_e_preserva_campi(self):
+        r = self.run_tema("applica")
+        self.assertTrue(r["attivo"])
+        self.assertIn(tema_jellyfin.INIZIO, self.branding["CustomCss"])
+        self.assertIn(tema_jellyfin.FINE, self.branding["CustomCss"])
+        self.assertEqual(self.branding["LoginDisclaimer"], "Disclaimer utente")
+        self.assertIs(self.branding["SplashscreenEnabled"], True)
+        self.assertEqual(self.impostazioni["jellyfin_css_originale"], "")
+
+    def test_css_utente_intatto_e_doppia_applicazione(self):
+        self.branding["CustomCss"] = "/* mio css */\nbody { color: red; }"
+        self.run_tema("applica")
+        una = self.branding["CustomCss"]
+        self.run_tema("applica")
+        self.assertEqual(self.branding["CustomCss"], una)
+        self.assertTrue(una.startswith("/* mio css */\nbody { color: red; }"))
+
+    def test_togli_ripristina_css_utente_esattamente(self):
+        originale = "/* utente */\nbody { color: blue; }"
+        self.branding["CustomCss"] = originale
+        self.run_tema("applica")
+        self.run_tema("togli")
+        self.assertEqual(self.branding["CustomCss"], originale)
+
+    def test_css_vuoto_torna_vuoto(self):
+        self.run_tema("applica")
+        self.run_tema("togli")
+        self.assertEqual(self.branding["CustomCss"], "")
+
+    def test_server_spento_e_401_messaggi_chiari(self):
+        with patch.object(tema_jellyfin, "_branding", side_effect=RuntimeError("Jellyfin non è avviato.")):
+            r = tema_jellyfin.applica()
+        self.assertIn("Jellyfin", r["errore"])
+        with patch.object(tema_jellyfin, "_branding", side_effect=RuntimeError("Jellyfin ha risposto 401")):
+            r = tema_jellyfin.applica()
+        self.assertIn("amministratore", r["errore"])
+
+    def test_css_senza_risorse_pesanti(self):
+        css = tema_jellyfin._css_tema().lower()
+        for vietato in ("backdrop-filter", "@import", "url(http", "@font-face"):
+            self.assertNotIn(vietato, css)
+        self.assertNotRegex(css, r"animation\s*:[^;]*infinite")
+
+    def test_azione_non_esposta_dal_telefono(self):
+        from core.ui_web_pagine import Pagine
+        self.assertNotIn("tema_jellyfin", Pagine.DAL_TELEFONO)
+
+
+if __name__ == "__main__":
+    unittest.main()

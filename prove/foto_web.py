@@ -684,6 +684,13 @@ for nome, hash_ in pagine_mobile_impostazioni:
     print(nome, os.path.exists(dest), errori_js[:5])
 
 
+# Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
+with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
+    impostazioni_tema = json.loads(r.read())
+if "jellyfin_tema" not in impostazioni_tema:
+    raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
+esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
+
 # Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
 esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
 verifica_impostazioni_dom()

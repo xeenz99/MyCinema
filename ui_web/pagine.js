@@ -467,6 +467,13 @@ function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
     ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
+  $("[data-tema-jellyfin]").forEach(el => el.addEventListener("change", async () => {
+    el.disabled = true;
+    const r = await fai("tema_jellyfin", { valore: el.checked });
+    el.disabled = false;
+    if (!r.ok) el.checked = !el.checked;
+    else avviso(r.testo || "Salvato");
+  }));
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); vai(); } };
 }
 
@@ -1108,6 +1115,11 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     interr("avvio", d.avvio, "Avvia con Windows", "Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato.", "data-avvio")
     + interr("sfondo", d.sfondo, "Chiudendo la finestra resta in sottofondo", "La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci."));
   const nuovi = sez("Episodi nuovi", interr("recupera_nuovi", d.recupera_nuovi, "Metti in «Da recuperare» gli episodi appena usciti", "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista."));
+  const jellyfinTema = sez("Jellyfin sulla TV",
+    interr("tema_jellyfin", !!(d.jellyfin_tema && d.jellyfin_tema.attivo), "Aspetto MyCinema su Jellyfin",
+      "Vale per l'app Jellyfin sulla TV, sul telefono e nel browser. Riapri l'app sulla TV per vederlo.",
+      "data-tema-jellyfin")
+    + (d.jellyfin_tema && d.jellyfin_tema.errore ? `<p class="spiega tema-jellyfin-errore">${esc(d.jellyfin_tema.errore)}</p>` : ""));
   const visione = sez("Durante la visione",
     interr("jellyfin_guardiano", d.jellyfin_guardiano, "Riavvia Jellyfin se si blocca", "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")
     + selettore("Mentre guardi qualcosa", "A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa.", "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso","Lavori a basso regime"],["pausa","Lavori in pausa"]]));
@@ -1137,7 +1149,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
   const htmlSezioni = [
     sezione("generale", `<h2 class="impostazioni-titolo">Generale</h2>${libreria}${avvio}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">Visione</h2>${nuovi}${visione}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">Visione</h2>${nuovi}${visione}${jellyfinTema}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">Pulizia e spazio</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">Notifiche</h2>${notificheWindows}${notificheTelefono}`),
     sezione("telefono", `<h2 class="impostazioni-titolo">Telefono</h2>${telefono}`),

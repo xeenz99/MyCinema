@@ -1734,7 +1734,9 @@ class Pagine:
             avvio = sfondo.avvio_attivo()
         except Exception:
             avvio = False
-        return {"versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
+        from core import tema_jellyfin
+        tema = tema_jellyfin.stato()
+        return {"jellyfin_tema": tema, "versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
                 "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
                 "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
                 "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),
@@ -1836,6 +1838,16 @@ class Pagine:
             from core import streaming
             threading.Thread(target=lambda: streaming.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}
+
+    def a_tema_jellyfin(self, c):
+        """Applica o rimuove il tema MyCinema dal branding globale di Jellyfin."""
+        from core import tema_jellyfin
+        attivo = c.get("valore") is True
+        risultato = tema_jellyfin.applica() if attivo else tema_jellyfin.togli()
+        if risultato.get("errore"):
+            return {"ok": False, "errore": risultato["errore"]}
+        return {"ok": True, "testo": "Aspetto MyCinema applicato su Jellyfin." if attivo
+                else "Aspetto MyCinema rimosso da Jellyfin."}
 
     def a_apri_url(self, c):
         url = str(c.get("url") or "")

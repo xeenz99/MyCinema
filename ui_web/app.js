@@ -1204,7 +1204,16 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           let Hls;
           try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error("Questo video richiede la conversione e il browser non la supporta"); }
           if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
-          stato.hls = new Hls({ enableWorker: true });
+          // Carica in anticipo tutto l'episodio che il telefono riesce a tenere in memoria (non solo il minuto
+          // successivo): uscendo di casa il video continua con quello già scaricato. Si tiene solo 1,5 minuti
+          // dietro la posizione (per tornare indietro) così c'è più spazio per quello che viene dopo; se la memoria
+          // del browser si riempie, hls.js si ferma da solo dove può.
+          stato.hls = new Hls({
+            enableWorker: true,
+            maxBufferLength: 3600, maxMaxBufferLength: 3600,
+            maxBufferSize: 600 * 1000 * 1000,
+            backBufferLength: 90,
+          });
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
           stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {

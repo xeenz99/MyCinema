@@ -541,5 +541,13 @@
   "settings.update_now": "Aggiorna ora",
   "settings.downloading_update": "Scarico l'aggiornamento: MyCinema si riaprirà da solo",
   "settings.cleanup_watched": "{count} file ({size}) che hai già visto. Con la pulizia automatica vengono rimossi dopo che guardi l'episodio successivo.",
-  "settings.cleanup_recent": "{count} file ({size}) aperti di recente nel lettore del PC: forse li hai finiti."
+  "settings.cleanup_recent": "{count} file ({size}) aperti di recente nel lettore del PC: forse li hai finiti.",
+  "backup.restore_title": "Ripristina da un backup",
+  "backup.what_to_restore": "Cosa ripristino?",
+  "backup.all_myczinema": "Tutto MyCinema",
+  "backup.all_profiles": "Impostazioni e dati di tutti i profili",
+  "backup.other_profiles_unchanged": "Gli altri profili restano come sono",
+  "backup.restoring_profile": "Ripristino il profilo: MyCinema si riapre",
+  "backup.restore_done": "Fatto: MyCinema si chiude, riaprilo",
+  "backup.none_found": "Non trovo backup nella cartella scelta"
 }

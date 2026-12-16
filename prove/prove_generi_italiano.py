@@ -1,4 +1,4 @@
-"""I generi mostrati sono sempre in italiano (TMDB lascia alcuni generi delle serie in inglese, TVmaze tutti)."""
+"""I generi mostrati nelle pagine seguono la lingua attiva e normalizzano i nomi TMDB/TVmaze."""
 import os
 import sys
 import unittest
@@ -20,12 +20,12 @@ class ProveGeneri(unittest.TestCase):
         self.assertEqual(generi.lista_it(["Giallo", "", None]), ["Giallo"])
         self.assertEqual(generi.lista_it(None), [])
 
-    def test_le_pagine_usano_la_traduzione(self):
+    def test_le_pagine_usano_la_lingua_attiva(self):
         radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for nome in ("ui_web.py", "ui_web_pagine.py"):
             with open(os.path.join(radice, "core", nome), encoding="utf-8") as f:
                 testo = f.read()
-            self.assertIn("_generi.lista_it(", testo, nome)
+            self.assertIn("_generi.lista_attiva(", testo, nome)
             self.assertNotIn('"generi": (i.get("generi") or [])', testo, nome)
 
 

@@ -1660,7 +1660,7 @@ class Pagine:
         def traduci(valore):
             if not isinstance(valore, str):
                 return valore
-            for originale, chiave in traduzioni.items():
+            for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
                 valore = valore.replace(originale, _t(chiave))
             return valore
         pezzi = [(traduci(testo), colore) for testo, colore in pezzi]
@@ -1673,7 +1673,6 @@ class Pagine:
                     pulsante["testo"] = traduci(pulsante.get("testo", ""))
                 for opzione in passo.get("opzioni", []):
                     opzione["testo"] = traduci(opzione.get("testo", ""))
-        problema = _t("streaming.tab_setup", "Setup") if problema else None
 
         return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
                 "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}

@@ -732,6 +732,16 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["streaming.sum.jellyfin_on","streaming.sum.jellyfin_not_ready","streaming.sum.public_network","streaming.sum.wake","streaming.sum.wake_enable","streaming.sum.gpu","streaming.sum.gpu_off","streaming.sum.skip_intro","streaming.sum.skip_intro_off","streaming.sum.away","streaming.sum.away_off","streaming.state.ready","streaming.state.todo","streaming.state.public_network","streaming.state.on_tv","streaming.state.no_cable","streaming.state.active","streaming.state.enable","streaming.state.recommended","streaming.state.backup","streaming.state.with_tmdb","streaming.state.need_tmdb","streaming.state.all_active","streaming.state.fix","streaming.state.ok","streaming.state.installed","streaming.state.install","streaming.state.done","streaming.state.phone","streaming.state.address_ready","streaming.state.after_login","streaming.state.important","streaming.conf.jellyfin_title","streaming.conf.open_jellyfin","streaming.conf.refresh_libraries","streaming.conf.install_configure","streaming.conf.tv_app","streaming.conf.make_private","streaming.conf.wake_title","streaming.conf.no_wired_card","streaming.conf.wake_question","streaming.conf.enable_wake","streaming.conf.already_works","streaming.conf.gpu_title","streaming.conf.enable_gpu","streaming.conf.if_pc_not_wake","streaming.comfort.sleep_title","streaming.comfort.sleep_after","streaming.comfort.keep_awake","streaming.comfort.sleep_if_idle","streaming.comfort.sleep_again_after","streaming.comfort.awake_prompt","streaming.comfort.movie_prompt","streaming.comfort.auto_sleep","streaming.comfort.skip_title","streaming.comfort.saga_title","streaming.comfort.create_sagas","streaming.comfort.extra_title","streaming.comfort.enable_all","streaming.comfort.preview_line","streaming.comfort.pc_light","streaming.comfort.setup","streaming.away.pc_title","streaming.away.install","streaming.away.sign_in","streaming.away.sign_in_tailscale","streaming.away.phone_title","streaming.away.jellyfin_phone","streaming.away.copy_address","streaming.away.know"]), f"Chiavi streaming backend mancanti in {codice}.json")
 
+    def test_pulsante_riepilogo_streaming_usa_chiave_scheda_invariata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('t("streaming.fix_in_setup"', js)
+        self.assertIn('data-vai-scheda="${d.problema}"', js)
+        with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
+            backend = f.read()
+        self.assertNotIn('_t("streaming.tab_setup", "Setup") if problema else None', backend)
+
 
 if __name__ == "__main__":
     unittest.main()

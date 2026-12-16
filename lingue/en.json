@@ -745,5 +745,6 @@
   "streaming.away.phone_title": "Tailscale on the phone",
   "streaming.away.jellyfin_phone": "In the Jellyfin app on your phone",
   "streaming.away.copy_address": "Copy address",
-  "streaming.away.know": "Important to know"
+  "streaming.away.know": "Important to know",
+  "streaming.fix_in_setup": "Fix in Setup"
 }

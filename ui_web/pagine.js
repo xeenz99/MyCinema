@@ -841,7 +841,7 @@ P.streaming = () => apri(async () => {
   const nomiSchede = { "Ora": t("streaming.tab_now", "Now"), "Configurazione": t("streaming.tab_setup", "Setup"), "Comodità": t("streaming.tab_convenience", "Convenience"), "Fuori casa": t("streaming.tab_away", "Away from home") };
   const az = bp(d.controllo ? t("streaming.checking", "Checking…") : IC.aggiorna + t("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
   const riep = d.pronta ? `<div class="riepilogo">${d.riepilogo.map((x) => `<span class="etic ${x.colore}"><span class="punto"></span>${esc(x.testo)}</span>`).join("")}
-      ${d.problema ? bp(`Sistema in «${d.problema}» ›`, `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : "";
+      ${d.problema ? bp(t("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : "";
   let corpo;
   if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(t("streaming.loading_now", "Checking what is playing…"))}</div>`;
   else if (!d.pronta) corpo = attendi(t("streaming.checking_system", "Checking PC, Jellyfin and network adapter…"));

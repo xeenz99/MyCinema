@@ -79,7 +79,7 @@ def applica():
             if "jellyfin_css_originale" not in imp:
                 imp["jellyfin_css_originale"] = css_attuale
                 impostazioni.salva(imp)
-            nuovo = css_attuale.rstrip() + ("\n\n" if css_attuale.strip() else "") + blocco
+            nuovo = css_attuale + blocco
         branding["CustomCss"] = nuovo
         _scrivi(branding, token)
         return {"attivo": True, "versione": VERSIONE_RE.search(tema).group(1).strip(), "errore": ""}
@@ -92,7 +92,7 @@ def togli():
     try:
         branding, token = _branding()
         css_attuale = str(branding.get("CustomCss") or "")
-        nuovo = BLOCCO_RE.sub("", css_attuale, count=1).rstrip()
+        nuovo = BLOCCO_RE.sub("", css_attuale, count=1)
         branding["CustomCss"] = nuovo
         _scrivi(branding, token)
         return {"attivo": False, "versione": VERSIONE_RE.search(_css_tema()).group(1).strip(), "errore": ""}

@@ -59,7 +59,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Prossimo numero libero: beta.10; pubblicazione ChatGPT ammessa solo con blocchi revisionati/ammessi e tutte e sei le prove verdi, ramo `rilascio/1.8.0-beta.N`, release pre-release. Se impossibile, fornire link alla release.
 - Correzione schermo intero player PC annullata: già presente in beta.9; non toccare l'eventuale branch `chatgpt/schermo-intero-pc`.
 - Audit schermate: controlli toccabili ≥40×32 px; testo ≥12 px; usare `::before` per ampliare hit area senza alterare l'aspetto, quando necessario.
-- Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; Blocco 24 resta il primo lavoro da chiudere.
+- Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; eccezione esplicita ai divieti di branch rilascio/tag per beta.10+ soltanto secondo procedura; Blocco 24 resta il primo lavoro da chiudere.
 
 ## Prossimo passo
 Prima di proseguire rileggere le istruzioni aggiornate e questo registro; chiudere il Blocco 24, risolvendo l'audit DOM `foto_web.py` e verificando le CI. Poi preparare `chatgpt/consigliati` da Blocco 24 + hardening aggiornato. Nessun lavoro sullo schermo intero PC.

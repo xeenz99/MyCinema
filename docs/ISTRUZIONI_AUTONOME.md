@@ -74,7 +74,7 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 ## 6. Divieti e protezione
 
 - Non fare merge in `hardening/stabilita-1.7.x`. L'hardening va incluso nei rami di lavoro, ma non si deve integrare il lavoro ChatGPT dentro quel branch.
-- Non modificare mai `main`, `sviluppo` o branch `rilascio/*`; non creare tag, non pubblicare release, non fare force-push.
+- Non modificare mai `main` o `sviluppo`; non fare force-push. I branch `rilascio/*`, i tag e le release sono consentiti esclusivamente per pubblicare beta **1.8.0-beta.10 e successive**, e solo dopo aver soddisfatto integralmente i requisiti della sezione 5. È sempre vietato pubblicare/taggare la 1.8.0 stabile.
 - Non modificare alcun file in `.github/workflows/`, compresi `prove.yml`, `apk.yml` o altri workflow.
 - `core/versione.py` e `NOVITA.md` si possono modificare **solo** su branch `rilascio/*`; poiché ChatGPT non lavora su quei branch, non modificarli.
 - `android/` si può modificare esclusivamente nei Blocchi **32 e 33** e soltanto per le attività previste da quei blocchi.

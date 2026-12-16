@@ -991,5 +991,22 @@
   "server.jellyfin_scans_fixed": "Scansioni di Jellyfin sistemate.",
   "server.tailscale_install": "Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».",
   "server.tailscale_signin": "Entra nel browser, poi premi «Ricontrolla».",
-  "server.done": "Fatto"
+  "server.done": "Fatto",
+  "web.see_all_titles_for": "Vedi tutti i titoli: {genre}",
+  "web.watch_title": "Guarda {title}",
+  "web.featured": "In evidenza",
+  "web.episode_open_details": "Episodio {number}: {title}. Premi Invio per aprire i dettagli.",
+  "web.season_marked_watched": "Stagione {number} segnata come vista",
+  "web.episode_marked_watched": "Episodio segnato come visto",
+  "web.season_marked_unwatched": "Stagione {number} segnata come da vedere",
+  "web.episode_marked_unwatched": "Episodio segnato come da vedere",
+  "web.cast": "Cast",
+  "web.save_failed": "Non sono riuscito a salvarlo",
+  "web.in_list": "In lista",
+  "web.added_to_catch_up": "{title} aggiunto a «Da recuperare»",
+  "web.opening_on_pc": "Si apre sul PC",
+  "web.cannot_open": "Non riesco ad aprirlo",
+  "web.ok": "OK",
+  "web.choose_folder": "Scegli la cartella…",
+  "web.add_profile": "Aggiungi profilo…"
 }

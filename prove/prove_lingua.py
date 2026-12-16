@@ -920,6 +920,26 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["server.invalid_title","server.title_not_found_tmdb","server.invalid_genre","server.library_not_ready","server.tmdb_key_required","server.invalid_date","server.file_not_found","server.unknown_title","server.minutes_between","server.no_external_italian_subtitles","server.jellyfin_ready_install_tv","server.home_network_private","server.no_intros_to_fix","server.analysis_started","server.jellyfin_scans_fixed","server.tailscale_install","server.tailscale_signin","server.done"]), f"Chiavi azioni mancanti in {codice}.json")
 
+    def test_etichette_home_episodi_e_pagine_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        for nome in ("app.js", "pagine.js"):
+            with open(os.path.join(radice, "ui_web", nome), encoding="utf-8") as f:
+                js = f.read()
+            for chiave in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]:
+                if chiave in js:
+                    break
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            app = f.read()
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            pagine = f.read()
+        for chiave in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]:
+            with self.subTest(chiave=chiave):
+                self.assertTrue('t("' + chiave + '"' in app or 't("' + chiave + '"' in pagine)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]), f"Chiavi home/pagine mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

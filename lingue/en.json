@@ -991,5 +991,22 @@
   "server.jellyfin_scans_fixed": "Jellyfin scans fixed.",
   "server.tailscale_install": "Installing Tailscale: confirm the Windows prompt, then press “Check again”.",
   "server.tailscale_signin": "Sign in in the browser, then press “Check again”.",
-  "server.done": "Done"
+  "server.done": "Done",
+  "web.see_all_titles_for": "See all titles for {genre}",
+  "web.watch_title": "Watch {title}",
+  "web.featured": "Featured",
+  "web.episode_open_details": "Episode {number}: {title}. Press Enter to open details.",
+  "web.season_marked_watched": "Season {number} marked as watched",
+  "web.episode_marked_watched": "Episode marked as watched",
+  "web.season_marked_unwatched": "Season {number} marked as unwatched",
+  "web.episode_marked_unwatched": "Episode marked as unwatched",
+  "web.cast": "Cast",
+  "web.save_failed": "Could not save",
+  "web.in_list": "In list",
+  "web.added_to_catch_up": "{title} added to “To catch up”",
+  "web.opening_on_pc": "Opening on the PC",
+  "web.cannot_open": "Could not open it",
+  "web.ok": "OK",
+  "web.choose_folder": "Choose folder…",
+  "web.add_profile": "Add profile…"
 }

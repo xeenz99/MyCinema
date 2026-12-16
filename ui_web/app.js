@@ -130,7 +130,7 @@ function metaTitolo(t) {
   if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt} stagion${nSt === 1 ? "e" : "i"}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
-  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="Vedi tutti i titoli: ${esc(g)}">${esc(g)}</a>`);
+  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${t("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
   return `<div class="meta">${parti.join("")}</div>`;
 }
 
@@ -162,7 +162,7 @@ function cardTitolo(t, opz = {}) {
     : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="${t("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
@@ -243,7 +243,7 @@ async function paginaHome() {
   HOME = d; HOME_T = Date.now();
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
-    ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="In evidenza">
+    ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="${t("web.featured", "Featured")}">
       ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} di ${ev.length}" aria-labelledby="hero-tab-${i}" data-i="${i}">
         <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
       </div>`).join("")}
@@ -487,7 +487,7 @@ function disegnaEpisodi() {
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${tr("web.non_sul_pc", "Not on your PC")}</span>`
       : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${tr("web.prossimo", "Next")}</span>` : ""));
-    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}. Premi Invio per aprire i dettagli.">
+    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="${t("web.episode_open_details", "Episode {number}: {title}. Press Enter to open details.").replace("{number}", e.n).replace("{title}", esc(e.titolo || ""))}">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
@@ -588,7 +588,7 @@ async function mostraCast(tipo, id) {
   try { r = await api(`/api/pagina?nome=cast&tipo=${tipo}&id=${id}`); } catch (e) { return; }
   const el = $("#cast");
   if (!el || !r.cast || !r.cast.length) return;
-  el.innerHTML = fila("Cast", r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
+  el.innerHTML = fila(t("web.cast", "Cast"), r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
     <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
     <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: t("web.cast_description", "Actors and people involved in this title") });
   collegaFile();
@@ -650,7 +650,7 @@ async function paginaFilm(id) {
     } catch (e) {
       f.visto = precedente;
       aggiornaStatoVisto();
-      avviso("Non sono riuscito a salvarlo", "errore");
+      avviso(t("web.save_failed", "Could not save"), "errore");
     } finally {
       bottoneVisto.disabled = false;
     }
@@ -905,7 +905,7 @@ async function cercaOnline(testo) {
     const t = trova(b.dataset.cercaLista);
     if (!t || !t.voce) return;
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${t("web.in_list", "In list")}</span>`; avviso(t("web.added_to_catch_up", "{title} added to “To catch up”").replace("{title}", t.titolo)); }
   }));
 }
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
@@ -1834,7 +1834,7 @@ document.addEventListener("click", (ev) => {
   if (pc) {
     ev.preventDefault();
     api("/api/fai", Object.assign({ azione: "apri_file" }, JSON.parse(pc.dataset.apriPc)))
-      .then((r) => avviso(r.ok ? "Si apre sul PC" : (r.errore || "Non riesco ad aprirlo"), r.ok ? "ok" : "errore"));
+      .then((r) => avviso(r.ok ? t("web.opening_on_pc", "Opening on the PC") : (r.errore || t("web.cannot_open", "Could not open it")), r.ok ? "ok" : "errore"));
     return;
   }
   const v = ev.target.closest("[data-vecchia]");

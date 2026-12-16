@@ -211,7 +211,7 @@ window.avvisiHome = async function () {
   if (d.esito_riavvio) {
     const e = d.esito_riavvio;
     parti.push(`<div class="avviso-home${e.ok ? "" : " live"}"><span class="ic-riga">${e.ok ? ICONE.spunta : ICONE.errore}</span><div class="corpo"><b>${esc(e.testo)}</b></div>
-      ${bp("OK", "data-esito-letto", "fantasma")}</div>`);
+      ${bp(t("web.ok", "OK"), "data-esito-letto", "fantasma")}</div>`);
   }
   for (const x of d.in_onda || []) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
@@ -412,7 +412,7 @@ P.uscite = () => apri(async () => {
   const usciti = d.recenti.map((x, i) => `<article class="uscito">
       <a href="#/serie/${encodeURIComponent(x.id)}" class="u-img">${immagine(x.sfondo || x.poster, x.serie)}<span class="u-quando">${esc(x.quando)}</span></a>
       <div class="u-corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo)}</div>
-        <div class="u-az">${x.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
+        <div class="u-az">${x.in_lista ? bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + t("web.to_catch_up", "To catch up"), `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
@@ -454,7 +454,7 @@ P.uscite = () => apri(async () => {
   $$("[data-rec]").forEach((b) => b.onclick = async () => {
     const x = d.recenti[+b.dataset.rec];
     await fai("lista_aggiungi", { voci: [x.voce] });
-    x.in_lista = true; b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
+    x.in_lista = true; b.outerHTML = bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo");
     avviso(`${x.serie} ${sxey(x.st, x.ep)} in «Da recuperare»`);
   });
   const tutti = $("#b-rec-tutti");
@@ -466,7 +466,7 @@ P.uscite = () => apri(async () => {
 function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
-    ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
+    ${bp(IC.cartella + t("web.choose_folder", "Choose folder…"), 'id="b-cart"', "primario")}</div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso(t("web.folder_selected_reading", "Folder selected: reading the library")); vai(); } };
 }
 
@@ -1268,7 +1268,7 @@ function sezProfili(p, sez) {
     <div class="fine">${v.attivo ? "" : bp(t("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
   return sez("Profili", `<p class="spiega" style="margin:0 0 10px">Ogni profilo ha il suo account Jellyfin, i suoi visti, la sua lista e le notifiche sul suo telefono. Le cartelle e le impostazioni del PC restano in comune.</p>
     <div class="righe">${righe}</div>
-    <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + "Aggiungi profilo…", 'id="b-prof-agg"', "piccolo")}
+    <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + t("web.add_profile", "Add profile…"), 'id="b-prof-agg"', "piccolo")}
     ${p.da_migrare && p.elenco.length > 1 ? bp(t("web.separate_main_profile_data", "Separate main profile data…"), 'id="b-prof-migra"', "piccolo") : ""}</div>`);
 }
 function collegaProfili(p) {
@@ -1402,7 +1402,7 @@ P.persona = (id) => apri(async () => {
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
         ${mio ? '<span class="badge visto">${t("web.owned", "Owned")}</span>' : ""}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? "Film" : "Serie", t.ruolo].filter(Boolean).join(" · "))}</div>
-      ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
+      ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + t("web.to_catch_up", "To catch up"), `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
     </${tag}>`;
   };
   const sezione = (g, gi) => {
@@ -1426,7 +1426,7 @@ P.persona = (id) => apri(async () => {
     const t = gruppi[gi].voci[i];
     await fai("lista_aggiungi", { voci: [t.voce] });
     t.in_lista = true;
-    b.outerHTML = bp(TICK + "In lista", "disabled", "piccolo");
+    b.outerHTML = bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo");
     avviso(`${t.titolo} aggiunto a «Da recuperare»`);
   });
 });

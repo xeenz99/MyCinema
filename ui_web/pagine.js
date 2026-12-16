@@ -467,7 +467,7 @@ function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
     ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
-  $("[data-tema-jellyfin]").forEach(el => el.addEventListener("change", async () => {
+  $$("[data-tema-jellyfin]").forEach(el => el.addEventListener("change", async () => {
     el.disabled = true;
     const r = await fai("tema_jellyfin", { valore: el.checked });
     el.disabled = false;

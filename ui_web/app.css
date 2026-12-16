@@ -1724,3 +1724,32 @@ html, body, a, button, input, select, label, [role="button"], .player-web, .play
 @media (max-width: 640px) { .foglio-maniglia { width: 46px; height: 5px; margin: 6px auto 10px; } .foglio-corpo { overscroll-behavior: contain; } }
 /* Prima del primo fotogramma (avvio, cambio episodio) solo nero, mai l'icona grigia del browser */
 .player-video { background: #000; object-fit: contain; }
+/* Avvio e cambio episodio: cerchio di caricamento al centro (il tasto play/pausa torna appena il video è pronto) */
+.player-carica { display: none; }
+.player-web.in-caricamento .player-carica {
+  display: block; position: absolute; z-index: 4; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+  border-radius: 50%; border: 4px solid rgba(255, 255, 255, .18); border-top-color: var(--accento); animation: player-gira .9s linear infinite;
+  pointer-events: none;
+}
+.player-web.in-caricamento .player-centro [data-azione="play"] { visibility: hidden; }
+@keyframes player-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .player-web.in-caricamento .player-carica { animation-duration: 2.5s; } }
+/* Riquadro PiP: con la barra (dopo ±10 o in pausa) compare anche il minutaggio */
+.player-pip-tempo { display: none; }
+.player-web.in-pip .player-pip-tempo {
+  display: block; position: absolute; z-index: 5; right: 8px; bottom: 10px; padding: 2px 7px; border-radius: 8px;
+  background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity .35s ease;
+}
+.player-web.in-pip.pip-barra-visibile .player-pip-tempo { opacity: 1; }
+/* Telefono: avviso «aggiornamento disponibile sul PC» */
+.banner-agg {
+  position: fixed; z-index: 940; left: 12px; right: 12px; top: calc(70px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
+  background: #15151c; border: 1px solid rgba(255, 122, 61, .45); box-shadow: 0 16px 50px rgba(0, 0, 0, .55); color: var(--testo);
+}
+.banner-agg[hidden] { display: none !important; }
+.banner-agg > div { display: flex; flex-direction: column; gap: 3px; flex: 1; font-size: 13px; line-height: 1.35; }
+.banner-agg > div span { color: var(--tenue); }
+.banner-agg .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--accento); flex: 0 0 auto; }
+.banner-agg .b { min-height: 40px; flex: 0 0 auto; }

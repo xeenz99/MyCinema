@@ -955,10 +955,15 @@ async function chiudiSessionePlayer(sid, beacon = false, pos = null) {
   try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
 }
 async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
+  // il titolo ha stagione ed episodio fin dal primo istante (anche col «Prossimo episodio»), non solo a video avviato
+  if (dati && dati.serie && dati.st && dati.ep) {
+    const base = String(nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim();
+    if (base) nome = base + " · " + sxey(dati.st, dati.ep);
+  }
   if (PLAYER) await chiudiPlayer();
   const root = document.createElement("section");
   root.id = "player-web";
-  root.className = "player-web";
+  root.className = "player-web in-caricamento";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Lettore video");
@@ -975,7 +980,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
     '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
-    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
+    '<span data-player-tempo>Caricamento…</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
     '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
     '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
     '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
@@ -986,7 +991,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
     '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
-    '<div class="player-pip-barra" aria-hidden="true"><i></i></div>' +
+    '<div class="player-pip-barra" aria-hidden="true"><i></i></div><div class="player-pip-tempo" aria-hidden="true"></div>' +
+    '<div class="player-carica" aria-hidden="true"></div>' +
     '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
     '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
   document.body.appendChild(root);
@@ -1005,10 +1011,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const aggiornaTempo = () => {
     const durata = Number(stato.info?.durata_secondi) || (Number.isFinite(video.duration) ? video.duration : 0);
     const posizione = stato.offset + video.currentTime;
-    tempo.textContent = fmt(posizione) + " / " + fmt(durata);
+    // finché il video non ha durata né il primo fotogramma: «Caricamento…» invece di 0:00 / 0:00
+    const pronto = durata > 0 && video.readyState >= 2;
+    tempo.textContent = pronto ? fmt(posizione) + " / " + fmt(durata) : "Caricamento…";
+    root.classList.toggle("in-caricamento", !pronto);
     barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
     const pipBarra = $(".player-pip-barra i", root);
     if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
+    const pipTempo = $(".player-pip-tempo", root);
+    if (pipTempo) pipTempo.textContent = pronto ? fmt(posizione) + " / " + fmt(durata) : "";
     aggiornaSessioneMedia(durata, posizione);
   };
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
@@ -1048,6 +1059,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
+  for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
     if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
   });

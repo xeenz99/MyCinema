@@ -147,6 +147,21 @@ def prova_serie_non_finita_l_ultimo_resta():
     return "serie non finita: nessuna cancellazione in più"
 
 
+
+def prova_episodi_visti_oggi_restano_fino_a_domani():
+    # visti 1 e 2 oggi: l'1 ha il successivo visto, ma resta fino a domani (se vuoi rivederne un pezzo)
+    import datetime as dt
+    cartella, _ = prepara()
+    oggi = dt.date.today().isoformat()
+    ieri = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2)}
+    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x1": oggi, "1x2": oggi}}}}
+    assert pulizia_visti.da_cancellare_in_automatico(cartella) == []
+    assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)] == [1]
+    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x1": ieri, "1x2": oggi}}}}
+    assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1]
+    return "episodi visti oggi: restano fino al giorno dopo; l'ultimo visto resta sempre"
+
 def prova_subito_cancella_finale_e_film_visti_oggi():
     """Impostazione «Subito»: finale della serie e film visti oggi vanno via senza aspettare domani."""
     import datetime as dt
@@ -178,5 +193,6 @@ if __name__ == "__main__":
     prova_serie_finita_oggi_ultimo_resta_fino_a_domani()
     prova_serie_finita_rispetta_tieni_e_sonno()
     prova_serie_non_finita_l_ultimo_resta()
+    prova_episodi_visti_oggi_restano_fino_a_domani()
     prova_subito_cancella_finale_e_film_visti_oggi()
-    print("11 prove pulizia automatica e arresto sicuro superate")
+    print("12 prove pulizia automatica e arresto sicuro superate")

@@ -302,9 +302,27 @@ P.da_recuperare = () => apri(async () => {
   });
   d.voci.forEach((v, i) => { if (v.tmdb) extraRiga(v.tipo_tmdb, v.tmdb, $(`[data-dove="${i}"]`), $(`[data-trailer="${i}"]`)); });
 });
+// «Dove guardarlo» e trailer: al massimo 3 richieste insieme. Con «Altri consigli» arrivano molti titoli in un
+// colpo e, tutte insieme, le richieste a TMDB rallentavano anche le copertine (che a volte non arrivavano).
+const CODA_EXTRA = { attive: 0, attesa: [] };
+function inCodaExtra(fn) {
+  return new Promise((ok) => {
+    const parti = async () => {
+      CODA_EXTRA.attive++;
+      try { ok(await fn()); } catch (e) { ok(null); } finally {
+        CODA_EXTRA.attive--;
+        const prossimo = CODA_EXTRA.attesa.shift();
+        if (prossimo) prossimo();
+      }
+    };
+    if (CODA_EXTRA.attive < 3) parti(); else CODA_EXTRA.attesa.push(parti);
+  });
+}
 async function extraRiga(tipo, id, dove, trailer) {
   try {
-    const x = await api(`/api/extra?tipo=${tipo}&id=${id}`);
+    // la riga potrebbe non essere più nella pagina quando arriva il suo turno: allora non serve chiedere
+    const x = await inCodaExtra(() => ((dove && !dove.isConnected) ? null : api(`/api/extra?tipo=${tipo}&id=${id}`)));
+    if (!x) return;
     if (x.trailer && trailer) { trailer.hidden = false; trailer.onclick = () => apriUrl(x.trailer); }
     if (dove && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 5);
@@ -1356,7 +1374,29 @@ function testoNovita(t) {
   return html;
 }
 let aggMostrato = null;
+// Sul telefono: un avviso (una volta per versione) che c'è un aggiornamento da fare sul PC. L'installazione chiede
+// la conferma di Windows (amministratore) sul PC, quindi dal telefono non si può avviare.
+function avvisoAggiornamentoTelefono(versione) {
+  const box = $("#avviso-agg-tel");
+  if (!versione) { if (box) box.remove(); return; }
+  let visto = "";
+  try { visto = localStorage.getItem("mycinema-agg-visto") || ""; } catch (e) { /* niente */ }
+  if (box || visto === versione) return;
+  const el = document.createElement("div");
+  el.id = "avviso-agg-tel";
+  el.className = "banner-agg";
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span class="punto"></span><div><b>MyCinema ${esc(versione)} è disponibile</b>
+    <span>Aggiornalo dal PC: in alto c'è «Aggiorna alla ${esc(versione)}». L'app del telefono si aggiorna da sola insieme al PC.</span></div>
+    <button type="button" class="b b-vetro" data-agg-ok>Ok</button>`;
+  document.body.appendChild(el);
+  $("[data-agg-ok]", el).onclick = () => {
+    try { localStorage.setItem("mycinema-agg-visto", versione); } catch (e) { /* niente */ }
+    el.remove();
+  };
+}
 window.controllaAvvisoAggiornamento = (versione) => {
+  if (TELEFONO) { avvisoAggiornamentoTelefono(versione); return; }
   const pill = $("#pill-agg");
   if (!versione) { if (pill) pill.remove(); return; }
   if (!pill) {

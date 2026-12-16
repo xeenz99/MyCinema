@@ -373,7 +373,8 @@ def _dal_giorno_dopo(data):
 
 def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
-    (nella stessa serie, anche a cavallo tra stagioni) e i film visti fino alla fine, dal giorno dopo.
+    (nella stessa serie, anche a cavallo tra stagioni), dal giorno dopo averli visti — così l'ultimo episodio
+    visto resta sempre e quelli di oggi si possono rivedere — e i film visti fino alla fine, dal giorno dopo.
     Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
     from core import sonno
     if not cartella or not os.path.isdir(cartella):
@@ -390,12 +391,15 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             continue
         locali = {(st, ep) for st, eps in stagioni.items() for ep in eps}
         ordine = sorted(locali | gia)
+        date_ep = (d.get("serie", {}).get(catalogo.chiave(nome)) or {}).get("episodi", {})
         for i, (st, ep) in enumerate(ordine):
             if (st, ep) not in locali or (st, ep) not in gia:
                 continue
             dopo = ordine[i + 1:i + 1 + avanti]
             if len(dopo) < avanti or not all(x in gia for x in dopo):
                 continue
+            if not subito and not _dal_giorno_dopo(date_ep.get(f"{st}x{ep}")):
+                continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
             if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):

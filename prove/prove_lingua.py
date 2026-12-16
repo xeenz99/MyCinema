@@ -627,6 +627,23 @@ class ProveLingua(unittest.TestCase):
                 "login.wait_many", "login.failed", "login.pc_unavailable",
             )), f"Traduzioni accesso mancanti in {codice}.json")
 
+    def test_etichette_accessibili_statiche_della_web_app_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        for testo in (
+            'barra.setAttribute("aria-label", t("menu.menu"',
+            'logo.setAttribute("aria-label", "MyCinema, " + t("menu.home"',
+            'chiudiModale.setAttribute("aria-label", t("web.chiudi"',
+        ):
+            with self.subTest(testo=testo):
+                self.assertIn(testo, js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertIn("menu.menu", catalogo)
+            self.assertIn("web.chiudi", catalogo)
+
 
 if __name__ == "__main__":
     unittest.main()

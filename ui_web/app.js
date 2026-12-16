@@ -14,6 +14,12 @@ async function caricaLinguaWeb() {
     CATALOGO_WEB = await risposta.json();
     LINGUA_WEB = CATALOGO_WEB.__lingua__ === "en" ? "en" : "it";
     document.documentElement.lang = LINGUA_WEB;
+    const barra = $("#barra");
+    if (barra) barra.setAttribute("aria-label", t("menu.menu", "Menu"));
+    const logo = $("#barra .logo");
+    if (logo) logo.setAttribute("aria-label", "MyCinema, " + t("menu.home", "Home"));
+    const chiudiModale = $("#modale .b-chiudi");
+    if (chiudiModale) chiudiModale.setAttribute("aria-label", t("web.chiudi", "Close"));
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
       "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",
       "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",

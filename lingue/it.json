@@ -582,5 +582,6 @@
   "web.updating_library": "Aggiorno la libreria",
   "web.jellyfin": "Jellyfin",
   "web.jellyfin_on": "acceso",
-  "web.jellyfin_off": "spento"
+  "web.jellyfin_off": "spento",
+  "menu.menu": "Menu"
 }

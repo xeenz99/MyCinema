@@ -582,5 +582,6 @@
   "web.updating_library": "Updating library",
   "web.jellyfin": "Jellyfin",
   "web.jellyfin_on": "online",
-  "web.jellyfin_off": "offline"
+  "web.jellyfin_off": "offline",
+  "menu.menu": "Menu"
 }

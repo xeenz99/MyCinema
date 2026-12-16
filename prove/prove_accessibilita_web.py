@@ -158,7 +158,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_selettore_streaming_comunica_sezione_attiva(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="Sezione TV e streaming"', pagine)
+        self.assertIn('role="group" aria-label="${t("streaming.tabs", "TV & Streaming sections")}"', pagine)
         self.assertIn('data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}"', pagine)
 
     def test_azioni_controllo_file_identificano_il_file_interessato(self):

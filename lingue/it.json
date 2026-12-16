@@ -549,5 +549,7 @@
   "backup.other_profiles_unchanged": "Gli altri profili restano come sono",
   "backup.restoring_profile": "Ripristino il profilo: MyCinema si riapre",
   "backup.restore_done": "Fatto: MyCinema si chiude, riaprilo",
-  "backup.none_found": "Non trovo backup nella cartella scelta"
+  "backup.none_found": "Non trovo backup nella cartella scelta",
+  "settings.update_available_title": "MyCinema {version} è disponibile",
+  "settings.update_available_body": "Hai la versione {current}{size}. L'aggiornamento si installa da solo e MyCinema si riapre; impostazioni, visti e libreria restano come sono."
 }

@@ -5,9 +5,8 @@ on:
     branches:
       - hardening/stabilita-1.7.x
       - "chatgpt/**"
-    tags:
-      - "v*"
     paths:
+      - "android/**"
       - "core/**"
       - "ui/**"
       - "ui_web/**"
@@ -21,7 +20,41 @@ on:
 permissions:
   contents: write
 jobs:
+  piano:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      completa: ${{ steps.piano.outputs.completa }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: piano
+        name: Seleziona il collaudo completo per la candidata
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          $completa = $true
+          if ($env:BASE -and $env:BASE.Trim('0')) {
+            $file = git diff --name-only $env:BASE $env:GITHUB_SHA
+            if ($LASTEXITCODE) { throw "Confronto dei commit fallito" }
+            $completa = [bool]($file -match '^(core/versione\.py|\.github/workflows/|android/|installer/|launcher\.py)')
+          }
+          "completa=$($completa.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+  installer:
+    needs: piano
+    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
+    uses: ./.github/workflows/installer.yml
+  android:
+    needs: piano
+    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
+    uses: ./.github/workflows/apk.yml
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
   windows:
+    needs: piano
     runs-on: windows-latest
     env:
       PYTHONIOENCODING: utf-8
@@ -36,7 +69,7 @@ jobs:
         id: changes
         shell: pwsh
         run: |
-          $full = "${{ github.event_name }}" -eq "workflow_dispatch" -or "${{ github.ref_type }}" -eq "tag"
+          $full = "${{ needs.piano.outputs.completa }}" -eq 'true'
           $files = @()
           if (-not $full) {
             $base = "${{ github.event.before }}"
@@ -85,6 +118,11 @@ jobs:
           "Suite completa: $full"
           "File modificati: $($files -join ', ')"
       - run: python -m pip install -r requisiti.txt
+      - name: Compilazione e riservatezza dei registri
+        run: |
+          python -m compileall -q core ui MyCinema.py launcher.py
+          if ($LASTEXITCODE) { throw "Compilazione fallita" }
+          python prove/prove_diagnostica.py
       - name: Prove unitarie (tutti i file prove_*.py con unittest, trovati da soli)
         shell: pwsh
         run: |
@@ -100,7 +138,9 @@ jobs:
         if: always() && steps.changes.outputs.tecnico == 'true'
         run: |
           python -m py_compile launcher.py core/rollback.py core/ui_web.py prove/prove_rollback.py prove/prove_tecnico_beta3.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_rollback.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_tecnico_beta3.py
       - name: Prove della sincronia con Jellyfin
         id: sync
@@ -115,10 +155,15 @@ jobs:
         if: steps.changes.outputs.lifecycle == 'true'
         run: |
           python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py ui/impostazioni.py prove/prove_ciclo_vita.py prove/prove_ui_profili.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_ciclo_vita.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_ui_profili.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m py_compile core/profili.py core/percorsi_profili.py core/visti.py core/da_vedere.py prove/prove_profili.py prove/prove_percorsi_profili.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_profili.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_percorsi_profili.py
       - name: Prove di integrità dei backup
         id: backup
@@ -141,6 +186,7 @@ jobs:
         if: steps.changes.outputs.collection == 'true'
         run: |
           python -m py_compile core/raccolta.py ui/pagine_media.py MyCinema.py prove/prove_raccolta.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_raccolta.py
       - name: Prove di integrità SQLite
         id: sqlite
@@ -176,7 +222,7 @@ jobs:
         if: steps.changes.outputs.web == 'true'
         continue-on-error: true
         env:
-          MYCINEMA_MISURE_COMPLETE: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+          MYCINEMA_MISURE_COMPLETE: ${{ steps.changes.outputs.full == 'true' && '1' || '0' }}
         run: python prove/foto_web.py risultati\schermate_web
       - name: Giro delle pagine con screenshot
         id: giro
@@ -190,10 +236,10 @@ jobs:
           New-Item -ItemType Directory -Force risultati | Out-Null
           $p = Start-Process python -ArgumentList "MyCinema.py" -PassThru -RedirectStandardError risultati\stderr.txt -RedirectStandardOutput risultati\stdout.txt
           if (-not $p.WaitForExit(600000)) { $p.Kill(); "TIMEOUT" | Out-File risultati\timeout.txt }
-          "codice uscita: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "Giro delle pagine fallito ($($p.ExitCode))" }
           Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
-          Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue
+          if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
       - name: Pubblica i risultati nel ramo «risultati-prove»
         if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
         shell: pwsh

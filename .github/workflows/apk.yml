@@ -1,22 +1,20 @@
-# App Android di MyCinema (APK): su richiesta e quando viene creato un tag di release (allegata alla release).
 name: App Android
-
 on:
+  workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
   workflow_dispatch:
-  push:
-    tags: ["v*"]
-    branches:
-      - hardening/stabilita-1.7.x
-    paths:
-      - "android/**"
-      - ".github/workflows/apk.yml"
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +27,7 @@ jobs:
           gradle-version: "8.9"
       - name: Versione
         run: |
-          V=$(python3 -c "import re;print(re.search(r'VERSIONE = \"([^\"]+)\"', open('core/versione.py', encoding='utf-8').read()).group(1))")
+          V=$(python -c "import re;print(re.search(r'VERSIONE = \"([^\"]+)\"', open('core/versione.py', encoding='utf-8').read()).group(1))")
           echo "VERSIONE=$V" >> "$GITHUB_ENV"
           echo "Versione: $V"
       - name: Chiave di firma
@@ -37,7 +35,7 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          KS="$RUNNER_TEMP/firma.jks"
+          KS="$(cygpath -m "$RUNNER_TEMP")/firma.jks"
           if [ -n "$KS_B64" ] && [ -n "$KS_PASSWORD" ]; then
             echo "$KS_B64" | base64 -d > "$KS"
             echo "::add-mask::$KS_PASSWORD"
@@ -56,7 +54,6 @@ jobs:
         working-directory: android
         # l'SDK Android è già sul runner (ANDROID_HOME)
         run: |
-          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
           gradle --no-daemon --stacktrace assembleRelease -PversioneNome="$VERSIONE"
       - name: Prepara il file
         run: |
@@ -67,9 +64,4 @@ jobs:
         with:
           name: MyCinema-Android
           path: uscita/*.apk
-      - name: Allega alla release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: uscita/*.apk
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          if-no-files-found: error

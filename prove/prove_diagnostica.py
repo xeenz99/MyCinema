@@ -4,14 +4,44 @@ import logging
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import diagnostica
 
 
-def main():
-    cartella = tempfile.mkdtemp(prefix="mycinema_log_")
+def prova_riservatezza(cartella):
+    percorso = Path(cartella) / "protetto.log"
+    logger = logging.getLogger()
+    handler = diagnostica.configura_log(percorso, max_bytes=300, backup_count=5)
+    try:
+        for campo in (
+            "http://localhost/?t=%s", "/film?id=2&api_key=%s",
+            "X-Emby-Token: %s", "Authorization: Bearer %s", "Cookie: mc=%s",
+            "https://utente:%s@esempio.invalid/", "mc=%s", "PIN = %s",
+            "{'AccessToken': '%s'}", '{"password": "con spazi %s"}',
+        ):
+            logger.warning("Jellyfin " + campo, "SENTINELLA")
+        try:
+            raise ValueError("errore remoto: access_token=" + "SENTINELLA")
+        except ValueError:
+            logger.exception("Connessione Jellyfin fallita")
+        logger.info("SQLite pronto in 25 ms")
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+    registri = list(percorso.parent.glob("protetto.log*"))
+    assert len(registri) > 1
+    testo = "\n".join(p.read_text(encoding="utf-8") for p in registri)
+    assert "SENTINELLA" not in testo
+    assert "SQLite pronto in 25 ms" in testo and "ValueError: errore remoto" in testo
+    assert "Jellyfin" in diagnostica.errori_recenti(percorso)[0]["suggerimento"]
+    print("OK dati riservati oscurati anche nelle eccezioni e nelle copie ruotate")
+
+
+def main(cartella):
+    prova_riservatezza(cartella)
     percorso = os.path.join(cartella, "mycinema.log")
     logger = logging.getLogger()
     handler = diagnostica.configura_log(percorso, max_bytes=250, backup_count=2)
@@ -46,4 +76,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with tempfile.TemporaryDirectory(prefix="mycinema_log_") as cartella:
+        main(cartella)

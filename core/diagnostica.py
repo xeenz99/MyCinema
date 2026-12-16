@@ -7,6 +7,28 @@ import re
 from logging.handlers import RotatingFileHandler
 
 
+# Oscura anche il resto della riga per coprire valori con spazi, virgolette
+# e intestazioni composte. La riga successiva del traceback resta leggibile.
+_RISERVATO = re.compile(
+    r"""(?ix)
+    (?:
+        \b(?:authorization|cookie|x-emby-authorization|x-emby-token|x-api-key|
+             (?:\w+[_-])?(?:api[_-]?key|token|password|passwd|pin|segreto)|
+             access[_-]?token|refresh[_-]?token|mc|t)
+             ['"]?[ \t]*[:=][ \t]*
+        | \b(?:basic|bearer)[ \t]+
+        | \bhttps?://(?=[^/\s?#]*@)
+    )[^\r\n]*
+    """
+)
+
+
+class _FormatoProtetto(logging.Formatter):
+    def format(self, record):
+        # Dopo l'interpolazione, così sono inclusi gli argomenti e le eccezioni.
+        return _RISERVATO.sub("[dato riservato]", super().format(record))
+
+
 def configura_log(percorso, max_bytes=2 * 1024 * 1024, backup_count=3):
     """Registra gli eventi su file e ruota i log quando raggiungono il limite.
 
@@ -23,7 +45,7 @@ def configura_log(percorso, max_bytes=2 * 1024 * 1024, backup_count=3):
     handler = RotatingFileHandler(
         percorso, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
     )
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    handler.setFormatter(_FormatoProtetto("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(handler)
     return handler
 

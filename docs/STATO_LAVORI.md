@@ -32,3 +32,5 @@
 - Ulteriore anomalia durante il collaudo lingua: dopo le prove fra dispositivi, selezionando italiano dal PC l’interfaccia rimane inglese. Verificare ripetizione IT→EN→IT, persistenza effettiva lato server e aggiornamento dei client; causa non confermata.
 
 - Esito aggiuntivo del collaudo: dopo il mancato ritorno all’italiano, il riavvio ripristina la lingua corretta sia sul PC sia nell’app Android. La persistenza risulta funzionante in questi casi; indagare aggiornamento del catalogo e rendering dei client già aperti, senza assumere la causa né modificare inutilmente la persistenza. Prove richieste: IT→EN→IT ripetuto e propagazione fra tutti i client senza riavvio.
+
+- Precisazione punto 5: selezionando manualmente l’episodio successivo (quello visto sulla TV) da Continua a guardare sul telefono, la riproduzione riparte dal punto corretto. Nessuna perdita di progresso osservata; anomalia confermata nella scelta automatica dell’episodio. Verificare cache, ordinamento e aggiornamento della cronologia Jellyfin tra dispositivi e dopo aggiornamento; non presumere la causa. Rivalutare priorità dopo diagnosi.

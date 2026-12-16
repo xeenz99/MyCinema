@@ -139,7 +139,7 @@ class ProveLingua(unittest.TestCase):
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
             js = f.read()
         inizio = js.index("async function telefonoWeb()")
-        fine = js.index("\\n}", inizio)
+        fine = js.index("\n}", inizio)
         blocco = js[inizio:fine]
         for chiave in (
             "telefono.attiva", "telefono.descrizione", "telefono.pin_una_volta",

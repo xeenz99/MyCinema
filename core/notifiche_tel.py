@@ -5,6 +5,7 @@ a quel nome e ricevi gli avvisi (nuovi episodi usciti, arrivi dalla Raccolta, co
 """
 
 import json
+import re
 import secrets
 import threading
 import urllib.request
@@ -28,7 +29,7 @@ def attive():
     return bool(imp.get("ntfy_attivo") and imp.get("ntfy_argomento"))
 
 
-def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click=None):
+def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click=None, *, priorita=3):
     """Manda la notifica (in sottofondo). sempre=True la manda anche se spente (per la prova)."""
     if (stop is not None and stop.is_set()) or not (attive() or sempre):
         return False
@@ -36,7 +37,10 @@ def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click
     def lavora():
         if stop is not None and stop.is_set():
             return 0
-        msg = {"topic": argomento(), "title": titolo, "message": testo, "tags": ["clapper"], "priority": 3}
+        canale = argomento(crea=sempre)
+        if not canale:
+            return 0
+        msg = {"topic": canale, "title": titolo, "message": testo, "tags": ["clapper"], "priority": priorita}
         if click:   # toccando la notifica si apre questo indirizzo
             msg["click"] = click
         dati = json.dumps(msg).encode("utf-8")
@@ -50,6 +54,31 @@ def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click
         return lavora() == 200
     _avvia(lambda: _prova(lavora), app, stop, "notifica-telefono")
     return True
+
+
+def avvisa_beta(versione, novita, *, da_provare):
+    """Solo per chi pubblica, dopo la verifica della release. Usa una sintesi pubblica."""
+    if not da_provare:
+        return "Beta interna, nessuna notifica."
+    if not re.fullmatch(r"\d+\.\d+\.\d+-beta\.\d+", versione):
+        return "Notifica non inviata, versione beta non valida."
+    sintesi = " ".join(novita.split())
+    if not sintesi or len(sintesi) > 250 or re.search(
+            r"(?i)\bpin\b|chiav[ei]|password|segreto|token|credenzial|api[_-]?key|://|ntfy\.sh", sintesi):
+        return "Notifica non inviata, controlla il testo pubblico."
+    link = f"https://github.com/xeenz99/MyCinema/releases/tag/v{versione}"
+    try:
+        if not argomento(crea=False):
+            return "Notifica non inviata, argomento ntfy non configurato."
+        if not attive():
+            return "Notifica non inviata, notifiche ntfy disattivate."
+        if invia(f"Nuova beta MyCinema {versione}", f"{sintesi}\n{link}",
+                 click=link, attendi=True, priorita=4):
+            return "Notifica accettata da ntfy."
+    except Exception:
+        # Un errore di rete può includere dati privati. Non riportarne il testo.
+        pass
+    return "Invio ntfy non riuscito."
 
 
 def _avvia(funzione, app=None, stop=None, nome="notifica-telefono"):

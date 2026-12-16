@@ -948,5 +948,7 @@
   "streaming.diag.tailscale_not_connected": "Tailscale è installato ma non collegato.",
   "streaming.diag.tailscale_optional": "Facoltativo: installa Tailscale per accedere da fuori casa.",
   "streaming.diag.gpu_manages": " gestisce la conversione video.",
-  "streaming.diag.gpu_not_used": " disponibile, ma Jellyfin non la sta usando per la conversione."
+  "streaming.diag.gpu_not_used": " disponibile, ma Jellyfin non la sta usando per la conversione.",
+  "streaming.diag.domain": "Dominio",
+  "streaming.diag.device": "Dispositivo"
 }

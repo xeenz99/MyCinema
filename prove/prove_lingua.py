@@ -866,6 +866,21 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["streaming.diag.jellyfin","streaming.diag.local_access","streaming.diag.listen_interface","streaming.diag.installation","streaming.diag.local_network","streaming.diag.network_adapter","streaming.diag.away_access","streaming.diag.video_acceleration","streaming.diag.windows_firewall","streaming.diag.not_installed","streaming.diag.unreachable","streaming.diag.missing_token","streaming.diag.invalid_token","streaming.diag.api_unavailable","streaming.diag.api_failed","streaming.diag.active","streaming.diag.to_verify","streaming.diag.reachable","streaming.diag.unreachable_network","streaming.diag.server_unreachable","streaming.diag.not_verifiable","streaming.diag.all_interfaces","streaming.diag.local_only","streaming.diag.specific_address","streaming.diag.no_listening_port","streaming.diag.firewall_compatible","streaming.diag.firewall_restricted","streaming.diag.firewall_missing","streaming.diag.installed","streaming.diag.not_found","streaming.diag.private","streaming.diag.public","streaming.diag.not_detected","streaming.diag.detected","streaming.diag.connected","streaming.diag.not_connected","streaming.diag.enabled","streaming.diag.needs_setup","streaming.diag.jellyfin_missing","streaming.diag.jellyfin_unreachable","streaming.diag.token_missing","streaming.diag.token_invalid","streaming.diag.api_unavailable_detail","streaming.diag.api_failed_detail","streaming.diag.api_verified","streaming.diag.api_not_verified","streaming.diag.port_reachable","streaming.diag.port_not_reachable_prefix","streaming.diag.port_not_reachable_suffix","streaming.diag.port_server_unreachable","streaming.diag.no_local_ip","streaming.diag.all_interfaces_detail","streaming.diag.local_only_detail","streaming.diag.specific_address_prefix","streaming.diag.specific_address_suffix","streaming.diag.no_process_listening","streaming.diag.listen_unavailable","streaming.diag.firewall_allowed_prefix","streaming.diag.firewall_allowed_suffix","streaming.diag.firewall_limited_prefix","streaming.diag.firewall_limited_middle","streaming.diag.firewall_limited_suffix","streaming.diag.unspecified","streaming.diag.firewall_not_found_detail","streaming.diag.firewall_unavailable","streaming.diag.installation_present","streaming.diag.installation_missing","streaming.diag.private_network_detail","streaming.diag.public_network_detail","streaming.diag.profile_unavailable","streaming.diag.adapter_connected","streaming.diag.adapter_check","streaming.diag.tailscale_connected","streaming.diag.tailscale_not_connected","streaming.diag.tailscale_optional","streaming.diag.gpu_manages","streaming.diag.gpu_not_used"]), f"Chiavi diagnostica mancanti in {codice}.json")
 
+    def test_riepilogo_rete_streaming_localizzato(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
+            sorgente = f.read()
+        inizio = sorgente.index("def _riepilogo_rete(st, dispositivi=None):")
+        fine = sorgente.index("def _diagnostica_server", inizio)
+        funzione = sorgente[inizio:fine]
+        for chiave in ("streaming.diag.private", "streaming.diag.public", "streaming.diag.domain", "streaming.diag.not_detected", "streaming.diag.device"):
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', funzione)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ("streaming.diag.private", "streaming.diag.public", "streaming.diag.domain", "streaming.diag.not_detected", "streaming.diag.device")))
+
 
 if __name__ == "__main__":
     unittest.main()

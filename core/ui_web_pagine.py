@@ -155,18 +155,19 @@ def _prove_insieme(compiti, tempo=25):
 
 def _riepilogo_rete(st, dispositivi=None):
     """Riepilogo rete locale e client Jellyfin attualmente collegati."""
+    from core.lingua import t as _t
     st = st or {}
     scheda = st.get("scheda") or {}
     dispositivi = dispositivi or []
     ip = st.get("ip")
     return {
-        "profilo": {"Private": "Privata", "Public": "Pubblica",
-                    "DomainAuthenticated": "Dominio"}.get(st.get("profilo"), "Non rilevata"),
-        "ip": ip if ip and ip != "127.0.0.1" else "Non rilevato",
-        "scheda": scheda.get("descrizione") or scheda.get("nome") or "Non rilevata",
+        "profilo": {"Private": _t("streaming.diag.private", "Private"), "Public": _t("streaming.diag.public", "Public"),
+                    "DomainAuthenticated": _t("streaming.diag.domain", "Domain")}.get(st.get("profilo"), _t("streaming.diag.not_detected", "Not detected")),
+        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.not_detected", "Not detected"),
+        "scheda": scheda.get("descrizione") or scheda.get("nome") or _t("streaming.diag.not_detected", "Not detected"),
         "velocita": scheda.get("velocita") or "",
         "dispositivi_attivi": [
-            {"nome": d.get("nome") or "Dispositivo", "app": d.get("app") or "",
+            {"nome": d.get("nome") or _t("streaming.diag.device", "Device"), "app": d.get("app") or "",
              "guarda": bool(d.get("sta_guardando"))}
             for d in dispositivi
         ],

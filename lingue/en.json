@@ -948,5 +948,7 @@
   "streaming.diag.tailscale_not_connected": "Tailscale is installed but not connected.",
   "streaming.diag.tailscale_optional": "Optional: install Tailscale to access from away from home.",
   "streaming.diag.gpu_manages": " handles video transcoding.",
-  "streaming.diag.gpu_not_used": " available, but Jellyfin is not using it for transcoding."
+  "streaming.diag.gpu_not_used": " available, but Jellyfin is not using it for transcoding.",
+  "streaming.diag.domain": "Domain",
+  "streaming.diag.device": "Device"
 }

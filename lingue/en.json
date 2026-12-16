@@ -457,5 +457,16 @@
   "files.issues": "with issues to review",
   "files.fix_audio": "Fix audio",
   "files.download_subtitles": "Download subtitles",
-  "files.description": "Audio, subtitles and TV compatibility."
+  "files.description": "Audio, subtitles and TV compatibility.",
+  "activity.in_progress": "In progress",
+  "activity.idle": "Idle",
+  "activity.nothing_idle": "Nothing: MyCinema is idle",
+  "activity.waiting": "Waiting",
+  "activity.watching": "You are watching something",
+  "activity.low_power": "Background tasks and phone copying are slowed down so they don’t interrupt playback",
+  "activity.wait_finish": "Collection and phone copying are waiting until playback ends",
+  "activity.recently_finished": "Recently finished",
+  "activity.disk_users": "Current disk activity",
+  "activity.checking": "Checking…",
+  "activity.check": "Check"
 }

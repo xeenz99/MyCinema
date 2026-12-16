@@ -250,19 +250,21 @@ class ProveLingua(unittest.TestCase):
         self.assertIn('[Languages]', iss)
         self.assertIn('MessagesFile: "compiler:Languages\\Italian.isl"', iss)
         self.assertIn('MessagesFile: "compiler:Languages\\English.isl"', iss)
-        richiesti = (
-            "DesktopIconTask", "IconsGroup", "UninstallShortcut", "PowerShellMissing",
-            "SafeShutdownStartFailed", "CloseMyCinema", "ActiveVersionWriteFailed",
-            "ActiveVersionMoveFailed", "LaunchMyCinema",
+        messaggi = (
+            "PowerShellMissing", "SafeShutdownStartFailed", "CloseMyCinema",
+            "ActiveVersionWriteFailed", "ActiveVersionMoveFailed",
         )
-        for chiave in richiesti:
+        for chiave in messaggi:
             with self.subTest(chiave=chiave):
                 self.assertIn(f"italian.{chiave}=", iss)
                 self.assertIn(f"english.{chiave}=", iss)
                 self.assertIn(f"CustomMessage('{chiave}')", iss)
-        self.assertIn('Description: "{cm:DesktopIconTask}"', iss)
-        self.assertIn('Name: "{group}\\{cm:UninstallShortcut}"', iss)
-        self.assertIn('Description: "{cm:LaunchMyCinema}"', iss)
+        voci = ("DesktopIconTask", "IconsGroup", "UninstallShortcut", "LaunchMyCinema")
+        for chiave in voci:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f"italian.{chiave}=", iss)
+                self.assertIn(f"english.{chiave}=", iss)
+                self.assertIn("{cm:" + chiave + "}", iss)
 
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
         # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta

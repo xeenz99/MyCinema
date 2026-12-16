@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `536ece367258380391c96cc85f93591be601f9e2` (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
+- HEAD aggiornato: `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` (aggiornamento regole beta.10) (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -55,11 +55,18 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Nessuna dichiarazione di CI verde.
 
 ## Aggiornamento finale utente — 16/12/2026
-- Beta.6, beta.7, beta.8 e beta.9 pubblicate da Claude; hardening corrente `010e9bba13058b64c6e05dc33b9968188c06d3be`.
-- Prossimo numero libero: beta.10; pubblicazione ChatGPT ammessa solo con blocchi revisionati/ammessi e tutte e sei le prove verdi, ramo `rilascio/1.8.0-beta.N`, release pre-release. Se impossibile, fornire link alla release.
+- Beta.6, beta.7, beta.8, beta.9 e beta.10 pubblicate da Claude; hardening corrente `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10: zoom col pizzico disattivato in app Android, web app e player).
+- Prossimo numero libero per ChatGPT: beta.11; pubblicazione ChatGPT ammessa solo con blocchi revisionati/ammessi e tutte e sei le prove verdi, ramo `rilascio/1.8.0-beta.N`, release pre-release. Se impossibile, fornire link alla release.
 - Correzione schermo intero player PC annullata: già presente in beta.9; non toccare l'eventuale branch `chatgpt/schermo-intero-pc`.
 - Audit schermate: controlli toccabili ≥40×32 px; testo ≥12 px; usare `::before` per ampliare hit area senza alterare l'aspetto, quando necessario.
-- Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; eccezione esplicita ai divieti di branch rilascio/tag per beta.10+ soltanto secondo procedura; Blocco 24 resta il primo lavoro da chiudere.
+- Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; eccezione esplicita ai divieti di branch rilascio/tag per beta.11+ soltanto secondo procedura; Blocco 24 resta il primo lavoro da chiudere.
+
+## Aggiornamento finale utente — 16/12/2026, beta.10
+- Claude ha pubblicato le beta 6–10; hardening remoto `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e`. La beta.10 disattiva lo zoom col pizzico in app, web app e player.
+- Prossimo numero beta disponibile a ChatGPT: **beta.11**.
+- Confermato annullamento della correzione schermo intero PC: già inclusa nella beta.9; lasciare intatto `chatgpt/schermo-intero-pc`.
+- Restano invariati ordine, divieti, audit touch 40×32 px/testo 12 px e procedura beta: pubblicazione beta.11+ solo con blocchi revisionati/ammessi, sei prove verdi e pre-release.
+- Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nel commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914`.
 
 ## Prossimo passo
 Prima di proseguire rileggere le istruzioni aggiornate e questo registro; chiudere il Blocco 24, risolvendo l'audit DOM `foto_web.py` e verificando le CI. Poi preparare `chatgpt/consigliati` da Blocco 24 + hardening aggiornato. Nessun lavoro sullo schermo intero PC.

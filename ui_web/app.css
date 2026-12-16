@@ -1689,7 +1689,9 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Riquadro PiP dell'app: sottile barra di avanzamento sotto il video */
 .player-pip-barra { display: none; }
-.player-web.in-pip .player-pip-barra { display: block; position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .25); }
+.player-web.in-pip .player-pip-barra { display: block; position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .25);
+  opacity: 0; transition: opacity .35s ease; }
+.player-web.in-pip.pip-barra-visibile .player-pip-barra { opacity: 1; }
 .player-pip-barra i { display: block; height: 100%; width: 0; background: var(--accento); }
 /* icone ±10 con il numero leggibile anche piccole */
 .player-web [data-azione="indietro"] svg, .player-web [data-azione="avanti"] svg { overflow: visible; }

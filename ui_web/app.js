@@ -1016,6 +1016,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
   }
   stato.comando = (cmd) => {
+    if (stato.mostraBarraPip && root.classList.contains("in-pip")) stato.mostraBarraPip(3);
     if (cmd === "indietro") saltaDi(-10);
     else if (cmd === "avanti") saltaDi(10);
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
@@ -1420,7 +1421,22 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
     } catch (e) { mostraIndicatore("volume", 0, "Riquadro non disponibile"); }
   };
-  stato.pipAndroid = (e) => { root.classList.toggle("in-pip", !!(e && e.detail)); };
+  // Barra di avanzamento nel riquadro: compare per qualche secondo (entrando nel PiP, dopo ±10/pausa) e resta
+  // visibile solo in pausa; mentre il video va scompare, come i comandi del player.
+  let timerBarraPip = null;
+  const mostraBarraPip = (secondi = 3) => {
+    root.classList.add("pip-barra-visibile");
+    clearTimeout(timerBarraPip);
+    timerBarraPip = setTimeout(() => { if (!video.paused) root.classList.remove("pip-barra-visibile"); }, secondi * 1000);
+  };
+  stato.mostraBarraPip = mostraBarraPip;
+  video.addEventListener("pause", () => { if (root.classList.contains("in-pip")) { clearTimeout(timerBarraPip); root.classList.add("pip-barra-visibile"); } });
+  video.addEventListener("play", () => { if (root.classList.contains("in-pip")) mostraBarraPip(2); });
+  stato.pipAndroid = (e) => {
+    const dentro = !!(e && e.detail);
+    root.classList.toggle("in-pip", dentro);
+    if (dentro) mostraBarraPip(3); else { clearTimeout(timerBarraPip); root.classList.remove("pip-barra-visibile"); }
+  };
   window.addEventListener("mycinema-pip", stato.pipAndroid);
   // Tornando dal riquadro il player torna a schermo intero e in orizzontale sul telefono. Il browser però lo concede
   // solo dopo un tocco: se non riesce da solo compare un grande pulsante «Tocca per tornare a schermo intero».

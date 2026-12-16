@@ -1238,7 +1238,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   pagina("pulizia").then(x => {
     const p=x.pulizia, info=$("#pul-info"), b=$("#b-pulizia");
     if (!info) return;
-    if (!p) { info.textContent="Niente: non ci sono file già visti da cancellare."; return; }
+    if (!p) { info.textContent=t("settings.cleanup_none", "Nothing to clean up: there are no watched files to delete."); return; }
     info.textContent=p.sicuri ? `${p.n} file (${p.peso}) che hai già visto. Con la cancellazione automatica accesa spariscono da soli quando hai visto anche l'episodio dopo.`
       : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
     b.disabled=false; b.onclick=()=>finestraPulizia(p);
@@ -1250,7 +1250,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     el.disabled = false;
     if (!r.ok) el.checked = !el.checked;
   }));
-  $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?"MyCinema partirà con Windows":"MyCinema non partirà più con Windows");}));
+  $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?t("settings.start_with_windows", "MyCinema will start with Windows"):t("settings.no_start_windows", "MyCinema will no longer start with Windows"));}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(t("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
@@ -1264,7 +1264,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     $("#b-agg").disabled=false; $("#b-agg").innerHTML=IC.aggiorna+t("settings.controlla_ora","Controlla ora");
     if(!r.ok)return;
     if(r.aggiornamento)finestraAggiornamento(r.aggiornamento,r.attuale);
-    else apriModale("Sei aggiornato", `<p class="nota">Hai già l'ultima versione (${esc(r.attuale)}). Ecco le novità di questa versione:</p><div class="novita">${testoNovita(r.novita||"Miglioramenti e correzioni.")}</div><div class="piede">${bp("Chiudi","data-chiudi","primario")}</div>`,true);
+    else apriModale(t("settings.up_to_date_title", "You’re up to date"), `<p class="nota">${t("settings.up_to_date_body", "You already have the latest version ({version}). Here are the changes in this version:").replace("{version}", esc(r.attuale))}</p><div class="novita">${testoNovita(r.novita||t("settings.changes", "Improvements and fixes."))}</div><div class="piede">${bp(t("web.chiudi","Close"),"data-chiudi","primario")}</div>`,true);
   };
 });
 // ================================================================== profili
@@ -1384,10 +1384,10 @@ function finestraAggiornamento(a, attuale) {
   apriModale(`MyCinema ${a.versione} è disponibile`, `<p class="nota">Tu hai la ${esc(attuale || "")}${a.dimensione ? " · download " + esc(a.dimensione) : ""}.
     Si installa da solo e MyCinema si riapre: impostazioni, visti e libreria restano come sono.</p>
     <div class="novita">${testoNovita(a.novita)}</div>
-    <div class="piede">${bp("Più tardi", "data-chiudi", "fantasma")}${bp("⬆ Aggiorna ora", 'id="b-agg-ora"', "primario")}</div>`, true);
+    <div class="piede">${bp(t("settings.update_later", "Later"), "data-chiudi", "fantasma")}${bp("⬆ " + t("settings.update_now", "Update now"), 'id="b-agg-ora"', "primario")}</div>`, true);
   $("#b-agg-ora").onclick = async () => {
     const r = await fai("installa_aggiornamento");
-    if (r.ok) { chiudiModale(); avviso("Scarico l'aggiornamento: MyCinema si riaprirà da solo"); }
+    if (r.ok) { chiudiModale(); avviso(t("settings.downloading_update", "Downloading the update: MyCinema will restart automatically")); }
   };
 }
 

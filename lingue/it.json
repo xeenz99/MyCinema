@@ -812,5 +812,14 @@
   "web.other_online_titles": "Altri titoli online",
   "web.online_search_failed": "Ricerca online non riuscita: ",
   "web.something_wrong": "Qualcosa non va",
-  "web.back_home": "Torna alla home"
+  "web.back_home": "Torna alla home",
+  "web.season": "Stagione",
+  "web.season_progress": "Avanzamento stagione",
+  "web.season_progress_count": "{watched} di {total} visti",
+  "web.mark_season_watched": "Segna la stagione come vista",
+  "web.mark_watched": "Segna come visto",
+  "web.watched_lower": "visto",
+  "web.film_marked_unwatched": "Film segnato come da vedere",
+  "web.no_online_matches": "Nessun attore, saga o altro titolo online con queste parole.",
+  "finestra.ripristina": "Ripristina"
 }

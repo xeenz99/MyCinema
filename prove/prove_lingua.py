@@ -768,6 +768,19 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi web mancanti in {codice}.json")
 
+    def test_chiavi_secondarie_interfaccia_web_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        chiavi = ["web.season","web.season_progress","web.season_progress_count","web.mark_season_watched","web.mark_watched","web.watched_lower","web.film_marked_unwatched","web.no_online_matches","finestra.ripristina"]
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi web mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -812,5 +812,14 @@
   "web.other_online_titles": "Other titles online",
   "web.online_search_failed": "Online search failed: ",
   "web.something_wrong": "Something went wrong",
-  "web.back_home": "Back to home"
+  "web.back_home": "Back to home",
+  "web.season": "Season",
+  "web.season_progress": "Season progress",
+  "web.season_progress_count": "{watched} of {total} watched",
+  "web.mark_season_watched": "Mark season as watched",
+  "web.mark_watched": "Mark as watched",
+  "web.watched_lower": "watched",
+  "web.film_marked_unwatched": "Film marked as unwatched",
+  "web.no_online_matches": "No actors, franchises or other online titles match these words.",
+  "finestra.ripristina": "Restore"
 }

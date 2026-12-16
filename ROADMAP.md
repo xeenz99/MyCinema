@@ -20,7 +20,7 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 - **P1 · Prima della beta.12** Distinguere gli episodi mancanti da quelli presenti ancora da vedere e verificare il caso Dexter.
 - **P1 · Prima della beta.12** Separare stato di visione e disponibilità sulle locandine. Verificare lo storico di Sakamoto Days dopo la rimozione dei file.
 
-La roadmap ordinaria riprende dopo le tre verifiche dal controllo del rollback e dalla pulizia compatibile dei riferimenti a DeviceDesk. Vedi [stato dei lavori](docs/STATO_LAVORI.md).
+Dopo la beta.12 segue il Blocco 24. Le attività della vecchia pianificazione sono sospese. Dopo la beta del Blocco 24 verranno archiviate in vista del nuovo audit. Vedi [stato dei lavori](docs/STATO_LAVORI.md).
 
 - **P1** Beta.12 di passaggio per riconoscere le RC, proteggere i file temporanei durante la sincronizzazione e riprovare la chiusura della Raccolta.
 

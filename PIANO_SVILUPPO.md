@@ -1,5 +1,7 @@
 # Piano di sviluppo MyCinema
 
+> Documento storico. Le direttive operative attuali sono in [AGENTS.md](AGENTS.md).
+
 Ramo di lavoro: `hardening/stabilita-1.7.x`
 Ramo di partenza: `sviluppo` (1.7.8)
 

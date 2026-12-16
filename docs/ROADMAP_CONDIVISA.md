@@ -1,5 +1,7 @@
 # MYCINEMA — ROADMAP CONDIVISA CHATGPT + CLAUDE
 
+> Documento storico. Le direttive operative attuali sono in [AGENTS.md](../AGENTS.md).
+
 **Aggiornata:** 15/12/2026
 **Repository:** xeenz99/MyCinema
 **Branch di lavoro:** `chatgpt/1.8-pre` (base `hardening/stabilita-1.7.x` @ `1dbe03c`).

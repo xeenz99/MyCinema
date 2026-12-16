@@ -1,96 +1,57 @@
-﻿# Regole permanenti di MyCinema
+# Regole operative di MyCinema
 
-## Regole minime prioritarie
+Queste regole sono il riferimento attivo per il repository. Le istruzioni più recenti dell’utente prevalgono. Lo [stato dei lavori](docs/STATO_LAVORI.md) registra il prossimo passo. I piani storici sono elencati nell’[indice delle istruzioni precedenti](docs/ISTRUZIONI_AUTONOME.md).
 
-Queste quattro regole prevalgono su tutte le altre istruzioni del repository, comprese quelle operative sotto riportate e quelle dei piani precedenti.
+## Ruoli e ordine di lavoro
 
-1. **Essere esplicito in tutto.** In ogni messaggio usa un italiano semplice. Indica cosa hai fatto (file, ramo, commit e release), cosa stai facendo adesso e, in caso di attesa, cosa aspetti, perché e fino a quando. Applica anche il punto 17. Se l’utente deve intervenire, fornisci passi precisi numerati con i relativi link. Altrimenti scrivi esattamente «Non devi fare niente: continuo da solo».
-2. **Tutto deve restare correggibile.** Vietati il force-push e la riscrittura della storia, anche nei workflow. Niente rebase o reset sui rami già pubblicati. Non cancellare mai rami, tag o release. Fai un commit per ogni modifica con un messaggio chiaro. Per annullare una modifica usa `git revert`, senza cancellarla dalla cronologia. Prima di ogni beta verifica che sia stato completato un backup dei dati dell’utente. Se manca o è incompleto, blocca la pubblicazione.
-3. **Stabile 1.8.0.** Anche dopo le 48 ore e il superamento degli altri controlli, la versione stabile 1.8.0 richiede il via libera esplicito dell’utente. Quando è pronta, comunicalo e attendi il suo «pubblica». Il silenzio e il tempo trascorso non valgono come autorizzazione.
-4. **Registro per Claude.** Mantieni aggiornato `docs/REVISIONE_PER_CLAUDE.md` per la revisione di lunedì. Elenca ogni commit del ramo `hardening/stabilita-1.7.x`, ogni modifica ai workflow e ogni beta pubblicata. Indica il motivo di ciascuna voce. Registra nello stesso commit anche l’aggiornamento del registro, identificando la voce corrente con oggetto e file se l’hash non è ancora disponibile.
+- Codex sviluppa, corregge, verifica, documenta e pubblica le beta. Claude svolge una revisione indipendente. ChatGPT coordina e pianifica. L’utente approva la nuova roadmap e autorizza la stabile.
+- Prima di riprendere, anche quando l’utente scrive «continua», «V» o «v», esegui il fetch e controlla ramo, commit, versioni pubblicate, Actions, stato dei lavori e ultime revisioni disponibili. Evita di ripetere attività già concluse.
+- Completa la beta.12. Poi integra il Blocco 24 da `origin/chatgpt/blocco-24` senza perdere l’hardening. Collauda italiano e inglese su Windows, web, Android, notifiche e installer. Pubblica la prima nuova beta disponibile. Rimanda le RC fino al completamento di questo passaggio.
+- Dopo la beta del Blocco 24, archivia roadmap, pianificazione, percentuali e lista di riserva. Conserva codice, dati, documenti, prove, commit e versioni. Non riprendere automaticamente i vecchi blocchi.
+- Esegui un audit da zero basato su codice e prove concrete, senza cambiare il prodotto. Copri architettura, stabilità, sicurezza, prestazioni, accessibilità, PC e dispositivi, traduzioni, player, librerie, Jellyfin, TMDB, accesso remoto, automazioni, backup, distribuzione e copertura delle prove. Valuta MyCinema AI Doctor per la 1.9.0, con diagnostica leggera, Ollama opzionale e benchmark su Ryzen 5 3600 e RTX 2070 da 8 GB. Prevedi limiti alle risorse, rapporti anonimizzati, esportazione manuale e autorizzazione prima di creare Issue.
+- Proponi una roadmap P0–P6, dai problemi critici alle nuove funzioni. Per ogni voce indica evidenza, soluzione, beneficio, rischio, dipendenze, prove, modello, avanzamento e beta prevista. Distingui cosa serve alla 1.8.0 stabile. Attendi l’approvazione prima di sviluppare le nuove voci.
 
-## Nomi delle versioni di prova
+## Repository, sicurezza e modelli
 
-Per le versioni di prova applica i controlli, il backup, le note e gli avvisi delle beta anche alle RC. Le regole seguenti precisano il formato dei tag dei punti 6 e 16.
+- Lavora su `hardening/stabilita-1.7.x`. Esegui il fetch prima del push. Evita push diretti su main e interventi sui workflow o sulle regole di rilascio senza autorizzazione. Non forzare il push, non riscrivere la storia e non eliminare rami, tag o release. Usa `git revert` per annullare una modifica pubblicata.
+- Proteggi credenziali, token e configurazioni personali. Non esporli nel codice o nei log. Usa dati di prova isolati e non cancellare film, serie o altri dati dell’utente.
+- Scrivi in italiano, anche nel codice e nei commenti quando possibile. Mantieni l’italiano come lingua predefinita e completa l’inglese nel Blocco 24.
+- Scegli il modello meno costoso adeguato. Luna per documentazione, traduzioni, prove semplici e lavoro ripetitivo. Sol Medium per sviluppo e interfaccia. Sol High per problemi complessi, architettura, integrazioni, prestazioni e pianificazione. Astra High per sicurezza, problemi critici e audit finale. Usa Extra High solo se necessario. Mantieni velocità Standard se disponibile. Se il cambio richiede l’utente, indica il modello consigliato prima del prossimo blocco.
 
-- La beta di passaggio della 1.8.0 è `v1.8.0-beta.12`. Serve a introdurre il confronto numerico beta < RC < stabile. Mantieni intatti tutti i tag e le release già pubblicati.
-- Pubblica `v1.8.0-rc.1` solo dopo aver verificato che la beta.12 è pubblicata e installata sul PC dell’utente. Aver compilato o scaricato il pacchetto non basta. Registra il riscontro reale come indicato in [docs/ISTRUZIONI_AUTONOME.md](docs/ISTRUZIONI_AUTONOME.md). Non inventare conferme.
-- Prosegui fino a `v1.8.0-rc.9` al massimo. Se servono ulteriori prove passa alla 1.8.1. Dalla 1.9.0 usa sempre due cifre per le beta, da `v1.9.0-beta.01` a `v1.9.0-beta.99`.
-- Tutte le RC sono pre-release. Nell’avviso usa «NUOVA RC DA PROVARE» e nella notifica «Nuova RC MyCinema» seguiti dalla versione. Rimane obbligatorio il «pubblica» dell’utente per la 1.8.0 stabile.
+## Sviluppo, prove e resoconti
 
-## Regole operative
+- Completa il blocco corrente in commit piccoli con messaggi chiari. Raggruppa le correzioni compatibili in un push. In locale esegui solo le prove pertinenti e riusa gli esiti se il codice coperto è invariato. Se il PC limita il collaudo, usa GitHub Actions per Windows, Edge, UI, installer e APK. Distingui gli esiti locali da quelli di GitHub. Non indebolire le prove.
+- Durante Actions svolgi il lavoro compatibile ancora utile. Per la sola attesa usa un unico processo del terminale che controlli lo stato ogni 60 secondi. Attendi l’esito senza aggiornamenti intermedi e senza interrogazioni ripetute da parte del modello. Chiudi le attese relative a commit superati.
+- Risolvi autonomamente gli impedimenti correggibili. Analizza causa e log e prova fino a tre soluzioni diverse. Se l’errore persiste, annulla con `git revert` la modifica responsabile quando individuata, registra il problema in «Problemi aperti» della roadmap e continua con il lavoro indipendente consentito. Blocca la pubblicazione finché resta un errore irrisolto.
+- Registra ogni commit e il suo motivo, ogni modifica ai workflow e ogni beta in [REVISIONE_PER_CLAUDE.md](docs/REVISIONE_PER_CLAUDE.md). Aggiorna [CHANGELOG.md](CHANGELOG.md), roadmap e stato al termine della sessione con prove, correzioni, limiti, pubblicazioni e prossimo passo.
+- Dopo le operazioni importanti indica risultato, lavoro in corso, ramo e commit o release pertinenti, impedimenti, modello consigliato e stima della prossima beta o RC comprensiva della pubblicazione. Calcola le percentuali solo da attività verificabili e indica lo stato con 🟢, 🟡, 🔴 o ⚪. Se manca una base per stimare, indica cosa deve essere verificato. Segnala l’inizio e l’esito delle attese con «⏳ IN ATTESA:» e «✅ ATTESA CONCLUSA:». Se serve l’utente usa «👉 SERVE UNA TUA AZIONE:» con passi numerati e link. Altrimenti scrivi «Non devi fare niente: continuo da solo».
 
-Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’italiano come lingua predefinita e completa la localizzazione inglese nel Blocco 24. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.
+## Pubblicazione e ripristino
 
-1. Lavora sul branch `hardening/stabilita-1.7.x`. Non fare mai push diretto su `main` senza controlli automatici verdi.
-2. Segui questo ordine di priorità. P1 stabilità e sicurezza, P2 affidabilità della sincronizzazione, P3 prestazioni, P4 esperienza d’uso, P5 nuove funzioni.
-3. Mantieni aggiornato `ROADMAP.md` nelle sezioni Completato, In sviluppo, Pianificato e Idee future. Assegna una priorità a ogni voce. Procedi autonomamente seguendo la roadmap senza fermarti.
-4. Implementa tutte le funzioni del blocco prima di eseguire un’unica prova completa finale, prima della pubblicazione. Per modifiche piccole salta la prova completa.
-5. Crea se manca e mantieni un workflow GitHub Actions su `windows-latest` che compili, esegua i test e costruisca installer e APK. Nessuna release può partire senza esito verde del workflow per il commit da pubblicare.
-6. A blocco completo e controlli verdi puoi pubblicare autonomamente una beta con tag `vX.Y.Z-beta.N` e release contrassegnata come pre-release.
-7. Rispetta il via libera obbligatorio per la 1.8.0. Pubblica una stabile solo quando sono soddisfatte tutte le condizioni seguenti.
-   - La stessa versione è in beta da almeno 48 ore senza segnalazioni di errori.
-   - Il workflow automatico è verde.
-   - Il rollback alla versione precedente è stato verificato.
-   - Le note di rilascio sono in italiano e riportano modifiche e problemi noti.
+- Pubblica autonomamente una pre-release per ogni traguardo importante del piano approvato. Accorpa i ritocchi minori. Usa il primo numero disponibile e conserva i tag pubblicati. Dalla 1.9.0 usa `beta.01` fino a `beta.99`. Dopo il Blocco 24, la prima RC richiede la prova dell’installazione della beta.12 sul PC e la relativa voce datata nel registro. L’installazione sul runner non basta. Usa `rc.1` fino a `rc.9`, poi passa alla 1.8.1 se occorrono altre prove.
+- Prima del tag controlla le Issue e gli esiti completi sullo stesso commit. Servono suite Windows, UI, installer, APK pertinente, backup e ripristino, aggiornamenti e rollback. Prova gli aggiornamenti dalla 1.7.3, dalla 1.7.9, dall’ultima stabile e dall’ultima versione di prova pubblicata. Deduplica le versioni e verifica avvio e disponibilità del rollback in ambienti isolati. Blocca il tag se manca un pacchetto, un controllo fallisce o c’è un problema grave aperto.
+- Prima di ogni beta o RC esegui il backup di pubblicazione su un altro volume con `core.backup.fai_pre_beta` e `per_pubblicazione=True`. Verifica il manifest e le impronte SHA-256. Aggiorna versione, changelog e note italiane prima di pubblicare. Includi novità, «COSA PROVARE» su PC, telefono e TV e problemi noti. Usa i pacchetti dello stesso collaudo. Verifica la pre-release, entrambi gli allegati e le note dopo la pubblicazione.
+- La 1.8.0 stabile richiede almeno 48 ore senza errori sulla corrispondente versione di prova, collaudo positivo, rollback verificato, note italiane, revisione indipendente e «pubblica» esplicito dell’utente. In caso di rottura, ripristina per prima cosa la versione precedente. Conserva la versione guasta come pre-release senza cancellarla, poi correggi e collauda una nuova beta.
 
-   Se mancano requisiti tecnici, prepara un’altra beta nel rispetto delle regole minime e dei punti 5, 6 e 16. Se manca soltanto il via libera per la 1.8.0, attendi «pubblica».
-8. Non toccare mai credenziali, token o file di configurazione personali. Non inserirli nel codice o nei log. Durante le prove non cancellare mai file di film o serie dell’utente.
-9. A fine sessione aggiorna `CHANGELOG.md` e aggiungi in fondo a `ROADMAP.md` un breve resoconto del lavoro svolto, delle pubblicazioni, di quanto resta e dei rischi.
-10. In caso di malfunzionamento dopo una release, esegui come prima azione il rollback alla versione precedente. Indaga la causa solo dopo il ripristino.
-11. Gestisci gli errori in autonomia. Se falliscono compilazione, test, workflow GitHub Actions, push, creazione di una release, comandi o dipendenze, leggi l’errore, individua la causa, correggila e riprova senza fermarti o chiedere conferme. Fai fino a tre tentativi con soluzioni diverse.
-12. Se dopo tre tentativi l’errore persiste, annulla le modifiche responsabili e torna all’ultimo stato funzionante. Annota il problema nella sezione «Problemi aperti» di `ROADMAP.md` con una spiegazione semplice in italiano e passa alla voce successiva. Non pubblicare mai nulla che contenga un errore irrisolto.
-13. Prima di ogni pubblicazione verifica le segnalazioni aperte su GitHub Issues e i risultati dell’ultimo workflow. Correggi ogni errore grave aperto prima di pubblicare.
-14. Se una release appena pubblicata fallisce il workflow o risulta rotta, procedi subito al rollback previsto dal punto 10. Contrassegna la release come pre-release senza cancellarla e ripristina la versione precedente come ultima disponibile. Solo dopo correggi il problema e pubblica una nuova beta con i controlli previsti.
-15. Per ogni errore corretto in autonomia, spiega in parole semplici nel `CHANGELOG.md` e nel resoconto finale cosa era successo e come l’hai risolto.
-16. **Beta a ogni traguardo.** Per ogni punto importante completato della roadmap, comprese nuove funzioni, correzioni importanti e modifiche a sincronizzazione, player, download, app Android o web app, esegui la prova completa e, appena il workflow è verde e i controlli previsti sono superati, pubblica subito una nuova beta con tag `vX.Y.Z-beta.N` marcata come pre-release. Non aspettare di accumulare altre modifiche e non chiedere conferma. Per testi, piccoli ritocchi grafici e correzioni minori, raggruppa le modifiche nella beta successiva senza crearne una apposta.
+## Avvisi di pubblicazione
 
-    Scrivi le note in italiano semplice e includi sempre i seguenti elementi.
+Inizia il messaggio all’utente direttamente con questo riquadro, senza preambolo.
 
-    - Cosa è cambiato.
-    - Una sezione «COSA PROVARE» con un elenco di prove concrete per l’utente su PC, telefono e TV, indicando cosa fare e quale risultato aspettarsi.
-    - Eventuali problemi noti.
+```text
+██████████████████████████████████████████████
+██                                          ██
+██   ★  NUOVA BETA DA PROVARE: 1.8.0-beta.N ★   ██
+██                                          ██
+██████████████████████████████████████████████
+```
 
-    Dopo ogni beta pubblicata, comunica all’utente il link della release e l’elenco «COSA PROVARE».
+Subito sotto, usa righe brevi con queste sezioni.
 
-17. **Attese esplicite.** Ogni volta che attendi qualcosa, invia un messaggio separato che inizi con «⏳ IN ATTESA:». Specifica sempre cosa stai aspettando, la durata stimata, se nel frattempo continui su un’altra attività e quale oppure se sei fermo, e se serve un intervento dell’utente. Vale anche per compilazioni, workflow, prove, le 48 ore della beta, collaudi su dispositivi, risposte, revisioni e rinnovo dei limiti di utilizzo.
-    - Quando occorre un intervento dell’utente, scrivi «👉 SERVE UNA TUA AZIONE:» e spiega in italiano semplice, passo per passo, cosa fare.
-    - Quando finisce l’attesa, scrivi «✅ ATTESA CONCLUSA:» con il risultato, se la prova è passata o fallita e cosa farai ora.
-    - Non restare fermo in silenzio. Se non puoi avanzare su un punto, comunicalo e passa alla voce successiva della roadmap.
+- **COSA C'È DI NUOVO** — Da 3 a 5 punti in italiano semplice.
+- **COME INSTALLARLA** — Sul PC usa l’avviso di aggiornamento di MyCinema oppure il link all’installer. Sul telefono usa il link all’APK. Includi i link completi verificati della release e dei due allegati.
+- **COSA PROVARE** — Al massimo 5 passi numerati, concreti e con risultato atteso, per PC, telefono e TV.
+- **PRIMA** — «fai il backup da MyCinema». Questo promemoria precede l’installazione e si aggiunge al backup obbligatorio prima della pubblicazione.
 
-18. Nelle prove automatiche Windows verifica l’aggiornamento alla candidata partendo dalla 1.7.3, dalla 1.7.9, dall’ultima stabile pubblicata e dall’ultima beta pubblicata. Mantieni le due versioni fisse anche se nel frattempo ne escono altre. Determina stabile e beta a ogni collaudo dalle release GitHub pubblicate, escludendo bozze e candidata stessa. Esegui una prova per ciascuna versione distinta in un ambiente isolato. Verifica l’avvio della nuova versione e la disponibilità della precedente per il rollback. Blocca la pubblicazione se manca un pacchetto o fallisce una prova.
+Invia anche una sola notifica al telefono tramite l’argomento ntfy già configurato in MyCinema per l’invio dei link, usando lo stesso sistema di `a_telefono_link` (implementato in `core/ui_web_pagine.py` per la UI web). Dal PC di pubblicazione usa `core.notifiche_tel.avvisa_beta(versione, novita, da_provare=True)` una sola volta, dopo aver verificato la release. Usa esclusivamente una sintesi delle novità pubbliche. Non chiamarla all’avvio dei client. Usa il titolo «Nuova beta MyCinema 1.8.0-beta.N», le novità in una sola riga e il link alla release, con priorità alta. Non inserire mai PIN, chiavi o password. Non esporre l’argomento né leggere o modificare direttamente la configurazione personale. Se l’argomento non è configurato, l’invio non è disponibile o fallisce, dichiaralo chiaramente nel messaggio e prosegui senza bloccare il lavoro. Non dichiarare la consegna senza conferma.
 
-19. **Avviso nuova beta.** Distingui le beta pronte per il collaudo dalle beta con sole correzioni interne. Per una beta interna comunica su una riga normale che non occorre provarla, senza riquadro né notifica. Per ogni nuova beta da provare verifica prima che sia pubblicata con entrambi i pacchetti, poi applica le istruzioni seguenti. Sostituisci sempre la versione di esempio con quella effettiva.
-
-    Inizia il messaggio all’utente direttamente con questo riquadro, senza preambolo.
-
-    ```text
-    ██████████████████████████████████████████████
-    ██                                          ██
-    ██   ★  NUOVA BETA DA PROVARE: 1.8.0-beta.N ★   ██
-    ██                                          ██
-    ██████████████████████████████████████████████
-    ```
-
-    Subito sotto, usa righe brevi con queste sezioni.
-
-    - **COSA C'È DI NUOVO** — Da 3 a 5 punti in italiano semplice.
-    - **COME INSTALLARLA** — Sul PC usa l’avviso di aggiornamento di MyCinema oppure il link all’installer. Sul telefono usa il link all’APK. Includi i link completi verificati della release e dei due allegati.
-    - **COSA PROVARE** — Al massimo 5 passi numerati, concreti e con risultato atteso, per PC, telefono e TV.
-    - **PRIMA** — «fai il backup da MyCinema». Questo promemoria precede l’installazione e si aggiunge al backup obbligatorio prima della pubblicazione.
-
-    Invia anche una sola notifica al telefono tramite l’argomento ntfy già configurato in MyCinema per l’invio dei link, usando lo stesso sistema di `a_telefono_link` (implementato in `core/ui_web_pagine.py` per la UI web). Dal PC di pubblicazione usa `core.notifiche_tel.avvisa_beta(versione, novita, da_provare=True)` una sola volta, dopo aver verificato la release. Usa esclusivamente una sintesi delle novità pubbliche. Non chiamarla all’avvio dei client. Usa il titolo «Nuova beta MyCinema 1.8.0-beta.N», le novità in una sola riga e il link alla release, con priorità alta. Non inserire mai PIN, chiavi o password. Non esporre l’argomento né leggere o modificare direttamente la configurazione personale. Se l’argomento non è configurato, l’invio non è disponibile o fallisce, dichiaralo chiaramente nel messaggio e prosegui senza bloccare il lavoro. Non dichiarare la consegna senza conferma.
-
-    Integra i dati operativi delle regole minime dopo le sezioni richieste. Se stavi attendendo la pubblicazione, comunica la conclusione dell’attesa dopo il riquadro e le sezioni.
-
-20. **Tempo stimato per la prossima beta.** In ogni aggiornamento all’utente indica la versione prevista e una stima del tempo rimanente fino alla pubblicazione, compresi prove, costruzione dei pacchetti e pubblicazione. Indica anche l’orario italiano previsto quando è stimabile. Se i tempi cambiano, aggiorna la stima e spiega il motivo. Se la prossima versione di prova è una RC, chiamala RC. Se la data dipende da una condizione ancora da verificare, indica la condizione e stima il tempo necessario dal suo soddisfacimento. Non promettere una data senza elementi sufficienti.
-
-21. **Scelta efficiente dei modelli.** Usa il modello meno costoso adeguato alla complessità e riduci il ragionamento quando basta. Per documentazione, traduzioni e lavoro ripetitivo preferisci Luna; per sviluppo ordinario Sol Medium; riserva Sol High ad architettura, integrazioni, ottimizzazioni e problemi difficili; riserva Astra High a sicurezza e revisioni critiche. Usa Extra High solo se gli altri livelli non bastano. Raggruppa le operazioni, conserva lo stato nei documenti ed evita letture e controlli CI ripetuti. Il risparmio non deve ridurre la sicurezza o la qualità delle verifiche. Se non puoi cambiare modello, indica quale deve selezionare l'utente prima del blocco successivo.
-
-22. **Collaudo principale in GitHub Actions.** Se l’ambiente locale limita le prove, esegui localmente i controlli disponibili e usa GitHub Actions per Windows, Edge, interfaccia, installer e APK. Distingui sempre gli esiti locali da quelli di GitHub. Analizza i log e correggi le cause senza indebolire le prove. Modifica i workflow soltanto con autorizzazione. Durante la CI, usa un comando di attesa bloccante quando disponibile. Analizza i risultati al termine. Svolgi nel frattempo le attività compatibili con il blocco corrente.
-
-23. **Continuità del lavoro.** Un impedimento risolvibile autonomamente non giustifica la fine del turno. Dopo ogni operazione importante comunica cosa hai completato, cosa è in corso, l’avanzamento ricavato dai controlli eseguiti, eventuali impedimenti e la stima della prossima beta.
-
-24. **Ordine operativo attuale.** Completa la beta.12 prima di integrare il Blocco 24. Pubblica una nuova beta dedicata alla localizzazione italiana e inglese prima delle RC. Poi archivia la pianificazione precedente, esegui un nuovo audit e presenta la nuova roadmap per approvazione. Vedi le istruzioni autonome.
-
-25. **Prove mirate e meno rilanci.** Durante lo sviluppo esegui localmente soltanto le prove pertinenti alle modifiche. Raggruppa le correzioni compatibili nello stesso push, mantenendo commit separati per intervento. Riusa gli esiti pertinenti quando il codice coperto è invariato. Esegui comunque il collaudo completo della candidata prima di ogni beta o RC.
+Per le versioni interne usa una riga normale e non inviare ntfy. Per le RC usa «NUOVA RC DA PROVARE» nel riquadro e «Nuova RC MyCinema» nella notifica.

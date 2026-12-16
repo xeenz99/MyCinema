@@ -1,5 +1,7 @@
 # Piano per la prima beta — MyCinema 1.8.0-beta.1
 
+> Documento storico. Le direttive operative attuali sono in [AGENTS.md](../AGENTS.md).
+
 **Stato del piano:** bozza, non autorizza la pubblicazione.  
 **Base stabile:** 1.7.14, tag `v1.7.14`, commit `1dbe03c`.  
 **Branch di preparazione:** `chatgpt/1.8-pre`.  

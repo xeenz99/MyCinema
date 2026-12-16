@@ -34,7 +34,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_avanzamento_stagioni_esposto_come_progressbar(self):
         # La stagione 0 si chiama «Speciali» (17B-1): l'etichetta resta descrittiva per entrambe.
-        self.assertIn('role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}"', JS)
+        self.assertIn('role="progressbar" aria-label="${st.n === 0 ? t("web.specials_progress"', JS)
         self.assertIn('aria-valuemin="0" aria-valuemax="100"', JS)
         self.assertIn('aria-valuenow="${Math.min(100, p)}"', JS)
 
@@ -55,7 +55,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_stato_episodi_ripristinato_se_il_salvataggio_fallisce(self):
         self.assertIn("const precedenti = new Map(", JS)
         self.assertIn("precedenti.get(episodio.n)", JS)
-        self.assertIn("aggiornaRiepilogo();\n    disegnaStagioni();\n    avviso(\"Non sono riuscito a salvare lo stato degli episodi", JS)
+        self.assertIn('avviso(t("web.episode_save_failed"', JS)
 
     def test_stato_film_ripristinato_se_il_salvataggio_fallisce(self):
         self.assertIn("const precedente = f.visto;", JS)
@@ -78,7 +78,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_cast_usa_carosello_condiviso_accessibile(self):
         self.assertIn('el.innerHTML = fila("Cast", r.cast', JS)
-        self.assertIn('Attori e persone coinvolte nel titolo', JS)
+        self.assertIn('descrizione: t("web.cast_description"', JS)
         self.assertIn('aria-controls="${listaId}"', JS)
         self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
 
@@ -152,7 +152,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_caroselli_conservano_nome_specifico_della_sezione(self):
-        self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
+        self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", t("web.title_scroller"', JS)
         self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
         self.assertIn('web.titoli_sezione', JS)
 

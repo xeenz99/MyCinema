@@ -425,7 +425,7 @@ if "--resta" in sys.argv:   # solo per provarla a mano: il server resta acceso
 time.sleep(9)   # gli avvisi dei lavori appena finiti spariscono
 edge = next((p for p in glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None) or \
     shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
-def verifica_impostazioni_dom():
+def verifica_impostazioni_dom(testi_attesi=None):
     """Controlla collegamento reale, visibilità dei pannelli e assenza di rerender tra schede."""
     import base64
     import socket
@@ -591,6 +591,12 @@ def verifica_impostazioni_dom():
         assert clic.get("hash") == "#/impostazioni/generale" and clic.get("generaleRipristinata"), f"Hash/pannello non aggiornati: {clic}"
         assert clic.get("messaggioVuoto") and clic.get("schedeRipristinate"), f"Ricerca vuota o reset ricerca non funzionante: {clic}"
         assert clic.get("indietro") == "#/impostazioni/backup" and clic.get("backupDopoIndietro") and clic.get("stessoNodoDopoIndietro"), f"Indietro non ripristina la sezione senza rerender: {clic}"
+        if testi_attesi:
+            testo_dom = cdp_eval(ws, 4, "document.body.textContent || ''")
+            mancanti = [testo for testo in testi_attesi if testo not in testo_dom]
+            if mancanti:
+                raise AssertionError(f"Traduzioni non renderizzate per {lingua.lingua_attiva()}: {mancanti}; DOM: {testo_dom[:700]}")
+
         esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:
@@ -655,15 +661,7 @@ try:
             if _errori:
                 raise SystemExit(f"Errori JavaScript audit lingua {_codice}/{_nome}: {_errori[:3]}")
             _audit_lingue[_codice][_nome] = {"screenshot": os.path.basename(_dest), "errori_js": []}
-        _cmd = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
-                f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1200",
-                "--virtual-time-budget=15000", "--timeout=20000", "--dump-dom", base + "#/impostazioni/generale"]
-        _r = subprocess.run(_cmd, timeout=120, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace")
-        _dom = _r.stdout or ""
-        _mancanti = [x for x in _attesi if x not in _dom]
-        if _mancanti:
-            raise SystemExit(f"Traduzioni non renderizzate per {_codice}: {_mancanti}")
+        verifica_impostazioni_dom(_attesi)
         _audit_lingue[_codice]["testi_verificati"] = list(_attesi)
 finally:
     lingua.imposta_lingua("auto" if not _lingua_precedente else _lingua_precedente)

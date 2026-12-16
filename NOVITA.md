@@ -1,20 +1,25 @@
-# Novità della versione 1.8.0-beta.2
+# Novità della versione 1.8.0-beta.3
 
-Seconda beta della 1.8.0: arriva il **player dentro MyCinema**, più le correzioni emerse dal collaudo della beta.1.
+Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): arriva il **player dentro MyCinema**, le impostazioni riorganizzate, l'app installabile sul telefono, i generi da esplorare e un tema per Jellyfin sulla TV, più le correzioni emerse dal collaudo della beta.1.
 
 - **Guarda direttamente in MyCinema, sul PC e sul telefono:** tocca «Guarda» e il film o l'episodio parte nel browser, senza aprire altre app. Sul telefono si apre a schermo intero in orizzontale, come Netflix: comandi grandi al centro (indietro 10 s, pausa, avanti 10 s), un tocco mostra o nasconde i comandi, Indietro chiude il video.
 - **Audio, sottotitoli e TV in un tocco:** l'ingranaggio ⚙ raccoglie la scelta della lingua dell'audio (riprende dallo stesso punto), i sottotitoli e «Guarda su TV…» per mandarlo all'app Jellyfin della TV.
 - **Salta sigla e prossimo episodio:** «Salta sigla» e «Salta riassunto» quando Jellyfin li conosce; sui titoli di coda compare il prossimo episodio, che parte da solo dopo 10 secondi (con «Annulla»).
 - **Riprendi sempre dal punto giusto:** il player avvisa Jellyfin di dove sei arrivato, così se inizi sul telefono e continui sulla TV (o viceversa) «Riprendi» parte da lì, e a fine episodio risulta visto.
 - **Sicuro anche dal telefono:** il video passa sempre dal PC con il tuo PIN; il telefono non riceve mai chiavi o indirizzi di Jellyfin.
+- **Impostazioni più chiare:** divise in sette sezioni (Generale, Visione, Pulizia e spazio, Notifiche, Telefono, Profili, Backup e versioni) con un menu e una ricerca, invece di un'unica pagina lunghissima.
+- **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera.
+- **Esplora per genere:** tocca «Dramma», «Commedia» o un altro genere per vedere tutti i film, le serie e gli anime di quel genere, con filtri per tipo e per ordine, più i suggerimenti da scoprire.
+- **Jellyfin con lo stile di MyCinema sulla TV:** un interruttore in Impostazioni › Visione applica a Jellyfin colori e caratteri simili a MyCinema; si spegne in un attimo e torna tutto com'era.
 - **Generi in italiano:** spariti «Action & Adventure», «Sci-Fi & Fantasy» e simili.
 - **«Da recuperare» cliccabile:** tocca un titolo per aprirne la scheda.
-- **Elenchi sempre aggiornati:** un film cancellato dalla pulizia automatica non resta più negli elenchi.
+- **Elenchi sempre aggiornati e più veloci:** un film cancellato dalla pulizia automatica non resta più negli elenchi, e la Home si apre più in fretta con librerie grandi.
 - **Meno notifiche:** niente più «Telefono sincronizzato» a ogni copia automatica.
 
 - **Uscite più belle e più pulite:** sul PC una locandina grande per giorno (il doppio di prima) con «+N» per vedere tutto il giorno; niente più contorno tratteggiato, i titoli da scoprire hanno una piccola etichetta («Per te», «Popolare», «Al cinema»). Spariti dai consigli anche soap opera e serie straniere popolari solo all'estero.
 - **Telefono più comodo:** bottoni e interruttori più grandi da toccare, testi più leggibili, niente più pezzi che escono dallo schermo (Raccolta, scelta dei minuti, cartelle con nomi lunghi), rispetto del notch e della barra in basso dell'iPhone.
-- **Aggiornare con MyCinema aperto:** l'installer chiede a MyCinema di chiudersi in sicurezza (finendo quello che sta facendo) invece di chiederti di chiuderlo a mano.
+- **Aggiornare con MyCinema aperto:** l'installer chiede a MyCinema di chiudersi in sicurezza (finendo quello che sta facendo) invece di chiederti di chiuderlo a mano. Se MyCinema non risponde, l'installer spiega come chiuderlo dall'icona vicino all'orologio.
+- **Ritorno indietro più affidabile:** le modifiche fatte con la versione precedente (visti, da vedere, impostazioni) vengono sempre riprese quando torni a questa.
 - **Tornare avanti dopo un ritorno:** se torni alla versione precedente e poi scegli di nuovo questa, ora riparte davvero (prima restava sulla precedente finché non reinstallavi).
 - **Registro più utile:** backup e ripristini riusciti lasciano una riga con nome del backup, numero di file e durata, senza percorsi personali.
 - **Pagina dell'attore più precisa:** solo titoli in cui è davvero nel cast (niente comparse non accreditate o spezzoni d'archivio); i ruoli di voce sono indicati come «(voce)».

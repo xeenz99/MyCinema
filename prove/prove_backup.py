@@ -397,7 +397,7 @@ class ProveBackup(unittest.TestCase):
         # la 9.0.0 è più nuova ma non ha ancora l'installer (appena pubblicata): l'app installata
         # deve proporre la beta installabile, non una versione che farebbe fallire l'aggiornamento
         releases = [
-            {"tag_name": "v1.8.0-beta.3", "prerelease": True, "draft": False,
+            {"tag_name": "v8.9.0-beta.1", "prerelease": True, "draft": False,
              "body": "Prova beta", "assets": [{"name": "MyCinema_Setup.exe",
              "browser_download_url": "https://esempio.invalid/setup.exe", "size": 123}]},
             {"tag_name": "v9.0.0", "prerelease": False, "draft": False, "assets": []},
@@ -408,7 +408,7 @@ class ProveBackup(unittest.TestCase):
              mock.patch.object(aggiornamenti, "installato", return_value=True), \
              mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta) as apri:
             info = aggiornamenti.controlla(canale="beta")
-        self.assertEqual(info["versione"], "1.8.0-beta.3")
+        self.assertEqual(info["versione"], "8.9.0-beta.1")
         self.assertTrue(info["beta"])
         self.assertEqual(info["installer"], "https://esempio.invalid/setup.exe")
         self.assertIn("/releases?per_page=100", apri.call_args.args[0].full_url)

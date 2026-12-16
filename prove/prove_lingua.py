@@ -134,6 +134,29 @@ class ProveLingua(unittest.TestCase):
             self.assertEqual(it[chiave], italiano)
             self.assertEqual(en[chiave], inglese)
 
+    def test_sezione_telefono_web_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("async function telefonoWeb()")
+        fine = js.index("\\n}", inizio)
+        blocco = js[inizio:fine]
+        for chiave in (
+            "telefono.attiva", "telefono.descrizione", "telefono.pin_una_volta",
+            "telefono.https", "telefono.https_desc", "telefono.dns",
+            "telefono.manda_link", "telefono.android_home", "telefono.iphone_home",
+            "telefono.collegati", "telefono.scollega"
+        ):
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in (
+                "telefono.attiva", "telefono.descrizione", "telefono.https",
+                "telefono.manda_link", "telefono.collegati"
+            )))
+
     def test_ricaduta_lingua_scelta_italiano_e_chiave(self):
         with patch.object(lingua, "lingua_attiva", return_value="en"), \
              patch.object(lingua, "_carica", side_effect=lambda c: {

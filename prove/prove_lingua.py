@@ -604,5 +604,28 @@ class ProveLingua(unittest.TestCase):
         self.assertEqual(en["login.wait_many"].count("{minutes}"), 1)
 
 
+    def test_pagina_accesso_telefono_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "accedi.html"), encoding="utf-8") as f:
+            html = f.read()
+        for chiave in (
+            "login.prompt", "login.enter", "login.once", "login.pin",
+            "login.wrong_pin", "login.unavailable", "login.wait_one",
+            "login.wait_many", "login.failed", "login.pc_unavailable",
+        ):
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', html)
+        self.assertIn('fetch("/traduzioni/attiva.json"', html)
+        self.assertIn("function traduciErrore(errore)", html)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(chiave in catalogo for chiave in (
+                "login.prompt", "login.enter", "login.once", "login.pin",
+                "login.wrong_pin", "login.unavailable", "login.wait_one",
+                "login.wait_many", "login.failed", "login.pc_unavailable",
+            )), f"Traduzioni accesso mancanti in {codice}.json")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-# Stato dei lavori · 16/12/2026
+# Stato dei lavori · 17/12/2026
 
 | Campo | Stato |
 |---|---|
@@ -9,7 +9,7 @@
 | Prove | [Suite completa verde](https://github.com/xeenz99/MyCinema/actions/runs/49915585443) su Windows, Edge, installer, APK e aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.12. [Pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49919422854) verificata. In locale: cambio lingua e player in Edge, 58 misure responsive e 18 configurazioni di film, serie e anime a 1366, 390 e 412 px. |
 | File interessati | core/lingua.py, core/aggiornamenti.py, core/ui_web*.py, ui_web, installer/MyCinema.iss, Android, prove e note. |
 | Problemi aperti | Utente conferma persistenza lingua dopo riavvio. In inglese restano testi italiani in attività, controllo file e hero Home; caricamenti da verificare. Screenshot mostrano sfumatura assente dopo cambio lingua: causa non ancora verificata. Telefono e TV fisici da provare. |
-| Prossimo passo esatto | Verificare run 49933939520 della PR #5, completezza artefatti, durata e propagazione fallimento; integrare solo dopo esito positivo e collaudo hardening completo. Poi P1 player: indice Jellyfin, errori di lookup e sessioni, con prove di regressione; poi lingua/grafica e audit. |
+| Prossimo passo esatto | Run 49933939520 della PR #5 verde in 5m53s; verificare propagazione del fallimento e copertura/tempi a parità di prove, inclusi APK e installer; integrare solo secondo AGENTS.md con collaudo completo. Poi P1 player: indice Jellyfin, errori di lookup e sessioni, con prove di regressione; poi lingua/grafica e audit. |
 | Modello consigliato | Sol High per l’audit. Astra High per la revisione di sicurezza e protezione dati. |
 
 [Storico delle prove, delle correzioni e dei tentativi](archivio/STATO-LAVORI-fino-a-beta13.md).
@@ -53,6 +53,12 @@
 
 ## Ottimizzazione CI — 17/12/2026
 
-- Su richiesta utente, anticipata rispetto alle correzioni player. PR #5, commit `bfdf18972f5c450e475776d2c4466af97ba9bba5`, [run in corso](https://github.com/xeenz99/MyCinema/actions/runs/49933939520). Catture, DOM e finestra reale separati da misure 390 e 412; rapporto unico ricomposto con verifica completezza. Modalità manuale preesistente conservata. Nessun codice prodotto modificato. Baseline beta.13 17m08s; primo run parallelo fallito 9m36s, retry web verde 11m16s. Obiettivo dimezzamento non ancora dimostrato; installer/APK esclusi sul ramo sperimentale come da vincolo precedente. Misurare nuovo run verde e testare failure gate prima dell’integrazione.
+- Su richiesta utente, anticipata rispetto alle correzioni player. PR #5, commit `bfdf18972f5c450e475776d2c4466af97ba9bba5`, [run #1060 completato](https://github.com/xeenz99/MyCinema/actions/runs/49933939520). Catture, DOM e finestra reale separati da misure 390 e 412; rapporto unico ricomposto con verifica completezza. Modalità manuale preesistente conservata. Nessun codice prodotto modificato. Baseline beta.13 17m08s; primo run parallelo fallito 9m36s, retry web verde 11m16s. Run #1060 verde (7 job riusciti: piano, giro, Windows, web 390, web 412, web schermate, risultati; Android e installer saltati). Sei artefatti disponibili, inclusi cinque parziali e quello aggregato. Durata 5m53s confermata dalla schermata GitHub fornita dall’utente: −11m15s (−65,7%) rispetto ai 17m08s della baseline, ma confronto non omogeneo perché installer/APK esclusi. Il risultato non dimostra ancora il dimezzamento della suite completa. Testare failure gate prima dell’integrazione e confrontare durata e copertura a parità di controlli.
 - Vincolo scoperto: `.github/workflows/pubblica-beta.yml` ammette beta.12 e beta.13 della 1.8.0, poi solo RC; beta.14 richiederà allineamento esplicitamente autorizzato del gate, senza indebolire i controlli. Non modificato.
 - Analisi player preliminare: `_indice_jellyfin` cache globale di 600s, `_id_di` refresh su miss solo dopo 120s; `_resolve` intercetta ogni eccezione e la confonde con media mancante. Causa del guasto reale non provata. Riprendere da qui dopo ottimizzazione CI.
+
+### Consegna a Codex — sospensione temporanea su richiesta utente
+
+- Codex temporaneamente non disponibile. ChatGPT ha verificato esiti e disponibilità degli artefatti via GitHub; la durata proviene dalla schermata utente. Non sono state eseguite nuove prove, modifiche al prodotto o ai workflow, merge o release.
+- Alla ripresa, rileggere AGENTS.md e questo documento. Sul ramo sperimentale verificare con un fallimento controllato che il workflow risulti fallito, anche se il job di raccolta termina positivamente; ripristinare il test intenzionale senza riscrivere lo storico. Verificare anche la completezza effettiva dei rapporti aggregati e la conservazione dei controlli, non soltanto la presenza degli artefatti. Non indebolire i gate.
+- Procedere all'integrazione secondo il regolamento soltanto dopo le verifiche richieste; collaudare la suite completa con Windows, Edge, Android/APK, installer e aggiornamenti/rollback, confrontando i tempi a parità di copertura. Nessun nuovo intervento sul prodotto prima di chiudere questo blocco. Poi riprendere P1 player, lingua/grafica e audit secondo le priorità sopra. Ultima release resta beta.13; beta.14 non pubblicata.

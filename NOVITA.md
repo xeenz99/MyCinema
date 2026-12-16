@@ -1,4 +1,15 @@
-# Novità della versione 1.8.0-beta.3
+# Novità della versione 1.8.0-beta.4
+
+Quarta beta della 1.8.0: le correzioni trovate nel collaudo della beta.3 sul telefono. L'app Android non cambia: basta aggiornare MyCinema sul PC.
+
+- **Il PC non si addormenta mentre usi il telefono:** finché usi MyCinema dal telefono (app o browser, anche solo per sfogliare) o un video è in corso, il PC non va a riposo da solo; dopo il tempo di riposo scelto senza usarlo torna a sospendersi normalmente.
+- **«Sveglia il PC» nell'app Android:** il pulsante ora compare davvero quando il PC dorme (prima l'app non riusciva a salvarsi i dati della scheda di rete del PC). Basta aprire l'app una volta con il PC acceso.
+- **Copertine sempre visibili:** se una copertina non arriva al primo colpo (per esempio dopo «Altri consigli»), MyCinema riprova da solo; se proprio non arriva compare il riquadro colorato col titolo invece dell'immagine rotta.
+- **Pannello «Altro»:** si chiude trascinandolo verso il basso.
+- **Niente riquadro azzurro** quando tocchi i pulsanti e le icone sul telefono.
+- **Riquadro PiP più pulito:** la barra di avanzamento compare per qualche secondo (entrando nel riquadro, dopo ±10 o pausa) e poi scompare; resta visibile solo in pausa.
+
+## Novità della 1.8.0-beta.3
 
 Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): arriva il **player dentro MyCinema**, le impostazioni riorganizzate, l'app installabile sul telefono, i generi da esplorare e un tema per Jellyfin sulla TV, più le correzioni emerse dal collaudo della beta.1.
 

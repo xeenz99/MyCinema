@@ -114,7 +114,7 @@ class ProveLingua(unittest.TestCase):
             "settings.film_finiti", "settings.cestino", "settings.notifiche_windows",
             "settings.notifiche_telefono", "settings.ntfy_istruzioni", "settings.riepilogo",
             "settings.backup_auto", "settings.aggiornamenti", "settings.installa_update",
-            "settings.cartella_dati", "settings.github", "settings.sezioni"
+            "settings.cartella_dati", "settings.github", "settings.sezioni", "settings.cleanup_none", "settings.start_with_windows", "settings.no_start_windows", "settings.up_to_date_title", "settings.up_to_date_body", "settings.changes", "settings.update_later", "settings.update_now", "settings.downloading_update"
         )
         for chiave in richieste:
             with self.subTest(chiave=chiave):

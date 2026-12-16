@@ -781,6 +781,16 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi web mancanti in {codice}.json")
 
+    def test_etichette_accessibili_stagioni_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('t("web.season_button_aria"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertIn("web.season_button_aria", catalogo)
+
 
 if __name__ == "__main__":
     unittest.main()

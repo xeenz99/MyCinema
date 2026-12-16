@@ -821,5 +821,6 @@
   "web.watched_lower": "watched",
   "web.film_marked_unwatched": "Film marked as unwatched",
   "web.no_online_matches": "No actors, franchises or other online titles match these words.",
-  "finestra.ripristina": "Restore"
+  "finestra.ripristina": "Restore",
+  "web.season_button_aria": "{season}, {watched} of {total} episodes watched"
 }

@@ -450,8 +450,8 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
-      ${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} ${t("web.on_pc", "on PC")}</span></button>`).join("")
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${t("web.season_button_aria", "{season}, {watched} of {total} episodes watched").replace("{season}", st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`).replace("{watched}", st.visti).replace("{total}", st.totale)}">
+      ${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} ${t("web.watched_lower", "watched")} · ${st.hai} ${t("web.on_pc", "on PC")}</span></button>`).join("")
     + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ ${t("web.missing_in_list", "Missing in “To catch up”")}</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? t("web.mark_season_unwatched", "Mark season as unwatched") : t("web.mark_season_watched", "Mark season as watched"); })()}</button>`;

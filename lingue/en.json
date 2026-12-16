@@ -125,5 +125,7 @@
   "settings.sezioni": "Settings sections",
   "settings.salvato": "Saved",
   "settings.cartella_scelta": "Folder selected: scanning the library",
-  "settings.https_errore": "Unable to change the HTTPS address."
+  "settings.https_errore": "Unable to change the HTTPS address.",
+  "settings.installa_update_desc": "When a new version is available, it installs while you are not using the PC (after 10 minutes of inactivity), then restarts. If something goes wrong, it will not retry for a day.",
+  "settings.ntfy_copiato": "Topic copied: paste it into the ntfy app"
 }

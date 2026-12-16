@@ -118,5 +118,12 @@
   "settings.cartella_dati": "Cartella dei dati di MyCinema",
   "settings.github": "Progetto su GitHub",
   "settings.apri_pagina": "Apri pagina",
-  "settings.sistema": "Sistema"
+  "settings.sistema": "Sistema",
+  "settings.icona_non_disponibile": "L'icona vicino all'orologio non è disponibile in questa installazione.",
+  "settings.ntfy_istruzioni": "Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ",
+  "settings.github_desc": "Codice, novità e segnalazioni.",
+  "settings.sezioni": "Sezioni impostazioni",
+  "settings.salvato": "Salvato",
+  "settings.cartella_scelta": "Cartella scelta: leggo la libreria",
+  "settings.https_errore": "Non riesco a modificare l'indirizzo HTTPS."
 }

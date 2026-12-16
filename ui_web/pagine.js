@@ -969,19 +969,19 @@ P.telefono = () => apri(async () => {
             <datalist id="tel-sugg">${d.cartelle_tel.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
           </section>
           <section class="riquadro"><h3>${t("phonepage.copy_what", "What to copy")}</h3><div style="margin-top:6px">
-            ${op("auto", "Sincronizza da solo", "Solo quando nella cartella ci sono file nuovi, appena finiscono di arrivare. Se non c'è niente di nuovo il telefono non viene disturbato.")}
-            ${op("prossimi", "Solo i prossimi 3 episodi da vedere e i film non visti", "Man mano che guardi arrivano da soli i successivi.")}
-            ${op("togli_visti", "Togli dal telefono quello che hai già visto", "Un episodio quando hai visto anche quello dopo, un film appena visto (solo i file copiati da MyCinema).")}
-            ${interr("chiedi_visto", d.chiedi_visto, "Notifica «✓ L'ho visto» per ogni video copiato", "Per quando guardi con VLC o il lettore del telefono. Servono le notifiche ntfy (Impostazioni).", "data-tel")}
-            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>Video copiati prima di attivare le notifiche?</small></span>${bp(IC.campana + "Chiedi «L'ho visto» per quelli già sul telefono", 'id="b-tel-chiedi"', "piccolo")}</div>
+            ${op("auto", t("phonepage.auto", "Sync automatically"), t("phonepage.auto_desc", "Only when new files have finished arriving in the folder. If nothing is new, your phone won’t be disturbed."))}
+            ${op("prossimi", t("phonepage.next_episodes", "Only the next 3 episodes to watch and unwatched movies"), t("phonepage.next_desc", "As you watch, the next ones are copied automatically."))}
+            ${op("togli_visti", t("phonepage.remove_watched", "Remove watched items from the phone"), t("phonepage.remove_watched_desc", "An episode after you watch the next one, and a movie as soon as it’s watched (only files copied by MyCinema)."))}
+            ${interr("chiedi_visto", d.chiedi_visto, t("phonepage.notify_watched", "“✓ I watched it” notification for every copied video"), t("phonepage.notify_watched_desc", "For when you watch with VLC or your phone’s player. ntfy notifications are required (Settings)."), "data-tel")}
+            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>Video copiati prima di attivare le notifiche?</small></span>${bp(IC.campana + t("phonepage.ask_watched", "Ask “I watched it” for videos already on the phone"), 'id="b-tel-chiedi"', "piccolo")}</div>
             ${op("altrove", t("phonepage.skip_existing", "Don’t copy files already elsewhere on the phone"), t("phonepage.same_name_size", "Same name and size."))}
             ${op("specchio", t("phonepage.mirror", "Remove from the phone files deleted from the PC"), t("phonepage.mycinema_only", "Only files copied by MyCinema."))}
             ${op("doppia", t("phonepage.faster", "Faster: cable and Wi-Fi together"), t("phonepage.both_connected", "When the phone is connected in both ways."))}
           </div></section>
           <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.names", "TV show and movie names")}</h3><div class="azioni">${bp(IC.occhio + t("phonepage.preview_names", "Preview names"), 'id="b-anteprima"', "piccolo")}</div></div><div style="margin-top:6px">
-            ${op("ordina", "Rinomina e ordina per serie e stagione", "Serie TV › Nome › Stagione 01")}
-            ${op("titoli", "Metti il titolo dell'episodio nel nome", "es. «Dark - S01E03 - Passato e presente»")}
-            ${op("ordina_pc", "Sistema i nomi anche nella cartella del PC", "Si può annullare dall'anteprima.")}
+            ${op("ordina", t("phonepage.rename_sort", "Rename and sort by show and season"), t("phonepage.folder_format", "TV Shows › Name › Season 01"))}
+            ${op("titoli", t("phonepage.episode_title", "Include the episode title in the filename"), t("phonepage.episode_example", "e.g. “Dark - S01E03 - Past and Present”"))}
+            ${op("ordina_pc", t("phonepage.rename_pc", "Organise names in the PC folder too"), t("phonepage.undo_preview", "You can undo this in the preview."))}
           </div></section>
           <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.wifi", "Wi-Fi connection")}</h3><span id="tel-wifi"></span></div>
             <p class="spiega">Con il telefono collegato una volta col cavo basta «Attiva Wi-Fi». Per non dipendere mai dal cavo: «Associa senza cavo» (Debug wireless di Android).</p>
@@ -1004,8 +1004,8 @@ P.telefono = () => apri(async () => {
     $("#b-tel-sfoglia").onclick = () => sfogliaTelefono($("#tel-tel").value);
     $("#b-tel-vai").onclick = () => fai("tel_avvia").then(() => setTimeout(P.telefono, 300));
     $("#b-tel-diff").onclick = () => fai("tel_differenze");
-    $("#b-tel-ferma").onclick = () => fai("tel_ferma").then(() => avviso("Mi fermo dopo il file in corso"));
-    $("#b-wifi").onclick = () => fai("tel_wifi").then(() => avviso("Attivo il Wi-Fi: guarda il registro"));
+    $("#b-tel-ferma").onclick = () => fai("tel_ferma").then(() => avviso(t("phonepage.stop_after_current", "I’ll stop after the current file")));
+    $("#b-wifi").onclick = () => fai("tel_wifi").then(() => avviso(t("phonepage.enabling_wifi", "Enabling Wi-Fi: check the log")));
     $("#b-associa").onclick = associaTelefono;
     $("#b-tel-chiedi").onclick = () => fai("tel_chiedi_visti");
     $("#b-anteprima").onclick = () => { location.hash = "#/anteprima"; };

@@ -1374,19 +1374,19 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       luminosita = Math.max(LUM_MIN, Math.min(LUM_MAX, gesto.inizio + passo * (LUM_MAX - LUM_MIN)));
       if (!ANDROID && Math.abs(luminosita - 1) < 0.04) luminosita = 1;   // aggancio al valore normale
       applicaLuminosita();
-      mostraIndicatore("luce", (luminosita - LUM_MIN) / (LUM_MAX - LUM_MIN), "Luminosità " + Math.round(luminosita * 100) + "%");
+      mostraIndicatore("luce", (luminosita - LUM_MIN) / (LUM_MAX - LUM_MIN), Math.round(luminosita * 100) + "%");
     } else {
       const v = Math.max(0, Math.min(1, gesto.inizio + passo));
       if (ANDROID) {
         android("volume", v);
-        mostraIndicatore("volume", v, "Volume " + Math.round(v * 100) + "%");
+        mostraIndicatore("volume", v, Math.round(v * 100) + "%");
         return;
       }
       video.volume = v; video.muted = v === 0;
       const vol = $('[data-azione="volume"]', root); if (vol) vol.value = String(v);
       // iPhone: il volume del video lo decidono solo i tasti
       if (Math.abs(video.volume - v) > 0.01) mostraIndicatore("volume", 1, "Usa i tasti del volume");
-      else mostraIndicatore("volume", v, "Volume " + Math.round(v * 100) + "%");
+      else mostraIndicatore("volume", v, Math.round(v * 100) + "%");
     }
   }, { passive: false });
   const fineGesto = () => {

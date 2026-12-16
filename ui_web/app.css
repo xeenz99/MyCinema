@@ -1703,3 +1703,9 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-torna-pieno[hidden] { display: none; }
 .player-torna-pieno svg { width: 34px; height: 34px; }
 .player-indicatore[hidden], .player-blocco[hidden], .player-blocco-avviso[hidden], .player-pip-barra[hidden], .banner-https[hidden] { display: none !important; }
+/* Indicatore luminosità/volume più snello */
+.player-indicatore { left: 6%; min-width: 0; width: 40px; padding: 9px 0 8px; gap: 6px; border-radius: 20px; background: rgba(7, 7, 11, .5); backdrop-filter: blur(6px); }
+.player-indicatore.a-destra { right: 6%; }
+.player-indicatore svg { width: 18px; height: 18px; }
+.player-indicatore-barra { width: 4px; height: 84px; }
+.player-indicatore b { font-size: 10.5px; font-weight: 700; }

@@ -318,7 +318,7 @@ def _mb(byte):
 
 
 def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
-         avanzamento=None):
+         avanzamento=None, per_pubblicazione=False):
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
     scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti).
     avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
@@ -448,6 +448,10 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                 raise
         verifica_stop()
         os.replace(tmp, cart)
+        if per_pubblicazione:
+            # La copia esterna al programma non deve modificare le preferenze
+            # dell'utente né avviare la rotazione dei backup ordinari.
+            return cart
         # tengo solo gli ultimi
         # La rotazione riguarda solo i backup ordinari: le copie di sicurezza
         # create prima di un ripristino non devono mai essere eliminate qui.
@@ -518,7 +522,7 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     return cart
 
 
-def fai_pre_beta(versione_corrente, versione_nuova, log=print, stop=None):
+def fai_pre_beta(versione_corrente, versione_nuova, log=print, stop=None, *, per_pubblicazione=False):
     """Crea e verifica un backup completo su un altro volume, conservato fuori rotazione."""
     for versione in (versione_corrente, versione_nuova):
         if not versione or not re.fullmatch(r"[A-Za-z0-9._-]+", str(versione)):
@@ -530,8 +534,11 @@ def fai_pre_beta(versione_corrente, versione_nuova, log=print, stop=None):
         "versione_destinazione": str(versione_nuova),
         "creato": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
     }
-    return fai(log, stop, prefisso=f"Beta pre-release {versione_nuova}",
-               metadati=metadati, richiedi_volume_diverso=True)
+    opzioni = dict(prefisso=f"Beta pre-release {versione_nuova}", metadati=metadati,
+                   richiedi_volume_diverso=True)
+    if per_pubblicazione:
+        return _fai(log, stop, **opzioni, per_pubblicazione=True, scadenza=900)
+    return fai(log, stop, **opzioni)
 
 
 def elenco():

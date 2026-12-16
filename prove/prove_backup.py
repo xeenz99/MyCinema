@@ -502,6 +502,30 @@ class ProveBackup(unittest.TestCase):
                                   if d.startswith("2026-12-") and os.path.isdir(os.path.join(destinazione, d, "MyCinema"))]), 7)
             self.assertFalse(any("(in corso" in d for d in os.listdir(destinazione)))
 
+    def test_pubblicazione_non_modifica_impostazioni_o_copie_precedenti(self):
+        with tempfile.TemporaryDirectory() as base:
+            sorgente = os.path.join(base, "dati")
+            destinazione = os.path.join(base, "copie")
+            os.makedirs(sorgente)
+            with open(os.path.join(sorgente, "visti.json"), "w", encoding="utf-8") as file:
+                file.write("{}")
+            for n in range(backup.TENERE + 1):
+                os.makedirs(os.path.join(destinazione, str(n), "MyCinema"))
+            with (mock.patch.object(backup.android, "cartella_dati", return_value=sorgente),
+                  mock.patch.object(backup, "destinazione", return_value=destinazione),
+                  mock.patch.object(backup, "cartella_jellyfin", return_value=None),
+                  mock.patch.object(backup, "_valida_volume_backup_beta") as verifica,
+                  mock.patch.object(backup.impostazioni, "imposta") as imposta):
+                cartella = backup.fai_pre_beta("1.8.0-beta.11", "1.8.0-beta.12",
+                                              log=lambda *_: None, per_pubblicazione=True)
+            verifica.assert_called_once_with(destinazione, sorgente)
+            imposta.assert_not_called()
+            self.assertEqual(len(os.listdir(destinazione)), backup.TENERE + 2)
+            with open(os.path.join(cartella, "manifest-beta.json"), encoding="utf-8") as file:
+                manifest = json.load(file)
+            self.assertEqual(manifest["verifica_hash"], "sha256")
+            self.assertGreater(manifest["file_verificati"], 0)
+
     def test_backup_pre_beta_json_non_valido_non_viene_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

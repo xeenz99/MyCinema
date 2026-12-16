@@ -1121,6 +1121,28 @@ class ProveLingua(unittest.TestCase):
             for chiave, valore in expected.items():
                 self.assertEqual(catalogo[chiave], valore)
 
+    def test_attivita_consigliati_e_lista_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            pagine = f.read()
+        inizio = pagine.index("P.attivita =")
+        fine = pagine.index("// ================================================================== TV e streaming", inizio)
+        attivita = pagine[inizio:fine]
+        self.assertIn('t("activity.origin", "Activity")', attivita)
+        self.assertIn('t("activity.since", "since {time}")', attivita)
+        self.assertNotIn('|| "Attività"', attivita)
+        self.assertIn('t("menu.scopri", "Discover")', pagine[pagine.index("P.consigliati ="):pagine.index("function dettaglioConsiglio")])
+        inizio = pagine.index("P.da_recuperare =")
+        fine = pagine.index("async function extraRiga", inizio)
+        recupero = pagine[inizio:fine]
+        self.assertIn('t("web.removed_from_list", "{title} removed from the list")', recupero)
+        self.assertNotIn("tolto dalla lista", recupero)
+        for codice, valori in (("it", {"activity.since": "da {time}", "web.removed_from_list": "{title} tolto dalla lista"}), ("en", {"activity.since": "since {time}", "web.removed_from_list": "{title} removed from the list"})):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            for chiave, valore in valori.items():
+                self.assertEqual(catalogo[chiave], valore)
+
 
 if __name__ == "__main__":
     unittest.main()

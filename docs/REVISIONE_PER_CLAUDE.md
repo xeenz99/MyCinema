@@ -63,3 +63,10 @@ Verificare il documento unico e la ricostruzione della base di `chatgpt/consigli
 - Audit delle pagine `P.anteprima`, `P.raccolta` e `P.controllo`: nei primi due template le etichette statiche visibili erano già basate su chiavi IT/EN; nomi, percorsi e motivi mostrati sono dati dinamici del server o della libreria.
 - In `P.controllo` localizzati i due nomi accessibili dei pulsanti per singolo file (correzione audio e download sottotitoli) e il breadcrumb «Strumenti», riusando `menu.strumenti` già presente. Aggiunte due chiavi IT/EN e prova mirata.
 - Prove non eseguite localmente in questo passaggio; CI non attesa e nessun esito dichiarato.
+
+
+## Blocco 24 — Attività, Consigliati e Da recuperare (16/12/2026)
+- Localizzato il fallback dell'origine e la preposizione temporale nelle righe di attività; i nomi delle sezioni «Raccolta» e «Telefono» ora seguono le chiavi esistenti dei rispettivi moduli. Le descrizioni e gli esiti variabili restano dati dinamici del server.
+- Localizzato il breadcrumb della pagina Consigliati usando `menu.scopri` e l'avviso dopo la rimozione di un elemento da «Da recuperare» con la nuova chiave `web.removed_from_list`.
+- Aggiunte due chiavi IT/EN (`activity.since`, `web.removed_from_list`) e prova mirata per le tre pagine.
+- Prove non eseguite localmente; CI non attesa e nessun esito dichiarato.

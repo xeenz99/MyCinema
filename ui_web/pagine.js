@@ -296,7 +296,7 @@ P.da_recuperare = () => apri(async () => {
   $$("[data-togli]").forEach((b) => b.onclick = async () => {
     const v = d.voci[+b.dataset.togli];
     await fai("lista_togli", { ids: v.ids });
-    avviso(`${v.nome} tolto dalla lista`);
+    avviso(t("web.removed_from_list", "{title} removed from the list").replace("{title}", v.nome));
     P.da_recuperare();
   });
   d.voci.forEach((v, i) => { if (v.tmdb) extraRiga(v.tipo_tmdb, v.tmdb, $(`[data-dove="${i}"]`), $(`[data-trailer="${i}"]`)); });
@@ -511,7 +511,7 @@ P.consigliati = () => apri(async () => {
       <div class="corpo"><b>${t("cons.senza_chiave", "Without a TMDB key, recommendations are limited to TV shows and are in English.")}</b><small>${t("cons.senza_chiave_desc", "With a free key: movies, TV shows and anime, relevant recommendations, all in Italian.")}</small></div>
       ${bp(t("cons.metti_italiano", "Switch everything to Italian…"), 'id="b-tmdb"', "primario")}</div>`;
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("menu.consigliati", "Recommendations"), t("cons.sceltibase", "Chosen based on what you watch."), "", "Scopri")}${avvisoTmdb}${attendi(d.calcolo ? t("cons.cerco", "Finding titles for you…") : t("cons.leggo", "Reading your library…"))}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("menu.consigliati", "Recommendations"), t("cons.sceltibase", "Chosen based on what you watch."), "", t("menu.scopri", "Discover"))}${avvisoTmdb}${attendi(d.calcolo ? t("cons.cerco", "Finding titles for you…") : t("cons.leggo", "Reading your library…"))}</div>`;
     if ($("#b-tmdb")) $("#b-tmdb").onclick = finestraTmdb;
     window.timerPagina = setTimeout(P.consigliati, 3000);
     return;
@@ -788,16 +788,16 @@ P.attivita = () => apri(async () => {
   const html = `<div>
       <section class="riquadro"><div class="r-testa"><h3>${t("activity.in_progress", "In progress")}</h3>${d.in_corso.length ? etic(String(d.in_corso.length), "info") : etic(t("activity.idle", "Idle"), "ok")}</div>
         <div class="righe" style="margin-top:12px">${d.in_corso.length ? d.in_corso.map((v) => `<div class="riga"><span class="rotella" style="width:20px;height:20px;margin:0 6px;border-width:2px"></span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.origine || t("activity.origin", "Activity")) } · da ${esc(v.da)}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div>${v.frazione != null ? `<div class="barra-av"><i style="width:${Math.max(0, Math.min(100, Math.round(v.frazione * 100)))}%"></i></div>` : ""}</div></div>`).join("")
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.origine || t("activity.origin", "Activity")) } · ${t("activity.since", "since {time}").replace("{time}", esc(v.da))}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div>${v.frazione != null ? `<div class="barra-av"><i style="width:${Math.max(0, Math.min(100, Math.round(v.frazione * 100)))}%"></i></div>` : ""}</div></div>`).join("")
           : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">${t("activity.nothing_idle", "Nothing: MyCinema is idle")}</div></div></div>`}</div></section>
       <section class="riquadro"><h3>${t("activity.waiting", "Waiting")}</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">${t("activity.watching", "You are watching something")}</div><div class="s">${d.basso_regime ? t("activity.low_power", "Background tasks and phone copying are slowed down so they don’t interrupt playback") : t("activity.wait_finish", "Collection and phone copying are waiting until playback ends")}</div></div></div>` : ""}
           ${gruppiAttese(d.attese).map(([sezione, voci]) => `<div class="riga riga-gruppo"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${ICONE_SEZIONE[sezione] || IC.orologio}</span>
-            <div class="corpo">${sezione ? `<div class="t">${esc(sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
+            <div class="corpo">${sezione ? `<div class="t">${esc(({Raccolta:t("raccolta.title","Collection"),Telefono:t("phonepage.title","Pocket Cinema")})[sezione] || sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>${t("activity.recently_finished", "Recently finished")}</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || "Attività")}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : `<div class="mini-vuoto">${t("activity.no_recent", "Nothing since you opened MyCinema.")}</div>`}</div></section>
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || t("activity.origin", "Activity"))}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : `<div class="mini-vuoto">${t("activity.no_recent", "Nothing since you opened MyCinema.")}</div>`}</div></section>
       <section class="riquadro"><div class="r-testa"><h3>${t("activity.disk_users", "Current disk activity")}</h3><div class="azioni">${bp(d.disco_in_corso ? t("activity.checking", "Checking…") : IC.disco + t("activity.check", "Check"), `id="b-disco" ${d.disco_in_corso ? "disabled" : ""}`, "piccolo")}</div></div>
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : `<div class="mini-vuoto">${t("activity.disk_read_failed", "Could not read disk activity.")}</div>`)
           : `<div class="mini-vuoto">${t("activity.disk_prompt", "Select “Check” to see which programs are reading or writing most to disk and over the network.")}</div>`}</div></section>

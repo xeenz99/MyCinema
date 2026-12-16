@@ -1126,5 +1126,7 @@
   "web.series_status_pilot": "Pilot",
   "server.tmdb_unavailable": "TMDB is not responding. Try again later.",
   "files.fix_audio_for": "Fix audio for {file}",
-  "files.download_subtitles_for": "Download subtitles for {file}"
+  "files.download_subtitles_for": "Download subtitles for {file}",
+  "activity.since": "since {time}",
+  "web.removed_from_list": "{title} removed from the list"
 }

@@ -850,5 +850,5 @@
   "web.program_only": "Solo il programma",
   "web.program_only_desc": "Visti, liste e telefono restano come adesso. Consigliato.",
   "web.program_and_data": "Programma e dati di prima",
-  "web.previous_data_desc": "Rimette i dati com'erano il {date}, prima di installare la {versione}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup."
+  "web.previous_data_desc": "Rimette i dati com'erano il {date}, prima di installare la {version}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup."
 }

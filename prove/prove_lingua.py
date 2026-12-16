@@ -68,6 +68,13 @@ class ProveLingua(unittest.TestCase):
         with patch.object(lingua, "_lingua_windows", return_value=None):
             self.assertEqual(lingua.lingua_attiva(), "it")
 
+    def test_caricamento_catalogo_web_imposta_lang_html_senza_variabili_inesistenti(self):
+        percorso = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ui_web", "app.js")
+        with open(percorso, encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("document.documentElement.lang = LINGUA_WEB;", js)
+        self.assertNotIn("document.documentElement.lang = codice;", js)
+
     def test_voci_menu_principale_in_inglese(self):
         lingua.imposta_lingua("en")
         self.assertEqual(lingua.t("menu.scopri"), "Discover")

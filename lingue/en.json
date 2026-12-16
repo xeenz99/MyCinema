@@ -1008,5 +1008,8 @@
   "web.cannot_open": "Could not open it",
   "web.ok": "OK",
   "web.choose_folder": "Choose folder…",
-  "web.add_profile": "Add profile…"
+  "web.add_profile": "Add profile…",
+  "web.carousel": "carousel",
+  "web.slide_number": "Slide {index} of {total}",
+  "web.item_count_aria": "{count} items"
 }

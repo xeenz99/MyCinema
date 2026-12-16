@@ -197,7 +197,7 @@ function cardContinua(c) {
       <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
       ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
     </a>
-    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="${t("web.watch_title", "Watch {title}").replace("{title}", esc(c.titolo))}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
   </div>`;
 }
 function fila(titolo, elementi, html, opz = {}) {
@@ -205,7 +205,7 @@ function fila(titolo, elementi, html, opz = {}) {
   const id = "f" + Math.random().toString(36).slice(2, 8);
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
+    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${t("web.item_count_aria", "{count} items").replace("{count}", elementi.length)}">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
       ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || tr("web.vedi_tutto", "Vedi tutto"))}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}">${elementi.map(html).join("")}</div>
@@ -243,8 +243,8 @@ async function paginaHome() {
   HOME = d; HOME_T = Date.now();
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
-    ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="${t("web.featured", "Featured")}">
-      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} di ${ev.length}" aria-labelledby="hero-tab-${i}" data-i="${i}">
+    ${ev.length ? `<section class="hero" aria-roledescription="${t("web.carousel", "carousel")}" aria-label="${t("web.featured", "Featured")}">
+      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${t("web.slide_number", "Slide {index} of {total}").replace("{index}", i + 1).replace("{total}", ev.length)}" aria-labelledby="hero-tab-${i}" data-i="${i}">
         <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>

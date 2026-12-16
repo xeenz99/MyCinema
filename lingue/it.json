@@ -1008,5 +1008,8 @@
   "web.cannot_open": "Non riesco ad aprirlo",
   "web.ok": "OK",
   "web.choose_folder": "Scegli la cartella…",
-  "web.add_profile": "Aggiungi profilo…"
+  "web.add_profile": "Aggiungi profilo…",
+  "web.carousel": "carosello",
+  "web.slide_number": "Diapositiva {index} di {total}",
+  "web.item_count_aria": "{count} elementi"
 }

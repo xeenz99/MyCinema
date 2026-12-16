@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from core import android, catalogo, impostazioni
+from core import android, catalogo, impostazioni, lingua
 from core import generi as _generi
 
 TITOLO_FINESTRA = "MyCinema"
@@ -369,7 +369,7 @@ class Dati:
         from core import media, visti
         s = self._trova_serie(sid)
         if not s:
-            return {"errore": "Serie non trovata"}
+            return {"errore": lingua.t("server.serie_non_trovata")}
         if not hasattr(self, "_aggiunti_serie"):
             self._aggiunti_serie = {}
         if id(s) not in self._aggiunti_serie:
@@ -413,7 +413,7 @@ class Dati:
         from core import media, tmdb, visti
         f = self._trova_film(fid)
         if not f:
-            return {"errore": "Film non trovato"}
+            return {"errore": lingua.t("server.film_non_trovato")}
         titolo, anno, percorso = f
         info_film = getattr(media.analizza_libreria, "film_info", {})
         b = self._film_breve(titolo, anno, percorso, info_film, visti.carica())
@@ -927,7 +927,7 @@ class Server:
                         return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
                     except Exception:
                         logging.exception("dispositivi Jellyfin dalla web app")
-                        return self._manda(200, {"dispositivi": [], "errore": "Dispositivi non disponibili"})
+                        return self._manda(200, {"dispositivi": [], "errore": lingua.t("server.dispositivi_non_disponibili")})
                 return self._manda(404, {"errore": "non trovato"})
 
         self._gestore = Gestore
@@ -991,13 +991,13 @@ class Server:
         if percorso == "/api/guarda":
             p = d.percorso(corpo)
             if not p:
-                return {"ok": False, "errore": "Questo episodio non è nella libreria"}
+                return {"ok": False, "errore": lingua.t("server.episodio_non_in_libreria")}
             streaming.riproduci_su(corpo["sessione"], p)
             return {"ok": True}
         if percorso == "/api/fai":
             return self.pagine.fai(corpo)
         if corpo.get("_remoto") and percorso in ("/api/apri", "/api/vecchia", "/api/pagina_vecchia", "/api/ricarica"):
-            return {"ok": False, "errore": "Si fa dal PC"}
+            return {"ok": False, "errore": lingua.t("server.solo_pc")}
         if percorso == "/api/apri":
             import webbrowser
             url = str(corpo.get("url") or "")
@@ -1014,7 +1014,7 @@ class Server:
         if percorso == "/api/ricarica":
             app.after(0, lambda: d.arc().carica(forza=bool(corpo.get("forza"))))
             return {"ok": True}
-        return {"ok": False, "errore": "azione sconosciuta"}
+        return {"ok": False, "errore": lingua.t("server.azione_sconosciuta")}
 
     # ------------------------------------------------------------------ la finestra
     def apri_finestra(self):

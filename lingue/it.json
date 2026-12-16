@@ -562,5 +562,15 @@
   "backup.rollback_data_confirm": "Rimetto i dati di prima dell'aggiornamento? Quelli di adesso finiscono in una copia di sicurezza.",
   "backup.restore_data": "Rimetti i dati",
   "backup.rollback_preparing": "Preparo il ritorno: MyCinema si riapre da solo",
-  "web.annulla": "Annulla"
+  "web.annulla": "Annulla",
+  "login.prompt": "Scrivi il PIN che trovi sul PC in Impostazioni › MyCinema sul telefono.",
+  "login.enter": "Entra",
+  "login.once": "Lo chiede una volta sola su questo telefono.",
+  "login.pin": "PIN",
+  "login.wrong_pin": "PIN sbagliato.",
+  "login.unavailable": "Accesso temporaneamente non disponibile.",
+  "login.wait_one": "Troppi tentativi: riprova fra {minutes} minuto.",
+  "login.wait_many": "Troppi tentativi: riprova fra {minutes} minuti.",
+  "login.failed": "Non riuscito",
+  "login.pc_unavailable": "Il PC non risponde: è acceso?"
 }

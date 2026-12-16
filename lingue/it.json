@@ -625,5 +625,10 @@
   "player.rotation_locked_aria": "Bloccato in orizzontale: tocca per la rotazione libera",
   "player.rotation_free": "Rotazione libera",
   "player.rotation_locked_short": "Bloccato in orizzontale",
-  "player.landscape": "Orizzontale"
+  "player.landscape": "Orizzontale",
+  "activity.origin": "Attività",
+  "activity.no_recent": "Ancora niente da quando hai aperto MyCinema.",
+  "activity.disk_read_failed": "Non sono riuscito a leggere l'attività del disco.",
+  "activity.title": "Cosa sta facendo",
+  "activity.description": "Cosa sta facendo MyCinema adesso."
 }

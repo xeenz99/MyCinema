@@ -625,5 +625,10 @@
   "player.rotation_locked_aria": "Locked to landscape: tap to unlock rotation",
   "player.rotation_free": "Rotation unlocked",
   "player.rotation_locked_short": "Locked to landscape",
-  "player.landscape": "Landscape"
+  "player.landscape": "Landscape",
+  "activity.origin": "Activity",
+  "activity.no_recent": "Nothing since you opened MyCinema.",
+  "activity.disk_read_failed": "Could not read disk activity.",
+  "activity.title": "What MyCinema is doing",
+  "activity.description": "What MyCinema is doing right now."
 }

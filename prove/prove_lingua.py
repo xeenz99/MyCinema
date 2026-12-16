@@ -657,6 +657,22 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi player mancanti in {codice}.json")
 
+    def test_pagina_attivita_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        chiavi = ["activity.origin","activity.no_recent","activity.disk_read_failed","activity.title","activity.description"]
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', js)
+        self.assertIn('testa(t("activity.title"', js)
+        self.assertIn('t("activity.disk_prompt"', js)
+        self.assertNotIn("'<div class=\"mini-vuoto\">${t(\"activity.disk_prompt\"", js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
 
 if __name__ == "__main__":
     unittest.main()

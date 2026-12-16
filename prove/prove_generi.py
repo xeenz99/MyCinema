@@ -83,6 +83,11 @@ def prova_ricerca_genere_inglese_con_interfaccia_inglese():
 def prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua():
     def home():
         d = dati_finti()
+        for tipo in ("serie", "anime", "film"):
+            for voce in d[tipo]:
+                voce["generi"] = []
+            for voce in d["ex"][tipo]:
+                voce["generi"] = []
         d["serie"][0]["generi"] = ["Drama"]
         return d
     for lingua_ui, genere_cercato in (("it", "Drama"), ("it", "Dramma"),

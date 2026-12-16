@@ -1697,7 +1697,7 @@ async function chiudiPlayer() {
 // ------------------------------------------------------------------ Guarda su…
 async function guardaSu(dati, nome) {
   const m = $("#modale");
-  $("#modale-titolo").textContent = "Guarda su…";
+  $("#modale-titolo").textContent = tr("web.watch_on", "Watch on…");
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p><div class="rotella" style="width:32px;height:32px"></div>`;
   m.hidden = false;
   let r;
@@ -1706,15 +1706,15 @@ async function guardaSu(dati, nome) {
   const icona = (n) => /tv|tizen|samsung|android tv|webos/i.test(n) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(n) ? ICONE.tel : ICONE.pc);
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
       <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>
-        <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · sta guardando" : ""}</small></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">Nessuna app Jellyfin aperta.<br><small>Apri Jellyfin sulla TV o sul telefono e riprova.</small></div>`);
+        <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · " + tr("web.watching", "watching") : ""}</small></span></button>`).join("")
+    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_jellyfin_app", "No Jellyfin app is open.")}<br><small>${tr("web.open_jellyfin_tv_phone", "Open Jellyfin on your TV or phone and try again.")}</small></div>`);
   $$("#modale-corpo .dispositivo").forEach((b) => b.addEventListener("click", async () => {
     const d = disp[+b.dataset.i];
     chiudiModale();
     try {
       const x = await api("/api/guarda", Object.assign({ sessione: d.sessione }, dati));
-      if (x.ok) avviso(`Parte su ${d.nome}`); else avviso(x.errore || "Non sono riuscito a farlo partire", "errore");
-    } catch (e) { avviso("Non sono riuscito a farlo partire", "errore"); }
+      if (x.ok) avviso(`${tr("web.playing_on", "Playing on")} ${d.nome}`); else avviso(x.errore || tr("web.play_failed", "Could not start playback"), "errore");
+    } catch (e) { avviso(tr("web.play_failed", "Could not start playback"), "errore"); }
   }));
 }
 function chiudiModale() {
@@ -1729,8 +1729,8 @@ async function aggiornaStato() {
     const s = await api("/api/stato");
     const parti = [];
     for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
-    if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>Aggiorno la libreria</span>`);
-    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>Jellyfin ${s.jellyfin ? "acceso" : "spento"}</span>`);
+    if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
+    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}</span>`);
     const html = parti.join("");
     if ($("#stato").dataset.html !== html) {   // ridisegno solo se cambia (niente lampeggi)
       $("#stato").dataset.html = html;

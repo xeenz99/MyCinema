@@ -7,17 +7,46 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      partenze: ${{ steps.partenze.outputs.result }}
+      candidata: ${{ steps.versione.outputs.candidata }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Numero di versione
+        id: versione
         shell: pwsh
         run: |
           $v = (Select-String -Path core/versione.py -Pattern '^VERSIONE = "(.+)"').Matches[0].Groups[1].Value
           if ($v -notmatch '^\d+\.\d+\.\d+(-beta\.\d+)?$') { throw "Versione non valida" }
           "VERSIONE=$v" >> $env:GITHUB_ENV
+          "candidata=$v" >> $env:GITHUB_OUTPUT
+      - name: Individua le versioni di partenza pubblicate
+        id: partenze
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const elenco = await github.paginate(github.rest.repos.listReleases, {
+              ...context.repo, per_page: 100
+            })
+            const pubblicate = elenco.filter(r => !r.draft && r.published_at &&
+              r.tag_name !== 'v' + process.env.VERSIONE)
+              .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+            const stabile = pubblicate.find(r => !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name))
+            const beta = pubblicate.find(r => r.prerelease && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(r.tag_name))
+            if (!stabile || !beta) throw Error('Manca una versione pubblicata di partenza')
+            const versioni = new Set(['1.7.9', stabile.tag_name.slice(1), beta.tag_name.slice(1)])
+            // La 1.7.3 ha già una prova specifica della vecchia installazione piatta.
+            versioni.delete('1.7.3')
+            for (const v of versioni) {
+              const release = pubblicate.find(r => r.tag_name === 'v' + v)
+              if (!release?.assets.some(a => a.name === 'MyCinema_Setup_' + v + '.exe' && a.size > 0))
+                throw Error('Installer assente per ' + v)
+            }
+            core.info('Ultima stabile ' + stabile.tag_name + ', ultima beta ' + beta.tag_name)
+            return [...versioni]
       - run: python -m pip install -r requisiti.txt
       - name: Versione numerica Windows
         shell: pwsh
@@ -232,3 +261,62 @@ jobs:
           name: Diagnostica-Installer
           path: ${{ runner.temp }}\controllo\
           if-no-files-found: ignore
+
+  aggiornamento:
+    needs: windows
+    name: Aggiornamento dalla ${{ matrix.partenza }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        partenza: ${{ fromJSON(needs.windows.outputs.partenze) }}
+    env:
+      PRECEDENTE: ${{ matrix.partenza }}
+      CANDIDATA: ${{ needs.windows.outputs.candidata }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyCinema-Installer
+          path: pacchetti
+      - name: Scarica la versione di partenza
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$env:PRECEDENTE" --repo $env:GITHUB_REPOSITORY --pattern "MyCinema_Setup_$env:PRECEDENTE.exe" --dir pacchetti
+      - name: Installa, aggiorna e controlla la versione di ritorno
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'collaudo'
+          function Installa-Versione([string]$versione) {
+            $file = "pacchetti\MyCinema_Setup_$versione.exe"
+            $processo = Start-Process $file -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+            if (-not $processo.WaitForExit(240000)) { throw "Installazione $versione bloccata" }
+            if ($processo.ExitCode -ne 0) { throw "Installazione $versione fallita" }
+            $exe = "$dir\versions\$versione\MyCinema.exe"
+            $attiva = @(Get-Content "$dir\active.txt")[0]
+            if ($attiva -ne $versione) { throw "Attesa $versione, attiva $attiva" }
+            for ($i = 0; $i -lt 60; $i++) {
+              $avviato = Get-Process -Name MyCinema -ErrorAction SilentlyContinue | Where-Object Path -eq $exe
+              if ($avviato) { break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $avviato) { throw "Non si è avviata la versione $versione" }
+            Start-Sleep -Seconds 10
+            if (-not (Get-Process -Name MyCinema -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)) {
+              throw "Chiusura imprevista della versione $versione"
+            }
+            Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
+          }
+          Installa-Versione $env:PRECEDENTE
+          $precedente = "$dir\versions\$env:PRECEDENTE\MyCinema.exe"
+          $impronta = (Get-FileHash $precedente).Hash
+          Installa-Versione $env:CANDIDATA
+          $righe = @(Get-Content "$dir\active.txt")
+          if ($righe[0] -ne $env:CANDIDATA -or $righe[1] -ne $env:PRECEDENTE) {
+            throw "Versione attiva o versione di ritorno errata"
+          }
+          if ((Get-FileHash $precedente).Hash -ne $impronta) { throw "Eseguibile precedente modificato" }
+          if (-not (Test-Path "$dir\versions\$env:PRECEDENTE\_internal")) { throw "Librerie precedenti mancanti" }
+          "Aggiornamento $env:PRECEDENTE → $env:CANDIDATA riuscito. Versione precedente conservata."

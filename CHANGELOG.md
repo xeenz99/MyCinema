@@ -9,5 +9,6 @@
 - Prima i due pacchetti potevano essere pubblicati indipendentemente dalle prove. Ora anche gli altri controlli del commit e le segnalazioni gravi bloccano la pubblicazione.
 - Aggiunte 12 prove mirate per migrazione, coordinamento, finestra del player e sottotitoli.
 - Git non aveva un autore configurato. Per i commit della sessione è stata usata un’identità tecnica temporanea, senza modificare la configurazione personale.
+- La verifica degli aggiornamenti copre anche la 1.7.9 e seleziona l’ultima stabile e l’ultima beta per data di pubblicazione. Le note includono prove pratiche per PC, telefono e TV.
 
 Per le versioni precedenti consulta [NOVITA.md](NOVITA.md).

@@ -16,7 +16,7 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 
 ## In sviluppo
 
-- **P1** Beta.11 con protezione dei registri, prova completa Windows e pubblicazione congiunta di installer e APK.
+- **P1** Beta.11 con protezione dei registri, prova completa Windows e pubblicazione congiunta di installer e APK. Aggiornamenti dalla 1.7.3, dalla 1.7.9, dall’ultima stabile e dall’ultima beta.
 
 ## Pianificato
 

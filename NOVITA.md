@@ -3,6 +3,7 @@
 - Se il passaggio da DeviceDesk si interrompe, MyCinema riprova al prossimo avvio senza sostituire i file già presenti. Un file di impostazioni illeggibile resta intatto.
 - Il registro del PC oscura i parametri di accesso riconosciuti per la web app, Jellyfin e i servizi esterni, anche quando compaiono nei dettagli di un errore.
 - L’installer Windows e l’APK Android provengono dallo stesso collaudo. Se uno dei due manca o le prove falliscono, la beta non viene pubblicata.
+- Prima della pubblicazione proviamo l’aggiornamento dalla 1.7.3, dalla 1.7.9, dall’ultima stabile e dall’ultima beta. Verifichiamo che il programma si apra e conservi la versione precedente.
 
 ## COSA PROVARE
 

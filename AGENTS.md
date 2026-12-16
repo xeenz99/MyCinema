@@ -32,3 +32,5 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
     - Eventuali problemi noti.
 
     Dopo ogni beta pubblicata, comunica all’utente il link della release e l’elenco «COSA PROVARE».
+
+17. Nelle prove automatiche Windows verifica l’aggiornamento alla candidata partendo dalla 1.7.3, dalla 1.7.9, dall’ultima stabile pubblicata e dall’ultima beta pubblicata. Mantieni le due versioni fisse anche se nel frattempo ne escono altre. Determina stabile e beta a ogni collaudo dalle release GitHub pubblicate, escludendo bozze e candidata stessa. Esegui una prova per ciascuna versione distinta in un ambiente isolato. Verifica l’avvio della nuova versione e la disponibilità della precedente per il rollback. Blocca la pubblicazione se manca un pacchetto o fallisce una prova.

@@ -202,11 +202,11 @@ window.avvisiHome = async function () {
   const parti = [];
   for (const s of d.sonno || []) {
     parti.push(`<div class="avviso-home sonno"><span class="ic-riga">${IC.luna}</span><div class="corpo">
-      ${s.ripristinato ? `<b>Ti eri addormentato su ${esc(s.dispositivo)}</b>: ho messo in pausa e rimesso ${esc(s.titolo)} a ${esc(s.punto)}`
-        : `<b>Ti sei addormentato su ${esc(s.dispositivo)}?</b> Eri a ${esc(s.titolo)} (${esc(s.punto)})`}
-      ${s.avanti.length ? `<small>${s.ripristinato ? "Non risultano visti" : "Poi è andato avanti da solo"}: ${esc(s.avanti.join(", "))}</small>` : ""}</div>
-      ${s.ripristinato ? "" : bp("Torna dove eri", `data-sonno-torna="${s.quando}"`, "primario")}
-      ${bp(s.ripristinato ? "OK" : "Ignora", `data-sonno-ignora="${s.quando}"`, "fantasma")}</div>`);
+      ${s.ripristinato ? `<b>${t("page.sonno_ripristinato", "You fell asleep on {device}").replace("{device}", esc(s.dispositivo))}</b>${t("page.sonno_pausa", ": I paused and rewound {title} to {position}").replace("{title}", esc(s.titolo)).replace("{position}", esc(s.punto))}`
+        : `<b>${t("page.sonno_domanda", "Did you fall asleep on {device}?").replace("{device}", esc(s.dispositivo))}</b> ${t("page.sonno_ripresa", "You were at {title} ({position})").replace("{title}", esc(s.titolo)).replace("{position}", esc(s.punto))}`}
+      ${s.avanti.length ? `<small>${s.ripristinato ? t("page.non_risultano_visti", "None marked as watched") : t("page.poi_avanti_da_solo", "It kept playing afterwards")}: ${esc(s.avanti.join(", "))}</small>` : ""}</div>
+      ${s.ripristinato ? "" : bp(t("page.torna_dove_eri", "Resume where you left off"), `data-sonno-torna="${s.quando}"`, "primario")}
+      ${bp(s.ripristinato ? "OK" : t("page.ignora", "Dismiss"), `data-sonno-ignora="${s.quando}"`, "fantasma")}</div>`);
   }
   if (d.esito_riavvio) {
     const e = d.esito_riavvio;
@@ -215,8 +215,8 @@ window.avvisiHome = async function () {
   }
   for (const x of d.in_onda || []) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
-      <b>In riproduzione su ${esc(x.dove)}</b>: ${esc(x.titolo)}<small>al minuto ${x.minuto}</small></div>
-      ${bp("Sposta su…", `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
+      <b>${t("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small>${t("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
+      ${bp(t("page.sposta_su", "Move to…"), `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
   }
   el.innerHTML = parti.join("");
   $$("[data-sonno-torna]", el).forEach((b) => b.onclick = () => fai("sonno_torna", { quando: +b.dataset.sonnoTorna }).then(() => avvisiHome()));
@@ -228,13 +228,13 @@ async function spostaSu(sessione, titolo) {
   const o = await pagina("streaming_ora");
   const v = (o.visione || []).find((x) => x.sessione === sessione);
   const altri = v ? v.altri : [];
-  apriModale("Sposta su…", `<p class="nota">${esc(titolo)}: riparte dallo stesso punto.</p>` + (altri.length ? altri.map((d) => `
+  apriModale(t("page.sposta_su", "Move to…"), `<p class="nota">${t("page.sposta_stesso_punto", "{title}: playback resumes from the same position.").replace("{title}", esc(titolo))}</p>` + (altri.length ? altri.map((d) => `
     <button type="button" class="dispositivo" data-a="${esc(d.sessione)}"><span class="ic">${ICONE.tv}</span><span><b>${esc(d.nome)}</b></span></button>`).join("")
     : `<div class="vuoto" style="padding:20px 0">Apri Jellyfin sull'altro dispositivo (TV o telefono) e riprova.</div>`));
   $$("#modale-corpo [data-a]").forEach((b) => b.onclick = async () => {
     chiudiModale();
     const r = await fai("sposta", { da: sessione, a: b.dataset.a });
-    if (r.ok) avviso("Spostato");
+    if (r.ok) avviso(t("page.spostato", "Moved"));
   });
 }
 function finestraPulizia(p) {
@@ -245,11 +245,10 @@ function finestraPulizia(p) {
     return t + `<label class="spunta"><input type="checkbox" data-i="${i}" ${v.sicuro ? "checked" : ""}>
       <span class="corpo">${esc(v.titolo)}${v.sicuro ? "" : `<small class="warn">${esc(v.fonte)}</small>`}</span><span class="etic dim">${esc(v.peso)}</span></label>`;
   }).join("");
-  apriModale("Già visti: li cancello?", `<p class="nota">Quelli spuntati li hai finiti (su Jellyfin o segnati a mano). Gli altri li hai aperti
-    con un lettore del PC: controlla tu. Restano segnati come «visti».</p><div>${righe}</div>
+  apriModale(t("page.gia_visti_cancello", "Already watched: delete them?"), `<p class="nota">${t("page.gia_visti_descrizione", "The checked items are finished. Check the others yourself; they remain marked as watched.")}</p><div>${righe}</div>
     <div class="piede"><label class="opzione" style="border:0;padding:0;margin-right:auto"><span class="interr"><input type="checkbox" id="pul-cestino" ${p.cestino ? "checked" : ""}><i></i></span>
-      <span class="testo-op">Nel Cestino (si possono recuperare)</span></label>
-      ${bp("Tienili, non chiedere più", 'id="pul-tieni"', "fantasma")}${bp("Cancella", 'id="pul-canc"', "primario")}</div>`, true);
+      <span class="testo-op">${t("page.cestino_recuperabile", "In Recycle Bin (can be restored)")}</span></label>
+      ${bp("Tienili, non chiedere più", 'id="pul-tieni"', "fantasma")}${bp(t("page.cancella", "Delete"), 'id="pul-canc"', "primario")}</div>`, true);
   const scelti = () => $$("#modale-corpo input[data-i]").filter((c) => c.checked).map((c) => p.voci[+c.dataset.i]);
   const conta = () => {
     const s = scelti();
@@ -378,12 +377,12 @@ P.uscite = () => apri(async () => {
   for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
   for (const x of extra) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(Object.assign({ extra: true }, x));
   for (const k in perGiorno) perGiorno[k].sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0));
-  const codice = (x) => x.tipo === "film" ? "Film" : (x.st && x.ep ? sxey(x.st, x.ep) : "Nuovo");
+  const codice = (x) => x.tipo === "film" ? t("web.film", "Movie") : (x.st && x.ep ? sxey(x.st, x.ep) : t("page.nuovo", "New"));
   const vocCal = (x) => {
     const nome = x.extra ? x.titolo : x.serie;
     const meta = x.extra ? codice(x) : sxey(x.st, x.ep);
     const etichetta = x.extra
-      ? (x.motivo === "Consigliata per te" ? "Per te" : x.tipo === "film" ? "Al cinema" : "Popolare") : "";
+      ? (x.motivo === "Consigliata per te" ? t("page.per_te", "For you") : x.tipo === "film" ? t("page.al_cinema", "In cinemas") : t("page.popolare", "Popular")) : "";
     const motivo = x.extra ? `, ${etichetta}` : "";
     const link = x.extra ? x.link : `#/serie/${encodeURIComponent(x.id)}`;
     return `<a href="${esc(link)}" class="g-voce${x.extra ? " g-extra" : ""}"
@@ -401,8 +400,8 @@ P.uscite = () => apri(async () => {
       <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
-  const gruppi = [["Oggi", (x) => x.giorni === 0], ["Domani", (x) => x.giorni === 1], ["Questa settimana", (x) => x.giorni > 1 && x.giorni <= 7],
-    ["Più avanti", (x) => x.giorni > 7], ["Data da definire", (x) => x.giorni == null]];
+  const gruppi = [[t("page.oggi", "Today"), (x) => x.giorni === 0], [t("page.domani", "Tomorrow"), (x) => x.giorni === 1], [t("page.questa_settimana", "This week"), (x) => x.giorni > 1 && x.giorni <= 7],
+    [t("page.piu_avanti", "Later"), (x) => x.giorni > 7], [t("page.data_da_definire", "Date to be announced"), (x) => x.giorni == null]];
   const riga = (x) => `<a class="riga uscita" href="#/serie/${encodeURIComponent(x.id)}">
       <span class="uscita-data"><b>${x.giorno ?? "?"}</b><small>${esc(x.mese || "")}</small></span>${miniPoster(x.poster, x.serie)}
       <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div>

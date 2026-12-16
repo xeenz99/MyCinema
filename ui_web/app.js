@@ -919,6 +919,7 @@ const PIC = {
   tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   lucchetto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   aperto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  riduci: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   rotazione: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M3.5 13.5a8.5 8.5 0 0 0 6 7"/><path d="M7.2 21.2 9.5 20.5 8.8 18.2"/><path d="M20.5 10.5a8.5 8.5 0 0 0-6-7"/><path d="M16.8 2.8 14.5 3.5l.7 2.3"/></g></svg>',
   rotazioneBloccata: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="9" rx="1.6"/><rect x="15.5" y="15" width="6" height="5" rx="1"/><path d="M16.8 15v-1.4a1.7 1.7 0 0 1 3.4 0V15"/></g></svg>',
   pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor"/></svg>',
@@ -968,6 +969,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Lettore video");
   root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">' + PIC.chiudi + '</button>' +
+    '<button type="button" class="player-riduci" data-azione="mini" aria-label="Riduci il video e continua a usare MyCinema" title="Riduci">' + PIC.riduci + '</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>' +
     '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
@@ -1253,6 +1255,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (az === "blocca") bloccaTocchi(true);
     else if (az === "pip") attivaPip();
     else if (az === "rotazione") cambiaRotazione();
+    else if (az === "mini") riduciPlayer(true);
     else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
@@ -1412,7 +1415,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   root.addEventListener("touchstart", (e) => {
     gesto = null;
-    if (root.classList.contains("bloccato") || e.touches.length !== 1) return;
+    if (root.classList.contains("bloccato") || root.classList.contains("mini") || e.touches.length !== 1) return;
     if (e.target.closest("button, input, select, label, .player-prossimo, .player-errore, .player-pannello")) return;
     const t = e.touches[0], r = root.getBoundingClientRect();
     // i bordi in alto e in basso sono dei gesti di sistema (tendina, barra di navigazione)
@@ -1458,6 +1461,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.addEventListener("touchend", fineGesto, { passive: true });
   root.addEventListener("touchcancel", fineGesto, { passive: true });
   video.addEventListener("click", (e) => { if (gestoFatto) { e.stopImmediatePropagation(); gestoFatto = false; } }, true);
+  video.addEventListener("click", (e) => {
+    if (!root.classList.contains("mini")) return;
+    e.stopImmediatePropagation();
+    riduciPlayer(false);
+  }, true);
 
   // --- Riquadro sopra le altre app (Picture-in-Picture): Chrome/Android/PC con l'API standard, iPhone con Safari ---
   const pipStandard = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
@@ -1543,6 +1551,30 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     $("[data-indicatore-icona]", indicatore).innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
   };
   mostraRotazione();
+
+  // --- Mini-player: il video continua in un riquadro nell'angolo e si può usare il resto di MyCinema ---
+  // (come su YouTube). Un tocco sul riquadro lo riporta a schermo intero; la X lo chiude.
+  const riduciPlayer = (si) => {
+    if (stato.chiuso || si === root.classList.contains("mini")) return;
+    stato.mini = si;
+    root.classList.toggle("mini", si);
+    if (si) {
+      $(".player-pannello", root).hidden = true;
+      if (root.classList.contains("bloccato")) bloccaTocchi(false);
+      root.classList.remove("telefono-pieno", "comandi-nascosti");
+      stato.voceIndietro = false;   // Indietro torna a navigare tra le pagine, non chiude il video
+      if (ANDROID) android("schermoIntero", false);
+      else {
+        try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      }
+    } else {
+      const telefono = matchMedia("(pointer: coarse)").matches;
+      schermoInteroOrizzontale(root, telefono);
+      mostraComandi();
+    }
+  };
+  stato.riduciPlayer = riduciPlayer;
 
   // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
   const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);
@@ -1687,10 +1719,10 @@ function schermoInteroOrizzontale(el, telefono = false) {
   } catch (e) { /* schermo intero non disponibile: resta nella pagina */ }
 }
 window.addEventListener("popstate", () => {
-  if (PLAYER && PLAYER.voceIndietro && !PLAYER.chiuso) { PLAYER.voceIndietro = false; chiudiPlayer(); }
+  if (PLAYER && PLAYER.voceIndietro && !PLAYER.chiuso && !PLAYER.mini) { PLAYER.voceIndietro = false; chiudiPlayer(); }
 });
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) {
+  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso && !PLAYER.mini) {
     // passando al riquadro (PiP) il browser esce dallo schermo intero: il video deve continuare
     if (PLAYER.inPip && PLAYER.inPip()) return;
     setTimeout(() => { if (PLAYER && !PLAYER.chiuso && !(PLAYER.inPip && PLAYER.inPip()) && !document.fullscreenElement) chiudiPlayer(); }, 250);

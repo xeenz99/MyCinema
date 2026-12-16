@@ -1,4 +1,17 @@
-# Novità della versione 1.8.0-beta.5
+# Novità della versione 1.8.0-beta.6
+
+Sesta beta della 1.8.0: il mini-player, nuovi comandi nel player e qualche comodità in più. L'app Android si aggiorna installandola sopra quella che hai (non serve più disinstallare).
+
+- **Mini-player:** il pulsante «Riduci» (in alto, accanto alla X) mette il video in un riquadro nell'angolo e puoi continuare a usare MyCinema. Un tocco lo riporta a schermo intero; puoi trascinarlo dove vuoi e chiuderlo scorrendolo di lato.
+- **Doppio tocco per ±10 secondi:** due tocchi veloci sul lato sinistro del video tornano indietro di 10 secondi, sul lato destro vanno avanti.
+- **Velocità di riproduzione** nel pannello ⚙: 0,75×, normale, 1,25×, 1,5×.
+- **Audio e sottotitoli ricordati per ogni serie:** se scegli per esempio giapponese con sottotitoli italiani, all'episodio dopo li ritrovi già così.
+- **«Salta la sigla da sola»:** interruttore nel pannello ⚙; la sigla si salta appena parte, con «Annulla» se la vuoi guardare.
+- **«Continua a guardare» subito aggiornato** quando chiudi il video.
+- **Il PC si sveglia da solo all'apertura dell'app Android** (e quando ci torni dopo qualche minuto): se dorme si accende mentre l'app carica. Serve il PC collegato col cavo e il telefono sulla rete di casa.
+- **Più sicurezza:** la notifica «Apri MyCinema sul telefono» non contiene più il PIN.
+
+## Novità della 1.8.0-beta.5
 
 Quinta beta della 1.8.0: altre correzioni dal collaudo sul telefono e l'app Android con la firma definitiva.
 

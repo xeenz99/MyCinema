@@ -553,5 +553,37 @@ class ProveLingua(unittest.TestCase):
         self.patch_carica.start()
 
 
+    def test_pagina_accesso_telefono_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "accedi.html"), encoding="utf-8") as f:
+            pagina = f.read()
+        for chiave in (
+            "login.prompt", "login.enter", "login.once", "login.pin",
+            "login.wrong_pin", "login.unavailable", "login.wait_one",
+            "login.wait_many", "login.failed", "login.pc_unavailable",
+        ):
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', pagina)
+        self.assertIn('fetch("/traduzioni/attiva.json"', pagina)
+        self.assertIn('document.documentElement.lang = TESTI.__lingua__', pagina)
+        self.assertIn('traduciErrore(r.errore || "")', pagina)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in (
+                "login.prompt", "login.enter", "login.once", "login.pin",
+                "login.wrong_pin", "login.unavailable", "login.wait_one",
+                "login.wait_many", "login.failed", "login.pc_unavailable",
+            )))
+        with open(os.path.join(radice, "lingue", "it.json"), encoding="utf-8") as f:
+            it = json.load(f)
+        with open(os.path.join(radice, "lingue", "en.json"), encoding="utf-8") as f:
+            en = json.load(f)
+        self.assertEqual(it["login.wait_one"].count("{minutes}"), 1)
+        self.assertEqual(en["login.wait_one"].count("{minutes}"), 1)
+        self.assertEqual(it["login.wait_many"].count("{minutes}"), 1)
+        self.assertEqual(en["login.wait_many"].count("{minutes}"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

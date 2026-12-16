@@ -1804,7 +1804,16 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); });
+window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+
+// App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
+async function preparaSveglia() {
+  if (!ANDROID) return;
+  try {
+    const d = await pagina("telefono_web");
+    if (d && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(d.mac || "")) android("memorizzaSveglia", d.mac);
+  } catch (e) { /* niente */ }
+}
 
 // ------------------------------------------------------------------ telefono: indirizzo sicuro
 // Aperto dal telefono con http (rete di casa) mentre l'indirizzo HTTPS di Tailscale è attivo: lo propone una volta

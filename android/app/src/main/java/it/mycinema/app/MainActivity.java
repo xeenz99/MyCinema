@@ -40,6 +40,10 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 
 /**
  * MyCinema per Android: apre la web app del PC (indirizzo scelto al primo avvio) e le dà accesso, tramite
@@ -169,14 +173,53 @@ public class MainActivity extends Activity {
     private void mostraErrore() {
         if (erroreMostrato || isFinishing()) return;
         erroreMostrato = true;
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("MyCinema non risponde")
                 .setMessage("Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete "
-                        + "(o con Tailscale acceso).")
+                        + "(o con Tailscale acceso). Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.")
                 .setCancelable(false)
                 .setPositiveButton("Riprova", (d, w) -> { erroreMostrato = false; web.reload(); })
-                .setNegativeButton("Cambia indirizzo", (d, w) -> { erroreMostrato = false; chiediIndirizzo(true); })
-                .show();
+                .setNegativeButton("Cambia indirizzo", (d, w) -> { erroreMostrato = false; chiediIndirizzo(true); });
+        if (prefs.getString("mac", null) != null) {
+            b.setNeutralButton("Sveglia il PC", (d, w) -> { erroreMostrato = false; svegliaPc(); });
+        }
+        b.show();
+    }
+
+    /** Wake on LAN: «pacchetto magico» (6×FF + 16 volte il MAC) in broadcast sulla rete di casa, porte 9 e 7. */
+    private void svegliaPc() {
+        final String mac = prefs.getString("mac", null);
+        final String casa = prefs.getString(CHIAVE_INDIRIZZO, "");
+        if (mac == null) return;
+        Toast.makeText(this, "Sveglio il PC… riprovo tra 20 secondi", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            try {
+                byte[] m = new byte[6];
+                String[] parti = mac.split(":");
+                for (int i = 0; i < 6; i++) m[i] = (byte) Integer.parseInt(parti[i], 16);
+                byte[] dati = new byte[6 + 16 * 6];
+                for (int i = 0; i < 6; i++) dati[i] = (byte) 0xFF;
+                for (int i = 6; i < dati.length; i += 6) System.arraycopy(m, 0, dati, i, 6);
+                List<String> destinazioni = new ArrayList<>();
+                destinazioni.add("255.255.255.255");
+                String host = Uri.parse(casa).getHost();
+                if (host != null && host.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
+                    destinazioni.add(host.substring(0, host.lastIndexOf('.')) + ".255");
+                }
+                try (DatagramSocket s = new DatagramSocket()) {
+                    s.setBroadcast(true);
+                    for (int giro = 0; giro < 3; giro++) {
+                        for (String d : destinazioni) {
+                            InetAddress a = InetAddress.getByName(d);
+                            s.send(new DatagramPacket(dati, dati.length, a, 9));
+                            s.send(new DatagramPacket(dati, dati.length, a, 7));
+                        }
+                        Thread.sleep(300);
+                    }
+                }
+            } catch (Exception e) { /* niente: si riprova comunque */ }
+        }).start();
+        web.postDelayed(() -> web.reload(), 20000);
     }
 
     private class Navigazione extends WebViewClient {
@@ -338,6 +381,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void statoRiproduzione(boolean si) {
             inRiproduzione = si;
             runOnUiThread(MainActivity.this::aggiornaPip);
+        }
+
+        @JavascriptInterface public void memorizzaSveglia(String mac) {
+            if (mac != null && mac.matches("([0-9A-F]{2}:){5}[0-9A-F]{2}")) prefs.edit().putString("mac", mac).apply();
         }
 
         @JavascriptInterface public boolean pipDisponibile() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O; }

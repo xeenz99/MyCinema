@@ -124,6 +124,7 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
     p = object.__new__(Pagine)
     p.app = SimpleNamespace(ui=SimpleNamespace(httpd_tel=object(),
                              tailscale_stato=lambda: {"attivo": True, "nome_https": "https://my-pc.example.ts.net", "errore": ""}))
+    p._mac_pc = lambda: "AA:BB:CC:DD:EE:FF"
     p._indirizzi_telefono = lambda: [{"dove": "Indirizzo sicuro (HTTPS)", "url": "https://my-pc.example.ts.net"}]
     dati = {"web_telefono": True, "web_pin": "123456", "web_tailscale_https": True, "web_sessioni": {}}
     with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati):
@@ -133,10 +134,11 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
     assert locale["indirizzi"][0]["url"].startswith("https://")
     # al telefono (già entrato col PIN) arriva solo l'indirizzo sicuro, per proporgli di passarci:
     # mai PIN, elenco indirizzi, dispositivi o stato di Tailscale
-    assert remoto == {"attivo": True, "https": "https://my-pc.example.ts.net"}
+    # (più il MAC della scheda via cavo, per il risveglio del PC dall'app Android)
+    assert remoto == {"attivo": True, "https": "https://my-pc.example.ts.net", "mac": "AA:BB:CC:DD:EE:FF"}
     dati_off = dict(dati, web_tailscale_https=False)
     with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati_off):
-        assert Pagine.p_telefono_web(p, {"_remoto": True}) == {"attivo": True, "https": ""}
+        assert Pagine.p_telefono_web(p, {"_remoto": True}) == {"attivo": True, "https": "", "mac": "AA:BB:CC:DD:EE:FF"}
     return "pagina Telefono: link HTTPS e stato disponibili localmente; al telefono solo l'indirizzo sicuro, niente altro"
 
 

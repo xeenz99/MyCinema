@@ -2701,7 +2701,7 @@ class Pagine:
                     https = stato["nome_https"]
             except Exception:
                 https = ""
-            return {"attivo": attivo, "https": https}
+            return {"attivo": attivo, "https": https, "mac": self._mac_pc()}
         ui = getattr(self.app, "ui", None)
         ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
@@ -2763,6 +2763,30 @@ class Pagine:
                 sessioni.pop(k)
         impostazioni.imposta("web_sessioni", sessioni)
         return {"ok": True, "testo": "Dispositivo scollegato."}
+
+    def _mac_pc(self):
+        """MAC della scheda via cavo del PC, per far svegliare il PC dall'app Android (Wake on LAN).
+        Letto in sottofondo (PowerShell è lento) e tenuto per un'ora; finché non c'è restituisce ""."""
+        ora = time.time()
+        cache = getattr(self, "_mac_cache", None)
+        if cache and ora - cache[1] < 3600:
+            return cache[0]
+        if not getattr(self, "_mac_in_lettura", False):
+            self._mac_in_lettura = True
+
+            def leggi():
+                mac = ""
+                try:
+                    from core import streaming
+                    sc = streaming.scheda_di_rete() or {}
+                    m = re.sub(r"[^0-9A-Fa-f]", "", str(sc.get("mac") or ""))
+                    mac = ":".join(m[i:i + 2] for i in range(0, 12, 2)).upper() if len(m) == 12 else ""
+                except Exception:
+                    logging.debug("MAC per il risveglio", exc_info=True)
+                self._mac_cache = (mac, time.time())
+                self._mac_in_lettura = False
+            threading.Thread(target=leggi, daemon=True, name="mac-risveglio").start()
+        return cache[0] if cache else ""
 
     def a_telefono_link(self, c):
         from core import notifiche_tel

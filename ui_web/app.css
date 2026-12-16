@@ -1069,7 +1069,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 }
 
 @media (hover: none) {
-  .card .sopra { opacity: 1; background: linear-gradient(0deg, rgba(5, 5, 9, .78), transparent 58%); }
+  .card .sopra { display: none; }
   .card .sopra-trama, .card .sopra-play { display: none; }
   .card:hover, .consiglio:hover, .uscito:hover { transform: none; }
 }
@@ -1864,3 +1864,11 @@ body.pc-pieno .player-web.comandi-nascosti { cursor: none; }
 /* niente zoom col pizzico (Safari ignora user-scalable=no): si scorre e si tocca, ma due dita non ingrandiscono */
 html, body { touch-action: pan-x pan-y; }
 .player-web { touch-action: pan-x pan-y; }
+
+/* Il conteggio resta fuori dalla copertina, anche nelle griglie più strette. */
+.card .episodi-mancanti {
+  align-self: flex-start; max-width: 100%; margin-top: 6px; padding: 3px 8px;
+  color: #ffce89; background: rgba(235, 159, 53, .13); border-radius: 6px;
+  font-size: 12px; line-height: 1.4; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.card .pronti-pc { color: var(--tenue); font-size: 12px; line-height: 1.4; margin-top: 4px; }

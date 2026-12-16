@@ -167,7 +167,11 @@ def confronta(stagioni_locali, scheda, oggi=None):
     for st in sorted(set(per_stagione) | set(stagioni_locali)):
         hai = sorted(stagioni_locali.get(st, {}))
         mancano, arrivo, usciti = [], [], 0
+        contati = set()
         for e in sorted(per_stagione.get(st, []), key=lambda x: x["number"]):
+            if e["number"] in contati:
+                continue
+            contati.add(e["number"])
             data = _data(e.get("airdate"))
             if data and data > oggi:
                 arrivo.append((e["number"], e.get("name", ""), data))

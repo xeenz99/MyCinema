@@ -53,6 +53,26 @@ def verifica_player(pagina, uscita, nome):
     pagina.locator("#player-web").wait_for(state="detached")
 
 
+def verifica_locandine(pagina, uscita, nome):
+    pagina.evaluate("""() => {
+        const serie = {tipo:'serie', id:'dexter', titolo:'Dexter', voto:8.6, episodi:12, totale:96,
+          per_stagione:Array.from({length:8},(_,i)=>({n:i+1,visti:0,totale:12,hai:i?0:12})),
+          mancanti:84, disponibili_da_vedere:12, visti:0};
+        const libri = [serie];
+        document.body.innerHTML = '<main class="pagina-elenco" style="padding:16px"><div class="griglia">' +
+          libri.map(t=>cardTitolo(t)).join('') + '</div></main>';
+    }""")
+    pagina.mouse.move(1, 1)
+    pagina.wait_for_timeout(250)
+    prima = pagina.locator(".card").first
+    badge = prima.locator(".episodi-mancanti")
+    assert badge.inner_text() == "84 mancanti"
+    assert prima.locator(".pronti-pc").inner_text() == "12 da vedere sul PC"
+    imm = prima.locator(".imm").bounding_box()
+    assert badge.bounding_box()["y"] >= imm["y"] + imm["height"]
+    pagina.locator(".griglia").screenshot(path=uscita / f"locandine-{nome}.png")
+
+
 def main():
     uscita = Path(sys.argv[1])
     uscita.mkdir(parents=True, exist_ok=True)
@@ -67,6 +87,7 @@ def main():
             pagina.goto("http://mycinema.test/")
             pagina.wait_for_timeout(300)
             verifica_player(pagina, uscita, nome)
+            verifica_locandine(pagina, uscita, nome)
             pagina.close()
         browser.close()
 

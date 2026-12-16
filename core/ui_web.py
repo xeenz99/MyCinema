@@ -111,31 +111,44 @@ class Dati:
 
     def _serie_breve(self, s):
         i = s.get("info") or {}
-        eps = sum(len(v) for v in s["locale"].values())
         prossimo = i.get("prossimo")
-        # tutti gli episodi già usciti (anche delle stagioni che non hai per niente), non solo quelli sul disco
-        conf = {st: v for st, v in (s.get("stagioni") or {}).items() if st}
-        totale = max(sum(v.get("totale") or 0 for v in conf.values()), eps)
-        mancanti = sum(len(v.get("mancano") or []) for v in conf.values()) if conf else s.get("mancanti", 0)
-        da_vedere = None   # il primo episodio che hai sul PC e non hai ancora visto
-        for st in sorted(s["locale"]):
-            visti_st = set((conf.get(st) or {}).get("visti") or [])
-            libero = next((n for n in sorted(s["locale"][st]) if n not in visti_st), None)
-            if st and libero is not None:
-                da_vedere = {"st": st, "ep": libero}
-                break
-        if conf:
-            per_stagione = [{"n": st, "totale": max(v.get("totale") or 0, len(v.get("hai") or [])),
-                             "visti": len(v.get("visti") or []), "hai": len(v.get("hai") or [])}
-                            for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
-        else:
-            per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
+        locali = s["locale"]
+        conf = s.get("stagioni") or {}
+        eps = totale = mancanti = disponibili = visti = 0
+        per_stagione = []
+        da_vedere = None
+        for st in sorted(set(locali) | set(conf)):
+            if not st:   # Gli speciali non alterano i contatori delle stagioni regolari.
+                continue
+            dati = conf.get(st) or {}
+            presenti = set(locali.get(st, {}))
+            guardati = set(dati.get("visti") or [])
+            futuri = {e[0] for e in dati.get("arrivo") or []}
+            assenti = {e[0] for e in dati.get("mancano") or []} - presenti - guardati - futuri
+            pronti = presenti - guardati
+            if pronti and da_vedere is None:
+                da_vedere = {"st": st, "ep": min(pronti)}
+            n = max(dati.get("totale") or 0, len(presenti | guardati | assenti))
+            if n:
+                per_stagione.append({"n": st, "totale": n, "visti": len(guardati), "hai": len(presenti)})
+            totale += n
+            eps += len(presenti)
+            mancanti += len(assenti)
+            disponibili += len(pronti)
+            visti += len(guardati)
+        if not conf:
+            mancanti = s.get("mancanti", 0)
+            visti = s.get("n_visti", 0)
+            disponibili = max(0, eps - visti)
+            totale = max(totale + mancanti, visti)
+            if not disponibili:
+                da_vedere = None
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
-                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale), "aggiunto": aggiunto,
+                "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,

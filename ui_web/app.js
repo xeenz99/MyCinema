@@ -133,7 +133,9 @@ function cardTitolo(t, opz = {}) {
   let badge = "";
   if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
   else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">Visto</span>';
-  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} mancanti</span>`;
+  const mancanti = t.mancanti > 0
+    ? `<div class="episodi-mancanti" title="Episodi usciti, assenti dal PC e non ancora visti">${t.mancanti} ${t.mancanti === 1 ? "mancante" : "mancanti"}</div>` +
+      (t.disponibili_da_vedere ? `<div class="pronti-pc">${t.disponibili_da_vedere} da vedere sul PC</div>` : "") : "";
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
   const tot = t.totale || t.episodi;
@@ -166,7 +168,7 @@ function cardTitolo(t, opz = {}) {
       ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}${elencoSt}</div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div></a>`;
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>${mancanti}</a>`;
 }
 // titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
 function cardEx(t) {
@@ -506,7 +508,7 @@ function disegnaStagioni() {
     segnaVisto(STAGIONE.n, tutti, !giaTutti);
   });
   const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
-  const mancanti = stCorr ? stCorr.episodi.filter((e) => !e.hai) : [];
+  const mancanti = stCorr ? stCorr.episodi.filter((e) => !e.hai && !e.visto && !e.arrivo) : [];
   const bl = $("#b-lista");
   if (mancanti.length) {
     bl.hidden = false;
@@ -720,7 +722,7 @@ async function paginaElenco(tipo) {
   const ex = (HOME.ex || {})[tipo] || [];
   const tutti = sulPc.concat(ex);
   const filtri = (tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
-    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]])
+    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi mancanti"]])
     .concat(ex.length ? [["sul_pc", "Sul PC"], ["ex", "Non più sul PC"]] : []);
   const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
   FILTRI_ELENCO[tipo] = filtro;

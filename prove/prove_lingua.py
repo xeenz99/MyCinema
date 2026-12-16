@@ -256,7 +256,7 @@ class ProveLingua(unittest.TestCase):
             "phonepage.browse", "phonepage.copy_what", "phonepage.names",
             "phonepage.preview_names", "phonepage.wifi", "phonepage.enable_wifi",
             "phonepage.pair_wireless", "phonepage.ready", "phonepage.sync_now",
-            "phonepage.check_differences", "phonepage.stop", "phonepage.log",
+            "phonepage.check_differences", "phonepage.stop", "phonepage.log", "phonepage.skip_existing", "phonepage.same_name_size", "phonepage.mirror", "phonepage.mycinema_only", "phonepage.faster", "phonepage.both_connected", "phonepage.last_wifi", "phonepage.log_empty", "phonepage.searching_phone", "phonepage.phone_storage", "phonepage.up", "phonepage.no_subfolders", "phonepage.new_folder_name", "phonepage.create", "phonepage.use_folder", "phonepage.pairing", "phonepage.connected_wifi",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):

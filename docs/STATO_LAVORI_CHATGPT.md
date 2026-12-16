@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` (aggiornamento regole beta.10) (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
+- HEAD aggiornato: `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca` (regole beta.10 e divieto riattivazione zoom col pizzico) (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -66,7 +66,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Prossimo numero beta disponibile a ChatGPT: **beta.11**.
 - Confermato annullamento della correzione schermo intero PC: già inclusa nella beta.9; lasciare intatto `chatgpt/schermo-intero-pc`.
 - Restano invariati ordine, divieti, audit touch 40×32 px/testo 12 px e procedura beta: pubblicazione beta.11+ solo con blocchi revisionati/ammessi, sei prove verdi e pre-release.
-- Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nel commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914`.
+- Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nei commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` e `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca`; verificata la regola che mantiene `maximum-scale=1`, `user-scalable=no` e `setSupportZoom(false)`.
 
 ## Prossimo passo
 Prima di proseguire rileggere le istruzioni aggiornate e questo registro; chiudere il Blocco 24, risolvendo l'audit DOM `foto_web.py` e verificando le CI. Poi preparare `chatgpt/consigliati` da Blocco 24 + hardening aggiornato. Nessun lavoro sullo schermo intero PC.

@@ -530,5 +530,14 @@
   "cons.restored": "Titoli scartati rimessi tra i consigli",
   "activity.disk_prompt": "Premi «Controlla» per vedere i programmi che stanno leggendo o scrivendo di più sul disco (e in rete).",
   "streaming.largest_files": "File più grandi",
-  "streaming.space_scan_prompt": "Avvia una scansione per vedere quanto spazio occupa la libreria, quali cartelle pesano di più e i file più grandi. La scansione non cambia i tuoi contenuti."
+  "streaming.space_scan_prompt": "Avvia una scansione per vedere quanto spazio occupa la libreria, quali cartelle pesano di più e i file più grandi. La scansione non cambia i tuoi contenuti.",
+  "settings.cleanup_none": "Niente da pulire: non ci sono file già visti da cancellare.",
+  "settings.start_with_windows": "MyCinema partirà con Windows",
+  "settings.no_start_windows": "MyCinema non partirà più con Windows",
+  "settings.up_to_date_title": "Sei aggiornato",
+  "settings.up_to_date_body": "Hai già l'ultima versione ({version}). Ecco le novità di questa versione:",
+  "settings.changes": "Miglioramenti e correzioni.",
+  "settings.update_later": "Più tardi",
+  "settings.update_now": "Aggiorna ora",
+  "settings.downloading_update": "Scarico l'aggiornamento: MyCinema si riaprirà da solo"
 }

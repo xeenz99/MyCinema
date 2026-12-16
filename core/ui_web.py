@@ -366,6 +366,21 @@ class Dati:
                 v["sfondo"] = _img(sf)
 
     # ------------------------------------------------------------------ scheda serie
+    def _episodio_a_meta(self, s):
+        """(stagione, episodio) dell'episodio di questa serie in «Continua a guardare» di Jellyfin, o None."""
+        from core import visti
+        try:
+            a = self.arc()
+            chiavi = {catalogo.chiave(s.get("nome") or ""), catalogo.chiave((s.get("info") or {}).get("nome") or "")}
+            chiavi.discard(catalogo.chiave(""))
+            for v in ((a.attivita or {}).get("continua") or []):
+                if v.get("tipo") == "episodio" and catalogo.chiave(visti.nome_serie(v)) in chiavi \
+                        and v.get("stagione") is not None and v.get("episodio") is not None:
+                    return int(v["stagione"]), int(v["episodio"])
+        except Exception:
+            logging.debug("episodio a metà", exc_info=True)
+        return None
+
     def serie(self, sid):
         from core import media, visti
         s = self._trova_serie(sid)
@@ -405,6 +420,12 @@ class Dati:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
             stagioni.append({"n": st, "episodi": eps, "hai": sum(1 for x in eps if x["hai"]),
                              "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})
+        # Un episodio lasciato a metà (in Jellyfin, da qualsiasi dispositivo) vale più del «primo non visto»:
+        # «Continua» deve riprendere da lì, anche se MyCinema lo ha già segnato come visto.
+        a_meta = self._episodio_a_meta(s)
+        if a_meta and a_meta[1] in s["locale"].get(a_meta[0], {}):
+            e = per_st.get(a_meta[0], {}).get(a_meta[1], {})
+            prossimo_da_vedere = {"st": a_meta[0], "ep": a_meta[1], "titolo": e.get("name") or "", "a_meta": True}
         i = s.get("info") or {}
         return dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                     i.get("fonte") == "tmdb" else None, url=i.get("url"))

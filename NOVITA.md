@@ -13,6 +13,7 @@ Sesta beta della 1.8.0: il mini-player, nuovi comandi nel player e qualche comod
 - **Dopo «Sveglia il PC» MyCinema si riapre appena il PC risponde**, senza più aspettare 20 secondi fissi.
 - **Barretta sotto «Continua»** nella scheda di serie e film: mostra a che punto eri arrivato e quanti minuti mancano.
 - **«Continua a guardare» giusto anche sul PC** dopo aver guardato dal telefono, pure se esci dall'app senza chiudere il video; tornando sulla finestra del PC la Home si aggiorna da sola.
+- **«Continua» riprende l'episodio lasciato a metà** (anche sul telefono), invece di proporre quello dopo.
 - **Telefoni collegati riconoscibili:** ogni accesso dice con cosa è entrato (App MyCinema, Chrome, Samsung Internet, icona sulla Home…) e, quando il telefono lo dice, il modello.
 - **Più sicurezza:** la notifica «Apri MyCinema sul telefono» non contiene più il PIN.
 

@@ -780,6 +780,26 @@ class ProvePlayer(unittest.TestCase):
                             risultato = dati.serie("serie-test")
         self.assertIsNone(risultato["prossimo_da_vedere"])
 
+    def test_continua_riprende_l_episodio_a_meta_anche_se_segnato_visto(self):
+        # E13 segnato visto in MyCinema ma lasciato a metà sul telefono: «Continua» è E13, non E14.
+        from core.ui_web import Dati
+        dati = Dati.__new__(Dati)
+        serie = {"nome": "Death Note", "info": {},
+                 "locale": {1: {n: rf"C:\Media\E{n}.mkv" for n in range(1, 16)}}}
+        dati._trova_serie = lambda ident: serie
+        dati._serie_breve = lambda valore: {}
+        arc = type("A", (), {"attivita": {"continua": [
+            {"tipo": "episodio", "serie": "Death Note", "stagione": 1, "episodio": 13, "percentuale": 48}]}})()
+        dati.arc = lambda: arc
+        with patch("core.media.scheda_serie", return_value={}), patch("core.media._carica_cache", return_value={}), \
+                patch("core.media._data", return_value=None), patch("core.visti.carica", return_value={}), \
+                patch("core.visti.episodi_visti", return_value={(1, n) for n in range(1, 14)}), \
+                patch("core.visti.nome_serie", side_effect=lambda v: v["serie"]):
+            risultato = dati.serie("death-note")
+        p = risultato["prossimo_da_vedere"]
+        self.assertEqual((p["st"], p["ep"]), (1, 13))
+        self.assertTrue(p["a_meta"])
+
 
 
 class ProveFineVisione(unittest.TestCase):

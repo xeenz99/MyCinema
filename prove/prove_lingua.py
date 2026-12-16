@@ -271,9 +271,9 @@ class ProveLingua(unittest.TestCase):
         with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
             js = f.read()
         chiavi = (
-            "web.tutti", "web.tutte_serie", "web.visti", "web.in_corso",
+            "web.tutti", "web.tutte_serie", "web.visti", "web.di", "web.in_corso",
             "web.da_iniziare", "web.finite", "web.con_episodi_da_scaricare",
-            "web.sul_pc", "web.filtri_per", "web.nessun_titolo_filtro",
+            "web.sul_pc", "web.filtri_per", "web.libreria_non_pronta", "web.nessun_titolo_filtro",
             "web.prova_altro_filtro", "web.mostra_tutti", "web.quando_aggiungerai",
             "web.risultati", "web.tutta_libreria", "web.nella_tua_libreria",
             "web.nella_libreria_online", "web.righe_cerca_online",

@@ -240,20 +240,20 @@ async function spostaSu(sessione, titolo) {
 function finestraPulizia(p) {
   let gruppo = null;
   const righe = p.voci.map((v, i) => {
-    let t = "";
-    if (v.gruppo !== gruppo) { gruppo = v.gruppo; t = `<div class="gruppo-titolo">${esc(gruppo)}</div>`; }
-    return t + `<label class="spunta"><input type="checkbox" data-i="${i}" ${v.sicuro ? "checked" : ""}>
+    let titoloGruppo = "";
+    if (v.gruppo !== gruppo) { gruppo = v.gruppo; titoloGruppo = `<div class="gruppo-titolo">${esc(gruppo)}</div>`; }
+    return titoloGruppo + `<label class="spunta"><input type="checkbox" data-i="${i}" ${v.sicuro ? "checked" : ""}>
       <span class="corpo">${esc(v.titolo)}${v.sicuro ? "" : `<small class="warn">${esc(v.fonte)}</small>`}</span><span class="etic dim">${esc(v.peso)}</span></label>`;
   }).join("");
   apriModale(t("page.gia_visti_cancello", "Already watched: delete them?"), `<p class="nota">${t("page.gia_visti_descrizione", "The checked items are finished. Check the others yourself; they remain marked as watched.")}</p><div>${righe}</div>
     <div class="piede"><label class="opzione" style="border:0;padding:0;margin-right:auto"><span class="interr"><input type="checkbox" id="pul-cestino" ${p.cestino ? "checked" : ""}><i></i></span>
       <span class="testo-op">${t("page.cestino_recuperabile", "In Recycle Bin (can be restored)")}</span></label>
-      ${bp("Tienili, non chiedere più", 'id="pul-tieni"', "fantasma")}${bp(t("page.cancella", "Delete"), 'id="pul-canc"', "primario")}</div>`, true);
+      ${bp(t("page.tienili_non_chiedere", "Keep them"), 'id="pul-tieni"', "fantasma")}${bp(t("page.cancella", "Delete"), 'id="pul-canc"', "primario")}</div>`, true);
   const scelti = () => $$("#modale-corpo input[data-i]").filter((c) => c.checked).map((c) => p.voci[+c.dataset.i]);
   const conta = () => {
     const s = scelti();
     const byte = s.reduce((a, v) => a + v.byte, 0);
-    $("#pul-canc").textContent = `Cancella ${s.length} (${byte >= 1073741824 ? (byte / 1073741824).toFixed(1) + " GB" : Math.round(byte / 1048576) + " MB"})`;
+    $("#pul-canc").textContent = `${t("page.cancella", "Delete")} ${s.length} (${byte >= 1073741824 ? (byte / 1073741824).toFixed(1) + " GB" : Math.round(byte / 1048576) + " MB"})`;
     $("#pul-canc").disabled = !s.length;
   };
   $$("#modale-corpo input[data-i]").forEach((c) => c.addEventListener("change", conta));

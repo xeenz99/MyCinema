@@ -160,6 +160,9 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
     # solo le aperture di pagina passano dal service worker (avviso «Il PC non risponde» generato al volo)
     assert 'e.request.mode !== "navigate"' in sw
     assert "caches.open" not in sw and "cache.put" not in sw and "cache.add" not in sw
+    assert 'new URL(self.location.href).searchParams.get("lang")' in sw
+    assert 'TESTI_OFFLINE.titolo' in sw and 'TESTI_OFFLINE.descrizione' in sw
+    assert 'TESTI_OFFLINE.sveglia' in sw and 'TESTI_OFFLINE.nota' in sw
     assert "/api/" not in sw and "/api/video/" not in sw
     with open(os.path.join(root, "ui_web", "pagine.js"), encoding="utf-8") as f:
         js = f.read()

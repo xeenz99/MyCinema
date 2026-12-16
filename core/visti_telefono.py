@@ -85,7 +85,7 @@ def chiedi(copiati, app=None, stop=None):
         gruppo = voci[i:i + 3]
         if len(gruppo) == 1:
             testo = f"{gruppo[0][0]}\n" + lingua.t("notifica.telefono.singolo")
-            pulsanti = [("✓ L'ho visto", f"visto:{gruppo[0][2]}")]
+            pulsanti = [(lingua.t("notifica.telefono.visto"), f"visto:{gruppo[0][2]}")]
         else:
             testo = "\n".join(n for n, _, _ in gruppo) + "\n" + lingua.t("notifica.telefono.gruppo")
             pulsanti = [(f"✓ {b[:20]}", f"visto:{t}") for _, b, t in gruppo]

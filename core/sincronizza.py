@@ -1,7 +1,7 @@
 """Sincronizzazione di una cartella del PC verso una cartella del telefono Android (via cavo, ADB).
 
 - Copia solo i file nuovi o di dimensione diversa.
-- Ogni file viene copiato come "nome.part" e rinominato solo a copia finita:
+- Ogni file viene copiato in un file temporaneo univoco e rinominato solo a copia finita:
   sul telefono compaiono solo file completi.
 - Facoltativo: toglie dal telefono i file che non ci sono più sul PC (solo nella cartella sincronizzata).
 """
@@ -13,6 +13,7 @@ import posixpath
 import subprocess
 import threading
 import time
+import uuid
 
 from . import android, catalogo, percorsi_profili
 
@@ -66,6 +67,7 @@ def piano(locali, remoti, specchio=False, copiati_prima=()):
     i file che c'erano già sul telefono non vengono mai toccati.
     """
     da_copiare = sorted(rel for rel, (dim, _) in locali.items() if remoti.get(rel) != dim)
+    # Solo per informazione. L’estensione non prova che siano file nostri.
     parziali = sorted(rel for rel in remoti if rel.endswith(".part"))
     nostri = set(copiati_prima)
     da_togliere = sorted(rel for rel in remoti
@@ -267,7 +269,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         from core import telefono_scelta
         visti_via = [r for r in telefono_scelta.da_togliere([r for r in remoti if r in nostri], tutti_pc)
                      if r in remoti]
-    da_copiare, da_togliere, parziali = piano(locali, remoti, specchio, nostri)
+    da_copiare, da_togliere, _ = piano(locali, remoti, specchio, nostri)
     da_togliere = [r for r in da_togliere if r not in visti_via]
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
         android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
@@ -276,9 +278,6 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         log(f"  – già visto, tolto dal telefono: {rel}")
     if visti_via:
         _salva_copiati(tel_id, cartella_tel, nostri)
-
-    for rel in parziali if not stop.is_set() else []:  # copie interrotte la volta precedente
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
 
     # file già copiati da MyCinema con un altro nome (es. dopo aver cambiato l'ordine delle serie):
     # li rinomino sul telefono invece di ricopiarli
@@ -387,7 +386,9 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 # il cavo (più veloce) prende i file grandi, il Wi-Fi quelli piccoli
                 rel = coda.popleft() if principale else coda.pop()
                 finale = f"{cartella_tel}/{rel}"
-                temp = finale + ".part"
+                # Un altro programma potrebbe già usare nome.part. Solo questo
+                # tentativo può rimuovere il proprio temporaneo in caso di errore.
+                temp = posixpath.join(posixpath.dirname(finale), f".mycinema-{uuid.uuid4().hex}.part")
                 in_corso[rel] = (strada, temp)
             dim, locale = locali[rel]
             try:
@@ -404,7 +405,12 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                         _push(strada, locale, temp, timeout=durata, stop=stop)
                 else:
                     _push(strada, locale, temp, timeout=durata, stop=stop)
-                android.shell(f"mv -f {q(temp)} {q(finale)}", strada, stop=stop)
+                if _dimensione_remota(strada, temp, stop=stop) != dim:
+                    raise RuntimeError("Copia incompleta sul telefono")
+                # adb può terminare senza restituire l'errore del comando remoto.
+                esito = android.shell(f"mv -f {q(temp)} {q(finale)} && echo completato", strada, stop=stop)
+                if esito.strip() != "completato":
+                    raise RuntimeError("Il telefono non ha confermato il salvataggio")
                 with blocco:
                     nostri.add(rel)
                     _salva_copiati(tel_id, cartella_tel, nostri)

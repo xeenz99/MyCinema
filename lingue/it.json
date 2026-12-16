@@ -443,5 +443,19 @@
   "phonepage.pair_title": "Associa il telefono via Wi-Fi",
   "phonepage.pair_code": "Codice di 6 cifre",
   "phonepage.pair_ip_port": "Indirizzo IP e porta (schermata Debug wireless)",
-  "phonepage.pair_action": "Associa e collega"
+  "phonepage.pair_action": "Associa e collega",
+  "files.title": "Controllo file",
+  "files.subtitle_account": "Account sottotitoli…",
+  "files.sync_subtitles": "Sincronizza sottotitoli",
+  "files.scan_library": "Controlla la libreria",
+  "files.need_jellyfin_title": "Serve Jellyfin per leggere le tracce dei file",
+  "files.need_jellyfin_body": "Installalo da «TV e streaming»: include gli strumenti (ffprobe/ffmpeg) usati per il controllo.",
+  "files.scan_prompt_title": "Premi «Controlla la libreria»",
+  "files.scan_prompt_body": "Leggo le tracce audio, video e sottotitoli di ogni file. La prima scansione richiede qualche minuto; in seguito controllo solo i file nuovi.",
+  "files.checked": "file controllati",
+  "files.perfect": "perfetti",
+  "files.issues": "con qualcosa da sapere",
+  "files.fix_audio": "Sistema audio",
+  "files.download_subtitles": "Scarica sottotitoli",
+  "files.description": "Audio, sottotitoli e compatibilità con la TV."
 }

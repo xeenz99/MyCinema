@@ -8,9 +8,10 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Riprendi sempre dal punto giusto:** il player avvisa Jellyfin di dove sei arrivato, così se inizi sul telefono e continui sulla TV (o viceversa) «Riprendi» parte da lì, e a fine episodio risulta visto.
 - **Sicuro anche dal telefono:** il video passa sempre dal PC con il tuo PIN; il telefono non riceve mai chiavi o indirizzi di Jellyfin.
 - **Impostazioni più chiare:** divise in sette sezioni (Generale, Visione, Pulizia e spazio, Notifiche, Telefono, Profili, Backup e versioni) con un menu e una ricerca, invece di un'unica pagina lunghissima.
-- **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera.
+- **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera. Aperta dall'icona è già a schermo intero: i video partono senza l'avviso di Chrome «trascina dall'alto…» e senza l'indirizzo in alto.
 - **Esplora per genere:** tocca «Dramma», «Commedia» o un altro genere per vedere tutti i film, le serie e gli anime di quel genere, con filtri per tipo e per ordine, più i suggerimenti da scoprire.
 - **Jellyfin con lo stile di MyCinema sulla TV:** un interruttore in Impostazioni › Visione applica a Jellyfin colori e caratteri simili a MyCinema; si spegne in un attimo e torna tutto com'era.
+- **Vetrina della Home più comoda:** sul telefono scorri col dito a destra e a sinistra tra i titoli in evidenza; sul PC compaiono due frecce ai lati passando col mouse.
 - **Generi in italiano:** spariti «Action & Adventure», «Sci-Fi & Fantasy» e simili.
 - **«Da recuperare» cliccabile:** tocca un titolo per aprirne la scheda.
 - **Elenchi sempre aggiornati e più veloci:** un film cancellato dalla pulizia automatica non resta più negli elenchi, e la Home si apre più in fretta con librerie grandi.

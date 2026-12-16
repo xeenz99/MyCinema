@@ -204,6 +204,8 @@ async function paginaHome() {
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
+      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="Titolo precedente">${ICONE.sx}</button>
+      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="Titolo successivo">${ICONE.dx}</button>` : ""}
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
@@ -267,6 +269,7 @@ function avviaHero(ev) {
   };
   mostra(0);
   punti.forEach((b) => b.addEventListener("click", () => { mostra(+b.dataset.vai); riparti(); }));
+  $$(".hero-freccia", hero).forEach((b) => b.addEventListener("click", () => { mostra(i + Number(b.dataset.heroPasso)); riparti(); }));
   hero.addEventListener("mouseenter", () => hero.classList.add("in-pausa"));
   hero.addEventListener("mouseleave", () => { if (!hero.contains(document.activeElement)) riparti(); });
   hero.addEventListener("focusin", () => hero.classList.add("in-pausa"));
@@ -278,19 +281,23 @@ function avviaHero(ev) {
     punti[i]?.focus();
     riparti();
   });
-  hero.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch") return;
-    toccoX = e.clientX;
+  // Scorrimento col dito: eventi touch, perché il browser annulla i pointer appena il gesto diventa uno scorrimento.
+  // Conta solo un gesto soprattutto orizzontale (in verticale la pagina scorre come sempre).
+  let toccoY = null;
+  hero.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { toccoX = null; return; }
+    toccoX = e.touches[0].clientX; toccoY = e.touches[0].clientY;
     hero.classList.add("in-pausa");
   }, { passive: true });
-  hero.addEventListener("pointerup", (e) => {
+  hero.addEventListener("touchend", (e) => {
     if (toccoX === null) return;
-    const delta = e.clientX - toccoX;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - toccoX, dy = t.clientY - toccoY;
     toccoX = null;
-    if (Math.abs(delta) > 45) mostra(i + (delta < 0 ? 1 : -1));
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) mostra(i + (dx < 0 ? 1 : -1));
     riparti();
   }, { passive: true });
-  hero.addEventListener("pointercancel", () => { toccoX = null; riparti(); }, { passive: true });
+  hero.addEventListener("touchcancel", () => { toccoX = null; riparti(); }, { passive: true });
   riparti();
 }
 function collegaFile() {
@@ -1294,7 +1301,24 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   }
   await avviaFlusso(riprendi || 0);
 }
+// App installata e aperta dall'icona: è già a schermo intero, quindi niente richiesta a Chrome (e niente suo avviso
+// «trascina dall'alto…»). Basta bloccare l'orizzontale; il tasto Indietro chiude il player grazie a una voce di cronologia.
+function appSchermoIntero() {
+  try { return matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; }
+}
 function schermoInteroOrizzontale(el, telefono = false) {
+  if (appSchermoIntero()) {
+    // il player viene registrato subito dopo questa chiamata: si aspetta la fine del codice in corso
+    if (telefono) queueMicrotask(() => {
+      if (!PLAYER || PLAYER.root !== el || PLAYER.chiuso) return;
+      el.classList.add("telefono-pieno");
+      if (!PLAYER.voceIndietro) {
+        try { history.pushState({ mycinemaPlayer: true }, "", location.href); PLAYER.voceIndietro = true; } catch (e) { /* niente */ }
+      }
+    });
+    try { const l = screen.orientation?.lock?.("landscape"); if (l && l.catch) l.catch(() => {}); } catch (e) { /* niente */ }
+    return;
+  }
   try {
     const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : null;
     if (p && p.then) p.then(() => {
@@ -1304,6 +1328,9 @@ function schermoInteroOrizzontale(el, telefono = false) {
     }).catch(() => {});
   } catch (e) { /* schermo intero non disponibile: resta nella pagina */ }
 }
+window.addEventListener("popstate", () => {
+  if (PLAYER && PLAYER.voceIndietro && !PLAYER.chiuso) { PLAYER.voceIndietro = false; chiudiPlayer(); }
+});
 document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) chiudiPlayer();
 });
@@ -1316,6 +1343,8 @@ async function chiudiPlayer() {
   if (!stato || stato.chiuso) return;
   stato.chiuso = true;
   esciSchermoIntero();
+  // chiuso con la X: toglie la voce di cronologia aggiunta all'apertura (così Indietro non «salta» una pagina)
+  if (stato.voceIndietro) { stato.voceIndietro = false; try { history.back(); } catch (e) { /* niente */ } }
   if (stato.ping) clearInterval(stato.ping);
   window.removeEventListener("pagehide", stato.pagehide);
   document.removeEventListener("keydown", stato.tasti);

@@ -19,6 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from core import android, catalogo, impostazioni
+from core import generi as _generi
 
 TITOLO_FINESTRA = "MyCinema"
 
@@ -112,7 +113,7 @@ class Dati:
             aggiunto = 0
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": (i.get("generi") or [])[:3],
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale), "aggiunto": aggiunto,
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
@@ -130,7 +131,7 @@ class Dati:
             aggiunto = 0
         return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
-                "generi": (fi.get("generi") or [])[:4], "trama": fi.get("trama") or "",
+                "generi": _generi.lista_it(fi.get("generi"), 4), "trama": fi.get("trama") or "",
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):
@@ -285,7 +286,7 @@ class Dati:
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": sc.get("generi") or [],
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
                 "episodi": 0, "totale": totale, "visti": x["visti"], "mancanti": 0,
                 "per_stagione": [], "tmdb": sc.get("tmdb")})
         for x in film:
@@ -293,7 +294,7 @@ class Dati:
             out["film"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": "film", "titolo": sc.get("titolo") or x["nome"],
                 "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or str(x.get("anno") or ""),
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": sc.get("generi") or [],
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
                 "visto": True, "tmdb": sc.get("tmdb")})
         for v in out.values():
             v.sort(key=lambda t: t["titolo"].lower())
@@ -409,7 +410,7 @@ class Dati:
             except Exception:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
-                    generi=det.get("generi") or [], trama=det.get("trama") or b["trama"],
+                    generi=_generi.lista_it(det.get("generi")), trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
 
     # ------------------------------------------------------------------ extra (lenti: a parte)
@@ -793,7 +794,7 @@ class Server:
                     if u.path not in ("/api/video/ping", "/api/video/chiudi"):
                         return self._manda(404, {"errore": "non trovato"})
                     from core.player import ErrorePlayer
-                    if set(q) - {"sid", "t"}:
+                    if set(q) - {"sid", "t", "pos", "pausa"}:
                         return self._manda(400, {"errore": "parametri non validi"})
                     try:
                         n = int(self.headers.get("Content-Length") or 0)
@@ -801,9 +802,10 @@ class Server:
                             self.rfile.read(n)
                         player = server._gestore_player()
                         sid = (q.get("sid") or [""])[0]
+                        pos = (q.get("pos") or [""])[0]
                         if u.path == "/api/video/ping":
-                            return self._manda(200, {"ok": player.ping(sid)})
-                        return self._manda(200, {"ok": player.chiudi(sid)})
+                            return self._manda(200, {"ok": player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")})
+                        return self._manda(200, {"ok": player.chiudi(sid, pos)})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                 try:

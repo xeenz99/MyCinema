@@ -201,7 +201,7 @@ class GestorePlayer:
                 da_fermare.append(self.sessions.pop(vecchio_sid))
             self.sessions[sid] = sessione
         for vecchia in da_fermare:
-            self._stop_encoding(vecchia)
+            self._termina(vecchia)
 
     def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):
         token = streaming.token_attivo()
@@ -329,6 +329,9 @@ class GestorePlayer:
             "mode": "diretta" if diretta else "conversione",
             "play": play,
             "media_source_id": media_id,
+            "audio": int(scelta_audio["Index"]) if scelta_audio is not None and scelta_audio.get("Index") is not None else None,
+            "avviata": False,
+            "pos": None,
             "start_ticks": avvio_flusso_ticks,
             "last": time.monotonic(),
             "resources": collections.OrderedDict(),
@@ -547,15 +550,93 @@ class GestorePlayer:
             righe.append(riga)
         return chr(10).join(righe) + chr(10)
 
-    def ping(self, sid):
+    @staticmethod
+    def _posizione(valore):
+        """Posizione mandata dal browser, in secondi: None se assente o non valida."""
+        if valore in (None, ""):
+            return None
+        try:
+            pos = float(valore)
+        except (TypeError, ValueError):
+            return None
+        return pos if 0 <= pos <= 86400 else None
+
+    @staticmethod
+    def _riporta(sessione, evento, pausa=False):
+        """Avvisa Jellyfin di inizio, avanzamento e fine della visione (come fanno le sue app):
+        così «Riprendi» sulla TV, «Continua a guardare» e il «visto» restano allineati."""
+        percorso = {"inizio": "/Sessions/Playing", "progresso": "/Sessions/Playing/Progress",
+                    "fine": "/Sessions/Playing/Stopped"}[evento]
+        corpo = {"ItemId": sessione["item"], "CanSeek": True, "IsPaused": bool(pausa),
+                 "PlayMethod": "DirectPlay" if sessione.get("mode") == "diretta" else "Transcode"}
+        if sessione.get("media_source_id"):
+            corpo["MediaSourceId"] = sessione["media_source_id"]
+        if sessione.get("play"):
+            corpo["PlaySessionId"] = sessione["play"]
+        if sessione.get("audio") is not None:
+            corpo["AudioStreamIndex"] = sessione["audio"]
+        if sessione.get("pos") is not None:
+            corpo["PositionTicks"] = int(sessione["pos"] * 10_000_000)
+        if evento == "progresso":
+            corpo["EventName"] = "Pause" if pausa else "TimeUpdate"
+        try:
+            richiesta = urllib.request.Request(
+                _url(percorso), data=json.dumps(corpo).encode("utf-8"), method="POST",
+                headers=dict(_h(sessione["token"], sessione.get("device")), **{"Content-Type": "application/json"}))
+            with urllib.request.urlopen(richiesta, timeout=6):
+                pass
+            return True
+        except Exception:
+            logging.debug("avanzamento Jellyfin non inviato (%s)", evento, exc_info=True)
+            return False
+
+    def _in_sottofondo(self, fn, *argomenti):
+        threading.Thread(target=fn, args=argomenti, daemon=True).start()
+
+    def _termina(self, sessione, in_sottofondo=True):
+        """Fine visione: posizione finale a Jellyfin (se era iniziata) e conversione fermata."""
+        def lavoro():
+            if sessione.get("avviata"):
+                self._riporta(sessione, "fine")
+            self._stop_encoding(sessione)
+        if in_sottofondo:
+            self._in_sottofondo(lavoro)
+        else:
+            lavoro()
+
+    def ping(self, sid, pos=None, pausa=False):
         self._session(sid)
+        pos = self._posizione(pos)
+        with self.lock:
+            sessione = self.sessions.get(sid)
+            if sessione is None:
+                raise ErrorePlayer()
+            if pos is not None:
+                sessione["pos"] = pos
+            primo = not sessione.get("avviata") and pos is not None
+            if primo:
+                sessione["avviata"] = True
+            copia = dict(sessione)
+        if pos is not None:
+            def lavoro():
+                if primo:
+                    self._riporta(copia, "inizio", pausa)
+                self._riporta(copia, "progresso", pausa)
+            self._in_sottofondo(lavoro)
         return True
 
-    def chiudi(self, sid):
+    def chiudi(self, sid, pos=None):
+        pos = self._posizione(pos)
         with self.lock:
             sessione = self.sessions.pop(sid, None)
+            if sessione is not None and pos is not None:
+                sessione["pos"] = pos
+                if not sessione.get("avviata"):
+                    sessione["avviata"] = True   # visione brevissima: la posizione va comunque salvata
+                    self._in_sottofondo(lambda s=dict(sessione): (self._riporta(s, "inizio"), self._termina(s, False)))
+                    return True
         if sessione:
-            self._stop_encoding(sessione)
+            self._termina(sessione)
         return bool(sessione)
 
     @staticmethod
@@ -590,7 +671,7 @@ class GestorePlayer:
             ]
             vecchie = [self.sessions.pop(sid) for sid in scadute]
         for sessione in vecchie:
-            self._stop_encoding(sessione)
+            self._termina(sessione)
         return len(vecchie)
 
     def _cleanup(self):
@@ -603,4 +684,4 @@ class GestorePlayer:
             vecchie = list(self.sessions.values())
             self.sessions.clear()
         for sessione in vecchie:
-            self._stop_encoding(sessione)
+            self._termina(sessione, in_sottofondo=False)

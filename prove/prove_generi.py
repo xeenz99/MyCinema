@@ -49,6 +49,21 @@ def prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti():
     return "serie, anime, film ed ex inclusi; confronto senza maiuscole/accenti"
 
 
+def prova_generi_inglesi_trovati_col_nome_italiano():
+    """Il chip mostra «Azione e avventura» (tradotto); i dati possono avere ancora «Action & Adventure»."""
+    def home():
+        d = dati_finti()
+        d["serie"][0]["generi"] = ["Action & Adventure", "Drama"]
+        return d
+    p = pagina_finta()
+    p.dati.home = home
+    with patch("core.tmdb.attivo", return_value=False):
+        r = p.p_genere({"genere": ["Azione e avventura"], "scoperta": ["0"]})
+    assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"], r["titoli"]
+    assert r["titoli"][0]["generi"] == ["Azione e avventura", "Dramma"]
+    return "genere inglese di TMDB/TVmaze trovato e mostrato in italiano"
+
+
 def prova_discover_server_side_senza_esporre_chiave():
     p = pagina_finta()
     def chiama(percorso, **_kw):
@@ -98,7 +113,7 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 
 
 def main():
-    prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti,
+    prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
              prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:

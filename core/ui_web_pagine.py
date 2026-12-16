@@ -22,6 +22,7 @@ import webbrowser
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import catalogo, impostazioni, streaming
+from core import generi as _generi
 
 MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
@@ -592,7 +593,7 @@ class Pagine:
                 return None
             img = lambda k, base=tmdb.IMG: base + r[k] if r.get(k) else None   # noqa: E731
             d = {"tmdb": tid, "voto": round(r.get("vote_average") or 0, 1) or None,
-                 "generi": [g["name"] for g in r.get("genres") or []][:4], "trama": r.get("overview") or "",
+                 "generi": _generi.lista_it([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
                  "immagine": img("poster_path"), "sfondo": img("backdrop_path", tmdb.SFONDO_GRANDE),
                  "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{tid}?language=it-IT"}
             if tipo == "film":
@@ -705,6 +706,9 @@ class Pagine:
                 if cambiato:
                     archivio.salva(archivio_locale)
 
+        # i generi si confrontano e si mostrano in italiano (TMDB/TVmaze ne lasciano alcuni in inglese)
+        for titolo in titoli:
+            titolo["generi"] = _generi.lista_it(titolo.get("generi"))
         trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
         altri = {}
         for titolo in trovati:
@@ -720,7 +724,7 @@ class Pagine:
                 risultati = []
                 for tipo_tmdb in ("movie", "tv"):
                     nomi = tmdb.generi(tipo_tmdb)
-                    ids = [gid for gid, nome in nomi.items() if normalizza(nome) == normalizza(genere)]
+                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere)]
                     for gid in ids:
                         parametri = {"sort_by": "popularity.desc", "page": 1, "with_genres": gid}
                         if tipo_tmdb == "movie":
@@ -730,7 +734,7 @@ class Pagine:
                             if not r.get("id"):
                                 continue
                             voce = tmdb._film(r) if tipo_tmdb == "movie" else tmdb._serie_breve(r)
-                            voce["generi"] = [nomi[x] for x in r.get("genre_ids") or [] if x in nomi]
+                            voce["generi"] = _generi.lista_it([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
                             risultati.append({"tipo_tmdb": tipo_tmdb, "tipo": "film" if tipo_tmdb == "movie" else
                                               ("anime" if tmdb._anime(r) else "serie"), **voce})
                 return risultati
@@ -1145,7 +1149,7 @@ class Pagine:
                     "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
                     "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                    "perche_generi": bool(i.get("perche_generi")), "generi": (i.get("generi") or [])[:4],
+                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_it(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
                     "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),

@@ -1504,3 +1504,58 @@ a.mini-poster { display: block; flex-shrink: 0; }
  .impostazioni-pannello .opzione .testo-op small{font-size:12px}
  .impostazioni-pannello .bp,.impostazioni-pannello select{min-height:40px}
 }
+/* Pulsanti al centro del video (solo con i comandi sopra il video, cioè telefono in orizzontale) */
+.player-centro { display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center; gap: 44px;
+  pointer-events: none; transition: opacity .25s; }
+.player-centro button { pointer-events: auto; width: 60px; height: 60px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
+  background: rgba(0,0,0,.45); color: #fff; font: inherit; font-size: 17px; cursor: pointer; }
+.player-centro .player-centro-play { width: 82px; height: 82px; font-size: 30px; background: rgba(0,0,0,.55); }
+/* ⚙: pannello con Audio, Sottotitoli e Guarda su TV */
+.player-pannello { position: absolute; z-index: 4; right: 14px; bottom: 96px; width: min(340px, calc(100% - 28px)); display: flex;
+  flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(14,14,20,.97); border: 1px solid rgba(255,255,255,.15); }
+.player-pannello[hidden] { display: none; }
+.player-pannello .player-traccia { display: flex; flex-direction: column; align-items: stretch; gap: 6px; max-width: none; font-size: 13px; }
+.player-pannello .player-traccia[hidden] { display: none !important; }
+.player-pannello .player-traccia select { width: 100%; max-width: none; min-height: 44px; }
+.player-pannello .bp { min-height: 44px; justify-content: center; }
+@media (max-height: 560px) {
+  .player-centro { display: flex; }
+  .player-comandi > [data-azione="play"], .player-comandi > [data-azione="indietro"], .player-comandi > [data-azione="avanti"] { display: none; }
+  .player-web.comandi-nascosti .player-centro { opacity: 0; }
+  .player-web.comandi-nascosti .player-centro button { pointer-events: none; }
+  .player-pannello { bottom: auto; top: 56px; max-height: calc(100% - 140px); overflow-y: auto; }
+}
+@media (max-width: 600px) and (min-height: 561px) {
+  .player-comandi [data-azione="ingranaggio"] { order: 6; }
+  .player-pannello { position: static; width: auto; }   /* in verticale si apre subito sotto i comandi */
+}
+.player-comandi [data-azione="ingranaggio"] { font-size: 20px; }
+
+/* Rifinitura grafica del player: icone SVG, pulsanti in vetro scuro, voce «Guarda su TV» discreta */
+.player-web button svg { width: 22px; height: 22px; display: block; flex: none; }
+.player-web .player-chiudi, .player-comandi button, .player-centro button { display: inline-flex; align-items: center; justify-content: center; }
+.player-comandi button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff;
+  transition: background .15s, transform .1s; }
+.player-comandi button:hover, .player-centro button:hover, .player-chiudi:hover { background: rgba(255,255,255,.18); }
+.player-comandi button:active, .player-centro button:active { transform: scale(.94); }
+.player-comandi button:focus-visible, .player-centro button:focus-visible, .player-chiudi:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.player-comandi [data-azione="successivo"] { gap: 8px; padding: 0 16px; font-weight: 600; }
+.player-comandi [data-azione="successivo"] svg { width: 18px; height: 18px; }
+.player-centro button svg { width: 30px; height: 30px; }
+.player-centro .player-centro-play svg { width: 40px; height: 40px; }
+.player-centro button { backdrop-filter: none; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.player-chiudi svg { width: 22px; height: 22px; }
+.player-titolo { text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.player-comandi [data-azione="barra"] { accent-color: var(--accento); cursor: pointer; }
+.player-pannello-voce { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; border: 0; border-top: 1px solid rgba(255,255,255,.1);
+  background: transparent; color: rgba(255,255,255,.82); font: inherit; font-size: 14px; text-align: left; cursor: pointer; border-radius: 0; }
+.player-pannello-voce:hover, .player-pannello-voce:focus-visible { color: #fff; }
+.player-pannello-voce svg { width: 20px; height: 20px; }
+.player-pannello .player-traccia[hidden] + .player-traccia[hidden] + .player-pannello-voce { border-top: 0; }
+.player-comandi [data-azione="indietro"], .player-comandi [data-azione="avanti"], .player-centro [data-azione="indietro"], .player-centro [data-azione="avanti"] { position: relative; }
+/* telefono a schermo intero bloccato in orizzontale: il pulsante «schermo intero» non serve */
+.player-web.telefono-pieno [data-azione="schermo"] { display: none; }
+/* Sul telefono i generi sono pulsanti da toccare: area di almeno 32 px di altezza */
+@media (max-width: 640px) {
+  .meta a.chip { display: inline-flex; align-items: center; min-height: 32px; min-width: 40px; justify-content: center; padding: 0 12px; }
+}

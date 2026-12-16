@@ -248,7 +248,7 @@ class ProveLingua(unittest.TestCase):
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
             js = f.read()
         inizio = js.index("P.telefono =")
-        fine = js.index("// parte che cambia: stato", inizio)
+        fine = js.index("// ------------------------------------------------------------------ anteprima dei nomi", inizio)
         blocco = js[inizio:fine]
         chiavi = (
             "phonepage.title", "phonepage.description", "phonepage.folders",

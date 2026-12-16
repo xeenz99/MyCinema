@@ -78,6 +78,7 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 - Non modificare alcun file in `.github/workflows/`, compresi `prove.yml`, `apk.yml` o altri workflow.
 - `core/versione.py` e `NOVITA.md` si possono modificare **solo** su branch `rilascio/*`; poiché ChatGPT non lavora su quei branch, non modificarli.
 - `android/` si può modificare esclusivamente nei Blocchi **32 e 33** e soltanto per le attività previste da quei blocchi.
+- **Zoom col pizzico disattivato:** non riattivarlo in nessuna superficie. In `ui_web/index.html` e `ui_web/accedi.html` mantenere `maximum-scale=1` e `user-scalable=no`; nella WebView Android mantenere `setSupportZoom(false)`.
 - **Audit schermate:** ogni controllo toccabile deve misurare almeno **40×32 px** e ogni testo almeno **12 px**. Applicare questi minimi già quando si aggiungono pulsanti o etichette; se necessario estendere la zona di tocco con `::before` senza ingrandire l'aspetto visivo.
 - La correzione urgente «schermo intero del player sul PC» è **annullata**: Claude l'ha già realizzata nella beta.9. Se esiste il branch `chatgpt/schermo-intero-pc`, lasciarlo intatto e non lavorarci più.
 - Non inserire mai PIN, password, token, chiavi API, segreti o credenziali nel codice, nelle prove, nei log o nei documenti. Usare esclusivamente i meccanismi sicuri già previsti (ad es. GitHub Secrets per firma APK).

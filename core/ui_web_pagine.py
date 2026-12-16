@@ -660,6 +660,7 @@ class Pagine:
         genere = str((q.get("genere") or [""])[0]).strip()[:80]
         if not genere:
             return {"errore": "Genere non valido"}
+        genere_base = _generi.it(genere)
 
         def normalizza(testo):
             testo = unicodedata.normalize("NFD", str(testo or "").casefold())
@@ -708,8 +709,9 @@ class Pagine:
 
         # i generi si confrontano e si mostrano in italiano (TMDB/TVmaze ne lasciano alcuni in inglese)
         for titolo in titoli:
-            titolo["generi"] = _generi.lista_it(titolo.get("generi"))
-        trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
+            titolo["generi"] = _generi.lista_attiva(titolo.get("generi"))
+        trovati = [t for t in titoli if any(normalizza(_generi.it(g)) == normalizza(genere_base)
+                                             for g in t.get("generi") or [])]
         altri = {}
         for titolo in trovati:
             for g in titolo.get("generi") or []:
@@ -724,7 +726,7 @@ class Pagine:
                 risultati = []
                 for tipo_tmdb in ("movie", "tv"):
                     nomi = tmdb.generi(tipo_tmdb)
-                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere)]
+                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere_base)]
                     for gid in ids:
                         parametri = {"sort_by": "popularity.desc", "page": 1, "with_genres": gid}
                         if tipo_tmdb == "movie":
@@ -767,7 +769,7 @@ class Pagine:
             except Exception as exc:
                 errore_scoperta = f"Ricerca TMDB non riuscita: {exc}"
 
-        return {"pronta": True, "genere": genere, "titoli": trovati,
+        return {"pronta": True, "genere": _generi.nome_attivo(genere_base), "titoli": trovati,
                 "altri_generi": sorted(altri.values(), key=lambda x: x.casefold()),
                 "tmdb": tmdb_attivo, "scoperta": scoperta, "errore_scoperta": errore_scoperta}
 

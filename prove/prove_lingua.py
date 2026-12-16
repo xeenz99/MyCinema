@@ -479,6 +479,25 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertEqual(catalogo["web.aggiunto_lista"], atteso)
 
+    def test_stato_jellyfin_e_guarda_su_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        chiavi = (
+            "web.watch_on", "web.watching", "web.no_jellyfin_app",
+            "web.open_jellyfin_tv_phone", "web.playing_on", "web.play_failed",
+            "web.updating_library", "web.jellyfin", "web.jellyfin_on", "web.jellyfin_off",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f'tr("{chiave}"', js)
+        self.assertNotIn('Jellyfin ${s.jellyfin ? "acceso" : "spento"}', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
+
     def test_installer_localizza_interfaccia_e_messaggi_in_italiano_e_inglese(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "installer", "MyCinema.iss"), encoding="utf-8") as f:

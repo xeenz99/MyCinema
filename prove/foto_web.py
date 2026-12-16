@@ -17,6 +17,13 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
+PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
+if PARTE not in ("tutto", "schermate", "390", "412"):
+    raise SystemExit("Parte delle prove web non valida")
+FOTO = PARTE in ("tutto", "schermate")
+MISURE = PARTE in ("tutto", "390", "412")
+MISURE_390 = PARTE in ("tutto", "390")
+RAPPORTO = "risposte.json" if PARTE == "tutto" else f"risposte-{PARTE}.json"
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
 
 
@@ -409,7 +416,7 @@ _esposte = {n: t for n, t in _remote.items() if t}
 assert not _esposte, f"dati del PC esposti al telefono: {_esposte}"
 assert len(_remote) >= 15, f"troppe pagine saltate: {_saltate}"
 
-with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
+with open(os.path.join(USCITA, RAPPORTO), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
 
 if "--resta" in sys.argv:   # solo per provarla a mano: il server resta acceso
@@ -632,20 +639,21 @@ def verifica_chiavi_impostazioni_nel_blocco():
 
 print("browser:", edge)
 
-# Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
-url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"
-cmd_test_generi = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
-                   f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=900,700",
-                   "--virtual-time-budget=12000", "--dump-dom", url_test_generi]
-r_test_generi = subprocess.run(cmd_test_generi, timeout=90, capture_output=True, text=True, encoding="utf-8", errors="replace")
-match_test_generi = re.search(r'<pre id="prova-generi"[^>]*>(.*?)</pre>', r_test_generi.stdout or "", re.S)
-if not match_test_generi:
-    raise SystemExit("Prova JS Generi: output browser assente")
-test_generi = json.loads(html.unescape(match_test_generi.group(1)))
-if not all(test_generi.values()):
-    raise SystemExit(f"Prova JS Generi non superata: {test_generi}")
-esiti["prova_js_generi"] = test_generi
-print("prova JS Generi: chip, filtri e accenti OK")
+if FOTO:
+    # Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
+    url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"
+    cmd_test_generi = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
+                       f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=900,700",
+                       "--virtual-time-budget=12000", "--dump-dom", url_test_generi]
+    r_test_generi = subprocess.run(cmd_test_generi, timeout=90, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    match_test_generi = re.search(r'<pre id="prova-generi"[^>]*>(.*?)</pre>', r_test_generi.stdout or "", re.S)
+    if not match_test_generi:
+        raise SystemExit("Prova JS Generi: output browser assente")
+    test_generi = json.loads(html.unescape(match_test_generi.group(1)))
+    if not all(test_generi.values()):
+        raise SystemExit(f"Prova JS Generi non superata: {test_generi}")
+    esiti["prova_js_generi"] = test_generi
+    print("prova JS Generi: chip, filtri e accenti OK")
 
 pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/serie/{sid}"),
           ("04_film", f"#/film/{fid}"), ("05_elenco_serie", "#/elenco/serie"), ("06_elenco_film", "#/elenco/film"),
@@ -664,177 +672,180 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("29_genere_dramma", "#/genere/Dramma")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
-for nome, hash_ in pagine:
-    if nome in schede_tv:
-        impostazioni.imposta("streaming_scheda", schede_tv[nome])
-    dest = os.path.join(USCITA, f"{nome}.png")
-    altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                               "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono", "29_genere_dramma") else 900
-    cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
-           f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
-    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    verifica_screenshot(dest, nome)
-    errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
-    print(nome, os.path.exists(dest), errori_js[:5])
-    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+if FOTO:
+    for nome, hash_ in pagine:
+        if nome in schede_tv:
+            impostazioni.imposta("streaming_scheda", schede_tv[nome])
+        dest = os.path.join(USCITA, f"{nome}.png")
+        altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
+                                   "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono", "29_genere_dramma") else 900
+        cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
+               f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+        verifica_screenshot(dest, nome)
+        errori_js = [riga for riga in (r.stderr or "").splitlines() if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+        print(nome, os.path.exists(dest), errori_js[:5])
+        esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
 
 
-# Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
-pagine_mobile_impostazioni = [
-    ("mobile_impostazioni_generale", "#/impostazioni/generale"),
-    ("mobile_impostazioni_visione", "#/impostazioni/visione"),
-    ("mobile_impostazioni_pulizia", "#/impostazioni/pulizia"),
-    ("mobile_impostazioni_notifiche", "#/impostazioni/notifiche"),
-    ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
-    ("mobile_impostazioni_profili", "#/impostazioni/profili"),
-    ("mobile_impostazioni_backup", "#/impostazioni/backup"),
-]
-for nome, hash_ in pagine_mobile_impostazioni:
-    dest = os.path.join(USCITA, f"{nome}.png")
-    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
-           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
-           f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
-           "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
-    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    verifica_screenshot(dest, nome)
-    errori_js = [riga for riga in (r.stderr or "").splitlines()
-                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
-    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
-    print(nome, os.path.exists(dest), errori_js[:5])
+    # Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
+    pagine_mobile_impostazioni = [
+        ("mobile_impostazioni_generale", "#/impostazioni/generale"),
+        ("mobile_impostazioni_visione", "#/impostazioni/visione"),
+        ("mobile_impostazioni_pulizia", "#/impostazioni/pulizia"),
+        ("mobile_impostazioni_notifiche", "#/impostazioni/notifiche"),
+        ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
+        ("mobile_impostazioni_profili", "#/impostazioni/profili"),
+        ("mobile_impostazioni_backup", "#/impostazioni/backup"),
+    ]
+    for nome, hash_ in pagine_mobile_impostazioni:
+        dest = os.path.join(USCITA, f"{nome}.png")
+        cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+               "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+               f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
+               "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+        verifica_screenshot(dest, nome)
+        errori_js = [riga for riga in (r.stderr or "").splitlines()
+                     if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+        esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+        print(nome, os.path.exists(dest), errori_js[:5])
 
 
-# Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
-with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
-    impostazioni_tema = json.loads(r.read())
-if "jellyfin_tema" not in impostazioni_tema:
-    raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
-esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
+    # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
+    with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
+        impostazioni_tema = json.loads(r.read())
+    if "jellyfin_tema" not in impostazioni_tema:
+        raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
+    esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
 
-# Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
-esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
-verifica_impostazioni_dom()
+    # Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
+    esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
+    verifica_impostazioni_dom()
 
-# Verifica responsive su smartphone: Home, scheda serie e scheda film.
-# La larghezza ridotta attiva i breakpoint mobile senza dipendere dallo user-agent.
-pagine_mobile = [
-    ("mobile_home", "#/home"),
-    ("mobile_serie", f"#/serie/{sid}"),
-    ("mobile_film", f"#/film/{fid}"),
-    ("mobile_streaming", "#/streaming"),
-    ("mobile_genere_dramma", "#/genere/Dramma"),
-]
-for nome, hash_ in pagine_mobile:
-    if nome == "mobile_streaming":
-        impostazioni.imposta("streaming_scheda", "Ora")
-    dest = os.path.join(USCITA, f"{nome}.png")
-    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
-           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
-           f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
-           "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
-    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    verifica_screenshot(dest, nome)
-    errori_js = [riga for riga in (r.stderr or "").splitlines()
-                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
-    print(nome, os.path.exists(dest), errori_js[:5])
-    esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
+    # Verifica responsive su smartphone: Home, scheda serie e scheda film.
+    # La larghezza ridotta attiva i breakpoint mobile senza dipendere dallo user-agent.
+    pagine_mobile = [
+        ("mobile_home", "#/home"),
+        ("mobile_serie", f"#/serie/{sid}"),
+        ("mobile_film", f"#/film/{fid}"),
+        ("mobile_streaming", "#/streaming"),
+        ("mobile_genere_dramma", "#/genere/Dramma"),
+    ]
+    for nome, hash_ in pagine_mobile:
+        if nome == "mobile_streaming":
+            impostazioni.imposta("streaming_scheda", "Ora")
+        dest = os.path.join(USCITA, f"{nome}.png")
+        cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+               "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+               f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=390,844",
+               "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+        verifica_screenshot(dest, nome)
+        errori_js = [riga for riga in (r.stderr or "").splitlines()
+                     if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+        print(nome, os.path.exists(dest), errori_js[:5])
+        esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
 
 
 
-# Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
-url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
-esiti["player_screenshot"] = {}
-for nome, larghezza, altezza in (("player_390", 390, 844), ("player_desktop", 1440, 900)):
-    dest = os.path.join(USCITA, f"{nome}.png")
-    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
-           "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
-           f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={larghezza},{altezza}",
-           "--virtual-time-budget=12000", f"--screenshot={dest}", url_player]
-    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
-    verifica_screenshot(dest, nome)
-    errori_js = [riga for riga in (r.stderr or "").splitlines()
-                 if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
-    esiti["player_screenshot"][nome] = {"larghezza": larghezza, "altezza": altezza,
-                                         "file": os.path.basename(dest), "errori_js": errori_js[:5]}
-    print(nome, os.path.exists(dest), errori_js[:5])
+    # Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
+    url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
+    esiti["player_screenshot"] = {}
+    for nome, larghezza, altezza in (("player_390", 390, 844), ("player_desktop", 1440, 900)):
+        dest = os.path.join(USCITA, f"{nome}.png")
+        cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+               "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
+               f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={larghezza},{altezza}",
+               "--virtual-time-budget=12000", f"--screenshot={dest}", url_player]
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
+        verifica_screenshot(dest, nome)
+        errori_js = [riga for riga in (r.stderr or "").splitlines()
+                     if "Uncaught" in riga or ("CONSOLE" in riga and "rror" in riga)]
+        esiti["player_screenshot"][nome] = {"larghezza": larghezza, "altezza": altezza,
+                                             "file": os.path.basename(dest), "errori_js": errori_js[:5]}
+        print(nome, os.path.exists(dest), errori_js[:5])
 
 
 # Audit responsive: 390x844 è la misura ordinaria; 412x915 solo su richiesta completa.
-esiti["responsive_mobile"] = {}
-dimensioni_mobile = [(390, 844)]
-if os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1":
-    dimensioni_mobile.append((412, 915))
-for nome, hash_ in pagine:
-    if nome in schede_tv:
-        impostazioni.imposta("streaming_scheda", schede_tv[nome])
-    for larghezza, altezza in dimensioni_mobile:
-        base_query = base.split("#", 1)[0]
-        sep = "&" if "?" in base_query else "?"
-        # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
-        url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
-        cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-               "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size=800,{altezza}",
-               "--virtual-time-budget=20000", "--dump-dom", url]
-        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
-        if not match:
-            raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
-        dati = json.loads(html.unescape(match.group(1)))
-        chiave = f"{nome}@{larghezza}"
-        if dati.get("errore"):
-            raise SystemExit(f"{chiave}: {dati['errore']}")
-        if dati["viewport"]["larghezza"] != larghezza:   # la prova deve misurare davvero la larghezza del telefono
-            raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
-        esiti["responsive_mobile"][chiave] = dati
-        errori = []
-        if dati["overflowOrizzontale"]: errori.append("overflow orizzontale")
-        if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
-        if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")
-        if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
-        if nome == "29_genere_dramma":
-            for selettore in (".filtri button", ".chip-generi button"):
-                piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]
-                if piccoli: errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
-        if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
-        print("responsive", chiave, "OK")
+if MISURE:
+    esiti["responsive_mobile"] = {}
+    dimensioni_mobile = [(390, 844)] if MISURE_390 else []
+    if PARTE == "412" or (PARTE == "tutto" and os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1"):
+        dimensioni_mobile.append((412, 915))
+    for nome, hash_ in pagine:
+        if nome in schede_tv:
+            impostazioni.imposta("streaming_scheda", schede_tv[nome])
+        for larghezza, altezza in dimensioni_mobile:
+            base_query = base.split("#", 1)[0]
+            sep = "&" if "?" in base_query else "?"
+            # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
+            url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
+            cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+                   "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size=800,{altezza}",
+                   "--virtual-time-budget=20000", "--dump-dom", url]
+            r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+            if not match:
+                raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
+            dati = json.loads(html.unescape(match.group(1)))
+            chiave = f"{nome}@{larghezza}"
+            if dati.get("errore"):
+                raise SystemExit(f"{chiave}: {dati['errore']}")
+            if dati["viewport"]["larghezza"] != larghezza:   # la prova deve misurare davvero la larghezza del telefono
+                raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
+            esiti["responsive_mobile"][chiave] = dati
+            errori = []
+            if dati["overflowOrizzontale"]: errori.append("overflow orizzontale")
+            if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
+            if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")
+            if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
+            if nome == "29_genere_dramma":
+                for selettore in (".filtri button", ".chip-generi button"):
+                    piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]
+                    if piccoli: errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
+            if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
+            print("responsive", chiave, "OK")
 
-# Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.
-base_query = base.split("#", 1)[0]
-sep = "&" if "?" in base_query else "?"
-url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&foto_player=1#/home"
-cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
-       "--virtual-time-budget=22000", "--dump-dom", url]
-r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
-match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
-if not match:
-    raise SystemExit("Misura responsive player assente")
-misura_player = json.loads(html.unescape(match.group(1)))
-esiti["responsive_player_390"] = misura_player
-problemi_player = []
-if misura_player["overflowOrizzontale"]: problemi_player.append("overflow orizzontale")
-if misura_player["elementiFuori"]: problemi_player.append(f"elementi fuori: {misura_player['elementiFuori'][:5]}")
-if misura_player["controlliPiccoli"]: problemi_player.append(f"controlli piccoli: {misura_player['controlliPiccoli'][:5]}")
-if misura_player["testiPiccoli"]: problemi_player.append(f"testi sotto 12px: {misura_player['testiPiccoli'][:5]}")
-if problemi_player:
-    raise SystemExit("Player non supera l'audit a 390 px: " + "; ".join(problemi_player))
-print("responsive player 390px OK")
+if MISURE_390:
+    # Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.
+    base_query = base.split("#", 1)[0]
+    sep = "&" if "?" in base_query else "?"
+    url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&foto_player=1#/home"
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+           "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
+           "--virtual-time-budget=22000", "--dump-dom", url]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+    if not match:
+        raise SystemExit("Misura responsive player assente")
+    misura_player = json.loads(html.unescape(match.group(1)))
+    esiti["responsive_player_390"] = misura_player
+    problemi_player = []
+    if misura_player["overflowOrizzontale"]: problemi_player.append("overflow orizzontale")
+    if misura_player["elementiFuori"]: problemi_player.append(f"elementi fuori: {misura_player['elementiFuori'][:5]}")
+    if misura_player["controlliPiccoli"]: problemi_player.append(f"controlli piccoli: {misura_player['controlliPiccoli'][:5]}")
+    if misura_player["testiPiccoli"]: problemi_player.append(f"testi sotto 12px: {misura_player['testiPiccoli'][:5]}")
+    if problemi_player:
+        raise SystemExit("Player non supera l'audit a 390 px: " + "; ".join(problemi_player))
+    print("responsive player 390px OK")
 
 
-# Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
-base_query = base.split("#", 1)[0]
-sep = "&" if "?" in base_query else "?"
-url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&mutazione=raccolta#/raccolta"
-cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-       "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
-       "--virtual-time-budget=20000", "--dump-dom", url]
-r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
-match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
-if not match: raise SystemExit("Prova di mutazione responsive: misura assente")
-mutata = json.loads(html.unescape(match.group(1)))
-if not mutata["overflowOrizzontale"] and not mutata["elementiFuori"]:
-    raise SystemExit("Mutazione responsive non rilevata: riga Raccolta forzata a 520px")
-esiti["responsive_mutazione_raccolta"] = "rilevata"
-print("responsive mutazione Raccolta: rilevata")
+    # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
+    base_query = base.split("#", 1)[0]
+    sep = "&" if "?" in base_query else "?"
+    url = f"{base_query}{sep}misura=1&larghezza=390&altezza=844&mutazione=raccolta#/raccolta"
+    cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+           "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=800,844",
+           "--virtual-time-budget=20000", "--dump-dom", url]
+    r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+    if not match: raise SystemExit("Prova di mutazione responsive: misura assente")
+    mutata = json.loads(html.unescape(match.group(1)))
+    if not mutata["overflowOrizzontale"] and not mutata["elementiFuori"]:
+        raise SystemExit("Mutazione responsive non rilevata: riga Raccolta forzata a 520px")
+    esiti["responsive_mutazione_raccolta"] = "rilevata"
+    print("responsive mutazione Raccolta: rilevata")
 
 
 def prova_finestra():
@@ -1027,9 +1038,9 @@ def prova_finestra():
     return secondo
 
 
-if sys.platform == "win32":
+if FOTO and sys.platform == "win32":
     esiti["finestra_vera"] = prova_finestra()
-with open(os.path.join(USCITA, "risposte.json"), "w", encoding="utf-8") as f:
+with open(os.path.join(USCITA, RAPPORTO), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
 
 # Le schermate non bastano se il browser ha registrato errori JavaScript:
@@ -1039,7 +1050,7 @@ if errori:
     dettagli = "; ".join(f"{nome}: {righe[0]}" for nome, righe in errori.items())
     raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)
 
-if sys.platform == "win32":
+if FOTO and sys.platform == "win32":
     finestra = esiti.get("finestra_vera", {})
     richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
     mancanti = [nome for nome in richiesti if not finestra.get(nome)]

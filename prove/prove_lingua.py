@@ -1,6 +1,7 @@
 """Prove lingua con preferenze isolate in un file JSON temporaneo."""
 import json
 import os
+import py_compile
 import subprocess
 import sys
 import tempfile
@@ -112,6 +113,25 @@ class ProveLingua(unittest.TestCase):
                 f.write("{}")
             errori = controlla_traduzioni.controlla(td)
             self.assertTrue(any("JSON non valido" in e for e in errori))
+
+    def test_sintassi_di_tutti_i_file_python_nuovi(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        percorsi = [
+            "core/lingua.py",
+            "prove/controlla_traduzioni.py",
+            "prove/prove_sottotitoli.py",
+            "prove/prove_cornice_web.py",
+            "prove/prove_versione.py",
+            "prove/prove_migrazione.py",
+            "prove/prove_coordinatore.py",
+            "prove/prove_lingua.py",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for percorso in percorsi:
+                with self.subTest(percorso=percorso):
+                    sorgente = os.path.join(radice, percorso)
+                    bytecode = os.path.join(td, percorso.replace("/", "_") + ".pyc")
+                    py_compile.compile(sorgente, cfile=bytecode, doraise=True)
 
     def test_moduli_prova_funzionano_anche_eseguiti_direttamente(self):
         if os.environ.get("MYCINEMA_SKIP_DIRECT_TEST") == "1":

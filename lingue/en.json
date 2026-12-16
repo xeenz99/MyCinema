@@ -42,5 +42,11 @@
   "https.non_ora": "Not now",
   "menu.altro": "More",
   "menu.indirizzo_pc": "PC address",
-  "menu.altre_pagine": "More pages"
+  "menu.altre_pagine": "More pages",
+  "server.serie_non_trovata": "TV show not found",
+  "server.film_non_trovato": "Movie not found",
+  "server.dispositivi_non_disponibili": "Devices unavailable",
+  "server.episodio_non_in_libreria": "This episode is not in your library",
+  "server.solo_pc": "This action must be done on the PC",
+  "server.azione_sconosciuta": "Unknown action"
 }

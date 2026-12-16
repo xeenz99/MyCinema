@@ -318,5 +318,6 @@
   "controllo.desc": "Audio, sottotitoli e compatibilità con la TV.",
   "controllo.jellyfin": "Serve Jellyfin per leggere le tracce dei file",
   "controllo.installalo": "Installalo da «TV e streaming»: porta con sé gli strumenti (ffprobe/ffmpeg) che uso per il controllo.",
-  "cons.sceltabase": "Scelti in base a quello che guardi."
+  "cons.sceltabase": "Scelti in base a quello che guardi.",
+  "cons.sceltabase_desc": "Scelti in base a quello che guardi: contano di più le serie che hai finito o che stai guardando."
 }

@@ -24,6 +24,8 @@
   "impostazioni.telefono": "Phone",
   "impostazioni.profili": "Profiles",
   "impostazioni.backup": "Backups & Versions",
+  "impostazioni.cerca": "Search settings",
+  "impostazioni.vuoto": "No settings found",
   "lingua.titolo": "App language",
   "lingua.descrizione": "Applies immediately. “Follow Windows” uses the PC display language.",
   "lingua.windows": "Follow Windows",

@@ -248,8 +248,8 @@ class ProveLingua(unittest.TestCase):
         with open(os.path.join(radice, "installer", "MyCinema.iss"), encoding="utf-8") as f:
             iss = f.read()
         self.assertIn('[Languages]', iss)
-        self.assertIn('MessagesFile: "compiler:Languages\\\\Italian.isl"', iss)
-        self.assertIn('MessagesFile: "compiler:Languages\\\\English.isl"', iss)
+        self.assertIn('MessagesFile: "compiler:Languages\\Italian.isl"', iss)
+        self.assertIn('MessagesFile: "compiler:Languages\\English.isl"', iss)
         richiesti = (
             "DesktopIconTask", "IconsGroup", "UninstallShortcut", "PowerShellMissing",
             "SafeShutdownStartFailed", "CloseMyCinema", "ActiveVersionWriteFailed",
@@ -261,7 +261,7 @@ class ProveLingua(unittest.TestCase):
                 self.assertIn(f"english.{chiave}=", iss)
                 self.assertIn(f"CustomMessage('{chiave}')", iss)
         self.assertIn('Description: "{cm:DesktopIconTask}"', iss)
-        self.assertIn('Name: "{group}\\\\{cm:UninstallShortcut}"', iss)
+        self.assertIn('Name: "{group}\\{cm:UninstallShortcut}"', iss)
         self.assertIn('Description: "{cm:LaunchMyCinema}"', iss)
 
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):

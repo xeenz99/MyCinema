@@ -356,16 +356,18 @@ class ProveLingua(unittest.TestCase):
             "streaming.tab_away", "streaming.checking", "streaming.recheck",
             "streaming.loading_now", "streaming.checking_system",
             "streaming.away_description", "streaming.title", "streaming.description",
-            "streaming.tabs", "streaming.largest_files", "streaming.space_scan_prompt",
+            "streaming.tabs",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
                 self.assertIn(f't("{chiave}"', blocco)
         self.assertIn('t("streaming.address_copied"', js)
+        self.assertIn('t("streaming.largest_files"', js)
+        self.assertIn('t("streaming.space_scan_prompt"', js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
-            self.assertTrue(all(k in catalogo for k in chiavi + ("streaming.address_copied",)))
+            self.assertTrue(all(k in catalogo for k in chiavi + ("streaming.address_copied", "streaming.largest_files", "streaming.space_scan_prompt")))
 
     def test_calendario_uscite_localizzato(self):
         radice = os.path.dirname(os.path.dirname(__file__))

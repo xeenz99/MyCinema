@@ -32,6 +32,13 @@ async function caricaLinguaWeb() {
       const chiave = mappa[testo];
       if (chiave) { if (span) span.textContent = t(chiave, testo); el.title = t(chiave, testo); }
     });
+    // Se il pannello mobile era già stato costruito prima del caricamento del catalogo, rigeneralo
+    // così usa i nomi già tradotti delle voci e dei gruppi.
+    if ($("#foglio-altro") && typeof menuTelefono === "function") {
+      $("#foglio-altro").remove();
+      $("#barra-altro")?.remove();
+      menuTelefono();
+    }
   } catch (_) { /* ricaduta italiana */ }
 }
 if (TELEFONO) document.documentElement.classList.add("telefono");

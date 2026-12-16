@@ -243,6 +243,25 @@ class ProveLingua(unittest.TestCase):
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")
 
+    def test_schede_online_usano_catalogo_italiano_e_inglese(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in (
+            "web.aggiunto_lista", "web.in_lista", "web.ce_lhai",
+            "web.stato_visto_pc", "web.non_ce_lhai", "menu.film",
+            "menu.anime", "menu.serie_tv", "menu.da_recuperare"
+        ):
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', js)
+        for codice, atteso in (
+            ("it", "{title} aggiunto a «Da recuperare»"),
+            ("en", "{title} added to “To Catch Up”"),
+        ):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertEqual(catalogo["web.aggiunto_lista"], atteso)
+
     def test_installer_localizza_interfaccia_e_messaggi_in_italiano_e_inglese(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "installer", "MyCinema.iss"), encoding="utf-8") as f:

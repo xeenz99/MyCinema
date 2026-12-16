@@ -38,7 +38,7 @@ def verifica_screenshot(percorso, nome):
     except Exception as exc:
         raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
 
-from core import impostazioni, media, ui_web, visti  # noqa: E402
+from core import impostazioni, lingua, media, ui_web, visti  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
 cart = tempfile.mkdtemp()
@@ -622,7 +622,49 @@ def verifica_chiavi_impostazioni_nel_blocco():
     return len(chiavi)
 
 
+
 print("browser:", edge)
+
+# Audit della lingua reale della web app: stessa libreria finta, entrambe le lingue.
+# Verifica testo effettivamente renderizzato e conserva screenshot di Home e Impostazioni.
+if not edge:
+    raise SystemExit("Edge/Chrome non trovato: impossibile verificare la lingua della web app")
+_lingua_precedente = impostazioni.carica().get("lingua", "")
+_audit_lingue = {}
+try:
+    for _codice, _attesi in (
+        ("it", ("Impostazioni", "Generale", "Cerca un'impostazione")),
+        ("en", ("Settings", "General", "Search settings")),
+    ):
+        lingua.imposta_lingua(_codice)
+        _audit_lingue[_codice] = {}
+        for _nome, _hash in (("home", "#/home"), ("impostazioni", "#/impostazioni/generale")):
+            _dest = os.path.join(USCITA, f"lingua_{_codice}_{_nome}.png")
+            _cmd = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
+                    f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1200",
+                    "--virtual-time-budget=15000", f"--screenshot={_dest}", base + _hash]
+            _r = subprocess.run(_cmd, timeout=120, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace")
+            verifica_screenshot(_dest, f"lingua_{_codice}_{_nome}")
+            _errori = [x for x in (_r.stderr or "").splitlines()
+                       if "Uncaught" in x or ("CONSOLE" in x and "rror" in x)]
+            if _errori:
+                raise SystemExit(f"Errori JavaScript audit lingua {_codice}/{_nome}: {_errori[:3]}")
+            _audit_lingue[_codice][_nome] = {"screenshot": os.path.basename(_dest), "errori_js": []}
+        _cmd = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
+                f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1200",
+                "--virtual-time-budget=15000", "--dump-dom", base + "#/impostazioni/generale"]
+        _r = subprocess.run(_cmd, timeout=120, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+        _dom = _r.stdout or ""
+        _mancanti = [x for x in _attesi if x not in _dom]
+        if _mancanti:
+            raise SystemExit(f"Traduzioni non renderizzate per {_codice}: {_mancanti}")
+        _audit_lingue[_codice]["testi_verificati"] = list(_attesi)
+finally:
+    lingua.imposta_lingua("auto" if not _lingua_precedente else _lingua_precedente)
+esiti["audit_lingue"] = _audit_lingue
+print("audit lingua: screenshot e testi effettivi IT/EN OK")
 
 # Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
 url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"

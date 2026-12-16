@@ -1228,7 +1228,6 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     if (r.ok) {
       avviso("Salvato");
       if (s.dataset.sel === "lingua") {
-        try { localStorage.setItem("mycinema-lingua", s.value === "auto" ? "" : s.value); } catch (_) {}
         await caricaLinguaWeb();
         location.reload();
       }

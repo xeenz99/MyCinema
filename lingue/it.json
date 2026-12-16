@@ -500,5 +500,9 @@
   "streaming.disk_free": "Disco · liberi",
   "streaming.library_space": "Spazio della libreria",
   "streaming.analysis_running": "Analisi in corso…",
-  "streaming.analyse_space": "Analizza spazio"
+  "streaming.analyse_space": "Analizza spazio",
+  "stats.refresh": "Aggiorna",
+  "stats.calculating": "Calcolo le statistiche…",
+  "stats.library_disk": "Disco della libreria",
+  "stats.free_of": "liberi su"
 }

@@ -1,7 +1,7 @@
-name: Pubblica beta verificata
+name: Pubblica beta o RC verificata
 on:
   push:
-    tags: ["v*.*.*-beta.*"]
+    tags: ["v*.*.*-beta.*", "v*.*.*-rc.*"]
 permissions:
   actions: read
   issues: read
@@ -23,12 +23,26 @@ jobs:
           script: |
             const fs = require('node:fs')
             const versione = fs.readFileSync('core/versione.py', 'utf8')
-              .match(/^VERSIONE = "(\d+\.\d+\.\d+-beta\.\d+)"\r?$/m)?.[1]
+              .match(/^VERSIONE = "(\d+\.\d+\.\d+-(?:beta\.\d+|rc\.[1-9]))"\r?$/m)?.[1]
             if (!versione || context.ref !== 'refs/tags/v' + versione)
-              throw Error('Il tag non corrisponde alla beta compilata')
+              throw Error('Il tag non corrisponde alla versione compilata')
+            if (versione.startsWith('1.8.0-') && versione !== '1.8.0-beta.12') {
+              if (!/^1\.8\.0-rc\.[1-9]$/.test(versione))
+                throw Error('Dopo la beta.12 usare rc.1 fino a rc.9')
+              const registro = fs.readFileSync('docs/REVISIONE_PER_CLAUDE.md', 'utf8')
+              if (!/^- Installazione verificata di 1\.8\.0-beta\.12 sul PC: \d{4}-\d{2}-\d{2}\b/m.test(registro))
+                throw Error('Manca la verifica di installazione della beta.12 sul PC')
+              const {data: ponte} = await github.rest.repos.getReleaseByTag({
+                ...context.repo, tag: 'v1.8.0-beta.12'
+              })
+              if (ponte.draft || !ponte.prerelease || !ponte.published_at)
+                throw Error('La beta.12 non risulta pubblicata')
+            }
+            if (versione.startsWith('1.9.0-beta.') && !/^1\.9\.0-beta\.(0[1-9]|[1-9]\d)$/.test(versione))
+              throw Error('Per la 1.9.0 usare beta.01 fino a beta.99')
             const note = fs.readFileSync('NOVITA.md', 'utf8')
             if (note.split(/\r?\n/)[0] !== '# Novità della versione ' + versione)
-              throw Error('Mancano le note della beta')
+              throw Error('Mancano le note della versione')
             const corrente = note.split(/^## Novità della /m)[0]
             const prove = corrente.split(/^## COSA PROVARE\r?$/m)[1]?.split(/^## /m)[0]
             if (!prove || !['PC', 'Telefono', 'TV'].every(d => prove.includes('**' + d + '**')))

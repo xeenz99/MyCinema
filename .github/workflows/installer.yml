@@ -20,7 +20,7 @@ jobs:
         shell: pwsh
         run: |
           $v = (Select-String -Path core/versione.py -Pattern '^VERSIONE = "(.+)"').Matches[0].Groups[1].Value
-          if ($v -notmatch '^\d+\.\d+\.\d+(-beta\.\d+)?$') { throw "Versione non valida" }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-(beta\.\d+|rc\.[1-9]))?$') { throw "Versione non valida" }
           "VERSIONE=$v" >> $env:GITHUB_ENV
           "candidata=$v" >> $env:GITHUB_OUTPUT
       - name: Individua le versioni di partenza pubblicate
@@ -38,6 +38,8 @@ jobs:
             const beta = pubblicate.find(r => r.prerelease && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(r.tag_name))
             if (!stabile || !beta) throw Error('Manca una versione pubblicata di partenza')
             const versioni = new Set(['1.7.9', stabile.tag_name.slice(1), beta.tag_name.slice(1)])
+            const ultimaProva = pubblicate.find(r => r.prerelease && /^v\d+\.\d+\.\d+-(beta\.\d+|rc\.[1-9])$/.test(r.tag_name))
+            versioni.add(ultimaProva.tag_name.slice(1))
             // La 1.7.3 ha già una prova specifica della vecchia installazione piatta.
             versioni.delete('1.7.3')
             for (const v of versioni) {

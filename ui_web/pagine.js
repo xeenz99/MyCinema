@@ -837,20 +837,21 @@ P.streaming = () => apri(async () => {
   if (!ancoraQui("streaming")) return;
   SCHEDA_ST = SCHEDA_ST || d.scheda || "Ora";
   const schede = ["Ora", "Configurazione", "Comodità", "Fuori casa"];
-  const az = bp(d.controllo ? "Controllo…" : IC.aggiorna + "Ricontrolla", `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
+  const nomiSchede = { "Ora": t("streaming.tab_now", "Now"), "Configurazione": t("streaming.tab_setup", "Setup"), "Comodità": t("streaming.tab_convenience", "Convenience"), "Fuori casa": t("streaming.tab_away", "Away from home") };
+  const az = bp(d.controllo ? t("streaming.checking", "Checking…") : IC.aggiorna + t("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
   const riep = d.pronta ? `<div class="riepilogo">${d.riepilogo.map((x) => `<span class="etic ${x.colore}"><span class="punto"></span>${esc(x.testo)}</span>`).join("")}
       ${d.problema ? bp(`Sistema in «${d.problema}» ›`, `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : "";
   let corpo;
-  if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi("Guardo cosa si sta guardando…")}</div>`;
-  else if (!d.pronta) corpo = attendi("Controllo PC, Jellyfin e scheda di rete…");
-  else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">Guarda i tuoi film dal telefono anche fuori casa, come se fossi nel Wi-Fi di casa. Si usa Tailscale (gratuito): niente porte da aprire sul router, solo i tuoi dispositivi possono entrare.</p>` : "")
+  if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(t("streaming.loading_now", "Checking what is playing…"))}</div>`;
+  else if (!d.pronta) corpo = attendi(t("streaming.checking_system", "Checking PC, Jellyfin and network adapter…"));
+  else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">${t("streaming.away_description", "Watch your movies from your phone even away from home, as if you were on your home Wi-Fi. Tailscale is free: no router ports to open, and only your devices can connect.")}</p>` : "")
     + d.schede[SCHEDA_ST].map(passo).join("");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("TV e streaming", "La tua libreria sulla TV e fuori casa.", az, "Guarda")}
-    ${riep}<div class="schede" role="group" aria-label="Sezione TV e streaming">${schede.map((s) => `<button type="button" data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}" class="${s === SCHEDA_ST ? "attivo" : ""}">${s}</button>`).join("")}</div>${corpo}</div>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("streaming.title", "TV & Streaming"), t("streaming.description", "Your library on the TV and away from home."), az, t("menu.guarda", "Watch"))}
+    ${riep}<div class="schede" role="group" aria-label="${t("streaming.tabs", "TV & Streaming sections")}">${schede.map((s) => `<button type="button" data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}" class="${s === SCHEDA_ST ? "attivo" : ""}">${nomiSchede[s] || s}</button>`).join("")}</div>${corpo}</div>`;
   $("#b-ricontrolla").onclick = () => fai("streaming_controlla").then(() => setTimeout(P.streaming, 300));
   $$("[data-st-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.stScheda; fai("imposta", { chiave: "streaming_scheda", valore: SCHEDA_ST }); P.streaming(); });
   $$("[data-vai-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.vaiScheda; P.streaming(); });
-  $$("[data-apri-passo]").forEach((b) => b.onclick = () => { const r = b.closest(".riquadro"); r.classList.toggle("aperto"); b.textContent = r.classList.contains("aperto") ? "Chiudi" : "Dettagli"; });
+  $$("[data-apri-passo]").forEach((b) => b.onclick = () => { const r = b.closest(".riquadro"); r.classList.toggle("aperto"); b.textContent = r.classList.contains("aperto") ? t("web.chiudi", "Close") : t("web.dettagli", "Details"); });
   $$("[data-st-azione]").forEach((b) => b.onclick = () => azioneStreaming(JSON.parse(b.dataset.stAzione)));
   if (SCHEDA_ST === "Ora") oraStreaming();
   else if (!d.pronta) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); }
@@ -858,7 +859,7 @@ P.streaming = () => apri(async () => {
 async function azioneStreaming(b) {
   if (b.azione === "apri_url") return apriUrl(b.url);
   if (b.azione === "copia") {
-    try { await navigator.clipboard.writeText(b.valore); avviso("Indirizzo copiato"); } catch (e) { await chiedi("Copia l'indirizzo", "Selezionalo e copialo:", [{ testo: "Indirizzo", valore: b.valore }], "Fatto"); }
+    try { await navigator.clipboard.writeText(b.valore); avviso(t("streaming.address_copied", "Address copied")); } catch (e) { await chiedi("Copia l'indirizzo", "Selezionalo e copialo:", [{ testo: "Indirizzo", valore: b.valore }], "Fatto"); }
     return;
   }
   if (b.azione === "precisione") return finestraPrecisione();
@@ -873,12 +874,12 @@ async function oraStreaming() {
   if (!el) return;
   const r = o.risorse;
   const gb = (n) => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : (n / 1024 ** 2).toFixed(0) + " MB";
-  const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>Risorse del PC</h3><span class="etic ok">Aggiornamento ogni 10 s</span></div>' +
-    '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", "Disco · liberi " + gb(r.disco_libero)) + '</div>' +
+  const pannelloRisorse = r ? '<section class="riquadro"><div class="r-testa"><h3>${t("streaming.pc_resources", "PC resources")}</h3><span class="etic ok">${t("streaming.refresh_10s", "Refresh every 10 s")}</span></div>' +
+    '<div class="kpi-fila" style="margin-top:12px">' + kpi(Math.round(r.cpu) + "%", "CPU") + kpi(Math.round(r.ram_percent) + "%", "RAM · " + gb(r.ram_usata) + " / " + gb(r.ram_totale)) + kpi(Math.round(r.disco_percent) + "%", t("streaming.disk_free", "Disk · free") + " " + gb(r.disco_libero)) + '</div>' +
     '<p class="spiega" style="margin-top:12px">Rete: ' + r.rete_rx_mbps.toFixed(1) + " Mbps in ricezione · " + r.rete_tx_mbps.toFixed(1) + " Mbps in invio.</p></section>" : "";
   const aSpazio = o.analisi_spazio;
-  const pannelloSpazio = '<section class="riquadro"><div class="r-testa"><h3>Spazio della libreria</h3>' +
-    bp(o.spazio_in_corso ? "Analisi in corso…" : "Analizza spazio", 'id="b-spazio-analizza" ' + (o.spazio_in_corso ? "disabled" : ""), "piccolo") +
+  const pannelloSpazio = '<section class="riquadro"><div class="r-testa"><h3>${t("streaming.library_space", "Library storage")}</h3>' +
+    bp(o.spazio_in_corso ? t("streaming.analysis_running", "Analysing…") : t("streaming.analyse_space", "Analyse storage"), 'id="b-spazio-analizza" ' + (o.spazio_in_corso ? "disabled" : ""), "piccolo") +
     '</div>' + (aSpazio ? (aSpazio.errore ? '<p class="spiega">' + esc(aSpazio.errore) + '</p>' :
       '<div class="kpi-fila" style="margin-top:12px">' + kpi(gb(aSpazio.totale_byte), "Libreria occupata") +
       kpi(String(aSpazio.file_analizzati), "File analizzati") +

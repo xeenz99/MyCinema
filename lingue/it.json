@@ -523,5 +523,9 @@
   "page.show_status": "Stato delle tue serie",
   "page.airing_unannounced": "In corso, nuovi episodi non ancora annunciati",
   "page.awaiting_renewal": "In attesa di rinnovo",
-  "page.ended": "Concluse"
+  "page.ended": "Concluse",
+  "cons.categories": "Categoria consigliati",
+  "cons.because_watched": "Perché hai visto {title}",
+  "cons.all_seen": "Hai visto tutti i consigli: ne cerco di nuovi",
+  "cons.restored": "Titoli scartati rimessi tra i consigli"
 }

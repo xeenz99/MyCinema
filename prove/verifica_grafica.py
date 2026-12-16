@@ -1,0 +1,75 @@
+"""Prove grafiche locali con Playwright e Chromium, senza rete o dati personali.
+
+Uso: python prove/verifica_grafica.py CARTELLA_RISULTATI [PERCORSO_BROWSER]
+"""
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+WEB = Path(__file__).resolve().parents[1] / "ui_web"
+
+
+def rispondi(route):
+    # Nessuna richiesta arriva al PC dell'utente o su Internet.
+    percorso = urlparse(route.request.url).path
+    if percorso in ("/", "/app.js", "/app.css", "/pagine.js", "/logo.png"):
+        route.fulfill(path=WEB / (percorso[1:] or "index.html"))
+    else:
+        route.fulfill(json={"pronta": False, "messaggio": "Prova grafica"})
+
+
+def verifica_player(pagina, uscita, nome):
+    pagina.evaluate("""async () => {
+        await apriPlayer({film:"prova"}, "Sakamoto Days · S01E08 · Un titolo molto lungo", 0, true);
+        document.getElementById("player-web").classList.remove("in-caricamento");
+    }""")
+    pagina.wait_for_timeout(350)
+    chiudi = pagina.locator(".player-chiudi")
+    riduci = pagina.locator(".player-riduci")
+    a, b = riduci.bounding_box(), chiudi.bounding_box()
+    pagina.screenshot(path=uscita / f"player-{nome}.png")
+    pagina.screenshot(path=uscita / f"barra-{nome}.png",
+                      clip={"x": 0, "y": 0, "width": pagina.viewport_size["width"], "height": 80})
+    print(nome, a, b)
+    assert pagina.locator(".player-titolo").evaluate("""(el) => {
+        const stile = getComputedStyle(el);
+        const limite = el.getBoundingClientRect().right - parseFloat(stile.paddingRight);
+        return limite <= document.querySelector(".player-riduci").getBoundingClientRect().left;
+    }""")
+    assert a["y"] == b["y"] and a["height"] == b["height"] == a["width"] == b["width"] >= 44
+    assert a["x"] + a["width"] + 6 <= b["x"]
+    assert b["x"] + b["width"] <= pagina.viewport_size["width"] - 6
+    tocca = "tap" if nome != "pc" else "click"
+    getattr(riduci, tocca)()
+    pagina.locator("#player-web.mini").wait_for(state="visible")
+    getattr(pagina.locator(".player-video"), tocca)()
+    pagina.locator("#player-web:not(.mini)").wait_for(state="visible")
+    getattr(chiudi, tocca)()
+    pagina.locator("#player-web").wait_for(state="detached")
+    pagina.evaluate("apriPlayer({film:'prova'}, 'Prova', 0, true)")
+    getattr(chiudi, tocca)()
+    pagina.locator("#player-web").wait_for(state="detached")
+
+
+def main():
+    uscita = Path(sys.argv[1])
+    uscita.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=sys.argv[2] if len(sys.argv) > 2 else None)
+        for nome, larghezza, altezza in [("pc", 1366, 768), ("telefono", 390, 844),
+                                         ("orizzontale", 844, 390), ("compatto", 320, 640)]:
+            pagina = browser.new_page(viewport={"width": larghezza, "height": altezza},
+                                      has_touch=nome != "pc", is_mobile=nome != "pc", service_workers="block")
+            pagina.set_default_timeout(3500)
+            pagina.route("**/*", rispondi)
+            pagina.goto("http://mycinema.test/")
+            pagina.wait_for_timeout(300)
+            verifica_player(pagina, uscita, nome)
+            pagina.close()
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

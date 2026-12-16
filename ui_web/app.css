@@ -1342,8 +1342,32 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 /* ---------------------------------------------------------------- player web a tutto schermo */
 .player-web { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 22px; background: #050508; color: #fff; }
 .player-web:fullscreen { width: 100vw; height: 100vh; }
-.player-chiudi { position: absolute; z-index: 2; top: 14px; right: 14px; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(25,25,32,.8); color: white; font-size: 30px; cursor: pointer; }
-.player-titolo { width: calc(100% - 64px); margin: 0 auto; text-align: center; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-web {
+  --pulsante-player: 48px;
+  --bordo-player: max(14px, env(safe-area-inset-right, 0px));
+  --alto-player: max(14px, env(safe-area-inset-top, 0px));
+  --spazio-player: 8px;
+  --area-player: calc(var(--bordo-player) + 2 * var(--pulsante-player) + var(--spazio-player) + 12px);
+}
+.player-web :is(.player-chiudi, .player-riduci) {
+  position: absolute; z-index: 6; top: var(--alto-player); right: var(--bordo-player);
+  width: var(--pulsante-player); height: var(--pulsante-player); padding: 0; margin: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255,255,255,.28);
+  color: #fff; background: rgba(25,25,32,.84); backdrop-filter: blur(12px); cursor: pointer;
+  transition: background .18s, opacity .25s;
+}
+.player-web .player-riduci { right: calc(var(--bordo-player) + var(--pulsante-player) + var(--spazio-player)); }
+.player-web :is(.player-chiudi, .player-riduci) svg { width: 23px; height: 23px; display: block; }
+.player-web :is(.player-chiudi, .player-riduci):hover { background: #41414a; }
+.player-web :is(.player-chiudi, .player-riduci):focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
+.player-web:is(.bloccato, .in-pip) .player-riduci { visibility: hidden; }
+@media (max-width: 600px), (max-height: 560px) {
+  .player-web {
+    --bordo-player: max(10px, env(safe-area-inset-right, 0px));
+    --alto-player: max(8px, env(safe-area-inset-top, 0px));
+  }
+}
+.player-titolo { width: calc(100% - 2 * var(--area-player)); margin: 0 auto; text-align: center; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-palco { position: relative; width: 100%; max-width: 1500px; max-height: calc(100vh - 150px); margin: 0 auto; flex: 1; min-height: 0; display: grid; place-items: center; }
 .player-video { display: block; width: 100%; height: 100%; max-height: calc(100vh - 150px); object-fit: contain; background: #000; }
 .player-comandi { width: min(1500px,100%); margin: 0 auto; display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; }
@@ -1409,7 +1433,6 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .player-comandi [data-azione="barra"] { flex-basis: 100%; order: 8; }
   .player-volume { min-height: 44px; font-size: 12px; }
   .player-comandi [data-player-tempo] { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
-  .player-chiudi { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
 }
 
 /* «Da recuperare»: poster e titolo portano alla scheda */
@@ -1425,9 +1448,8 @@ a.mini-poster { display: block; flex-shrink: 0; }
    sfumatura, che spariscono dopo 3 s di riproduzione e tornano al primo tocco. */
 @media (max-height: 560px) {
   .player-web { padding: 0; gap: 0; justify-content: stretch; overflow: hidden; }
-  .player-titolo { position: absolute; z-index: 2; top: 0; left: 0; right: 0; width: auto; margin: 0; padding: 12px 70px 22px 16px;
+  .player-titolo { position: absolute; z-index: 2; top: 0; left: 0; right: 0; width: auto; margin: 0; padding: calc(var(--alto-player) + 14px) var(--area-player) 22px max(16px, env(safe-area-inset-left, 0px));
     text-align: left; font-size: 14px; background: linear-gradient(rgba(0,0,0,.8), transparent); }
-  .player-chiudi { top: 6px; right: 10px; width: 44px; height: 44px; font-size: 26px; }
   .player-palco { flex: none; display: block; width: 100%; height: 100vh; height: 100dvh; max-width: none; max-height: none; }
   .player-video { width: 100%; height: 100%; max-height: none; }
   .player-comandi { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 22px 12px 10px;
@@ -1444,10 +1466,10 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Player sul telefono in verticale: video senza bande nere, barra subito sotto, comandi raccolti. */
 @media (max-width: 600px) and (min-height: 561px) {
-  .player-web { justify-content: flex-start; padding: 10px 12px 16px; gap: 10px; overflow-y: auto; }
-  .player-titolo { width: auto; margin: 0; padding: 0 56px 0 2px; min-height: 44px; display: flex; align-items: center;
-    text-align: left; font-size: 15px; white-space: normal; line-height: 1.25; }
-  .player-chiudi { top: 10px; right: 10px; width: 44px; height: 44px; font-size: 26px; }
+  .player-web { justify-content: flex-start; padding: var(--alto-player) 12px 16px; gap: 10px; overflow-y: auto; }
+  .player-titolo { width: auto; margin: 0; padding: 0 var(--area-player) 0 2px; min-height: var(--pulsante-player);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+    text-align: left; font-size: 15px; white-space: normal; line-height: 24px; }
   .player-palco { flex: none; height: auto; max-height: none; }
   .player-video { width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 60vh; border-radius: 10px; }
   .player-comandi { gap: 10px 8px; justify-content: center; }
@@ -1537,7 +1559,7 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Rifinitura grafica del player: icone SVG, pulsanti in vetro scuro, voce «Guarda su TV» discreta */
 .player-web button svg { width: 22px; height: 22px; display: block; flex: none; }
-.player-web .player-chiudi, .player-comandi button, .player-centro button { display: inline-flex; align-items: center; justify-content: center; }
+.player-comandi button, .player-centro button { display: inline-flex; align-items: center; justify-content: center; }
 .player-comandi button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff;
   transition: background .15s, transform .1s; }
 .player-comandi button:hover, .player-centro button:hover, .player-chiudi:hover { background: rgba(255,255,255,.18); }
@@ -1548,7 +1570,6 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-centro button svg { width: 30px; height: 30px; }
 .player-centro .player-centro-play svg { width: 40px; height: 40px; }
 .player-centro button { backdrop-filter: none; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-.player-chiudi svg { width: 22px; height: 22px; }
 .player-titolo { text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 .player-comandi [data-azione="barra"] { accent-color: var(--accento); cursor: pointer; }
 .player-pannello-voce { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; border: 0; border-top: 1px solid rgba(255,255,255,.1);
@@ -1614,9 +1635,7 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Telefono in orizzontale: X sempre sopra il titolo (prima il titolo la copriva e non si poteva toccare);
    comandi come Netflix: barra e tempo sulla stessa riga, sotto ⚙ e lucchetto a sinistra, episodio successivo a destra. */
-.player-chiudi { z-index: 6; }
 @media (max-height: 560px) {
-  .player-chiudi { z-index: 6; }
   .player-comandi { justify-content: flex-start; align-items: center; column-gap: 10px; row-gap: 4px; padding: 26px 18px 10px; }
   .player-comandi [data-azione="barra"] { order: -2; flex: 1 1 0; min-width: 0; }
   .player-comandi [data-player-tempo] { order: -1; flex: 0 0 auto; min-width: 0; font-size: 13px; text-align: right; }
@@ -1759,9 +1778,6 @@ html, body, a, button, input, select, label, [role="button"], .player-web, .play
 .banner-agg .b { min-height: 40px; flex: 0 0 auto; }
 
 /* Pulsante «Riduci» (in alto, accanto alla X) e mini-player nell'angolo: si continua a usare MyCinema */
-.player-riduci { position: absolute; z-index: 6; top: 14px; right: 72px; width: 48px; height: 48px; display: grid; place-items: center;
-  border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(25,25,32,.8); color: #fff; cursor: pointer; }
-.player-riduci svg { width: 24px; height: 24px; }
 .player-web.comandi-nascosti .player-riduci { opacity: 0; pointer-events: none; }
 .player-web.mini {
   inset: auto 10px calc(84px + env(safe-area-inset-bottom, 0px)) auto !important; width: min(62vw, 360px) !important; height: auto !important;
@@ -1833,7 +1849,7 @@ body.pc-pieno #comandi-finestra, body.pc-pieno #bordo-alto { display: none !impo
    che si nascondono da soli dopo 3 s senza muovere il mouse; si mantiene il volume (sul PC serve) */
 body.pc-pieno .player-web:not(.mini) { padding: 0; gap: 0; justify-content: stretch; overflow: hidden; }
 body.pc-pieno .player-web:not(.mini) .player-titolo { position: absolute; z-index: 2; top: 0; left: 0; right: 0; width: auto; margin: 0;
-  padding: 16px 130px 28px 24px; text-align: left; background: linear-gradient(rgba(0,0,0,.8), transparent); }
+  padding: calc(var(--alto-player) + 12px) var(--area-player) 28px 24px; text-align: left; background: linear-gradient(rgba(0,0,0,.8), transparent); }
 body.pc-pieno .player-web:not(.mini) .player-palco { flex: none; display: block; width: 100vw; height: 100vh; max-width: none; max-height: none; }
 body.pc-pieno .player-web:not(.mini) .player-video { width: 100%; height: 100%; max-height: none; }
 body.pc-pieno .player-web:not(.mini) .player-comandi { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; margin: 0;

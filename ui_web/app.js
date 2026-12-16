@@ -1035,7 +1035,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Lettore video");
-  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">' + PIC.chiudi + '</button>' +
+  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player" title="Chiudi">' + PIC.chiudi + '</button>' +
     '<button type="button" class="player-riduci" data-azione="mini" aria-label="Riduci il video e continua a usare MyCinema" title="Riduci">' + PIC.riduci + '</button>' +
     '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>' +

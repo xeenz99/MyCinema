@@ -13,6 +13,7 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Schermo sempre acceso mentre guardi:** durante la visione il telefono non si spegne più da solo (serve l'indirizzo https; in pausa torna a spegnersi normalmente).
 - **Comandi anche nel riquadro:** nel PiP ci sono «indietro 10 s», pausa e «avanti 10 s» con la barra dell'avanzamento; gli stessi comandi compaiono anche nella notifica del telefono. Le icone ±10 ora sono una freccia circolare con il numero «10», come nelle app di streaming.
 - **Ritorno dal riquadro:** chiudendo il PiP il video torna a schermo intero in orizzontale (nell'app da solo; nel browser, se il telefono lo chiede, con un tocco sul pulsante al centro).
+- **Blocco della rotazione:** un pulsante tra i comandi sceglie tra «bloccato in orizzontale» (arancione, come prima) e «rotazione libera»; la scelta resta per i video successivi.
 - **Blocco dei tocchi:** il lucchetto tra i comandi blocca lo schermo durante la visione, così niente pause o salti per sbaglio; tocca lo schermo e poi il lucchetto per sbloccare.
 - **Comandi in orizzontale più ordinati:** barra e minutaggio sulla stessa riga, ⚙ e lucchetto a sinistra, «Episodio successivo» a destra; la X in alto ora chiude sempre il video.
 - **Salta sigla e prossimo episodio:** «Salta sigla» e «Salta riassunto» quando Jellyfin li conosce; sui titoli di coda compare il prossimo episodio, che parte da solo dopo 10 secondi (con «Annulla»).

@@ -1620,6 +1620,7 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-comandi [data-azione="ingranaggio"] { order: 1; }
   .player-comandi [data-azione="blocca"] { order: 2; }
   .player-comandi [data-azione="pip"] { order: 2; }
+  .player-comandi [data-azione="rotazione"] { order: 2; }
   .player-comandi [data-azione="schermo"] { order: 3; }
   .player-comandi [data-azione="successivo"] { order: 4; margin-left: auto; }
 }
@@ -1709,3 +1710,6 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-indicatore svg { width: 18px; height: 18px; }
 .player-indicatore-barra { width: 4px; height: 84px; }
 .player-indicatore b { font-size: 10.5px; font-weight: 700; }
+/* il blocco della rotazione serve solo sui telefoni */
+@media (pointer: fine) { .player-web [data-azione="rotazione"] { display: none; } }
+.player-web [data-azione="rotazione"][aria-pressed="true"] { color: var(--accento); border-color: rgba(255, 122, 61, .45); }

@@ -897,6 +897,8 @@ const PIC = {
   tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   lucchetto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   aperto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  rotazione: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M3.5 13.5a8.5 8.5 0 0 0 6 7"/><path d="M7.2 21.2 9.5 20.5 8.8 18.2"/><path d="M20.5 10.5a8.5 8.5 0 0 0-6-7"/><path d="M16.8 2.8 14.5 3.5l.7 2.3"/></g></svg>',
+  rotazioneBloccata: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="9" rx="1.6"/><rect x="15.5" y="15" width="6" height="5" rx="1"/><path d="M16.8 15v-1.4a1.7 1.7 0 0 1 3.4 0V15"/></g></svg>',
   pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor"/></svg>',
   sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
@@ -955,6 +957,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
     '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
     '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
+    '<button type="button" data-azione="rotazione" aria-label="Rotazione: bloccata in orizzontale" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
     '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
@@ -1211,6 +1214,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
     else if (az === "blocca") bloccaTocchi(true);
     else if (az === "pip") attivaPip();
+    else if (az === "rotazione") cambiaRotazione();
     else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
@@ -1449,6 +1453,25 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   window.addEventListener("orientationchange", quandoRuota);
   window.addEventListener("resize", quandoRuota);
 
+  // --- Blocco della rotazione: orizzontale bloccato (predefinito) oppure rotazione libera, ricordata sul telefono ---
+  const bRotazione = $('[data-azione="rotazione"]', root);
+  const mostraRotazione = () => {
+    const libera = rotazioneLibera();
+    bRotazione.innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
+    bRotazione.setAttribute("aria-pressed", String(!libera));
+    bRotazione.setAttribute("aria-label", libera ? "Rotazione libera: tocca per bloccare in orizzontale" : "Bloccato in orizzontale: tocca per la rotazione libera");
+    bRotazione.title = libera ? "Rotazione libera" : "Bloccato in orizzontale";
+  };
+  const cambiaRotazione = () => {
+    const libera = !rotazioneLibera();
+    try { localStorage.setItem("mycinema-rotazione-libera", libera ? "1" : "0"); } catch (e) { /* niente */ }
+    applicaRotazione();
+    mostraRotazione();
+    mostraIndicatore("volume", 0, libera ? "Rotazione libera" : "Orizzontale");
+    $("[data-indicatore-icona]", indicatore).innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
+  };
+  mostraRotazione();
+
   // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
   const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);
   let timerBlocco = null;
@@ -1551,6 +1574,18 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
 }
 // App installata e aperta dall'icona: è già a schermo intero, quindi niente richiesta a Chrome (e niente suo avviso
 // «trascina dall'alto…»). Basta bloccare l'orizzontale; il tasto Indietro chiude il player grazie a una voce di cronologia.
+function rotazioneLibera() {
+  try { return localStorage.getItem("mycinema-rotazione-libera") === "1"; } catch (e) { return false; }
+}
+// Applica la scelta: nell'app Android lo fa l'app; nel browser serve lo schermo intero (o l'app installata).
+function applicaRotazione() {
+  const libera = rotazioneLibera();
+  if (ANDROID) { android("rotazioneLibera", libera); return; }
+  try {
+    if (libera) screen.orientation?.unlock?.();
+    else { const l = screen.orientation?.lock?.("landscape"); if (l && l.catch) l.catch(() => {}); }
+  } catch (e) { /* niente */ }
+}
 function appSchermoIntero() {
   if (ANDROID) return true;   // nell'app Android lo schermo intero lo gestisce l'app, senza chiederlo al browser
   try { return matchMedia("(display-mode: fullscreen)").matches; } catch (e) { return false; }
@@ -1565,8 +1600,8 @@ function schermoInteroOrizzontale(el, telefono = false) {
         try { history.pushState({ mycinemaPlayer: true }, "", location.href); PLAYER.voceIndietro = true; } catch (e) { /* niente */ }
       }
     });
-    if (ANDROID) { if (telefono) android("schermoIntero", true); return; }
-    try { const l = screen.orientation?.lock?.("landscape"); if (l && l.catch) l.catch(() => {}); } catch (e) { /* niente */ }
+    if (ANDROID) { if (telefono) { android("rotazioneLibera", rotazioneLibera()); android("schermoIntero", true); } return; }
+    applicaRotazione();
     return;
   }
   try {
@@ -1574,6 +1609,7 @@ function schermoInteroOrizzontale(el, telefono = false) {
     if (p && p.then) p.then(() => {
       // sul telefono il player vive solo a schermo intero e in orizzontale: uscendo (Indietro) si chiude
       if (telefono && PLAYER && PLAYER.root === el) { PLAYER.soloSchermoIntero = true; el.classList.add("telefono-pieno"); }
+      if (rotazioneLibera()) return undefined;
       return screen.orientation?.lock?.("landscape");
     }).catch(() => {});
   } catch (e) { /* schermo intero non disponibile: resta nella pagina */ }

@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private volatile boolean videoInCorso = false;
     private boolean schermoInteroAttivo = false;
+    private volatile boolean rotazioneLibera = false;
     private boolean erroreMostrato = false;
     private volatile boolean inRiproduzione = true;
     private static final String AZIONE_PIP = "it.mycinema.app.COMANDO_PIP";
@@ -287,8 +288,9 @@ public class MainActivity extends Activity {
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
             getWindow().setAttributes(lp);
         }
-        setRequestedOrientation(si ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        setRequestedOrientation(!si ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : rotazioneLibera ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     private RemoteAction pulsantePip(int icona, String nome, String cmd, int codice) {
@@ -377,6 +379,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void videoInCorso(boolean si) { videoInCorso = si; }
+
+        @JavascriptInterface public void rotazioneLibera(final boolean si) {
+            rotazioneLibera = si;
+            runOnUiThread(() -> { if (schermoInteroAttivo) impostaSchermoIntero(true); });
+        }
 
         @JavascriptInterface public void statoRiproduzione(boolean si) {
             inRiproduzione = si;

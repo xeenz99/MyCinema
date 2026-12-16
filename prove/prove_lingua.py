@@ -881,6 +881,23 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ("streaming.diag.private", "streaming.diag.public", "streaming.diag.domain", "streaming.diag.not_detected", "streaming.diag.device")))
 
+    def test_messaggi_server_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
+            sorgente = f.read()
+        inizio = sorgente.index("def _traduci_messaggi_ui(risposta):")
+        fine = sorgente.index("class ", inizio)
+        helper = sorgente[inizio:fine]
+        for chiave in ["server.page_unknown","server.action_pc_only","server.page_outdated","server.action_unknown","server.already_working","server.setting_unknown","server.no_longer_available","server.no_longer_playing","server.collection_busy","server.list_changed","server.jellyfin_required","server.analysis_running","server.no_phone_videos","server.copy_busy","server.new_ui_inactive","server.phone_running","server.new_pin_created","server.nothing_to_move","server.resume_from_prefix","server.resume_from_middle","server.resume_from_suffix","server.sleep_job_title","server.cleanup_title"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', helper)
+        self.assertIn('_traduci_messaggi_ui(fn(q))', sorgente)
+        self.assertIn('r = _traduci_messaggi_ui(r)', sorgente)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["server.page_unknown","server.action_pc_only","server.page_outdated","server.action_unknown","server.already_working","server.setting_unknown","server.no_longer_available","server.no_longer_playing","server.collection_busy","server.list_changed","server.jellyfin_required","server.analysis_running","server.no_phone_videos","server.copy_busy","server.new_ui_inactive","server.phone_running","server.new_pin_created","server.nothing_to_move","server.resume_from_prefix","server.resume_from_middle","server.resume_from_suffix","server.sleep_job_title","server.cleanup_title"]), f"Chiavi messaggi server mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

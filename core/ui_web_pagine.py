@@ -302,6 +302,30 @@ def _diagnostica_server(st, token_configurato):
     return righe
 
 # --------------------------------------------------------------------------- lavori in sottofondo
+def _traduci_messaggi_ui(risposta):
+    """Traduce messaggi applicativi noti senza modificare titoli o dati della libreria."""
+    from core.lingua import t as _t
+    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming».":"server.jellyfin_required","L'analisi è già in corso.":"server.analysis_running","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title"}
+    campi = {"errore", "messaggio", "testo", "dettaglio", "suggerimento", "origine", "stato", "esito", "titolo_lavoro"}
+    def traduci(testo):
+        if not isinstance(testo, str):
+            return testo
+        for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
+            testo = testo.replace(originale, _t(chiave))
+        return testo
+    def visita(valore):
+        if isinstance(valore, dict):
+            for chiave, contenuto in list(valore.items()):
+                if chiave in campi and isinstance(contenuto, str):
+                    valore[chiave] = traduci(contenuto)
+                elif isinstance(contenuto, (dict, list)):
+                    visita(contenuto)
+        elif isinstance(valore, list):
+            for elemento in valore:
+                visita(elemento)
+    visita(risposta)
+    return risposta
+
 class Lavori:
     """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
 
@@ -503,12 +527,11 @@ class Pagine:
     def pagina(self, nome, q):
         fn = getattr(self, "p_" + nome, None)
         if not fn:
-            return {"errore": "pagina sconosciuta"}
+            return _traduci_messaggi_ui({"errore": "pagina sconosciuta"})
         if q.get("_remoto"):
-            return ripulisci_remoto(fn(dal_remoto(q)))
-        return fn(q)
+            return ripulisci_remoto(_traduci_messaggi_ui(fn(dal_remoto(q))))
+        return _traduci_messaggi_ui(fn(q))
 
-    # ------------------------------------------------------------------ banner della home
     def p_avvisi(self, q):
         """Segnalibri del sonno, cosa si sta guardando adesso, file già visti da cancellare."""
         from core import sonno, streaming
@@ -1838,15 +1861,16 @@ class Pagine:
         nome = str(corpo.get("azione") or "")
         if corpo.get("_remoto") and (nome not in self.DAL_TELEFONO or
                                      (nome == "imposta" and corpo.get("chiave") not in self.IMPOSTA_DAL_TELEFONO)):
-            return {"ok": False, "errore": "Questa si fa dal PC."}
+            return _traduci_messaggi_ui({"ok": False, "errore": "Questa si fa dal PC."})
         remoto = corpo.get("_remoto")
         if remoto and _segnaposto_non_valido(corpo):
-            return {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}
+            return _traduci_messaggi_ui({"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."})
         fn = getattr(self, "a_" + nome, None)
         if not fn:
-            return {"ok": False, "errore": "azione sconosciuta"}
+            return _traduci_messaggi_ui({"ok": False, "errore": "azione sconosciuta"})
         r = fn(dal_remoto(corpo) if remoto else corpo)
         r = r if isinstance(r, dict) else {"ok": True}
+        r = _traduci_messaggi_ui(r)
         return ripulisci_remoto(r) if remoto else r
 
     def _job(self, chiave, titolo, fn, poi=None):

@@ -1824,8 +1824,8 @@ body.pc-pieno #comandi-finestra, body.pc-pieno #bordo-alto { display: none !impo
 .card .sotto:has(.altre-st) { display: flex; align-items: center; gap: 6px; overflow: visible; }
 .card .sotto .sotto-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .sotto .altre-st {
-  /* zona da toccare 40×32 (misura minima), pallino visibile piccolo: lo disegna ::before, la riga non cresce */
-  position: relative; flex: none; display: inline-grid; place-items: center; min-width: 40px; height: 32px; margin: -7px -6px;
+  /* zona da toccare 44×36, pallino visibile piccolo: lo disegna ::before, la riga non cresce */
+  position: relative; flex: none; display: inline-grid; place-items: center; min-width: 44px; height: 36px; margin: -9px -6px;
   color: var(--testo); font-weight: 700; font-size: 12px; cursor: pointer; z-index: 0;
 }
 .card .sotto .altre-st::before { content: ""; position: absolute; inset: 7px 6px; border-radius: 999px; background: rgba(255, 255, 255, .12); z-index: -1; }

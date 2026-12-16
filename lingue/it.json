@@ -42,5 +42,11 @@
   "https.non_ora": "Non ora",
   "menu.altro": "Altro",
   "menu.indirizzo_pc": "Indirizzo del PC",
-  "menu.altre_pagine": "Altre pagine"
+  "menu.altre_pagine": "Altre pagine",
+  "server.serie_non_trovata": "Serie non trovata",
+  "server.film_non_trovato": "Film non trovato",
+  "server.dispositivi_non_disponibili": "Dispositivi non disponibili",
+  "server.episodio_non_in_libreria": "Questo episodio non è nella libreria",
+  "server.solo_pc": "Si fa dal PC",
+  "server.azione_sconosciuta": "Azione sconosciuta"
 }

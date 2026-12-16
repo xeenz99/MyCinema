@@ -1693,3 +1693,12 @@ a.mini-poster { display: block; flex-shrink: 0; }
 /* icone ±10 con il numero leggibile anche piccole */
 .player-web [data-azione="indietro"] svg, .player-web [data-azione="avanti"] svg { overflow: visible; }
 .player-centro button[data-azione="indietro"] svg, .player-centro button[data-azione="avanti"] svg { width: 34px; height: 34px; }
+
+/* Ritorno dal riquadro PiP: il browser rimette lo schermo intero solo dopo un tocco */
+.player-torna-pieno {
+  position: absolute; z-index: 1008; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 26px; border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, .3); background: rgba(7, 7, 11, .85); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.player-torna-pieno[hidden] { display: none; }
+.player-torna-pieno svg { width: 34px; height: 34px; }

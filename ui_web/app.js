@@ -1418,11 +1418,36 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   stato.pipAndroid = (e) => { root.classList.toggle("in-pip", !!(e && e.detail)); };
   window.addEventListener("mycinema-pip", stato.pipAndroid);
-  // tornando dal riquadro il player ritorna a schermo intero e in orizzontale sul telefono
-  video.addEventListener("leavepictureinpicture", () => {
-    if (!stato.chiuso && stato.soloSchermoIntero && !document.fullscreenElement && matchMedia("(pointer: coarse)").matches)
-      schermoInteroOrizzontale(root, true);
+  // Tornando dal riquadro il player torna a schermo intero e in orizzontale sul telefono. Il browser però lo concede
+  // solo dopo un tocco: se non riesce da solo compare un grande pulsante «Tocca per tornare a schermo intero».
+  const tornaPieno = document.createElement("button");
+  tornaPieno.type = "button";
+  tornaPieno.className = "player-torna-pieno";
+  tornaPieno.hidden = true;
+  tornaPieno.innerHTML = PIC.schermo + "<span>Tocca per tornare a schermo intero</span>";
+  root.appendChild(tornaPieno);
+  tornaPieno.addEventListener("click", (e) => {
+    e.stopPropagation();
+    tornaPieno.hidden = true;
+    schermoInteroOrizzontale(root, true);
   });
+  const ripristinaPieno = () => {
+    if (stato.chiuso || !matchMedia("(pointer: coarse)").matches || ANDROID) return;
+    if (!stato.soloSchermoIntero && !appSchermoIntero()) return;
+    schermoInteroOrizzontale(root, true);
+    setTimeout(() => {
+      if (stato.chiuso || inPip()) return;
+      const pieno = !!document.fullscreenElement || appSchermoIntero();
+      const verticale = matchMedia("(orientation: portrait)").matches;
+      tornaPieno.hidden = pieno && !verticale;
+    }, 500);
+  };
+  stato.ripristinaPieno = ripristinaPieno;
+  video.addEventListener("leavepictureinpicture", ripristinaPieno);
+  document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) tornaPieno.hidden = true; });
+  const quandoRuota = () => { if (!matchMedia("(orientation: portrait)").matches && (document.fullscreenElement || appSchermoIntero())) tornaPieno.hidden = true; };
+  window.addEventListener("orientationchange", quandoRuota);
+  window.addEventListener("resize", quandoRuota);
 
   // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
   const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);

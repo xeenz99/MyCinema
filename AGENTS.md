@@ -59,3 +59,7 @@ Valuta Ollama opzionale, circa 4B e 8B, con benchmark su Ryzen 5 3600 e RTX 2070
 ## Comunicazione
 
 Aggiorna brevemente l’utente sui progressi significativi. Indica quando pertinenti commit, prove, prossimo passo, percentuali verificabili, stima della prossima beta o RC e cambio di modello. Usa 🟢 per completato, 🟡 per in corso, 🔴 per impedimento reale, ⚪ per da iniziare e ⏳ per attesa esterna. Se non serve il suo intervento, dillo e continua. Tieni traccia delle decisioni, anomalie e pubblicazioni in stato, changelog e registro delle revisioni.
+
+## Passaggio di consegne
+
+Dopo ogni passaggio significativo aggiorna [STATO_LAVORI.md](docs/STATO_LAVORI.md) e salva su GitHub le modifiche completate. Indica versione in lavorazione e ultima pubblicata, ramo e ultimo commit, blocco e avanzamento misurabile, attività completate e residue, prove passate, fallite o in corso con link, problemi aperti, file interessati, prossimo passo esatto e modello consigliato. Mantieni il documento breve e sufficiente a riprendere senza ripetere operazioni. Non aspettare di esaurire i limiti. L’aggiornamento non interrompe lo sviluppo e non richiede un collaudo completo quando riguarda solo la documentazione.

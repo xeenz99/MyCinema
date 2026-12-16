@@ -1,5 +1,20 @@
 # Stato dei lavori · 16 dicembre 2026
 
+## Consegna corrente · Blocco 24
+
+| Campo | Stato |
+|---|---|
+| Versioni | Candidata 1.8.0-beta.13. Ultima pubblicata [1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12). |
+| Ramo e candidata | hardening/stabilita-1.7.x · [a4a2cb6](https://github.com/xeenz99/MyCinema/commit/a4a2cb6). I commit documentali successivi non cambiano la candidata. |
+| Avanzamento | 2 fasi su 4 (50%). Integrazione e verifiche mirate completate. Restano collaudo completo e pubblicazione verificata. |
+| Superato in locale | 60 prove mirate e 7 prove Generi. Cambio lingua e player in Edge. 58 misure responsive e 18 combinazioni delle schede con sfondo progressivo. Backup pre-beta di 46 file verificato. |
+| GitHub | [Primo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49905803488) e [secondo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49908458150) falliti nei controlli Windows. Correzioni incluse in a4a2cb6. [Collaudo della candidata](https://github.com/xeenz99/MyCinema/actions/runs/49910704948) in corso. |
+| File | core/lingua.py, core/aggiornamenti.py, core/ui_web*.py, ui_web, installer/MyCinema.iss, Android, prove pertinenti e NOVITA.md. |
+| Problemi aperti | Il collaudo completo deve confermare le correzioni. Apparecchi fisici non verificati. Le schermate classiche di emergenza e i messaggi di programmi esterni possono mostrare testo italiano. |
+| Prossimo passo | Attendere l’esito di 49910704948. Verificare tutti i controlli sul commit a4a2cb6 e le Issue. Solo se verdi inviare il tag v1.8.0-beta.13 e verificare la pre-release, installer e APK. |
+| Modello | Sol Medium. Sol High solo se emerge una regressione complessa. |
+
+
 [Beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata come versione di prova alle 21:55 ora italiana dal commit bbcac40. È stato ripetuto l’intero [collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) dopo le tre correzioni. [Pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49902623712) verificata con installer e APK. Notifica accettata da ntfy.
 
 - Backup di 46 file verificato con SHA-256 su un altro volume. Nessuna segnalazione aperta al controllo prima del tag.

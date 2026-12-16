@@ -572,5 +572,15 @@
   "login.wait_one": "Troppi tentativi: riprova fra {minutes} minuto.",
   "login.wait_many": "Troppi tentativi: riprova fra {minutes} minuti.",
   "login.failed": "Non riuscito",
-  "login.pc_unavailable": "Il PC non risponde: è acceso?"
+  "login.pc_unavailable": "Il PC non risponde: è acceso?",
+  "web.watch_on": "Guarda su…",
+  "web.watching": "sta guardando",
+  "web.no_jellyfin_app": "Nessuna app Jellyfin aperta.",
+  "web.open_jellyfin_tv_phone": "Apri Jellyfin sulla TV o sul telefono e riprova.",
+  "web.playing_on": "Parte su",
+  "web.play_failed": "Non sono riuscito a farlo partire",
+  "web.updating_library": "Aggiorno la libreria",
+  "web.jellyfin": "Jellyfin",
+  "web.jellyfin_on": "acceso",
+  "web.jellyfin_off": "spento"
 }

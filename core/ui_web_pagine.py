@@ -1739,7 +1739,7 @@ class Pagine:
         from core import tema_jellyfin
         tema = tema_jellyfin.stato()
         return {"jellyfin_tema": tema, "versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
-                "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
+                "lingua": imp.get("lingua") or "auto", "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
                 "lingua": imp.get("lingua") or "auto",
                 "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
                 "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),

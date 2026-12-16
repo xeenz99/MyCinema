@@ -1,10 +1,10 @@
 # MYCINEMA — ROADMAP CONDIVISA CHATGPT + CLAUDE
 
-**Aggiornata:** 15/12/2026
+**Aggiornata:** 16/12/2026
 **Repository:** xeenz99/MyCinema
-**Branch di lavoro:** `chatgpt/1.8-pre` (base `hardening/stabilita-1.7.x` @ `1dbe03c`).
-**Riferimento 1.7.14:** pubblicata; tag `v1.7.14` = `hardening/stabilita-1.7.x` @ `1dbe03c`.
-**Obiettivo finale:** MyCinema 1.8.0 e prima beta (`1.8.0-beta.1`)
+**Branch di lavoro attuale:** `chatgpt/blocco-24`.
+**Ultima versione pubblicata:** `1.8.0-beta.5`. `1.8.0-beta.6` è pronta sul branch `rilascio/1.8.0-beta.6` (non ancora pubblicata).
+**Obiettivo finale:** completare e stabilizzare MyCinema 1.8.0; la versione stabile sarà preparata e pubblicata esclusivamente da Claude.
 
 > Sostituisce la roadmap del 14/12/2026. Le percentuali sono stimate dal codice e dalle prove realmente
 > eseguite (suite Windows e installer su GitHub Actions), non dalla documentazione.
@@ -220,32 +220,58 @@ utenti.**
 
 ---
 
-## 11. ROADMAP AGGIORNATA (16/12/2026)
+## 11. ROADMAP FINO ALLA 1.8.0 STABILE (16/12/2026)
 
-### 1.8.0-beta.2 — in collaudo
-Player nel browser (PC e telefono, stile Netflix: schermo intero in orizzontale, comandi al centro, ⚙ con
-audio/sottotitoli/«Guarda su TV», Salta sigla, Prossimo episodio, posizione inviata a Jellyfin), «Da recuperare»
-cliccabile, generi in italiano, elenchi aggiornati dopo la pulizia, niente notifica «Telefono sincronizzato».
+### Versioni beta
 
-### 1.8.0-beta.3 — in lavorazione (ChatGPT, revisione di Claude)
-- [x] Blocco 18 — Impostazioni riorganizzate in 7 sezioni (approvato, `chatgpt/impostazioni-3` @ `7394bf8`).
-- [x] Blocco 19 — HTTPS con Tailscale e web app installabile (approvato, `chatgpt/https-tailscale` @ `65c3bdc`).
-- [ ] Blocco 20 — Pagina dei generi cliccabili, con filtri (tipo, stato, sul PC/da scoprire, generi combinati, ordine).
-- [ ] Player: qualità adattata alla rete, schermo intero su iPhone, documentazione (`docs/PLAYER.md`).
-- [ ] Tema «MyCinema» per Jellyfin (CSS personalizzato, anche sulla TV Samsung) con pulsante per applicarlo/toglierlo.
-- [ ] Invio diretto alla TV Samsung (DLNA), senza dipendere dall'app Jellyfin aperta — da valutare.
-- [ ] Prova del «Torna indietro» (`prove_rollback`, ripiego dell'avviatore) instabile su Windows per l'ordine degli
-      orari dei file: rendere il segno di ritorno successivo agli archivi esportati.
-- [ ] Installer: messaggio «chiudi MyCinema dall'icona vicino all'orologio» quando una versione vecchia non si chiude da sola.
+| Versione | Stato | Riferimento |
+|---|---|---|
+| 1.8.0-beta.4 | Pubblicata | Release GitHub `v1.8.0-beta.4` |
+| 1.8.0-beta.5 | Pubblicata; ultima beta pubblicata | Release GitHub `v1.8.0-beta.5` |
+| 1.8.0-beta.6 | Pronta, non ancora pubblicata | Branch `rilascio/1.8.0-beta.6` |
 
-### Dopo la beta.3
-- [ ] **Lingua inglese** in tutta l'app (web app, notifiche, installer) e **selettore della lingua** in Impostazioni →
-      Generale (italiano/inglese, predefinita quella di Windows). Richiede di raccogliere tutti i testi in file di
-      traduzione (`it`, `en`) e di usare la lingua scelta anche per TMDB e per i generi.
-- [ ] Togliere la vecchia grafica (customtkinter) dopo aver portato nella web app le pagine che esistono solo lì.
-- [ ] Alleggerire le dipendenze (OpenCV/numpy → ffprobe/ffmpeg) e dividere i file più grandi.
-- [ ] Prove mancanti per `sottotitoli`, `cornice_web`, `versione`; più prove per `migrazione` e `coordinatore`.
-- [ ] Sottotitoli italiani da OpenSubtitles direttamente dal player; gestione dello spazio (duplicati); notifiche
-      delle nuove uscite; statistiche mensili e annuali; web app sulla TV come catalogo e telecomando.
-- [ ] **1.8.0 stabile.**
-- [ ] MyCinema Downloader, solo da fonti scelte e autorizzate dall'utente.
+### Piano vincolante per la 1.8.0
+
+L'ordine è fisso e ha precedenza su qualsiasi altra proposta o attività:
+
+**Blocco 24 → unione dell'hardening → Blocco 32 → Blocco 33 → Blocchi 25–31 → Blocco 34.**
+
+| Ordine | Attività | Stato | Branch di lavoro |
+|---:|---|---|---|
+| 1 | Blocco 24 | **In corso** | `chatgpt/blocco-24` |
+| 2 | Unione dell'hardening, dopo Blocco 24 e CI verde | **Da fare** | `chatgpt/blocco-24` (preparazione); integrazione secondo indicazioni di Claude |
+| 3 | Blocco 32 | **Da fare** | `chatgpt/blocco-32` |
+| 4 | Blocco 33 | **Da fare** | `chatgpt/blocco-33` |
+| 5 | Blocchi 25–31 | **Da fare** | rispettivi branch `chatgpt/blocco-25` … `chatgpt/blocco-31` |
+| 6 | Blocco 34 — chiusura della 1.8.0 | **Da fare** | `chatgpt/blocco-34` |
+
+Gli stati ammessi nel piano sono: **da fare**, **in corso**, **pronto per revisione**, **approvato**. Ogni blocco completato viene registrato come “pronto per revisione” e il lavoro prosegue senza attendere il revisore. L'esito del revisore viene gestito con la procedura descritta nelle regole attive qui sotto.
+
+**Il Blocco 34 chiude il contenuto della 1.8.0.** Dopo il suo completamento non si aggiungono nuove funzioni, correzioni evolutive o voci della lista di riserva alla 1.8.0. Restano ammesse soltanto le correzioni indispensabili per risolvere problemi bloccanti emersi nella verifica finale, sotto la responsabilità di Claude.
+
+### Regole operative attive
+
+1. **Modalità autonoma:** ChatGPT procede in autonomia nell'ordine stabilito, senza chiedere conferme a ogni passaggio. Non inventa funzioni, non cambia priorità e rispetta i confini dei blocchi.
+2. **Nessuna attesa della CI:** dopo ogni commit e push si prosegue con il lavoro previsto. La CI si controlla al successivo punto utile, dopo almeno cinque minuti di lavoro. Se è ancora in esecuzione non ci si ferma; oltre 25 minuti in coda/in esecuzione si annota “CI bloccata” nel registro e si continua. Se rossa si leggono i log e si corregge con commit dedicato; se non consultabile si annota “da verificare”.
+3. **Revisore esterno:** ogni blocco ha una revisione nel relativo `docs/revisioni/blocco-NN.md`, sul branch `revisione/blocco-NN`. A fine blocco si scrive “pronto per revisione” nel registro e si passa subito al successivo. Su richiesta di applicazione della revisione si correggono tutti i punti **PROBLEMI**, ciascuno con commit dedicato; i **DUBBI** restano a Claude. Dopo le correzioni si attende CI verde prima di dichiararle completate.
+4. **Beta pubblicabili:** possono entrare in una beta soltanto blocchi con esito **APPROVATO**, oppure **DA CORREGGERE** con tutti i problemi corretti e CI verde. Un blocco **DA BLOCCARE** non può entrare in alcuna beta.
+5. **Stabile riservata a Claude:** ChatGPT non crea tag, non pubblica release e non unisce autonomamente il lavoro all'hardening. Claude decide l'integrazione, verifica la candidata, prepara e pubblica la 1.8.0 stabile.
+6. Restano valide tutte le altre regole di collaborazione, sicurezza, protezione dei dati e gestione dei branch riportate nelle sezioni precedenti e nel registro di lavoro.
+
+### LISTA DI RISERVA — NON fa parte della 1.8.0
+
+Queste attività iniziano **solo dopo aver preparato il Blocco 34**. Non entrano in nessuna beta 1.8.0 e non vengono pubblicate da ChatGPT. Claude deciderà lunedì in quale versione inserirle o se scartarle.
+
+Ogni voce usa un branch indipendente `chatgpt/riserva-NN`, creato a partire dall'ultimo branch con CI verde. Si applicano le stesse regole di CI, registro e revisore esterno. Prima di iniziare ciascuna voce si controlla il codice e la documentazione esistenti: se il lavoro è già presente, si registra **“già presente”** e si passa alla voce successiva.
+
+| Voce | Attività | Vincoli e risultato atteso | Stato / branch |
+|---|---|---|---|
+| R1 | Verbale di collaudo reale | Trasformare `docs/COLLAUDO_PROFILI_TELEFONO.md` in checklist spuntabile per PC, telefono in Wi-Fi, telefono fuori casa con Tailscale, backup, ripristino, “Torna indietro”, profili, APK, Continua fuori casa e Modalità download. Prevedere per ogni prova spazio per esito e note. L'utente la esegue lunedì. | Da fare dopo Blocco 34 · `chatgpt/riserva-01` |
+| R2 | Prove mancanti | Aggiungere prove effettive per `core/sottotitoli`, `cornice_web`, `versione`, più casi per migrazione e coordinatore. Solo prove, nessuna modifica al comportamento. Se emerge un bug, non correggerlo: annotarlo come problema aperto. | Da fare dopo Blocco 34 · `chatgpt/riserva-02` |
+| R3 | Stabilità prova “Torna indietro” | Verificare se `prove_rollback` è ancora instabile per l'ordine degli orari dei file su Windows. Intervenire solo se il problema è ancora riproducibile e rendere stabile la prova. | Da fare dopo Blocco 34 · `chatgpt/riserva-03` |
+| R4 | Messaggio installer | Verificare se esiste già il messaggio che invita a chiudere MyCinema dall'icona vicino all'orologio quando una vecchia versione non si chiude da sola. Aggiungerlo solo se manca. | Da fare dopo Blocco 34 · `chatgpt/riserva-04` |
+| R5 | Documentazione player | Aggiornare `docs/PLAYER.md` descrivendo il player attuale: comandi, PiP, mini-player, sigla, prossimo episodio, preload, tracce ricordate e app Android. | Da fare dopo Blocco 34 · `chatgpt/riserva-05` |
+| R6 | Proposta conversione — sola analisi | Creare `docs/PROPOSTA_CONVERSIONE.md`, senza codice: rilevamento dei file di qualità bassa, prova di conversione di 2 minuti, coda notturna con GPU tramite NVENC e CPU come riserva. Includere tempi stimati e rischi. Decisione all'utente. | Da fare dopo Blocco 34 · `chatgpt/riserva-06` |
+| R7 | Proposta pulizia codice — sola analisi | Creare `docs/PROPOSTA_PULIZIA_CODICE.md`, senza codice: elencare i file più grandi, proporre come dividerli e valutare quali dipendenze pesanti (OpenCV/numpy) sostituire con ffprobe/ffmpeg. Decisione a Claude. | Da fare dopo Blocco 34 · `chatgpt/riserva-07` |
+
+Se tutte le voci di riserva vengono completate, non si inventano nuove funzioni: si rileggono i blocchi già realizzati, si esegue un audit critico come revisore e si registrano nel registro eventuali problemi residui. Poi ci si ferma con il rapporto finale.

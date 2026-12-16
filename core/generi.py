@@ -57,11 +57,40 @@ def it(nome):
     return GENERI_IT.get(testo.lower(), testo)
 
 
+GENERI_EN = {
+    "azione e avventura": "Action & Adventure", "fantascienza e fantasy": "Sci-Fi & Fantasy",
+    "guerra e politica": "War & Politics", "bambini": "Kids", "notiziari": "News",
+    "soap opera": "Soap", "talk show": "Talk", "avventura": "Adventure", "commedia": "Comedy",
+    "fai da te": "DIY", "dramma": "Drama", "spionaggio": "Espionage", "famiglia": "Family",
+    "cucina": "Food", "storia": "History", "legale": "Legal", "medico": "Medical",
+    "musica": "Music", "mistero": "Mystery", "natura": "Nature", "romantico": "Romance",
+    "fantascienza": "Science Fiction", "sport": "Sports", "soprannaturale": "Supernatural",
+    "viaggi": "Travel", "guerra": "War", "animazione": "Animation",
+    "documentario": "Documentary", "film tv": "TV Movie",
+}
+
+
+def nome_attivo(nome):
+    """Restituisce il genere nella lingua selezionata."""
+    from core import lingua
+    testo = str(nome or "").strip()
+    return GENERI_EN.get(it(testo).lower(), testo) if lingua.lingua_attiva() == "en" else it(testo)
+
+
 def lista_it(generi, quanti=None):
-    """Lista tradotta, senza doppioni (es. «Kids» e «Children» diventano un solo «Bambini»)."""
+    """Lista dei generi in italiano, per compatibilità."""
     out = []
     for g in generi or []:
         t = it(g)
+        if t and t not in out:
+            out.append(t)
+    return out[:quanti] if quanti else out
+
+
+def lista_attiva(generi, quanti=None):
+    out = []
+    for g in generi or []:
+        t = nome_attivo(g)
         if t and t not in out:
             out.append(t)
     return out[:quanti] if quanti else out

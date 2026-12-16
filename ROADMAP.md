@@ -4,6 +4,12 @@ Il ramo attivo è hardening/stabilita-1.7.x. Questa roadmap aggiorna il [piano i
 
 P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperienza d’uso · P5 nuove funzioni.
 
+## Decisione attiva del 16 dicembre 2026 — AI Doctor interno
+
+L’utente ha approvato l’anticipo di AI Doctor nella Developer Edition privata dopo la beta.13 e il nuovo audit, potenzialmente prima della 1.8.0 stabile. Non è un requisito bloccante della stabile e non va incluso nei pacchetti pubblici. La nuova roadmap dovrà definire e sottoporre ad approvazione i blocchi: diagnostica leggera, controlli dei sottosistemi, regressioni, report, Ollama opzionale e analisi delle schermate. Si applicano i vincoli di risorse, riservatezza, separazione dei pacchetti e verifiche descritti in [AGENTS.md](AGENTS.md).
+
+Stato: da pianificare dopo l’audit; implementazione non avviata. Questa decisione sostituisce la precedente collocazione esclusiva nella 1.9.0 e va conservata durante l’archiviazione della roadmap storica. Le restanti sezioni sotto sono storiche ove in contrasto con AGENTS.md.
+
 ## Completato
 
 - **P1** Backup con verifica di integrità, recupero delle impostazioni e ripristino protetto. Vedi le [procedure](docs/PROCEDURE_BACKUP_RIPRISTINO.md).

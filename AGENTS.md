@@ -50,11 +50,21 @@ Per la stabile servono revisione indipendente, autorizzazione esplicita, almeno 
 5. Presentare una nuova roadmap e attendere l’approvazione. Usare P0 per criticità, P1 per sicurezza, stabilità e dati, P2 per bug, P3 per prestazioni, P4 per esperienza d’uso, P5 per miglioramenti, P6 per funzioni future. Indicare evidenza, soluzione, beneficio, rischio, dipendenze, prove, modello e versione. Separare i requisiti della 1.8.0 stabile dalle evoluzioni.
 6. Sviluppare i blocchi approvati e pubblicare beta progressive. Preparare la RC, svolgere la revisione finale e attendere l’autorizzazione esplicita alla stabile.
 
-## AI Doctor · proposta per la 1.9.0
+## AI Doctor · Developer Edition (decisione approvata il 16/12/2026)
 
-Valuta la fattibilità nell’audit. Lo sviluppo resta fuori dal blocco corrente. Prevedi monitoraggio leggero di errori, crash, regressioni e risorse, controlli Jellyfin, player, database, sincronizzazione, backup e aggiornamenti, cronologia, suggerimenti, prove isolate, analisi di schermate e rapporti tecnici per Codex e Claude.
+Completa prima la beta.13, l’archiviazione della vecchia pianificazione e il nuovo audit. Nell’audit valuta fattibilità, rischi, dipendenze e costo delle risorse. Inserisci nella nuova roadmap una prima versione interna di AI Doctor utilizzabile già durante il percorso verso la 1.8.0 stabile, senza attendere necessariamente la 1.9.0. Definisci i blocchi tecnici dopo l’audit e sottoponi la roadmap all’utente prima di implementare. Non avviare ora lo sviluppo e non bloccare la stabile pubblica per questa iniziativa sperimentale.
 
-Valuta Ollama opzionale, circa 4B e 8B, con benchmark su Ryzen 5 3600 e RTX 2070 con 8 GB. Limita le risorse, sospendi l’AI durante gaming, visione e transcodifica e libera la VRAM quando inattiva. Funzionamento locale, componente disattivabile e opzionale, nessuna API a pagamento, abbonamento obbligatorio o invio automatico di dati personali. Esporta rapporti anonimizzati per uso manuale. Non modificare codice o dati, non pubblicare e apri Issue solo con autorizzazione.
+Fasi proposte, da verificare e dimensionare nell’audit:
+1. Monitoraggio leggero di errori, crash, CPU, GPU, RAM e disco.
+2. Diagnostica di Jellyfin, player, database, sincronizzazione, backup e aggiornamenti.
+3. Rilevamento delle regressioni tra versioni, cronologia e prove isolate.
+4. Rapporti tecnici anonimizzati per ChatGPT, Codex e Claude, esportabili manualmente.
+5. Analisi intelligente opzionale con Ollama.
+6. Analisi di schermate e suggerimenti, da verificare con prove oggettive.
+
+Integra il modulo esclusivamente nella Developer Edition interna. Mantienilo separabile ed escludi codice, dipendenze e strumenti diagnostici sperimentali dai pacchetti pubblici, incluse beta e stabile; verifica l’esclusione durante la compilazione. Nessuna distribuzione pubblica senza una nuova decisione esplicita dell’utente. Parti dalla diagnostica deterministica, non da un modello sempre attivo.
+
+Valuta Ollama opzionale, circa 4B e 8B, con benchmark su Ryzen 5 3600 e RTX 2070 con 8 GB. Limita le risorse, sospendi l’AI durante gaming, visione e transcodifica e libera la VRAM quando inattiva. Funzionamento locale, componente disattivabile e opzionale, nessuna API a pagamento, abbonamento obbligatorio o invio automatico di dati personali. Non modificare automaticamente codice, dati o configurazioni; non pubblicare e apri Issue solo con autorizzazione. I suggerimenti non sostituiscono le prove automatiche né la revisione indipendente.
 
 ## Comunicazione
 

@@ -4,7 +4,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit di sviluppo: `195e660be300d84c8da0fad6ca422ff271bb2cdc` — corregge il test della schermata accesso che verifica chiavi di traduzione selezionate dinamicamente.
+- Ultimo commit di sviluppo: `bcad84df6f0bf1f8d5db3013b35e2bf1bb5de6ac` — allinea la prova di accessibilità alla nuova regola CSS inline della nota mobile.
 - Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
@@ -31,6 +31,8 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Aggiunte le dieci chiavi login.* in entrambi i cataloghi e una prova dedicata in prove/prove_lingua.py.
 - [x] Corretto il test della schermata accesso: le due chiavi di attesa sono selezionate dinamicamente, quindi la prova ora ne verifica la presenza senza pretendere chiamate letterali t(...).
 
+- [x] Corretta la prova `prove_accessibilita_web.py` che verificava ancora la vecchia regola CSS `inline-block`/ellipsis, mentre il CSS era stato aggiornato a `display: inline`; il fallimento CI era quindi un'asserzione obsoleta, non un nuovo difetto visivo. Commit `bcad84d`.
+
 ## Da completare — punto per punto
 1. [ ] Verificare l'esito finale della run `49775056364` quando il lavoro successivo avrà accumulato almeno 5 minuti; non sospendere il lavoro per attendere la CI.
 2. [x] Confermato: il passaggio 24 «Nuova grafica (schermate con Edge)» della run `49775056364` è verde; prosegue il passaggio 25 «Giro delle pagine con screenshot».
@@ -50,6 +52,10 @@ Ultimo aggiornamento: 2026-12-16
 - Il commit documentale `e9d8901` non ha generato una nuova run CI.
 - Run precedenti hanno mostrato i difetti della pagina Impostazioni e del test Service Worker; le correzioni sono incluse nel branch attuale.
 - Non dichiarare la CI verde finché una run riferita all'ultimo commit non termina con `success`.
+
+## Ultimo aggiornamento di sessione
+- Roadmap condivisa aggiornata nel commit documentale `d28a4a8` con piano 1.8.0, beta.4–beta.6 e lista di riserva R1–R7 (esclusa dalla 1.8.0).
+- Dopo il commit `bcad84d` proseguire l'audit della localizzazione; non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
 
 ## Vincoli operativi
 - Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.

@@ -50,3 +50,26 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
     - Non restare fermo in silenzio. Se non puoi avanzare su un punto, comunicalo e passa alla voce successiva della roadmap.
 
 18. Nelle prove automatiche Windows verifica l’aggiornamento alla candidata partendo dalla 1.7.3, dalla 1.7.9, dall’ultima stabile pubblicata e dall’ultima beta pubblicata. Mantieni le due versioni fisse anche se nel frattempo ne escono altre. Determina stabile e beta a ogni collaudo dalle release GitHub pubblicate, escludendo bozze e candidata stessa. Esegui una prova per ciascuna versione distinta in un ambiente isolato. Verifica l’avvio della nuova versione e la disponibilità della precedente per il rollback. Blocca la pubblicazione se manca un pacchetto o fallisce una prova.
+
+19. **Avviso nuova beta.** Distingui le beta pronte per il collaudo dalle beta con sole correzioni interne. Per una beta interna comunica su una riga normale che non occorre provarla, senza riquadro né notifica. Per ogni nuova beta da provare verifica prima che sia pubblicata con entrambi i pacchetti, poi applica le istruzioni seguenti. Sostituisci sempre la versione di esempio con quella effettiva.
+
+    Inizia il messaggio all’utente direttamente con questo riquadro, senza preambolo.
+
+    ```text
+    ██████████████████████████████████████████████
+    ██                                          ██
+    ██   ★  NUOVA BETA DA PROVARE: 1.8.0-beta.N ★   ██
+    ██                                          ██
+    ██████████████████████████████████████████████
+    ```
+
+    Subito sotto, usa righe brevi con queste sezioni.
+
+    - **COSA C'È DI NUOVO** — Da 3 a 5 punti in italiano semplice.
+    - **COME INSTALLARLA** — Sul PC usa l’avviso di aggiornamento di MyCinema oppure il link all’installer. Sul telefono usa il link all’APK. Includi i link completi verificati della release e dei due allegati.
+    - **COSA PROVARE** — Al massimo 5 passi numerati, concreti e con risultato atteso, per PC, telefono e TV.
+    - **PRIMA** — «fai il backup da MyCinema». Questo promemoria precede l’installazione e si aggiunge al backup obbligatorio prima della pubblicazione.
+
+    Invia anche una sola notifica al telefono tramite l’argomento ntfy già configurato in MyCinema per l’invio dei link, usando lo stesso sistema di `a_telefono_link` in `core/ui_web.py`. Usa il titolo «Nuova beta MyCinema 1.8.0-beta.N», le novità in una sola riga e il link alla release, con priorità alta. Non inserire mai PIN, chiavi o password. Non esporre l’argomento né leggere o modificare direttamente la configurazione personale. Se l’argomento non è configurato, l’invio non è disponibile o fallisce, dichiaralo chiaramente nel messaggio e prosegui senza bloccare il lavoro. Non dichiarare la consegna senza conferma.
+
+    Integra i dati operativi delle regole minime dopo le sezioni richieste. Se stavi attendendo la pubblicazione, comunica la conclusione dell’attesa dopo il riquadro e le sezioni.

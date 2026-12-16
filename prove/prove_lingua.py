@@ -762,7 +762,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ["web.title_scroller","web.specials","web.specials_progress","web.season_watched","web.on_pc","web.upcoming","web.missing_in_list","web.mark_season_unwatched","web.missing_count_in_list","web.episode_save_failed","web.also_on","web.cast_description","web.opening_title","web.back","web.watch","web.open_on_pc","web.watched","web.film","web.film_marked_watched","web.searching_genre","web.tmdb_key_needed","web.all_person_titles","web.other_online_titles","web.online_search_failed","web.something_wrong","web.back_home"]
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)

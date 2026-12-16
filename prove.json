@@ -1,0 +1,457 @@
+[
+  {
+    "prova": "migrazione: porta impostazioni e visti da DeviceDesk",
+    "esito": "OK",
+    "dettaglio": [
+      "visti.json",
+      "locandine/",
+      "impostazioni.json"
+    ],
+    "secondi": 0.1
+  },
+  {
+    "prova": "sottofondo: avvio con Windows",
+    "esito": "OK",
+    "dettaglio": "\"C:\\hostedtoolcache\\windows\\Python\\3.12.10\\x64\\pythonw.exe\" \"D:\\a\\MyCinema\\MyCinema\\prove\\prove_windows.py\" --sfondo",
+    "secondi": 0.0
+  },
+  {
+    "prova": "sottofondo: icona vicino all'orologio",
+    "esito": "OK",
+    "dettaglio": {
+      "icona": true,
+      "notifica": true
+    },
+    "secondi": 1.0
+  },
+  {
+    "prova": "sincronizza: serie TV riconosciute e riordino del PC",
+    "esito": "OK",
+    "dettaglio": {
+      "Breaking.Bad.S01E01.720p.mkv": "Serie TV/Breaking Bad/Stagione 01/Breaking Bad - S01E01.mkv",
+      "Dark/Stagione 2/03 - Ritorno.mp4": "Serie TV/Dark/Stagione 02/Dark - S02E03 - Ritorno.mp4",
+      "Inception.2010.1080p.mkv": "Film/Inception (2010).mkv",
+      "x.txt": "x.txt"
+    },
+    "secondi": 0.0
+  },
+  {
+    "prova": "sincronizza: serie dalla cartella e controllo online (TVmaze)",
+    "esito": "OK",
+    "dettaglio": {
+      "The Last of Us": "The Last of Us",
+      "Sakamoto Days": "Sakamoto Days",
+      "Abbandonata xyz": ""
+    },
+    "secondi": 1.1
+  },
+  {
+    "prova": "film e serie: libreria, episodi mancanti, uscite e consigli (TVmaze)",
+    "esito": "OK",
+    "dettaglio": {
+      "serie": [
+        [
+          "Breaking Bad",
+          4,
+          "Conclusa"
+        ],
+        [
+          "The Last of Us",
+          6,
+          "In corso"
+        ]
+      ],
+      "consigli": [
+        "Nocturne",
+        "Fatal Attraction",
+        "Dexter: Resurrection",
+        "Wentworth: Halfway Home",
+        "Chicago P.D.",
+        "Chicago Fire",
+        "Mountain Men",
+        "Tulsa King"
+      ],
+      "arrivo": 0
+    },
+    "secondi": 13.8
+  },
+  {
+    "prova": "nomi verificati: si rinomina solo ciò che esiste davvero online",
+    "esito": "OK",
+    "dettaglio": {
+      "Nome Inventato Xyzq S01E01.mkv": [
+        "da controllare",
+        "serie non trovata online: controlla il nome"
+      ],
+      "Serie/The Last of Us/S01/Abbandonata S01E07 [720p].mkv": [
+        "sicuro",
+        ""
+      ],
+      "Serie/The Last of Us/S01/Pippo S01E15.mkv": [
+        "da controllare",
+        "la stagione 1 online ha 9 episodi: E15 non esiste"
+      ]
+    },
+    "secondi": 0.8
+  },
+  {
+    "prova": "visti: un episodio visto e cancellato non risulta mancante",
+    "esito": "OK",
+    "dettaglio": {
+      "hai": [
+        3,
+        5
+      ],
+      "mancano": [
+        [
+          4,
+          "E4",
+          "2023-01-04"
+        ]
+      ],
+      "arrivo": [],
+      "totale": 5,
+      "_mancano_tutti": [
+        [
+          1,
+          "E1",
+          "2023-01-01"
+        ],
+        [
+          2,
+          "E2",
+          "2023-01-02"
+        ],
+        [
+          4,
+          "E4",
+          "2023-01-04"
+        ]
+      ],
+      "visti": [
+        1,
+        2
+      ],
+      "visti_senza_file": [
+        [
+          1,
+          "E1",
+          "2023-01-01"
+        ],
+        [
+          2,
+          "E2",
+          "2023-01-02"
+        ]
+      ]
+    },
+    "secondi": 0.0
+  },
+  {
+    "prova": "raccolta: riconosce, controlla la durata, sposta in Serie TV, annulla",
+    "esito": "OK",
+    "dettaglio": {
+      "motivo": "dura 0 min, l'episodio ufficiale ne dura 1h 21m: forse è sbagliato o incompleto",
+      "nuovo": "Serie TV/The Last of Us/Stagione 01/The Last of Us - S01E03.mp4"
+    },
+    "secondi": 0.4
+  },
+  {
+    "prova": "analisi video: durata e animazione",
+    "esito": "OK",
+    "dettaglio": {
+      "durata": 0.2,
+      "animazione": 1.0,
+      "sembra": "anime/cartone"
+    },
+    "secondi": 0.4
+  },
+  {
+    "prova": "TV e streaming: installa e configura Jellyfin, librerie, scheda di rete",
+    "esito": "OK",
+    "dettaglio": {
+      "esito": "jellyfin=0\nfirewall=ok\nrete=privata\nservizio=NT Authority\\NetworkService\npermessi=ok\n",
+      "librerie": [
+        "Anime",
+        "Film",
+        "Serie TV"
+      ],
+      "attivita": {
+        "visti": [
+          {
+            "tipo": "episodio",
+            "serie": "Prova Visti",
+            "stagione": 1,
+            "episodio": 1,
+            "titolo": "Prova Visti - S01E01",
+            "anno": null,
+            "percorso": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tmpnzqlhgfd\\Serie TV\\Prova Visti\\Stagione 01\\Prova Visti - S01E01.mp4",
+            "visto": true,
+            "data": "2026-12-16",
+            "percentuale": 0,
+            "durata_min": 0,
+            "volte": 1,
+            "id": "f4414534b81650f73bf1b7019833a506",
+            "posizione_s": 0.0,
+            "durata_s": 3.0,
+            "minuti_restanti": 0
+          }
+        ],
+        "continua": [],
+        "prossimi": [],
+        "non_visti": []
+      },
+      "scheda": {
+        "nome": "Ethernet 3",
+        "descrizione": "Microsoft Hyper-V Network Adapter #3",
+        "mac": "00-22-48-53-C7-84",
+        "velocita": "200 Gbps",
+        "bus": null,
+        "pnp": "VMBUS\\{f8615163-df3e-46c5-913f-f2d2f965ed0e}\\{f8615163-0000-1000-2000-00224853c784}",
+        "wol_magic": "Unsupported",
+        "wol_pattern": "Unsupported",
+        "usb": false,
+        "sveglia_attiva": false
+      },
+      "riposo": [],
+      "versione": "12.4.0"
+    },
+    "secondi": 34.4
+  },
+  {
+    "prova": "controllo file: audio DTS, lingua, sottotitoli e conversione dell'audio (ffmpeg di Jellyfin)",
+    "esito": "OK",
+    "dettaglio": {
+      "prima": [
+        "no_ita",
+        "no_sub_ita",
+        "tv_audio"
+      ],
+      "dopo": [
+        "no_ita"
+      ]
+    },
+    "secondi": 0.6
+  },
+  {
+    "prova": "Jellyfin: scheda video NVIDIA nelle impostazioni di conversione",
+    "esito": "OK",
+    "dettaglio": {
+      "nvidia": null,
+      "codec": [
+        "h264",
+        "hevc",
+        "mpeg2video",
+        "vc1",
+        "vp8",
+        "vp9"
+      ]
+    },
+    "secondi": 0.1
+  },
+  {
+    "prova": "statistiche: ore, serie più viste, spazio",
+    "esito": "OK",
+    "dettaglio": {
+      "minuti": 100,
+      "minuti_30": null,
+      "per_serie": [
+        [
+          "Dark",
+          100
+        ]
+      ],
+      "episodi_visti": 2
+    },
+    "secondi": 0.0
+  },
+  {
+    "prova": "sottotitoli: riallineati al parlato (sincronia)",
+    "esito": "OK",
+    "dettaglio": {
+      "esito": "spostato di +4.45 s",
+      "errore_s": 0.15
+    },
+    "secondi": 1.1
+  },
+  {
+    "prova": "Jellyfin: app da comandare, salta sigla, collezioni",
+    "esito": "OK",
+    "dettaglio": {
+      "dispositivi": [],
+      "salta_sigla": true,
+      "plugin": [
+        "AudioDB",
+        "Intro Skipper",
+        "ListenBrainz Similarity Provider",
+        "MusicBrainz",
+        "OMDb",
+        "Studio Images",
+        "TMDb"
+      ]
+    },
+    "secondi": 35.5
+  },
+  {
+    "prova": "notifiche sul telefono (ntfy)",
+    "esito": "OK",
+    "dettaglio": "mycinema-33d5ae87aac223fa",
+    "secondi": 0.1
+  },
+  {
+    "prova": "sei sveglio: domanda a ogni episodio partito da solo, pausa subito se non rispondi",
+    "esito": "OK",
+    "dettaglio": {
+      "quando": 1797437880.4016306,
+      "dispositivo": "TV",
+      "item": "e1",
+      "titolo": "Dark S01E01",
+      "posizione": 160.0,
+      "andati_avanti": [
+        "e1",
+        "e2"
+      ],
+      "titoli_avanti": [
+        "Dark S01E01",
+        "Dark S01E02"
+      ]
+    },
+    "secondi": 0.0
+  },
+  {
+    "prova": "cancellazione automatica: un episodio va via quando hai visto anche il successivo",
+    "esito": "OK",
+    "dettaglio": [
+      "Dark S01E09",
+      "Dark S01E10",
+      "Dark S02E01",
+      "Inception (2010)"
+    ],
+    "secondi": 0.1
+  },
+  {
+    "prova": "visto ai titoli di coda (con i segmenti del plugin)",
+    "esito": "OK",
+    "dettaglio": [
+      "a"
+    ],
+    "secondi": 0.0
+  },
+  {
+    "prova": "Jellyfin: extra (Subtitle Extract, AniList, Playback Reporting) e anteprime",
+    "esito": "OK",
+    "dettaglio": {
+      "plugin": [
+        "AniList",
+        "AudioDB",
+        "Intro Skipper",
+        "ListenBrainz Similarity Provider",
+        "MusicBrainz",
+        "OMDb",
+        "Playback Reporting",
+        "Studio Images",
+        "Subtitle Extract",
+        "TMDb"
+      ],
+      "riproduzione": {
+        "dispositivi": [],
+        "metodi": {},
+        "secondi_totali": 0.0,
+        "giorni": [],
+        "cronologia": []
+      }
+    },
+    "secondi": 34.9
+  },
+  {
+    "prova": "PC leggero: scansione di Jellyfin ogni 6 ore, lavori pesanti fermati e ripresi",
+    "esito": "OK",
+    "dettaglio": {
+      "jellyfin": true
+    },
+    "secondi": 2.1
+  },
+  {
+    "prova": "Efficienza: avvisi di Windows sulle cartelle, archivio SQLite, impostazioni in memoria, registro lavori",
+    "esito": "OK",
+    "dettaglio": {
+      "avvisi": 2,
+      "disco": [
+        [
+          "svchost",
+          516803
+        ],
+        [
+          "svchost",
+          0
+        ],
+        [
+          "svchost",
+          0
+        ]
+      ]
+    },
+    "secondi": 6.5
+  },
+  {
+    "prova": "Backup di MyCinema e Jellyfin, ripristino; Fuori casa (Tailscale); film in pausa a ogni quarto",
+    "esito": "OK",
+    "dettaglio": {
+      "backup": [
+        "Jellyfin",
+        "LEGGIMI.txt",
+        "MyCinema"
+      ],
+      "jellyfin": "C:\\ProgramData\\Jellyfin\\Server",
+      "tailscale": {
+        "installato": false,
+        "collegato": false,
+        "ip": null,
+        "nome": null,
+        "altri": []
+      }
+    },
+    "secondi": 0.3
+  },
+  {
+    "prova": "Al telefono: solo i prossimi 3 episodi, via i già visti (episodi con quello dopo, film subito)",
+    "esito": "OK",
+    "dettaglio": {
+      "tenere": [
+        "Film/Nuovo Prova (2021).mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E05 - T5.mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E06 - T6.mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E07 - T7.mkv"
+      ],
+      "togliere": [
+        "Film/Visto Prova (2020).mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E01 - T1.mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E02 - T2.mkv",
+        "Serie TV/Prova Tel/Stagione 01/Prova Tel - S01E03 - T3.mkv"
+      ]
+    },
+    "secondi": 0.0
+  },
+  {
+    "prova": "Al telefono: notifica «✓ L'ho visto» e risposta tramite ntfy (vero, andata e ritorno)",
+    "esito": "OK",
+    "dettaglio": {
+      "segnati": [
+        "Prova Ntfy S01E03"
+      ]
+    },
+    "secondi": 3.4
+  },
+  {
+    "prova": "Notifiche raggruppate (3 pulsanti) e riepilogo della settimana",
+    "esito": "OK",
+    "dettaglio": {
+      "notifiche": [
+        "Gruppo S01E01\nGruppo S01E02\nGruppo S01E03\nQuando ne finisci uno, tocca il suo «✓».",
+        "Gruppo S01E04\nQuando l'hai finito, tocca «L'ho visto»: lo tolgo dal telefono e ti copio il successivo."
+      ],
+      "riepilogo": "👀 Visti: 2 episodi — Prova Visti (1), Riepilogo Prova (1)"
+    },
+    "secondi": 0.1
+  }
+]

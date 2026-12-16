@@ -118,5 +118,12 @@
   "settings.cartella_dati": "MyCinema data folder",
   "settings.github": "Project on GitHub",
   "settings.apri_pagina": "Open page",
-  "settings.sistema": "System"
+  "settings.sistema": "System",
+  "settings.icona_non_disponibile": "The tray icon is not available in this installation.",
+  "settings.ntfy_istruzioni": "Install the free ntfy app (Play Store or App Store), tap + and subscribe to this name: ",
+  "settings.github_desc": "Code, release notes and issue reports.",
+  "settings.sezioni": "Settings sections",
+  "settings.salvato": "Saved",
+  "settings.cartella_scelta": "Folder selected: scanning the library",
+  "settings.https_errore": "Unable to change the HTTPS address."
 }

@@ -206,5 +206,18 @@
   "web.nessun_episodio": "Nessun episodio disponibile",
   "web.nessun_episodio_stagione": "Non ci sono episodi registrati per questa stagione.",
   "web.nessuna_trama": "Nessuna trama disponibile.",
-  "web.guarda_su": "Guarda su…"
+  "web.guarda_su": "Guarda su…",
+  "page.da_recuperare_desc": "Quello che vuoi procurarti. Quando arriva lo tolgo da solo.",
+  "web.scheda": "Scheda",
+  "web.togli": "Togli",
+  "page.lista_vuota": "La lista è vuota",
+  "page.lista_vuota_desc": "Nella scheda di una serie premi «+ Mancanti» sugli episodi che non hai, oppure «+ Da vedere» nei Consigliati.",
+  "web.dove_guardarlo": "Dove guardarlo",
+  "page.in_lista": "In lista",
+  "page.nessun_altro_titolo_uscita": "Nessun altro titolo in uscita questo giorno.",
+  "web.cerco": "Cerco…",
+  "page.altri_consigli": "Altri consigli",
+  "web.aggiorna": "Aggiorna",
+  "page.controllo_uscite": "Controllo le uscite delle tue serie…",
+  "page.uscite_desc": "Cosa esce delle tue serie, e cosa ti manca."
 }

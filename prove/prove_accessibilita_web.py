@@ -24,13 +24,13 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('ev.target === testata ||', JS)
 
     def test_selettore_stagioni_esposto_ai_lettori_di_schermo(self):
-        self.assertIn('id="stagioni" role="group" aria-label="Selezione stagione"', JS)
+        self.assertIn('id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"', JS)
         self.assertIn('aria-pressed="${st.n === STAGIONE.n}"', JS)
         self.assertIn('id="b-stagione-vista" aria-pressed=', JS)
 
     def test_cambio_stagione_annunciato(self):
         self.assertIn('id="episodi" aria-live="polite"', JS)
-        self.assertIn('setAttribute("aria-label", `Episodi della stagione ${st.n}`)', JS)
+        self.assertIn('$("#episodi").setAttribute("aria-label", `${tr("web.stagione", "Season")} ${st.n} · ${tr("web.episodi", "episodes")}`)', JS)
 
     def test_avanzamento_stagioni_esposto_come_progressbar(self):
         # La stagione 0 si chiama «Speciali» (17B-1): l'etichetta resta descrittiva per entrambe.
@@ -47,7 +47,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_schede_episodio_utilizzabili_da_tastiera(self):
         self.assertIn('tabindex="0" role="group" aria-label="Episodio ${e.n}', JS)
         self.assertIn('ev.key === "Enter" || ev.key === " "', JS)
-        self.assertIn('Nessun episodio disponibile', JS)
+        self.assertIn('tr("web.nessun_episodio", "No episodes available")', JS)
 
     def test_griglia_episodi_adatta_agli_smartphone(self):
         self.assertIn('.episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }', CSS)
@@ -80,7 +80,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('el.innerHTML = fila("Cast", r.cast', JS)
         self.assertIn('Attori e persone coinvolte nel titolo', JS)
         self.assertIn('aria-controls="${listaId}"', JS)
-        self.assertIn('role="group" aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+        self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
 
 
     def test_hero_collega_tab_e_slide_con_ruoli_accessibili(self):

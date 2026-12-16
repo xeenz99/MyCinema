@@ -277,7 +277,7 @@ class ProveLingua(unittest.TestCase):
             "menu.anime", "menu.serie_tv", "menu.da_recuperare"
         ):
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', js)
+                self.assertTrue(f't("{chiave}"' in js or f'tr("{chiave}"' in js)
         for codice, atteso in (
             ("it", "{title} aggiunto a «Da recuperare»"),
             ("en", "{title} added to “To Catch Up”"),

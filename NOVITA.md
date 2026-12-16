@@ -1,5 +1,8 @@
 # Novità della versione 1.8.0-beta.12
 
+- Nel player la freccia e la X sono allineate e non coprono più il titolo, anche sul telefono.
+- Il badge sotto la locandina indica gli episodi usciti, non visti e assenti dal PC. Gli episodi presenti da vedere sono contati a parte.
+- Le schede distinguono «Non iniziato», «In visione» e «Completato» dalla disponibilità dei file. La cronologia resta visibile anche quando i video non sono più sul PC.
 - Quando sincronizzi il telefono, MyCinema lascia al loro posto i file temporanei delle altre app, anche se hanno lo stesso nome del video seguito da .part.
 - Prima di segnare una copia come riuscita, MyCinema controlla la dimensione sul telefono e aspetta la conferma del salvataggio.
 - Se la Raccolta impiega più tempo a fermarsi, al secondo tentativo puoi chiudere MyCinema appena i lavori e il salvataggio sono finiti.
@@ -11,10 +14,11 @@ Prima fai il backup da MyCinema. Sul PC usa l’avviso di aggiornamento oppure s
 
 ## COSA PROVARE
 
-1. **PC** — Dopo il backup e l’aggiornamento, scegli per la prova una cartella separata con un breve video di prova. Lascia disattivata la modalità specchio.
-2. **Telefono** — Copia il video da MyCinema, poi ripeti la sincronizzazione. Verifica che il video si apra e che la seconda volta non venga copiato di nuovo.
-3. **PC** — Chiudi MyCinema dopo la sincronizzazione. Se chiede di aspettare, riprova dopo qualche secondo e verifica che si chiuda.
-4. **TV** — Riapri MyCinema sul PC e riprendi un episodio già iniziato con lo stesso utente Jellyfin. Controlla che il punto di ripresa sia rimasto corretto.
+1. **PC** — Dopo il backup e l’aggiornamento, apri un episodio. Premi la freccia, riapri il video dal riquadro e chiudilo con la X.
+2. **Telefono** — Ripeti in verticale e in orizzontale. Controlla che il titolo non copra i due comandi.
+3. **PC** — Controlla Dexter. Gli episodi che hai già sul disco ma non hai visto non devono risultare mancanti.
+4. **Telefono** — Controlla Sakamoto Days. Confronta il numero dei visti con la disponibilità sul PC, senza cancellare file.
+5. **TV** — Apri Jellyfin con lo stesso utente e riprendi una puntata iniziata sul telefono. Verifica che riparta dal punto giusto.
 
 ## Problemi noti
 

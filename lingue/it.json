@@ -248,5 +248,9 @@
   "web.non_ce_lhai": "Non ce l'hai",
   "web.video_non_disponibile": "Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.",
   "web.flusso_non_disponibile": "Il flusso video non è disponibile.",
-  "web.video_richiede_conversione": "Questo video richiede la conversione e il browser non la supporta"
+  "web.video_richiede_conversione": "Questo video richiede la conversione e il browser non la supporta",
+  "web.visti": "Visti",
+  "web.libreria_non_pronta": "La libreria non è ancora pronta…",
+  "web.righe_cerca_online": "{count} titoli · cerca {terms}",
+  "web.stato_visto_pc": "Visto, non è più sul PC"
 }

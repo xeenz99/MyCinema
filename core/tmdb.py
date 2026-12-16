@@ -18,6 +18,14 @@ API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
 DURATA = 12 * 3600
 LINGUA = "it-IT"
+
+
+def lingua_tmdb():
+    """Codice lingua TMDB coerente con la preferenza attiva di MyCinema."""
+    from core import lingua
+    return "en-US" if lingua.lingua_attiva() == "en" else "it-IT"
+
+
 RE_TITOLO_SEGNAPOSTO = re.compile(r"^(?:episodio|episode)\s*\d+$", re.I)
 
 

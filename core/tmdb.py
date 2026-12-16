@@ -170,7 +170,7 @@ def scheda_serie(nome):
         "network": {"name": reti[0]["name"]} if reti else None, "premiered": d.get("first_air_date") or "",
         "summary": d.get("overview") or "", "image": {"medium": IMG + d["poster_path"]} if d.get("poster_path") else None,
         "sfondo": SFONDO_GRANDE + d["backdrop_path"] if d.get("backdrop_path") else None,
-        "url": f"https://www.themoviedb.org/tv/{sid}?language=it-IT", "anime": _anime(d),
+        "url": f"https://www.themoviedb.org/tv/{sid}?language={lingua_tmdb()}", "anime": _anime(d),
         "_embedded": {"episodes": episodi, "nextepisode": {"season": prossimo.get("season_number"),
                                                            "number": prossimo.get("episode_number"),
                                                            "name": prossimo.get("name", ""),

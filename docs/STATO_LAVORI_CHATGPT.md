@@ -40,6 +40,8 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Run `49818831215` sul commit `a819b6f756400f3d41147bcc765416e23de64629`, ROSSA per asserzioni statiche che cercavano solo `t(...)` dopo la correzione di shadowing in `tr(...)`. Corrette le verifiche di localizzazione per accettare entrambi gli alias; il test di esecuzione diretta falliva a cascata per gli stessi assert.
+- Completata la correzione di shadowing residuo nella card titolo, slide hero, ricerca online e click «Da recuperare» dalla scheda persona. Uniformate le etichette di tipo/possesso in scheda persona e titolo TMDB e il locale della data di nascita.
 - Secondo passaggio di localizzazione in scheda persona e titolo TMDB: corretto il richiamo del traduttore anche nel gestore click «Da recuperare»; tradotti i conteggi possesso, prossima puntata, episodi da scaricare, etichette del calendario e messaggi di aggiunta alla lista. La data di nascita usa il locale selezionato.
 - Localizzati messaggi di fallback Jellyfin, conferma cancellazione definitiva, descrizioni di uscita, conversione audio e procedura/etichette account OpenSubtitles. Aggiunte 19 chiavi IT/EN e prove catalogo.
 - Trovati e corretti altri casi di ombreggiamento del traduttore globale da parte dei dati `t`: `cardTitolo(t)`, le slide dell'hero, l'azione di aggiunta alla lista dai risultati online, le card persona (`cardP(t)`) e la pagina dettaglio TMDB (`let t`). I richiami di traduzione nei rispettivi ambiti ora usano `tr(...)`, evitando errori runtime durante il rendering.

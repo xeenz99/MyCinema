@@ -1394,7 +1394,7 @@ P.persona = (id) => apri(async () => {
   if (d.errore) return errorePagina(new Error(d.errore));
   const gruppi = d.gruppi || [];
   sfondoApp(d.foto || ((d.nella[0] || ((gruppi[0] || {}).voci || [])[0]) || {}).poster);
-  const nato = d.nascita ? new Date(d.nascita).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const nato = d.nascita ? new Date(d.nascita).toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { day: "numeric", month: "long", year: "numeric" }) : "";
   // ogni titolo apre la sua scheda: quella della libreria se ce l'hai, altrimenti quella del titolo online
   const cardP = (t, rif) => {
     const mio = !!t.link;
@@ -1403,7 +1403,7 @@ P.persona = (id) => apri(async () => {
     return `<${tag}${href ? ` href="${href}"` : ""} class="card">
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
         ${mio ? `<span class="badge visto">${tr("web.owned", "Owned")}</span>` : ""}</div>
-      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? "Film" : "Serie", t.ruolo].filter(Boolean).join(" · "))}</div>
+      <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? tr("menu.film", "Movies") : tr("menu.serie_tv", "TV Shows"), t.ruolo].filter(Boolean).join(" · "))}</div>
       ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + tr("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + tr("web.to_catch_up", "To catch up"), `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
     </${tag}>`;
   };
@@ -1443,7 +1443,7 @@ P.titolo = (rif) => apri(async () => {
   if (t.errore) return errorePagina(new Error(t.errore));
   sfondoApp(t.poster || t.sfondo);
   const film = t.tipo === "film";
-  const nomeTipo = film ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV";
+  const nomeTipo = film ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows");
   const stato = film ? (t.visto ? tr("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? tr("web.watched_lower_f", "watched") : (t.visti ? tr("web.episodes_watched_count", "{count} episodes watched").replace("{count}", t.visti) : ""));
   const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}${tr("web.in_catch_up", "In To Catch Up")}</button>`;
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`

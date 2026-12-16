@@ -118,7 +118,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in richieste:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         with open(os.path.join(radice, "lingue", "it.json"), encoding="utf-8") as f:
             it = json.load(f)
         with open(os.path.join(radice, "lingue", "en.json"), encoding="utf-8") as f:
@@ -148,7 +148,7 @@ class ProveLingua(unittest.TestCase):
             "telefono.collegati", "telefono.scollega"
         ):
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -260,7 +260,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -277,7 +277,7 @@ class ProveLingua(unittest.TestCase):
                   "web.aggiunto_lista", "cons.all_seen", "cons.restored")
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -301,7 +301,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -322,7 +322,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -340,7 +340,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ("stats.refresh", "stats.title", "stats.calculating", "stats.library_disk", "stats.free_of")
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -362,7 +362,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         self.assertIn('t("streaming.address_copied"', js)
         self.assertIn('t("streaming.largest_files"', js)
         self.assertIn('t("streaming.space_scan_prompt"', js)
@@ -389,7 +389,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -410,7 +410,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -430,7 +430,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         self.assertIn('t("settings.update_available_title"', js)
         self.assertIn('t("settings.update_available_body"', js)
         for codice in ("it", "en"):
@@ -454,7 +454,7 @@ class ProveLingua(unittest.TestCase):
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', blocco)
+                self.assertTrue(f't("{chiave}"' in blocco or f'tr("{chiave}"' in blocco)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -620,7 +620,7 @@ class ProveLingua(unittest.TestCase):
             "login.wait_many", "login.failed", "login.pc_unavailable",
         ):
             with self.subTest(chiave=chiave):
-                self.assertIn(f't("{chiave}"', pagina)
+                self.assertTrue(f't("{chiave}"' in pagina or f'tr("{chiave}"' in pagina)
         self.assertIn('fetch("/traduzioni/attiva.json"', pagina)
         self.assertIn('document.documentElement.lang = TESTI.__lingua__', pagina)
         self.assertIn('traduciErrore(r.errore || "")', pagina)
@@ -702,7 +702,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ["activity.origin","activity.no_recent","activity.disk_read_failed","activity.title","activity.description"]
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         self.assertIn('testa(t("activity.title"', js)
         self.assertIn('t("activity.disk_prompt"', js)
         self.assertNotIn("'<div class=\"mini-vuoto\">${t(\"activity.disk_prompt\"", js)
@@ -732,7 +732,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ["streaming.network","streaming.receiving","streaming.sent","streaming.library_used","streaming.files_analysed","streaming.free_disk_space","streaming.read_only_analysis","streaming.some_unreadable","streaming.folder_space","streaming.server_diagnostics","streaming.status_check","streaming.network_devices","streaming.not_detected","streaming.local_ip","streaming.connected_devices","streaming.adapter","streaming.active_sessions_note","streaming.try_tv","streaming.jellyfin_connection_works","streaming.error_history","streaming.recent_errors","streaming.no_errors","streaming.no_recent_logs","streaming.jellyfin_unresponsive","streaming.check_setup","streaming.now_playing","streaming.playing_count","streaming.on_device","streaming.at_minute","streaming.move_to","streaming.nobody_watching","streaming.connected_jellyfin_devices","streaming.watching","streaming.no_active_devices","streaming.start_on_device","streaming.moved","streaming.analysis_start_failed"]
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', schermata)
+                self.assertTrue('t("' + chiave + '"' in schermata or 'tr("' + chiave + '"' in schermata)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -748,7 +748,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = ["streaming.precision_title","streaming.precision_description","streaming.reading_episodes","streaming.fix_bad_intros","streaming.analyse_missing_episodes","streaming.season","streaming.intros","streaming.credits"]
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', finestra)
+                self.assertTrue('t("' + chiave + '"' in finestra or 'tr("' + chiave + '"' in finestra)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -835,7 +835,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         for chiave in ["web.action_failed","web.minutes_range_error","web.minutes_saved","web.refresh_library_releases","web.folder_selected_reading","web.tmdb_setup_title","web.opensubtitles_connected","web.saved","web.choices_saved_rechecking","web.reorder_cancelled","web.use_this","web.separate_main_profile_data","web.checking_account","web.switching_profile_restart","web.choose_backup_folder_first","web.backup_separate_restart","web.searching_person_titles"]:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -847,7 +847,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         for chiave in ["web.open_tmdb","web.tmdb_key","web.paste_key_here","web.use_italian_names","web.testing_key","web.fix_all_audio","web.download_all_subtitles","web.program_only","web.program_only_desc","web.program_and_data","web.previous_data_desc"]:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -859,7 +859,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         for chiave in ["web.tmdb_setup_instructions","web.save"]:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -871,7 +871,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         for chiave in ["web.other","web.searching","web.open_title_for","web.open_releases_on","web.more_titles_on","web.open_title","web.update_to_version","web.watched_lower_f","web.episodes_watched_count","web.in_catch_up","web.open_in_library","web.to_catch_up","web.episodes","web.saga_library_count","web.this_title","web.owned","web.not_owned"]:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
@@ -976,7 +976,7 @@ class ProveLingua(unittest.TestCase):
         self.assertNotIn("'<div class=\\\"mini-vuoto\\\">${t(", pagine)
         self.assertNotIn("'<span class=\\\"badge", pagine)
         for chiave in ("web.owned", "web.this_title", "web.watched", "web.not_owned", "page.no_announced_episodes"):
-            self.assertIn('t("' + chiave + '"', pagine)
+            self.assertTrue('t("' + chiave + '"' in pagine or 'tr("' + chiave + '"' in pagine)
         meta = app[app.index("function metaTitolo(t)"):app.index("// ------------------------------------------------------------------ schede (card)")]
         riepilogo = app[app.index("function riassuntoStagioni(t)"):app.index("function cardContinua")]
         self.assertNotIn('t("web.', meta, "metaTitolo(t) deve usare tr() per non chiamare il titolo come funzione")
@@ -992,7 +992,7 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         for chiave in ["web.carousel","web.slide_number","web.item_count_aria"]:
             with self.subTest(chiave=chiave):
-                self.assertIn('t("' + chiave + '"', js)
+                self.assertTrue('t("' + chiave + '"' in js or 'tr("' + chiave + '"' in js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)

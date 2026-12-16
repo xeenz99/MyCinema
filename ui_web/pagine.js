@@ -230,7 +230,7 @@ async function spostaSu(sessione, titolo) {
   const altri = v ? v.altri : [];
   apriModale(t("page.sposta_su", "Move to…"), `<p class="nota">${t("page.sposta_stesso_punto", "{title}: playback resumes from the same position.").replace("{title}", esc(titolo))}</p>` + (altri.length ? altri.map((d) => `
     <button type="button" class="dispositivo" data-a="${esc(d.sessione)}"><span class="ic">${ICONE.tv}</span><span><b>${esc(d.nome)}</b></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">Apri Jellyfin sull'altro dispositivo (TV o telefono) e riprova.</div>`));
+    : `<div class="vuoto" style="padding:20px 0">${t("page.open_jellyfin_device", "Open Jellyfin on the other device (TV or phone) and try again.")}</div>`));
   $$("#modale-corpo [data-a]").forEach((b) => b.onclick = async () => {
     chiudiModale();
     const r = await fai("sposta", { da: sessione, a: b.dataset.a });
@@ -266,7 +266,7 @@ function finestraPulizia(p) {
   $("#pul-canc").onclick = async () => {
     const s = scelti(), cestino = $("#pul-cestino").checked;
     chiudiModale();
-    if (!cestino && !(await conferma(`Cancello definitivamente ${s.length} file, senza passare dal Cestino? Non si potranno recuperare.`, "Cancella"))) return;
+    if (!cestino && !(await conferma(t("page.delete_permanently_confirm", "Permanently delete {count} files without using the Recycle Bin? They cannot be recovered.").replace("{count}", s.length), t("page.cancella", "Delete")))) return;
     await fai("pulizia_cancella", { percorsi: s.map((v) => v.percorso), cestino });
   };
 }
@@ -321,7 +321,7 @@ async function giornoUscite(data, mie, conConsigli) {
   let pagina = 0, altri = conConsigli;
   const rigaMia = (x) => `<a class="riga" href="#/serie/${encodeURIComponent(x.id)}" data-chiudi>${miniPoster(x.poster, x.serie)}
       <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div></a>`;
-  const codice = (x) => x.tipo === "film" ? "Film al cinema" : (x.st && x.ep ? sxey(x.st, x.ep) + (x.nuova ? (x.st === 1 ? " · nuova serie" : " · nuova stagione") : "") : "");
+  const codice = (x) => x.tipo === "film" ? t("page.movie_in_cinemas", "Movie in cinemas") : (x.st && x.ep ? sxey(x.st, x.ep) + (x.nuova ? (x.st === 1 ? " · " + t("page.new_series", "new show") : " · " + t("page.new_season", "new season")) : "") : "");
   const rigaConsiglio = (x, i) => `<div class="riga">${miniPoster(x.poster, x.titolo)}
       <div class="corpo"><div class="t"><a href="${esc(x.link)}" data-chiudi>${esc(x.titolo)}</a> <span class="ep-cod">${esc(codice(x))}</span></div>
         <div class="s">${esc(x.motivo === "Consigliata per te" ? t("page.recommended_for_you", "Recommended for you") : x.motivo === "Popolare" ? t("page.popular", "Popular") : x.motivo)}${x.voto ? ` · ★ ${esc(x.voto)}` : ""}</div></div>
@@ -455,12 +455,12 @@ P.uscite = () => apri(async () => {
     const x = d.recenti[+b.dataset.rec];
     await fai("lista_aggiungi", { voci: [x.voce] });
     x.in_lista = true; b.outerHTML = bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo");
-    avviso(`${x.serie} ${sxey(x.st, x.ep)} in «Da recuperare»`);
+    avviso(t("web.added_episode_to_catchup", "{title} {episode} added to To Catch Up").replace("{title}", x.serie).replace("{episode}", sxey(x.st, x.ep)));
   });
   const tutti = $("#b-rec-tutti");
   if (tutti) tutti.onclick = async () => {
     const r = await fai("lista_aggiungi", { voci: d.recenti.filter((x) => !x.in_lista).map((x) => x.voce) });
-    avviso(`${r.n || 0} episodi aggiunti a «Da recuperare»`); P.uscite();
+    avviso(t("web.episodes_added_to_catchup", "{count} episodes added to To Catch Up").replace("{count}", r.n || 0)); P.uscite();
   };
 });
 function paginaSenzaCartella(titolo) {
@@ -739,7 +739,7 @@ P.controllo = () => apri(async () => {
   $("#b-acc").onclick = () => accountSottotitoli(d);
   const tutti = (k, campo) => d.gruppi.find((g) => g.chiave === k).voci.filter((v) => v[campo]).map((v) => v.percorso);
   const audio = async (percorsi) => {
-    if (await conferma(`Converto l'audio DTS/TrueHD di ${percorsi.length} file in Dolby Digital Plus (la TV lo legge). Il video resta identico; l'originale va nel Cestino. Circa un minuto per file.`, "Converti")) fai("sistema_audio", { percorsi });
+    if (await conferma(t("page.convert_audio_confirm", "Convert the DTS/TrueHD audio in {count} files to Dolby Digital Plus (supported by your TV). The video stays unchanged; the original goes to the Recycle Bin. About one minute per file.").replace("{count}", percorsi.length), t("page.convert", "Convert"))) fai("sistema_audio", { percorsi });
   };
   const sub = async (percorsi) => { const r = await fai("sottotitoli", { percorsi }); if (r.account) accountSottotitoli(d, () => fai("sottotitoli", { percorsi })); };
   $$("[data-audio-tutti]").forEach((b) => b.onclick = () => audio(tutti(b.dataset.audioTutti, "audio")));
@@ -748,9 +748,8 @@ P.controllo = () => apri(async () => {
   $$("[data-sub]").forEach((b) => b.onclick = () => sub([b.dataset.sub]));
 });
 async function accountSottotitoli(d, poi) {
-  const r = await chiedi("Account OpenSubtitles (gratuito)", `1. Registrati su opensubtitles.com.<br>2. Dal profilo apri «API consumers» › «New consumer» e copia la chiave API.<br>
-    3. Scrivi qui chiave, nome utente e password (la password resta cifrata con il tuo account di Windows). Circa 20 sottotitoli al giorno.`,
-    [{ testo: "Chiave API", valore: d.os_chiave }, { testo: "Nome utente", valore: d.os_utente }, { testo: "Password", tipo: "password", esempio: d.account ? "(lascia vuoto per tenere quella salvata)" : "" }], "Salva e prova");
+  const r = await chiedi(t("page.subtitle_account_title", "OpenSubtitles account (free)"), t("page.subtitle_account_instructions", "1. Register at opensubtitles.com.<br>2. Open “API consumers” in your profile, choose “New consumer” and copy the API key.<br>3. Enter your API key, username and password here. The password is encrypted with your Windows account. About 20 subtitles per day."),
+    [{ testo: t("page.api_key", "API key"), valore: d.os_chiave }, { testo: t("page.username", "Username"), valore: d.os_utente }, { testo: t("page.password", "Password"), tipo: "password", esempio: d.account ? t("page.leave_blank_to_keep", "(leave blank to keep the saved one)") : "" }], t("page.save_and_test", "Save and test")
   if (!r) return;
   const x = await fai("account_sottotitoli", { chiave: r[0], utente: r[1], password: r[2] });
   if (x.ok) { avviso(t("web.opensubtitles_connected", "OpenSubtitles account connected")); if (poi) poi(); }
@@ -1429,8 +1428,8 @@ P.persona = (id) => apri(async () => {
     const t = gruppi[gi].voci[i];
     await fai("lista_aggiungi", { voci: [t.voce] });
     t.in_lista = true;
-    b.outerHTML = bp(TICK + t("web.in_list", "In list"), "disabled", "piccolo");
-    avviso(`${t.titolo} aggiunto a «Da recuperare»`);
+    b.outerHTML = bp(TICK + tr("web.in_list", "In list"), "disabled", "piccolo");
+    avviso(tr("web.aggiunto_lista", "{title} added to “To Catch Up”").replace("{title}", t.titolo));
   });
 });
 
@@ -1466,7 +1465,7 @@ P.titolo = (rif) => apri(async () => {
         <div class="scheda-poster">${immagine(t.poster, t.titolo)}</div>
         <div class="scheda-info">
           <button type="button" class="b b-vetro b-piccolo" style="margin-bottom:18px" onclick="history.back()">${ICONE.indietro}${tr("web.back", "Back")}</button>
-          <div class="tipo">${nomeTipo}${t.stato ? " · " + esc(t.stato) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · ce l'hai" : " · non ce l'hai"}</div>
+          <div class="tipo">${nomeTipo}${t.stato ? " · " + esc(t.stato) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · " + tr("web.owned", "Owned") : " · " + tr("web.not_owned", "Not owned")}</div>
           <h1>${esc(t.titolo)}</h1>
           ${metaTitolo(t)}
           <p class="trama">${esc(t.trama || "")}</p>

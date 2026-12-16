@@ -159,7 +159,7 @@ function cardTitolo(t, opz = {}) {
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
   const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
   const dopo = t.tipo === "film" ? (t.visto ? tr("web.gia_visto", "Già visto") : tr("web.da_vedere", "Da vedere"))
-    : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : tr("web.tutto_visto", "Tutto visto")));
+    : (t.da_vedere ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.da_vedere.st, t.da_vedere.ep)) : (t.mancanti ? tr("web.to_download_count", "{count} to download").replace("{count}", t.mancanti) : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
       ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
@@ -185,7 +185,7 @@ function riassuntoStagioni(t) {
   const ps = t.per_stagione || [];
   if (!ps.length) return tr("web.episodes_count", "{count} episodes").replace("{count}", t.totale || t.episodi);
   if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? tr("web.season_summary_all_watched", "{count} episodes, all watched").replace("{count}", x.totale) : (x.visti ? tr("web.season_summary_progress", "{watched} of {total} watched").replace("{watched}", x.visti).replace("{total}", x.totale) : tr("web.episodes_count", "{count} episodes").replace("{count}", x.totale))); }
-  return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`))).join(" · ");
+  return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : tr("web.episodes_short", "{count} eps").replace("{count}", x.totale)))).join(" · ");
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
@@ -235,7 +235,7 @@ async function paginaHome() {
       $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); paginaHome(); };
       return;
     }
-    const minuti = d.da >= 60 ? ` · da ${Math.floor(d.da / 60)} min` : "";
+    const minuti = d.da >= 60 ? tr("web.since_minutes", "· {count} min ago").replace("{count}", Math.floor(d.da / 60)) : "";
     contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || tr("web.leggo_libreria", "Leggo la libreria…"))}<br><small>${tr("web.primo_controllo_online", "La prima volta controllo le serie online: qualche minuto")}${minuti}.</small></div></div>`;
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;

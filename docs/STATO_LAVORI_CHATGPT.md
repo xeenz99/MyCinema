@@ -40,6 +40,8 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Secondo passaggio di localizzazione in scheda persona e titolo TMDB: corretto il richiamo del traduttore anche nel gestore click «Da recuperare»; tradotti i conteggi possesso, prossima puntata, episodi da scaricare, etichette del calendario e messaggi di aggiunta alla lista. La data di nascita usa il locale selezionato.
+- Localizzati messaggi di fallback Jellyfin, conferma cancellazione definitiva, descrizioni di uscita, conversione audio e procedura/etichette account OpenSubtitles. Aggiunte 19 chiavi IT/EN e prove catalogo.
 - Trovati e corretti altri casi di ombreggiamento del traduttore globale da parte dei dati `t`: `cardTitolo(t)`, le slide dell'hero, l'azione di aggiunta alla lista dai risultati online, le card persona (`cardP(t)`) e la pagina dettaglio TMDB (`let t`). I richiami di traduzione nei rispettivi ambiti ora usano `tr(...)`, evitando errori runtime durante il rendering.
 - Localizzati anche i riepiloghi di attori/saghe nella ricerca e le etichette residue della scheda TMDB (tipo, possesso, indietro, trailer, scheda TMDB); la data di nascita segue la lingua dell'interfaccia. Aggiunte 7 chiavi IT/EN e prove catalogo.
 - Ulteriore controllo dei template HTML ha trovato tre interpolazioni tradotte racchiuse in stringhe JavaScript singole, quindi mostravano letteralmente `${t(...)}` invece del testo: messaggio «nessun episodio annunciato» nella pagina Uscite e badge possesso/visto/Questo nella pagina persona/titolo. Convertite in template literal e aggiunte asserzioni di regressione.
@@ -65,6 +67,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Creato `docs/REVISIONE_PER_CLAUDE.md` con riepilogo, problemi e DUBBI.
 
 ## CI e prove
+- Run `49817995190` (commit `61c8ab50ee04c8ce20486472b8e3dc82b97d6190`) e `49818218070` (commit `80d470330b47b86c1d482c21eb895d8d09737ca5`) ancora in esecuzione oltre 25 minuti all'ultimo controllo: entrambe classificate **CI BLOCCATA**. Non attendere né dichiarare verde; la nuova run `49818831215` verifica il commit successivo.
 - Run `49817481742` sul commit `06ddd82ee164b561a42359c4345c4bf0ebde1637`: ancora `in_progress` oltre 25 minuti al controllo; classificata **CI BLOCCATA** secondo le istruzioni. Nessun esito verde dichiarato. Le correzioni successive sono su commit discendenti e dovranno essere testate da una nuova run.
 - Run `49817481742` sul commit `06ddd82ee164b561a42359c4345c4bf0ebde1637`: in esecuzione all'ultimo controllo; non dichiarare esito finché non termina.
 - Run `49816955787` ROSSA per un solo difetto nel test di localizzazione: il controllo cercava esclusivamente `t("web.see_all_titles_for"` e non accettava `tr(...)`; fallita anche la prova di esecuzione diretta per la stessa causa. Nessun errore applicativo dimostrato in quel run.

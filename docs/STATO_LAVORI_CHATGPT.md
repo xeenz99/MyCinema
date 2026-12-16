@@ -3,14 +3,14 @@
 Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
-- Branch di lavoro: `chatgpt/blocco-24`.
+- Branch di lavoro: `chatgpt/blocco-32` (creato da `chatgpt/blocco-24` @ `7be91e48c6324fdb44301f7624ed2d19ef657fce`).
 - Ultimo commit di sviluppo: `2246b3226c4feb127df1e26337cc3a39f94d911e` — completa la localizzazione dei testi delle schede TV/Streaming e degli stati.
 - Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
-- Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
+- Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `19b540b420f5f1d53d2d30e189e92091a4c90f28`. PR #2 aperto verso `chatgpt/blocco-32`; integrazione completa sospesa perché il diff include file protetti (`NOVITA.md`, `android/`, `core/versione.py`).
 - Questo documento è stato creato perché non era presente nel branch.
 
 ## Blocco in corso
-**Blocco 24 — localizzazione completa in inglese.** Non iniziare il Blocco 25 prima che il Blocco 24 sia completato e la CI sia verde.
+**Blocco 24 — localizzazione completa in inglese: IN VERIFICA CI.** Non sospendere il lavoro in attesa della CI: proseguire su attività indipendenti in `chatgpt/blocco-32`. Quando una run sul commit finale del Blocco 24 termina: verde = PRONTO PER REVISIONE; rosso = correggere su `chatgpt/blocco-24`, poi riportare la correzione su `chatgpt/blocco-32`.
 
 ## Completato (verificato nel lavoro precedente e nei commit presenti sul branch)
 - [x] Selettore lingua Italiano / English / Come Windows e gestione della lingua attiva in `core/lingua.py`.
@@ -71,8 +71,8 @@ Ultimo aggiornamento: 2026-12-16
 - Dopo il commit `2246b32` continuare l'audit delle altre schermate e dei messaggi server; controllare le run recenti senza attenderle. non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
 
 ## Vincoli operativi
-- Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.
-- Non modificare `main`, `sviluppo`, `rilascio`; non integrare in hardening, non creare tag o release, non fare force-push.
+- Blocco 24: correggere solo su `chatgpt/blocco-24`; Blocco 32: sviluppo su `chatgpt/blocco-32`.
+- Non modificare `main`, `sviluppo`, `rilascio`; non creare tag o release, non fare force-push. L'integrazione hardening in `chatgpt/blocco-32` è autorizzata, ma va escluso qualsiasi cambiamento a `NOVITA.md`, `android/` e `core/versione.py`.
 - Non modificare `core/versione.py`, `NOVITA.md` o i workflow.
 - Nessun PIN o chiave nel codice.
 - Un commit per ogni modifica reale; non attendere la CI dopo un push: passare immediatamente al passo successivo del piano.
@@ -95,3 +95,10 @@ Ultimo aggiornamento: 2026-12-16
 - Per le correzioni di revisione, attendere che le prove siano verdi prima di segnare le correzioni come completate; aggiornare il registro con l'esito e le correzioni applicate, quindi riprendere dal punto in cui il lavoro era stato interrotto.
 - Una beta può includere esclusivamente blocchi con esito **APPROVATO**, oppure **DA CORREGGERE** con tutte le correzioni applicate e le relative prove verdi. Non includere mai blocchi **DA BLOCCARE**.
 - Questa procedura si applica insieme alla regola di avanzamento senza attesa CI per il normale sviluppo. L'attesa delle prove verdi è richiesta specificamente dopo aver applicato una revisione.
+
+
+## Avvio Blocco 32 — 2026-12-16
+- Blocco 24 lasciato in stato **IN VERIFICA CI**; ultima run nota sul commit `2246b3226c4feb127df1e26337cc3a39f94d911e` era ancora in corso al controllo.
+- Creato `chatgpt/blocco-32` da `chatgpt/blocco-24` @ `7be91e48c6324fdb44301f7624ed2d19ef657fce`.
+- PR #2 aperto per integrare `hardening/stabilita-1.7.x` @ `19b540b420f5f1d53d2d30e189e92091a4c90f28`. Il confronto evidenzia modifiche a `NOVITA.md`, `android/` e `core/versione.py`, file esclusi dai vincoli. Non completare il merge integrale finché comporta la modifica di questi percorsi; integrare solo i cambiamenti non protetti dopo revisione.
+- Regola operativa: non restare inattivi in attesa della CI; controllarla dopo ogni commit del Blocco 32 e applicare l'esito del Blocco 24 secondo le istruzioni dell'utente.

@@ -42,3 +42,7 @@ Integrata la web app di b8e9fc0 recuperando le traduzioni senza rimuovere i coma
 Controllo aggiornamenti: cache per endpoint con intervallo di cinque minuti, richieste serializzate e sospensione comune dopo il limite. Le prove simulate coprono risposte già disponibili, concorrenza, Retry-After numerico e a data, X-RateLimit-Reset e messaggi IT/EN. La precedente risposta valida resta in memoria.
 
 Lo sblocco autorizzato nel workflow ammette solo beta.13 oltre alla beta.12. Rimangono obbligatori esito del commit, Issue, note e pacchetti. Il nuovo audit segue soltanto dopo la pubblicazione.
+
+Il primo collaudo di a469607 ha superato installer, APK e aggiornamenti. Due prove Windows non erano allineate alla localizzazione del messaggio di arresto dell’installer e all’intervallo della cache. Le prove ora verificano entrambe le traduzioni dell’installer e il rinnovo della cache a intervallo scaduto.
+
+Correzione grafica aggiunta alla candidata: i livelli di sfondo su PC e telefono seguono l’altezza effettiva della testata e sfumano al margine inferiore. Verificate schede film, serie e anime a 390 e 412 px in due lingue, con generi su più righe, descrizioni lunghe e fino a 14 stagioni. La geometria e la sfumatura sono verificate anche a 1366 px.

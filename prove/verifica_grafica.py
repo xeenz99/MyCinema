@@ -2,6 +2,7 @@
 
 Uso: python prove/verifica_grafica.py CARTELLA_RISULTATI [PERCORSO_BROWSER]
 """
+import io
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -94,6 +95,90 @@ def verifica_locandine(pagina, uscita, nome):
     pagina.locator(".griglia").screenshot(path=uscita / f"locandine-{nome}.png")
 
 
+def verifica_sfondo_schede(pagina, uscita, nome):
+    import json
+    from PIL import Image
+
+    # Metadati su più righe e sfondo contrastante per evidenziare qualsiasi taglio.
+    for lingua in ("it", "en"):
+        catalogo = json.loads((WEB / "traduzioni" / f"{lingua}.json").read_text(encoding="utf-8"))
+        for tipo in ("film", "serie", "anime"):
+            pagina.evaluate("""([lingua, tipo, catalogo]) => {
+                CATALOGO_WEB = catalogo;
+                LINGUA_WEB = lingua;
+                document.documentElement.lang = lingua;
+                const generi = lingua === "it"
+                    ? ["Fantascienza e fantasy", "Azione e avventura", "Dramma"]
+                    : ["Science Fiction & Fantasy", "Action & Adventure", "Drama"];
+                const t = {tipo, titolo: "Titolo di prova con un nome molto lungo",
+                           voto: 8.6, anno: "2026", stagioni: 2, rete: "MyCinema",
+                           generi: generi};
+                const trama = lingua === "it"
+                    ? "Una descrizione lunga della storia, da usare come prova della testata su diversi schermi. "
+                    : "A long description of the story, used to test the detail header on a range of screen widths. ";
+                const stagioni = tipo === "film" ? "" : `<div class="per-stagione">${Array.from({ length: 14 }, (_, i) =>
+                    `<div class="ps-riga"><b>${lingua === "en" ? "Season" : "Stagione"} ${i + 1}</b>
+                      <span class="barra-vista"><i style="width:60%"></i></span>
+                      <span class="ps-dati">6 / 10</span></div>`).join("")}</div>`;
+                const contenuto = document.querySelector("#contenuto");
+                contenuto.innerHTML = `<div class="pagina"><div class="scheda-sfondo">
+                    <div class="img ${tipo === "anime" ? "locandina" : ""}"
+                         style="background-image:linear-gradient(125deg,#d87641,#551f79)"></div>
+                    <div class="scheda-testa">
+                      <div class="scheda-poster"></div>
+                      <div class="scheda-info">
+                        <a class="b b-vetro b-piccolo" style="margin-bottom:18px">${tr("web.back", "Indietro")}</a>
+                        <div class="tipo">${tipo}</div>
+                        <h1>${t.titolo}</h1>${metaTitolo(t)}
+                        <p class="trama">${trama.repeat(14)}</p>${stagioni}
+                      </div>
+                    </div></div><div style="height:300px"></div></div>`;
+                contenuto.scrollTo({top: 0, behavior: 'instant'});
+            }""", [lingua, tipo, catalogo])
+            sfondo = pagina.locator(".scheda-sfondo")
+            geometria = sfondo.evaluate("""el => {
+                const b = el.getBoundingClientRect();
+                const sfondo = el.querySelector(".img");
+                return {
+                  h: b.height, img: sfondo.getBoundingClientRect().height,
+                  mascheraCopertina: getComputedStyle(sfondo).maskImage,
+                  sovrapposto: getComputedStyle(el, "::after").maskImage,
+                  righe: new Set([...el.querySelectorAll(".meta .chip")].map(c => Math.round(c.getBoundingClientRect().top))).size,
+                  generiInTestata: [...el.querySelectorAll(".meta .chip")].every(c => c.getBoundingClientRect().bottom < b.bottom),
+                  trasparenza: getComputedStyle(el.querySelector(".meta .chip")).backgroundColor
+                };
+            }""")
+            assert geometria["generiInTestata"], (nome, tipo, geometria)
+            if nome == "pc":
+                assert geometria["h"] >= 640, geometria
+                if tipo != "film":
+                    assert geometria["h"] > 640, geometria
+            else:
+                assert geometria["righe"] >= 2, geometria
+            assert abs(geometria["h"] - geometria["img"]) < 1, geometria
+            assert "linear-gradient" in geometria["sovrapposto"], geometria
+            assert geometria["mascheraCopertina"] == geometria["sovrapposto"], geometria
+            assert geometria["trasparenza"].startswith("rgba("), geometria
+            immagine = uscita / f"sfondo-{nome}-{lingua}-{tipo}.png"
+            sfondo.screenshot(path=immagine, animations="disabled")
+            # Porta in vista il bordo inferiore per misurare anche le testate
+            # più lunghe del viewport. Campiona una striscia priva di controlli.
+            bordo = sfondo.evaluate("""el => {
+                const c = document.querySelector("#contenuto");
+                c.scrollTo({ top: c.scrollTop + el.getBoundingClientRect().bottom - innerHeight / 2,
+                             behavior: "instant" });
+                const r = el.getBoundingClientRect();
+                return [Math.floor(r.right) - 6, Math.floor(r.bottom)];
+            }""")
+            x, y = bordo
+            assert 25 < y < pagina.viewport_size["height"] - 25, bordo
+            with Image.open(io.BytesIO(pagina.screenshot(animations="disabled"))) as aperta:
+                rgb = aperta.convert("RGB")
+                colori = [rgb.getpixel((x, riga)) for riga in range(y - 20, y + 20)]
+                assert max(abs(a - b) for c, d in zip(colori, colori[1:]) for a, b in zip(c, d)) <= 5
+
+
+
 def main():
     uscita = Path(sys.argv[1])
     uscita.mkdir(parents=True, exist_ok=True)
@@ -109,6 +194,14 @@ def main():
             pagina.wait_for_timeout(300)
             verifica_player(pagina, uscita, nome)
             verifica_locandine(pagina, uscita, nome)
+            pagina.close()
+        for nome, larghezza, altezza in [("pc", 1366, 768), ("390", 390, 844), ("412", 412, 915)]:
+            pagina = browser.new_page(viewport={"width": larghezza, "height": altezza},
+                                      has_touch=nome != "pc", is_mobile=nome != "pc", service_workers="block")
+            pagina.route("**/*", rispondi)
+            pagina.goto("http://mycinema.test/")
+            pagina.wait_for_timeout(300)
+            verifica_sfondo_schede(pagina, uscita, nome)
             pagina.close()
         browser.close()
 

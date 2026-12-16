@@ -240,14 +240,18 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .card-larga .play svg { fill: currentColor; stroke: none; margin-left: 3px; }
 
 /* ---------------------------------------------------------------- scheda titolo */
-.scheda-sfondo { position: relative; min-height: 640px; }
-.scheda-sfondo .img {
-  position: absolute; inset: 0; height: 640px; background-size: cover; background-position: center 20%;
-  mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+.scheda-sfondo {
+  position: relative; min-height: 640px; isolation: isolate; overflow: clip;
+  --sfumatura-scheda: linear-gradient(to bottom, #000 24%, rgba(0, 0, 0, .68) 63%, transparent);
 }
-.scheda-sfondo .img.locandina { filter: blur(60px) brightness(.5) saturate(1.15); transform: scale(1.3); opacity: .8; }
+/* Copertina e velo seguono la testata. Entrambi sfumano prima del bordo inferiore. */
+.scheda-sfondo .img, .scheda-sfondo::after {
+  position: absolute; inset: 0; mask-image: var(--sfumatura-scheda); pointer-events: none;
+}
+.scheda-sfondo .img { background-size: cover; background-position: center 20%; }
+.scheda-sfondo .img.locandina { filter: blur(60px) brightness(.5) saturate(1.15); opacity: .8; }
 .scheda-sfondo::after {
-  content: ""; position: absolute; inset: 0; height: 640px;
+  content: "";
   background: linear-gradient(90deg, rgba(7, 7, 11, .96) 0%, rgba(7, 7, 11, .7) 45%, rgba(7, 7, 11, .15) 100%);
 }
 .scheda-testa { position: relative; z-index: 2; display: flex; gap: 44px; padding: 120px 56px 20px; align-items: flex-end; }
@@ -975,8 +979,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .sezione { padding: 18px 18px 0; }
   .righe-consigli { margin: 10px -18px 0; }
   .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(84px + env(safe-area-inset-top, 0px)) 18px 16px; flex-direction: column; }
-  .scheda-sfondo, .scheda-sfondo .img, .scheda-sfondo::after { min-height: 0; height: auto; }
-  .scheda-sfondo .img, .scheda-sfondo::after { height: 460px; }
+  .scheda-sfondo { min-height: 0; }
   .scheda-poster { width: 112px; border-radius: 12px; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }
   .scheda-info .trama { font-size: 14px; -webkit-line-clamp: 4; }

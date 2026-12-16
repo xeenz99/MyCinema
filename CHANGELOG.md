@@ -4,6 +4,7 @@
 ## In collaudo · 1.8.0-beta.13
 
 - Integrati i cataloghi IT/EN, le preferenze di lingua, le pagine web, i dialoghi Android e i testi dell’installer.
+- Eliminato il bordo orizzontale dello sfondo dietro i generi nelle schede su PC e telefono.
 - I controlli ravvicinati degli aggiornamenti ora condividono l’ultima risposta recente. Attesa automatica dopo un limite GitHub e messaggio localizzato.
 
 ## [1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) · 16 dicembre 2026

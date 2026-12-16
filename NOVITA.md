@@ -2,6 +2,7 @@
 
 - In Impostazioni puoi scegliere italiano, inglese o la lingua di Windows. MyCinema ricorda la scelta.
 - Pagine web, player, avvisi principali, installer e finestre Android usano i nuovi testi bilingui.
+- Nelle schede su PC e telefono lo sfondo segue l’altezza della testata e sfuma dietro i pulsanti dei generi, anche con descrizioni lunghe e molte stagioni.
 - Dopo un limite GitHub il controllo degli aggiornamenti si mette in pausa e dice quando riprovare. I risultati recenti vengono riutilizzati e un errore non cancella l’ultima risposta valida.
 
 ## COSA PROVARE

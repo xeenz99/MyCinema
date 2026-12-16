@@ -243,6 +243,29 @@ class ProveLingua(unittest.TestCase):
                 self.assertEqual(risultato.returncode, 0,
                                  msg=f"{modulo}:\n{risultato.stdout}\n{risultato.stderr}")
 
+    def test_intestazioni_pagina_cinema_in_tasca_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.telefono =")
+        fine = js.index("// parte che cambia: stato", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "phonepage.title", "phonepage.description", "phonepage.folders",
+            "phonepage.pc_folder", "phonepage.phone_folder", "phonepage.choose",
+            "phonepage.browse", "phonepage.copy_what", "phonepage.names",
+            "phonepage.preview_names", "phonepage.wifi", "phonepage.enable_wifi",
+            "phonepage.pair_wireless", "phonepage.ready", "phonepage.sync_now",
+            "phonepage.check_differences", "phonepage.stop", "phonepage.log",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_pagina_raccolta_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

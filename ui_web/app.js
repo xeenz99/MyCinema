@@ -893,6 +893,7 @@ const PIC = {
   tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   lucchetto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   aperto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor"/></svg>',
   sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 };
@@ -949,6 +950,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
     '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
     '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
+    '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
     '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
@@ -1167,6 +1169,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
     else if (az === "blocca") bloccaTocchi(true);
+    else if (az === "pip") attivaPip();
     else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
@@ -1344,6 +1347,29 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.addEventListener("touchcancel", fineGesto, { passive: true });
   video.addEventListener("click", (e) => { if (gestoFatto) { e.stopImmediatePropagation(); gestoFatto = false; } }, true);
 
+  // --- Riquadro sopra le altre app (Picture-in-Picture): Chrome/Android/PC con l'API standard, iPhone con Safari ---
+  const pipStandard = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
+  const pipSafari = typeof video.webkitSupportsPresentationMode === "function" && video.webkitSupportsPresentationMode("picture-in-picture");
+  $('[data-azione="pip"]', root).hidden = !(pipStandard || pipSafari);
+  const inPip = () => document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  stato.inPip = inPip;
+  const attivaPip = async () => {
+    try {
+      if (inPip()) {
+        if (document.exitPictureInPicture && document.pictureInPictureElement) await document.exitPictureInPicture();
+        else if (pipSafari) video.webkitSetPresentationMode("inline");
+        return;
+      }
+      if (pipStandard) await video.requestPictureInPicture();
+      else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
+    } catch (e) { mostraIndicatore("volume", 0, "Riquadro non disponibile"); }
+  };
+  // tornando dal riquadro il player ritorna a schermo intero e in orizzontale sul telefono
+  video.addEventListener("leavepictureinpicture", () => {
+    if (!stato.chiuso && stato.soloSchermoIntero && !document.fullscreenElement && matchMedia("(pointer: coarse)").matches)
+      schermoInteroOrizzontale(root, true);
+  });
+
   // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
   const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);
   let timerBlocco = null;
@@ -1424,7 +1450,11 @@ window.addEventListener("popstate", () => {
   if (PLAYER && PLAYER.voceIndietro && !PLAYER.chiuso) { PLAYER.voceIndietro = false; chiudiPlayer(); }
 });
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) chiudiPlayer();
+  if (!document.fullscreenElement && PLAYER && PLAYER.soloSchermoIntero && !PLAYER.chiuso) {
+    // passando al riquadro (PiP) il browser esce dallo schermo intero: il video deve continuare
+    if (PLAYER.inPip && PLAYER.inPip()) return;
+    setTimeout(() => { if (PLAYER && !PLAYER.chiuso && !(PLAYER.inPip && PLAYER.inPip()) && !document.fullscreenElement) chiudiPlayer(); }, 250);
+  }
 });
 function esciSchermoIntero() {
   try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }

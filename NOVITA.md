@@ -5,6 +5,7 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Guarda direttamente in MyCinema, sul PC e sul telefono:** tocca «Guarda» e il film o l'episodio parte nel browser, senza aprire altre app. Sul telefono si apre a schermo intero in orizzontale, come Netflix: comandi grandi al centro (indietro 10 s, pausa, avanti 10 s), un tocco mostra o nasconde i comandi, Indietro chiude il video.
 - **Audio, sottotitoli e TV in un tocco:** l'ingranaggio ⚙ raccoglie la scelta della lingua dell'audio (riprende dallo stesso punto), i sottotitoli e «Guarda su TV…» per mandarlo all'app Jellyfin della TV.
 - **Gesti come nelle app di streaming:** sul telefono scorri in su o in giù sul lato sinistro per la luminosità dell'immagine e sul lato destro per il volume (su iPhone il volume resta ai tasti).
+- **Riquadro sopra le altre app (PiP):** un pulsante tra i comandi riduce il video a un riquadro, così continui a guardarlo mentre usi altre app (Android, iPhone e PC).
 - **Blocco dei tocchi:** il lucchetto tra i comandi blocca lo schermo durante la visione, così niente pause o salti per sbaglio; tocca lo schermo e poi il lucchetto per sbloccare.
 - **Comandi in orizzontale più ordinati:** barra e minutaggio sulla stessa riga, ⚙ e lucchetto a sinistra, «Episodio successivo» a destra; la X in alto ora chiude sempre il video.
 - **Salta sigla e prossimo episodio:** «Salta sigla» e «Salta riassunto» quando Jellyfin li conosce; sui titoli di coda compare il prossimo episodio, che parte da solo dopo 10 secondi (con «Annulla»).

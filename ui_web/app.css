@@ -1619,6 +1619,9 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-comandi::after { content: ""; order: 0; flex-basis: 100%; height: 0; }   /* a capo dopo barra e tempo */
   .player-comandi [data-azione="ingranaggio"] { order: 1; }
   .player-comandi [data-azione="blocca"] { order: 2; }
+  .player-comandi [data-azione="pip"] { order: 2; }
   .player-comandi [data-azione="schermo"] { order: 3; }
   .player-comandi [data-azione="successivo"] { order: 4; margin-left: auto; }
 }
+.player-web [data-azione="pip"] svg { width: 22px; height: 22px; }
+.player-comandi [data-azione="pip"][hidden] { display: none; }

@@ -8,12 +8,10 @@ let LINGUA_WEB = "it";
 function t(chiave, fallback = chiave) { return CATALOGO_WEB[chiave] || fallback; }
 async function caricaLinguaWeb() {
   try {
-    const preferita = localStorage.getItem("mycinema-lingua") || "";
-    const codice = preferita === "en" ? "en" : "it";
-    const risposta = await fetch("/traduzioni/" + codice + ".json", { cache: "no-store" });
+    const risposta = await fetch("/traduzioni/attiva.json", { cache: "no-store" });
     if (!risposta.ok) throw new Error("Catalogo non disponibile");
     CATALOGO_WEB = await risposta.json();
-    LINGUA_WEB = codice;
+    LINGUA_WEB = CATALOGO_WEB.__lingua__ === "en" ? "en" : "it";
     document.documentElement.lang = codice;
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
       "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",

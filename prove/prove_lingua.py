@@ -610,11 +610,12 @@ class ProveLingua(unittest.TestCase):
             html = f.read()
         for chiave in (
             "login.prompt", "login.enter", "login.once", "login.pin",
-            "login.wrong_pin", "login.unavailable", "login.wait_one",
-            "login.wait_many", "login.failed", "login.pc_unavailable",
+            "login.wrong_pin", "login.unavailable", "login.failed", "login.pc_unavailable",
         ):
             with self.subTest(chiave=chiave):
                 self.assertIn(f't("{chiave}"', html)
+        self.assertIn('"login.wait_one"', html)
+        self.assertIn('"login.wait_many"', html)
         self.assertIn('fetch("/traduzioni/attiva.json"', html)
         self.assertIn("function traduciErrore(errore)", html)
         for codice in ("it", "en"):

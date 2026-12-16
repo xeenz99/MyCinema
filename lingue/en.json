@@ -317,5 +317,6 @@
   "raccolta.desc": "Downloads are added to your library automatically, already organised.",
   "controllo.desc": "Audio, subtitles and TV compatibility.",
   "controllo.jellyfin": "Jellyfin is required to read file tracks",
-  "controllo.installalo": "Install it from “TV & Streaming”: it includes the tools (ffprobe/ffmpeg) used for inspection."
+  "controllo.installalo": "Install it from “TV & Streaming”: it includes the tools (ffprobe/ffmpeg) used for inspection.",
+  "cons.sceltabase": "Chosen based on what you watch."
 }

@@ -352,7 +352,7 @@ function collegaFile() {
     if (!s) return;
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
     s.tabIndex = 0;
-    if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");
+    if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", t("web.title_scroller", "Title carousel"));
     const aggiornaFrecce = () => {
       const max = Math.max(0, s.scrollWidth - s.clientWidth);
       const posizione = Math.max(0, Math.min(max, s.scrollLeft));
@@ -429,8 +429,8 @@ async function paginaSerie(id) {
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
-              <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
+            return `<div class="ps-riga"><b>${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? t("web.specials_progress", "Specials progress") : `${t("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+              <span class="ps-dati">${st.visti >= tot && tot ? t("web.season_watched", "Watched ✓") : t("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${t("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${t("web.upcoming", "upcoming")}` : ""}</span></div>`;
           }).join("")}
             ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}
           </div>
@@ -450,11 +450,11 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
-      ${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
+      ${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} ${t("web.on_pc", "on PC")}</span></button>`).join("")
     + `<span class="spazio"></span>
-       <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
-       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
+       <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ ${t("web.missing_in_list", "Missing in “To catch up”")}</button>
+       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? t("web.mark_season_unwatched", "Mark season as unwatched") : t("web.mark_season_watched", "Mark season as watched"); })()}</button>`;
   $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
   $("#b-stagione-vista").addEventListener("click", () => {
     const st = s.stagioni.find((x) => x.n === STAGIONE.n);
@@ -468,7 +468,7 @@ function disegnaStagioni() {
   const bl = $("#b-lista");
   if (mancanti.length) {
     bl.hidden = false;
-    bl.textContent = `+ ${mancanti.length} mancant${mancanti.length === 1 ? "e" : "i"} in «Da recuperare»`;
+    bl.textContent = t("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
     bl.onclick = async () => {
       const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: STAGIONE.n, episodi: mancanti.map((e) => ({ n: e.n, titolo: e.titolo, data_iso: e.data_iso })) });
       avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
@@ -522,7 +522,7 @@ function schedaEpisodio(st, e) {
   const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
-    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, episodio ${e.n}</span>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}, episodio ${e.n}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
@@ -562,7 +562,7 @@ async function segnaVisto(stN, eps, visto) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
     disegnaStagioni();
-    avviso("Non sono riuscito a salvare lo stato degli episodi: ho ripristinato i valori precedenti", "errore");
+    avviso(t("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
   }
 }
 async function extra(tipo, id) {
@@ -576,7 +576,7 @@ async function extra(tipo, id) {
     const el = $("#dove");
     if (el && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 6);
-      el.innerHTML = s.length ? `<span>Anche su</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
+      el.innerHTML = s.length ? `<span>${t("web.also_on", "Also on")}</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
     }
   } catch (e) { /* facoltativo */ }
 }
@@ -590,20 +590,20 @@ async function mostraCast(tipo, id) {
   if (!el || !r.cast || !r.cast.length) return;
   el.innerHTML = fila("Cast", r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
     <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
-    <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: "Attori e persone coinvolte nel titolo" });
+    <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: t("web.cast_description", "Actors and people involved in this title") });
   collegaFile();
 }
 
 // ------------------------------------------------------------------ scheda film
 async function paginaFilm(id) {
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${t("web.opening_title", "Opening title…")}</div></div>`;
   let f;
   try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria${f.saga.parti.some((p) => p.visto) ? ` · ${f.saga.parti.filter((p) => p.visto).length} visti` : ""}</span>
-        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
+        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${t("web.missing_in_list", "Missing in “To catch up”")}</a>` : ""}</div>
       <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
         <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>'))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
@@ -613,15 +613,15 @@ async function paginaFilm(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${t("web.back", "Back")}</a>
           <div class="tipo">Film${f.visto ? " · visto" : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
           <p class="trama">${esc(f.trama || "")}</p>
           <div class="azioni">
-            <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}Guarda</button>
-            <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}Apri sul PC</button>
-            <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? "Visto" : "Segna come visto"}</button>
+            <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}${t("web.watch", "Watch")}</button>
+            <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}${t("web.open_on_pc", "Open on PC")}</button>
+            <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? t("web.watched", "Watched") : t("web.mark_watched", "Mark as watched")}</button>
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
           <div class="dove" id="dove"></div>
@@ -635,8 +635,8 @@ async function paginaFilm(id) {
   const etichettaTipo = $(".scheda-info .tipo");
   const aggiornaStatoVisto = () => {
     bottoneVisto.setAttribute("aria-pressed", String(f.visto));
-    bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? "Visto" : "Segna come visto");
-    etichettaTipo.textContent = `Film${f.visto ? " · visto" : ""}`;
+    bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? t("web.watched", "Watched") : t("web.mark_watched", "Mark as watched"));
+    etichettaTipo.textContent = `${t("web.film", "Film")}${f.visto ? " · " + t("web.watched_lower", "watched") : ""}`;
   };
   bottoneVisto.addEventListener("click", async () => {
     const precedente = f.visto;
@@ -645,7 +645,7 @@ async function paginaFilm(id) {
     aggiornaStatoVisto();
     try {
       await api("/api/visto", { film: f.id, visto: f.visto });
-      avviso(f.visto ? "Film segnato come visto" : "Film segnato come da vedere");
+      avviso(f.visto ? t("web.film_marked_watched", "Film marked as watched") : t("web.film_marked_unwatched", "Film marked as unwatched"));
       HOME = null;
     } catch (e) {
       f.visto = precedente;
@@ -743,7 +743,7 @@ function aggiornaHashGenere(patch) {
 function paginaGenere(genere) {
   return (async () => {
     const f = filtriDaHash();
-    contenuto.innerHTML = attendi("Cerco i titoli di questo genere…");
+    contenuto.innerHTML = attendi(t("web.searching_genre", "Finding titles in this genre…"));
     let d;
     try {
       const qs = new URLSearchParams({ nome: "genere", genere, scoperta: f.dove === "scoperta" ? "1" : "0" });
@@ -874,7 +874,7 @@ async function cercaOnline(testo) {
   try { d = await api(`/api/pagina?nome=cerca&q=${encodeURIComponent(testo)}`); } catch (e) { d = { errore: e.message }; }
   const box = $("#cerca-online");
   if (!box || testo !== CERCA_ULTIMA) return;          // nel frattempo hai scritto altro
-  if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">Per cercare anche attori, saghe e titoli che non hai serve la chiave TMDB (Impostazioni).</p>`; return; }
+  if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">${t("web.tmdb_key_needed", "To search for actors, franchises and titles you do not own, add a TMDB key in Settings.")}</p>`; return; }
   const parti = [];
   // attori e registi: chi è e quali dei suoi titoli hai
   for (const p of d.persone || []) {
@@ -883,17 +883,17 @@ async function cercaOnline(testo) {
       <div class="corpo"><div class="occhiello">${esc(p.mestiere || "Persona")}</div><h2><a href="#/persona/${p.id}">${esc(p.nome)}</a></h2>
         <div class="spiega">${p.nella.length ? `Ce l'hai in <b>${p.nella.length}</b> ${p.nella.length === 1 ? "titolo" : "titoli"}` : "Non hai ancora niente con questa persona"}${p.totale > p.nella.length ? ` · altri ${p.totale - p.nella.length} online` : ""}</div>
         ${p.nella.length ? `<div class="mini-poster">${p.nella.slice(0, 10).map((t) => `<a href="${t.link}" title="${esc(t.titolo)}${t.ruolo ? " · " + esc(t.ruolo) : ""}"><span class="mp">${immagine(t.poster, t.titolo)}</span><span class="tt">${esc(t.titolo)}</span></a>`).join("")}</div>` : ""}
-        <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">Tutti i suoi titoli</a></div></section>`);
+        <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">${t("web.all_person_titles", "All their titles")}</a></div></section>`);
   }
   // saghe: quante ne hai e quali mancano
   for (const s of d.saghe || []) {
     parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.parti.some((x) => x.visto) ? ` · ${s.parti.filter((x) => x.visto).length} visti` : ""}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
   }
   if ((d.titoli || []).length) {
-    parti.push(`<h2 class="titolo-sezione">Altri titoli online <span class="mini">${d.titoli.length}</span></h2>
+    parti.push(`<h2 class="titolo-sezione">${t("web.other_online_titles", "Other titles online")} <span class="mini">${d.titoli.length}</span></h2>
       <div class="griglia">${d.titoli.map((t, i) => cardOnline(t, `t-${i}`)).join("")}</div>`);
   }
-  box.innerHTML = parti.length ? parti.join("") : `<p class="spiega" style="margin-top:28px">${d.errore ? "Ricerca online non riuscita: " + esc(d.errore) : "Nessun attore, saga o altro titolo online con queste parole."}</p>`;
+  box.innerHTML = parti.length ? parti.join("") : `<p class="spiega" style="margin-top:28px">${d.errore ? t("web.online_search_failed", "Online search failed: ") + esc(d.errore) : t("web.no_online_matches", "No actors, franchises or other online titles match these words.")}</p>`;
   collegaFile();
   const trova = (rif) => {
     if (rif.startsWith("t-")) return d.titoli[+rif.slice(2)];
@@ -1765,8 +1765,8 @@ function rotta() {
   return { pagina: h[0] || "home", arg: decodeURIComponent(h.slice(1).join("/")) };
 }
 function errorePagina(e) {
-  contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Qualcosa non va</h2>${esc(e.message || e)}<br><br>
-    <a class="b b-vetro b-piccolo" href="#/home">Torna alla home</a></div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.something_wrong", "Something went wrong")}</h2>${esc(e.message || e)}<br><br>
+    <a class="b b-vetro b-piccolo" href="#/home">${tr("web.back_home", "Back to home")}</a></div></div>`;
 }
 async function vai() {
   clearInterval(timerHero);
@@ -1863,7 +1863,7 @@ async function avviaCornice(tentativi = 20) {
     const ingr = await f.ingrandita();
     document.body.classList.toggle("ingrandita", ingr);
     $("#cf-ingrandisci").innerHTML = ingr ? ICONA_RIPRISTINA : ICONA_INGRANDISCI;
-    $("#cf-ingrandisci").setAttribute("aria-label", ingr ? "Ripristina" : "Ingrandisci");
+    $("#cf-ingrandisci").setAttribute("aria-label", ingr ? t("finestra.ripristina", "Restore") : t("finestra.ingrandisci", "Maximize"));
   };
   icona();
   window.addEventListener("resize", () => setTimeout(icona, 120));

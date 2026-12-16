@@ -826,7 +826,7 @@ function passo(p) {
   return `<section class="riquadro ${p.compatto ? "compatto" : ""}"><div class="passo">
     <span class="num ${p.colore}">${num}</span>
     <div class="p-titolo"><b>${esc(p.titolo)}</b>${etic(p.stato, p.colore)}</div>
-    <div class="p-azioni">${p.compatto ? bp("Dettagli", "data-apri-passo", "fantasma piccolo") : puls}</div>
+    <div class="p-azioni">${p.compatto ? bp(t("streaming.details", "Details"), "data-apri-passo", "fantasma piccolo") : puls}</div>
     <div class="p-testo">${esc(p.testo)}</div>
     ${p.compatto && puls ? `<div class="p-azioni sotto">${puls}</div>` : ""}
     ${opz ? `<div class="opzioni-passo">${opz}</div>` : ""}

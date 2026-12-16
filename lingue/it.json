@@ -784,5 +784,8 @@
   "streaming.body.jellyfin_address_prefix": "Aggiungi un server con questo indirizzo: ",
   "streaming.body.jellyfin_home_login": "\nEntra con lo stesso utente di casa. A casa funziona anche questo indirizzo, quindi puoi usare sempre lui.",
   "streaming.body.address_after_login": "Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app.",
-  "streaming.body.away_note": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected»."
+  "streaming.body.away_note": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected».",
+  "streaming.state.active_f": "attiva",
+  "streaming.state.inactive": "spenta",
+  "streaming.details": "Dettagli"
 }

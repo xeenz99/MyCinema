@@ -745,6 +745,16 @@ class ProveLingua(unittest.TestCase):
             backend = f.read()
         self.assertNotIn('_t("streaming.tab_setup", "Setup") if problema else None', backend)
 
+    def test_etichetta_dettagli_streaming_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('t("streaming.details"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertIn("streaming.details", catalogo)
+
 
 if __name__ == "__main__":
     unittest.main()

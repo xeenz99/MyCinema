@@ -784,5 +784,8 @@
   "streaming.body.jellyfin_address_prefix": "Add a server using this address: ",
   "streaming.body.jellyfin_home_login": "\nSign in with the same home account. This address also works at home, so you can always use it.",
   "streaming.body.address_after_login": "When the PC connects to Tailscale, the address to enter in the app will appear here.",
-  "streaming.body.away_note": "When you are away, the PC must be on: wake-up from the TV only works at home. If you are away for a long time, set sleep to “Never” in “Convenience” or leave the PC on.\nIf the app cannot connect, open Tailscale on the PC and check that it says “Connected”."
+  "streaming.body.away_note": "When you are away, the PC must be on: wake-up from the TV only works at home. If you are away for a long time, set sleep to “Never” in “Convenience” or leave the PC on.\nIf the app cannot connect, open Tailscale on the PC and check that it says “Connected”.",
+  "streaming.state.active_f": "enabled",
+  "streaming.state.inactive": "disabled",
+  "streaming.details": "Details"
 }

@@ -524,6 +524,24 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi mancanti in {codice}.json")
 
+
+    def test_service_worker_offline_usa_etichette_nella_lingua_selezionata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "sw.js"), encoding="utf-8") as f:
+            js = f.read()
+        italiano = js[js.index("} : {", js.index("const TESTI_OFFLINE")):js.index("\n};", js.index("const TESTI_OFFLINE"))]
+        self.assertIn('sveglia: "Sveglia il PC"', italiano)
+        self.assertIn('riprova: "Riprova ora"', italiano)
+        self.assertIn('indirizzo: "Cambia indirizzo"', italiano)
+        self.assertNotIn('sveglia: "Wake up PC"', italiano)
+        self.assertNotIn('riprova: "Try again"', italiano)
+        self.assertNotIn('indirizzo: "Change address"', italiano)
+        inglese = js[js.index("const TESTI_OFFLINE"):js.index("} : {", js.index("const TESTI_OFFLINE"))]
+        self.assertIn('sveglia: "Wake up PC"', inglese)
+        self.assertIn('riprova: "Try again"', inglese)
+        self.assertIn('indirizzo: "Change address"', inglese)
+
+
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
         # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta
         self.patch_carica.stop()

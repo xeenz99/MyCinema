@@ -1828,6 +1828,13 @@ class Pagine:
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "lingua":
+            from core import lingua
+            try:
+                scelta = lingua.imposta_lingua(v)
+            except ValueError as exc:
+                return {"ok": False, "errore": str(exc)}
+            return {"ok": True, "lingua": scelta}
         if k == "riposo_min":
             minuti = 0 if v == "Mai" else minuti_riposo(v)
             if minuti is None:

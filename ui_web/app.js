@@ -396,7 +396,7 @@ function collegaFile() {
 // ------------------------------------------------------------------ scheda serie
 let SERIE = null, STAGIONE = null;
 async function paginaSerie(id) {
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
   let s;
   try { s = await api("/api/serie?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (s.errore) return errorePagina(new Error(s.errore));
@@ -412,28 +412,28 @@ async function paginaSerie(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
           <div class="tipo">${s.tipo === "anime" ? "Anime" : "Serie TV"}${s.stato ? " · " + esc(s.stato) : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>
           <div class="azioni">
-            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? "Continua" : "Inizia"} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
-            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
+            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
+            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
             return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
           }).join("")}
-            ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
+            ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}
           </div>
           <div class="dove" id="dove"></div>
         </div>
       </div>
     </div>
     <section class="sezione">
-      <div class="stagioni" id="stagioni" role="group" aria-label="Selezione stagione"></div>
+      <div class="stagioni" id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"></div>
       <div class="episodi" id="episodi" aria-live="polite"></div>
     </section>
     <div id="cast"></div>
@@ -475,19 +475,19 @@ function disegnaEpisodi() {
   const st = s.stagioni.find((x) => x.n === STAGIONE.n);
   if (!st) { $("#episodi").innerHTML = ""; return; }
   const pr = s.prossimo_da_vedere;
-  $("#episodi").setAttribute("aria-label", `Episodi della stagione ${st.n}`);
+  $("#episodi").setAttribute("aria-label", `${tr("web.stagione", "Season")} ${st.n} · ${tr("web.episodi", "episodes")}`);
   $("#episodi").innerHTML = st.episodi.length ? st.episodi.map((e) => {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
-    const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
-      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
+    const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${tr("web.non_sul_pc", "Not on your PC")}</span>`
+      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${tr("web.prossimo", "Next")}</span>` : ""));
     return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}. Premi Invio per aprire i dettagli.">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
-        ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="Guarda" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
-        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
+        ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
+        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
         <div class="t">${esc(e.titolo || "Episodio " + e.n)}</div>
@@ -495,7 +495,7 @@ function disegnaEpisodi() {
         ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}
       </div>
     </article>`;
-  }).join("") : `<div class="vuoto" role="status"><h2>Nessun episodio disponibile</h2>Non ci sono episodi registrati per questa stagione.</div>`;
+  }).join("") : `<div class="vuoto" role="status"><h2>${tr("web.nessun_episodio", "No episodes available")}</h2>${tr("web.nessun_episodio_stagione", "There are no episodes recorded for this season.")}</div>`;
   $$("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
     if (ev.target.closest("button")) return;
     schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
@@ -518,11 +518,11 @@ function schedaEpisodio(st, e) {
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
     <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, episodio ${e.n}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
-    <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || "Nessuna trama disponibile.")}</p>
+    <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
-      ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
       ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
-      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button><button type="button" class="bp" id="ep-guarda-su">Guarda su…</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };

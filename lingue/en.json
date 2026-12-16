@@ -443,5 +443,19 @@
   "phonepage.pair_title": "Pair phone over Wi-Fi",
   "phonepage.pair_code": "6-digit code",
   "phonepage.pair_ip_port": "IP address and port (Wireless debugging screen)",
-  "phonepage.pair_action": "Pair and connect"
+  "phonepage.pair_action": "Pair and connect",
+  "files.title": "File check",
+  "files.subtitle_account": "Subtitle account…",
+  "files.sync_subtitles": "Sync subtitles",
+  "files.scan_library": "Scan library",
+  "files.need_jellyfin_title": "Jellyfin is required to read file tracks",
+  "files.need_jellyfin_body": "Install it from TV & Streaming: it includes the tools (ffprobe/ffmpeg) used for the check.",
+  "files.scan_prompt_title": "Select “Scan library”",
+  "files.scan_prompt_body": "I’ll read the audio, video and subtitle tracks of every file. The first scan takes a few minutes; afterwards, only new files are checked.",
+  "files.checked": "files checked",
+  "files.perfect": "perfect",
+  "files.issues": "with issues to review",
+  "files.fix_audio": "Fix audio",
+  "files.download_subtitles": "Download subtitles",
+  "files.description": "Audio, subtitles and TV compatibility."
 }

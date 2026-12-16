@@ -132,8 +132,8 @@ function cardTitolo(t, opz = {}) {
   if (t.ex) return cardEx(t);
   const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
   let badge = "";
-  if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
-  else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">Visto</span>';
+  if (opz.nuovo) badge = '<span class="badge nuovo">' + t("web.nuovo", "Nuovo") + '</span>';
+  else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">' + t("web.visto", "Visto") + '</span>';
   else if (t.mancanti) badge = `<span class="badge">${t.mancanti} mancanti</span>`;
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
@@ -151,8 +151,8 @@ function cardTitolo(t, opz = {}) {
   else if (t.tipo !== "film" && !opz.perche) sotto = riassuntoStagioni(t);
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
   const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
-  const dopo = t.tipo === "film" ? (t.visto ? "Già visto" : "Da vedere")
-    : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : "Tutto visto"));
+  const dopo = t.tipo === "film" ? (t.visto ? t("web.gia_visto", "Già visto") : t("web.da_vedere", "Da vedere"))
+    : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : t("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
       ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
@@ -164,13 +164,13 @@ function cardTitolo(t, opz = {}) {
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   const finita = t.tipo === "film" || (t.totale && t.visti >= t.totale);
-  const sotto = t.tipo === "film" ? [t.anno, "Visto"].filter(Boolean).join(" · ")
+  const sotto = t.tipo === "film" ? [t.anno, t("web.visto", "Visto")].filter(Boolean).join(" · ")
     : (finita ? `${t.totale} ep, tutti visti` : `${t.visti} di ${t.totale} episodi visti`);
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
   const vai = linkTitolo(t.tipo, t.tmdb);
-  return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="Non è più sul PC">
-    <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? "Visto" : "Vista") : "In parte"}</span>${voto}${avanz}
-      <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+  return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title=t("web.non_piu_pc", "Non è più sul PC")>
+    <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? t("web.visto", "Visto") : t("web.vista", "Vista")) : t("web.in_parte", "In parte")}</span>${voto}${avanz}
+      <span class="sopra"><span class="sopra-dopo">${t("web.non_piu_pc", "Non più sul PC")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></${vai ? "a" : "div"}>`;
 }
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
@@ -182,7 +182,7 @@ function riassuntoStagioni(t) {
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
-  const s = c.tipo === "film" ? (c.resto ? `Mancano ${c.resto} min` : "Film")
+  const s = c.tipo === "film" ? (c.resto ? `Mancano ${c.resto} min` : t("web.film", "Film"))
     : `${sxey(c.st, c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
   const pct = Math.round(c.pct || 0);
   return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
@@ -199,7 +199,7 @@ function fila(titolo, elementi, html, opz = {}) {
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
     <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
-      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || "Vedi tutto")}</a>` : ""}</div>
+      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || t("web.vedi_tutto", "Vedi tutto"))}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
     <button type="button" class="freccia dx" aria-label="Scorri a destra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
@@ -222,14 +222,14 @@ async function paginaHome() {
   try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
   if (!d.pronta) {
     if (d.errore) {
-      contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Non riesco a leggere la libreria</h2>${esc(d.errore)}<br><br>
-        <button type="button" class="b b-primario b-piccolo" id="b-riprova">Riprova</button>
-        <a class="b b-vetro b-piccolo" href="#/impostazioni">Impostazioni</a></div></div>`;
+      contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${t("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
+        <button type="button" class="b b-primario b-piccolo" id="b-riprova">${t("web.riprova", "Riprova")}</button>
+        <a class="b b-vetro b-piccolo" href="#/impostazioni">${t("menu.impostazioni", "Impostazioni")}</a></div></div>`;
       $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); paginaHome(); };
       return;
     }
     const minuti = d.da >= 60 ? ` · da ${Math.floor(d.da / 60)} min` : "";
-    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || "Leggo la libreria…")}<br><small>La prima volta controllo le serie online: qualche minuto${minuti}.</small></div></div>`;
+    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || t("web.leggo_libreria", "Leggo la libreria…"))}<br><small>${t("web.primo_controllo_online", "La prima volta controllo le serie online: qualche minuto")}${minuti}.</small></div></div>`;
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }
@@ -242,18 +242,18 @@ async function paginaHome() {
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
-      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="Titolo precedente">${ICONE.sx}</button>
-      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="Titolo successivo">${ICONE.dx}</button>` : ""}
+      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="${t("web.titolo_precedente", "Titolo precedente")}">${ICONE.sx}</button>
+      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="${t("web.titolo_successivo", "Titolo successivo")}">${ICONE.dx}</button>` : ""}
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    ${fila("Continua a guardare", d.continua, cardContinua, { descrizione: "Riprendi film ed episodi dal punto in cui ti eri fermato" })}
-    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: "Le prossime novità in arrivo" })}
-    ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: "Gli ultimi titoli aggiunti alla libreria" })}
-    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: "Esplora tutte le serie disponibili" })}
-    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: "Animazione e storie da scoprire" })}
-    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: "Tutti i film della tua raccolta" })}
-    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>La libreria è vuota</h2>Scegli la cartella dei film in Impostazioni.</div>` : ""}
+    ${fila(t("web.continua_guardare", "Continua a guardare"), d.continua, cardContinua, { descrizione: t("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") })}
+    ${fila(t("web.in_uscita", "In uscita"), d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: t("web.prossime_novita", "Le prossime novità in arrivo") })}
+    ${fila(t("web.appena_arrivati", "Appena arrivati"), d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: t("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") })}
+    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: t("web.esplora_serie", "Esplora tutte le serie disponibili") })}
+    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: t("web.animazione_storie", "Animazione e storie da scoprire") })}
+    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: t("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })}
+    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>${t("web.libreria_vuota", "La libreria è vuota")}</h2>${t("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div>` : ""}
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
@@ -288,7 +288,7 @@ function avviaHero(ev) {
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
         ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? "Riprendi " + sxey(t.azione.st, t.azione.ep) : "Guarda"}</button>` : ""}
-        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}Dettagli</a>
+        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}${t("web.dettagli", "Dettagli")}</a>
       </div>`;
     const p = $("#hero-poster");
     p.style.backgroundImage = t.poster ? `url('${conChiave(t.poster)}')` : tinta(t.titolo);

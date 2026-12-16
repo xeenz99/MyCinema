@@ -1075,7 +1075,7 @@ P.anteprima = () => apri(async () => {
         ${etic(g.dubbio ? t("preview.to_check", "to check") : t("preview.verified_online", "verified online"), g.dubbio ? "warn" : "ok")}</div>
       <div style="margin-top:8px">${g.voci.map((v) => `<label class="spunta"><input type="checkbox" data-rel="${esc(v.rel)}" ${v.spuntato ? "checked" : ""}>
         <span class="corpo"><b>${esc(v.nuovo)}</b><small class="${v.dubbio ? "warn" : ""}">${t("preview.was", "was")}: ${esc(v.originale)}${v.motivo ? "  ·  " + esc(v.motivo) : ""}</small></span></label>`).join("")}</div></section>`).join("")
-      || '<div class="vuoto"><h2>${t("preview.none_found", "No recognised TV shows or movies in this folder")}</h2></div>'}
+      || `<div class="vuoto"><h2>${t("preview.none_found", "No recognised TV shows or movies in this folder")}</h2></div>`}
     <div class="azioni" style="position:sticky;bottom:20px;justify-content:flex-end;gap:10px;padding:14px;border-radius:18px;background:rgba(22,22,32,.9);border:1px solid var(--bordo);backdrop-filter:blur(18px)">
       ${tel.annulla_pc ? bp(IC.annulla + t("preview.undo_pc", "Undo PC sorting"), 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
       ${bp(t("preview.save_sort_pc", "Save and sort on PC too"), 'id="ant-pc"')}${bp(t("preview.save_choices", "Save choices"), 'id="ant-salva"', "primario")}</div>

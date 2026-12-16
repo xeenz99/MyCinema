@@ -65,13 +65,15 @@ public class MainActivity extends Activity {
     private volatile boolean rotazioneLibera = false;
     private boolean erroreMostrato = false;
     private volatile boolean inRiproduzione = true;
+    private volatile String modoPip = "normale";   // normale | sigla:<sigla|riassunto> | prossimo
     private static final String AZIONE_PIP = "it.mycinema.app.COMANDO_PIP";
     // pulsanti del riquadro PiP: indietro 10 s, pausa/riprendi, avanti 10 s
     private final BroadcastReceiver comandiPip = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
             String cmd = i.getStringExtra("cmd");
-            if (!"indietro".equals(cmd) && !"avanti".equals(cmd) && !"pausa".equals(cmd)) return;
+            if (!"indietro".equals(cmd) && !"avanti".equals(cmd) && !"pausa".equals(cmd)
+                    && !"sigla".equals(cmd) && !"prossimo".equals(cmd)) return;
             web.evaluateJavascript("window.mycinemaComando&&window.mycinemaComando('" + cmd + "')", null);
         }
     };
@@ -309,10 +311,20 @@ public class MainActivity extends Activity {
 
     private PictureInPictureParams parametriPip() {
         List<RemoteAction> azioni = new ArrayList<>();
-        azioni.add(pulsantePip(R.drawable.pip_indietro, "Indietro di 10 secondi", "indietro", 1));
+        String modo = modoPip;
+        // durante sigla/riassunto il pulsante di sinistra salta; quando c'è il prossimo episodio, quello di destra
+        if (modo.startsWith("sigla")) {
+            azioni.add(pulsantePip(R.drawable.pip_salta, modo.endsWith("riassunto") ? "Salta riassunto" : "Salta sigla", "sigla", 4));
+        } else {
+            azioni.add(pulsantePip(R.drawable.pip_indietro, "Indietro di 10 secondi", "indietro", 1));
+        }
         azioni.add(inRiproduzione ? pulsantePip(R.drawable.pip_pausa, "Pausa", "pausa", 2)
                 : pulsantePip(R.drawable.pip_play, "Riprendi", "pausa", 2));
-        azioni.add(pulsantePip(R.drawable.pip_avanti, "Avanti di 10 secondi", "avanti", 3));
+        if ("prossimo".equals(modo)) {
+            azioni.add(pulsantePip(R.drawable.pip_prossimo, "Prossimo episodio", "prossimo", 5));
+        } else {
+            azioni.add(pulsantePip(R.drawable.pip_avanti, "Avanti di 10 secondi", "avanti", 3));
+        }
         return new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).setActions(azioni).build();
     }
 
@@ -391,6 +403,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void rotazioneLibera(final boolean si) {
             rotazioneLibera = si;
             runOnUiThread(() -> { if (schermoInteroAttivo) impostaSchermoIntero(true); });
+        }
+
+        @JavascriptInterface public void azioniPip(String modo) {
+            if (modo == null || !(modo.equals("normale") || modo.equals("prossimo") || modo.startsWith("sigla:"))) return;
+            modoPip = modo;
+            runOnUiThread(MainActivity.this::aggiornaPip);
         }
 
         @JavascriptInterface public void statoRiproduzione(boolean si) {

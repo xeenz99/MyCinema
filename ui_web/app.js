@@ -1046,6 +1046,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     azione("pause", () => video.pause());
     azione("seekbackward", (d) => saltaDi(-((d && d.seekOffset) || 10)));
     azione("seekforward", (d) => saltaDi((d && d.seekOffset) || 10));
+    azione("nexttrack", () => { if (stato.prossimo) { stato.prossimoAnnullato = false; vaiAlProssimo(); } });
     azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
   }
   stato.comando = (cmd) => {
@@ -1053,6 +1054,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (cmd === "indietro") saltaDi(-10);
     else if (cmd === "avanti") saltaDi(10);
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+    else if (cmd === "sigla") { const b = $("[data-salta]", root); if (b && !b.hidden) b.click(); }
+    else if (cmd === "prossimo") { stato.prossimoAnnullato = false; vaiAlProssimo(); }
   };
   video.addEventListener("play", () => android("statoRiproduzione", true));
   video.addEventListener("pause", () => android("statoRiproduzione", false));
@@ -1289,7 +1292,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const p = stato.prossimo; if (!p) return "";
     return "Prossimo episodio: " + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
   };
-  function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; }
+  function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; aggiornaAzioniPip(); }
   const vaiAlProssimo = () => { nascondiProssimo(); const b = $('[data-azione="successivo"]', root); if (!b.hidden) b.click(); };
   $("[data-prossimo-vai]", root).addEventListener("click", vaiAlProssimo);
   $("[data-prossimo-annulla]", root).addEventListener("click", () => { stato.prossimoAnnullato = true; nascondiProssimo(); });
@@ -1303,11 +1306,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const mostra = Number.isFinite(resto) && resto > 0 && (coda ? pos >= coda.inizio : resto <= 30);
     if (mostra && cartaProssimo.hidden) testoProssimo.textContent = etichettaProssimo();
     cartaProssimo.hidden = !mostra;
+    aggiornaAzioniPip();
   });
   const avviaContoProssimo = () => {
     if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
     let secondi = 10;
     cartaProssimo.hidden = false;
+    aggiornaAzioniPip();
     testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
     contoProssimo = setInterval(() => {
       secondi -= 1;
@@ -1317,6 +1322,22 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }, 1000);
   };
   video.addEventListener("ended", avviaContoProssimo);
+  // Nel riquadro PiP: durante sigla/riassunto il pulsante di sinistra diventa «Salta sigla»; quando compare il
+  // prossimo episodio quello di destra diventa «Prossimo episodio». App Android: pulsanti del riquadro;
+  // browser: Media Session («skipad» e «nexttrack»).
+  let azioniPipAttuali = "";
+  function aggiornaAzioniPip() {
+    const salta = $("[data-salta]", root);
+    const modo = salta && !salta.hidden ? "sigla:" + (salta.dataset.tipo || "sigla")
+      : (!cartaProssimo.hidden && stato.prossimo && !stato.prossimoAnnullato ? "prossimo" : "normale");
+    if (modo === azioniPipAttuali) return;
+    azioniPipAttuali = modo;
+    android("azioniPip", modo);
+    if ("mediaSession" in navigator) {
+      try { navigator.mediaSession.setActionHandler("skipad", modo.startsWith("sigla") ? () => salta.click() : null); } catch (e) { /* non supportata */ }
+    }
+  }
+  stato.aggiornaAzioniPip = () => aggiornaAzioniPip();
   // Sigla, riassunto e titoli di coda (Intro Skipper su Jellyfin): «Salta sigla» / «Salta riassunto» mentre
   // scorrono; all'inizio dei titoli di coda parte il conto del prossimo episodio.
   const pulsanteSalta = $("[data-salta]", root);
@@ -1335,6 +1356,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       pulsanteSalta.dataset.tipo = s.tipo; pulsanteSalta.dataset.inizio = String(s.inizio);
     }
     pulsanteSalta.hidden = !s;
+    aggiornaAzioniPip();
     const coda = segmenti("coda")[0];
     if (coda && pos >= coda.inizio && pos < coda.fine) avviaContoProssimo();
   });
@@ -1692,7 +1714,7 @@ async function chiudiPlayer() {
   if (stato.lasciaSpegnere) stato.lasciaSpegnere();
   if (stato.pipAndroid) window.removeEventListener("mycinema-pip", stato.pipAndroid);
   if ("mediaSession" in navigator) {
-    for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
+    for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto", "nexttrack", "skipad"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
     try { navigator.mediaSession.metadata = null; } catch (e) { /* niente */ }
   }
   if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);

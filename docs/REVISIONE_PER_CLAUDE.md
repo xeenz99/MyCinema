@@ -4,7 +4,7 @@ Revisione di lunedì 21 dicembre 2026 · ramo **hardening/stabilita-1.7.x**
 
 ## Da controllare per primi
 
-- **Pubblicazioni.** La [beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) è l’ultima pubblicata. Il [collaudo della beta.11](https://github.com/xeenz99/MyCinema/actions/runs/49831986665) ha verificato l’aggiornamento da quattro versioni e la conservazione della precedente. Il test di riavvio effettivo è successivo alla pubblicazione.
+- **Pubblicazioni.** [Beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata dopo il [collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) e la [verifica di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49902623712). Backup pre-beta verificato su un altro volume. Installazione sul PC dell’utente ancora da verificare prima della RC. Notifica accettata da ntfy.
 - **Regole prioritarie.** Il backup dei dati è obbligatorio prima di ogni beta. Il passaggio alla stabile 1.8.0 richiede anche il «pubblica» dell’utente. Vedi [AGENTS.md](../AGENTS.md).
 - **Cronologia.** Dal commit 139a1f8 il workflow allega i risultati all’esecuzione di Actions. Il ramo storico dei risultati resta intatto. Il commit 6f40cf7 controlla il ripiego su macchine Windows isolate.
 - **Avvisi.** Il commit 0341a7e prepara il messaggio ntfy ad alta priorità per le beta da provare. Le prove usano dati simulati. L’invio è riservato al PC di pubblicazione.
@@ -34,6 +34,7 @@ Orari UTC del 2026 ricavati dalle release GitHub. La beta.2 compare nel piano di
 | 16/12 13:04 | [v1.8.0-beta.9](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.9) | [010e9bba](https://github.com/xeenz99/MyCinema/commit/010e9bba13058b64c6e05dc33b9968188c06d3be) | Ripristinare i comandi della finestra e lo schermo intero dopo più ingressi e uscite. |
 | 16/12 13:27 | [v1.8.0-beta.10](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.10) | [b14ed86d](https://github.com/xeenz99/MyCinema/commit/b14ed86d8f7cb7da017697e97dc8bb7aad20f08e) | Evitare lo zoom involontario con due dita sulla web app, su Android e nel player. |
 | 16/12 15:38 | [v1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) | [c9d02b68](https://github.com/xeenz99/MyCinema/commit/c9d02b68e5ce69ddb7baf74c1b41f2aeb8bad786) | Rendere ripetibile la migrazione da DeviceDesk, proteggere i registri e vincolare entrambi i pacchetti allo stesso collaudo. |
+| 16/12 20:55 | [v1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) | [bbcac409](https://github.com/xeenz99/MyCinema/commit/bbcac409023351108ad7ece37dc2478772cb4c6b) | Correggere il player, il conteggio degli episodi e lo storico, proteggere le copie sul telefono e preparare il passaggio alle RC. |
 
 ## Modifiche ai workflow
 
@@ -1184,4 +1185,5 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - [77389773](https://github.com/xeenz99/MyCinema/commit/7738977346c8155e8664b2827766a41d1aadb9a8) **Usa icone di visione leggibili nel riepilogo delle serie** — Il collaudo ha superato le misure della Home e ha rilevato icone sotto 12 px. Le icone condividono ora la misura di 13 px. AGENTS.md registra l’attesa bloccante di Actions.
 - [bbcac409](https://github.com/xeenz99/MyCinema/commit/bbcac409023351108ad7ece37dc2478772cb4c6b) **Amplia il pulsante delle stagioni sulle locandine** — La verifica mirata in Edge locale ha misurato un pulsante ridotto durante l’animazione. Il bersaglio nominale da 44 × 36 px supera i minimi a 390 e 412 px, anche in Generi.
 - [7e1c3a89](https://github.com/xeenz99/MyCinema/commit/7e1c3a89a9085082021c9aeb2e28dcd46d456d70) **Raggruppa le correzioni e limita le prove locali a quelle pertinenti** — Registra il riuso delle verifiche pertinenti, i push raggruppati e l’obbligo del collaudo completo per la candidata.
-- **Consolida le direttive attive e archivia quelle precedenti** — Regole attive in un solo documento. I vecchi piani e le istruzioni sono conservati come storico. Changelog della candidata e ordine dopo beta.12 aggiornati. Nessun workflow modificato.
+- [6dba99a6](https://github.com/xeenz99/MyCinema/commit/6dba99a66a2274fff1a13310eaf6ccab70c6397a) **Consolida le direttive attive e archivia quelle precedenti** — Regole attive in un solo documento. I vecchi piani e le istruzioni sono conservati come storico. Changelog della candidata e ordine dopo beta.12 aggiornati. Nessun workflow modificato.
+- **Registra la pubblicazione verificata della beta.12** — Documenta i sette controlli verdi di bbcac40, installer e APK disponibili, backup verificato e notifica accettata. Il lavoro si ferma prima del Blocco 24.

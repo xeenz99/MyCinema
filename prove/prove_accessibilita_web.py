@@ -45,7 +45,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_schede_episodio_utilizzabili_da_tastiera(self):
-        self.assertIn('tabindex="0" role="group" aria-label="Episodio ${e.n}', JS)
+        self.assertIn('tabindex="0" role="group" aria-label="${t("web.episode_open_details"', JS)
         self.assertIn('ev.key === "Enter" || ev.key === " "', JS)
         self.assertIn('tr("web.nessun_episodio", "No episodes available")', JS)
 
@@ -77,7 +77,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_cast_usa_carosello_condiviso_accessibile(self):
-        self.assertIn('el.innerHTML = fila("Cast", r.cast', JS)
+        self.assertIn('el.innerHTML = fila(t("web.cast", "Cast"), r.cast', JS)
         self.assertIn('descrizione: t("web.cast_description"', JS)
         self.assertIn('aria-controls="${listaId}"', JS)
         self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)

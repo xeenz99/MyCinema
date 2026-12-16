@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `e101c523398c2b5a41b55e4786a4341327dbf2e5` (commit documentale; genitore `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`).
+- HEAD aggiornato: `6ebaafb7e7b6efd172756052f76d375d4b808727` (commit documentale e aggiornamento registro; genitore `e101c523398c2b5a41b55e4786a4341327dbf2e5`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale da includere nei rami di lavoro: `origin/hardening/stabilita-1.7.x`; SHA da riverificare prima della prossima integrazione.
 - Il contenuto esistente di questo registro riportava in precedenza un SHA hardening `fc9061a6d631892d76b79224eac1a923fe000b00`; non considerarlo attuale senza nuova verifica.
@@ -34,15 +34,22 @@ Ultimo aggiornamento: 2026-12-16
 - Vietato modificare player, `android/`, workflow, `core/versione.py`, `NOVITA.md`.
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
+## Blocco 24 — correzione CI
+- Run rossa analizzata: `49788260192`, commit testato `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.
+- Causa: due asserzioni obsolete in `prove/prove_accessibilita_web.py` non riconoscevano le etichette accessibili localizzate. Il codice applicativo usa già `web.episode_open_details` e `web.cast`; nessuna regressione funzionale dimostrata.
+- Correzione: aggiornate le asserzioni per verificare le nuove stringhe localizzabili, mantenendo i controlli su tastiera, carosello condiviso e descrizione accessibile.
+- File modificato: `prove/prove_accessibilita_web.py`.
+
 ## Documentazione aggiornata in questo commit
 - Creato `docs/ISTRUZIONI_AUTONOME.md` con regole consolidate e ordine lavori.
 - Aggiornato `docs/STATO_LAVORI_CHATGPT.md` come registro operativo e fonte di ripresa.
 - Creato `docs/REVISIONE_PER_CLAUDE.md` con riepilogo, problemi e DUBBI.
 
 ## CI e prove
-- Verifica post-commit: i tre file sono stati riletti da GitHub; lunghezze e intestazioni/finali controllate, nessun troncamento rilevato. Nessuna nuova prova applicativa eseguita da questo commit documentale.
+- Verifica post-commit precedente: i tre documenti sono stati riletti da GitHub; nessun troncamento rilevato.
+- In questo aggiornamento: modifica mirata di `prove/prove_accessibilita_web.py`; verifica remota dopo commit da completare.
 - Nessuna nuova run CI avviata o verificata da questo commit.
-- CI del Blocco 24: stato da riverificare tramite GitHub; non attendere per proseguire con lavoro indipendente.
+- CI Blocco 24: run `49788260192` sul commit `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`, conclusa ROSSA. Log: 548 test, 2 failure entrambe in `prove/prove_accessibilita_web.py`; asserzioni statiche non aggiornate al markup localizzato in `ui_web/app.js` (`episode_open_details` e `t("web.cast", "Cast")`). Le prove di localizzazione cataloghi e invocazione diretta erano verdi. Correzione mirata delle due asserzioni in questo commit; CI sul nuovo SHA da controllare dopo lavoro successivo.
 - Nessuna dichiarazione di CI verde.
 
 ## Prossimo passo

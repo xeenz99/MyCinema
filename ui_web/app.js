@@ -985,34 +985,34 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.className = "player-web";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Lettore video");
-  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player">' + PIC.chiudi + '</button>' +
-    '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
+  root.setAttribute("aria-label", tr("player.title", "Video player"));
+  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="${tr("player.close", "Close player")}">' + PIC.chiudi + '</button>' +
+    '<div class="player-titolo">' + esc(nome || tr("player.playback", "Playback")) + '</div>' +
     '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
-    '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
-    '<button type="button" data-azione="play" class="player-centro-play" aria-label="Pausa">' + PIC.pausa + '</button>' +
-    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button></div>' +
+    '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">' + PIC.indietro + '</button>' +
+    '<button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">' + PIC.pausa + '</button>' +
+    '<button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">' + PIC.avanti + '</button></div>' +
     '<button type="button" class="player-salta" hidden data-salta></button>' +
-    '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>Guarda ora</button><button type="button" class="bp" data-prossimo-annulla>Annulla</button></span></div>' +
-    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
+    '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button><button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button></span></div>' +
+    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>${tr("player.retry", "Retry")}</button></div></div>' +
     '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">' + PIC.pausa + '</button>' +
     '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
-    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
+    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">' +
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
-    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
-    '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
-    '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
-    '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
-    '<button type="button" data-azione="rotazione" aria-label="Rotazione: bloccata in orizzontale" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
-    '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
-    '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
+    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">${tr("player.volume", "Volume")} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>' +
+    '<button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
+    '<button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">' + PIC.lucchetto + '</button>' +
+    '<button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>' + PIC.pip + '</button>' +
+    '<button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
+    '<button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">' + PIC.schermo + '</button>' +
+    '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>${tr("player.next_episode", "Next episode")}</span></button></div>' +
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
-    '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
-    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
-    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
+    '<label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>' +
+    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>' +
+    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>${tr("player.watch_tv", "Watch on TV…")}</span></button></div>' +
     '<div class="player-pip-barra" aria-hidden="true"><i></i></div>' +
     '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
-    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
+    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="${tr("player.unlock_controls", "Unlock controls")}">' + PIC.aperto + '</button><span>${tr("player.tap_lock_to_unlock", "Tap the lock to unlock")}</span></div></div>';
   document.body.appendChild(root);
   // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
   // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:
@@ -1103,14 +1103,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     sottotitoliSelect.replaceChildren();
     const off = document.createElement("option");
     off.value = "";
-    off.textContent = "Disattivati";
+    off.textContent = tr("player.off", "Off");
     sottotitoliSelect.appendChild(off);
     for (const traccia of sottotitoli) {
       const opzione = document.createElement("option");
       opzione.value = traccia.url || "";
       opzione.dataset.indice = String(traccia.indice);
       opzione.textContent = traccia.immagine || traccia.non_disponibile
-        ? traccia.nome + " — non disponibili nel browser"
+        ? traccia.nome + " — " + tr("player.unavailable_browser", "not available in this browser")
         : traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
       opzione.disabled = !!(traccia.immagine || traccia.non_disponibile || !traccia.url);
       sottotitoliSelect.appendChild(opzione);
@@ -1157,11 +1157,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
       if (!risposta.ok) {
         const errore = info.errore || "";
-        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error("Jellyfin non è raggiungibile. Controlla che il server sia acceso.");
-        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error("Questo episodio non è ancora disponibile su Jellyfin.");
+        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error(tr("player.jellyfin_unreachable", "Jellyfin is unreachable. Check that the server is running."));
+        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error(tr("player.episode_unavailable", "This episode is not available on Jellyfin yet."));
         // i messaggi tecnici del motore non dicono niente a chi guarda
-        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error("Jellyfin ha risposto in un modo inatteso e il video non è partito. Riprova; se succede ancora, segnalalo.");
-        throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
+        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error(tr("player.unexpected_response", "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it."));
+        throw new Error(errore || tr("player.open_failed", "Could not open the video. Check Jellyfin and try again."));
       }
       stato.info = info; stato.sid = info.sessione;
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
@@ -1182,7 +1182,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
           stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
-            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore("Errore durante la riproduzione. Verifica la connessione a Jellyfin e riprova.");
+            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check your connection to Jellyfin and try again."));
           });
         }
       } else video.src = info.flusso;
@@ -1220,7 +1220,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     } catch (errore) {
       if (stato.sid) await chiudiSessionePlayer(stato.sid, false, stato.posizione);
       stato.sid = null;
-      messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
+      messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
     }
   };
   const riprova = async () => {
@@ -1284,8 +1284,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
   video.addEventListener("playing", pingaPosizione);
   video.addEventListener("seeked", pingaPosizione);
-  video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", "Pausa"); }));
-  video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", "Riproduci"); }));
+  video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", tr("player.pause", "Pause")); }));
+  video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", tr("player.play", "Play")); }));
   // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori
   const pannello = $(".player-pannello", root), ingranaggio = $('[data-azione="ingranaggio"]', root);
   const apriPannello = (aperto) => { pannello.hidden = !aperto; ingranaggio.setAttribute("aria-expanded", String(aperto)); };
@@ -1298,7 +1298,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   let contoProssimo = null;
   const etichettaProssimo = () => {
     const p = stato.prossimo; if (!p) return "";
-    return "Prossimo episodio: " + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
+    return tr("player.next_episode_prefix", "Next episode: ") + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
   };
   function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; }
   const vaiAlProssimo = () => { nascondiProssimo(); const b = $('[data-azione="successivo"]', root); if (!b.hidden) b.click(); };
@@ -1319,7 +1319,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
     let secondi = 10;
     cartaProssimo.hidden = false;
-    testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
+    testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     contoProssimo = setInterval(() => {
       secondi -= 1;
       if (stato.chiuso) return nascondiProssimo();
@@ -1342,7 +1342,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const pos = stato.offset + video.currentTime;
     const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto") && pos >= x.inizio && pos < x.fine - 1);
     if (s) {
-      pulsanteSalta.textContent = s.tipo === "sigla" ? "Salta sigla ⏭" : "Salta riassunto ⏭";
+      pulsanteSalta.textContent = s.tipo === "sigla" ? tr("player.skip_intro", "Skip intro") + " ⏭" : tr("player.skip_recap", "Skip recap") + " ⏭";
       pulsanteSalta.dataset.tipo = s.tipo; pulsanteSalta.dataset.inizio = String(s.inizio);
     }
     pulsanteSalta.hidden = !s;
@@ -1474,7 +1474,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   tornaPieno.type = "button";
   tornaPieno.className = "player-torna-pieno";
   tornaPieno.hidden = true;
-  tornaPieno.innerHTML = PIC.schermo + "<span>Tocca per tornare a schermo intero</span>";
+  tornaPieno.innerHTML = PIC.schermo + "<span>" + tr("player.tap_return_fullscreen", "Tap to return to full screen") + "</span>";
   root.appendChild(tornaPieno);
   tornaPieno.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1505,15 +1505,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const libera = rotazioneLibera();
     bRotazione.innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
     bRotazione.setAttribute("aria-pressed", String(!libera));
-    bRotazione.setAttribute("aria-label", libera ? "Rotazione libera: tocca per bloccare in orizzontale" : "Bloccato in orizzontale: tocca per la rotazione libera");
-    bRotazione.title = libera ? "Rotazione libera" : "Bloccato in orizzontale";
+    bRotazione.setAttribute("aria-label", libera ? tr("player.rotation_free_aria", "Rotation unlocked: tap to lock to landscape") : tr("player.rotation_locked_aria", "Locked to landscape: tap to unlock rotation"));
+    bRotazione.title = libera ? tr("player.rotation_free", "Rotation unlocked") : tr("player.rotation_locked_short", "Locked to landscape");
   };
   const cambiaRotazione = () => {
     const libera = !rotazioneLibera();
     try { localStorage.setItem("mycinema-rotazione-libera", libera ? "1" : "0"); } catch (e) { /* niente */ }
     applicaRotazione();
     mostraRotazione();
-    mostraIndicatore("volume", 0, libera ? "Rotazione libera" : "Orizzontale");
+    mostraIndicatore("volume", 0, libera ? tr("player.rotation_free", "Rotation unlocked") : tr("player.landscape", "Landscape"));
     $("[data-indicatore-icona]", indicatore).innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
   };
   mostraRotazione();

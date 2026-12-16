@@ -644,6 +644,19 @@ class ProveLingua(unittest.TestCase):
             self.assertIn("menu.menu", catalogo)
             self.assertIn("web.chiudi", catalogo)
 
+    def test_comandi_player_web_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        chiavi = ["player.title","player.close","player.playback","player.back_10","player.pause","player.forward_10","player.watch_now","player.cancel","player.retry","player.position","player.volume","player.settings","player.lock_touches","player.pip","player.rotation_locked","player.fullscreen","player.next_episode","player.audio","player.audio_track","player.subtitles","player.watch_tv","player.unlock_controls","player.tap_lock_to_unlock","player.off","player.unavailable_browser","player.jellyfin_unreachable","player.episode_unavailable","player.unexpected_response","player.open_failed","player.playback_error","player.start_failed","player.play","player.next_episode_prefix","player.starts_in","player.skip_intro","player.skip_recap","player.tap_return_fullscreen","player.rotation_free_aria","player.rotation_locked_aria","player.rotation_free","player.rotation_locked_short","player.landscape"]
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi player mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

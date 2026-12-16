@@ -161,13 +161,13 @@ def _riepilogo_rete(st, dispositivi=None):
     dispositivi = dispositivi or []
     ip = st.get("ip")
     return {
-        "profilo": {"Private": _t("streaming.diag.private", "Private"), "Public": _t("streaming.diag.public", "Public"),
-                    "DomainAuthenticated": _t("streaming.diag.domain", "Domain")}.get(st.get("profilo"), _t("streaming.diag.not_detected", "Not detected")),
-        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.not_detected", "Not detected"),
-        "scheda": scheda.get("descrizione") or scheda.get("nome") or _t("streaming.diag.not_detected", "Not detected"),
+        "profilo": {"Private": _t("streaming.diag.private"), "Public": _t("streaming.diag.public"),
+                    "DomainAuthenticated": _t("streaming.diag.domain")}.get(st.get("profilo"), _t("streaming.diag.not_detected")),
+        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.not_detected"),
+        "scheda": scheda.get("descrizione") or scheda.get("nome") or _t("streaming.diag.not_detected"),
         "velocita": scheda.get("velocita") or "",
         "dispositivi_attivi": [
-            {"nome": d.get("nome") or _t("streaming.diag.device", "Device"), "app": d.get("app") or "",
+            {"nome": d.get("nome") or _t("streaming.diag.device"), "app": d.get("app") or "",
              "guarda": bool(d.get("sta_guardando"))}
             for d in dispositivi
         ],

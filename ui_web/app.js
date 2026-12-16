@@ -127,7 +127,7 @@ function metaTitolo(t) {
   if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
   const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
-  if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt} stagion${nSt === 1 ? "e" : "i"}</span>`);
+  if (t.tipo !== "film" && nSt) parti.push(`<span>${t("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
   for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${t("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
@@ -183,13 +183,13 @@ function cardEx(t) {
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
   const ps = t.per_stagione || [];
-  if (!ps.length) return `${t.totale || t.episodi} episodi`;
-  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? `${x.totale} ep, tutti visti` : (x.visti ? `${x.visti} di ${x.totale} visti` : `${x.totale} episodi`)); }
+  if (!ps.length) return t("web.episodes_count", "{count} episodes").replace("{count}", t.totale || t.episodi);
+  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? t("web.season_summary_all_watched", "{count} episodes, all watched").replace("{count}", x.totale) : (x.visti ? t("web.season_summary_progress", "{watched} of {total} watched").replace("{watched}", x.visti).replace("{total}", x.totale) : t("web.episodes_count", "{count} episodes").replace("{count}", x.totale))); }
   return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`))).join(" · ");
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
-  const s = c.tipo === "film" ? (c.resto ? `Mancano ${c.resto} min` : tr("web.film", "Film"))
+  const s = c.tipo === "film" ? (c.resto ? tr("web.minutes_left", "{minutes} min left").replace("{minutes}", c.resto) : tr("web.film", "Film"))
     : `${sxey(c.st, c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
   const pct = Math.round(c.pct || 0);
   return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
@@ -206,7 +206,7 @@ function fila(titolo, elementi, html, opz = {}) {
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
     <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${t("web.item_count_aria", "{count} items").replace("{count}", elementi.length)}">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
-      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || tr("web.vedi_tutto", "Vedi tutto"))}</a>` : ""}</div>
+      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="${t("web.see_all_in_section", "See all titles in {section}").replace("{section}", esc(titolo))}">${esc(opz.testoTutti || tr("web.vedi_tutto", "See all"))}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}">${elementi.map(html).join("")}</div>
     <button type="button" class="freccia dx" aria-label="${tr("web.scorri_destra", "Scroll right in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
@@ -491,12 +491,12 @@ function disegnaEpisodi() {
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
       ${stato}
       <div class="strumenti">
-        ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${e.hai ? `<button type="button" class="tondo" aria-label="${tr("web.open_episode_pc_aria", "Open episode {number} on PC").replace("{number}", e.n)}" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
+        <button type="button" class="tondo" aria-label="${tr("web.watch_episode_aria", "Watch episode {number}").replace("{number}", e.n)}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
         ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
-        <div class="t">${esc(e.titolo || "Episodio " + e.n)}</div>
+        <div class="t">${esc(e.titolo || tr("web.episode_number", "Episode {number}").replace("{number}", e.n))}</div>
         <div class="d">${esc([e.data, e.durata ? e.durata + " min" : ""].filter(Boolean).join(" · "))}</div>
         ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}
       </div>
@@ -602,10 +602,10 @@ async function paginaFilm(id) {
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria${f.saga.parti.some((p) => p.visto) ? ` · ${f.saga.parti.filter((p) => p.visto).length} visti` : ""}</span>
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${t("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", f.saga.parti.filter((p) => p.hai).length).replace("{total}", f.saga.parti.length)}${f.saga.parti.some((p) => p.visto) ? ` · ${t("web.saga_watched_count", "{count} watched").replace("{count}", f.saga.parti.filter((p) => p.visto).length)}` : ""}</span>
         ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${t("web.missing_in_list", "Missing in “To catch up”")}</a>` : ""}</div>
       <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>'))}</div>
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${t("web.this_title", "This title")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
@@ -614,7 +614,7 @@ async function paginaFilm(id) {
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
           <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${t("web.back", "Back")}</a>
-          <div class="tipo">Film${f.visto ? " · visto" : ""}</div>
+          <div class="tipo">${t("web.film", "Film")}${f.visto ? " · " + t("web.watched_lower", "watched") : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
           <p class="trama">${esc(f.trama || "")}</p>

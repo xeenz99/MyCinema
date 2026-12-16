@@ -559,6 +559,11 @@ class ProveLingua(unittest.TestCase):
             't("web.genre_sort_title"', 't("web.genre_one_title_found"', 't("web.genre_titles_found"',
             't("web.genre_no_results"', 't("web.genre_reset_filters"', 't("web.genre_discover"',
             't("web.genre_no_other_titles"',
+            't("web.season_count"', 't("web.episodes_count"', 't("web.season_summary_all_watched"',
+            't("web.season_summary_progress"', 'tr("web.minutes_left"', 't("web.see_all_in_section"',
+            't("web.saga_watched_count"', 't("web.this_title"', 'tr("web.open_episode_pc_aria"',
+            'tr("web.watch_episode_aria"',
+
         ):
             with self.subTest(frammento=frammento):
                 self.assertIn(frammento, js)
@@ -572,6 +577,11 @@ class ProveLingua(unittest.TestCase):
                 "web.genre_other_genres", "web.genre_one_title_found", "web.genre_titles_found",
                 "web.genre_no_results", "web.genre_reset_filters", "web.genre_discover",
                 "web.genre_no_other_titles",
+                "web.season_count", "web.episodes_count", "web.season_summary_all_watched",
+                "web.season_summary_progress", "web.minutes_left", "web.see_all_in_section",
+                "web.saga_watched_count", "web.this_title", "web.open_episode_pc_aria",
+                "web.watch_episode_aria",
+
             )), f"Traduzioni genere/episodio mancanti in {codice}.json")
 
     def test_service_worker_offline_usa_etichette_nella_lingua_selezionata(self):

@@ -1054,5 +1054,14 @@
   "web.genre_no_results": "Nessun titolo con questi filtri",
   "web.genre_reset_filters": "Azzera filtri",
   "web.genre_discover": "Da scoprire",
-  "web.genre_no_other_titles": "Nessun altro titolo trovato per questo genere."
+  "web.genre_no_other_titles": "Nessun altro titolo trovato per questo genere.",
+  "web.season_count": "{count} stagioni",
+  "web.episodes_count": "{count} episodi",
+  "web.season_summary_all_watched": "{count} episodi, tutti visti",
+  "web.season_summary_progress": "{watched} di {total} visti",
+  "web.minutes_left": "Mancano {minutes} min",
+  "web.see_all_in_section": "Vedi tutti i titoli di {section}",
+  "web.saga_watched_count": "{count} visti",
+  "web.open_episode_pc_aria": "Apri l'episodio {number} sul PC",
+  "web.watch_episode_aria": "Guarda l'episodio {number}"
 }

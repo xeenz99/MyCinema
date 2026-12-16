@@ -1101,6 +1101,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     ["notifiche","Notifiche"],["telefono","Telefono"],["profili","Profili"],["backup","Backup e versioni"]
   ];
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
+  const linguaScelta = selettore("Lingua dell'app", "Applica subito. «Come Windows» segue la lingua di visualizzazione del PC.", "lingua", d.lingua || "auto",
+    [["auto","Come Windows"],["it","Italiano"],["en","English"]]);
   const libreria = sez("Libreria",
     voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
     + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.", bp(d.tmdb ? TICK + "Attivo" : IC.chiave + "Attiva…", 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
@@ -1141,7 +1143,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     voce("Cartella dei dati di MyCinema", `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
     + voce("Progetto su GitHub", "Codice, novità e segnalazioni.", bp(IC.github + "Apri pagina", `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
   const htmlSezioni = [
-    sezione("generale", `<h2 class="impostazioni-titolo">Generale</h2>${libreria}${avvio}`),
+    sezione("generale", `<h2 class="impostazioni-titolo">Generale</h2>${sez("Lingua", linguaScelta)}${libreria}${avvio}`),
     sezione("visione", `<h2 class="impostazioni-titolo">Visione</h2>${nuovi}${visione}${jellyfinTema}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">Pulizia e spazio</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">Notifiche</h2>${notificheWindows}${notificheTelefono}`),
@@ -1223,7 +1225,14 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   $("#b-tmdb").onclick = finestraTmdb;
   $$("[data-sel]").forEach(s => s.addEventListener("change", async () => {
     const r = await fai("imposta", { chiave:s.dataset.sel, valore:s.value });
-    if (r.ok) avviso("Salvato");
+    if (r.ok) {
+      avviso("Salvato");
+      if (s.dataset.sel === "lingua") {
+        try { localStorage.setItem("mycinema-lingua", s.value === "auto" ? "" : s.value); } catch (_) {}
+        await caricaLinguaWeb();
+        location.reload();
+      }
+    }
   }));
   telefonoWeb();
   pagina("pulizia").then(x => {

@@ -290,6 +290,27 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
 
+    def test_anteprima_nomi_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.anteprima =")
+        fine = js.index("// ------------------------------------------------------------------", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "preview.title", "preview.checking_online", "preview.description",
+            "preview.verified", "preview.to_check", "preview.left_unchanged",
+            "preview.verified_online", "preview.was", "preview.none_found",
+            "preview.undo_pc", "preview.save_sort_pc", "preview.save_choices",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_pagina_attivita_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

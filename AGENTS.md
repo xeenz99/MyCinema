@@ -13,14 +13,14 @@ Queste quattro regole prevalgono su tutte le altre istruzioni del repository, co
 
 Per le versioni di prova applica i controlli, il backup, le note e gli avvisi delle beta anche alle RC. Le regole seguenti precisano il formato dei tag dei punti 6 e 16.
 
-- L’ultima beta della 1.8.0 è `v1.8.0-beta.12`. Serve a introdurre il confronto numerico beta < RC < stabile. Mantieni intatti tutti i tag e le release già pubblicati.
+- La beta di passaggio della 1.8.0 è `v1.8.0-beta.12`. Serve a introdurre il confronto numerico beta < RC < stabile. Mantieni intatti tutti i tag e le release già pubblicati.
 - Pubblica `v1.8.0-rc.1` solo dopo aver verificato che la beta.12 è pubblicata e installata sul PC dell’utente. Aver compilato o scaricato il pacchetto non basta. Registra il riscontro reale come indicato in [docs/ISTRUZIONI_AUTONOME.md](docs/ISTRUZIONI_AUTONOME.md). Non inventare conferme.
 - Prosegui fino a `v1.8.0-rc.9` al massimo. Se servono ulteriori prove passa alla 1.8.1. Dalla 1.9.0 usa sempre due cifre per le beta, da `v1.9.0-beta.01` a `v1.9.0-beta.99`.
 - Tutte le RC sono pre-release. Nell’avviso usa «NUOVA RC DA PROVARE» e nella notifica «Nuova RC MyCinema» seguiti dalla versione. Rimane obbligatorio il «pubblica» dell’utente per la 1.8.0 stabile.
 
 ## Regole operative
 
-Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’interfaccia interamente in italiano. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.
+Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’italiano come lingua predefinita e completa la localizzazione inglese nel Blocco 24. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.
 
 1. Lavora sul branch `hardening/stabilita-1.7.x`. Non fare mai push diretto su `main` senza controlli automatici verdi.
 2. Segui questo ordine di priorità. P1 stabilità e sicurezza, P2 affidabilità della sincronizzazione, P3 prestazioni, P4 esperienza d’uso, P5 nuove funzioni.
@@ -84,3 +84,11 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
     Integra i dati operativi delle regole minime dopo le sezioni richieste. Se stavi attendendo la pubblicazione, comunica la conclusione dell’attesa dopo il riquadro e le sezioni.
 
 20. **Tempo stimato per la prossima beta.** In ogni aggiornamento all’utente indica la versione prevista e una stima del tempo rimanente fino alla pubblicazione, compresi prove, costruzione dei pacchetti e pubblicazione. Indica anche l’orario italiano previsto quando è stimabile. Se i tempi cambiano, aggiorna la stima e spiega il motivo. Se la prossima versione di prova è una RC, chiamala RC. Se la data dipende da una condizione ancora da verificare, indica la condizione e stima il tempo necessario dal suo soddisfacimento. Non promettere una data senza elementi sufficienti.
+
+21. **Scelta efficiente dei modelli.** Usa il modello meno costoso adeguato alla complessità e riduci il ragionamento quando basta. Per documentazione, traduzioni e lavoro ripetitivo preferisci Luna; per sviluppo ordinario Sol Medium; riserva Sol High ad architettura, integrazioni, ottimizzazioni e problemi difficili; riserva Astra High a sicurezza e revisioni critiche. Usa Extra High solo se gli altri livelli non bastano. Raggruppa le operazioni, conserva lo stato nei documenti ed evita letture e controlli CI ripetuti. Il risparmio non deve ridurre la sicurezza o la qualità delle verifiche. Se non puoi cambiare modello, indica quale deve selezionare l'utente prima del blocco successivo.
+
+22. **Collaudo principale in GitHub Actions.** Se l’ambiente locale limita le prove, esegui localmente i controlli disponibili e usa GitHub Actions per Windows, Edge, interfaccia, installer e APK. Distingui sempre gli esiti locali da quelli di GitHub. Analizza i log e correggi le cause senza indebolire le prove. Modifica i workflow soltanto con autorizzazione. Evita controlli ripetuti mentre puoi svolgere altro lavoro utile.
+
+23. **Continuità del lavoro.** Un impedimento risolvibile autonomamente non giustifica la fine del turno. Dopo ogni operazione importante comunica cosa hai completato, cosa è in corso, l’avanzamento ricavato dai controlli eseguiti, eventuali impedimenti e la stima della prossima beta.
+
+24. **Ordine operativo attuale.** Completa la beta.12 prima di integrare il Blocco 24. Pubblica una nuova beta dedicata alla localizzazione italiana e inglese prima delle RC. Poi archivia la pianificazione precedente, esegui un nuovo audit e presenta la nuova roadmap per approvazione. Vedi le istruzioni autonome.

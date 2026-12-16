@@ -28,3 +28,13 @@ Per la 1.8.0 stabile verificare almeno 48 ore senza errori, esito positivo dei c
 ## Vincoli aggiuntivi per la beta.12
 
 Prima del tag completare in tre commit distinti i comandi del player, il conteggio degli episodi mancanti e gli stati delle locandine con storico. Eseguire prove automatiche e ispezionare il risultato grafico su PC e nei formati smartphone. Completare il collaudo UI e installer sullo stesso commit. Non modificare i workflow per questo blocco. Registrare l’esito in [STATO_LAVORI.md](STATO_LAVORI.md), poi riprendere la roadmap sospesa.
+
+## Ordine operativo dopo il blocco grafico
+
+1. Completare il collaudo e pubblicare la beta.12 solo a esito positivo.
+2. Integrare il lavoro di origin/chatgpt/blocco-24 preservando l’hardening. Collaudare italiano e inglese su Windows, web, Android, notifiche e installer. Pubblicare la prima beta disponibile. Le regole di pubblicazione attuali richiedono un aggiornamento autorizzato prima di poter pubblicare una beta 1.8.0 successiva alla beta.12.
+3. Archiviare roadmap e lista di riserva conservando percentuali, codice, prove, documenti, commit e versioni.
+4. Eseguire un audit da zero basato sul codice e su prove concrete, senza cambiare il prodotto. Valutare la fattibilità di MyCinema AI Doctor per la 1.9.0, con diagnostica tradizionale, Ollama opzionale e benchmark su Ryzen 5 3600 e RTX 2070 da 8 GB. Prevedere limiti delle risorse, rapporti anonimizzati e nessun invio automatico.
+5. Presentare una roadmap P0–P6 basata sulle evidenze dell’audit. Indicare per voce soluzione, beneficio, rischio, dipendenze, prove, modello, avanzamento e versione prevista. Distinguere le attività per la stabile e attendere l’approvazione prima dello sviluppo.
+
+Codex sviluppa e verifica. Claude cura la revisione indipendente. ChatGPT coordina e pianifica. L’utente approva la nuova roadmap e autorizza la stabile.

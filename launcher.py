@@ -242,6 +242,11 @@ def esporta_dati_per_ripiego(da_versione, a_versione):
         nomi = set(FILE_PERSONALI) | {p.name for p in cartella.glob("sync_*.json")}
     except OSError:
         return []
+    # Segno provvisorio subito, come prima: se l'avviatore si interrompe a metà copia la versione nuova
+    # sa comunque di dover riallineare (al massimo riprende copie identiche). Quello definitivo è più sotto.
+    segno = radice / (SEGNO_RITORNO + ".nuovo")
+    segno.write_text(json.dumps({"quando": time.time(), "da": da_versione, "a": a_versione}), encoding="utf-8")
+    os.replace(segno, radice / SEGNO_RITORNO)
     copia = radice / ("prima del ritorno " + time.strftime("%Y-%m-%d %H.%M.%S"))
     copiati = []
     for nome in sorted(nomi):

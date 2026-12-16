@@ -182,6 +182,7 @@ def esporta_per_versione_precedente(log=print):
     radice, cartella, nomi = _file_personali_principale()
     copia = os.path.join(radice, "prima del ritorno " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
     copiati = []
+    _scrivi_segno(radice)   # provvisorio (interruzione a metà = riallineamento comunque); definitivo più sotto
     for nome in nomi:
         sorgente = os.path.join(cartella, nome)
         if not os.path.isfile(sorgente) or not _json_valido(sorgente):

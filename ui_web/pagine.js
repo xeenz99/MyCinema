@@ -958,17 +958,17 @@ P.telefono = () => apri(async () => {
   const primo = !$("#tel-pagina");
   if (primo) {
     const op = (k, t, sotto = "") => interr(k, d[k], t, sotto, "data-tel");
-    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa("Cinema in tasca", "Gli episodi da vedere, copiati sul telefono da soli.", "", "Guarda")}
+    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa(t("phonepage.title", "Pocket Cinema"), t("phonepage.description", "Episodes to watch, copied to your phone automatically."), "", t("menu.guarda", "Watch"))}
       <div class="colonne affiancate">
         <div>
-          <section class="riquadro"><h3>Cartelle</h3>
-            <label class="etichetta-campo">Cartella del PC</label>
-            <div class="percorso"><input class="campo mono" id="tel-pc" value="${esc(d.pc)}" spellcheck="false">${bp(IC.cartella + "Scegli…", 'id="b-tel-pc"')}</div>
-            <label class="etichetta-campo">Cartella del telefono</label>
-            <div class="percorso"><input class="campo mono" id="tel-tel" value="${esc(d.tel)}" list="tel-sugg" spellcheck="false">${bp(IC.cartella + "Sfoglia…", 'id="b-tel-sfoglia"')}</div>
+          <section class="riquadro"><h3>${t("phonepage.folders", "Folders")}</h3>
+            <label class="etichetta-campo">${t("phonepage.pc_folder", "PC folder")}</label>
+            <div class="percorso"><input class="campo mono" id="tel-pc" value="${esc(d.pc)}" spellcheck="false">${bp(IC.cartella + t("phonepage.choose", "Choose…"), 'id="b-tel-pc"')}</div>
+            <label class="etichetta-campo">${t("phonepage.phone_folder", "Phone folder")}</label>
+            <div class="percorso"><input class="campo mono" id="tel-tel" value="${esc(d.tel)}" list="tel-sugg" spellcheck="false">${bp(IC.cartella + t("phonepage.browse", "Browse…"), 'id="b-tel-sfoglia"')}</div>
             <datalist id="tel-sugg">${d.cartelle_tel.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
           </section>
-          <section class="riquadro"><h3>Cosa copiare</h3><div style="margin-top:6px">
+          <section class="riquadro"><h3>${t("phonepage.copy_what", "What to copy")}</h3><div style="margin-top:6px">
             ${op("auto", "Sincronizza da solo", "Solo quando nella cartella ci sono file nuovi, appena finiscono di arrivare. Se non c'è niente di nuovo il telefono non viene disturbato.")}
             ${op("prossimi", "Solo i prossimi 3 episodi da vedere e i film non visti", "Man mano che guardi arrivano da soli i successivi.")}
             ${op("togli_visti", "Togli dal telefono quello che hai già visto", "Un episodio quando hai visto anche quello dopo, un film appena visto (solo i file copiati da MyCinema).")}
@@ -978,20 +978,20 @@ P.telefono = () => apri(async () => {
             ${op("specchio", "Togli dal telefono i file che cancelli dal PC", "Solo quelli copiati da MyCinema.")}
             ${op("doppia", "Più veloce: cavo e Wi-Fi insieme", "Se il telefono è collegato in tutti e due i modi.")}
           </div></section>
-          <section class="riquadro"><div class="r-testa"><h3>Nomi di serie e film</h3><div class="azioni">${bp(IC.occhio + "Anteprima nomi", 'id="b-anteprima"', "piccolo")}</div></div><div style="margin-top:6px">
+          <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.names", "TV show and movie names")}</h3><div class="azioni">${bp(IC.occhio + t("phonepage.preview_names", "Preview names"), 'id="b-anteprima"', "piccolo")}</div></div><div style="margin-top:6px">
             ${op("ordina", "Rinomina e ordina per serie e stagione", "Serie TV › Nome › Stagione 01")}
             ${op("titoli", "Metti il titolo dell'episodio nel nome", "es. «Dark - S01E03 - Passato e presente»")}
             ${op("ordina_pc", "Sistema i nomi anche nella cartella del PC", "Si può annullare dall'anteprima.")}
           </div></section>
-          <section class="riquadro"><div class="r-testa"><h3>Collegamento Wi-Fi</h3><span id="tel-wifi"></span></div>
+          <section class="riquadro"><div class="r-testa"><h3>${t("phonepage.wifi", "Wi-Fi connection")}</h3><span id="tel-wifi"></span></div>
             <p class="spiega">Con il telefono collegato una volta col cavo basta «Attiva Wi-Fi». Per non dipendere mai dal cavo: «Associa senza cavo» (Debug wireless di Android).</p>
-            <div class="azioni" style="gap:8px">${bp(IC.wifi + "Attiva Wi-Fi (con il cavo)", 'id="b-wifi"')}${bp("Associa senza cavo…", 'id="b-associa"')}</div></section>
+            <div class="azioni" style="gap:8px">${bp(IC.wifi + t("phonepage.enable_wifi", "Enable Wi-Fi (with cable)"), 'id="b-wifi"')}${bp(t("phonepage.pair_wireless", "Pair wirelessly…"), 'id="b-associa"')}</div></section>
         </div>
         <div>
-          <section class="riquadro" style="position:sticky;top:90px"><div class="r-testa"><h3 id="tel-stato">Pronto</h3></div>
-            <div class="azioni" style="gap:8px;margin:14px 0">${bp(IC.sinc + "Sincronizza ora", 'id="b-tel-vai"', "primario")}${bp(IC.confronta + "Controlla differenze", 'id="b-tel-diff"')}${bp(IC.ferma + "Ferma", 'id="b-tel-ferma"', "pericolo")}</div>
+          <section class="riquadro" style="position:sticky;top:90px"><div class="r-testa"><h3 id="tel-stato">${t("phonepage.ready", "Ready")}</h3></div>
+            <div class="azioni" style="gap:8px;margin:14px 0">${bp(IC.sinc + t("phonepage.sync_now", "Sync now"), 'id="b-tel-vai"', "primario")}${bp(IC.confronta + t("phonepage.check_differences", "Check differences"), 'id="b-tel-diff"')}${bp(IC.ferma + t("phonepage.stop", "Stop"), 'id="b-tel-ferma"', "pericolo")}</div>
             <div id="tel-av"></div>
-            <label class="etichetta-campo">Registro</label>
+            <label class="etichetta-campo">${t("phonepage.log", "Log")}</label>
             <div class="registro mono" id="tel-log" style="height:420px"></div>
           </section>
         </div>
@@ -1011,8 +1011,8 @@ P.telefono = () => apri(async () => {
     $("#b-anteprima").onclick = () => { location.hash = "#/anteprima"; };
   }
   // parte che cambia: stato, avanzamento, registro
-  $("#tel-stato").textContent = d.in_corso ? "Sincronizzo…" : (d.finito || "Pronto");
-  $("#tel-wifi").innerHTML = d.wifi.length ? etic("ultimo: " + d.wifi[d.wifi.length - 1], "ok") : etic("non configurato", "dim");
+  $("#tel-stato").textContent = d.in_corso ? t("phonepage.syncing", "Syncing…") : (d.finito || t("phonepage.ready", "Ready"));
+  $("#tel-wifi").innerHTML = d.wifi.length ? etic("ultimo: " + d.wifi[d.wifi.length - 1], "ok") : etic(t("phonepage.not_configured", "not configured"), "dim");
   $("#b-tel-vai").disabled = d.in_corso;
   $("#b-tel-ferma").disabled = !d.in_corso;
   $("#tel-av").innerHTML = d.avanz ? `<div class="t" style="font-weight:700;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.avanz.file || "")}</div>

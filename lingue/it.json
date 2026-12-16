@@ -839,5 +839,16 @@
   "web.switching_profile_restart": "Cambio profilo: MyCinema si riapre",
   "web.choose_backup_folder_first": "Prima scegli dove salvare i backup",
   "web.backup_separate_restart": "Faccio il backup e separo i dati: MyCinema si riapre",
-  "web.searching_person_titles": "Cerco i suoi titoli…"
+  "web.searching_person_titles": "Cerco i suoi titoli…",
+  "web.open_tmdb": "Apri themoviedb.org",
+  "web.tmdb_key": "Chiave TMDB",
+  "web.paste_key_here": "incolla qui la chiave",
+  "web.use_italian_names": "Usa i nomi italiani anche per rinominare i file (serie, episodi e film)",
+  "web.testing_key": "Provo la chiave…",
+  "web.fix_all_audio": "Sistema l'audio di tutti ({count})",
+  "web.download_all_subtitles": "Scarica per tutti ({count})",
+  "web.program_only": "Solo il programma",
+  "web.program_only_desc": "Visti, liste e telefono restano come adesso. Consigliato.",
+  "web.program_and_data": "Programma e dati di prima",
+  "web.previous_data_desc": "Rimette i dati com'erano il {date}, prima di installare la {versione}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup."
 }

@@ -839,5 +839,16 @@
   "web.switching_profile_restart": "Switching profile: MyCinema will restart",
   "web.choose_backup_folder_first": "Choose where to save backups first",
   "web.backup_separate_restart": "Backing up and separating data: MyCinema will restart",
-  "web.searching_person_titles": "Finding this person’s titles…"
+  "web.searching_person_titles": "Finding this person’s titles…",
+  "web.open_tmdb": "Open themoviedb.org",
+  "web.tmdb_key": "TMDB key",
+  "web.paste_key_here": "paste your key here",
+  "web.use_italian_names": "Use Italian names when renaming files too (shows, episodes and films)",
+  "web.testing_key": "Testing key…",
+  "web.fix_all_audio": "Fix audio for all ({count})",
+  "web.download_all_subtitles": "Download for all ({count})",
+  "web.program_only": "Program only",
+  "web.program_only_desc": "Watched status, lists and phone stay as they are. Recommended.",
+  "web.program_and_data": "Program and previous data",
+  "web.previous_data_desc": "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder."
 }

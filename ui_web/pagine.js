@@ -590,13 +590,13 @@ async function finestraTmdb() {
   const imp = await pagina("impostazioni");
   apriModale(t("web.tmdb_setup_title", "Everything in Italian with TMDB"), `<p class="nota">1. Registrati su themoviedb.org (gratis)<br>2. Impostazioni › API: chiedi una chiave «Developer» (uso personale)<br>
     3. Copia la «Chiave API» (32 caratteri) oppure il «Token di accesso in lettura» e incollala qui.</p>
-    ${bp(ICONE.apri + "Apri themoviedb.org", 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
-    <label class="etichetta-campo" for="tmdb-k">Chiave TMDB</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="incolla qui la chiave" autocomplete="off">
+    ${bp(ICONE.apri + "${t("web.open_tmdb", "Open themoviedb.org")}", 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
+    <label class="etichetta-campo" for="tmdb-k">${t("web.tmdb_key", "TMDB key")}</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="${t("web.paste_key_here", "paste your key here")}" autocomplete="off">
     <label class="opzione" style="margin-top:8px"><span class="interr"><input type="checkbox" id="tmdb-it" ${imp.nomi_italiani ? "checked" : ""}><i></i></span>
-      <span class="testo-op">Usa i nomi italiani anche per rinominare i file (serie, episodi e film)</span></label>
+      <span class="testo-op">${t("web.use_italian_names", "Use Italian names when renaming files too (shows, episodes and films)")}</span></label>
     <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp("Salva", 'id="tmdb-salva"', "primario")}</div>`);
   $("#tmdb-salva").onclick = async () => {
-    $("#tmdb-salva").textContent = "Provo la chiave…";
+    $("#tmdb-salva").textContent = "${t("web.testing_key", "Testing key…")}";
     const r = await fai("tmdb", { chiave: $("#tmdb-k").value, italiano: $("#tmdb-it").checked });
     if (r.ok) { chiudiModale(); HOME = null; if (PAGINA_ATTUALE) PAGINA_ATTUALE(); } else $("#tmdb-salva").textContent = "Salva";
   };
@@ -724,8 +724,8 @@ P.controllo = () => apri(async () => {
     corpo = `<div class="kpi-fila"><div class="kpi"><b>${d.totale}</b><span>${t("files.checked", "files checked")}</span></div><div class="kpi"><b>${d.perfetti}</b><span>${t("files.perfect", "perfect")}</span></div>
       <div class="kpi spento"><b>${d.totale - d.perfetti}</b><span>${t("files.issues", "with issues to review")}</span></div></div>` + d.gruppi.map((g) => {
       const audio = g.voci.filter((v) => v.audio), sub = g.voci.filter((v) => v.sub);
-      const az = g.chiave === "tv" && audio.length ? bp(`Sistema l'audio di tutti (${audio.length})`, `data-audio-tutti="${g.chiave}"`, "primario piccolo")
-        : g.chiave === "sub" ? bp(`Scarica per tutti (${sub.length})`, `data-sub-tutti="${g.chiave}"`, "primario piccolo") : "";
+      const az = g.chiave === "tv" && audio.length ? bp(`${t("web.fix_all_audio", "Fix audio for all ({count})").replace("{count}", audio.length)}${audio.length})`, `data-audio-tutti="${g.chiave}"`, "primario piccolo")
+        : g.chiave === "sub" ? bp(`${t("web.download_all_subtitles", "Download for all ({count})").replace("{count}", sub.length)}${sub.length})`, `data-sub-tutti="${g.chiave}"`, "primario piccolo") : "";
       return `<section class="riquadro"><div class="r-testa"><h3>${esc(g.titolo)}</h3>${etic(String(g.n), g.colore)}<div class="azioni">${az}</div></div>
         ${g.spiega ? `<p class="spiega">${esc(g.spiega)}</p>` : ""}
         <div class="righe" style="margin-top:10px">${g.voci.map((v) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.rel)}</div>
@@ -1099,7 +1099,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     [["auto",t("lingua.windows","Come Windows")],["it",t("lingua.italiano","Italiano")],["en",t("lingua.inglese","English")]]);
   const libreria = sez(t("settings.libreria","Libreria"),
     voce(t("settings.cartella_film","Cartella dei film e delle serie"), `<span class="mono">${esc(d.cartella_media || t("settings.non_scelta","non scelta"))}</span>`, bp(IC.cartella + t("settings.cambia","Cambia…"), 'id="b-cart"', "piccolo"))
-    + voce(t("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? t("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : t("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + t("settings.attivo","Attivo") : IC.chiave + t("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
+    + voce(t("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? t("settings.tmdb_attiva","${t("web.tmdb_key", "TMDB key")} attiva: titoli, trame e consigli in italiano, film compresi.") : t("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + t("settings.attivo","Attivo") : IC.chiave + t("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const avvio = sez(t("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, t("settings.avvio","Avvia con Windows"), t("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
     + interr("sfondo", d.sfondo, t("settings.sfondo","Chiudendo la finestra resta in sottofondo"), t("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
@@ -1299,8 +1299,8 @@ function finestraRitorno(r) {
   const bk = r.backup;
   apriModale(`Torna alla versione ${esc(r.precedente)}`, `<p class="nota">MyCinema si chiude e si riapre con la versione ${esc(r.precedente)}. La versione ${esc(r.versione)} resta installata: se la reinstalli, torna quella in uso.</p>
     <div class="righe">
-      <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>Solo il programma</b><small>Visti, liste e telefono restano come adesso. Consigliato.</small></span></label>
-      ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>Programma e dati di prima</b><small>Rimette i dati com'erano il ${esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))}, prima di installare la ${esc(r.versione)}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.</small></span></label>` : ""}
+      <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>${t("web.program_only", "Program only")}</b><small>${t("web.program_only_desc", "Watched status, lists and phone stay as they are. Recommended.")}</small></span></label>
+      ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>${t("web.program_and_data", "Program and previous data")}</b><small>${t("web.previous_data_desc", "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder.").replace("{date}", esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))).replace("{version}", esc(r.versione))}</small>Rimette i dati com'erano il ${esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))}, prima di installare la ${esc(r.versione)}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.</small></span></label>` : ""}
     </div>
     <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>`, true);
   $("#b-rit-ok").onclick = async () => {

@@ -127,12 +127,26 @@ function metaTitolo(t) {
 }
 
 // ------------------------------------------------------------------ schede (card)
+function statoVisione(t) {
+  const film = t.tipo === "film";
+  const finito = film ? t.visto : t.totale > 0 && t.visti >= t.totale;
+  const iniziato = t.visti > 0 || t.percentuale > 0 || t.in_riproduzione;
+  const [classe, testo] = finito ? ["completo", "Completato"] :
+    iniziato ? ["iniziato", "In visione"] : ["iniziale", "Non iniziato"];
+  return `<div class="stato-visione ${classe}"><span aria-hidden="true">${finito ? "✓" : iniziato ? "▶" : "○"}</span>${testo}</div>`;
+}
+
+function disponibilitaTitolo(t) {
+  if (t.ex) return '<div class="stato-pc assente">Non più sul PC</div>';
+  if (t.tipo === "film" || !(t.episodi < t.totale)) return "";
+  return `<div class="stato-pc parziale" title="Parzialmente disponibile">${t.episodi} di ${t.totale} sul PC · Parziale</div>`;
+}
+
 function cardTitolo(t, opz = {}) {
   if (t.ex) return cardEx(t);
   const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
   let badge = "";
   if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
-  else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">Visto</span>';
   const mancanti = t.mancanti > 0
     ? `<div class="episodi-mancanti" title="Episodi usciti, assenti dal PC e non ancora visti">${t.mancanti} ${t.mancanti === 1 ? "mancante" : "mancanti"}</div>` +
       (t.disponibili_da_vedere ? `<div class="pronti-pc">${t.disponibili_da_vedere} da vedere sul PC</div>` : "") : "";
@@ -150,6 +164,9 @@ function cardTitolo(t, opz = {}) {
   if (opz.perche) sotto = opz.perche;
   if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
   else if (t.tipo !== "film" && !opz.perche) sotto = riassuntoStagioni(t);
+  if (t.tipo === "film" && t.percentuale > 0 && !t.visto) {
+    avanz = `<span class="avanz"><i style="width:${Math.min(100, Number(t.percentuale))}%"></i></span>`;
+  }
   // più di 2 stagioni: le prime due nella riga e «+N»; toccandolo, l'elenco completo sopra la copertina
   let sottoHtml = esc(sotto), elencoSt = "";
   if (t.tipo !== "film" && !opz.perche && !(opz.uscita && t.prossimo) && ps.length > 2) {
@@ -168,20 +185,20 @@ function cardTitolo(t, opz = {}) {
       ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}${elencoSt}</div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>${mancanti}</a>`;
+    ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
+    ${disponibilitaTitolo(t)}${mancanti}</a>`;
 }
 // titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
-  const finita = t.tipo === "film" || (t.totale && t.visti >= t.totale);
   const sotto = t.tipo === "film" ? [t.anno, "Visto"].filter(Boolean).join(" · ")
-    : (finita ? `${t.totale} ep, tutti visti` : `${t.visti} di ${t.totale} episodi visti`);
+    : (t.totale ? `${t.visti} di ${t.totale} episodi visti` : `${t.visti} episodi visti`);
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
   const vai = linkTitolo(t.tipo, t.tmdb);
   return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="Non è più sul PC">
-    <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? "Visto" : "Vista") : "In parte"}</span>${voto}${avanz}
+    <div class="imm">${immagine(t.poster, t.titolo)}${voto}${avanz}
       <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></${vai ? "a" : "div"}>`;
+    ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div>${disponibilitaTitolo(t)}</${vai ? "a" : "div"}>`;
 }
 function statoStagioneBreve(x) {
   return `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`));
@@ -727,8 +744,8 @@ async function paginaElenco(tipo) {
   const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
   FILTRI_ELENCO[tipo] = filtro;
   const passa = (t) => ({
-    tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: t.visti > 0 && t.visti < (t.totale || t.episodi),
-    da_iniziare: !t.visti, finite: (t.totale || t.episodi) && t.visti >= (t.totale || t.episodi), mancano: t.mancanti > 0,
+    tutti: true, da_vedere: !t.visto, visti: t.visto, in_corso: (t.visti > 0 || t.in_riproduzione) && (!t.totale || t.visti < t.totale),
+    da_iniziare: !t.visti && !t.in_riproduzione, finite: (t.totale || t.episodi) && t.visti >= (t.totale || t.episodi), mancano: t.mancanti > 0,
     sul_pc: !t.ex, ex: !!t.ex,
   }[filtro]);
   const lista = tutti.filter(passa);
@@ -759,8 +776,8 @@ function filtraTitoliGenere(titoli, genere, filtri = {}) {
     .filter((t) => !filtri.tipo || filtri.tipo === "tutti" || t.tipo === filtri.tipo)
     .filter((t) => {
       const visti = Number(t.visti || 0), totale = Number(t.totale || t.episodi || 0);
-      if (filtri.stato === "da_vedere") return t.tipo === "film" ? !t.visto : visti === 0;
-      if (filtri.stato === "in_corso") return t.tipo !== "film" && visti > 0 && visti < totale;
+      if (filtri.stato === "da_vedere") return t.tipo === "film" ? !t.visto : visti === 0 && !t.in_riproduzione;
+      if (filtri.stato === "in_corso") return t.tipo !== "film" && (visti > 0 || t.in_riproduzione) && (!totale || visti < totale);
       if (filtri.stato === "visti") return t.tipo === "film" ? !!t.visto : totale > 0 && visti >= totale;
       return true;
     })

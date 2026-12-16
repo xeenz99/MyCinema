@@ -74,6 +74,10 @@ def ricorda(serie, film):
             vecchia = d[sezione].get(k) or {}
             # non perdere copertina o episodi se questa volta TMDB/TVmaze non ha risposto
             unita = dict(v, **{c: vecchia[c] for c in ("immagine", "totale", "tmdb") if not v.get(c) and vecchia.get(c)})
+            if sezione == "serie":
+                # Dopo una pulizia o una scansione offline le sole puntate rimaste
+                # sul disco non rappresentano più l'intera serie.
+                unita["totale"] = max(vecchia.get("totale") or 0, unita.get("totale") or 0)
             if unita != vecchia:
                 d[sezione][k] = unita
                 cambiato = True

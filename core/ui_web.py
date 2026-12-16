@@ -136,7 +136,11 @@ class Dati:
             mancanti += len(assenti)
             disponibili += len(pronti)
             visti += len(guardati)
-        if not conf:
+        if conf:
+            archiviati = s.get("visti_archiviati", 0)
+            visti += archiviati
+            totale += archiviati
+        else:
             mancanti = s.get("mancanti", 0)
             visti = s.get("n_visti", 0)
             disponibili = max(0, eps - visti)
@@ -208,6 +212,7 @@ class Dati:
                     continue
                 gia.add(k)
                 b = per_id[self._id_serie(s)]
+                b["in_riproduzione"] = bool(v.get("percentuale"))
                 continua.append({"tipo": "episodio", "serie": b["id"], "titolo": b["titolo"], "st": v["stagione"],
                                  "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
                                  "poster": b["poster"], "pct": v.get("percentuale") or 0,
@@ -217,6 +222,7 @@ class Dati:
                 f = film_per_chiave.get(catalogo.chiave(v.get("titolo") or ""))
                 if f and ("f", f["id"]) not in gia:
                     gia.add(("f", f["id"]))
+                    f["percentuale"] = v.get("percentuale") or 0
                     continua.append({"tipo": "film", "film": f["id"], "titolo": f["titolo"], "poster": f["poster"],
                                      "sfondo": f.get("sfondo") or f["poster"], "pct": v.get("percentuale") or 0,
                                      "resto": v.get("minuti_restanti"), "puoi_guardare": True})
@@ -258,8 +264,8 @@ class Dati:
             if b["id"] not in presi and (b.get("sfondo") or b.get("poster") or len(evidenza) < 3):
                 presi.add(b["id"])
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
-        da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
         ex = self._non_piu_sul_pc(a, serie, info_film, d)
+        da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
         app = getattr(self, "app", None)
         libero = not (getattr(app, "guardando", False) or getattr(app, "gioco", False))
         if not self._locandine_compattate and libero:   # una volta per avvio, in sottofondo, a PC libero
@@ -297,9 +303,16 @@ class Dati:
             schede_serie, schede_film = {}, {}
             for s in a.analisi or []:
                 chiave = catalogo.chiave(s["nome"])
-                scheda = archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
+                breve = per_id[self._id_serie(s)]
+                storico = precedente.get("serie", {}).get(chiave) or {}
+                if not s.get("trovata"):
+                    breve["totale"] = max(breve["totale"], storico.get("totale") or 0)
+                scheda = archivio.scheda_serie(s, breve["totale"])
                 scheda["generi"] = (s.get("info") or {}).get("generi") or (precedente.get("serie", {}).get(chiave) or {}).get("generi") or []
                 schede_serie[chiave] = scheda
+                ufficiale = catalogo.chiave(scheda["titolo"])
+                if ufficiale and ufficiale != chiave:
+                    schede_serie[ufficiale] = scheda
             for titolo, anno, percorso in a.film or []:
                 chiave = catalogo.chiave(titolo)
                 info = info_film.get(percorso) or {}
@@ -318,7 +331,8 @@ class Dati:
         out = {"serie": [], "anime": [], "film": []}
         for x in serie:
             sc = x["scheda"] or {}
-            totale = max(sc.get("totale") or 0, x["visti"])
+            # Senza totale noto non possiamo dedurre che la serie sia finita.
+            totale = sc.get("totale") or 0
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",

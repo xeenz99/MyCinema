@@ -246,8 +246,11 @@ def applica_visti(analisi, d=None):
     d = d or visti.carica()
     for s in analisi:
         gia = visti.episodi_visti(d, s["nome"])
-        if not gia and s["info"].get("nome"):
-            gia = visti.episodi_visti(d, s["info"]["nome"])
+        nome_ufficiale = (s.get("info") or {}).get("nome")
+        if nome_ufficiale and nome_ufficiale != s["nome"]:
+            gia |= visti.episodi_visti(d, nome_ufficiale)
+        # Conserva anche le stagioni senza file quando il catalogo online non risponde.
+        s["visti_archiviati"] = sum(1 for st, _ in gia if st and st not in s["stagioni"])
         mancanti = 0
         for st, v in s["stagioni"].items():
             tutti = v.get("_mancano_tutti", v["mancano"])

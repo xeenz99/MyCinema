@@ -2,6 +2,12 @@
 
 import datetime
 import unittest
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from core import archivio, catalogo
 
 from core import media
 from core.ui_web import Dati
@@ -30,6 +36,41 @@ class ProveLocandine(unittest.TestCase):
         breve = Dati(None)._serie_breve(s)
         self.assertEqual(breve["mancanti"], 1)
         self.assertEqual(breve["disponibili_da_vedere"], 1)
+
+
+    def test_sakamoto_days_storico_dopo_la_rimozione(self):
+        chiave = catalogo.chiave("Sakamoto Days")
+        scheda = {"nome": "Sakamoto Days", "tipo": "anime", "totale": 22}
+        storico = {"serie": {chiave: {"nome": "Sakamoto Days", "episodi": {f"1x{i}": "m" for i in range(1, 10)}}}}
+        with tempfile.TemporaryDirectory() as cartella, patch.object(
+                archivio, "_file", return_value=str(Path(cartella) / "titoli.json")):
+            archivio.ricorda({chiave: scheda}, {})
+            archivio.ricorda({chiave: dict(scheda, totale=9)}, {})
+            archivio_vuoto = SimpleNamespace(analisi=[], film=[])
+            dati = Dati(None)
+            ex = dati._non_piu_sul_pc(archivio_vuoto, [], {}, storico)["anime"][0]
+            self.assertEqual((ex["visti"], ex["totale"], ex["episodi"], ex["mancanti"]), (9, 22, 0, 0))
+            self.assertTrue(ex["ex"])
+            self.assertEqual(len(storico["serie"][chiave]["episodi"]), 9)
+            storico["serie"][chiave]["episodi"].update({f"1x{i}": "m" for i in range(10, 23)})
+            ex = dati._non_piu_sul_pc(archivio_vuoto, [], {}, storico)["anime"][0]
+            self.assertEqual(ex["visti"], ex["totale"])
+
+    def test_stagione_rimossa_e_titolo_alternativo_conservano_lo_storico(self):
+        serie = {"nome": "Sakamoto", "info": {"nome": "Sakamoto Days"}, "anime": True,
+                 "locale": {2: {1: "campione"}}, "stagioni": {2: {"mancano": [], "hai": [1]}}}
+        storico = {"serie": {catalogo.chiave("Sakamoto"): {"episodi": {"1x1": "m"}},
+                             catalogo.chiave("Sakamoto Days"): {"episodi": {"1x1": "m", "1x2": "m"}}}}
+        media.applica_visti([serie], storico)
+        breve = Dati(None)._serie_breve(serie)
+        self.assertEqual((breve["visti"], breve["totale"], breve["disponibili_da_vedere"]), (2, 3, 1))
+
+    def test_storico_senza_totale_non_implica_completamento(self):
+        senza_file = SimpleNamespace(analisi=[], film=[])
+        storico = {"serie": {"titolo": {"nome": "Titolo", "episodi": {"1x1": "m"}}}}
+        with patch.object(archivio, "carica", return_value={"serie": {"titolo": {"tipo": "serie"}}, "film": {}}):
+            ex = Dati(None)._non_piu_sul_pc(senza_file, [], {}, storico)["serie"][0]
+        self.assertEqual((ex["visti"], ex["totale"]), (1, 0))
 
 
 if __name__ == "__main__":

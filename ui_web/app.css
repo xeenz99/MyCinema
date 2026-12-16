@@ -1872,3 +1872,25 @@ html, body { touch-action: pan-x pan-y; }
   font-size: 12px; line-height: 1.4; font-weight: 650; font-variant-numeric: tabular-nums;
 }
 .card .pronti-pc { color: var(--tenue); font-size: 12px; line-height: 1.4; margin-top: 4px; }
+
+/* Lo stato di visione è indipendente dai file presenti. Entrambe le righe
+   seguono il flusso della scheda e non coprono mai la locandina. */
+.card .stato-visione {
+  display: flex; align-items: center; gap: 6px; margin-top: 10px;
+  font-size: 12px; font-weight: 650; line-height: 18px; color: var(--tenue);
+}
+.card .stato-visione span { font-size: 13px; line-height: 1; }
+.card .stato-visione.completo { color: #62ddac; }
+.card .stato-visione.iniziato { color: #ffad79; }
+.card .stato-visione.iniziato span { font-size: 10px; }
+.card .stato-visione + .titolo { margin-top: 3px; min-height: 0; }
+.card .stato-pc { margin-top: 5px; font-size: 12px; line-height: 1.4; color: var(--tenue); }
+.card .stato-pc.assente { color: #b6bfd5; }
+.card .stato-pc.parziale { color: #eac099; }
+.card:has(.stato-visione.completo) .avanz i { background: #62ddac; }
+.card-ex .imm img { filter: saturate(.55); }
+.card-ex .sotto { white-space: normal; }
+.card:has(.stato-visione) .segnaposto { align-items: center; overflow-wrap: anywhere; }
+.card:has(.stato-visione) .sopra-play { position: static; flex: none; margin: auto auto 0; order: -1; }
+.card:has(.stato-visione) .sopra-trama { -webkit-line-clamp: 3; }
+.card:focus-visible .segnaposto { color: transparent; }

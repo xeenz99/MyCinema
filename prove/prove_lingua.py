@@ -881,6 +881,12 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ("streaming.diag.private", "streaming.diag.public", "streaming.diag.domain", "streaming.diag.not_detected", "streaming.diag.device")))
 
+        from core.ui_web_pagine import _riepilogo_rete
+        riepilogo = _riepilogo_rete({"profilo": "Private", "ip": "127.0.0.1", "scheda": {}}, [{"nome": "", "sta_guardando": True}])
+        self.assertEqual(riepilogo["profilo"], lingua.t("streaming.diag.private"))
+        self.assertEqual(riepilogo["ip"], lingua.t("streaming.diag.not_detected"))
+        self.assertEqual(riepilogo["dispositivi_attivi"][0]["nome"], lingua.t("streaming.diag.device"))
+
     def test_messaggi_server_localizzati(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:

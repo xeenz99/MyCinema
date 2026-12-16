@@ -605,13 +605,13 @@ async function finestraTmdb() {
 P.statistiche = () => apri(async () => {
   if (!ancoraQui("statistiche")) return;
   const d = await pagina("statistiche");
-  const az = bp(IC.aggiorna + "Aggiorna", 'id="b-agg"');
+  const az = bp(IC.aggiorna + t("stats.refresh", "Refresh"), 'id="b-agg"');
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "", "", "Strumenti")}${attendi("Calcolo le statistiche…")}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("stats.title", "Statistics"), "", "", t("menu.strumenti", "Tools"))}${attendi(t("stats.calculating", "Calculating statistics…"))}</div>`;
     window.timerPagina = setTimeout(P.statistiche, 2500);
     return;
   }
-  const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>Disco della libreria</h3><span class="etic">${esc(d.disco.libero)} liberi su ${esc(d.disco.totale)}</span></div>
+  const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>${t("stats.library_disk", "Library disk")}</h3><span class="etic">${esc(d.disco.libero)} ${t("stats.free_of", "free of")} ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("stats.title", "Statistics"), t("stats.description", "How much you watch and how much space your library uses."), az, t("menu.strumenti", "Tools"))}
     <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? t("stats.hours_total", "total hours watched") : t("stats.estimate", "overall estimate")) : kpi("—", t("stats.requires_jellyfin", "hours watched: Jellyfin must be running"), true)}

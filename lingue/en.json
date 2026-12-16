@@ -539,5 +539,7 @@
   "settings.changes": "Improvements and fixes.",
   "settings.update_later": "Later",
   "settings.update_now": "Update now",
-  "settings.downloading_update": "Downloading the update: MyCinema will restart automatically"
+  "settings.downloading_update": "Downloading the update: MyCinema will restart automatically",
+  "settings.cleanup_watched": "{count} files ({size}) you have watched. With automatic cleanup enabled, they are removed after you watch the next episode.",
+  "settings.cleanup_recent": "{count} files ({size}) recently opened in the PC player: you may have finished watching them."
 }

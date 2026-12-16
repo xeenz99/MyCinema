@@ -1798,7 +1798,7 @@ class Pagine:
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana", "uscite_extra"}
+                            "riepilogo_settimana", "uscite_extra", "lingua"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")

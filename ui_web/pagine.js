@@ -1485,10 +1485,17 @@ P.titolo = (rif) => apri(async () => {
   const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}In «Da recuperare»</button>`;
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}Apri nella libreria</a>`
     : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}Da recuperare</button>`);
+  const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
   const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${t.stagioni.map((s) => {
+      // stagione non ancora uscita: niente barra né «1 episodi», solo quando arriva
+      const futura = s.data ? s.data > oggiIso : (+s.anno > annoOra);
+      if (futura && !s.visti) {
+        const quando = s.data && s.data.length === 10 ? new Date(s.data + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : esc(s.anno || "");
+        return `<div class="ps-riga"><b>Stagione ${s.n}</b><span class="ps-dati prossimo" style="grid-column:2/-1">Prossima uscita${quando ? ` · ${quando}` : ""}</span></div>`;
+      }
       const p = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
       return `<div class="ps-riga"><b>Stagione ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
-        <span>${s.visti ? `${s.visti} di ${s.episodi} visti` : `${s.episodi} episodi`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
+        <span>${s.visti ? `${s.visti} di ${s.episodi} visti` : `${s.episodi} ${s.episodi === 1 ? "episodio" : "episodi"}`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
     }).join("")}</div>` : "";
   const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${t.saga.parti.filter((p) => p.hai).length} di ${t.saga.parti.length} nella libreria${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} visti` : ""}</span></div>

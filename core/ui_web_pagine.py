@@ -618,7 +618,8 @@ class Pagine:
                          rete=reti[0]["name"] if reti else "", stato=tmdb.STATI.get(r.get("status"), r.get("status") or ""),
                          episodi_totali=r.get("number_of_episodes") or 0,
                          stagioni=[{"n": x["season_number"], "nome": x.get("name") or f"Stagione {x['season_number']}",
-                                    "episodi": x.get("episode_count") or 0, "anno": (x.get("air_date") or "")[:4]}
+                                    "episodi": x.get("episode_count") or 0, "anno": (x.get("air_date") or "")[:4],
+                                    "data": (x.get("air_date") or "")[:10]}
                                    for x in r.get("seasons") or [] if x.get("season_number")])
             return d
 

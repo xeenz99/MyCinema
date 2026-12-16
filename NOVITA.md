@@ -5,6 +5,8 @@ Ottava beta della 1.8.0: correzioni al player sul PC e a «Continua a guardare»
 - **Schermo intero sul PC:** il pulsante (o il tasto F) ora porta il video su tutto il monitor; Esc o lo stesso pulsante tornano alla finestra com'era.
 - **La finestra si sposta anche col video aperto:** trascina dalla barra in alto del player (dove c'è il titolo); doppio clic per ingrandirla.
 - **«Continua a guardare» con una sola scheda per serie:** se stai guardando un episodio non compare anche quello dopo.
+- **Tutte le stagioni visibili sulle schede:** con più di due stagioni compare «+N»; toccandolo si apre sopra la copertina l'elenco completo, che si chiude con × o toccando fuori.
+- **Stagioni non ancora uscite:** nella scheda dei titoli che non hai, al posto di «1 episodi · 2027» c'è «Prossima uscita» con la data.
 - **La barretta sotto «Continua» dice cosa indica:** «Sei arrivato qui in S01E14 · mancano 12 min».
 
 ## Novità della 1.8.0-beta.7

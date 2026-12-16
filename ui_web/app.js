@@ -148,6 +148,15 @@ function cardTitolo(t, opz = {}) {
   if (opz.perche) sotto = opz.perche;
   if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
   else if (t.tipo !== "film" && !opz.perche) sotto = riassuntoStagioni(t);
+  // più di 2 stagioni: le prime due nella riga e «+N»; toccandolo, l'elenco completo sopra la copertina
+  let sottoHtml = esc(sotto), elencoSt = "";
+  if (t.tipo !== "film" && !opz.perche && !(opz.uscita && t.prossimo) && ps.length > 2) {
+    const altre = ps.length - 2;
+    sottoHtml = `<span class="sotto-testo">${esc(ps.slice(0, 2).map(statoStagioneBreve).join(" · "))}</span>` +
+      `<span class="altre-st" role="button" tabindex="0" data-stagioni aria-expanded="false" aria-label="Mostra tutte le ${ps.length} stagioni">+${altre}</span>`;
+    elencoSt = `<span class="elenco-st" hidden><span class="elenco-st-testa">${ps.length} stagioni<span class="elenco-st-chiudi" role="button" tabindex="0" aria-label="Chiudi">×</span></span>${
+      ps.map((x) => `<span class="elenco-st-riga"><b>${x.n === 0 ? "Speciali" : `S${x.n}`}</b><span>${x.totale && x.visti >= x.totale ? "vista ✓" : (x.visti ? `${x.visti}/${x.totale} visti` : `${x.totale} ep`)}</span></span>`).join("")}</span>`;
+  }
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
   const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
   const dopo = t.tipo === "film" ? (t.visto ? "Già visto" : "Da vedere")
@@ -156,8 +165,8 @@ function cardTitolo(t, opz = {}) {
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
       ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
-    <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
+    <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}${elencoSt}</div>
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div></a>`;
 }
 // titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
 function cardEx(t) {
@@ -172,12 +181,41 @@ function cardEx(t) {
       <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></${vai ? "a" : "div"}>`;
 }
+function statoStagioneBreve(x) {
+  return `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`));
+}
+// «+N» delle stagioni: apre/chiude l'elenco senza aprire la scheda (è dentro il link della copertina)
+function chiudiElenchiStagioni(tranne) {
+  $$(".elenco-st:not([hidden])").forEach((el) => { if (el !== tranne) { el.hidden = true; el.closest(".card")?.querySelector("[data-stagioni]")?.setAttribute("aria-expanded", "false"); } });
+}
+function gestisciElencoStagioni(ev) {
+  const piu = ev.target instanceof Element && ev.target.closest("[data-stagioni]");
+  const chiudi = ev.target instanceof Element && ev.target.closest(".elenco-st-chiudi");
+  const dentro = ev.target instanceof Element && ev.target.closest(".elenco-st");
+  if (!piu && !dentro) { if (ev.type === "click") chiudiElenchiStagioni(null); return; }
+  if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
+  ev.preventDefault(); ev.stopPropagation();
+  const card = (piu || dentro).closest(".card"), el = card && card.querySelector(".elenco-st");
+  if (!el) return;
+  if (chiudi) { el.hidden = true; card.querySelector("[data-stagioni]")?.setAttribute("aria-expanded", "false"); card.querySelector("[data-stagioni]")?.focus(); return; }
+  if (piu) {
+    const apri = el.hidden;
+    chiudiElenchiStagioni(el);
+    el.hidden = !apri;
+    piu.setAttribute("aria-expanded", String(apri));
+  }
+}
+document.addEventListener("click", gestisciElencoStagioni, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && $(".elenco-st:not([hidden])")) { chiudiElenchiStagioni(null); return; }
+  gestisciElencoStagioni(ev);
+}, true);
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
   const ps = t.per_stagione || [];
   if (!ps.length) return `${t.totale || t.episodi} episodi`;
   if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? `${x.totale} ep, tutti visti` : (x.visti ? `${x.visti} di ${x.totale} visti` : `${x.totale} episodi`)); }
-  return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`))).join(" · ");
+  return ps.map(statoStagioneBreve).join(" · ");
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;

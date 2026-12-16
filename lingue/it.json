@@ -539,5 +539,7 @@
   "settings.changes": "Miglioramenti e correzioni.",
   "settings.update_later": "Più tardi",
   "settings.update_now": "Aggiorna ora",
-  "settings.downloading_update": "Scarico l'aggiornamento: MyCinema si riaprirà da solo"
+  "settings.downloading_update": "Scarico l'aggiornamento: MyCinema si riaprirà da solo",
+  "settings.cleanup_watched": "{count} file ({size}) che hai già visto. Con la pulizia automatica vengono rimossi dopo che guardi l'episodio successivo.",
+  "settings.cleanup_recent": "{count} file ({size}) aperti di recente nel lettore del PC: forse li hai finiti."
 }

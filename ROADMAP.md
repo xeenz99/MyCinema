@@ -11,12 +11,12 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 - **P2** Invio della posizione di riproduzione a Jellyfin e aggiornamento degli elenchi dopo la pulizia.
 - **P4** Profili, pagina Generi con filtri, impostazioni in sezioni e web app installabile.
 - **P4** Schermo intero sul PC e blocco dello zoom involontario su Android, web e player fino alla beta.10.
-
 - **P1** Dodici prove mirate su migrazione, coordinatore, finestra del player e sottotitoli.
+- **P1** [1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) pubblicata con protezione dei registri, migrazione ripetibile e pubblicazione congiunta dei pacchetti dopo le prove di aggiornamento.
 
 ## In sviluppo
 
-- **P1** Beta.11 con protezione dei registri, prova completa Windows e pubblicazione congiunta di installer e APK. Aggiornamenti dalla 1.7.3, dalla 1.7.9, dall’ultima stabile e dall’ultima beta.
+- **P1** Monitoraggio della beta.11 e verifica su dispositivi reali. Per la stabile restano da documentare il ritorno alla versione precedente e almeno 48 ore senza segnalazioni.
 
 ## Pianificato
 
@@ -41,3 +41,10 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 ### 16 dicembre 2026 · Preparazione
 
 - **P1** Regole permanenti inviate, roadmap ricostruita e candidata beta.11 preparata. Nessuna nuova pubblicazione in questa fase. Attesi i risultati del collaudo e della compilazione Android su Windows.
+
+### 16 dicembre 2026 · Aggiornamenti
+
+- **P1** Aggiornato AGENTS.md fino al punto 18. Le prove del [collaudo Windows](https://github.com/xeenz99/MyCinema/actions/runs/49831986665) hanno confermato il passaggio dalla 1.7.3, dalla 1.7.9, dalla stabile 1.7.14 e dalla beta.10. Le ultime tre verifiche controllano anche l’impronta dell’eseguibile conservato per il ritorno alla versione precedente.
+- **P1** Corrette la registrazione prematura del completamento della migrazione e la scrittura in chiaro dei parametri di accesso riconosciuti nel registro. I registri storici restano invariati.
+- **P1** Pubblicata la [beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) dal commit c9d02b6 il 16 dicembre alle 16:38 ora italiana. Verificati entrambi gli allegati e le note. Nessuna Issue aperta al controllo. Nessuna stabile pubblicata.
+- **P1** Prossimi controlli su PC, telefono e TV secondo le note di rilascio. Il primo momento utile per valutare la stabile è il 18 dicembre alle 16:38:24 ora italiana, con tutte le altre condizioni soddisfatte. La conservazione del vecchio eseguibile da sola non dimostra l’intero rollback.

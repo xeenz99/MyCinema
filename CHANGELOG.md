@@ -1,7 +1,8 @@
 # Registro delle modifiche
 
-## 1.8.0-beta.11 · candidata del 16 dicembre 2026
+## [1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) · 16 dicembre 2026
 
+- Pubblicata come pre-release con installer Windows e APK Android. Superati i sette lavori del collaudo, compresi gli aggiornamenti dalla 1.7.3, 1.7.9, 1.7.14 e 1.8.0-beta.10.
 - Oscuramento dei dati di accesso riconosciuti prima della scrittura nel registro, comprese le eccezioni. Prove con dati sintetici e rotazione dei file.
 - Collaudo su Windows con compilazione, prove e produzione di installer e APK per la stessa revisione. Il tag beta riutilizza i pacchetti verificati. La pubblicazione automatica delle stabili tramite semplice tag è disattivata.
 - Aggiunte le regole operative e la roadmap alla radice.

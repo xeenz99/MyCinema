@@ -588,12 +588,12 @@ function dettaglioConsiglio(c, metti, scarta) {
 }
 async function finestraTmdb() {
   const imp = await pagina("impostazioni");
-  apriModale(t("web.tmdb_setup_title", "Everything in Italian with TMDB"), \`<p class="nota">\${t("web.tmdb_setup_instructions", "1. Create a free account at themoviedb.org.<br>2. Settings › API: request a “Developer” key for personal use.<br>3. Copy the “API Key” (32 characters) or the “Read Access Token” and paste it here.")}</p>
-    \${bp(ICONE.apri + t("web.open_tmdb", "Open themoviedb.org"), 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
-    <label class="etichetta-campo" for="tmdb-k">\${t("web.tmdb_key", "TMDB key")}</label><input class="campo" id="tmdb-k" value="\${esc(imp.tmdb_chiave)}" placeholder="\${t("web.paste_key_here", "paste your key here")}" autocomplete="off">
-    <label class="opzione" style="margin-top:8px"><span class="interr"><input type="checkbox" id="tmdb-it" \${imp.nomi_italiani ? "checked" : ""}><i></i></span>
-      <span class="testo-op">\${t("web.use_italian_names", "Use Italian names when renaming files too (shows, episodes and films)")}</span></label>
-    <div class="piede">\${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}\${bp(t("web.save", "Save"), 'id="tmdb-salva"', "primario")}</div>\`);
+  apriModale(t("web.tmdb_setup_title", "Everything in Italian with TMDB"), `<p class="nota">${t("web.tmdb_setup_instructions", "1. Create a free account at themoviedb.org.<br>2. Settings › API: request a “Developer” key for personal use.<br>3. Copy the “API Key” (32 characters) or the “Read Access Token” and paste it here.")}</p>
+    ${bp(ICONE.apri + t("web.open_tmdb", "Open themoviedb.org"), 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
+    <label class="etichetta-campo" for="tmdb-k">${t("web.tmdb_key", "TMDB key")}</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="${t("web.paste_key_here", "paste your key here")}" autocomplete="off">
+    <label class="opzione" style="margin-top:8px"><span class="interr"><input type="checkbox" id="tmdb-it" ${imp.nomi_italiani ? "checked" : ""}><i></i></span>
+      <span class="testo-op">${t("web.use_italian_names", "Use Italian names when renaming files too (shows, episodes and films)")}</span></label>
+    <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp(t("web.save", "Save"), 'id="tmdb-salva"', "primario")}</div>`);
   $("#tmdb-salva").onclick = async () => {
     $("#tmdb-salva").textContent = t("web.testing_key", "Testing key…");
     const r = await fai("tmdb", { chiave: $("#tmdb-k").value, italiano: $("#tmdb-it").checked });
@@ -1296,12 +1296,12 @@ function collegaProfili(p) {
 }
 function finestraRitorno(r) {
   const bk = r.backup;
-  apriModale(t("web.back_to_version", "Back to version {version}").replace("{version}", esc(r.precedente)), \`<p class="nota">\${t("web.rollback_explanation", "MyCinema closes and reopens with version {previous}. Version {current} stays installed: if you reinstall it, it becomes active again.").replace("{previous}", esc(r.precedente)).replace("{current}", esc(r.versione))}</p>
+  apriModale(t("web.back_to_version", "Back to version {version}").replace("{version}", esc(r.precedente)), `<p class="nota">${t("web.rollback_explanation", "MyCinema closes and reopens with version {previous}. Version {current} stays installed: if you reinstall it, it becomes active again.").replace("{previous}", esc(r.precedente)).replace("{current}", esc(r.versione))}</p>
     <div class="righe">
-      <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>\${t("web.program_only", "Program only")}</b><small>\${t("web.program_only_desc", "Watched status, lists and phone stay as they are. Recommended.")}</small></span></label>
-      \${bk ? \`<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>\${t("web.program_and_data", "Program and previous data")}</b><small>\${t("web.previous_data_desc", "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder.").replace("{date}", esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))).replace("{version}", esc(r.versione))}</small></span></label>\` : ""}
+      <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>${t("web.program_only", "Program only")}</b><small>${t("web.program_only_desc", "Watched status, lists and phone stay as they are. Recommended.")}</small></span></label>
+      ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>${t("web.program_and_data", "Program and previous data")}</b><small>${t("web.previous_data_desc", "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder.").replace("{date}", esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))).replace("{version}", esc(r.versione))}</small></span></label>` : ""}
     </div>
-    <div class="piede">\${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}\${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>\`, true);
+    <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>`, true);
   $("#b-rit-ok").onclick = async () => {
     const conDati = ($("input[name=rit]:checked") || {}).value === "1";
     if (conDati && !(await conferma(t("backup.rollback_data_confirm", "Restore the data from before the update? A safety copy of the current data will be made first."), t("backup.restore_data", "Restore data")))) return;

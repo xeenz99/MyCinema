@@ -904,6 +904,22 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["server.page_unknown","server.action_pc_only","server.page_outdated","server.action_unknown","server.already_working","server.setting_unknown","server.no_longer_available","server.no_longer_playing","server.collection_busy","server.list_changed","server.jellyfin_required","server.analysis_running","server.no_phone_videos","server.copy_busy","server.new_ui_inactive","server.phone_running","server.new_pin_created","server.nothing_to_move","server.resume_from_prefix","server.resume_from_middle","server.resume_from_suffix","server.sleep_job_title","server.cleanup_title"]), f"Chiavi messaggi server mancanti in {codice}.json")
 
+    def test_messaggi_azioni_server_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
+            sorgente = f.read()
+        inizio = sorgente.index("def _traduci_messaggi_ui(risposta):")
+        fine = sorgente.index("class ", inizio)
+        helper = sorgente[inizio:fine]
+        for chiave in ["server.invalid_title","server.title_not_found_tmdb","server.invalid_genre","server.library_not_ready","server.tmdb_key_required","server.invalid_date","server.file_not_found","server.unknown_title","server.minutes_between","server.no_external_italian_subtitles","server.jellyfin_ready_install_tv","server.home_network_private","server.no_intros_to_fix","server.analysis_started","server.jellyfin_scans_fixed","server.tailscale_install","server.tailscale_signin","server.done"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('"' + chiave + '"', helper)
+        self.assertIn("if isinstance(valore, str):", helper)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["server.invalid_title","server.title_not_found_tmdb","server.invalid_genre","server.library_not_ready","server.tmdb_key_required","server.invalid_date","server.file_not_found","server.unknown_title","server.minutes_between","server.no_external_italian_subtitles","server.jellyfin_ready_install_tv","server.home_network_private","server.no_intros_to_fix","server.analysis_started","server.jellyfin_scans_fixed","server.tailscale_install","server.tailscale_signin","server.done"]), f"Chiavi azioni mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

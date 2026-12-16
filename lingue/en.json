@@ -318,5 +318,6 @@
   "controllo.desc": "Audio, subtitles and TV compatibility.",
   "controllo.jellyfin": "Jellyfin is required to read file tracks",
   "controllo.installalo": "Install it from “TV & Streaming”: it includes the tools (ffprobe/ffmpeg) used for inspection.",
-  "cons.sceltabase": "Chosen based on what you watch."
+  "cons.sceltabase": "Chosen based on what you watch.",
+  "cons.sceltabase_desc": "Based on what you watch, especially shows you have finished or are watching."
 }

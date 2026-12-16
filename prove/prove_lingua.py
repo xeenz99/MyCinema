@@ -306,10 +306,11 @@ class ProveLingua(unittest.TestCase):
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
                 self.assertIn(f't("{chiave}"', blocco)
+        self.assertIn('t("streaming.address_copied"', js)
         for codice in ("it", "en"):
             with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
                 catalogo = json.load(f)
-            self.assertTrue(all(k in catalogo for k in chiavi))
+            self.assertTrue(all(k in catalogo for k in chiavi + ("streaming.address_copied",)))
 
     def test_pagina_statistiche_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
@@ -339,7 +340,7 @@ class ProveLingua(unittest.TestCase):
             "streaming.tab_away", "streaming.checking", "streaming.recheck",
             "streaming.loading_now", "streaming.checking_system",
             "streaming.away_description", "streaming.title", "streaming.description",
-            "streaming.tabs", "streaming.address_copied",
+            "streaming.tabs",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):

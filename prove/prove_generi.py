@@ -57,7 +57,8 @@ def prova_generi_inglesi_trovati_col_nome_italiano():
         return d
     p = pagina_finta()
     p.dati.home = home
-    with patch("core.tmdb.attivo", return_value=False):
+    with patch("core.lingua.lingua_attiva", return_value="it"), \
+         patch("core.tmdb.attivo", return_value=False):
         r = p.p_genere({"genere": ["Azione e avventura"], "scoperta": ["0"]})
     assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"], r["titoli"]
     assert r["titoli"][0]["generi"] == ["Azione e avventura", "Dramma"]

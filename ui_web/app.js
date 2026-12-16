@@ -172,7 +172,7 @@ function cardEx(t) {
   return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="${tr("web.non_piu_pc", "Non è più sul PC")}">
     <div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${finita ? (t.tipo === "film" ? tr("web.visto", "Visto") : tr("web.vista", "Vista")) : tr("web.in_parte", "In parte")}</span>${voto}${avanz}
       <span class="sopra"><span class="sopra-dopo">${tr("web.non_piu_pc", "Non più sul PC")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
-    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">non più sul PC</span></div></${vai ? "a" : "div"}>`;
+    <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)} · <span class="ex-nota">${tr("web.non_piu_pc", "No longer on PC")}</span></div></${vai ? "a" : "div"}>`;
 }
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
@@ -465,7 +465,7 @@ function disegnaStagioni() {
     bl.textContent = `+ ${mancanti.length} mancant${mancanti.length === 1 ? "e" : "i"} in «Da recuperare»`;
     bl.onclick = async () => {
       const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: STAGIONE.n, episodi: mancanti.map((e) => ({ n: e.n, titolo: e.titolo, data_iso: e.data_iso })) });
-      avviso(r.n ? `${r.n} episodi aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+      avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
     };
   }
   disegnaEpisodi();
@@ -656,12 +656,13 @@ async function paginaFilm(id) {
     ev.preventDefault();
     const voci = f.saga.parti.filter((p) => !p.hai && !p.visto && !p.questo).map((p) => p.voce);
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci });
-    avviso(r.n ? `${r.n} film aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+    avviso(r.n ? tr("web.film_aggiunti_lista", "{n} movies added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
   });
 }
 
 // ------------------------------------------------------------------ elenchi
-const NOMI = { serie: "Serie TV", anime: "Anime", film: "Film" };
+const NOMI = { serie: "menu.serie_tv", anime: "menu.anime", film: "menu.film" };
+function nomeTipo(tipo) { const chiave = NOMI[tipo]; return tr(chiave, tipo === "serie" ? "TV shows" : tipo === "anime" ? "Anime" : "Movies"); }
 const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
 async function paginaElenco(tipo) {
   try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
@@ -669,9 +670,9 @@ async function paginaElenco(tipo) {
   const sulPc = HOME[tipo] || [];
   const ex = (HOME.ex || {})[tipo] || [];
   const tutti = sulPc.concat(ex);
-  const filtri = (tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
-    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi da scaricare"]])
-    .concat(ex.length ? [["sul_pc", "Sul PC"], ["ex", "Non più sul PC"]] : []);
+  const filtri = (tipo === "film" ? [["tutti", tr("web.tutti", "All")], ["da_vedere", tr("web.da_vedere", "To watch")], ["visti", tr("web.visti", "Watched")]]
+    : [["tutti", tr("web.tutte_serie", "All")], ["in_corso", tr("web.in_corso", "In progress")], ["da_iniziare", tr("web.da_iniziare", "Not started")], ["finite", tr("web.finite", "Completed")], ["mancano", tr("web.con_episodi_da_scaricare", "With episodes to download")]])
+    .concat(ex.length ? [["sul_pc", tr("web.sul_pc", "On PC")], ["ex", tr("web.non_piu_pc", "No longer on PC")]] : []);
   const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
   FILTRI_ELENCO[tipo] = filtro;
   const passa = (t) => ({
@@ -682,9 +683,9 @@ async function paginaElenco(tipo) {
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} sul PC${ex.length ? ` · ${ex.length} visti e non più sul PC` : ""}` : `${lista.length} di ${tutti.length}`}</div>
-    <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
-    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? "Nessun titolo con questo filtro" : "La libreria è vuota"}</h2>${tutti.length ? `Prova un altro filtro.${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>Mostra tutti</button>` : ""}` : "Quando aggiungerai film o serie, li troverai qui."}</div>`}
+    <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} sul PC${ex.length ? ` · ${ex.length} visti e non più sul PC` : ""}` : `${lista.length} di ${tutti.length}`}</div>
+    <div class="filtri" role="group" aria-label="${tr("web.filtri_per", "Filters for {type}").replace("{type}", nomeTipo(tipo))}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
+    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : "${tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}"}</div>`}
   </div>`;
   $$("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
@@ -745,7 +746,7 @@ function paginaGenere(genere) {
     if (rotta().pagina !== "genere" || decodeURIComponent((location.hash.slice(2).split("?")[0].split("/").slice(1).join("/"))) !== genere) return;
     if (d.errore) return errorePagina(new Error(d.errore));
     if (!d.pronta) {
-      contenuto.innerHTML = attendi(d.messaggio || "La libreria non è ancora pronta…");
+      contenuto.innerHTML = attendi(d.messaggio || tr("web.libreria_non_pronta", "The library is not ready yet…"));
       setTimeout(() => { if (rotta().pagina === "genere") paginaGenere(genere); }, 2500);
       return;
     }
@@ -851,12 +852,12 @@ async function paginaCerca(q) {
   const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];
   const ris = testo ? cerca(tutti, testo) : tutti.map((t) => ({ t, perche: "" }));
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${testo ? "Risultati" : "Tutta la libreria"}</h1>
+    <h1>${testo ? tr("web.risultati", "Results") : tr("web.tutta_libreria", "All library")}</h1>
     <div class="sottotitolo">${testo ? `«${esc(q)}» · nella tua libreria e online` : `${tutti.length} titoli · cerca un titolo, un attore, un regista, una saga, un genere o un anno`}</div>
-    ${testo ? `<h2 class="titolo-sezione">Nella tua libreria <span class="mini">${ris.length}</span></h2>` : ""}
+    ${testo ? `<h2 class="titolo-sezione">${tr("web.nella_tua_libreria", "In your library")} <span class="mini">${ris.length}</span></h2>` : ""}
     ${ris.length ? `<div class="griglia">${ris.map((r) => cardTitolo(r.t, { perche: r.perche })).join("")}</div>`
       : `<div class="vuoto vuoto-piccolo">${testo ? "Niente nella tua libreria con queste parole." : "La libreria è vuota."}</div>`}
-    <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi("Cerco attori, saghe e titoli online…")}</div>` : ""}</div>
+    <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi(tr("web.cerco_online", "Searching for actors, franchises and titles online…"))}</div>` : ""}</div>
   </div>`;
   if (testo.length < 2) return;
   clearTimeout(window.tCercaOnline);
@@ -1065,7 +1066,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
   video.addEventListener("error", () => {
-    if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
+    if (!stato.chiuso) messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
   });
   const sganciaFlusso = () => {
     video.pause();
@@ -1164,12 +1165,12 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
-      if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
+      if (!info.flusso) throw new Error(tr("web.flusso_non_disponibile", "The video stream is unavailable."));
       if (info.modalita === "conversione") {
         if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = info.flusso;
         else {
           let Hls;
-          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error("Questo video richiede la conversione e il browser non la supporta"); }
+          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support")); }
           if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
           stato.hls = new Hls({ enableWorker: true });
           stato.hls.loadSource(info.flusso);

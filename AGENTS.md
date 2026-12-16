@@ -1,5 +1,16 @@
 ﻿# Regole permanenti di MyCinema
 
+## Regole minime prioritarie
+
+Queste quattro regole prevalgono su tutte le altre istruzioni del repository, comprese quelle operative sotto riportate e quelle dei piani precedenti.
+
+1. **Essere esplicito in tutto.** In ogni messaggio usa un italiano semplice. Indica cosa hai fatto (file, ramo, commit e release), cosa stai facendo adesso e, in caso di attesa, cosa aspetti, perché e fino a quando. Applica anche il punto 17. Se l’utente deve intervenire, fornisci passi precisi numerati con i relativi link. Altrimenti scrivi esattamente «Non devi fare niente: continuo da solo».
+2. **Tutto deve restare correggibile.** Vietati il force-push e la riscrittura della storia, anche nei workflow. Niente rebase o reset sui rami già pubblicati. Non cancellare mai rami, tag o release. Fai un commit per ogni modifica con un messaggio chiaro. Per annullare una modifica usa `git revert`, senza cancellarla dalla cronologia. Prima di ogni beta verifica che sia stato completato un backup dei dati dell’utente. Se manca o è incompleto, blocca la pubblicazione.
+3. **Stabile 1.8.0.** Anche dopo le 48 ore e il superamento degli altri controlli, la versione stabile 1.8.0 richiede il via libera esplicito dell’utente. Quando è pronta, comunicalo e attendi il suo «pubblica». Il silenzio e il tempo trascorso non valgono come autorizzazione.
+4. **Registro per Claude.** Mantieni aggiornato `docs/REVISIONE_PER_CLAUDE.md` per la revisione di lunedì. Elenca ogni commit del ramo `hardening/stabilita-1.7.x`, ogni modifica ai workflow e ogni beta pubblicata. Indica il motivo di ciascuna voce. Registra nello stesso commit anche l’aggiornamento del registro, identificando la voce corrente con oggetto e file se l’hash non è ancora disponibile.
+
+## Regole operative
+
 Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’interfaccia interamente in italiano. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.
 
 1. Lavora sul branch `hardening/stabilita-1.7.x`. Non fare mai push diretto su `main` senza controlli automatici verdi.
@@ -8,20 +19,20 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
 4. Implementa tutte le funzioni del blocco prima di eseguire un’unica prova completa finale, prima della pubblicazione. Per modifiche piccole salta la prova completa.
 5. Crea se manca e mantieni un workflow GitHub Actions su `windows-latest` che compili, esegua i test e costruisca installer e APK. Nessuna release può partire senza esito verde del workflow per il commit da pubblicare.
 6. A blocco completo e controlli verdi puoi pubblicare autonomamente una beta con tag `vX.Y.Z-beta.N` e release contrassegnata come pre-release.
-7. Pubblica autonomamente una stabile solo quando sono soddisfatte tutte le condizioni seguenti.
+7. Rispetta il via libera obbligatorio per la 1.8.0. Pubblica una stabile solo quando sono soddisfatte tutte le condizioni seguenti.
    - La stessa versione è in beta da almeno 48 ore senza segnalazioni di errori.
    - Il workflow automatico è verde.
    - Il rollback alla versione precedente è stato verificato.
    - Le note di rilascio sono in italiano e riportano modifiche e problemi noti.
 
-   Se manca anche una sola condizione, pubblica un’altra beta nel rispetto dei punti 5 e 6.
+   Se mancano requisiti tecnici, prepara un’altra beta nel rispetto delle regole minime e dei punti 5, 6 e 16. Se manca soltanto il via libera per la 1.8.0, attendi «pubblica».
 8. Non toccare mai credenziali, token o file di configurazione personali. Non inserirli nel codice o nei log. Durante le prove non cancellare mai file di film o serie dell’utente.
 9. A fine sessione aggiorna `CHANGELOG.md` e aggiungi in fondo a `ROADMAP.md` un breve resoconto del lavoro svolto, delle pubblicazioni, di quanto resta e dei rischi.
 10. In caso di malfunzionamento dopo una release, esegui come prima azione il rollback alla versione precedente. Indaga la causa solo dopo il ripristino.
 11. Gestisci gli errori in autonomia. Se falliscono compilazione, test, workflow GitHub Actions, push, creazione di una release, comandi o dipendenze, leggi l’errore, individua la causa, correggila e riprova senza fermarti o chiedere conferme. Fai fino a tre tentativi con soluzioni diverse.
 12. Se dopo tre tentativi l’errore persiste, annulla le modifiche responsabili e torna all’ultimo stato funzionante. Annota il problema nella sezione «Problemi aperti» di `ROADMAP.md` con una spiegazione semplice in italiano e passa alla voce successiva. Non pubblicare mai nulla che contenga un errore irrisolto.
 13. Prima di ogni pubblicazione verifica le segnalazioni aperte su GitHub Issues e i risultati dell’ultimo workflow. Correggi ogni errore grave aperto prima di pubblicare.
-14. Se una release appena pubblicata fallisce il workflow o risulta rotta, procedi subito al rollback previsto dal punto 10. Ritira la release eliminandola o contrassegnandola come pre-release e ripristina la versione precedente come ultima disponibile. Solo dopo correggi il problema e pubblica una nuova beta con i controlli previsti.
+14. Se una release appena pubblicata fallisce il workflow o risulta rotta, procedi subito al rollback previsto dal punto 10. Contrassegna la release come pre-release senza cancellarla e ripristina la versione precedente come ultima disponibile. Solo dopo correggi il problema e pubblica una nuova beta con i controlli previsti.
 15. Per ogni errore corretto in autonomia, spiega in parole semplici nel `CHANGELOG.md` e nel resoconto finale cosa era successo e come l’hai risolto.
 16. **Beta a ogni traguardo.** Per ogni punto importante completato della roadmap, comprese nuove funzioni, correzioni importanti e modifiche a sincronizzazione, player, download, app Android o web app, esegui la prova completa e, appena il workflow è verde e i controlli previsti sono superati, pubblica subito una nuova beta con tag `vX.Y.Z-beta.N` marcata come pre-release. Non aspettare di accumulare altre modifiche e non chiedere conferma. Per testi, piccoli ritocchi grafici e correzioni minori, raggruppa le modifiche nella beta successiva senza crearne una apposta.
 

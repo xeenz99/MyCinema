@@ -1058,7 +1058,3 @@ if FOTO and sys.platform == "win32":
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))
 
 print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])
-
-# Sonda intenzionale e temporanea: solo ramo isolato, nessuna modifica al prodotto.
-if os.environ.get("MYCINEMA_PARTE_WEB") == "390":
-    raise SystemExit("CI_NEGATIVE_PROBE: fallimento intenzionale dopo produzione rapporto 390")

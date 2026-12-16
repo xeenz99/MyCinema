@@ -92,3 +92,5 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
 23. **Continuità del lavoro.** Un impedimento risolvibile autonomamente non giustifica la fine del turno. Dopo ogni operazione importante comunica cosa hai completato, cosa è in corso, l’avanzamento ricavato dai controlli eseguiti, eventuali impedimenti e la stima della prossima beta.
 
 24. **Ordine operativo attuale.** Completa la beta.12 prima di integrare il Blocco 24. Pubblica una nuova beta dedicata alla localizzazione italiana e inglese prima delle RC. Poi archivia la pianificazione precedente, esegui un nuovo audit e presenta la nuova roadmap per approvazione. Vedi le istruzioni autonome.
+
+25. **Prove mirate e meno rilanci.** Durante lo sviluppo esegui localmente soltanto le prove pertinenti alle modifiche. Raggruppa le correzioni compatibili nello stesso push, mantenendo commit separati per intervento. Riusa gli esiti pertinenti quando il codice coperto è invariato. Esegui comunque il collaudo completo della candidata prima di ogni beta o RC.

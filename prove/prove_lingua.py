@@ -350,6 +350,30 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi + ("streaming.address_copied",)))
 
+    def test_calendario_uscite_localizzato(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.uscite =")
+        fine = js.index("// ================================================================== Consigliati", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "page.extra_tooltip", "page.extra_toggle", "page.next_30_days",
+            "page.tmdb_key_for_extra", "page.searching_extra", "page.discover_upcoming",
+            "page.you_dont_have_them", "page.upcoming_explanation",
+            "page.released_missing", "page.last_30_days", "page.add_all_to_catchup",
+            "page.up_to_date", "page.all_released_watched", "page.coming_up",
+            "page.no_announced_episodes", "page.show_status", "page.airing_unannounced",
+            "page.awaiting_renewal", "page.ended",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_pagina_attivita_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

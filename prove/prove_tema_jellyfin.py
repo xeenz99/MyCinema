@@ -1,6 +1,7 @@
 """Prove isolate per il tema Jellyfin MyCinema: server simulato, nessuna rete reale."""
 import unittest
 from unittest.mock import patch
+import urllib.error
 
 from core import tema_jellyfin
 
@@ -58,10 +59,12 @@ class TemaJellyfin(unittest.TestCase):
         self.assertEqual(self.branding["CustomCss"], "")
 
     def test_server_spento_e_401_messaggi_chiari(self):
-        with patch.object(tema_jellyfin, "_branding", side_effect=RuntimeError("Jellyfin non è avviato.")):
+        with patch.object(tema_jellyfin.streaming, "in_esecuzione", return_value=None):
             r = tema_jellyfin.applica()
         self.assertIn("Jellyfin", r["errore"])
-        with patch.object(tema_jellyfin, "_branding", side_effect=RuntimeError("Jellyfin ha risposto 401")):
+        with patch.object(tema_jellyfin.streaming, "in_esecuzione", return_value={"StartupWizardCompleted": True}), \
+             patch.object(tema_jellyfin.streaming, "token_attivo", return_value="token"), \
+             patch.object(tema_jellyfin.streaming, "_richiesta", side_effect=RuntimeError("Jellyfin ha risposto 401")):
             r = tema_jellyfin.applica()
         self.assertIn("amministratore", r["errore"])
 

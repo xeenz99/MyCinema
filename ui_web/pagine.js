@@ -714,14 +714,14 @@ P.raccolta = () => apri(async () => {
 P.controllo = () => apri(async () => {
   if (!ancoraQui("controllo")) return;
   const d = await pagina("controllo");
-  if (!d.cartella) return paginaSenzaCartella("Controllo file");
-  const az = `${bp("Account sottotitoli…", 'id="b-acc"', "fantasma")}${bp("Sincronizza sottotitoli", 'id="b-sinc"')}${bp(IC.scudo + "Controlla la libreria", 'id="b-contr"', "primario")}`;
+  if (!d.cartella) return paginaSenzaCartella(t("files.title", "File check"));
+  const az = `${bp(t("files.subtitle_account", "Subtitle account…"), 'id="b-acc"', "fantasma")}${bp(t("files.sync_subtitles", "Sync subtitles"), 'id="b-sinc"')}${bp(IC.scudo + t("files.scan_library", "Scan library"), 'id="b-contr"', "primario")}`;
   let corpo;
-  if (!d.disponibile) corpo = `<div class="vuoto"><h2>Serve Jellyfin per leggere le tracce dei file</h2>Installalo da «TV e streaming»: porta con sé gli strumenti (ffprobe/ffmpeg) che uso per il controllo.</div>`;
-  else if (!d.risultati && !d.gruppi) corpo = `<div class="vuoto"><h2>Premi «Controlla la libreria»</h2>Leggo le tracce audio, video e sottotitoli di ogni file (la prima volta ci vuole qualche minuto, poi solo per i file nuovi).</div>`;
+  if (!d.disponibile) corpo = `<div class="vuoto"><h2>${t("files.need_jellyfin_title", "Jellyfin is required to read file tracks")}</h2>${t("files.need_jellyfin_body", "Install it from TV & Streaming: it includes the tools (ffprobe/ffmpeg) used for the check.")}</div>`;
+  else if (!d.risultati && !d.gruppi) corpo = `<div class="vuoto"><h2>${t("files.scan_prompt_title", "Select “Scan library”")}</h2>${t("files.scan_prompt_body", "I’ll read the audio, video and subtitle tracks of every file. The first scan takes a few minutes; afterwards, only new files are checked.")}</div>`;
   else {
-    corpo = `<div class="kpi-fila"><div class="kpi"><b>${d.totale}</b><span>file controllati</span></div><div class="kpi"><b>${d.perfetti}</b><span>perfetti</span></div>
-      <div class="kpi spento"><b>${d.totale - d.perfetti}</b><span>con qualcosa da sapere</span></div></div>` + d.gruppi.map((g) => {
+    corpo = `<div class="kpi-fila"><div class="kpi"><b>${d.totale}</b><span>${t("files.checked", "files checked")}</span></div><div class="kpi"><b>${d.perfetti}</b><span>${t("files.perfect", "perfect")}</span></div>
+      <div class="kpi spento"><b>${d.totale - d.perfetti}</b><span>${t("files.issues", "with issues to review")}</span></div></div>` + d.gruppi.map((g) => {
       const audio = g.voci.filter((v) => v.audio), sub = g.voci.filter((v) => v.sub);
       const az = g.chiave === "tv" && audio.length ? bp(`Sistema l'audio di tutti (${audio.length})`, `data-audio-tutti="${g.chiave}"`, "primario piccolo")
         : g.chiave === "sub" ? bp(`Scarica per tutti (${sub.length})`, `data-sub-tutti="${g.chiave}"`, "primario piccolo") : "";
@@ -729,11 +729,11 @@ P.controllo = () => apri(async () => {
         ${g.spiega ? `<p class="spiega">${esc(g.spiega)}</p>` : ""}
         <div class="righe" style="margin-top:10px">${g.voci.map((v) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.rel)}</div>
           <div class="s ${g.colore === "dim" ? "" : "warn"}">${esc(v.problemi.join("  ·  "))}</div></div>
-          <div class="fine">${g.chiave === "tv" && v.audio ? bp("Sistema audio", `aria-label="Sistema audio per ${esc(v.rel)}" data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
-            ${v.sub ? bp("Scarica sottotitoli", `aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
+          <div class="fine">${g.chiave === "tv" && v.audio ? bp(t("files.fix_audio", "Fix audio"), `aria-label="Sistema audio per ${esc(v.rel)}" data-audio="${esc(v.percorso)}"`, "piccolo") : ""}
+            ${v.sub ? bp(t("files.download_subtitles", "Download subtitles"), `aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
     }).join("");
   }
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Controllo file", "Audio, sottotitoli e compatibilità con la TV.", `<div class="azioni">${az}</div>`, "Strumenti")}${corpo}</div>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("files.title", "File check"), t("files.description", "Audio, subtitles and TV compatibility."), `<div class="azioni">${az}</div>`, "Strumenti")}${corpo}</div>`;
   $("#b-contr").onclick = () => fai("controlla");
   $("#b-sinc").onclick = () => fai("sincronizza_sub");
   $("#b-acc").onclick = () => accountSottotitoli(d);

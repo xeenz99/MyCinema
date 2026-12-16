@@ -899,8 +899,11 @@ class Server:
                     return self._manda(404, {"errore": "non trovato"})
                 if percorso == "/img":
                     p = media.locandina(arg("u"))
+                    if not p:   # un secondo tentativo: TMDB a volte non risponde se arrivano molte richieste insieme
+                        time.sleep(0.4)
+                        p = media.locandina(arg("u"))
                     if not p:
-                        return self._manda(404, b"", "image/jpeg")
+                        return self._manda(404, b"", "image/jpeg", "no-store")
                     with open(p, "rb") as fh:
                         return self._manda(200, fh.read(), "image/jpeg", "max-age=604800")
                 if percorso == "/api/home":

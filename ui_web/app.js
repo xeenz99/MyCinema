@@ -61,9 +61,31 @@ function tinta(testo) {
   return `linear-gradient(150deg, hsl(${a} 55% 32%), hsl(${b} 60% 14%))`;
 }
 function immagine(url, titolo, cls = "") {
-  if (url) return `<img src="${esc(conChiave(url))}" alt="" loading="lazy" decoding="async" class="${cls}">`;
+  if (url) return `<img src="${esc(conChiave(url))}" alt="" loading="lazy" decoding="async" class="${cls}" data-titolo="${esc(titolo || "")}">`;
   return `<div class="segnaposto" style="background:${tinta(titolo)}">${esc(titolo)}</div>`;
 }
+// Copertine: se il PC non riesce a scaricarla al primo colpo (rete lenta, troppe richieste insieme a TMDB),
+// riprova due volte con una pausa crescente; se non arriva, mette il riquadro colorato col titolo invece
+// dell'icona dell'immagine rotta.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!img || img.tagName !== "IMG" || !/\/img\?/.test(img.getAttribute("src") || "")) return;
+  const tentativi = Number(img.dataset.tentativi || 0);
+  if (tentativi < 2) {
+    img.dataset.tentativi = String(tentativi + 1);
+    setTimeout(() => {
+      const src = img.getAttribute("src").replace(/&riprova=\d+/, "");
+      img.setAttribute("src", src + "&riprova=" + (tentativi + 1));
+    }, 1500 * (tentativi + 1));
+    return;
+  }
+  const titolo = img.dataset.titolo || img.alt || "";
+  const box = document.createElement("div");
+  box.className = "segnaposto " + (img.className || "");
+  box.style.background = tinta(titolo);
+  box.textContent = titolo;
+  img.replaceWith(box);
+}, true);
 function avviso(testo, tipo = "ok") {
   const el = document.createElement("div");
   el.className = "avviso " + tipo;

@@ -822,5 +822,22 @@
   "web.film_marked_unwatched": "Film marked as unwatched",
   "web.no_online_matches": "No actors, franchises or other online titles match these words.",
   "finestra.ripristina": "Restore",
-  "web.season_button_aria": "{season}, {watched} of {total} episodes watched"
+  "web.season_button_aria": "{season}, {watched} of {total} episodes watched",
+  "web.action_failed": "Failed: ",
+  "web.minutes_range_error": "Enter a number of minutes between {min} and {max}",
+  "web.minutes_saved": "Saved: {count} min",
+  "web.refresh_library_releases": "Refreshing the library and releases",
+  "web.folder_selected_reading": "Folder selected: reading the library",
+  "web.tmdb_setup_title": "Everything in Italian with TMDB",
+  "web.opensubtitles_connected": "OpenSubtitles account connected",
+  "web.saved": "Saved",
+  "web.choices_saved_rechecking": "Choices saved: checking again",
+  "web.reorder_cancelled": "Reordering cancelled",
+  "web.use_this": "Use this",
+  "web.separate_main_profile_data": "Separate main profile data…",
+  "web.checking_account": "Checking account…",
+  "web.switching_profile_restart": "Switching profile: MyCinema will restart",
+  "web.choose_backup_folder_first": "Choose where to save backups first",
+  "web.backup_separate_restart": "Backing up and separating data: MyCinema will restart",
+  "web.searching_person_titles": "Finding this person’s titles…"
 }

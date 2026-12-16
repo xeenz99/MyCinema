@@ -74,7 +74,7 @@ function miniPoster(url, titolo) { return `<span class="mini-poster">${immagine(
 // azione sul programma: errori, conferme e lavori lunghi gestiti qui
 async function fai(azione, dati = {}) {
   let r;
-  try { r = await api("/api/fai", Object.assign({ azione }, dati)); } catch (e) { avviso("Non riuscito: " + e.message, "errore"); return { ok: false }; }
+  try { r = await api("/api/fai", Object.assign({ azione }, dati)); } catch (e) { avviso(t("web.action_failed", "Failed: ") + e.message, "errore"); return { ok: false }; }
   if (r.conferma) {
     if (await conferma(r.conferma)) return fai(azione, Object.assign({}, dati, { confermato: true }));
     return r;
@@ -93,7 +93,7 @@ function apriModale(titolo, html, larga = false) {
 function conferma(testo, si = "Procedi", titolo = "Confermi?") {
   return new Promise((risolvi) => {
     apriModale(titolo, `<p class="nota" style="font-size:14.5px;line-height:1.55;color:var(--testo)">${esc(testo)}</p>
-      <div class="piede">${bp("Annulla", 'id="c-no"', "fantasma")}${bp(esc(si), 'id="c-si"', "primario")}</div>`);
+      <div class="piede">${bp(t("web.annulla", "Cancel"), 'id="c-no"', "fantasma")}${bp(esc(si), 'id="c-si"', "primario")}</div>`);
     let fatto = false;
     window.alChiudereModale = () => { if (!fatto) risolvi(false); };
     $("#c-no").onclick = () => chiudiModale();
@@ -105,7 +105,7 @@ function chiedi(titolo, nota, campi, si = "Salva") {
     apriModale(titolo, `${nota ? `<p class="nota">${nota}</p>` : ""}${campi.map((c, i) => `
       <label class="etichetta-campo" for="ch-${i}">${esc(c.testo)}</label>
       <input class="campo" id="ch-${i}" type="${c.tipo || "text"}" placeholder="${esc(c.esempio || "")}" value="${esc(c.valore || "")}" autocomplete="off">`).join("")}
-      <div class="piede">${bp("Annulla", 'id="c-no"', "fantasma")}${bp(esc(si), 'id="c-si"', "primario")}</div>`);
+      <div class="piede">${bp(t("web.annulla", "Cancel"), 'id="c-no"', "fantasma")}${bp(esc(si), 'id="c-si"', "primario")}</div>`);
     let fatto = false;
     window.alChiudereModale = () => { if (!fatto) risolvi(null); };
     $("#c-no").onclick = () => chiudiModale();
@@ -120,10 +120,10 @@ document.addEventListener("change", (ev) => {
   const m = ev.target.closest("[data-minuti]");
   if (m) {
     const n = parseInt(m.value, 10);
-    if (!(n >= +m.min && n <= +m.max)) { avviso(`Scrivi un numero di minuti tra ${m.min} e ${m.max}`, "errore"); return; }
+    if (!(n >= +m.min && n <= +m.max)) { avviso(t("web.minutes_range_error", "Enter a number of minutes between {min} and {max}").replace("{min}", m.min).replace("{max}", m.max), "errore"); return; }
     fai("imposta", { chiave: m.dataset.minuti, valore: `${n} min` }).then((r) => {
       if (!r.ok) return;
-      avviso(`Salvato: ${n} min`);
+      avviso(t("web.minutes_saved", "Saved: {count} min").replace("{count}", n));
       const al = $(`[data-altro="${m.dataset.minuti}"]`);
       if (al) al.textContent = `${n} min`;
     });
@@ -450,7 +450,7 @@ P.uscite = () => apri(async () => {
     avviso(`${x.titolo} aggiunto a «Da recuperare»`);
   });
   if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(P.uscite, 5000);
-  $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso("Aggiorno la libreria e le uscite"); HOME = null; setTimeout(P.uscite, 1500); };
+  $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso(t("web.refresh_library_releases", "Refreshing the library and releases")); HOME = null; setTimeout(P.uscite, 1500); };
   $$("[data-rec]").forEach((b) => b.onclick = async () => {
     const x = d.recenti[+b.dataset.rec];
     await fai("lista_aggiungi", { voci: [x.voce] });
@@ -467,7 +467,7 @@ function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
     ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
-  $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); vai(); } };
+  $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso(t("web.folder_selected_reading", "Folder selected: reading the library")); vai(); } };
 }
 
 // ================================================================== Consigliati
@@ -588,7 +588,7 @@ function dettaglioConsiglio(c, metti, scarta) {
 }
 async function finestraTmdb() {
   const imp = await pagina("impostazioni");
-  apriModale("Tutto in italiano con TMDB", `<p class="nota">1. Registrati su themoviedb.org (gratis)<br>2. Impostazioni › API: chiedi una chiave «Developer» (uso personale)<br>
+  apriModale(t("web.tmdb_setup_title", "Everything in Italian with TMDB"), `<p class="nota">1. Registrati su themoviedb.org (gratis)<br>2. Impostazioni › API: chiedi una chiave «Developer» (uso personale)<br>
     3. Copia la «Chiave API» (32 caratteri) oppure il «Token di accesso in lettura» e incollala qui.</p>
     ${bp(ICONE.apri + "Apri themoviedb.org", 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
     <label class="etichetta-campo" for="tmdb-k">Chiave TMDB</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="incolla qui la chiave" autocomplete="off">
@@ -754,7 +754,7 @@ async function accountSottotitoli(d, poi) {
     [{ testo: "Chiave API", valore: d.os_chiave }, { testo: "Nome utente", valore: d.os_utente }, { testo: "Password", tipo: "password", esempio: d.account ? "(lascia vuoto per tenere quella salvata)" : "" }], "Salva e prova");
   if (!r) return;
   const x = await fai("account_sottotitoli", { chiave: r[0], utente: r[1], password: r[2] });
-  if (x.ok) { avviso("Account OpenSubtitles collegato"); if (poi) poi(); }
+  if (x.ok) { avviso(t("web.opensubtitles_connected", "OpenSubtitles account connected")); if (poi) poi(); }
 }
 
 // ================================================================== Cosa sta facendo
@@ -995,7 +995,7 @@ P.telefono = () => apri(async () => {
     $$("[data-tel]").forEach((c) => c.addEventListener("change", () => salva(c.dataset.tel, c.checked)));
     $("#tel-pc").addEventListener("change", (e) => salva("pc", e.target.value.trim()));
     $("#tel-tel").addEventListener("change", (e) => salva("tel", e.target.value.trim()));
-    $("#b-tel-pc").onclick = async () => { const r = await fai("tel_scegli_pc"); if (r.ok) { $("#tel-pc").value = r.percorso; avviso("Salvato"); } };
+    $("#b-tel-pc").onclick = async () => { const r = await fai("tel_scegli_pc"); if (r.ok) { $("#tel-pc").value = r.percorso; avviso(t("web.saved", "Saved")); } };
     $("#b-tel-sfoglia").onclick = () => sfogliaTelefono($("#tel-tel").value);
     $("#b-tel-vai").onclick = () => fai("tel_avvia").then(() => setTimeout(P.telefono, 300));
     $("#b-tel-diff").onclick = () => fai("tel_differenze");
@@ -1078,9 +1078,9 @@ P.anteprima = () => apri(async () => {
     spunte: Object.fromEntries($$("[data-rel]").map((c) => [c.dataset.rel, c.checked])),
     nomi: Object.fromEntries($$("[data-nome-serie]").map((c) => [c.dataset.nomeSerie, c.value])),
   });
-  $("#ant-salva").onclick = async () => { await fai("anteprima_salva", scelte()); avviso("Scelte salvate: ricontrollo"); P.anteprima(); };
+  $("#ant-salva").onclick = async () => { await fai("anteprima_salva", scelte()); avviso(t("web.choices_saved_rechecking", "Choices saved: checking again")); P.anteprima(); };
   $("#ant-pc").onclick = async () => { const r = await fai("anteprima_riordina", scelte()); if (r.ok) location.hash = "#/telefono"; };
-  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso("Riordino annullato"); location.hash = "#/telefono"; } };
+  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(t("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/telefono"; } };
 });
 
 // ================================================================== Impostazioni
@@ -1266,11 +1266,11 @@ function sezProfili(p, sez) {
   if (p.errore) return sez("Profili", `<p class="spiega">${esc(p.errore)}</p>`);
   const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
     <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">in uso</span>' : ""}</div><div class="s">${v.account ? "Jellyfin: " + esc(v.account) : "account Jellyfin di questo PC"}</div></div>
-    <div class="fine">${v.attivo ? "" : bp("Usa questo", `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
+    <div class="fine">${v.attivo ? "" : bp(t("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
   return sez("Profili", `<p class="spiega" style="margin:0 0 10px">Ogni profilo ha il suo account Jellyfin, i suoi visti, la sua lista e le notifiche sul suo telefono. Le cartelle e le impostazioni del PC restano in comune.</p>
     <div class="righe">${righe}</div>
     <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + "Aggiungi profilo…", 'id="b-prof-agg"', "piccolo")}
-    ${p.da_migrare && p.elenco.length > 1 ? bp("Separa i dati del profilo principale…", 'id="b-prof-migra"', "piccolo") : ""}</div>`);
+    ${p.da_migrare && p.elenco.length > 1 ? bp(t("web.separate_main_profile_data", "Separate main profile data…"), 'id="b-prof-migra"', "piccolo") : ""}</div>`);
 }
 function collegaProfili(p) {
   if (!p || !p.elenco) return;
@@ -1280,19 +1280,19 @@ function collegaProfili(p) {
       [{ testo: "Nome del profilo", esempio: "Sara" }, { testo: "Utente Jellyfin" }, { testo: "Password Jellyfin", tipo: "password" }], "Verifica e aggiungi");
     if (!v) return;
     const r = await fai("profilo_crea", { nome: v[0], utente: v[1], password: v[2] });
-    if (r.ok) avviso("Verifico l'account…");
+    if (r.ok) avviso(t("web.checking_account", "Checking account…"));
   };
   $$("[data-prof-attiva]").forEach((b) => b.onclick = async () => {
     if (!(await conferma(`Passo al profilo «${b.dataset.profNome}»? MyCinema ferma i lavori in sicurezza e si riapre.`, "Cambia profilo"))) return;
     const r = await fai("profilo_attiva", { id: b.dataset.profAttiva });
-    if (r.ok) avviso("Cambio profilo: MyCinema si riapre");
+    if (r.ok) avviso(t("web.switching_profile_restart", "Switching profile: MyCinema will restart"));
   });
   const mig = $("#b-prof-migra");
   if (mig) mig.onclick = async () => {
-    if (!p.backup_pronto) return avviso("Prima scegli dove salvare i backup", "errore");
+    if (!p.backup_pronto) return avviso(t("web.choose_backup_folder_first", "Choose where to save backups first"), "errore");
     if (!(await conferma("Prima faccio un backup completo e lo controllo, poi copio visti, lista e dati del telefono nel profilo principale. Gli originali restano dove sono. MyCinema si riapre da solo.", "Separa i dati"))) return;
     const r = await fai("profilo_migra");
-    if (r.ok) avviso("Faccio il backup e separo i dati: MyCinema si riapre");
+    if (r.ok) avviso(t("web.backup_separate_restart", "Backing up and separating data: MyCinema will restart"));
   };
 }
 function finestraRitorno(r) {
@@ -1302,7 +1302,7 @@ function finestraRitorno(r) {
       <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>Solo il programma</b><small>Visti, liste e telefono restano come adesso. Consigliato.</small></span></label>
       ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>Programma e dati di prima</b><small>Rimette i dati com'erano il ${esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))}, prima di installare la ${esc(r.versione)}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.</small></span></label>` : ""}
     </div>
-    <div class="piede">${bp("Annulla", "data-chiudi", "fantasma")}${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>`, true);
+    <div class="piede">${bp(t("web.annulla", "Cancel"), "data-chiudi", "fantasma")}${bp(IC.annulla + t("backup.go_back", "Roll back"), 'id="b-rit-ok"', "primario")}</div>`, true);
   $("#b-rit-ok").onclick = async () => {
     const conDati = ($("input[name=rit]:checked") || {}).value === "1";
     if (conDati && !(await conferma(t("backup.rollback_data_confirm", "Restore the data from before the update? A safety copy of the current data will be made first."), t("backup.restore_data", "Restore data")))) return;
@@ -1386,7 +1386,7 @@ function finestraAggiornamento(a, attuale) {
 // ================================================================== Persona (attore)
 P.persona = (id) => apri(async () => {
   if (!ancoraQui("persona")) return;
-  contenuto.innerHTML = attendi("Cerco i suoi titoli…");
+  contenuto.innerHTML = attendi(t("web.searching_person_titles", "Finding this person’s titles…"));
   let d;
   try { d = await pagina("persona", "&id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (d.errore) return errorePagina(new Error(d.errore));
@@ -1434,7 +1434,7 @@ P.persona = (id) => apri(async () => {
 // ================================================================== scheda di un titolo che non hai (da TMDB)
 P.titolo = (rif) => apri(async () => {
   if (!ancoraQui("titolo")) return;
-  contenuto.innerHTML = attendi("Apro la scheda…");
+  contenuto.innerHTML = attendi(t("web.opening_title", "Opening title…"));
   let t;
   try { t = await pagina("titolo", "&id=" + encodeURIComponent(rif)); } catch (e) { return errorePagina(e); }
   if (!ancoraQui("titolo")) return;

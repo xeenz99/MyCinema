@@ -822,5 +822,22 @@
   "web.film_marked_unwatched": "Film segnato come da vedere",
   "web.no_online_matches": "Nessun attore, saga o altro titolo online con queste parole.",
   "finestra.ripristina": "Ripristina",
-  "web.season_button_aria": "{season}, {watched} di {total} episodi visti"
+  "web.season_button_aria": "{season}, {watched} di {total} episodi visti",
+  "web.action_failed": "Non riuscito: ",
+  "web.minutes_range_error": "Scrivi un numero di minuti tra {min} e {max}",
+  "web.minutes_saved": "Salvato: {count} min",
+  "web.refresh_library_releases": "Aggiorno la libreria e le uscite",
+  "web.folder_selected_reading": "Cartella scelta: leggo la libreria",
+  "web.tmdb_setup_title": "Tutto in italiano con TMDB",
+  "web.opensubtitles_connected": "Account OpenSubtitles collegato",
+  "web.saved": "Salvato",
+  "web.choices_saved_rechecking": "Scelte salvate: ricontrollo",
+  "web.reorder_cancelled": "Riordino annullato",
+  "web.use_this": "Usa questo",
+  "web.separate_main_profile_data": "Separa i dati del profilo principale…",
+  "web.checking_account": "Verifico l'account…",
+  "web.switching_profile_restart": "Cambio profilo: MyCinema si riapre",
+  "web.choose_backup_folder_first": "Prima scegli dove salvare i backup",
+  "web.backup_separate_restart": "Faccio il backup e separo i dati: MyCinema si riapre",
+  "web.searching_person_titles": "Cerco i suoi titoli…"
 }

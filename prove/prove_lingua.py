@@ -791,6 +791,18 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertIn("web.season_button_aria", catalogo)
 
+    def test_azioni_e_messaggi_web_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        for chiave in ["web.action_failed","web.minutes_range_error","web.minutes_saved","web.refresh_library_releases","web.folder_selected_reading","web.tmdb_setup_title","web.opensubtitles_connected","web.saved","web.choices_saved_rechecking","web.reorder_cancelled","web.use_this","web.separate_main_profile_data","web.checking_account","web.switching_profile_restart","web.choose_backup_folder_first","web.backup_separate_restart","web.searching_person_titles"]:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.action_failed","web.minutes_range_error","web.minutes_saved","web.refresh_library_releases","web.folder_selected_reading","web.tmdb_setup_title","web.opensubtitles_connected","web.saved","web.choices_saved_rechecking","web.reorder_cancelled","web.use_this","web.separate_main_profile_data","web.checking_account","web.switching_profile_restart","web.choose_backup_folder_first","web.backup_separate_restart","web.searching_person_titles"]), f"Chiavi azioni web mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

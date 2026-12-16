@@ -12,7 +12,7 @@ async function caricaLinguaWeb() {
     if (!risposta.ok) throw new Error("Catalogo non disponibile");
     CATALOGO_WEB = await risposta.json();
     LINGUA_WEB = CATALOGO_WEB.__lingua__ === "en" ? "en" : "it";
-    document.documentElement.lang = codice;
+    document.documentElement.lang = LINGUA_WEB;
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
       "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",
       "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",

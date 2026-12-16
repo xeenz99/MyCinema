@@ -667,5 +667,13 @@
   "streaming.no_active_devices": "No device has an active Jellyfin session (TV, phone or browser).",
   "streaming.start_on_device": "To start a film or episode on a device, select “Watch on…” from its card.",
   "streaming.moved": "Moved",
-  "streaming.analysis_start_failed": "Could not start the analysis"
+  "streaming.analysis_start_failed": "Could not start the analysis",
+  "streaming.precision_title": "Skip intro and next episode",
+  "streaming.precision_description": "For each season: how many episodes Jellyfin knows the intro and credits positions for. Seasons with missing data are listed first.",
+  "streaming.reading_episodes": "Reading episodes…",
+  "streaming.fix_bad_intros": "Fix incorrectly detected intros",
+  "streaming.analyse_missing_episodes": "Analyse missing episodes now",
+  "streaming.season": "season",
+  "streaming.intros": "intros",
+  "streaming.credits": "credits"
 }

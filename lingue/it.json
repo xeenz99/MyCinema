@@ -667,5 +667,13 @@
   "streaming.no_active_devices": "Nessun dispositivo con una sessione Jellyfin attiva (TV, telefono o browser).",
   "streaming.start_on_device": "Per far partire un film o un episodio su un dispositivo: dalla sua scheda, «Guarda su…».",
   "streaming.moved": "Spostato",
-  "streaming.analysis_start_failed": "Non riesco ad avviare l'analisi"
+  "streaming.analysis_start_failed": "Non riesco ad avviare l'analisi",
+  "streaming.precision_title": "Salta sigla e prossimo episodio",
+  "streaming.precision_description": "Per ogni stagione: per quanti episodi Jellyfin conosce la posizione della sigla e dei titoli di coda. Le stagioni con dati mancanti sono mostrate per prime.",
+  "streaming.reading_episodes": "Lettura episodi…",
+  "streaming.fix_bad_intros": "Correggi le sigle riconosciute male",
+  "streaming.analyse_missing_episodes": "Analizza adesso gli episodi mancanti",
+  "streaming.season": "stagione",
+  "streaming.intros": "sigle",
+  "streaming.credits": "titoli di coda"
 }

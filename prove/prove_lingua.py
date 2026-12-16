@@ -700,6 +700,22 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi streaming mancanti in {codice}.json")
 
+    def test_finestra_precisione_streaming_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("async function finestraPrecisione() {")
+        fine = js.index("// ================================================================== Cinema in tasca", inizio)
+        finestra = js[inizio:fine]
+        chiavi = ["streaming.precision_title","streaming.precision_description","streaming.reading_episodes","streaming.fix_bad_intros","streaming.analyse_missing_episodes","streaming.season","streaming.intros","streaming.credits"]
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn('t("' + chiave + '"', finestra)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi precisione mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -925,9 +925,9 @@ async function oraStreaming() {
   window.timerPagina = setTimeout(oraStreaming, 10000);
 }
 async function finestraPrecisione() {
-  apriModale("Salta intro e prossimo episodio", `<p class="nota">Per ogni stagione: su quanti episodi Jellyfin sa dove sono la sigla («Salta intro») e i titoli di coda (pulsante del prossimo episodio). Le stagioni con dei buchi sono in cima.</p>
-    <div id="prec-corpo">${attendi("Leggo gli episodi…")}</div>
-    <div class="piede">${bp("Correggi le sigle riconosciute male", 'id="prec-corr"')}${bp("Analizza adesso gli episodi che mancano", 'id="prec-anal"', "primario")}</div>`, true);
+  apriModale(t("streaming.precision_title", "Skip intro and next episode"), \`<p class="nota">\${t("streaming.precision_description", "For each season: how many episodes Jellyfin knows the intro and credits positions for. Seasons with missing data are listed first.")}</p>
+    <div id="prec-corpo">\${attendi(t("streaming.reading_episodes", "Reading episodes…"))}</div>
+    <div class="piede">\${bp(t("streaming.fix_bad_intros", "Fix incorrectly detected intros"), 'id="prec-corr"')}\${bp(t("streaming.analyse_missing_episodes", "Analyse missing episodes now"), 'id="prec-anal"', "primario")}</div>\`, true);
   $("#prec-anal").onclick = () => fai("analizza_sigle");
   $("#prec-corr").onclick = () => fai("correggi_sigle");
   await fai("precisione");
@@ -936,15 +936,14 @@ async function finestraPrecisione() {
     const p = await pagina("precisione");
     const el = $("#prec-corpo");
     if (!el) return;
-    if (p.in_corso || !p.risultato) { el.innerHTML = attendi(p.testo || "Leggo gli episodi…"); setTimeout(giro, 1200); return; }
+    if (p.in_corso || !p.risultato) { el.innerHTML = attendi(p.testo || t("streaming.reading_episodes", "Reading episodes…")); setTimeout(giro, 1200); return; }
     const col = (n, t) => n === t ? "ok" : (n ? "warn" : "bad");
-    el.innerHTML = `<p class="nota" style="color:var(--testo)">${esc(p.risultato.testo)}</p><div class="righe">${p.risultato.righe.map((r) => `<div class="riga">
-      <div class="corpo"><div class="t">${esc(r.serie)} · stagione ${r.stagione}</div></div>
-      <div class="fine">${etic(`sigla ${r.sigla}/${r.episodi}`, col(r.sigla, r.episodi))}${etic(`titoli ${r.coda}/${r.episodi}`, col(r.coda, r.episodi))}</div></div>`).join("")}</div>`;
+    el.innerHTML = \`<p class="nota" style="color:var(--testo)">\${esc(p.risultato.testo)}</p><div class="righe">\${p.risultato.righe.map((r) => \`<div class="riga">
+      <div class="corpo"><div class="t">\${esc(r.serie)} · \${t("streaming.season", "season")} \${r.stagione}</div></div>
+      <div class="fine">\${etic(t("streaming.intros", "intros") + " " + r.sigla + "/" + r.episodi, col(r.sigla, r.episodi))}\${etic(t("streaming.credits", "credits") + " " + r.coda + "/" + r.episodi, col(r.coda, r.episodi))}</div></div>\`).join("")}</div>\`;
   };
   giro();
 }
-
 // ================================================================== Cinema in tasca
 P.telefono = () => apri(async () => {
   if (!ancoraQui("telefono")) return;

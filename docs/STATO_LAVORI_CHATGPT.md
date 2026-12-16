@@ -4,8 +4,8 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit sul branch prima di questo aggiornamento: `4f09453119b57b11ff33fa8190d6972e1b8f9c77` — allinea lo stato CI.
-- Ultimo commit di codice: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
+- Ultimo commit di sviluppo: `195e660be300d84c8da0fad6ca422ff271bb2cdc` — corregge il test della schermata accesso che verifica chiavi di traduzione selezionate dinamicamente.
+- Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
 
@@ -25,6 +25,12 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Corretto il messaggio vuoto dell'anteprima, che usava apici singoli e mostrava il codice `${t(...)}` invece della traduzione; aggiunta asserzione di regressione.
 - [x] Aumentata a 10 secondi la durata del processo vincitore nella prova `prove_istanza_unica.py`: la suite CI aveva rilevato una fluttuazione perché il processo proprietario della porta terminava prima che tutti i processi concorrenti fossero partiti.
 
+
+- [x] Corretta la scheda «non più sul PC» nella griglia mobile: il testo .ex-nota non crea più un elemento inline-block che può essere segnalato fuori dal viewport.
+- [x] Localizzata la schermata di accesso remoto del telefono: istruzioni, pulsante, PIN, messaggi di errore e attesa dopo troppi tentativi leggono il catalogo lingua attivo.
+- [x] Aggiunte le dieci chiavi login.* in entrambi i cataloghi e una prova dedicata in prove/prove_lingua.py.
+- [x] Corretto il test della schermata accesso: le due chiavi di attesa sono selezionate dinamicamente, quindi la prova ora ne verifica la presenza senza pretendere chiamate letterali t(...).
+
 ## Da completare — punto per punto
 1. [ ] Verificare l'esito finale della run `49775056364` quando il lavoro successivo avrà accumulato almeno 5 minuti; non sospendere il lavoro per attendere la CI.
 2. [x] Confermato: il passaggio 24 «Nuova grafica (schermate con Edge)» della run `49775056364` è verde; prosegue il passaggio 25 «Giro delle pagine con screenshot».
@@ -38,7 +44,9 @@ Ultimo aggiornamento: 2026-12-16
 ## Ultima CI nota
 - Run [49774677705](https://github.com/xeenz99/MyCinema/actions/runs/49774677705), commit `ad764fa`: **fallita** nella suite unitaria per la prova concorrente `test_quattro_copie_insieme_ne_resta_una` (un processo vincitore terminava dopo 3 secondi su runner CI lento); aumentata la durata a 10 secondi nel commit `ee547f0`.
 - Run [49774949545](https://github.com/xeenz99/MyCinema/actions/runs/49774949545), commit `8e16d94`: **in corso** al controllo; le prove lingua dirette erano verdi, la suite unitaria e le prove generali erano in esecuzione.
-- Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: suite unitaria e passaggi 9–24 **verdi**, incluso l'audit grafico Edge; al controllo il passaggio 25 «Giro delle pagine con screenshot» era ancora in corso.
+- Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: prove unitarie e passaggi 9–24 **verdi**, ma il passaggio 25 ha fallito per span.ex-nota fuori viewport nella schermata 05_elenco_serie@390; corretto il CSS nel commit `49d2bfd`.
+- Run [49777544230](https://github.com/xeenz99/MyCinema/actions/runs/49777544230), commit `c62bf57`: fallite le prove lingua perché il nuovo test cercava le chiamate letterali delle chiavi login.wait_one e login.wait_many, mentre il codice sceglie la chiave dinamicamente; corretto il test nel commit `195e660`.
+- Run [49777751599](https://github.com/xeenz99/MyCinema/actions/runs/49777751599), commit `49d2bfd`, e run [49777802009](https://github.com/xeenz99/MyCinema/actions/runs/49777802009), commit `f70bd40`: in corso all'ultimo controllo; non attendere, controllare al prossimo passo.
 - Il commit documentale `e9d8901` non ha generato una nuova run CI.
 - Run precedenti hanno mostrato i difetti della pagina Impostazioni e del test Service Worker; le correzioni sono incluse nel branch attuale.
 - Non dichiarare la CI verde finché una run riferita all'ultimo commit non termina con `success`.

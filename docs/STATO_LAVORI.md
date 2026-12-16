@@ -1,8 +1,12 @@
 # Stato dei lavori · 16 dicembre 2026
 
-Il collaudo di d23624a ha superato installer, APK e aggiornamenti. Il controllo finale non ha ricevuto la misura della seconda schermata Home a 390 px. Si ripete la suite completa su GitHub Actions dopo la correzione.
+[Beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata come versione di prova alle 21:55 ora italiana dal commit bbcac40. È stato ripetuto l’intero [collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) dopo le tre correzioni. [Pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49902623712) verificata con installer e APK. Notifica accettata da ntfy.
 
-| Priorità | Intervento | Verifica prevista |
+- Backup di 46 file verificato con SHA-256 su un altro volume. Nessuna segnalazione aperta al controllo prima del tag.
+- Controlli Windows, interfaccia, installer e Android superati. Aggiornamento dalla 1.7.3 con installazione tradizionale e dalla 1.7.9, 1.7.14 e beta.11. Per le ultime tre è stato avviato anche l’eseguibile precedente in un ambiente isolato.
+- Workflow invariati durante le tre correzioni. Le modifiche successive alla candidata sono escluse dai pacchetti.
+
+| Priorità | Intervento | Verifica eseguita |
 |---|---|---|
 | P1 | Freccia e X del player | Riduci, riapri e chiudi con mouse e tocco. Confronta misure e posizioni su PC e telefono. |
 | P1 | Conteggio degli episodi | Dexter con 84 assenti. Escludi visti, doppioni, episodi futuri e file disponibili. |

@@ -1,12 +1,17 @@
 # Registro delle modifiche
 
-## In preparazione · 1.8.0-beta.12
+## [1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) · 16 dicembre 2026
 
-- Allineati la freccia e il pulsante di chiusura del player. Il titolo resta leggibile anche nei formati mobili.
-- Separati episodi mancanti, disponibili da vedere e storico. Le locandine distinguono lo stato di visione dalla disponibilità e preservano il progresso dei contenuti rimossi.
-- La Home a 390 px a volte non restituiva la misura durante il collaudo. La verifica attende il contenuto e segnala un eventuale timeout. Le icone dello stato di visione sono a 13 px. L’area di tocco «+N stagioni» è più ampia.
-- Le copie Android usano nomi temporanei univoci e verificano dimensione e salvataggio prima di registrare il successo. La Raccolta ricontrolla lavoro e salvataggio quando si riprova a chiudere.
-- Backup di pubblicazione verificato con SHA-256. Aggiunto il confronto numerico per preparare il passaggio alle RC.
+- [Collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) superato. Installazione Windows dalle versioni 1.7.3, 1.7.9, 1.7.14 e beta.11 e verifica del ritorno alle tre installazioni versionate. Distribuiti insieme installer e APK come pre-release.
+- Freccia e X erano sfalsate di 4 px e il titolo poteva coprirle. Ora misurano 48 × 48 px, con 8 px tra loro. Su schermi stretti il titolo si ferma dopo due righe intere. Verificati riduzione, riapertura e chiusura con mouse e tocco simulato.
+- Nelle prove mobili, le icone di visione da 10 px e il pulsante delle stagioni da 39 × 31 px durante l’animazione risultavano troppo piccoli. Icone a 13 px e pulsante nominale da 44 × 36 px.
+- Il badge sulla locandina si sovrapponeva al contenuto. Ora è sotto l’immagine. I doppioni, gli episodi futuri, quelli già visti e quelli presenti sono esclusi dai mancanti. Una voce distinta indica quanti episodi sul PC sono ancora da vedere.
+- Le schede separano lo stato di visione dalla disponibilità. Il totale noto e i visti restano nello storico anche dopo la rimozione dei file. Un totale sconosciuto nello storico non basta per dichiarare conclusa una serie. [Schermate di prova](docs/STATO_LAVORI.md).
+- Una chiusura lenta della Raccolta bloccava anche il secondo tentativo. Ora vengono ricontrollati il lavoro attivo e il salvataggio prima dell’uscita.
+- I file temporanei di altre app potevano essere scambiati per copie interrotte. Ogni trasferimento Android usa un nome univoco. Dimensione e salvataggio vengono verificati prima di registrare il successo. Una disconnessione può lasciare file temporanei. Al nuovo tentativo la copia riparte dall’inizio.
+- La beta.11 distribuita non riconosce le RC. La beta.12 introduce il confronto numerico di beta, RC e stabile anche per Windows. Il passaggio alla rc.1 richiede prima la verifica dell’installazione della beta.12.
+- Backup di pubblicazione con controllo SHA-256 senza modificare le preferenze né eliminare le copie precedenti. Aggiunto l’avviso ntfy per le versioni da provare. Notifica accettata da ntfy.
+- Prima del blocco grafico, i risultati sono passati agli allegati di Actions per evitare la riscrittura dello storico. Aggiunte le prove di riavvio della versione precedente e i vincoli sui nuovi tag. Nessuna modifica ai workflow durante il blocco grafico.
 
 ## [1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) · 16 dicembre 2026
 

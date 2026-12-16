@@ -13,18 +13,14 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 - **P4** Schermo intero sul PC e blocco dello zoom involontario su Android, web e player fino alla beta.10.
 - **P1** Dodici prove mirate su migrazione, coordinatore, finestra del player e sottotitoli.
 - **P1** [1.8.0-beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) pubblicata con protezione dei registri, migrazione ripetibile e pubblicazione congiunta dei pacchetti dopo le prove di aggiornamento.
+- **P1** [Beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata dopo le tre [verifiche prioritarie](docs/STATO_LAVORI.md). Player allineato, mancanti distinti dai presenti da vedere e storico separato dalla disponibilità. Verificati Dexter e Sakamoto Days con dati di prova.
+- **P1** Chiusura della Raccolta ripetibile, confronto numerico beta < RC < stabile e [prove di aggiornamento e ritorno](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) su Windows.
+- **P2** Copie Android isolate con verifica di dimensione e conferma della scrittura. Ripartenza dopo una disconnessione verificata in simulazione.
 
 ## In sviluppo
 
-- **P1 · Prima della beta.12** Uniformare riduzione e chiusura del player su PC e telefono, verificando entrambi i comandi.
-- **P1 · Prima della beta.12** Distinguere gli episodi mancanti da quelli presenti ancora da vedere e verificare il caso Dexter.
-- **P1 · Prima della beta.12** Separare stato di visione e disponibilità sulle locandine. Verificare lo storico di Sakamoto Days dopo la rimozione dei file.
-
-Dopo la beta.12 segue il Blocco 24. Le attività della vecchia pianificazione sono sospese. Dopo la beta del Blocco 24 verranno archiviate in vista del nuovo audit. Vedi [stato dei lavori](docs/STATO_LAVORI.md).
-
-- **P1** Beta.12 di passaggio per riconoscere le RC, proteggere i file temporanei durante la sincronizzazione e riprovare la chiusura della Raccolta.
-
-- **P1** Monitoraggio della beta.11 e verifica su dispositivi reali. Per la stabile restano da documentare il ritorno alla versione precedente e almeno 48 ore senza segnalazioni.
+- **P1** Monitoraggio della beta.12 e collaudo con dispositivi reali. Verificare l’installazione effettiva sul PC prima della prima RC.
+- **P5 · Bassa** Blocco 24 sospeso fino al nuovo regolamento operativo dell’utente.
 
 ## Pianificato
 
@@ -60,3 +56,11 @@ Dopo la beta.12 segue il Blocco 24. Le attività della vecchia pianificazione so
 - **P1** Corrette la registrazione prematura del completamento della migrazione e la scrittura in chiaro dei parametri di accesso riconosciuti nel registro. I registri storici restano invariati.
 - **P1** Pubblicata la [beta.11](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.11) dal commit c9d02b6 il 16 dicembre alle 16:38 ora italiana. Verificati entrambi gli allegati e le note. Nessuna Issue aperta al controllo. Nessuna stabile pubblicata.
 - **P1** Prossimi controlli su PC, telefono e TV secondo le note di rilascio. Il primo momento utile per valutare la stabile è il 18 dicembre alle 16:38:24 ora italiana, con tutte le altre condizioni soddisfatte. La conservazione del vecchio eseguibile da sola non dimostra l’intero rollback.
+
+### 16 dicembre 2026 · Beta.12
+
+- **P1** [Pre-release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) pubblicata alle 21:55:49 italiane dal commit bbcac40. Controllati backup, segnalazioni, [sette lavori del collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324), [pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49902623712), note e pacchetti. Notifica accettata da ntfy.
+- **P1** Le tre correzioni prioritarie sono in 1e41cbd, e9eaee1 e d1489c7. Schermate e limiti del collaudo in [STATO_LAVORI.md](docs/STATO_LAVORI.md). Blocco 24 sospeso fino al nuovo regolamento. La vecchia pianificazione non riparte automaticamente.
+- **P1** Le 48 ore della beta.12 terminano il 18/12/2026 alle 21:55:49 in Italia. Per la stabile servono anche assenza di errori, controlli superati, rollback verificato, note e il «pubblica» dell’utente. Nessuna RC o stabile pubblicata.
+- **P1** Nel primo collaudo la Home a 390 px non aveva restituito la misura. Il controllo aggiornato attende i contenuti. La prova mirata locale ha verificato la Home a 390 e 412 px, il player a 390 px e il rilevamento della Raccolta fuori misura.
+- **P2** Restano da provare il telefono e la TV fisici e l’interruzione ADB reale. Dopo una disconnessione possono rimanere file temporanei.

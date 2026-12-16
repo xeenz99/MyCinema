@@ -356,7 +356,7 @@ class ProveLingua(unittest.TestCase):
             "streaming.tab_away", "streaming.checking", "streaming.recheck",
             "streaming.loading_now", "streaming.checking_system",
             "streaming.away_description", "streaming.title", "streaming.description",
-            "streaming.tabs",
+            "streaming.tabs", "streaming.largest_files", "streaming.space_scan_prompt",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):
@@ -402,7 +402,7 @@ class ProveLingua(unittest.TestCase):
             "activity.in_progress", "activity.idle", "activity.nothing_idle",
             "activity.waiting", "activity.watching", "activity.low_power",
             "activity.wait_finish", "activity.recently_finished",
-            "activity.disk_users", "activity.checking", "activity.check",
+            "activity.disk_users", "activity.checking", "activity.check", "activity.disk_prompt",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):

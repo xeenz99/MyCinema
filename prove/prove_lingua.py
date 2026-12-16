@@ -266,6 +266,30 @@ class ProveLingua(unittest.TestCase):
                 self.assertIn(f"english.{chiave}=", iss)
                 self.assertIn("{cm:" + chiave + "}", iss)
 
+    def test_elenchi_e_ricerca_web_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        chiavi = (
+            "web.tutti", "web.tutte_serie", "web.visti", "web.in_corso",
+            "web.da_iniziare", "web.finite", "web.con_episodi_da_scaricare",
+            "web.sul_pc", "web.filtri_per", "web.nessun_titolo_filtro",
+            "web.prova_altro_filtro", "web.mostra_tutti", "web.quando_aggiungerai",
+            "web.risultati", "web.tutta_libreria", "web.nella_tua_libreria",
+            "web.nella_libreria_online", "web.righe_cerca_online",
+            "web.niente_risultati_libreria", "web.cerco_online",
+            "web.video_non_disponibile", "web.flusso_non_disponibile",
+            "web.video_richiede_conversione", "web.episodi_aggiunti_lista",
+            "web.film_aggiunti_lista", "web.gia_lista",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f'tr("{chiave}"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi mancanti in {codice}.json")
+
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
         # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta
         self.patch_carica.stop()

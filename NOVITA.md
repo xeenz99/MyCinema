@@ -3,6 +3,7 @@
 - Quando sincronizzi il telefono, MyCinema lascia al loro posto i file temporanei delle altre app, anche se hanno lo stesso nome del video seguito da .part.
 - Prima di segnare una copia come riuscita, MyCinema controlla la dimensione sul telefono e aspetta la conferma del salvataggio.
 - Se la Raccolta impiega più tempo a fermarsi, al secondo tentativo puoi chiudere MyCinema appena i lavori e il salvataggio sono finiti.
+- Questa beta prepara gli aggiornamenti alle versioni di prova chiamate RC. Installa la beta.12 anche se GitHub la mostra più in basso nell’elenco.
 
 ## Come installarla
 

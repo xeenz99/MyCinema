@@ -16,9 +16,15 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 
 ## In sviluppo
 
+- **P1** Beta.12 di passaggio per riconoscere le RC, proteggere i file temporanei durante la sincronizzazione e riprovare la chiusura della Raccolta.
+
 - **P1** Monitoraggio della beta.11 e verifica su dispositivi reali. Per la stabile restano da documentare il ritorno alla versione precedente e almeno 48 ore senza segnalazioni.
 
 ## Pianificato
+
+- **P1** Dopo l’installazione verificata della beta.12 passare a v1.8.0-rc.1 fino a rc.9. Se occorre proseguire passare alla 1.8.1. Per la 1.9.0 usare beta.01, beta.02 e così via. Vedi [procedura](docs/ISTRUZIONI_AUTONOME.md).
+- **P1** Per la stabile 1.8.0 attendere anche il «pubblica» dell’utente, oltre ai controlli e alle 48 ore.
+- **P5 · Bassa** Rimozione della migrazione da DeviceDesk – 1.9.0, Bassa.
 
 - **P1** Verificare la chiusura dei processi e i limiti di attesa.
 - **P1** Collaudare profili, revoca delle sessioni e recupero dei dati su PC e telefono reali. Verificare il rollback della candidata e le segnalazioni prima della stabile 1.8.0.

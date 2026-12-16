@@ -9,6 +9,15 @@ Queste quattro regole prevalgono su tutte le altre istruzioni del repository, co
 3. **Stabile 1.8.0.** Anche dopo le 48 ore e il superamento degli altri controlli, la versione stabile 1.8.0 richiede il via libera esplicito dell’utente. Quando è pronta, comunicalo e attendi il suo «pubblica». Il silenzio e il tempo trascorso non valgono come autorizzazione.
 4. **Registro per Claude.** Mantieni aggiornato `docs/REVISIONE_PER_CLAUDE.md` per la revisione di lunedì. Elenca ogni commit del ramo `hardening/stabilita-1.7.x`, ogni modifica ai workflow e ogni beta pubblicata. Indica il motivo di ciascuna voce. Registra nello stesso commit anche l’aggiornamento del registro, identificando la voce corrente con oggetto e file se l’hash non è ancora disponibile.
 
+## Nomi delle versioni di prova
+
+Per le versioni di prova applica i controlli, il backup, le note e gli avvisi delle beta anche alle RC. Le regole seguenti precisano il formato dei tag dei punti 6 e 16.
+
+- L’ultima beta della 1.8.0 è `v1.8.0-beta.12`. Serve a introdurre il confronto numerico beta < RC < stabile. Mantieni intatti tutti i tag e le release già pubblicati.
+- Pubblica `v1.8.0-rc.1` solo dopo aver verificato che la beta.12 è pubblicata e installata sul PC dell’utente. Aver compilato o scaricato il pacchetto non basta. Registra il riscontro reale come indicato in [docs/ISTRUZIONI_AUTONOME.md](docs/ISTRUZIONI_AUTONOME.md). Non inventare conferme.
+- Prosegui fino a `v1.8.0-rc.9` al massimo. Se servono ulteriori prove passa alla 1.8.1. Dalla 1.9.0 usa sempre due cifre per le beta, da `v1.9.0-beta.01` a `v1.9.0-beta.99`.
+- Tutte le RC sono pre-release. Nell’avviso usa «NUOVA RC DA PROVARE» e nella notifica «Nuova RC MyCinema» seguiti dalla versione. Rimane obbligatorio il «pubblica» dell’utente per la 1.8.0 stabile.
+
 ## Regole operative
 
 Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’interfaccia interamente in italiano. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.

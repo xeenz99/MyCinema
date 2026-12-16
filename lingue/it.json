@@ -358,5 +358,6 @@
   "raccolta.change": "Cambia…",
   "raccolta.use_library": "Usa la libreria",
   "raccolta.source": "Da dove prendo i file",
-  "raccolta.move_copy": "«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere)."
+  "raccolta.move_copy": "«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).",
+  "stats.real_jellyfin": "dati reali Jellyfin"
 }

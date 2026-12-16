@@ -283,6 +283,7 @@ def esporta_dati_per_ripiego(da_versione, a_versione):
     globale_p = radice / "impostazioni.json"
     if "impostazioni.json" in copiati and globale_p.is_file():
         os.utime(globale_p, (quando, quando))
+        quando = max(quando, globale_p.stat().st_mtime)
     segno = radice / (SEGNO_RITORNO + ".nuovo")
     segno.write_text(json.dumps({"quando": quando, "da": da_versione, "a": a_versione}), encoding="utf-8")
     os.replace(segno, radice / SEGNO_RITORNO)

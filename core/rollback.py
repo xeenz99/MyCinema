@@ -205,6 +205,7 @@ def esporta_per_versione_precedente(log=print):
     globale_p = os.path.join(radice, "impostazioni.json")
     if "impostazioni.json" in copiati and os.path.isfile(globale_p):
         os.utime(globale_p, (quando, quando))
+        quando = max(quando, os.path.getmtime(globale_p))
     _scrivi_segno(radice, quando=quando)
     if copiati:
         log(f"Archivi del profilo principale pronti per la versione precedente: {len(copiati)}")

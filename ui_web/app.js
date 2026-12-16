@@ -1904,7 +1904,7 @@ async function proponiHttps() {
   box.className = "banner-https";
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", t("https.titolo", "Indirizzo sicuro disponibile"));
-  box.innerHTML = `<div class="banner-https-testo"><b>Usa l'indirizzo sicuro</b>
+  box.innerHTML = `<div class="banner-https-testo"><b>${t("https.titolo", "Usa l\'indirizzo sicuro")}</b>
       <span>${t("https.testo", "Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.")}</span></div>
     <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">${t("https.apri", "Apri")}</a><button type="button" class="b b-vetro" data-https-dopo>${t("https.non_ora", "Non ora")}</button></div>`;
   document.body.appendChild(box);

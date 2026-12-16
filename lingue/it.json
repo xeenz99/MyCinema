@@ -1114,5 +1114,15 @@
   "settings.update_requires_confirmation": "Si installano dopo la tua conferma.",
   "settings.folder": "Cartella",
   "settings.last_successful": "Ultimo riuscito",
-  "settings.ntfy_privacy_note": "Tienilo per te: chi lo conosce può leggere gli avvisi."
+  "settings.ntfy_privacy_note": "Tienilo per te: chi lo conosce può leggere gli avvisi.",
+  "web.person_lead_roles": "Da protagonista",
+  "web.person_other_roles": "Altri ruoli",
+  "web.person_directing": "Regia",
+  "web.series_status_ongoing": "In corso",
+  "web.series_status_ended": "Conclusa",
+  "web.series_status_canceled": "Cancellata",
+  "web.series_status_in_production": "In produzione",
+  "web.series_status_planned": "Annunciata",
+  "web.series_status_pilot": "Episodio pilota",
+  "server.tmdb_unavailable": "TMDB non risponde. Riprova più tardi."
 }

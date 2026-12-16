@@ -986,6 +986,23 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]), f"Chiavi home/pagine mancanti in {codice}.json")
 
+    def test_stati_tmdb_e_gruppi_persona_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            ui = f.read()
+        with open(os.path.join(radice, "core", "ui_web_pagine.py"), encoding="utf-8") as f:
+            core = f.read()
+        for chiave in ("web.series_status_ongoing", "web.series_status_ended", "web.series_status_canceled", "web.series_status_in_production", "web.series_status_planned", "web.series_status_pilot"):
+            self.assertIn('tr("' + chiave + '"', ui)
+        for chiave in ("web.person_lead_roles", "web.person_other_roles", "web.person_directing", "server.tmdb_unavailable"):
+            self.assertIn('"' + chiave + '"', core)
+        self.assertNotIn('"Da protagonista"', core)
+        self.assertNotIn('"Altri ruoli"', core)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ("web.series_status_ongoing", "web.series_status_ended", "web.series_status_canceled", "web.series_status_in_production", "web.series_status_planned", "web.series_status_pilot", "web.person_lead_roles", "web.person_other_roles", "web.person_directing", "server.tmdb_unavailable")), f"Chiavi mancanti in {codice}.json")
+
     def test_nota_privacy_ntfy_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

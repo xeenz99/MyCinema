@@ -1445,6 +1445,15 @@ P.titolo = (rif) => apri(async () => {
   const film = t.tipo === "film";
   const nomeTipo = film ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows");
   const stato = film ? (t.visto ? tr("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? tr("web.watched_lower_f", "watched") : (t.visti ? tr("web.episodes_watched_count", "{count} episodes watched").replace("{count}", t.visti) : ""));
+  const statiSerie = {
+    "In corso": tr("web.series_status_ongoing", "Ongoing"),
+    "Conclusa": tr("web.series_status_ended", "Ended"),
+    "Cancellata": tr("web.series_status_canceled", "Canceled"),
+    "In produzione": tr("web.series_status_in_production", "In production"),
+    "Annunciata": tr("web.series_status_planned", "Planned"),
+    "Episodio pilota": tr("web.series_status_pilot", "Pilot")
+  };
+  const statoSerie = t.stato ? (statiSerie[t.stato] || t.stato) : "";
   const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}${tr("web.in_catch_up", "In To Catch Up")}</button>`;
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`
     : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}${tr("web.to_catch_up", "To catch up")}</button>`);
@@ -1465,7 +1474,7 @@ P.titolo = (rif) => apri(async () => {
         <div class="scheda-poster">${immagine(t.poster, t.titolo)}</div>
         <div class="scheda-info">
           <button type="button" class="b b-vetro b-piccolo" style="margin-bottom:18px" onclick="history.back()">${ICONE.indietro}${tr("web.back", "Back")}</button>
-          <div class="tipo">${nomeTipo}${t.stato ? " · " + esc(t.stato) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · " + tr("web.owned", "Owned") : " · " + tr("web.not_owned", "Not owned")}</div>
+          <div class="tipo">${nomeTipo}${statoSerie ? " · " + esc(statoSerie) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · " + tr("web.owned", "Owned") : " · " + tr("web.not_owned", "Not owned")}</div>
           <h1>${esc(t.titolo)}</h1>
           ${metaTitolo(t)}
           <p class="trama">${esc(t.trama || "")}</p>

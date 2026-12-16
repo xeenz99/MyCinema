@@ -616,6 +616,7 @@ class Pagine:
     def p_titolo(self, q):
         """Scheda di un titolo da TMDB, anche se non ce l'hai: id «film-123» o «serie-123»."""
         from core import da_vedere, tmdb, visti
+        from core.lingua import t as _t
         rif = (q.get("id") or [""])[0]
         tipo, _, tid = rif.partition("-")
         if tipo not in ("film", "serie") or not tid.isdigit():
@@ -651,8 +652,8 @@ class Pagine:
 
         try:
             d = self.dati._cache(f"titolo:{rif}", 6 * 3600, scarica)
-        except Exception as exc:
-            return {"errore": f"TMDB non risponde: {exc}"}
+        except Exception:
+            return {"errore": _t("server.tmdb_unavailable", "TMDB is not responding. Try again later.")}
         if not d:
             return {"errore": "Titolo non trovato su TMDB"}
         d = dict(d)
@@ -872,13 +873,14 @@ class Pagine:
 
     def p_persona(self, q):
         from core import da_vedere, tmdb
+        from core.lingua import t as _t
         pid = (q.get("id") or [""])[0]
         if not tmdb.attivo():
             return {"errore": "Serve la chiave TMDB (Impostazioni)"}
         try:
             p = self.dati._cache(f"persona:{pid}", 86400, lambda: tmdb.persona(pid))
-        except Exception as exc:
-            return {"errore": str(exc)}
+        except Exception:
+            return {"errore": _t("server.tmdb_unavailable", "TMDB is not responding. Try again later.")}
         mio_link = self._miei()
         nella = []
         gruppi = {"protagonista": [], "altro": [], "regia": []}
@@ -895,7 +897,7 @@ class Pagine:
             else:
                 x = dict(x, voce=voce, in_lista=da_vedere.contiene(voce))
             gruppi.get(t.get("parte") or "altro", gruppi["altro"]).append(x)
-        nomi = {"protagonista": "Da protagonista", "altro": "Altri ruoli", "regia": "Regia"}
+        nomi = {"protagonista": _t("web.person_lead_roles", "Lead roles"), "altro": _t("web.person_other_roles", "Other roles"), "regia": _t("web.person_directing", "Directing")}
         # quelli che hai prima, poi gli altri (già in ordine di notorietà); regia prima se è un regista
         ordine = ["regia", "protagonista", "altro"] if p.get("mestiere") == "Directing" else ["protagonista", "altro", "regia"]
         sezioni = [{"chiave": k, "titolo": nomi[k], "voci": sorted(gruppi[k], key=lambda v: not v.get("link"))[:60]}

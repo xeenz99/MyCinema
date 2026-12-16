@@ -52,3 +52,8 @@ Verificare il documento unico e la ricostruzione della base di `chatgpt/consigli
 ## Blocco 24 — privacy ntfy (16/12/2026)
 - Run `49821292596` sul commit `90da94ed053706f9c0bddb9ea9be684b3640b807` supera 25 minuti ancora in esecuzione: classificata CI BLOCCATA, come le run `49819832562` e `49820822614`.
 - Durante l'audit di `P.impostazioni` è stata localizzata la nota privacy del topic ntfy, prima hardcoded in italiano. Aggiunta chiave `settings.ntfy_privacy_note` in entrambi i cataloghi e prova di regressione.
+
+
+## Blocco 24 — scheda persona e stati TMDB (16/12/2026)
+- Run `49821492894` sul commit `3757abe59008c5ded4e8c5a9ad68789ed6068b01` supera 25 minuti ancora in esecuzione: classificata CI BLOCCATA, come le run `49819832562`, `49820822614` e `49821292596`.
+- Localizzate le intestazioni dei gruppi nella scheda persona, gli stati TMDB della scheda titolo e il messaggio generico di errore TMDB. Aggiunte 10 chiavi IT/EN e prova mirata.

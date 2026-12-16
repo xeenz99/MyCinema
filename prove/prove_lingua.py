@@ -424,7 +424,7 @@ class ProveLingua(unittest.TestCase):
         chiavi = (
             "backup.restore_title", "backup.what_to_restore", "backup.all_myczinema",
             "backup.all_profiles", "backup.other_profiles_unchanged",
-            "backup.restoring_profile", "backup.restore_done", "backup.none_found",
+            "backup.restoring_profile", "backup.restore_done", "backup.none_found", "backup.restore_description", "backup.backup_date", "backup.only_profile", "backup.restore_profile_confirm", "backup.restore", "backup.restore_date_confirm",
         )
         for chiave in chiavi:
             with self.subTest(chiave=chiave):

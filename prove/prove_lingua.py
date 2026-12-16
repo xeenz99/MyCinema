@@ -986,6 +986,24 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]), f"Chiavi home/pagine mancanti in {codice}.json")
 
+    def test_testi_residui_uscite_e_player_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            app = f.read()
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            pagine = f.read()
+        self.assertIn('tr("player.playback"', app)
+        self.assertIn('tr("player.pip_unavailable"', app)
+        for chiave in ("page.al_cinema", "page.new_series", "page.new_season", "page.released_missing", "page.episodes_from_your_shows"):
+            self.assertIn('t("' + chiave + '"', pagine)
+        self.assertNotIn('"al cinema"', pagine)
+        self.assertNotIn('"nuova serie"', pagine)
+        self.assertNotIn('"Usciti e non li hai"', pagine)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ("player.playback", "player.pip_unavailable", "page.al_cinema", "page.new_series", "page.new_season", "page.released_missing", "page.episodes_from_your_shows")), f"Chiavi mancanti in {codice}.json")
+
     def test_etichette_accessibili_carosello_localizzate(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:

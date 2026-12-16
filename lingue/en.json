@@ -1105,5 +1105,6 @@
   "page.username": "Username",
   "page.password": "Password",
   "page.leave_blank_to_keep": "(leave blank to keep the saved one)",
-  "page.save_and_test": "Save and test"
+  "page.save_and_test": "Save and test",
+  "player.pip_unavailable": "Picture-in-Picture is unavailable"
 }

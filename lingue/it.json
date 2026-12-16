@@ -1105,5 +1105,6 @@
   "page.username": "Nome utente",
   "page.password": "Password",
   "page.leave_blank_to_keep": "(lascia vuoto per tenere quella salvata)",
-  "page.save_and_test": "Salva e prova"
+  "page.save_and_test": "Salva e prova",
+  "player.pip_unavailable": "Riquadro Picture-in-Picture non disponibile"
 }

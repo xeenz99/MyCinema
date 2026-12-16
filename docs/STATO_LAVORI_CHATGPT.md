@@ -29,6 +29,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - La specifica è registrata in `docs/ISTRUZIONI_AUTONOME.md`; il Blocco 33 resta da eseguire dopo Consigliati e Blocco 32. Non modificare `android/` prima dei Blocchi 32–33.
 
 ## Blocco 24 — punto noto
+- Localizzazione residua individuata in `ui_web/app.js` e `ui_web/pagine.js`: fallback player «Riproduzione»/PiP, etichette «al cinema», «nuova serie», «stagione N», intestazione vuota «Usciti e non li hai» e conteggio episodi. Corrette usando chiavi esistenti o aggiungendo `player.pip_unavailable` in entrambi i cataloghi; prova di regressione dedicata aggiunta.
 - Il registro precedente documenta selettore lingua, cataloghi IT/EN, molte localizzazioni web/server/player/PWA/notifiche e prove dedicate.
 - Restano da verificare i punti finali dell'audit localizzazione e la CI; non dichiarare il blocco completato finché il controllo finale non è documentato.
 - Continuare il lavoro senza aspettare la CI. Se rossa, correggere sul ramo Blocco 24, riportare le correzioni nei rami successivi.
@@ -40,6 +41,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Run `49819832562` sul commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`: ancora in esecuzione oltre 25 minuti al controllo del 16/12/2026; classificata **CI BLOCCATA**. Il commit include la correzione delle asserzioni `t(...)`/`tr(...)` che aveva causato la run rossa `49819361363` sul commit precedente. Non dichiarare verde; proseguire con audit localizzazione indipendente.
 - Run `49818831215` sul commit `a819b6f756400f3d41147bcc765416e23de64629`, ROSSA per asserzioni statiche che cercavano solo `t(...)` dopo la correzione di shadowing in `tr(...)`. Corrette le verifiche di localizzazione per accettare entrambi gli alias; il test di esecuzione diretta falliva a cascata per gli stessi assert.
 - Completata la correzione di shadowing residuo nella card titolo, slide hero, ricerca online e click «Da recuperare» dalla scheda persona. Uniformate le etichette di tipo/possesso in scheda persona e titolo TMDB e il locale della data di nascita.
 - Secondo passaggio di localizzazione in scheda persona e titolo TMDB: corretto il richiamo del traduttore anche nel gestore click «Da recuperare»; tradotti i conteggi possesso, prossima puntata, episodi da scaricare, etichette del calendario e messaggi di aggiunta alla lista. La data di nascita usa il locale selezionato.
@@ -104,4 +106,4 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nei commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` e `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca`; verificata la regola che mantiene `maximum-scale=1`, `user-scalable=no` e `setSupportZoom(false)`.
 
 ## Prossimo passo
-Controllare la nuova CI al prossimo punto utile; se l'audit DOM resta rosso, aggiungere diagnostica mirata (stato pagina, contenuto DOM e risposta API) senza abbassare i controlli. Poi completare il censimento delle stringhe e chiudere Blocco 24. Solo dopo passare a Consigliati. Nessun lavoro sullo schermo intero PC.
+Proseguire il censimento delle stringhe residue in `ui_web/pagine.js`, partendo dalla funzione `P.uscite` e dalle pagine `P.streaming`/`P.impostazioni`; verificare che ogni etichetta visibile sia tradotta o sia un dato dinamico. La CI `49819832562` è classificata BLOCCATA oltre 25 minuti: non attenderla. L'audit Edge skeleton è già annotato dopo tre tentativi; non ripetere lo stesso tentativo. Poi verificare i cataloghi e chiudere Blocco 24, senza passare a Consigliati finché il blocco non è completo. Nessun lavoro sullo schermo intero PC.

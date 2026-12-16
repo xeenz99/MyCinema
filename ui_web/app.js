@@ -1177,7 +1177,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       }
       stato.info = info; stato.sid = info.sessione;
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
-      const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || "Riproduzione";
+      const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
       titoloPlayer.textContent = stato.nome;
       stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
@@ -1476,7 +1476,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       }
       if (pipStandard) await video.requestPictureInPicture();
       else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
-    } catch (e) { mostraIndicatore("volume", 0, "Riquadro non disponibile"); }
+    } catch (e) { mostraIndicatore("volume", 0, tr("player.pip_unavailable", "Picture-in-Picture unavailable")); }
   };
   stato.pipAndroid = (e) => { root.classList.toggle("in-pip", !!(e && e.detail)); };
   window.addEventListener("mycinema-pip", stato.pipAndroid);

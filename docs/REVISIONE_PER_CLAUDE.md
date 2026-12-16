@@ -35,3 +35,10 @@ Aggiornato: 16/12/2026
 
 ## Richiesta a Claude
 Verificare il documento unico e la ricostruzione della base di `chatgpt/consigliati`. Non integrare nulla in hardening fino alla propria decisione. Nessuna beta o release è richiesta da questo aggiornamento.
+
+
+## Blocco 24 — audit localizzazione residua (16/12/2026)
+- CI `49819361363` sul commit `7ec561ec8358357fc2a235c2566469db9db4837e`: ROSSA nella sola invocazione diretta di `prove_lingua.py`; le asserzioni statiche richiedevano il nome `t(...)`, ma il codice usa correttamente l'alias `tr(...)` per evitare l'ombreggiamento del parametro `t`. Correzione già presente nel commit successivo `1c365f67812a3c3479d08a7f9c97a39fa16b8238`, con le asserzioni che accettano entrambi gli alias.
+- Run `49819832562` sul commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`: ancora in esecuzione oltre 25 minuti al controllo; classificata CI BLOCCATA. Nessun esito verde dichiarato.
+- Audit statico indipendente ha individuato etichette italiane residue nella pagina Uscite e nel player: fallback «Riproduzione», avviso PiP, «al cinema», «nuova serie», «stagione N», intestazione vuota «Usciti e non li hai» e conteggio episodi. Corrette nel commit corrente con chiavi IT/EN esistenti e nuova chiave `player.pip_unavailable`; aggiunta prova mirata in `prove/prove_lingua.py`.
+- Audit Edge della pagina Impostazioni resta BLOCCATO dopo tre tentativi: gli screenshot mostrano la pagina in stato skeleton; non si ripete un tentativo equivalente né si abbassano i controlli. Si continua con il censimento indipendente delle altre pagine.

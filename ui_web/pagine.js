@@ -425,13 +425,13 @@ P.uscite = () => apri(async () => {
       <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
         <a href="${esc(x.link)}" class="card-link"><div class="imm">${immagine(x.poster, x.titolo)}<span class="badge ${x.motivo === "Consigliata per te" ? "nuovo" : ""}">${esc(x.motivo)}</span>${x.voto ? `<span class="voto-angolo">★ ${esc(x.voto)}</span>` : ""}</div>
         <div class="titolo">${esc(x.titolo)}</div></a>
-        <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? "al cinema" : (x.nuova ? (x.st === 1 ? "nuova serie" : `stagione ${x.st}`) : codice(x)))}</div>
+        <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? t("page.al_cinema", "In cinemas") : (x.nuova ? (x.st === 1 ? t("page.new_series", "New show") : `${t("page.new_season", "New season")} ${x.st}`) : codice(x)))}</div>
         ${x.in_lista ? `<span class="badge visto">${t("page.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}${t("page.to_catch_up", "To catch up")}</button>`}</div>`).join("")}</div></section>` : ""}
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("page.released_missing", "Released but not in your library")}</h3>${etic(t("page.last_30_days", "last 30 days"), "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + t("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
-      : `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic(t("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${t("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
-    <section class="riquadro"><div class="r-testa"><h3>${t("page.coming_up", "Coming up")}</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
+      : `<section class="riquadro"><div class="r-testa"><h3>${t("page.released_missing", "Released but not in your library")}</h3>${etic(t("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${t("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
+    <section class="riquadro"><div class="r-testa"><h3>${t("page.coming_up", "Coming up")}</h3>${etic(t("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.length), "info")}</div>
       ${arrivo || `<div class="mini-vuoto">${t("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
     ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>${t("page.show_status", "Your shows’ status")}</h3>
       ${d.in_corso.length ? `<div class="gruppo-titolo">${t("page.airing_unannounced", "Ongoing, new episodes not announced yet")}</div>${mini(d.in_corso)}` : ""}

@@ -4,6 +4,7 @@ Le regole attive sono in [AGENTS.md](../AGENTS.md). Lo [stato dei lavori](STATO_
 
 Sono conservati a fini storici:
 
+- [Regolamento precedente al definitivo](archivio/AGENTS-prima-del-regolamento-definitivo.md)
 - [Direttive operative precedenti](archivio/AGENTS-2026-12-16.md)
 - [Istruzioni autonome precedenti](archivio/ISTRUZIONI_AUTONOME-2026-12-16.md)
 - [Piano iniziale](../PIANO_SVILUPPO.md)

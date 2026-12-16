@@ -28,3 +28,9 @@ Chrome con Playwright, dati locali simulati e chiamate di rete intercettate. Le 
 | 390 × 844 | [Player](verifiche-beta12/barra-telefono.png) | [Stati](verifiche-beta12/locandine-telefono.png) |
 | 844 × 390 | [Player](verifiche-beta12/barra-orizzontale.png) | [Stati](verifiche-beta12/locandine-orizzontale.png) |
 | 320 × 640 | [Player](verifiche-beta12/barra-compatto.png) | [Stati](verifiche-beta12/locandine-compatto.png) |
+
+## Blocco 24 · ripresa
+
+La beta.12 e il tag bbcac40 sono verificati. Il ramo di localizzazione termina a b8e9fc0. Il confronto preliminare con l’hardening ha mostrato conflitti nella web app, nel service worker e in alcune prove, oltre a modifiche ai workflow. Si integra per parti, preservando il codice e i controlli della beta.12.
+
+Prossimo passo: importare il motore e i cataloghi IT/EN, poi integrare selettore lingua e risposte del server, risolvere i conflitti nelle superfici web e completare Windows, Android e installer. Nessuna RC. Il workflow attuale rifiuta ancora una seconda beta 1.8.0 dopo la beta.12. La regola tecnica va allineata con autorizzazione prima della pubblicazione.

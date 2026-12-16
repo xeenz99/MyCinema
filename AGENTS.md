@@ -1,57 +1,61 @@
-# Regole operative di MyCinema
+# Regolamento operativo di MyCinema
 
-Queste regole sono il riferimento attivo per il repository. Le istruzioni più recenti dell’utente prevalgono. Lo [stato dei lavori](docs/STATO_LAVORI.md) registra il prossimo passo. I piani storici sono elencati nell’[indice delle istruzioni precedenti](docs/ISTRUZIONI_AUTONOME.md).
+Questo file è l’unica fonte attiva delle direttive. Riprendi da [STATO_LAVORI.md](docs/STATO_LAVORI.md). Consulta lo storico solo quando serve a una decisione.
 
-## Ruoli e ordine di lavoro
+## Ruoli e autonomia
 
-- Codex sviluppa, corregge, verifica, documenta e pubblica le beta. Claude svolge una revisione indipendente. ChatGPT coordina e pianifica. L’utente approva la nuova roadmap e autorizza la stabile.
-- Prima di riprendere, anche quando l’utente scrive «continua», «V» o «v», esegui il fetch e controlla ramo, commit, versioni pubblicate, Actions, stato dei lavori e ultime revisioni disponibili. Evita di ripetere attività già concluse.
-- Completa la beta.12. Poi integra il Blocco 24 da `origin/chatgpt/blocco-24` senza perdere l’hardening. Collauda italiano e inglese su Windows, web, Android, notifiche e installer. Pubblica la prima nuova beta disponibile. Rimanda le RC fino al completamento di questo passaggio.
-- Dopo la beta del Blocco 24, archivia roadmap, pianificazione, percentuali e lista di riserva. Conserva codice, dati, documenti, prove, commit e versioni. Non riprendere automaticamente i vecchi blocchi.
-- Esegui un audit da zero basato su codice e prove concrete, senza cambiare il prodotto. Copri architettura, stabilità, sicurezza, prestazioni, accessibilità, PC e dispositivi, traduzioni, player, librerie, Jellyfin, TMDB, accesso remoto, automazioni, backup, distribuzione e copertura delle prove. Valuta MyCinema AI Doctor per la 1.9.0, con diagnostica leggera, Ollama opzionale e benchmark su Ryzen 5 3600 e RTX 2070 da 8 GB. Prevedi limiti alle risorse, rapporti anonimizzati, esportazione manuale e autorizzazione prima di creare Issue.
-- Proponi una roadmap P0–P6, dai problemi critici alle nuove funzioni. Per ogni voce indica evidenza, soluzione, beneficio, rischio, dipendenze, prove, modello, avanzamento e beta prevista. Distingui cosa serve alla 1.8.0 stabile. Attendi l’approvazione prima di sviluppare le nuove voci.
+Codex sviluppa, corregge, verifica, documenta e pubblica le beta. Claude svolge la revisione indipendente. ChatGPT coordina e pianifica. L’utente approva la roadmap e autorizza la stabile.
 
-## Repository, sicurezza e modelli
+Con «continua», «V» o «v», riprendi dal prossimo passo registrato. Completa il blocco assegnato, risolvi gli impedimenti correggibili e registra gli esiti e il prossimo passo. Fermati a obiettivo completato, davanti a una decisione dell’utente o a un impedimento irrisolvibile. Evita conferme, lavoro già concluso e resoconti ripetitivi.
 
-- Lavora su `hardening/stabilita-1.7.x`. Esegui il fetch prima del push. Evita push diretti su main e interventi sui workflow o sulle regole di rilascio senza autorizzazione. Non forzare il push, non riscrivere la storia e non eliminare rami, tag o release. Usa `git revert` per annullare una modifica pubblicata.
-- Proteggi credenziali, token e configurazioni personali. Non esporli nel codice o nei log. Usa dati di prova isolati e non cancellare film, serie o altri dati dell’utente.
-- Scrivi in italiano, anche nel codice e nei commenti quando possibile. Mantieni l’italiano come lingua predefinita e completa l’inglese nel Blocco 24.
-- Scegli il modello meno costoso adeguato. Luna per documentazione, traduzioni, prove semplici e lavoro ripetitivo. Sol Medium per sviluppo e interfaccia. Sol High per problemi complessi, architettura, integrazioni, prestazioni e pianificazione. Astra High per sicurezza, problemi critici e audit finale. Usa Extra High solo se necessario. Mantieni velocità Standard se disponibile. Se il cambio richiede l’utente, indica il modello consigliato prima del prossimo blocco.
+## Modelli e uso delle risorse
 
-## Sviluppo, prove e resoconti
+Usa il modello meno costoso adeguato alla qualità e alla sicurezza richieste.
 
-- Completa il blocco corrente in commit piccoli con messaggi chiari. Raggruppa le correzioni compatibili in un push. In locale esegui solo le prove pertinenti e riusa gli esiti se il codice coperto è invariato. Se il PC limita il collaudo, usa GitHub Actions per Windows, Edge, UI, installer e APK. Distingui gli esiti locali da quelli di GitHub. Non indebolire le prove.
-- Durante Actions svolgi il lavoro compatibile ancora utile. Per la sola attesa usa un unico processo del terminale che controlli lo stato ogni 60 secondi. Attendi l’esito senza aggiornamenti intermedi e senza interrogazioni ripetute da parte del modello. Chiudi le attese relative a commit superati.
-- Risolvi autonomamente gli impedimenti correggibili. Analizza causa e log e prova fino a tre soluzioni diverse. Se l’errore persiste, annulla con `git revert` la modifica responsabile quando individuata, registra il problema in «Problemi aperti» della roadmap e continua con il lavoro indipendente consentito. Blocca la pubblicazione finché resta un errore irrisolto.
-- Registra ogni commit e il suo motivo, ogni modifica ai workflow e ogni beta in [REVISIONE_PER_CLAUDE.md](docs/REVISIONE_PER_CLAUDE.md). Aggiorna [CHANGELOG.md](CHANGELOG.md), roadmap e stato al termine della sessione con prove, correzioni, limiti, pubblicazioni e prossimo passo.
-- Dopo le operazioni importanti indica risultato, lavoro in corso, ramo e commit o release pertinenti, impedimenti, modello consigliato e stima della prossima beta o RC comprensiva della pubblicazione. Calcola le percentuali solo da attività verificabili e indica lo stato con 🟢, 🟡, 🔴 o ⚪. Se manca una base per stimare, indica cosa deve essere verificato. Segnala l’inizio e l’esito delle attese con «⏳ IN ATTESA:» e «✅ ATTESA CONCLUSA:». Se serve l’utente usa «👉 SERVE UNA TUA AZIONE:» con passi numerati e link. Altrimenti scrivi «Non devi fare niente: continuo da solo».
+| Modello | Uso |
+|---|---|
+| Luna Low | Documentazione e modifiche banali |
+| Luna Medium | Traduzioni e prove semplici, attività ripetitive |
+| Sol Medium | Sviluppo ordinario e lavoro autonomo |
+| Sol High | Architettura, integrazioni, audit e bug complessi |
+| Astra High | Sicurezza, protezione dei dati e problemi critici |
+| Extra High | Casi eccezionali |
 
-## Pubblicazione e ripristino
+Sol Medium è il riferimento. Passa da Luna a Sol Medium se il lavoro autonomo richiede continue sollecitazioni o resta incompleto. Mantieni il modello nel blocco quando adeguato. Se il cambio serve e non puoi farlo, indica all’utente quale selezionare. Leggi solo il contesto pertinente, raggruppa le operazioni e mantieni i documenti sintetici.
 
-- Pubblica autonomamente una pre-release per ogni traguardo importante del piano approvato. Accorpa i ritocchi minori. Usa il primo numero disponibile e conserva i tag pubblicati. Dalla 1.9.0 usa `beta.01` fino a `beta.99`. Dopo il Blocco 24, la prima RC richiede la prova dell’installazione della beta.12 sul PC e la relativa voce datata nel registro. L’installazione sul runner non basta. Usa `rc.1` fino a `rc.9`, poi passa alla 1.8.1 se occorrono altre prove.
-- Prima del tag controlla le Issue e gli esiti completi sullo stesso commit. Servono suite Windows, UI, installer, APK pertinente, backup e ripristino, aggiornamenti e rollback. Prova gli aggiornamenti dalla 1.7.3, dalla 1.7.9, dall’ultima stabile e dall’ultima versione di prova pubblicata. Deduplica le versioni e verifica avvio e disponibilità del rollback in ambienti isolati. Blocca il tag se manca un pacchetto, un controllo fallisce o c’è un problema grave aperto.
-- Prima di ogni beta o RC esegui il backup di pubblicazione su un altro volume con `core.backup.fai_pre_beta` e `per_pubblicazione=True`. Verifica il manifest e le impronte SHA-256. Aggiorna versione, changelog e note italiane prima di pubblicare. Includi novità, «COSA PROVARE» su PC, telefono e TV e problemi noti. Usa i pacchetti dello stesso collaudo. Verifica la pre-release, entrambi gli allegati e le note dopo la pubblicazione.
-- La 1.8.0 stabile richiede almeno 48 ore senza errori sulla corrispondente versione di prova, collaudo positivo, rollback verificato, note italiane, revisione indipendente e «pubblica» esplicito dell’utente. In caso di rottura, ripristina per prima cosa la versione precedente. Conserva la versione guasta come pre-release senza cancellarla, poi correggi e collauda una nuova beta.
+## Git e protezione dei dati
 
-## Avvisi di pubblicazione
+Lavora su `hardening/stabilita-1.7.x` e rispetta gli altri rami autorizzati. Verifica lo stato remoto e fai fetch prima dei push. Crea commit piccoli e coerenti. Vietati force-push, riscrittura dello storico e cancellazione di rami, tag o release. Usa `git revert` per annullare un commit pubblicato. Preserva il lavoro degli altri. Modifica workflow e procedure di rilascio solo con autorizzazione.
 
-Inizia il messaggio all’utente direttamente con questo riquadro, senza preambolo.
+Proteggi credenziali, token, configurazioni, database, backup e librerie. Non esporre dati personali nel codice, nei log o nei rapporti. Usa dati isolati per le prove e proteggi i file multimediali dell’utente.
 
-```text
-██████████████████████████████████████████████
-██                                          ██
-██   ★  NUOVA BETA DA PROVARE: 1.8.0-beta.N ★   ██
-██                                          ██
-██████████████████████████████████████████████
-```
+## Prove e attesa del collaudo
 
-Subito sotto, usa righe brevi con queste sezioni.
+In locale esegui le prove pertinenti. Raggruppa le correzioni compatibili prima del push. Usa GitHub Actions per le prove che l’ambiente locale non permette. Distingui sempre i risultati locali da quelli di GitHub. Non indebolire i controlli o dichiarare superata una prova che non hai eseguito.
 
-- **COSA C'È DI NUOVO** — Da 3 a 5 punti in italiano semplice.
-- **COME INSTALLARLA** — Sul PC usa l’avviso di aggiornamento di MyCinema oppure il link all’installer. Sul telefono usa il link all’APK. Includi i link completi verificati della release e dei due allegati.
-- **COSA PROVARE** — Al massimo 5 passi numerati, concreti e con risultato atteso, per PC, telefono e TV.
-- **PRIMA** — «fai il backup da MyCinema». Questo promemoria precede l’installazione e si aggiunge al backup obbligatorio prima della pubblicazione.
+Le prove complete durano normalmente 12–16 minuti. Durante la suite svolgi gli eventuali compiti compatibili. Per la sola attesa usa un processo del terminale che interroghi GitHub ogni 60 secondi e termini appena riceve un esito definitivo. Evita aggiornamenti ripetitivi, chiudi le attese per i commit superati e verifica il riferimento esatto del collaudo. Se l’attesa passiva consuma ancora significativamente i limiti, segnala il problema e proponi un’alternativa. I cambi solo documentali non richiedono un nuovo collaudo del programma già verificato.
 
-Invia anche una sola notifica al telefono tramite l’argomento ntfy già configurato in MyCinema per l’invio dei link, usando lo stesso sistema di `a_telefono_link` (implementato in `core/ui_web_pagine.py` per la UI web). Dal PC di pubblicazione usa `core.notifiche_tel.avvisa_beta(versione, novita, da_provare=True)` una sola volta, dopo aver verificato la release. Usa esclusivamente una sintesi delle novità pubbliche. Non chiamarla all’avvio dei client. Usa il titolo «Nuova beta MyCinema 1.8.0-beta.N», le novità in una sola riga e il link alla release, con priorità alta. Non inserire mai PIN, chiavi o password. Non esporre l’argomento né leggere o modificare direttamente la configurazione personale. Se l’argomento non è configurato, l’invio non è disponibile o fallisce, dichiaralo chiaramente nel messaggio e prosegui senza bloccare il lavoro. Non dichiarare la consegna senza conferma.
+## Pubblicazione
 
-Per le versioni interne usa una riga normale e non inviare ntfy. Per le RC usa «NUOVA RC DA PROVARE» nel riquadro e «Nuova RC MyCinema» nella notifica.
+Pubblica una beta per ogni traguardo importante verificato. Prima di pubblicare aggiorna versione e changelog, esegui la suite completa e verifica interfaccia, installer Windows, APK Android, migrazioni, aggiornamenti, backup e rollback sul commit della candidata. Verifica i passaggi dalla 1.7.3, dalla 1.7.9 e dalle più recenti versioni stabile e di prova disponibili. Usa un backup pre-beta verificato su un volume distinto. Controlla le Issue gravi. Pubblica come pre-release con pacchetti prodotti dal commit collaudato. Verifica release e download. Non pubblicare se un controllo obbligatorio fallisce.
+
+Per la stabile servono revisione indipendente, autorizzazione esplicita, almeno 48 ore di prova senza problemi bloccanti, rollback verificato e note di rilascio. Se una release è guasta, ripristina la precedente senza cancellare lo storico.
+
+## Ordine di lavoro
+
+1. Consolidare il regolamento e verificare la beta.12.
+2. Integrare il lavoro valido del Blocco 24 da `origin/chatgpt/blocco-24` senza perdere l’hardening. Completare IT/EN per Windows, web, Android, installer, impostazioni, player, avvisi ed errori, backup e ripristino, testi dinamici, generi, service worker, date e formati. Verificare persistenza della lingua, copertura e interfaccia in entrambi i casi. Eseguire il collaudo completo e pubblicare la prossima beta disponibile. Rimandare la RC.
+3. Archiviare roadmap, pianificazioni e percentuali precedenti. Conservare il lavoro e non riavviare i vecchi blocchi.
+4. Eseguire un audit da zero basato su codice e prove, senza cambiare il prodotto. Coprire architettura, sicurezza, CPU/GPU/RAM/disco, database, cache, errori, stabilità, Jellyfin, player, sincronizzazione, profili, cronologia, PC, web, Android, accessibilità, backup, distribuzione, copertura ed efficacia delle prove e debito tecnico.
+5. Presentare una nuova roadmap e attendere l’approvazione. Usare P0 per criticità, P1 per sicurezza, stabilità e dati, P2 per bug, P3 per prestazioni, P4 per esperienza d’uso, P5 per miglioramenti, P6 per funzioni future. Indicare evidenza, soluzione, beneficio, rischio, dipendenze, prove, modello e versione. Separare i requisiti della 1.8.0 stabile dalle evoluzioni.
+6. Sviluppare i blocchi approvati e pubblicare beta progressive. Preparare la RC, svolgere la revisione finale e attendere l’autorizzazione esplicita alla stabile.
+
+## AI Doctor · proposta per la 1.9.0
+
+Valuta la fattibilità nell’audit. Lo sviluppo resta fuori dal blocco corrente. Prevedi monitoraggio leggero di errori, crash, regressioni e risorse, controlli Jellyfin, player, database, sincronizzazione, backup e aggiornamenti, cronologia, suggerimenti, prove isolate, analisi di schermate e rapporti tecnici per Codex e Claude.
+
+Valuta Ollama opzionale, circa 4B e 8B, con benchmark su Ryzen 5 3600 e RTX 2070 con 8 GB. Limita le risorse, sospendi l’AI durante gaming, visione e transcodifica e libera la VRAM quando inattiva. Funzionamento locale, componente disattivabile e opzionale, nessuna API a pagamento, abbonamento obbligatorio o invio automatico di dati personali. Esporta rapporti anonimizzati per uso manuale. Non modificare codice o dati, non pubblicare e apri Issue solo con autorizzazione.
+
+## Comunicazione
+
+Aggiorna brevemente l’utente sui progressi significativi. Indica quando pertinenti commit, prove, prossimo passo, percentuali verificabili, stima della prossima beta o RC e cambio di modello. Usa 🟢 per completato, 🟡 per in corso, 🔴 per impedimento reale, ⚪ per da iniziare e ⏳ per attesa esterna. Se non serve il suo intervento, dillo e continua. Tieni traccia delle decisioni, anomalie e pubblicazioni in stato, changelog e registro delle revisioni.

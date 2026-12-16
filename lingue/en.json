@@ -437,5 +437,11 @@
   "phonepage.rename_pc": "Organise names in the PC folder too",
   "phonepage.undo_preview": "You can undo this in the preview.",
   "phonepage.stop_after_current": "I’ll stop after the current file",
-  "phonepage.enabling_wifi": "Enabling Wi-Fi: check the log"
+  "phonepage.enabling_wifi": "Enabling Wi-Fi: check the log",
+  "phonepage.old_videos_question": "Videos copied before notifications were enabled?",
+  "phonepage.wifi_explanation": "Connect the phone once by cable and tap “Enable Wi-Fi”. To avoid using the cable again, choose “Pair wirelessly” (Android Wireless debugging).",
+  "phonepage.pair_title": "Pair phone over Wi-Fi",
+  "phonepage.pair_code": "6-digit code",
+  "phonepage.pair_ip_port": "IP address and port (Wireless debugging screen)",
+  "phonepage.pair_action": "Pair and connect"
 }

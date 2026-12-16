@@ -66,7 +66,7 @@ def chiama(percorso, durata=DURATA, k=None, **parametri):
     k = k or chiave()
     if not k:
         return None
-    parametri.setdefault("language", LINGUA)
+    parametri.setdefault("language", lingua_tmdb())
     url = API + percorso + "?" + urllib.parse.urlencode(parametri)
     voce = _cache().get(url)
     if voce and time.time() - voce["t"] < durata:

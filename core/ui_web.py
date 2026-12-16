@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from core import android, catalogo, impostazioni
+from core import android, catalogo, impostazioni, lingua
 from core import generi as _generi
 
 TITOLO_FINESTRA = "MyCinema"
@@ -150,7 +150,7 @@ class Dati:
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
@@ -168,7 +168,7 @@ class Dati:
             aggiunto = 0
         return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
-                "generi": _generi.lista_it(fi.get("generi"), 4), "trama": fi.get("trama") or "",
+                "generi": _generi.lista_attiva(fi.get("generi"), 4), "trama": fi.get("trama") or "",
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):
@@ -336,7 +336,7 @@ class Dati:
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_attiva(sc.get("generi")),
                 "episodi": 0, "totale": totale, "visti": x["visti"], "mancanti": 0,
                 "per_stagione": [], "tmdb": sc.get("tmdb")})
         for x in film:
@@ -344,7 +344,7 @@ class Dati:
             out["film"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": "film", "titolo": sc.get("titolo") or x["nome"],
                 "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or str(x.get("anno") or ""),
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_attiva(sc.get("generi")),
                 "visto": True, "tmdb": sc.get("tmdb")})
         for v in out.values():
             v.sort(key=lambda t: t["titolo"].lower())
@@ -416,7 +416,7 @@ class Dati:
         from core import media, visti
         s = self._trova_serie(sid)
         if not s:
-            return {"errore": "Serie non trovata"}
+            return {"errore": lingua.t("server.serie_non_trovata")}
         if not hasattr(self, "_aggiunti_serie"):
             self._aggiunti_serie = {}
         if id(s) not in self._aggiunti_serie:
@@ -472,7 +472,7 @@ class Dati:
         from core import media, tmdb, visti
         f = self._trova_film(fid)
         if not f:
-            return {"errore": "Film non trovato"}
+            return {"errore": lingua.t("server.film_non_trovato")}
         titolo, anno, percorso = f
         info_film = getattr(media.analizza_libreria, "film_info", {})
         b = self._film_breve(titolo, anno, percorso, info_film, visti.carica())
@@ -493,7 +493,7 @@ class Dati:
             except Exception:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
-                    generi=_generi.lista_it(det.get("generi")), trama=det.get("trama") or b["trama"],
+                    generi=_generi.lista_attiva(det.get("generi")), trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
 
     # ------------------------------------------------------------------ extra (lenti: a parte)
@@ -924,6 +924,12 @@ class Server:
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
                 try:
+                    # Cataloghi pubblici e di sola lettura: servono anche alla PWA sul telefono.
+                    if u.path in ("/traduzioni/it.json", "/traduzioni/en.json", "/traduzioni/attiva.json"):
+                        codice = lingua.lingua_attiva() if u.path.endswith("attiva.json") else u.path.rsplit("/", 1)[-1][:-5]
+                        traduzioni = dict(lingua._carica(codice))
+                        traduzioni["__lingua__"] = codice
+                        return self._manda(200, traduzioni)
                     if u.path.startswith("/api/") or u.path == "/img":
                         if not self._ok(q):
                             return self._manda(403, {"errore": "chiave"})
@@ -1075,7 +1081,7 @@ class Server:
                         return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
                     except Exception:
                         logging.exception("dispositivi Jellyfin dalla web app")
-                        return self._manda(200, {"dispositivi": [], "errore": "Dispositivi non disponibili"})
+                        return self._manda(200, {"dispositivi": [], "errore": lingua.t("server.dispositivi_non_disponibili")})
                 return self._manda(404, {"errore": "non trovato"})
 
         self._gestore = Gestore
@@ -1139,13 +1145,13 @@ class Server:
         if percorso == "/api/guarda":
             p = d.percorso(corpo)
             if not p:
-                return {"ok": False, "errore": "Questo episodio non è nella libreria"}
+                return {"ok": False, "errore": lingua.t("server.episodio_non_in_libreria")}
             streaming.riproduci_su(corpo["sessione"], p)
             return {"ok": True}
         if percorso == "/api/fai":
             return self.pagine.fai(corpo)
         if corpo.get("_remoto") and percorso in ("/api/apri", "/api/vecchia", "/api/pagina_vecchia", "/api/ricarica"):
-            return {"ok": False, "errore": "Si fa dal PC"}
+            return {"ok": False, "errore": lingua.t("server.solo_pc")}
         if percorso == "/api/apri":
             import webbrowser
             url = str(corpo.get("url") or "")
@@ -1162,7 +1168,7 @@ class Server:
         if percorso == "/api/ricarica":
             app.after(0, lambda: d.arc().carica(forza=bool(corpo.get("forza"))))
             return {"ok": True}
-        return {"ok": False, "errore": "azione sconosciuta"}
+        return {"ok": False, "errore": lingua.t("server.azione_sconosciuta")}
 
     # ------------------------------------------------------------------ la finestra
     def apri_finestra(self):

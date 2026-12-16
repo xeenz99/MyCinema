@@ -420,5 +420,22 @@
   "phonepage.create": "Crea",
   "phonepage.use_folder": "Usa questa cartella",
   "phonepage.pairing": "Associo…",
-  "phonepage.connected_wifi": "Collegato via Wi-Fi!"
+  "phonepage.connected_wifi": "Collegato via Wi-Fi!",
+  "phonepage.auto": "Sincronizza da solo",
+  "phonepage.auto_desc": "Solo quando nella cartella ci sono file nuovi, appena finiscono di arrivare. Se non c'è niente di nuovo il telefono non viene disturbato.",
+  "phonepage.next_episodes": "Solo i prossimi 3 episodi da vedere e i film non visti",
+  "phonepage.next_desc": "Man mano che guardi arrivano da soli i successivi.",
+  "phonepage.remove_watched": "Togli dal telefono quello che hai già visto",
+  "phonepage.remove_watched_desc": "Un episodio quando hai visto anche quello dopo, un film appena visto (solo i file copiati da MyCinema).",
+  "phonepage.notify_watched": "Notifica «✓ L'ho visto» per ogni video copiato",
+  "phonepage.notify_watched_desc": "Per quando guardi con VLC o il lettore del telefono. Servono le notifiche ntfy (Impostazioni).",
+  "phonepage.ask_watched": "Chiedi «L'ho visto» per quelli già sul telefono",
+  "phonepage.rename_sort": "Rinomina e ordina per serie e stagione",
+  "phonepage.folder_format": "Serie TV › Nome › Stagione 01",
+  "phonepage.episode_title": "Metti il titolo dell'episodio nel nome",
+  "phonepage.episode_example": "es. «Dark - S01E03 - Passato e presente»",
+  "phonepage.rename_pc": "Sistema i nomi anche nella cartella del PC",
+  "phonepage.undo_preview": "Si può annullare dall'anteprima.",
+  "phonepage.stop_after_current": "Mi fermo dopo il file in corso",
+  "phonepage.enabling_wifi": "Attivo il Wi-Fi: guarda il registro"
 }

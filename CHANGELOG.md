@@ -1,5 +1,11 @@
 # Registro delle modifiche
 
+
+## In collaudo · 1.8.0-beta.13
+
+- Integrati i cataloghi IT/EN, le preferenze di lingua, le pagine web, i dialoghi Android e i testi dell’installer.
+- I controlli ravvicinati degli aggiornamenti ora condividono l’ultima risposta recente. Attesa automatica dopo un limite GitHub e messaggio localizzato.
+
 ## [1.8.0-beta.12](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.12) · 16 dicembre 2026
 
 - [Collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49898176324) superato. Installazione Windows dalle versioni 1.7.3, 1.7.9, 1.7.14 e beta.11 e verifica del ritorno alle tre installazioni versionate. Distribuiti insieme installer e APK come pre-release.

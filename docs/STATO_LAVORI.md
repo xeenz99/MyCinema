@@ -34,3 +34,11 @@ Chrome con Playwright, dati locali simulati e chiamate di rete intercettate. Le 
 La beta.12 e il tag bbcac40 sono verificati. Il ramo di localizzazione termina a b8e9fc0. Il confronto preliminare con l’hardening ha mostrato conflitti nella web app, nel service worker e in alcune prove, oltre a modifiche ai workflow. Si integra per parti, preservando il codice e i controlli della beta.12.
 
 Prima integrazione: motore, cataloghi IT/EN, generi, prime risposte localizzate del server e testi bilingui dell’installer. Verifiche locali di coerenza dei cataloghi e persistenza con impostazioni simulate. I cataloghi sono nel percorso ui_web già compreso nella compilazione Windows. Prossimo passo: integrare selettore lingua, pagine web e service worker, poi completare Windows e Android. Il collaudo dell’installer resta da eseguire. Nessuna RC. Il workflow attuale rifiuta ancora una seconda beta 1.8.0 dopo la beta.12. La regola tecnica va allineata con autorizzazione prima della pubblicazione.
+
+## Candidata beta.13
+
+Integrata la web app di b8e9fc0 recuperando le traduzioni senza rimuovere i comandi e lo storico della beta.12. Verificate 16 rotte in ciascuna lingua in Edge locale. I dialoghi nativi Android hanno risorse IT/EN. Suite locale mirata su cataloghi, interfaccia, generi, accesso remoto e aggiornamenti. L’installer e l’APK devono essere costruiti e collaudati su GitHub.
+
+Controllo aggiornamenti: cache per endpoint con intervallo di cinque minuti, richieste serializzate e sospensione comune dopo il limite. Le prove simulate coprono risposte già disponibili, concorrenza, Retry-After numerico e a data, X-RateLimit-Reset e messaggi IT/EN. La precedente risposta valida resta in memoria.
+
+Lo sblocco autorizzato nel workflow ammette solo beta.13 oltre alla beta.12. Rimangono obbligatori esito del commit, Issue, note e pacchetti. Il nuovo audit segue soltanto dopo la pubblicazione.

@@ -1,4 +1,22 @@
-# Novità della versione 1.8.0-beta.12
+# Novità della versione 1.8.0-beta.13
+
+- In Impostazioni puoi scegliere italiano, inglese o la lingua di Windows. MyCinema ricorda la scelta.
+- Pagine web, player, avvisi principali, installer e finestre Android usano i nuovi testi bilingui.
+- Dopo un limite GitHub il controllo degli aggiornamenti si mette in pausa e dice quando riprovare. I risultati recenti vengono riutilizzati e un errore non cancella l’ultima risposta valida.
+
+## COSA PROVARE
+
+1. **PC** — Apri Impostazioni → Generale → Lingua. Scegli inglese, riapri MyCinema e verifica che la scelta resti.
+2. **Telefono** — Riapri la web app o l’app Android. Verifica menu, player e finestra per cambiare indirizzo, poi ripeti in italiano.
+3. **PC** — Apri la pagina Generi e il calendario. Controlla che filtri e date seguano la lingua scelta.
+4. **PC** — Esegui due controlli degli aggiornamenti ravvicinati. Il secondo deve dare lo stesso esito senza una nuova attesa di rete.
+5. **TV** — Riprendi su Jellyfin un episodio iniziato dal telefono e verifica che riparta dallo stesso punto.
+
+## Problemi noti
+
+I titoli e le descrizioni già salvati mantengono i metadati in archivio fino alla nuova scansione. Jellyfin e il browser possono avere preferenze di lingua proprie. I messaggi tecnici dei programmi esterni e le schermate classiche di emergenza possono contenere testi in italiano.
+
+## Novità della 1.8.0-beta.12
 
 - Nel player la freccia e la X sono allineate e non coprono più il titolo, anche sul telefono.
 - Il badge sotto la locandina indica gli episodi usciti, non visti e assenti dal PC. Gli episodi presenti da vedere sono contati a parte.

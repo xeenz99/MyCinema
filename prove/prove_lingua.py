@@ -74,6 +74,8 @@ class ProveLingua(unittest.TestCase):
             js = f.read()
         self.assertIn("document.documentElement.lang = LINGUA_WEB;", js)
         self.assertNotIn("document.documentElement.lang = codice;", js)
+        self.assertIn('DOMContentLoaded", async () => { await caricaLinguaWeb(); vai();', js)
+        self.assertNotIn("\ncaricaLinguaWeb();\n", js)
 
     def test_voci_menu_principale_in_inglese(self):
         lingua.imposta_lingua("en")

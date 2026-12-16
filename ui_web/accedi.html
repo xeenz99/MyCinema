@@ -66,7 +66,7 @@ async function caricaLingua() {
 function traduciErrore(errore) {
   if (errore === "PIN sbagliato.") return t("login.wrong_pin", "PIN sbagliato.");
   if (errore === "Accesso temporaneamente non disponibile.") return t("login.unavailable", "Accesso temporaneamente non disponibile.");
-  const attesa = errore.match(/^Troppi tentativi: riprova fra (\\d+) (minuto|minuti)\\.$/);
+  const attesa = errore.match(/^Troppi tentativi: riprova fra ([0-9]+) (minuto|minuti)\\.$/);
   if (attesa) return t(Number(attesa[1]) === 1 ? "login.wait_one" : "login.wait_many",
     Number(attesa[1]) === 1 ? "Troppi tentativi: riprova fra {minutes} minuto." : "Troppi tentativi: riprova fra {minutes} minuti.")
     .replace("{minutes}", attesa[1]);

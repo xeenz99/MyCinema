@@ -1702,3 +1702,4 @@ a.mini-poster { display: block; flex-shrink: 0; }
 }
 .player-torna-pieno[hidden] { display: none; }
 .player-torna-pieno svg { width: 34px; height: 34px; }
+.player-indicatore[hidden], .player-blocco[hidden], .player-blocco-avviso[hidden], .player-pip-barra[hidden], .banner-https[hidden] { display: none !important; }

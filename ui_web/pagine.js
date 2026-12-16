@@ -316,7 +316,7 @@ async function extraRiga(tipo, id, dove, trailer) {
 // finestra di un giorno: le tue serie, poi pochi consigli (i più adatti a te), con «Altri consigli»
 async function giornoUscite(data, mie, conConsigli) {
   const g = new Date(data + "T12:00");
-  const titolo = g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  const titolo = g.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
   const consigli = [];
   let pagina = 0, altri = conConsigli;
   const rigaMia = (x) => `<a class="riga" href="#/serie/${encodeURIComponent(x.id)}" data-chiudi>${miniPoster(x.poster, x.serie)}
@@ -358,13 +358,13 @@ function pagina_api(nome, extra) { return pagina(nome, extra); }
 P.uscite = () => apri(async () => {
   if (!ancoraQui("uscite")) return;
   const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
-  const az = `<label class="opzione interr-testata" title="Mostra nel calendario anche serie e film che non hai: consigliati per te, più seguiti e al cinema">
+  const az = `<label class="opzione interr-testata" title="${t("page.extra_tooltip", "Also show upcoming shows and movies you don’t have: recommended for you, popular and in cinemas")}">
       <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
-      <span class="testo-op">Consigli in uscita</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
+      <span class="testo-op">${t("page.extra_toggle", "Recommended upcoming titles")}</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
   const extra = ex.attivo && ex.pronta ? ex.voci : [];
-  if (d.senza_cartella) return paginaSenzaCartella("Uscite");
+  if (d.senza_cartella) return paginaSenzaCartella(t("menu.uscite", "Upcoming"));
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Uscite", "", "", "Scopri")}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("menu.uscite", "Upcoming"), "", "", t("menu.scopri", "Discover"))}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
     window.timerPagina = setTimeout(P.uscite, 4000);
     return;
   }
@@ -372,7 +372,8 @@ P.uscite = () => apri(async () => {
   const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
   const giorni = Array.from({ length: 30 }, (_, k) => { const g = new Date(oggi); g.setDate(g.getDate() + k); return g; });
   const iso = (g) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, "0")}-${String(g.getDate()).padStart(2, "0")}`;
-  const nomiG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+  const locale = document.documentElement.lang === "en" ? "en-US" : "it-IT";
+  const nomiG = giorni.slice(0, 7).map(g => g.toLocaleDateString(locale, { weekday: "short" }));
   const perGiorno = {};
   for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
   for (const x of extra) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(Object.assign({ extra: true }, x));
@@ -414,28 +415,28 @@ P.uscite = () => apri(async () => {
         <div class="u-az">${x.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
   const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Uscite"), tr("page.uscite_desc", "Cosa esce delle tue serie, e cosa ti manca."), az, tr("menu.scopri", "Scopri"))}
-    <section class="riquadro"><div class="r-testa"><h3>Prossimi 30 giorni</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
-      ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">Per vedere anche le uscite di quello che non hai serve la chiave TMDB (Impostazioni).</div>' : ""}
-      ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">Cerco serie e film in uscita che potrebbero piacerti…</div>' : ""}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
+    <section class="riquadro"><div class="r-testa"><h3>${t("page.next_30_days", "Next 30 days")}</h3>${etic(d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length + " episodi delle tue serie", "info")}${extra.length ? etic(extra.length + " da scoprire", "") : ""}</div>
+      ${ex.attivo && !ex.tmdb ? '<div class="mini-vuoto">${t("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>' : ""}
+      ${ex.attivo && ex.tmdb && !ex.pronta ? '<div class="mini-vuoto">${t("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>' : ""}
       ${calendario}${extra.length ? '<div class="leggenda-cal"><span class="g-mia"></span>Le tue serie <b class="g-legenda-tag">Per te</b>Consigliate <b class="g-legenda-tag">Popolare</b>Altre serie <b class="g-legenda-tag">Al cinema</b>Film</div>' : ""}</section>
-    ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>Da scoprire in uscita</h3>${etic("non le hai", "")}</div>
-      <p class="spiega" style="margin:4px 0 14px">Serie che stanno per uscire (prima quelle consigliate in base a cosa guardi) e film in arrivo al cinema.</p>
+    ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("page.discover_upcoming", "Discover upcoming titles")}</h3>${etic(t("page.you_dont_have_them", "You don’t have these"), "")}</div>
+      <p class="spiega" style="margin:4px 0 14px">${t("page.upcoming_explanation", "Shows coming soon (recommended first based on what you watch) and movies arriving in cinemas.")}</p>
       <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
         <a href="${esc(x.link)}" class="card-link"><div class="imm">${immagine(x.poster, x.titolo)}<span class="badge ${x.motivo === "Consigliata per te" ? "nuovo" : ""}">${esc(x.motivo)}</span>${x.voto ? `<span class="voto-angolo">★ ${esc(x.voto)}</span>` : ""}</div>
         <div class="titolo">${esc(x.titolo)}</div></a>
         <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? "al cinema" : (x.nuova ? (x.st === 1 ? "nuova serie" : `stagione ${x.st}`) : codice(x)))}</div>
         ${x.in_lista ? '<span class="badge visto">In lista</span>' : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}Da recuperare</button>`}</div>`).join("")}</div></section>` : ""}
-    ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("ultimi 30 giorni", "bad")}
-        <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + "Tutti in «Da recuperare»", 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
+    ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("page.released_missing", "Released but not in your library")}</h3>${etic(t("page.last_30_days", "last 30 days"), "bad")}
+        <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + t("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
-      : `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic("in pari", "ok")}</div><div class="mini-vuoto">Niente: hai tutti gli episodi usciti delle tue serie.</div></section>`}
-    <section class="riquadro"><div class="r-testa"><h3>In arrivo</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
-      ${arrivo || '<div class="mini-vuoto">Nessun episodio annunciato per le tue serie.</div>'}</section>
-    ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>Stato delle tue serie</h3>
-      ${d.in_corso.length ? `<div class="gruppo-titolo">In corso, nuovi episodi non ancora annunciati</div>${mini(d.in_corso)}` : ""}
-      ${d.attesa.length ? `<div class="gruppo-titolo">In attesa di rinnovo</div>${mini(d.attesa)}` : ""}
-      ${d.concluse.length ? `<div class="gruppo-titolo">Concluse</div>${mini(d.concluse)}` : ""}</section>` : ""}
+      : `<section class="riquadro"><div class="r-testa"><h3>Usciti e non li hai</h3>${etic(t("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${t("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
+    <section class="riquadro"><div class="r-testa"><h3>${t("page.coming_up", "Coming up")}</h3>${etic(d.arrivo.length + " episodi", "info")}</div>
+      ${arrivo || '<div class="mini-vuoto">${t("page.no_announced_episodes", "No announced episodes for your shows.")}</div>'}</section>
+    ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>${t("page.show_status", "Your shows’ status")}</h3>
+      ${d.in_corso.length ? `<div class="gruppo-titolo">${t("page.airing_unannounced", "Ongoing, new episodes not announced yet")}</div>${mini(d.in_corso)}` : ""}
+      ${d.attesa.length ? `<div class="gruppo-titolo">${t("page.awaiting_renewal", "Awaiting renewal")}</div>${mini(d.attesa)}` : ""}
+      ${d.concluse.length ? `<div class="gruppo-titolo">${t("page.ended", "Ended")}</div>${mini(d.concluse)}` : ""}</section>` : ""}
   </div>`;
   $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
   const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra), ex.attivo && ex.tmdb);

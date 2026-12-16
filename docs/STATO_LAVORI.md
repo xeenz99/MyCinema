@@ -8,10 +8,10 @@
 | Ramo e candidata | hardening/stabilita-1.7.x · [e487530](https://github.com/xeenz99/MyCinema/commit/e487530). I commit documentali successivi non cambiano la candidata. |
 | Avanzamento | 2 fasi su 4 (50%). Integrazione e verifiche mirate completate. Restano collaudo completo e pubblicazione verificata. |
 | Superato in locale | 60 prove mirate e 7 prove Generi. Cambio lingua e player in Edge. 58 misure responsive e 18 combinazioni delle schede con sfondo progressivo. Backup pre-beta di 46 file verificato. Undici prove locali sulla correzione dei profili e sui percorsi correlati superate. |
-| GitHub | [Primo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49905803488) e [secondo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49908458150) falliti nei controlli Windows. Correzioni incluse in a4a2cb6. [Terzo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49910704948) fallito in preparazione di una prova sui profili. [Nuovo collaudo di e487530](https://github.com/xeenz99/MyCinema/actions/runs/49913024742) in corso. |
+| GitHub | [Primo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49905803488) e [secondo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49908458150) falliti nei controlli Windows. Correzioni incluse in a4a2cb6. [Terzo collaudo](https://github.com/xeenz99/MyCinema/actions/runs/49910704948) fallito in preparazione di una prova sui profili. [Collaudo di e487530](https://github.com/xeenz99/MyCinema/actions/runs/49913024742) fallito in avvio della prova DevTools. Correzione verificata in Edge locale. |
 | File | core/lingua.py, core/aggiornamenti.py, core/ui_web*.py, ui_web, installer/MyCinema.iss, Android, prove pertinenti e NOVITA.md. |
 | Problemi aperti | Il collaudo completo deve confermare le correzioni. Apparecchi fisici non verificati. Le schermate classiche di emergenza e i messaggi di programmi esterni possono mostrare testo italiano. |
-| Prossimo passo | Attendere il collaudo 49913024742 di e487530. Verificare l’esito sul riferimento esatto e le Issue. Solo se verdi inviare il tag v1.8.0-beta.13 e verificare la pre-release, installer e APK. |
+| Prossimo passo | Attendere il nuovo collaudo dopo la correzione di DevTools. Verificare l’esito sul riferimento esatto e le Issue. Solo se verdi inviare il tag v1.8.0-beta.13 e verificare la pre-release, installer e APK. |
 | Modello | Sol Medium. Sol High solo se emerge una regressione complessa. |
 
 
@@ -65,3 +65,5 @@ Correzione grafica aggiunta alla candidata: i livelli di sfondo su PC e telefono
 Nel secondo collaudo la prova Generi partiva prima del caricamento della lingua. È stata messa dopo l’inizializzazione del catalogo. Edge locale ha poi superato il controllo del collegamento e dell’etichetta accessibile e tutte le 58 misure previste a 390 e 412 px. Questi esiti sono locali. La pubblicazione richiede ancora il nuovo collaudo integrale di GitHub.
 
 Nel terzo collaudo la cartella temporanea dei profili era già stata creata quando la prova tentava di crearla. La prova ora espone LOCALAPPDATA solo dopo aver preparato le impostazioni simulate. Le asserzioni di isolamento restano invariate.
+
+Su e487530 Edge ha creato DevToolsActivePort prima di renderlo leggibile e Windows ha negato l’apertura. La prova attende una porta valida entro lo stesso limite di 30 secondi. Il controllo locale del menu, dei pannelli, del backup e della navigazione delle Impostazioni è passato.

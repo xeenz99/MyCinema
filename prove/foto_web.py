@@ -500,15 +500,23 @@ def verifica_impostazioni_dom():
 
     try:
         attivo = os.path.join(profilo, "DevToolsActivePort")
-        scadenza = time.time() + 30
-        while time.time() < scadenza and not os.path.exists(attivo):
+        scadenza = time.monotonic() + 30
+        porta = None
+        while time.monotonic() < scadenza:
             if proc.poll() is not None:
                 raise AssertionError("Edge si è chiuso prima di avviare DevTools")
+            try:
+                # Su Windows Edge può creare il file prima di rilasciarne l'accesso.
+                with open(attivo, encoding="utf-8") as f:
+                    candidata = int(f.readline().strip())
+                if 0 < candidata <= 65535:
+                    porta = candidata
+                    break
+            except (FileNotFoundError, PermissionError, ValueError):
+                pass
             time.sleep(.2)
-        if not os.path.exists(attivo):
-            raise AssertionError("DevToolsActivePort non creato da Edge")
-        with open(attivo, encoding="utf-8") as f:
-            porta = int(f.readline().strip())
+        if porta is None:
+            raise AssertionError("DevToolsActivePort non leggibile entro 30 secondi")
         scadenza = time.time() + 35
         pagina_target = None
         while time.time() < scadenza:

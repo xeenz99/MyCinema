@@ -23,5 +23,10 @@
   "impostazioni.notifiche": "Notifications",
   "impostazioni.telefono": "Phone",
   "impostazioni.profili": "Profiles",
-  "impostazioni.backup": "Backups & Versions"
+  "impostazioni.backup": "Backups & Versions",
+  "lingua.titolo": "App language",
+  "lingua.descrizione": "Applies immediately. “Follow Windows” uses the PC display language.",
+  "lingua.windows": "Follow Windows",
+  "lingua.italiano": "Italian",
+  "lingua.inglese": "English"
 }

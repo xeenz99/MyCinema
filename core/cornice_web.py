@@ -6,6 +6,7 @@ in cima e la parte alta dell'app fa da barra: trascinandola si chiede a Windows 
 Se qualcosa non va resta la barra di Windows, colorata scura come l'app.
 """
 import logging
+import threading
 import sys
 
 WINDOWS = sys.platform == "win32"
@@ -216,9 +217,25 @@ class ApiFinestra:
             self._cornice.chiudi()
 
     def schermo_intero(self, si):
+        """Entra o esce dallo schermo intero nel thread della finestra e aspetta che sia fatto (al massimo 3 s):
+        il thread della finestra esegue in modo asincrono e non restituisce valori."""
         if not self._cornice:
             return False
-        return bool(self._nel_thread(lambda: self._cornice.schermo_intero(bool(si))))
+        fatto = threading.Event()
+
+        def lavoro():
+            try:
+                self._cornice.schermo_intero(bool(si))
+            except Exception:
+                logging.exception("schermo intero della finestra")
+            finally:
+                fatto.set()
+        self._nel_thread(lavoro)
+        fatto.wait(3)
+        return self.schermo_intero_stato()
+
+    def schermo_intero_stato(self):
+        return bool(self._cornice and getattr(self._cornice, "_pieno", None) is not None)
 
 
 def hwnd_finestra(w, titolo):

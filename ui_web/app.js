@@ -1510,7 +1510,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
   let timerComandi = null, eraNascosto = false;
-  const sovrapposti = () => matchMedia("(max-height: 560px)").matches;   // comandi sopra il video
+  const sovrapposti = () => matchMedia("(max-height: 560px)").matches || PC_PIENO;   // comandi sopra il video
   const mostraComandi = () => {
     root.classList.remove("comandi-nascosti");
     clearTimeout(timerComandi);
@@ -1965,8 +1965,11 @@ function cornicePc() { return document.body.classList.contains("cornice") && win
 async function schermoInteroPc(si) {
   const f = cornicePc();
   if (!f || !f.schermo_intero) return false;
-  try { PC_PIENO = !!(await f.schermo_intero(!!si)); } catch (e) { PC_PIENO = false; }
+  // lo stato vero lo decide la finestra (Python): dopo ogni cambio si rilegge, così non si disallinea mai
+  try { await f.schermo_intero(!!si); } catch (e) { /* niente */ }
+  try { PC_PIENO = !!(await f.schermo_intero_stato()); } catch (e) { PC_PIENO = false; }
   document.body.classList.toggle("pc-pieno", PC_PIENO);
+  if (PLAYER && PLAYER.root) PLAYER.root.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse" }));
   return true;
 }
 function alternaSchermoIntero(root) {

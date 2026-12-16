@@ -1,4 +1,13 @@
-# Novità della versione 1.8.0-beta.8
+# Novità della versione 1.8.0-beta.9
+
+Correzioni allo schermo intero sul PC.
+
+- **Schermo intero vero sul PC:** il video riempie tutto il monitor da bordo a bordo; titolo e comandi stanno sopra il video e spariscono dopo 3 secondi senza muovere il mouse (cursore compreso). Muovi il mouse per farli tornare.
+- **Si entra e si esce quante volte vuoi:** prima, dopo la prima uscita lo schermo intero non funzionava più.
+- **Tornano i pulsanti della finestra** (riduci, ingrandisci, chiudi): sparivano dopo essere usciti dallo schermo intero.
+- **«+N» delle stagioni più facile da toccare** sul telefono.
+
+## Novità della 1.8.0-beta.8
 
 Ottava beta della 1.8.0: correzioni al player sul PC e a «Continua a guardare».
 

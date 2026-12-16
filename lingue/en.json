@@ -206,5 +206,18 @@
   "web.nessun_episodio": "No episodes available",
   "web.nessun_episodio_stagione": "There are no episodes recorded for this season.",
   "web.nessuna_trama": "No plot available.",
-  "web.guarda_su": "Play on…"
+  "web.guarda_su": "Play on…",
+  "page.da_recuperare_desc": "Things you want to get. Once they arrive, I'll remove them automatically.",
+  "web.scheda": "Details",
+  "web.togli": "Remove",
+  "page.lista_vuota": "Your list is empty",
+  "page.lista_vuota_desc": "On a show's page, tap “+ Missing” for episodes you don't have, or “+ To watch” in Recommended.",
+  "web.dove_guardarlo": "Where to watch",
+  "page.in_lista": "In list",
+  "page.nessun_altro_titolo_uscita": "No more titles are coming out on this day.",
+  "web.cerco": "Searching…",
+  "page.altri_consigli": "More recommendations",
+  "web.aggiorna": "Refresh",
+  "page.controllo_uscite": "Checking upcoming episodes for your shows…",
+  "page.uscite_desc": "What's coming out for your shows, and what you're missing."
 }

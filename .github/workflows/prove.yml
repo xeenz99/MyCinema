@@ -85,6 +85,8 @@ jobs:
           "Suite completa: $full"
           "File modificati: $($files -join ', ')"
       - run: python -m pip install -r requisiti.txt
+      - name: Controllo cataloghi di traduzione
+        run: python prove/controlla_traduzioni.py
       - name: Prove unitarie (tutti i file prove_*.py con unittest, trovati da soli)
         shell: pwsh
         run: |

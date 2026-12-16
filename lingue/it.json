@@ -48,5 +48,12 @@
   "server.dispositivi_non_disponibili": "Dispositivi non disponibili",
   "server.episodio_non_in_libreria": "Questo episodio non è nella libreria",
   "server.solo_pc": "Si fa dal PC",
-  "server.azione_sconosciuta": "Azione sconosciuta"
+  "server.azione_sconosciuta": "Azione sconosciuta",
+  "notifica.raccolta.titolo": "Raccolta: da controllare 📥",
+  "notifica.raccolta.ok": "✓ Va bene",
+  "notifica.raccolta.no": "Lascia stare",
+  "notifica.telefono.pronto": "Pronto sul telefono 📲",
+  "notifica.telefono.pronti": "Pronti sul telefono 📲",
+  "notifica.telefono.singolo": "Quando l'hai finito, tocca «L'ho visto»: lo tolgo dal telefono e ti copio il successivo.",
+  "notifica.telefono.gruppo": "Quando ne finisci uno, tocca il suo «✓»."
 }

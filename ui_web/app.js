@@ -1881,12 +1881,14 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
-async function preparaSveglia() {
+async function preparaSveglia(tentativo = 0) {
   if (!ANDROID) return;
   try {
     const d = await pagina("telefono_web");
-    if (d && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(d.mac || "")) android("memorizzaSveglia", d.mac);
+    if (d && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(d.mac || "")) { android("memorizzaSveglia", d.mac); return; }
   } catch (e) { /* niente */ }
+  // il PC legge il MAC in sottofondo (qualche secondo): si riprova
+  if (tentativo < 5) setTimeout(() => preparaSveglia(tentativo + 1), 8000);
 }
 
 // ------------------------------------------------------------------ telefono: indirizzo sicuro

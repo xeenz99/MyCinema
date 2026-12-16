@@ -512,6 +512,12 @@ class Server:
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
 
+    ultimo_telefono = 0.0
+
+    def telefono_attivo(self, secondi=10 * 60):
+        """True se il telefono (web app o app Android) ha usato MyCinema negli ultimi «secondi»."""
+        return bool(self.ultimo_telefono) and time.monotonic() - self.ultimo_telefono < secondi
+
     def _sessione_ok(self, cookie):
         tok = ""
         for parte in (cookie or "").split(";"):
@@ -641,6 +647,10 @@ class Server:
             return False
         self.httpd_tel.daemon_threads = True
         self.httpd_tel.remoto = True
+        try:   # il MAC per «Sveglia il PC» si legge subito in sottofondo, così è pronto alla prima richiesta del telefono
+            self.pagine._mac_pc()
+        except Exception:
+            logging.debug("MAC per il risveglio", exc_info=True)
         threading.Thread(target=self.httpd_tel.serve_forever, daemon=True, name="ui-web-telefono").start()
         return True
 
@@ -837,6 +847,7 @@ class Server:
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                     if self.remoto:
                         corpo["_remoto"] = True
+                        server.ultimo_telefono = time.monotonic()
                     return self._manda(200, server.azione(u.path, corpo))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
@@ -861,6 +872,7 @@ class Server:
                 from core import media, streaming
                 if self.remoto:
                     q["_remoto"] = ["1"]
+                    server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo
                 arg = (lambda k: (q.get(k) or [""])[0])
                 if percorso.startswith("/api/video/"):
                     if self.remoto and not self._origine_video_ok():

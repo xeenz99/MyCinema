@@ -3419,6 +3419,14 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         from core import attivita as reg, raccolta as rac
         if reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False):
             return
+        # chi usa MyCinema dal telefono (anche solo per sfogliare) o guarda col player non deve trovarsi il PC a riposo
+        try:
+            ui = getattr(app, "ui", None)
+            if ui is not None and (ui.telefono_attivo(max(minuti, 10) * 60)
+                                   or (getattr(ui, "_player", None) is not None and ui._player.in_uso())):
+                return
+        except Exception:
+            logging.debug("telefono/player per il riposo", exc_info=True)
         if streaming.qualcuno_su_jellyfin(600) or streaming.schermo_intero_attivo():
             return
         tel = app.pagine.get("sincronizza") if hasattr(app.pagine, "get") else None

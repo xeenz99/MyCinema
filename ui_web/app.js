@@ -807,7 +807,7 @@ function paginaGenere(genere) {
       const t = scoperta[i];
       if (!t || !t.voce) return;
       const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_lista", "In list")}</span>`; avviso(tr("web.aggiunto_lista", "{title} added to To Catch Up").replace("{title}", t.titolo)); }
     }));
   })();
 }
@@ -905,17 +905,17 @@ async function cercaOnline(testo) {
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
 function cardOnline(t, rif) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
-  const sotto = [t.anno, t.tipo === "film" ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV"].filter(Boolean).join(" · ");
+  const sotto = [t.anno, t.tipo === "film" ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")].filter(Boolean).join(" · ");
   if (t.link) {
-    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? "Visto" : "Ce l'hai"}</span>${voto}</div>
+    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? tr("web.visto", "Watched") : tr("web.ce_lhai", "You have it")}</span>${voto}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
   }
   const vai = linkTitolo(t.tipo, t.voce && t.voce.tmdb_id);
   const ap = (x) => vai ? `<a href="${vai}" class="card-link">${x}</a>` : x;
   return `<div class="card card-online">${ap(`<div class="imm">${immagine(t.poster, t.titolo)}${voto}
-      ${t.visto ? '<span class="badge visto">Visto</span>' : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? "Visto, non è più sul PC" : "Non ce l'hai"}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+      ${t.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? tr("web.stato_visto_pc", "Watched, no longer on PC") : tr("web.non_ce_lhai", "You don't have it")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div>`)}<div class="sotto">${esc(sotto)}</div>
-    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da recuperare</button>`}</div>`;
+    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">${tr("web.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}${tr("menu.da_recuperare", "To Catch Up")}</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ player web locale

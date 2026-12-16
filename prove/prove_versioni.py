@@ -36,6 +36,51 @@ class ProveConfrontoVersioni(unittest.TestCase):
         self.assertEqual(chiavi, sorted(chiavi))
         self.assertTrue(all(a < b for a, b in zip(chiavi, chiavi[1:])))
 
+    def test_ordine_identico_nell_app_e_su_windows(self):
+        versioni = ["1.8.0-beta.9", "1.8.0-beta.10", "1.8.0-beta.11", "1.8.0-beta.12",
+                    "1.8.0-rc.1", "1.8.0-rc.2", "1.8.0-rc.9", "1.8.0",
+                    "1.9.0-beta.01", "1.9.0-beta.02", "1.9.0-beta.10"]
+        for versione, seguente in zip(versioni, versioni[1:]):
+            with self.subTest(versione=versione):
+                self.assertTrue(aggiornamenti._piu_nuova(seguente, versione))
+                a, b = [tuple(map(int, aggiornamenti.versione_windows(v).split(".")))
+                        for v in (versione, seguente)]
+                self.assertEqual(len(a), 4)
+                self.assertLess(a, b)
+        self.assertEqual(aggiornamenti.numero("v1.9.0-beta.01"), aggiornamenti.numero("1.9.0-beta.1"))
+        self.assertEqual(aggiornamenti.versione_windows("1.8.0-rc.1"), "1.8.0.65526")
+        for suffisso in ("rc.0", "rc.01", "rc.10", "beta.00", "beta.65526"):
+            self.assertIsNone(aggiornamenti.numero("1.8.0-" + suffisso))
+
+    def test_passaggio_automatico_da_beta_a_rc_e_stabile(self):
+        for attuale, nuova, prova in [
+            ("1.8.0-beta.11", "1.8.0-beta.12", True),
+            ("1.8.0-beta.11", "1.8.0-rc.1", True),
+            ("1.8.0-beta.12", "1.8.0-rc.1", True),
+            ("1.8.0-rc.1", "1.8.0-rc.2", True),
+            ("1.8.0-rc.2", "1.8.0", False),
+            ("1.9.0-beta.01", "1.9.0-beta.02", True),
+        ]:
+            prossima = release("v" + nuova, prerelease=prova)
+            prossima["assets"] = [{"name": "setup.exe", "browser_download_url": "https://example.test/a"}]
+            with (self.subTest(attuale=attuale), patch.object(aggiornamenti, "VERSIONE", attuale),
+                  patch.object(aggiornamenti, "repo", return_value="prova/repo"),
+                  patch.object(aggiornamenti, "installato", return_value=True),
+                  patch.object(aggiornamenti.urllib.request, "urlopen",
+                               return_value=risposta_github([prossima]))):
+                info = aggiornamenti.controlla()
+                self.assertEqual(info["versione"], nuova)
+                self.assertEqual(info["beta"], prova)
+
+    def test_rc_con_flag_errato_esclusa_anche_da_latest(self):
+        for attuale, canale in [("1.7.14", "stabile"), ("1.8.0-beta.12", "beta")]:
+            errata = release("v1.8.0-rc.1")
+            with (patch.object(aggiornamenti, "VERSIONE", attuale),
+                  patch.object(aggiornamenti, "repo", return_value="prova/repo"),
+                  patch.object(aggiornamenti.urllib.request, "urlopen",
+                               return_value=risposta_github(errata if canale == "stabile" else [errata]))):
+                self.assertIsNone(aggiornamenti.controlla(canale=canale))
+
     def test_tag_con_o_senza_v(self):
         self.assertEqual(aggiornamenti.numero("v1.8.0-beta.2"),
                          aggiornamenti.numero("1.8.0-beta.2"))
@@ -136,7 +181,7 @@ class ProveConfrontoVersioni(unittest.TestCase):
             self.assertIsNone(aggiornamenti.controlla(canale="beta"))
 
     def test_versione_windows_numerica(self):
-        self.assertEqual(aggiornamenti.versione_windows("1.8.0"), "1.8.0.0")
+        self.assertEqual(aggiornamenti.versione_windows("1.8.0"), "1.8.0.65535")
         self.assertEqual(aggiornamenti.versione_windows("v1.8.0-beta.1"), "1.8.0.1")
         self.assertEqual(aggiornamenti.versione_windows("1.8.0-beta.12"), "1.8.0.12")
         with self.assertRaises(ValueError):

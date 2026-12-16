@@ -60,7 +60,7 @@ def avvisa_beta(versione, novita, *, da_provare):
     """Solo per chi pubblica, dopo la verifica della release. Usa una sintesi pubblica."""
     if not da_provare:
         return "Beta interna, nessuna notifica."
-    if not re.fullmatch(r"\d+\.\d+\.\d+-beta\.\d+", versione):
+    if not re.fullmatch(r"\d+\.\d+\.\d+-(?:beta\.\d+|rc\.[1-9])", versione):
         return "Notifica non inviata, versione beta non valida."
     sintesi = " ".join(novita.split())
     if not sintesi or len(sintesi) > 250 or re.search(
@@ -72,7 +72,8 @@ def avvisa_beta(versione, novita, *, da_provare):
             return "Notifica non inviata, argomento ntfy non configurato."
         if not attive():
             return "Notifica non inviata, notifiche ntfy disattivate."
-        if invia(f"Nuova beta MyCinema {versione}", f"{sintesi}\n{link}",
+        tipo = "RC" if "-rc." in versione else "beta"
+        if invia(f"Nuova {tipo} MyCinema {versione}", f"{sintesi}\n{link}",
                  click=link, attendi=True, priorita=4):
             return "Notifica accettata da ntfy."
     except Exception:

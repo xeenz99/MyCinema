@@ -38,13 +38,29 @@ def imposta_repo(nome):
         json.dump({"repo": nome.strip()}, f)
 
 
+BETA, RC, STABILE = range(3)
+# Le ultime dieci revisioni Windows sono riservate a rc.1–9 e alla stabile.
+ULTIMA_BETA = 65525
+
+
 def _chiave_versione(valore):
-    """Chiave SemVer per stabili e beta: beta.N precede la stabile corrispondente."""
-    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
+    """Ordina per versione, poi beta < rc < stabile e progressivo numerico."""
+    m = re.fullmatch(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(beta|rc)\.([0-9]+))?",
+                     str(valore or ""), re.I)
     if not m:
         return None
-    major, minor, patch, beta = m.groups()
-    return (int(major), int(minor), int(patch), 0 if beta is not None else 1, int(beta or 0))
+    principale, secondaria, correzione, canale, progressivo = m.groups()
+    fase = {"beta": BETA, "rc": RC, "": STABILE}[(canale or "").lower()]
+    try:
+        base = tuple(map(int, (principale, secondaria, correzione)))
+        indice = int(progressivo or 0)
+    except ValueError:
+        return None
+    if max(base) > 65535 or (fase == BETA and not 1 <= indice <= ULTIMA_BETA):
+        return None
+    if fase == RC and (len(progressivo) != 1 or not 1 <= indice <= 9):
+        return None
+    return (*base, fase, indice)
 
 
 def numero(v):
@@ -65,13 +81,12 @@ def installato():
 
 def versione_windows(valore):
     """Converte una versione MyCinema in quattro componenti numeriche per VersionInfoVersion."""
-    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", str(valore or ""), re.I)
-    if not m:
+    chiave = _chiave_versione(valore)
+    if chiave is None:
         raise ValueError("Versione MyCinema non valida per Windows")
-    componenti = tuple(int(x or 0) for x in m.groups())
-    if any(x > 65535 for x in componenti):
-        raise ValueError("Componente versione oltre il limite numerico Windows")
-    return ".".join(str(x) for x in componenti)
+    principale, secondaria, correzione, fase, indice = chiave
+    revisione = {BETA: indice, RC: ULTIMA_BETA + indice, STABILE: 65535}[fase]
+    return f"{principale}.{secondaria}.{correzione}.{revisione}"
 
 
 def _tag_versione(rel):
@@ -89,19 +104,21 @@ def _info_release(rel, beta=False):
 
 
 def controlla(timeout=10, canale="stabile"):
-    """Le stabili usano latest; le beta seguono automaticamente beta successive o stabile finale."""
+    """Le stabili usano latest; beta e RC seguono il canale di prova fino alla stabile."""
     r = repo()
     if not r:
         raise RuntimeError("Repository degli aggiornamenti non impostato.")
     attuale = _chiave_versione(VERSIONE)
-    if canale == "stabile" and attuale is not None and attuale[3] == 0:
+    if canale == "stabile" and attuale is not None and attuale[3] != STABILE:
         canale = "beta"
     if canale == "stabile":
         req = urllib.request.Request(f"https://api.github.com/repos/{r}/releases/latest", headers=UA)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             rel = json.loads(resp.read().decode())
         versione = _tag_versione(rel)
-        if rel.get("draft") or rel.get("prerelease") or not versione or not _piu_nuova(versione, VERSIONE):
+        if rel.get("draft") or rel.get("prerelease") or not versione:
+            return None
+        if _chiave_versione(versione)[3] != STABILE or not _piu_nuova(versione, VERSIONE):
             return None
         return _info_release(rel)
     if canale != "beta":
@@ -117,8 +134,8 @@ def controlla(timeout=10, canale="stabile"):
         if not versione or not _piu_nuova(versione, VERSIONE):
             continue
         beta = bool(rel.get("prerelease"))
-        # Non fidarsi del solo flag GitHub: tag beta e flag prerelease devono concordare.
-        if beta != ("-beta." in versione.lower()):
+        # Non fidarsi del solo flag GitHub: tag di prova e flag prerelease devono concordare.
+        if beta != (_chiave_versione(versione)[3] != STABILE):
             continue
         info = _info_release(rel, beta=beta)
         # prima quelle con l'installer già allegato: appena pubblicata, una release resta senza per

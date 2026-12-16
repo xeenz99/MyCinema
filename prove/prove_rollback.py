@@ -95,6 +95,9 @@ class ProveRitorno(Base):
         self.assertEqual(len(copie), 1)
         self.assertEqual(json.loads((copie[0] / "visti.json").read_text()), {"serie": {}, "film": {}})
         self.assertTrue((self.dati / rollback.SEGNO_RITORNO).is_file())
+        quando = json.loads((self.dati / rollback.SEGNO_RITORNO).read_text(encoding="utf-8"))["quando"]
+        for nome in ("visti.json", "da_vedere.json", "sync_TEL.json"):
+            self.assertLessEqual((self.dati / nome).stat().st_mtime, quando + 0.001)
 
     def test_versione_scelta_esplicitamente_viene_riabilitata(self):
         self.migra()

@@ -41,6 +41,10 @@ Pubblica una beta per ogni traguardo importante verificato. Prima di pubblicare 
 
 Per la stabile servono revisione indipendente, autorizzazione esplicita, almeno 48 ore di prova senza problemi bloccanti, rollback verificato e note di rilascio. Se una release è guasta, ripristina la precedente senza cancellare lo storico.
 
+## Collaudo manuale nelle note di rilascio
+
+Da beta.14 ogni rilascio deve distinguere novità, correzioni, prove automatiche realmente eseguite, problemi noti e una sezione «Cosa provare» per l’utente. Per ogni prova manuale indicare dispositivo, prerequisiti, percorso preciso nell’interfaccia, azioni numerate, risultato atteso osservabile e comportamento da segnalare come errore. Distinguere controlli prioritari e facoltativi; indicare cosa non è stato verificato su dispositivi fisici. Concentrarsi sulle modifiche e sui rischi di regressione, senza chiedere inutilmente di riprovare tutto. Per le segnalazioni chiedere versione, dispositivo, lingua, passaggi e risultato effettivo, screenshot o log anonimizzati se disponibili. Non confondere il collaudo manuale dell’utente con il gate automatico obbligatorio.
+
 ## Ordine di lavoro
 
 1. Consolidare il regolamento e verificare la beta.12.

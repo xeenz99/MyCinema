@@ -3,6 +3,32 @@
 
 const CHIAVE = new URLSearchParams(location.search).get("t") || "";
 const TELEFONO = !CHIAVE;   // aperta da un altro dispositivo (telefono): accesso con il PIN, niente chiave
+let CATALOGO_WEB = {};
+let LINGUA_WEB = "it";
+function t(chiave, fallback = chiave) { return CATALOGO_WEB[chiave] || fallback; }
+async function caricaLinguaWeb() {
+  try {
+    const preferita = localStorage.getItem("mycinema-lingua") || "";
+    const codice = preferita === "en" ? "en" : "it";
+    const risposta = await fetch("/traduzioni/" + codice + ".json", { cache: "no-store" });
+    if (!risposta.ok) throw new Error("Catalogo non disponibile");
+    CATALOGO_WEB = await risposta.json();
+    LINGUA_WEB = codice;
+    document.documentElement.lang = codice;
+    const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
+      "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",
+      "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
+      "Cinema in tasca":"menu.cinema_in_tasca","Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
+      "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
+      "Cosa sta facendo":"menu.cosa_sta_facendo","Impostazioni":"menu.impostazioni"};
+    document.querySelectorAll("#barra a[data-pagina], #barra .separatore span").forEach(el => {
+      const span = el.querySelector("span");
+      const testo = span?.textContent.trim() || el.textContent.trim();
+      const chiave = mappa[testo];
+      if (chiave) { if (span) span.textContent = t(chiave, testo); el.title = t(chiave, testo); }
+    });
+  } catch (_) { /* ricaduta italiana */ }
+}
 if (TELEFONO) document.documentElement.classList.add("telefono");
 // gli indirizzi (trailer, siti) si aprono sul dispositivo che stai usando
 function apriUrl(url) {

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - hardening/stabilita-1.7.x
+      - "chatgpt/**"
     tags:
       - "v*"
     paths:
@@ -11,6 +12,8 @@ on:
       - "ui/**"
       - "ui_web/**"
       - "MyCinema.py"
+      - "launcher.py"
+      - "installer/**"
       - "prove/**"
       - "requisiti.txt"
       - ".github/workflows/**"
@@ -45,8 +48,9 @@ jobs:
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
           $proofFiles = Has-File '^prove/'
-          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|schermo|foto_web)\.py)$'
+          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|prove_rollback|prove_tecnico_beta3|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }
+          $tecnico = $full -or (Has-File '^(launcher\.py|core/rollback\.py|core/ui_web\.py|installer/MyCinema\.iss|prove/prove_rollback\.py|prove/prove_tecnico_beta3\.py)$')
           $sync = $full -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
           $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')
           $lifecycle = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming|percorsi_profili)\.py|ui/(sincronizza_ui|pagine_media|impostazioni)\.py|prove/(prove_ciclo_vita|prove_ui_profili|prove_percorsi_profili)\.py)$')
@@ -61,10 +65,11 @@ jobs:
 
           if ($genericCore) { $backup = $true; $restore = $true; $settings = $true; $sqlite = $true }
           $screen = $full
-          $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(ui_web/.*|prove/foto_web\.py|prove/prove_accessibilita_web\.py)$')
+          $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(core/(ui_web|ui_web_pagine|tailscale)\.py|ui_web/.*|prove/(foto_web|prove_accessibilita_web|prove_sicurezza_ui_web|prove_tailscale|prove_generi)\.py)$')
           $giro = $full -or (Has-File '^(ui_web/app\.js|prove/foto_web\.py)$')
           "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "generic_core=$($genericCore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "tecnico=$($tecnico.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "sync=$($sync.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "adb=$($adb.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "lifecycle=$($lifecycle.ToString().ToLower())" >> $env:GITHUB_OUTPUT
@@ -90,6 +95,13 @@ jobs:
           "Moduli: $($moduli.Count)"
           python -m unittest -v @moduli
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prove tecniche beta.3 (rollback, installer, Home)
+        id: tecnico
+        if: always() && steps.changes.outputs.tecnico == 'true'
+        run: |
+          python -m py_compile launcher.py core/rollback.py core/ui_web.py prove/prove_rollback.py prove/prove_tecnico_beta3.py
+          python prove/prove_rollback.py
+          python prove/prove_tecnico_beta3.py
       - name: Prove della sincronia con Jellyfin
         id: sync
         if: steps.changes.outputs.sync == 'true'
@@ -144,6 +156,21 @@ jobs:
         if: steps.changes.outputs.screen == 'true'
         continue-on-error: true
         run: python prove/schermo.py
+      - name: Sicurezza web (PIN, Origin, proxy Tailscale)
+        id: web_security
+        if: steps.changes.outputs.web == 'true'
+        continue-on-error: true
+        run: python prove/prove_sicurezza_ui_web.py
+      - name: Tailscale e PWA (comandi simulati)
+        id: web_tailscale
+        if: steps.changes.outputs.web == 'true'
+        continue-on-error: true
+        run: python prove/prove_tailscale.py
+      - name: Pagina Generi (prove dati, filtri e normalizzazione)
+        id: generi
+        if: steps.changes.outputs.web == 'true'
+        continue-on-error: true
+        run: python prove/prove_generi.py
       - name: Nuova grafica (schermate con Edge)
         id: web
         if: steps.changes.outputs.web == 'true'
@@ -168,7 +195,7 @@ jobs:
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
           Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue
       - name: Pubblica i risultati nel ramo «risultati-prove»
-        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
+        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
         shell: pwsh
         run: |
           if (-not (Test-Path risultati)) { New-Item -ItemType Directory risultati | Out-Null }
@@ -183,10 +210,10 @@ jobs:
           git add -A; git commit -qm "Risultati prove ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" risultati-prove
       - uses: actions/upload-artifact@v4
-        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
+        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
         with:
           name: risultati-prove
           path: risultati
       - name: Esito
-        if: always() && (steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure' || steps.screen.outcome == 'failure' || steps.web.outcome == 'failure' || steps.giro.outcome == 'failure')
+        if: always() && (steps.tecnico.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure' || steps.screen.outcome == 'failure' || steps.web_security.outcome == 'failure' || steps.web_tailscale.outcome == 'failure' || steps.generi.outcome == 'failure' || steps.web.outcome == 'failure' || steps.giro.outcome == 'failure')
         run: exit 1

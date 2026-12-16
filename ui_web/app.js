@@ -85,7 +85,7 @@ function metaTitolo(t) {
   if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt} stagion${nSt === 1 ? "e" : "i"}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
-  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<span class="chip">${esc(g)}</span>`);
+  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="Vedi tutti i titoli: ${esc(g)}">${esc(g)}</a>`);
   return `<div class="meta">${parti.join("")}</div>`;
 }
 
@@ -651,6 +651,118 @@ async function paginaElenco(tipo) {
     await paginaElenco(tipo);
     contenuto.querySelector(`[data-filtro="tutti"]`)?.focus();
   });
+}
+
+// ------------------------------------------------------------------ pagina genere
+// Stessa normalizzazione della ricerca: maiuscole e accenti non cambiano il confronto.
+function filtraTitoliGenere(titoli, genere, filtri = {}) {
+  const chiave = norm(genere);
+  return (titoli || []).filter((t) => (t.generi || []).some((g) => norm(g) === chiave))
+    .filter((t) => !filtri.tipo || filtri.tipo === "tutti" || t.tipo === filtri.tipo)
+    .filter((t) => {
+      const visti = Number(t.visti || 0), totale = Number(t.totale || t.episodi || 0);
+      if (filtri.stato === "da_vedere") return t.tipo === "film" ? !t.visto : visti === 0;
+      if (filtri.stato === "in_corso") return t.tipo !== "film" && visti > 0 && visti < totale;
+      if (filtri.stato === "visti") return t.tipo === "film" ? !!t.visto : totale > 0 && visti >= totale;
+      return true;
+    })
+    .filter((t) => (filtri.altri || []).every((g) => (t.generi || []).some((x) => norm(x) === norm(g))));
+}
+function filtriDaHash() {
+  const q = new URLSearchParams((location.hash.split("?")[1] || ""));
+  const tipo = ["tutti", "film", "serie", "anime"].includes(q.get("tipo")) ? q.get("tipo") : "tutti";
+  let stato = ["tutti", "da_vedere", "in_corso", "visti"].includes(q.get("stato")) ? q.get("stato") : "tutti";
+  if (tipo === "film" && stato === "in_corso") stato = "tutti";
+  return { tipo, stato, dove: q.get("dove") === "scoperta" ? "scoperta" : "pc",
+    ordina: ["voto", "anno", "recenti", "titolo"].includes(q.get("ordina")) ? q.get("ordina") : "titolo",
+    altri: q.getAll("altro") };
+}
+function aggiornaHashGenere(patch) {
+  const [percorso, query = ""] = (location.hash || "#/genere").split("?");
+  const q = new URLSearchParams(query);
+  for (const [k, v] of Object.entries(patch)) {
+    q.delete(k);
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, x));
+    else if (v !== null && v !== undefined && v !== "") q.set(k, v);
+  }
+  location.hash = percorso + (q.toString() ? "?" + q.toString() : "");
+}
+function paginaGenere(genere) {
+  return (async () => {
+    const f = filtriDaHash();
+    contenuto.innerHTML = attendi("Cerco i titoli di questo genere…");
+    let d;
+    try {
+      const qs = new URLSearchParams({ nome: "genere", genere, scoperta: f.dove === "scoperta" ? "1" : "0" });
+      d = await api("/api/pagina?" + qs.toString());
+    } catch (e) { return errorePagina(e); }
+    if (rotta().pagina !== "genere" || decodeURIComponent((location.hash.slice(2).split("?")[0].split("/").slice(1).join("/"))) !== genere) return;
+    if (d.errore) return errorePagina(new Error(d.errore));
+    if (!d.pronta) {
+      contenuto.innerHTML = attendi(d.messaggio || "La libreria non è ancora pronta…");
+      setTimeout(() => { if (rotta().pagina === "genere") paginaGenere(genere); }, 2500);
+      return;
+    }
+    const tutti = d.titoli || [];
+    const lista = filtraTitoliGenere(tutti, genere, f);
+    const ordina = (a, b) => {
+      if (f.ordina === "voto") return (Number(b.voto) || 0) - (Number(a.voto) || 0) || a.titolo.localeCompare(b.titolo);
+      if (f.ordina === "anno") return String(b.anno || "").localeCompare(String(a.anno || "")) || a.titolo.localeCompare(b.titolo);
+      if (f.ordina === "recenti") return (Number(b.aggiunto) || 0) - (Number(a.aggiunto) || 0) || a.titolo.localeCompare(b.titolo);
+      return a.titolo.localeCompare(b.titolo);
+    };
+    lista.sort(ordina);
+    const altri = [...new Map(tutti.flatMap((t) => (t.generi || []).filter((g) => norm(g) !== norm(genere))
+      .map((g) => [norm(g), g]))).values()].sort((a, b) => a.localeCompare(b, "it"));
+    const opzioni = (chiave, voci, corrente) => `<div class="genere-filtro-riga"><b>${chiave}</b><div class="filtri">${voci.map(([k, n]) =>
+      `<button type="button" data-genere-filtro="${chiave.toLowerCase()}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
+    const tipi = [["tutti", "Tutti"], ["film", "Film"], ["serie", "Serie TV"], ["anime", "Anime"]];
+    const stati = [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ...(f.tipo === "film" ? [] : [["in_corso", "In corso"]]), ["visti", "Visti"]];
+    const dove = d.tmdb ? [["pc", "Sul PC"], ["scoperta", "Anche da scoprire"]] : [["pc", "Sul PC"]];
+    const ordinamenti = [["voto", "Voto"], ["anno", "Anno"], ["recenti", "Aggiunti di recente"], ["titolo", "Titolo"]];
+    const selezionati = new Set(f.altri.map(norm));
+    const chips = altri.length ? `<div class="genere-filtro-riga"><b>Altri generi</b><div class="chip-generi">${altri.map((g) =>
+      `<button type="button" data-genere-altro="${esc(g)}" class="${selezionati.has(norm(g)) ? "attivo" : ""}" aria-pressed="${selezionati.has(norm(g))}">${esc(g)}</button>`).join("")}</div></div>` : "";
+    const scoperta = f.dove === "scoperta" && d.tmdb ? (d.scoperta || []) : [];
+    contenuto.innerHTML = `<div class="pagina pagina-elenco pagina-genere">
+      <h1>${esc(genere)}</h1>
+      <div class="sottotitolo">${lista.length} ${lista.length === 1 ? "titolo trovato" : "titoli trovati"} nella tua libreria</div>
+      <div class="genere-filtri">
+        ${opzioni("Tipo", tipi, f.tipo)}
+        ${opzioni("Stato", stati, f.stato)}
+        ${opzioni("Dove", dove, f.dove)}
+        ${opzioni("Ordina", ordinamenti, f.ordina)}
+        ${chips}
+      </div>
+      ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>`
+        : `<div class="vuoto vuoto-piccolo" role="status"><h2>Nessun titolo con questi filtri</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">Azzera filtri</button></div>`}
+      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>Da scoprire <span class="mini">${scoperta.length}</span></h2>
+        <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
+      ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire</h2><p class="spiega">${esc(d.errore_scoperta || "Nessun altro titolo trovato per questo genere.")}</p></section>` : ""}
+    </div>`;
+    $$("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
+      const [k, v] = b.dataset.genereFiltro.split(":");
+      const chiave = { tipo: "tipo", stato: "stato", dove: "dove", ordina: "ordina" }[k];
+      const valore = v === "in_corso" && f.tipo === "film" ? "tutti" : v;
+      const patch = { [chiave]: valore };
+      if (chiave === "tipo" && valore === "film" && f.stato === "in_corso") patch.stato = "tutti";
+      aggiornaHashGenere(patch);
+    }));
+    $$("[data-genere-altro]").forEach((b) => b.addEventListener("click", () => {
+      const valori = f.altri.filter((x) => norm(x) !== norm(b.dataset.genereAltro));
+      if (!selezionati.has(norm(b.dataset.genereAltro))) valori.push(b.dataset.genereAltro);
+      aggiornaHashGenere({ altro: valori });
+    }));
+    const reset = $("#b-genere-reset");
+    if (reset) reset.addEventListener("click", () => { location.hash = "#/genere/" + encodeURIComponent(genere); });
+    $$("#genere-scoperta [data-cerca-lista]").forEach((b) => b.addEventListener("click", async () => {
+      const i = Number((b.dataset.cercaLista || "").replace("genere-", ""));
+      const t = scoperta[i];
+      if (!t || !t.voce) return;
+      const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
+      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+    }));
+  })();
 }
 
 // ------------------------------------------------------------------ ricerca
@@ -1275,6 +1387,13 @@ async function vai() {
   clearInterval(window.timerPagina);
   const precedente = ultimaRotta;
   const { pagina, arg } = rotta();
+  // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
+  // conserva nodo di ricerca, gestori e posizione di scorrimento.
+  if (pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
+    ultimaRotta = location.hash || "#/impostazioni";
+    window.selezionaSezioneImpostazioni(arg || "generale", false);
+    return;
+  }
   if ((pagina === "film" || pagina === "serie") && precedente.startsWith("#/elenco/")) {
     ritornoDettaglio = precedente;
   }
@@ -1309,6 +1428,7 @@ async function vai() {
   else if (pagina === "serie") await paginaSerie(arg);
   else if (pagina === "film") await paginaFilm(arg);
   else if (pagina === "elenco" && NOMI[arg]) await paginaElenco(arg);
+  else if (pagina === "genere") await paginaGenere(arg.split("?")[0]);
   else await paginaHome();
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
@@ -1375,6 +1495,22 @@ window.addEventListener("pywebviewready", () => avviaCornice());
 // telefono: menu completo da «Altro», e si chiude scegliendo una pagina
 if (TELEFONO && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
+// Prova browser dei filtri genere: attiva solo con ?prova_generi=1 (mai nelle sessioni normali).
+if (new URLSearchParams(location.search).get("prova_generi") === "1") {
+  const finti = [
+    { tipo: "film", generi: ["Dramma"], visto: false, voto: 7 },
+    { tipo: "serie", generi: ["DRÁMMA", "Crime"], visti: 2, totale: 8, voto: 9 },
+    { tipo: "anime", generi: ["Dramma"], visti: 8, totale: 8, voto: 8 }
+  ];
+  const filtrati = filtraTitoliGenere(finti, "dràmma", { tipo: "serie", stato: "in_corso", altri: ["crime"] });
+  const chip = metaTitolo({ generi: ["Dramma"] });
+  const risultato = { chipLink: chip.includes('href="#/genere/Dramma"') && chip.includes('aria-label="Vedi tutti i titoli: Dramma"'),
+    filtroRiduce: filtrati.length === 1 && filtrati[0].tipo === "serie",
+    accentiMaiuscole: filtraTitoliGenere(finti, "dràmma", {}).length === 3 };
+  const pre = document.createElement("pre"); pre.id = "prova-generi"; pre.textContent = JSON.stringify(risultato);
+  document.body.appendChild(pre);
+}
+
 window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
@@ -1414,7 +1550,7 @@ setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api
     stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
     document.head.appendChild(stile);
   }
-  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel";
+  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu, .pagina-genere .genere-filtro-riga .filtri, .pagina-genere .genere-filtro-riga .chip-generi";
   const visibile = (el) => {
     const st = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";

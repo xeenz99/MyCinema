@@ -158,10 +158,11 @@ def _json_valido(percorso):
         return False
 
 
-def _scrivi_segno(radice, a=None):
+def _scrivi_segno(radice, a=None, quando=None):
     tmp = os.path.join(radice, SEGNO_RITORNO + ".nuovo")
+    quando = time.time() if quando is None else quando
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"quando": time.time(), "da": VERSIONE, "a": a}, f)
+        json.dump({"quando": quando, "da": VERSIONE, "a": a}, f)
     os.replace(tmp, os.path.join(radice, SEGNO_RITORNO))
 
 
@@ -181,7 +182,7 @@ def esporta_per_versione_precedente(log=print):
     radice, cartella, nomi = _file_personali_principale()
     copia = os.path.join(radice, "prima del ritorno " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
     copiati = []
-    _scrivi_segno(radice)
+    _scrivi_segno(radice)   # provvisorio (interruzione a metà = riallineamento comunque); definitivo più sotto
     for nome in nomi:
         sorgente = os.path.join(cartella, nome)
         if not os.path.isfile(sorgente) or not _json_valido(sorgente):
@@ -196,6 +197,17 @@ def esporta_per_versione_precedente(log=print):
         copiati.append(nome)
     if _impostazioni_nel_globale(radice, cartella, copia):
         copiati.append("impostazioni.json")
+    # Il segno viene creato dopo l'esportazione e non può precedere i file copiati,
+    # neppure sui filesystem Windows con timestamp a granularità ridotta.
+    quando = max([time.time()] + [
+        os.path.getmtime(os.path.join(radice, nome)) for nome in copiati
+        if os.path.isfile(os.path.join(radice, nome))
+    ])
+    globale_p = os.path.join(radice, "impostazioni.json")
+    if "impostazioni.json" in copiati and os.path.isfile(globale_p):
+        os.utime(globale_p, (quando, quando))
+        quando = max(quando, os.path.getmtime(globale_p))
+    _scrivi_segno(radice, quando=quando)
     if copiati:
         log(f"Archivi del profilo principale pronti per la versione precedente: {len(copiati)}")
     return copiati
@@ -221,10 +233,6 @@ def _impostazioni_nel_globale(radice, cartella, copia):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(globale, f, ensure_ascii=False, indent=2)
     os.replace(tmp, globale_p)
-    # stesso istante del segno: non risulta «cambiato dopo il ritorno»
-    segno = _leggi_segno(radice)
-    if segno:
-        os.utime(globale_p, (segno, segno))
     return True
 
 

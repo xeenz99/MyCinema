@@ -80,7 +80,7 @@ begin
     exit;
   end;
   if Codice <> 0 then
-    Result := 'MyCinema è ancora aperto o non ha completato il salvataggio dei dati. Attendi e riprova: l''installazione è stata annullata.';
+    Result := 'Chiudi MyCinema dall''icona vicino all''orologio (tasto destro › Esci) e riprova.';
 end;
 
 // Tiene SOLO la versione appena installata e quella precedente (per il ritorno indietro): le altre cartelle

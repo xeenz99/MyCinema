@@ -1,0 +1,65 @@
+/* MyCinema tema v1.0.0 */
+/* Tema volutamente leggero: niente blur, risorse remote o animazioni continue. */
+:root {
+  --mycinema-bg: #07070b;
+  --mycinema-surface: #111119;
+  --mycinema-surface-2: #1a1a24;
+  --mycinema-text: #f4f1ee;
+  --mycinema-muted: #b9b4c1;
+  --mycinema-orange: #ff7a3d;
+  --mycinema-pink: #ff4d6d;
+}
+/* solo lo sfondo di base: le immagini di sfondo dei titoli (backdrop) restano visibili */
+html, body, .skinBody {
+  background: var(--mycinema-bg) !important;
+  color: var(--mycinema-text) !important;
+}
+.paperList, .dialog, .formDialog, .emby-select, .emby-input {
+  background-color: var(--mycinema-surface) !important;
+  color: var(--mycinema-text) !important;
+}
+.cardBox, .cardImageContainer, .cardContent, .cardPadder {
+  border-radius: 12px !important;
+}
+.cardImageContainer {
+  overflow: hidden;
+  box-shadow: 0 5px 16px rgba(0,0,0,.28);
+}
+.cardImage {
+  border-radius: 12px !important;
+}
+.emby-button, .button-submit, .raised {
+  border-radius: 999px !important;
+}
+.button-submit, .emby-button.emby-button-raised {
+  background: linear-gradient(135deg, var(--mycinema-orange), var(--mycinema-pink)) !important;
+  color: #fff !important;
+}
+.emby-button:focus, .emby-button:focus-visible, .card:focus, .card:focus-visible,
+.emby-tab-button:focus, .emby-tab-button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--mycinema-orange) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 4px rgba(255,122,61,.28) !important;
+  transform: scale(1.035);
+  z-index: 4;
+}
+.emby-button:hover, .card:hover {
+  border-color: var(--mycinema-orange) !important;
+}
+.itemDetailPage .detailPagePrimaryContainer, .detailPageSecondaryContainer {
+  color: var(--mycinema-text) !important;
+}
+.itemDetailPage .overview, .fieldDescription,
+.paperList .listItemBodyText {
+  color: var(--mycinema-muted) !important;
+}
+/* la barra di avanzamento: fondo tenue, parte vista arancio (prima era tutta arancio e non si leggeva) */
+.itemProgressBar {
+  background-color: rgba(255,255,255,.22) !important;
+}
+.itemProgressBarForeground, .mdl-slider__background-flex .progress, .osdControls .progress {
+  background: linear-gradient(90deg, var(--mycinema-orange), var(--mycinema-pink)) !important;
+}
+.osdControls, .osdControls .buttons, .osdControls .osdTextContainer {
+  color: var(--mycinema-text) !important;
+}

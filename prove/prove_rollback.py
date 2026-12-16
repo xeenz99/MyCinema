@@ -95,6 +95,9 @@ class ProveRitorno(Base):
         self.assertEqual(len(copie), 1)
         self.assertEqual(json.loads((copie[0] / "visti.json").read_text()), {"serie": {}, "film": {}})
         self.assertTrue((self.dati / rollback.SEGNO_RITORNO).is_file())
+        quando = json.loads((self.dati / rollback.SEGNO_RITORNO).read_text(encoding="utf-8"))["quando"]
+        for nome in ("visti.json", "da_vedere.json", "sync_TEL.json"):
+            self.assertLessEqual((self.dati / nome).stat().st_mtime, quando + 0.001)
 
     def test_versione_scelta_esplicitamente_viene_riabilitata(self):
         self.migra()
@@ -221,18 +224,30 @@ class ProveRipiegoAvviatore(Base):
         self.assertEqual(set(launcher.FILE_PERSONALI), set(percorsi_profili.FILE_PERSONALI))
 
     def test_ripiego_automatico_esporta_e_poi_si_riallinea(self):
-        cartella = self.migra()
-        (self.dati / "impostazioni.json").write_text(json.dumps({"tema": "Scuro"}), encoding="utf-8")
-        (cartella / "preferenze.json").write_text(json.dumps({"ntfy_argomento": "mycinema-tel"}), encoding="utf-8")
-        copiati = launcher.esporta_dati_per_ripiego("1.8.0-beta.1", "1.7.8")
-        self.assertEqual(set(copiati), {"visti.json", "da_vedere.json", "sync_TEL.json", "preferenze.json",
-                                        "impostazioni.json"})
-        self.assertEqual(json.loads((self.dati / "impostazioni.json").read_text())["ntfy_argomento"], "mycinema-tel")
-        self.assertEqual(json.loads((self.dati / "da_vedere.json").read_text()), ["Dune"])
-        time.sleep(0.05)
-        (self.dati / "da_vedere.json").write_text(json.dumps(["Dune", "Alien"]), encoding="utf-8")
-        self.assertEqual(rollback.riallinea_dopo_ritorno(log=lambda *_: None), ["da_vedere.json", "impostazioni.json"])
-        self.assertEqual(json.loads((cartella / "da_vedere.json").read_text()), ["Dune", "Alien"])
+        for giro in range(10):
+            with self.subTest(esecuzione=giro + 1):
+                self.utente = Path(self.tmp.name) / f"utente-ripiego-{giro}"
+                self.dati = self.utente / "MyCinema"
+                self.dati.mkdir(parents=True)
+                with patch.dict(os.environ, {"LOCALAPPDATA": str(self.utente)}):
+                    cartella = self.migra()
+                    (self.dati / "impostazioni.json").write_text(json.dumps({"tema": "Scuro"}), encoding="utf-8")
+                    (cartella / "preferenze.json").write_text(json.dumps({"ntfy_argomento": "mycinema-tel"}), encoding="utf-8")
+                    copiati = launcher.esporta_dati_per_ripiego("1.8.0-beta.1", "1.7.8")
+                    self.assertEqual(set(copiati), {"visti.json", "da_vedere.json", "sync_TEL.json", "preferenze.json",
+                                                    "impostazioni.json"})
+                    self.assertEqual(json.loads((self.dati / "impostazioni.json").read_text())["ntfy_argomento"], "mycinema-tel")
+                    self.assertEqual(json.loads((self.dati / "da_vedere.json").read_text()), ["Dune"])
+                    segno = json.loads((self.dati / launcher.SEGNO_RITORNO).read_text())["quando"]
+                    for nome in copiati:
+                        self.assertLessEqual((self.dati / nome).stat().st_mtime, segno + 0.001)
+                    # Simula una modifica successiva della versione precedente in modo deterministico.
+                    legacy = self.dati / "da_vedere.json"
+                    legacy.write_text(json.dumps(["Dune", "Alien"]), encoding="utf-8")
+                    os.utime(legacy, (segno + 10, segno + 10))
+                    self.assertEqual(rollback.riallinea_dopo_ritorno(log=lambda *_: None),
+                                     ["da_vedere.json", "impostazioni.json"])
+                    self.assertEqual(json.loads((cartella / "da_vedere.json").read_text()), ["Dune", "Alien"])
 
     def test_ripiego_senza_profili_migrati_non_fa_nulla(self):
         (self.dati / "visti.json").write_text("{}", encoding="utf-8")

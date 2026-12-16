@@ -471,8 +471,82 @@ def prova_html_e_js_serviti_senza_segreti_jellyfin():
     return "HTML e JS statici serviti senza token, ID, host o percorsi Jellyfin"
 
 
+def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
+    """PIN remoto resta legato al server; gli header proxy sono fidati solo dal loopback di httpd_tel."""
+    server = object.__new__(Server)
+    server.app = server.dati = server.pagine = object()
+    server.chiave = "chiave"
+    server.httpd = server._thread_server = server.porta = server.finestra = server.httpd_tel = None
+    with patch("core.ui_web.ThreadingHTTPServer", side_effect=lambda indirizzo, gestore: ServerFinto(indirizzo, gestore)), \
+            patch("core.ui_web.impostazioni.carica", return_value={}):
+        server.avvia()
+    gestore = server._gestore
+    proxy = type("ProxyTelefono", (), {"remoto": True})()
+    server.httpd_tel = proxy
+    h = gestore.__new__(gestore)
+    h.server = proxy
+    h.client_address = ("127.0.0.1", 443)
+    h.headers = {"X-Forwarded-For": "100.101.102.103", "Tailscale-User-Login": "utente@example.test",
+                 "X-Forwarded-Proto": "https"}
+    assert h.remoto                         # 127.0.0.1 non trasforma la richiesta in locale
+    assert h._proxy_locale()
+    server._sessione_ok = lambda cookie: cookie == "mc=sessione-valida"
+    assert not h._ok({"t": "chiave"})          # anche dietro il proxy il PIN/sessione resta obbligatorio
+    h.headers["Cookie"] = "mc=sessione-valida"
+    assert h._ok({})
+    h.headers.pop("Cookie")
+    assert h._ip_pin() == "100.101.102.103|tailscale:utente@example.test"
+    assert h._https_proxy()
+    h.headers = {"X-Forwarded-For": "100.101.102.103", "X-Forwarded-Proto": "https"}
+    assert h._ip_pin() == "100.101.102.103"
+
+    # Un header falsificato da un client LAN viene ignorato, anche se il server è quello del telefono.
+    h.client_address = ("192.168.1.50", 50000)
+    h.headers = {"X-Forwarded-For": "1.2.3.4", "Tailscale-User-Login": "falso@example.test",
+                 "X-Forwarded-Proto": "https"}
+    assert not h._proxy_locale()
+    assert h._ip_pin() == "192.168.1.50"
+    assert not h._https_proxy()
+
+    # Il flag remoto dipende dal server in ascolto e non dall'indirizzo IP del peer.
+    locale = type("ServerLocale", (), {"remoto": False})()
+    h.server = locale
+    h.client_address = ("127.0.0.1", 50001)
+    assert not h.remoto
+
+    # Host e Origin HTTPS devono coincidere; il nome MagicDNS è ammesso.
+    h.server = proxy
+    h.client_address = ("127.0.0.1", 443)
+    h.headers = {"Origin": "https://my-pc.example.ts.net", "Host": "my-pc.example.ts.net"}
+    assert h._origine_ok()
+
+    # La sessione ottenuta via proxy HTTPS riceve Secure; la stessa intestazione falsificata dalla LAN no.
+    inviati = []
+    server.accedi = lambda pin, nome, ip: ("token-test", None)
+    h.path = "/api/accedi"
+    h.headers.update({"Content-Length": "13", "User-Agent": "Chrome", "X-Forwarded-Proto": "https"})
+    h.rfile = io.BytesIO(b'{"pin":"123"}')
+    h.wfile = io.BytesIO()
+    h.send_response = lambda codice: inviati.append(("status", codice))
+    h.send_header = lambda nome, valore: inviati.append((nome, valore))
+    h.end_headers = lambda: None
+    h.do_POST()
+    cookie = next(v for k, v in inviati if k == "Set-Cookie")
+    assert "; Secure" in cookie
+    h.client_address = ("192.168.1.50", 50000)
+    inviati.clear()
+    h.rfile = io.BytesIO(b'{"pin":"123"}')
+    h.wfile = io.BytesIO()
+    h.do_POST()
+    cookie = next(v for k, v in inviati if k == "Set-Cookie")
+    assert "; Secure" not in cookie
+    server.chiudi()
+    return "PIN remoto via loopback, header proxy non falsificabili dalla LAN, Origin ts.net e cookie Secure"
+
+
 if __name__ == "__main__":
     print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
+    print("OK", prova_proxy_tailscale_fidato_solo_su_loopback_telefono())
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
     print("OK", prova_origine_e_scadenza_sessione())

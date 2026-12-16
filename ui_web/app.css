@@ -136,6 +136,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--tenue); font-size: 14px; font-weight: 600; }
 .meta .voto { color: #ffd36b; }
 .meta .chip { padding: 3px 10px; border-radius: 999px; background: var(--vetro); border: 1px solid var(--bordo); font-size: 12.5px; }
+.meta a.chip { color: inherit; text-decoration: none; cursor: pointer; transition: background .18s, border-color .18s, color .18s; }
+.meta a.chip:hover { color: var(--testo); background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .35); }
+.meta a.chip:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
 .hero p.trama {
   margin: 18px 0 26px; color: #d9d4df; line-height: 1.55; font-size: 16px;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
@@ -323,6 +326,19 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 700; font-size: 13.5px; cursor: pointer;
 }
 .filtri button.attivo { background: #fff; color: #0b0b10; border-color: #fff; }
+
+/* Pagina generi: gruppi di filtri leggibili e scorrevoli anche sul telefono. */
+.pagina-genere .genere-filtri { display: grid; gap: 8px; margin: 4px 0 28px; }
+.pagina-genere .genere-filtro-riga { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.pagina-genere .genere-filtro-riga > b { flex: 0 0 104px; padding-top: 11px; color: var(--tenue); font-size: 13px; }
+.pagina-genere .genere-filtro-riga .filtri { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin: 0; padding: 2px 2px 8px; scrollbar-width: thin; }
+.pagina-genere .genere-filtro-riga .filtri button { flex: 0 0 auto; min-height: 40px; height: auto; padding: 8px 14px; white-space: nowrap; font-size: 13px; }
+.pagina-genere .genere-filtro-riga .chip-generi { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 7px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
+.pagina-genere .genere-filtro-riga .chip-generi button { flex: 0 0 auto; min-height: 40px; padding: 8px 14px; white-space: nowrap; font-size: 13px; }
+.pagina-genere .genere-filtro-riga button:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
+.pagina-genere .genere-scoperta { margin-top: 42px; }
+.pagina-genere .genere-scoperta h2 { margin: 0 0 18px; font-size: 26px; font-family: var(--font-titoli); }
+.pagina-genere .genere-scoperta .spiega { color: var(--tenue); font-size: 13px; }
 .griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 26px 18px; }
 .griglia .card { width: auto; }
 .vuoto { text-align: center; color: var(--tenue); padding: 80px 20px; }
@@ -863,6 +879,13 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 }
 
 @media (max-width: 640px) {
+  .pagina-genere .genere-filtro-riga { display: block; }
+  .pagina-genere .genere-filtro-riga > b { display: block; padding: 0 0 5px 2px; font-size: 12.5px; }
+  .pagina-genere .genere-filtro-riga .filtri,
+  .pagina-genere .genere-filtro-riga .chip-generi { width: 100%; max-width: 100%; }
+  .pagina-genere .genere-filtro-riga .filtri button,
+  .pagina-genere .genere-filtro-riga .chip-generi button { min-height: 40px; font-size: 12px; }
+  .pagina-genere .genere-scoperta h2 { font-size: 22px; }
   :root { --barra: 0px; }
   body { font-size: 15px; }
   /* Rispetta notch e area Home su iPhone/iPad senza coprire i controlli. */
@@ -1455,6 +1478,32 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-salta { bottom: auto; top: 58px; left: 12px; }
 }
 
+/* Blocco 18 — navigazione Impostazioni */
+.impostazioni-strumenti{display:flex;flex-direction:column;float:left;width:230px;gap:12px;align-items:stretch;margin:0 18px 18px 0}
+.impostazioni-cerca{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--vetro);color:var(--debole)}
+.impostazioni-cerca input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--testo);font:inherit;font-size:14px;user-select:text}
+.impostazioni-menu{display:flex;flex-direction:column;gap:7px;min-width:0}
+.impostazioni-tab{min-height:40px;padding:8px 12px;border:1px solid var(--bordo);border-radius:10px;background:var(--vetro);color:var(--testo);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.impostazioni-tab.attivo{border-color:var(--accento);background:rgba(255,122,61,.12);color:var(--testo)}
+.impostazioni-tab[hidden]{display:none!important}
+.impostazioni-contenuto{min-width:0;margin-left:248px}
+.impostazioni-pannello{min-width:0}
+.impostazioni-pannello[hidden],.impostazioni-pannello .riquadro[hidden],.impostazioni-pannello .opzione[hidden],.impostazioni-pannello .riga[hidden]{display:none!important}
+.impostazioni-titolo{margin:0 0 14px;font-size:20px}
+.impostazioni-pannello .riquadro{margin-bottom:14px}
+#impostazioni-vuoto{clear:both;padding:22px 4px;color:var(--debole)}
+@media(max-width:640px){
+ .impostazioni-strumenti{display:flex;float:none;width:auto;flex-direction:column;gap:10px;margin:0 0 14px}
+ .impostazioni-cerca{width:100%;box-sizing:border-box}
+ .impostazioni-menu{width:100%;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px;scrollbar-width:thin}
+ .impostazioni-tab{flex:0 0 auto;min-height:40px;padding:8px 11px;font-size:12px;white-space:nowrap;text-align:center}
+ .impostazioni-contenuto{margin-left:0}
+ .impostazioni-titolo{font-size:18px}
+ .impostazioni-pannello .opzione{min-width:0}
+ .impostazioni-pannello .opzione .testo-op{min-width:0}
+ .impostazioni-pannello .opzione .testo-op small{font-size:12px}
+ .impostazioni-pannello .bp,.impostazioni-pannello select{min-height:40px}
+}
 /* Pulsanti al centro del video (solo con i comandi sopra il video, cioè telefono in orizzontale) */
 .player-centro { display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center; gap: 44px;
   pointer-events: none; transition: opacity .25s; }
@@ -1506,3 +1555,11 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-comandi [data-azione="indietro"], .player-comandi [data-azione="avanti"], .player-centro [data-azione="indietro"], .player-centro [data-azione="avanti"] { position: relative; }
 /* telefono a schermo intero bloccato in orizzontale: il pulsante «schermo intero» non serve */
 .player-web.telefono-pieno [data-azione="schermo"] { display: none; }
+/* Sul telefono i generi sono pulsanti da toccare: area di almeno 32 px di altezza */
+@media (max-width: 640px) {
+  .meta a.chip { display: inline-flex; align-items: center; min-height: 32px; min-width: 40px; justify-content: center; padding: 0 12px; }
+}
+
+
+/* Stato del tema Jellyfin */
+.tema-jellyfin-errore { color: var(--attenzione) !important; margin-top: 2px !important; }

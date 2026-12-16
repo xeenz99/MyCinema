@@ -57,6 +57,8 @@ class Dati:
         self._attori_quando = 0
         self._archivio_quando = 0      # ultima ricerca TMDB dei titoli non più sul PC
         self._locandine_compattate = False
+        self._analisi_aggiunti = None
+        self._aggiunti_serie = {}
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -85,6 +87,27 @@ class Dati:
     def _id_film(titolo, anno):
         return catalogo.chiave(f"{titolo} {anno or ''}")
 
+    @staticmethod
+    def _calcola_aggiunto_serie(serie):
+        ultimo = 0
+        for episodi in serie.get("locale", {}).values():
+            for percorso in episodi.values():
+                if isinstance(percorso, str) and os.path.isfile(percorso):
+                    try:
+                        ultimo = max(ultimo, os.path.getmtime(percorso))
+                    except OSError:
+                        pass
+        return ultimo
+
+    def _prepara_aggiunti_serie(self, analisi):
+        """Calcola una volta per ogni lettura della libreria la data più recente degli episodi locali."""
+        if analisi is self._analisi_aggiunti:
+            return
+        self._analisi_aggiunti = analisi
+        self._aggiunti_serie = {
+            id(serie): self._calcola_aggiunto_serie(serie) for serie in (analisi or [])
+        }
+
     def _serie_breve(self, s):
         i = s.get("info") or {}
         eps = sum(len(v) for v in s["locale"].values())
@@ -106,11 +129,12 @@ class Dati:
                             for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
         else:
             per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
+        aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
-                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale),
+                "episodi": eps, "totale": totale, "visti": min(s.get("n_visti", 0), totale), "aggiunto": aggiunto,
                 "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
@@ -120,10 +144,14 @@ class Dati:
     def _film_breve(self, titolo, anno, percorso, info_film, d):
         from core import visti
         fi = info_film.get(percorso) or {}
+        try:
+            aggiunto = os.path.getmtime(percorso) if os.path.isfile(percorso) else 0
+        except OSError:
+            aggiunto = 0
         return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
-                "trama": fi.get("trama") or "",
-                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id")}
+                "generi": _generi.lista_it(fi.get("generi"), 4), "trama": fi.get("trama") or "",
+                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):
         a = self.arc()
@@ -144,6 +172,7 @@ class Dati:
                     "da": int(time.time() - a.iniziata) if a.iniziata and a.in_corso else 0}
         d = visti.carica()
         info_film = getattr(media.analizza_libreria, "film_info", {})
+        self._prepara_aggiunti_serie(a.analisi)
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
         film = [self._film_breve(t, an, p, info_film, d) for t, an, p in a.film or []]
@@ -248,10 +277,20 @@ class Dati:
         from core import archivio
         try:
             per_id = {x["id"]: x for x in serie_brevi}
-            archivio.ricorda(
-                {catalogo.chiave(s["nome"]): archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
-                 for s in a.analisi or []},
-                {catalogo.chiave(t): archivio.scheda_film(t, an, info_film.get(p)) for t, an, p in a.film or []})
+            precedente = archivio.carica()
+            schede_serie, schede_film = {}, {}
+            for s in a.analisi or []:
+                chiave = catalogo.chiave(s["nome"])
+                scheda = archivio.scheda_serie(s, per_id[self._id_serie(s)]["totale"])
+                scheda["generi"] = (s.get("info") or {}).get("generi") or (precedente.get("serie", {}).get(chiave) or {}).get("generi") or []
+                schede_serie[chiave] = scheda
+            for titolo, anno, percorso in a.film or []:
+                chiave = catalogo.chiave(titolo)
+                info = info_film.get(percorso) or {}
+                scheda = archivio.scheda_film(titolo, anno, info)
+                scheda["generi"] = info.get("generi") or (precedente.get("film", {}).get(chiave) or {}).get("generi") or []
+                schede_film[chiave] = scheda
+            archivio.ricorda(schede_serie, schede_film)
             ks, kf = archivio.presenti(a.analisi, a.film)
             serie, film = archivio.non_piu_sul_pc(dv, ks, kf)
         except Exception:
@@ -267,14 +306,16 @@ class Dati:
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "episodi": 0, "totale": totale,
-                "visti": x["visti"], "mancanti": 0, "per_stagione": [], "tmdb": sc.get("tmdb")})
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
+                "episodi": 0, "totale": totale, "visti": x["visti"], "mancanti": 0,
+                "per_stagione": [], "tmdb": sc.get("tmdb")})
         for x in film:
             sc = x["scheda"] or {}
             out["film"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": "film", "titolo": sc.get("titolo") or x["nome"],
                 "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or str(x.get("anno") or ""),
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "visto": True, "tmdb": sc.get("tmdb")})
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_it(sc.get("generi")),
+                "visto": True, "tmdb": sc.get("tmdb")})
         for v in out.values():
             v.sort(key=lambda t: t["titolo"].lower())
         return out
@@ -329,6 +370,10 @@ class Dati:
         s = self._trova_serie(sid)
         if not s:
             return {"errore": "Serie non trovata"}
+        if not hasattr(self, "_aggiunti_serie"):
+            self._aggiunti_serie = {}
+        if id(s) not in self._aggiunti_serie:
+            self._aggiunti_serie[id(s)] = self._calcola_aggiunto_serie(s)
         b = self._serie_breve(s)
         try:
             sc = media.scheda_serie(s["nome"], media._carica_cache()) or {}
@@ -566,6 +611,24 @@ class Server:
         impostazioni.imposta("web_sessioni", sessioni)
         return tok, None
 
+    def tailscale_stato(self):
+        """Stato di Tailscale per la pagina Telefono: si rilegge al massimo ogni 30 s (ogni lettura avvia
+        «tailscale status», e la pagina lo chiede più volte)."""
+        from core import tailscale
+        memo = getattr(self, "_tailscale_memo", None)
+        if memo and time.monotonic() - memo[0] < 30:
+            return dict(memo[1])
+        stato = tailscale.stato()
+        self._tailscale_memo = (time.monotonic(), dict(stato))
+        return stato
+
+    def tailscale_imposta(self, attivo):
+        from core import tailscale
+        self._tailscale_memo = None
+        esito = tailscale.imposta(bool(attivo))
+        self._tailscale_memo = None
+        return esito
+
     def avvia_telefono(self):
         """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""
         if getattr(self, "httpd_tel", None):
@@ -661,12 +724,37 @@ class Server:
 
             @property
             def remoto(self):
-                # Senza «server» (gestore creato a mano, come nelle prove) è il server locale: vale la chiave.
-                # Prima qui partiva un AttributeError e la richiesta finiva in un errore 500 invece del 403.
+                # Il PIN dipende dal server che ha ricevuto la richiesta, non dall'IP del peer.
                 return bool(getattr(getattr(self, "server", None), "remoto", False))
 
+            def _proxy_locale(self):
+                """Gli header Tailscale sono attendibili solo dal loopback del server del telefono."""
+                try:
+                    import ipaddress
+                    peer = ipaddress.ip_address(str(self.client_address[0]))
+                    return bool(peer == ipaddress.ip_address("127.0.0.1") and
+                                getattr(server, "httpd_tel", None) is self.server)
+                except (ValueError, AttributeError, IndexError, TypeError):
+                    return False
+
+            def _ip_pin(self):
+                intestazioni = getattr(self, "headers", None) or {}
+                if self._proxy_locale():
+                    from core.tailscale import ip_proxy_valido
+                    inoltrato = ip_proxy_valido(intestazioni.get("X-Forwarded-For"))
+                    login = str(intestazioni.get("Tailscale-User-Login") or "").strip()
+                    if login and len(login) <= 200 and not any(ord(c) < 32 for c in login):
+                        identita = "tailscale:" + login.lower()
+                        return f"{inoltrato}|{identita}" if inoltrato else identita
+                    if inoltrato:
+                        return inoltrato
+                return str(getattr(self, "client_address", ("sconosciuto",))[0])
+
+            def _https_proxy(self):
+                return self._proxy_locale() and str((getattr(self, "headers", None) or {}).get("X-Forwarded-Proto", "")).lower() == "https"
+
             def _origine_ok(self):
-                """Blocca POST cross-origin dal browser: il telefono usa sempre la stessa origine HTTP."""
+                """Blocca POST cross-origin: Origin deve coincidere con Host, anche sull'HTTPS Tailscale."""
                 try:
                     origine = urllib.parse.urlsplit((getattr(self, "headers", None) or {}).get("Origin") or "")
                     host = (getattr(self, "headers", None) or {}).get("Host") or ""
@@ -712,7 +800,7 @@ class Server:
                         corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                     except Exception:
                         corpo = {}
-                    ip = getattr(self, "client_address", ("sconosciuto",))[0]
+                    ip = self._ip_pin()
                     tok, errore = server.accedi(corpo.get("pin"), self.headers.get("User-Agent", "")[:120], ip)
                     if not tok:
                         return self._manda(200, {"ok": False, "errore": errore})
@@ -720,7 +808,7 @@ class Server:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(corpo)))
-                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax")
+                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if self._https_proxy() else ""))
                     self.end_headers()
                     self.wfile.write(corpo)
                     return None

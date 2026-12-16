@@ -242,6 +242,8 @@ def esporta_dati_per_ripiego(da_versione, a_versione):
         nomi = set(FILE_PERSONALI) | {p.name for p in cartella.glob("sync_*.json")}
     except OSError:
         return []
+    # Segno provvisorio subito, come prima: se l'avviatore si interrompe a metà copia la versione nuova
+    # sa comunque di dover riallineare (al massimo riprende copie identiche). Quello definitivo è più sotto.
     segno = radice / (SEGNO_RITORNO + ".nuovo")
     segno.write_text(json.dumps({"quando": time.time(), "da": da_versione, "a": a_versione}), encoding="utf-8")
     os.replace(segno, radice / SEGNO_RITORNO)
@@ -275,11 +277,21 @@ def esporta_dati_per_ripiego(da_versione, a_versione):
             tmp = globale_p.with_name("impostazioni.json.nuovo")
             tmp.write_text(json.dumps(globale, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, globale_p)
-            quando = json.loads((radice / SEGNO_RITORNO).read_text(encoding="utf-8"))["quando"]
-            os.utime(globale_p, (quando, quando))
             copiati.append("impostazioni.json")
     except (OSError, ValueError, KeyError):
         pass
+    # Il segno va scritto DOPO tutte le copie: su Windows i timestamp possono avere
+    # granularità al secondo e il file esportato potrebbe risultare più recente.
+    quando = max([time.time()] + [
+        (radice / nome).stat().st_mtime for nome in copiati if (radice / nome).is_file()
+    ])
+    globale_p = radice / "impostazioni.json"
+    if "impostazioni.json" in copiati and globale_p.is_file():
+        os.utime(globale_p, (quando, quando))
+        quando = max(quando, globale_p.stat().st_mtime)
+    segno = radice / (SEGNO_RITORNO + ".nuovo")
+    segno.write_text(json.dumps({"quando": quando, "da": da_versione, "a": a_versione}), encoding="utf-8")
+    os.replace(segno, radice / SEGNO_RITORNO)
     return copiati
 
 

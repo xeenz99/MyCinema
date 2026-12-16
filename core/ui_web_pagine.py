@@ -652,6 +652,125 @@ class Pagine:
             d["visti"] = sum(x["visti"] for x in d["stagioni"])
         return d
 
+    def p_genere(self, q):
+        """Titoli della libreria per genere e, su richiesta, suggerimenti TMDB non posseduti."""
+        from core import da_vedere, tmdb, visti
+        import unicodedata
+
+        genere = str((q.get("genere") or [""])[0]).strip()[:80]
+        if not genere:
+            return {"errore": "Genere non valido"}
+
+        def normalizza(testo):
+            testo = unicodedata.normalize("NFD", str(testo or "").casefold())
+            return "".join(c for c in testo if unicodedata.category(c) != "Mn")
+
+        dati = self.dati.home()
+        if not dati.get("pronta"):
+            return {"pronta": False, "messaggio": dati.get("messaggio") or "La libreria non è ancora pronta.",
+                    "errore": dati.get("errore")}
+
+        titoli = []
+        for tipo in ("serie", "anime", "film"):
+            titoli.extend(dict(x) for x in dati.get(tipo) or [])
+            titoli.extend(dict(x) for x in (dati.get("ex") or {}).get(tipo) or [])
+
+        # I film della Home possono non avere ancora i generi nella scheda breve;
+        # i titoli ex più vecchi possono precedere il salvataggio dei generi nell'archivio.
+        # Recuperiamo i dettagli solo dal PC e li conserviamo nella cache locale.
+        if tmdb.attivo():
+            aggiornamenti_generi = {"serie": {}, "film": {}}
+            for titolo in titoli:
+                if titolo.get("generi") or not titolo.get("tmdb"):
+                    continue
+                tipo_tmdb = "movie" if titolo.get("tipo") == "film" else "tv"
+                try:
+                    dettaglio = tmdb.chiama(f"/{tipo_tmdb}/{titolo['tmdb']}", durata=30 * 24 * 3600) or {}
+                    titolo["generi"] = [g.get("name") for g in dettaglio.get("genres") or [] if g.get("name")]
+                    if titolo["generi"] and titolo.get("titolo"):
+                        sezione = "film" if titolo.get("tipo") == "film" else "serie"
+                        aggiornamenti_generi[sezione][catalogo.chiave(titolo["titolo"])] = titolo["generi"]
+                except Exception:
+                    titolo["generi"] = []
+            # Conserva i generi appena recuperati anche quando un titolo diventerà «ex».
+            if any(aggiornamenti_generi.values()):
+                from core import archivio
+                archivio_locale = archivio.carica()
+                cambiato = False
+                for sezione, voci in aggiornamenti_generi.items():
+                    for chiave, generi_voce in voci.items():
+                        scheda = archivio_locale.get(sezione, {}).get(chiave)
+                        if scheda is not None and scheda.get("generi") != generi_voce:
+                            scheda["generi"] = generi_voce
+                            cambiato = True
+                if cambiato:
+                    archivio.salva(archivio_locale)
+
+        # i generi si confrontano e si mostrano in italiano (TMDB/TVmaze ne lasciano alcuni in inglese)
+        for titolo in titoli:
+            titolo["generi"] = _generi.lista_it(titolo.get("generi"))
+        trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
+        altri = {}
+        for titolo in trovati:
+            for g in titolo.get("generi") or []:
+                if normalizza(g) != normalizza(genere):
+                    altri.setdefault(normalizza(g), g)
+
+        tmdb_attivo = tmdb.attivo()
+        scoperta = []
+        errore_scoperta = ""
+        if tmdb_attivo and (q.get("scoperta") or ["0"])[0] == "1":
+            def cerca_tmdb():
+                risultati = []
+                for tipo_tmdb in ("movie", "tv"):
+                    nomi = tmdb.generi(tipo_tmdb)
+                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere)]
+                    for gid in ids:
+                        parametri = {"sort_by": "popularity.desc", "page": 1, "with_genres": gid}
+                        if tipo_tmdb == "movie":
+                            parametri["region"] = "IT"
+                        risposta = tmdb.chiama(f"/discover/{tipo_tmdb}", durata=6 * 3600, **parametri) or {}
+                        for r in risposta.get("results") or []:
+                            if not r.get("id"):
+                                continue
+                            voce = tmdb._film(r) if tipo_tmdb == "movie" else tmdb._serie_breve(r)
+                            voce["generi"] = _generi.lista_it([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
+                            risultati.append({"tipo_tmdb": tipo_tmdb, "tipo": "film" if tipo_tmdb == "movie" else
+                                              ("anime" if tmdb._anime(r) else "serie"), **voce})
+                return risultati
+
+            try:
+                candidati = self.dati._cache(f"genere_discover:{normalizza(genere)}", 6 * 3600, cerca_tmdb)
+                mio = self._miei()
+                dv = visti.carica()
+                for x in candidati:
+                    tipo_libreria = "film" if x["tipo_tmdb"] == "movie" else "serie"
+                    titolo_tmdb = x.get("titolo") or x.get("nome") or ""
+                    if mio(tipo_libreria, x["id"], titolo_tmdb):
+                        continue
+                    chiave = catalogo.chiave(titolo_tmdb)
+                    if (tipo_libreria == "film" and visti.film_visto(dv, titolo_tmdb)) or (
+                            tipo_libreria == "serie" and bool((dv["serie"].get(chiave) or {}).get("episodi"))):
+                        continue
+                    voce = {"tipo": tipo_libreria, "nome": titolo_tmdb,
+                            "anno": x.get("anno") or "", "immagine": x.get("immagine"),
+                            "trama": x.get("trama") or "", "url": x.get("url"), "tmdb_id": x["id"]}
+                    scoperta.append({"tipo": x["tipo"], "titolo": voce["nome"], "anno": voce["anno"],
+                        "voto": x.get("voto"), "trama": voce["trama"], "generi": x.get("generi") or [],
+                        "poster": _img(x.get("immagine")), "link": None, "voce": voce,
+                        "in_lista": da_vedere.contiene(voce), "visto": False})
+                # TMDB può restituire duplicati tra pagine/lingue: conserva una sola scheda per tipo e ID.
+                unici = {}
+                for x in scoperta:
+                    unici[(x["tipo"], x["voce"]["tmdb_id"])] = x
+                scoperta = list(unici.values())[:30]
+            except Exception as exc:
+                errore_scoperta = f"Ricerca TMDB non riuscita: {exc}"
+
+        return {"pronta": True, "genere": genere, "titoli": trovati,
+                "altri_generi": sorted(altri.values(), key=lambda x: x.casefold()),
+                "tmdb": tmdb_attivo, "scoperta": scoperta, "errore_scoperta": errore_scoperta}
+
     def p_cerca(self, q):
         """Ricerca globale: attori e registi (con quelli che hai), saghe (quante ne hai), titoli online."""
         from core import da_vedere, tmdb, visti
@@ -1603,7 +1722,7 @@ class Pagine:
         if q.get("_remoto"):
             # Il telefono non deve ricevere percorsi locali, credenziali o dettagli interni del backup.
             for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
-                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno"):
+                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
         return d
 
@@ -1615,7 +1734,9 @@ class Pagine:
             avvio = sfondo.avvio_attivo()
         except Exception:
             avvio = False
-        return {"versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
+        from core import tema_jellyfin
+        tema = tema_jellyfin.stato()
+        return {"jellyfin_tema": tema, "versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
                 "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
                 "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
                 "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),
@@ -1717,6 +1838,16 @@ class Pagine:
             from core import streaming
             threading.Thread(target=lambda: streaming.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}
+
+    def a_tema_jellyfin(self, c):
+        """Applica o rimuove il tema MyCinema dal branding globale di Jellyfin."""
+        from core import tema_jellyfin
+        attivo = c.get("valore") is True
+        risultato = tema_jellyfin.applica() if attivo else tema_jellyfin.togli()
+        if risultato.get("errore"):
+            return {"ok": False, "errore": risultato["errore"]}
+        return {"ok": True, "testo": "Aspetto MyCinema applicato su Jellyfin." if attivo
+                else "Aspetto MyCinema rimosso da Jellyfin."}
 
     def a_apri_url(self, c):
         url = str(c.get("url") or "")
@@ -2548,6 +2679,13 @@ class Pagine:
                 out.append({"dove": "Fuori casa (Tailscale)", "url": f"http://{fc['ip']}:{porta}"})
         except Exception:
             pass
+        try:
+            ui = getattr(self.app, "ui", None)
+            stato = ui.tailscale_stato() if ui else {}
+            if impostazioni.carica().get("web_tailscale_https") and stato.get("nome_https"):
+                out.insert(0, {"dove": "Indirizzo sicuro (HTTPS)", "url": stato["nome_https"]})
+        except Exception:
+            pass
         return out
 
     def p_telefono_web(self, q):
@@ -2555,9 +2693,22 @@ class Pagine:
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
             return {"attivo": attivo}
+        ui = getattr(self.app, "ui", None)
+        ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
+                "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts,
                 "dispositivi": [{"id": k[:10], "nome": v.get("nome", ""), "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
+
+    def a_telefono_https(self, c):
+        ui = getattr(self.app, "ui", None)
+        if not ui or not getattr(ui, "httpd_tel", None):
+            return {"ok": False, "errore": "Accendi prima MyCinema sul telefono."}
+        esito = ui.tailscale_imposta(bool(c.get("valore")))
+        if not esito.get("ok"):
+            return esito
+        impostazioni.imposta("web_tailscale_https", bool(c.get("valore")))
+        return {"ok": True, "testo": "Indirizzo HTTPS aggiornato.", "tailscale": esito}
 
     def a_telefono_web(self, c):
         """Accende o spegne MyCinema sul telefono. La prima volta apre la porta nel firewall di Windows."""

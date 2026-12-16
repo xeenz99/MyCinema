@@ -105,6 +105,35 @@ def prova_salvataggio_diretto_preserva_json_corrotto():
     return "JSON danneggiato preservato prima della sostituzione"
 
 
+
+def prova_chiavi_e_pannelli_dentro_pagina_impostazioni():
+    """Controlla il corpo della pagina reale, non la presenza di stringhe altrove nel file."""
+    with open(os.path.join(os.path.dirname(QUI), "ui_web", "pagine.js"), encoding="utf-8") as f:
+        sorgente = f.read()
+    inizio = sorgente.index("P.impostazioni =")
+    fine = sorgente.index("// ================================================================== profili", inizio)
+    blocco = sorgente[inizio:fine]
+    chiavi = (
+        "recupera_nuovi", "avvio", "sfondo", "jellyfin_guardiano",
+        "mentre_guardi", "notifiche", "ntfy_attivo", "riepilogo_settimana",
+        "auto_cancella", "cancella_finiti", "pulizia_cestino",
+        "backup_auto", "aggiorna_da_solo",
+    )
+    mancanti = [k for k in chiavi if k not in blocco]
+    assert not mancanti, f"Chiavi non presenti in P.impostazioni: {mancanti}"
+    for sezione in ("generale", "visione", "pulizia", "notifiche", "telefono", "profili", "backup"):
+        assert f'sezione("{sezione}"' in blocco, f"Sezione non costruita in P.impostazioni: {sezione}"
+    for comando in ('id="b-cart"', 'id="b-tmdb"', 'id="b-ntfy-prova"',
+                    'id="b-bk-ora"', 'id="b-bk-ripr"', 'id="b-agg"',
+                    'id="b-pulizia"', 'id="sez-telefono-web"'):
+        assert comando in blocco, f"Comando non presente nel markup di P.impostazioni: {comando}"
+    # i profili sono disegnati da sezProfili (stessa pagina): P.impostazioni deve usarla e lei ha «Aggiungi profilo»
+    assert "sezProfili(d.profili, sez)" in blocco and "collegaProfili(d.profili)" in blocco, "Profili non collegati"
+    inizio_p = sorgente.index("function sezProfili")
+    assert 'id="b-prof-agg"' in sorgente[inizio_p:sorgente.index("\nfunction ", inizio_p + 10)], "«Aggiungi profilo» perso"
+    return f"{len(chiavi)} chiavi, 7 sezioni e 9 comandi nel blocco effettivo"
+
+
 def main():
     prove = [
         prova_copia_precedente_e_recupero_json_corrotto,
@@ -112,6 +141,7 @@ def main():
         prova_json_corrotto_senza_backup_preservato,
         prova_errore_serializzazione_non_tocca_file,
         prova_salvataggio_diretto_preserva_json_corrotto,
+        prova_chiavi_e_pannelli_dentro_pagina_impostazioni,
     ]
     for fn in prove:
         dettaglio = fn()

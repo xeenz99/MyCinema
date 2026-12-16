@@ -529,18 +529,16 @@ class ProveLingua(unittest.TestCase):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "sw.js"), encoding="utf-8") as f:
             js = f.read()
-        italiano = js[js.index("} : {", js.index("const TESTI_OFFLINE")):js.index("\n};", js.index("const TESTI_OFFLINE"))]
-        self.assertIn('sveglia: "Sveglia il PC"', italiano)
-        self.assertIn('riprova: "Riprova ora"', italiano)
-        self.assertIn('indirizzo: "Cambia indirizzo"', italiano)
-        self.assertNotIn('sveglia: "Wake up PC"', italiano)
-        self.assertNotIn('riprova: "Try again"', italiano)
-        self.assertNotIn('indirizzo: "Change address"', italiano)
-        inglese = js[js.index("const TESTI_OFFLINE"):js.index("} : {", js.index("const TESTI_OFFLINE"))]
-        self.assertIn('sveglia: "Wake up PC"', inglese)
-        self.assertIn('riprova: "Try again"', inglese)
-        self.assertIn('indirizzo: "Change address"', inglese)
-
+        ramo_en, ramo_it = js.split("} : {", 1)
+        ramo_en = ramo_en[ramo_en.index("const TESTI_OFFLINE"): ] 
+        ramo_it = ramo_it[:ramo_it.index("\n};")]
+        for testo in ('sveglia: "Wake up PC"', 'riprova: "Try again"', 'indirizzo: "Change address"'):
+            self.assertIn(testo, ramo_en)
+        for testo in ('sveglia: "Sveglia il PC"', 'riprova: "Riprova ora"', 'indirizzo: "Cambia indirizzo"'):
+            self.assertIn(testo, ramo_it)
+        self.assertNotIn('sveglia: "Wake up PC"', ramo_it)
+        self.assertNotIn('riprova: "Try again"', ramo_it)
+        self.assertNotIn('indirizzo: "Change address"', ramo_it)
 
     def test_preferenza_letta_una_sola_volta_per_molte_traduzioni(self):
         # t() viene chiamata per ogni testo dell'interfaccia: le impostazioni non vanno rilette ogni volta

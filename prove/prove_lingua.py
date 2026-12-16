@@ -414,6 +414,26 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in chiavi))
 
+    def test_finestra_ripristino_backup_localizzata(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("function ripristina(")
+        fine = js.index("// ================================================================== aggiornamenti", inizio)
+        blocco = js[inizio:fine]
+        chiavi = (
+            "backup.restore_title", "backup.what_to_restore", "backup.all_myczinema",
+            "backup.all_profiles", "backup.other_profiles_unchanged",
+            "backup.restoring_profile", "backup.restore_done", "backup.none_found",
+        )
+        for chiave in chiavi:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in chiavi))
+
     def test_pagina_controllo_file_localizzata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:

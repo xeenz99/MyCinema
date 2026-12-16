@@ -1101,8 +1101,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     ["notifiche","Notifiche"],["telefono","Telefono"],["profili","Profili"],["backup","Backup e versioni"]
   ];
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
-  const linguaScelta = selettore("Lingua dell'app", "Applica subito. «Come Windows» segue la lingua di visualizzazione del PC.", "lingua", d.lingua || "auto",
-    [["auto","Come Windows"],["it","Italiano"],["en","English"]]);
+  const linguaScelta = selettore(t("lingua.titolo", "Lingua dell'app"), t("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "auto",
+    [["auto",t("lingua.windows","Come Windows")],["it",t("lingua.italiano","Italiano")],["en",t("lingua.inglese","English")]]);
   const libreria = sez("Libreria",
     voce("Cartella dei film e delle serie", `<span class="mono">${esc(d.cartella_media || "non scelta")}</span>`, bp(IC.cartella + "Cambia…", 'id="b-cart"', "piccolo"))
     + voce("Tutto in italiano (TMDB)", d.tmdb ? "Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi." : "Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri.", bp(d.tmdb ? TICK + "Attivo" : IC.chiave + "Attiva…", 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));

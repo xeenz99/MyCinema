@@ -14,7 +14,7 @@ const TESTI_OFFLINE = LINGUA_OFFLINE === "en" ? {
 } : {
   titolo: "Il PC non risponde",
   descrizione: "Forse è a riposo o MyCinema è chiuso. Riprovo da solo ogni 5 secondi: appena il PC risponde, MyCinema si riapre.",
-  sveglia: "Sveglia il PC", riprova: "Riprova ora", indirizzo: "Cambia indirizzo",
+  sveglia: "Wake up PC", riprova: "Try again", indirizzo: "Change address",
   nota: "Ho mandato il segnale di risveglio: il PC impiega di solito 10–30 secondi."
 };
 

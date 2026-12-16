@@ -1381,8 +1381,7 @@ window.controllaAvvisoAggiornamento = (versione) => {
   }
 };
 function finestraAggiornamento(a, attuale) {
-  apriModale(`MyCinema ${a.versione} è disponibile`, `<p class="nota">Tu hai la ${esc(attuale || "")}${a.dimensione ? " · download " + esc(a.dimensione) : ""}.
-    Si installa da solo e MyCinema si riapre: impostazioni, visti e libreria restano come sono.</p>
+  apriModale(t("settings.update_available_title", "MyCinema {version} is available").replace("{version}", a.versione), `<p class="nota">${t("settings.update_available_body", "You have version {current}{size}. The update installs automatically and MyCinema restarts; your settings, watched status and library stay as they are.").replace("{current}", esc(attuale || "")).replace("{size}", a.dimensione ? " · download " + esc(a.dimensione) : "")}</p>
     <div class="novita">${testoNovita(a.novita)}</div>
     <div class="piede">${bp(t("settings.update_later", "Later"), "data-chiudi", "fantasma")}${bp("⬆ " + t("settings.update_now", "Update now"), 'id="b-agg-ora"', "primario")}</div>`, true);
   $("#b-agg-ora").onclick = async () => {

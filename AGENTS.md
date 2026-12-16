@@ -23,3 +23,12 @@ Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. 
 13. Prima di ogni pubblicazione verifica le segnalazioni aperte su GitHub Issues e i risultati dell’ultimo workflow. Correggi ogni errore grave aperto prima di pubblicare.
 14. Se una release appena pubblicata fallisce il workflow o risulta rotta, procedi subito al rollback previsto dal punto 10. Ritira la release eliminandola o contrassegnandola come pre-release e ripristina la versione precedente come ultima disponibile. Solo dopo correggi il problema e pubblica una nuova beta con i controlli previsti.
 15. Per ogni errore corretto in autonomia, spiega in parole semplici nel `CHANGELOG.md` e nel resoconto finale cosa era successo e come l’hai risolto.
+16. **Beta a ogni traguardo.** Per ogni punto importante completato della roadmap, comprese nuove funzioni, correzioni importanti e modifiche a sincronizzazione, player, download, app Android o web app, esegui la prova completa e, appena il workflow è verde e i controlli previsti sono superati, pubblica subito una nuova beta con tag `vX.Y.Z-beta.N` marcata come pre-release. Non aspettare di accumulare altre modifiche e non chiedere conferma. Per testi, piccoli ritocchi grafici e correzioni minori, raggruppa le modifiche nella beta successiva senza crearne una apposta.
+
+    Scrivi le note in italiano semplice e includi sempre i seguenti elementi.
+
+    - Cosa è cambiato.
+    - Una sezione «COSA PROVARE» con un elenco di prove concrete per l’utente su PC, telefono e TV, indicando cosa fare e quale risultato aspettarsi.
+    - Eventuali problemi noti.
+
+    Dopo ogni beta pubblicata, comunica all’utente il link della release e l’elenco «COSA PROVARE».

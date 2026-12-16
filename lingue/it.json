@@ -127,5 +127,12 @@
   "settings.cartella_scelta": "Cartella scelta: leggo la libreria",
   "settings.https_errore": "Non riesco a modificare l'indirizzo HTTPS.",
   "settings.installa_update_desc": "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.",
-  "settings.ntfy_copiato": "Nome copiato: incollalo nell'app ntfy"
+  "settings.ntfy_copiato": "Nome copiato: incollalo nell'app ntfy",
+  "settings.backup_desc": "Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.",
+  "settings.ritorno": "Torna indietro…",
+  "settings.ritorno_desc": "Se questa versione ti dà problemi.",
+  "settings.ritorno_backup": "Puoi anche rimettere i dati com'erano prima di installarla.",
+  "settings.ritorno_dati": "I tuoi visti e le liste restano.",
+  "settings.cartella_dati_desc": "Impostazioni, visti, lista, registro, ADB e cache delle locandine.",
+  "settings.lingua": "Lingua"
 }

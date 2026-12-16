@@ -59,6 +59,12 @@ class ProveLingua(unittest.TestCase):
         with patch.object(lingua, "_lingua_windows", return_value=None):
             self.assertEqual(lingua.lingua_attiva(), "it")
 
+    def test_voci_menu_principale_in_inglese(self):
+        lingua.imposta_lingua("en")
+        self.assertEqual(lingua.t("menu.scopri"), "Discover")
+        self.assertEqual(lingua.t("menu.guarda"), "Watch")
+        self.assertEqual(lingua.t("menu.strumenti"), "Tools")
+
     def test_ricaduta_lingua_scelta_italiano_e_chiave(self):
         with patch.object(lingua, "lingua_attiva", return_value="en"), \
              patch.object(lingua, "_carica", side_effect=lambda c: {

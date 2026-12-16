@@ -359,5 +359,6 @@
   "raccolta.use_library": "Use library folder",
   "raccolta.source": "Source folders",
   "raccolta.move_copy": "“Move” removes them from here; “Copy” leaves them here too (better for torrents you continue seeding).",
-  "stats.real_jellyfin": "Jellyfin data"
+  "stats.real_jellyfin": "Jellyfin data",
+  "web.aggiunto_lista": "{title} added to “To Catch Up”"
 }

@@ -1,4 +1,25 @@
-# Novità della versione 1.8.0-beta.11
+# Novità della versione 1.8.0-beta.12
+
+- Quando sincronizzi il telefono, MyCinema lascia al loro posto i file temporanei delle altre app, anche se hanno lo stesso nome del video seguito da .part.
+- Prima di segnare una copia come riuscita, MyCinema controlla la dimensione sul telefono e aspetta la conferma del salvataggio.
+- Se la Raccolta impiega più tempo a fermarsi, al secondo tentativo puoi chiudere MyCinema appena i lavori e il salvataggio sono finiti.
+
+## Come installarla
+
+Prima fai il backup da MyCinema. Sul PC usa l’avviso di aggiornamento oppure scarica [l’installer Windows](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.12/MyCinema_Setup_1.8.0-beta.12.exe). Per Android è disponibile [l’APK](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.12/MyCinema_Android_1.8.0-beta.12.apk). Le correzioni della sincronizzazione sono nel programma sul PC.
+
+## COSA PROVARE
+
+1. **PC** — Dopo il backup e l’aggiornamento, scegli per la prova una cartella separata con un breve video di prova. Lascia disattivata la modalità specchio.
+2. **Telefono** — Copia il video da MyCinema, poi ripeti la sincronizzazione. Verifica che il video si apra e che la seconda volta non venga copiato di nuovo.
+3. **PC** — Chiudi MyCinema dopo la sincronizzazione. Se chiede di aspettare, riprova dopo qualche secondo e verifica che si chiuda.
+4. **TV** — Riapri MyCinema sul PC e riprendi un episodio già iniziato con lo stesso utente Jellyfin. Controlla che il punto di ripresa sia rimasto corretto.
+
+## Problemi noti
+
+Se il telefono si scollega durante la copia possono restare file temporanei. MyCinema non elimina quelli trovati all’avvio perché potrebbero appartenere ad altre app. Alla sincronizzazione successiva il file interrotto viene ricopiato dall’inizio.
+
+## Novità della 1.8.0-beta.11
 
 - Se il passaggio da DeviceDesk si interrompe, MyCinema riprova al prossimo avvio senza sostituire i file già presenti. Un file di impostazioni illeggibile resta intatto.
 - Il registro del PC oscura i parametri di accesso riconosciuti per la web app, Jellyfin e i servizi esterni, anche quando compaiono nei dettagli di un errore.

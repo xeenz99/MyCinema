@@ -437,5 +437,11 @@
   "phonepage.rename_pc": "Sistema i nomi anche nella cartella del PC",
   "phonepage.undo_preview": "Si può annullare dall'anteprima.",
   "phonepage.stop_after_current": "Mi fermo dopo il file in corso",
-  "phonepage.enabling_wifi": "Attivo il Wi-Fi: guarda il registro"
+  "phonepage.enabling_wifi": "Attivo il Wi-Fi: guarda il registro",
+  "phonepage.old_videos_question": "Video copiati prima di attivare le notifiche?",
+  "phonepage.wifi_explanation": "Collega il telefono una volta con il cavo e premi «Attiva Wi-Fi». Per non usare più il cavo, scegli «Associa senza cavo» (Debug wireless di Android).",
+  "phonepage.pair_title": "Associa il telefono via Wi-Fi",
+  "phonepage.pair_code": "Codice di 6 cifre",
+  "phonepage.pair_ip_port": "Indirizzo IP e porta (schermata Debug wireless)",
+  "phonepage.pair_action": "Associa e collega"
 }

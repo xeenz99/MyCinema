@@ -122,6 +122,12 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('.hero-testi > *, .hero p.trama { max-width: 100%; min-width: 0; }', CSS)
 
 
+    def test_nota_titoli_non_piu_sul_pc_non_esce_dalla_scheda(self):
+        self.assertIn(".card-ex .ex-nota { display: inline-block; max-width: 100%;", CSS)
+        self.assertIn("overflow: hidden; text-overflow: ellipsis;", CSS)
+        self.assertIn('class="ex-nota"', JS)
+
+
     def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
         self.assertIn('("mobile_home", "#/home")', foto)

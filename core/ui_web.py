@@ -57,6 +57,8 @@ class Dati:
         self._attori_quando = 0
         self._archivio_quando = 0      # ultima ricerca TMDB dei titoli non più sul PC
         self._locandine_compattate = False
+        self._analisi_aggiunti = None
+        self._aggiunti_serie = {}
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -85,6 +87,23 @@ class Dati:
     def _id_film(titolo, anno):
         return catalogo.chiave(f"{titolo} {anno or ''}")
 
+    def _prepara_aggiunti_serie(self, analisi):
+        """Calcola una volta per ogni lettura della libreria la data più recente degli episodi locali."""
+        if analisi is self._analisi_aggiunti:
+            return
+        self._analisi_aggiunti = analisi
+        self._aggiunti_serie = {}
+        for serie in analisi or []:
+            ultimo = 0
+            for episodi in serie.get("locale", {}).values():
+                for percorso in episodi.values():
+                    if isinstance(percorso, str) and os.path.isfile(percorso):
+                        try:
+                            ultimo = max(ultimo, os.path.getmtime(percorso))
+                        except OSError:
+                            pass
+            self._aggiunti_serie[id(serie)] = ultimo
+
     def _serie_breve(self, s):
         i = s.get("info") or {}
         eps = sum(len(v) for v in s["locale"].values())
@@ -106,11 +125,7 @@ class Dati:
                             for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
         else:
             per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
-        try:
-            aggiunto = max((os.path.getmtime(p) for episodi in s["locale"].values()
-                            for p in episodi.values() if isinstance(p, str) and os.path.isfile(p)), default=0)
-        except (OSError, AttributeError):
-            aggiunto = 0
+        aggiunto = self._aggiunti_serie.get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
@@ -153,6 +168,7 @@ class Dati:
                     "da": int(time.time() - a.iniziata) if a.iniziata and a.in_corso else 0}
         d = visti.carica()
         info_film = getattr(media.analizza_libreria, "film_info", {})
+        self._prepara_aggiunti_serie(a.analisi)
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
         film = [self._film_breve(t, an, p, info_film, d) for t, an, p in a.film or []]
@@ -350,6 +366,7 @@ class Dati:
         s = self._trova_serie(sid)
         if not s:
             return {"errore": "Serie non trovata"}
+        self._prepara_aggiunti_serie(self.arc().analisi or [])
         b = self._serie_breve(s)
         try:
             sc = media.scheda_serie(s["nome"], media._carica_cache()) or {}

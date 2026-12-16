@@ -157,7 +157,8 @@ def prova_manifest_e_service_worker_senza_cache_api_video():
         assert struct.unpack(">II", intestazione[16:24]) == tuple(int(x) for x in icona["sizes"].split("x"))
     with open(os.path.join(root, "ui_web", "sw.js"), encoding="utf-8") as f:
         sw = f.read()
-    assert "addEventListener(\"fetch\", () => {})" in sw
+    # solo le aperture di pagina passano dal service worker (avviso «Il PC non risponde» generato al volo)
+    assert 'e.request.mode !== "navigate"' in sw
     assert "caches.open" not in sw and "cache.put" not in sw and "cache.add" not in sw
     assert "/api/" not in sw and "/api/video/" not in sw
     with open(os.path.join(root, "ui_web", "pagine.js"), encoding="utf-8") as f:

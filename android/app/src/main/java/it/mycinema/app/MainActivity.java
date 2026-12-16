@@ -383,6 +383,10 @@ public class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::aggiornaPip);
         }
 
+        @JavascriptInterface public boolean puoSvegliare() { return prefs.getString("mac", null) != null; }
+
+        @JavascriptInterface public void sveglia() { runOnUiThread(MainActivity.this::svegliaPc); }
+
         @JavascriptInterface public void memorizzaSveglia(String mac) {
             if (mac != null && mac.matches("([0-9A-F]{2}:){5}[0-9A-F]{2}")) prefs.edit().putString("mac", mac).apply();
         }

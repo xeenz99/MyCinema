@@ -4,7 +4,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit di sviluppo: `bcad84df6f0bf1f8d5db3013b35e2bf1bb5de6ac` — allinea la prova di accessibilità alla nuova regola CSS inline della nota mobile.
+- Ultimo commit di sviluppo: `f3fd97a0653e92a1a3548252fd456d819087b324` — corregge il rendering delle etichette player tradotte nel template HTML.
 - Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
@@ -32,11 +32,14 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Corretto il test della schermata accesso: le due chiavi di attesa sono selezionate dinamicamente, quindi la prova ora ne verifica la presenza senza pretendere chiamate letterali t(...).
 
 - [x] Corretta la prova `prove_accessibilita_web.py` che verificava ancora la vecchia regola CSS `inline-block`/ellipsis, mentre il CSS era stato aggiornato a `display: inline`; il fallimento CI era quindi un'asserzione obsoleta, non un nuovo difetto visivo. Commit `bcad84d`.
+- [x] Localizzate le etichette accessibili statiche della web app (menu, logo e chiusura modale), con chiave `menu.menu` e prova dedicata.
+- [x] Avviata la localizzazione completa del player web: comandi, audio/sottotitoli, PiP, rotazione, schermo intero, salto sigla/riassunto, prossimo episodio e messaggi d'errore; aggiunte 42 chiavi `player.*` identiche nei due cataloghi e prova dedicata. Commit `51b72d6`.
+- [x] Convertito il template HTML del player in template literal per rendere effettive le interpolazioni delle traduzioni (evita di mostrare letteralmente `${tr(...)}`). Commit `f3fd97a`.
 
 ## Da completare — punto per punto
 1. [ ] Verificare l'esito finale della run `49775056364` quando il lavoro successivo avrà accumulato almeno 5 minuti; non sospendere il lavoro per attendere la CI.
 2. [x] Confermato: il passaggio 24 «Nuova grafica (schermate con Edge)» della run `49775056364` è verde; prosegue il passaggio 25 «Giro delle pagine con screenshot».
-3. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer).
+3. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer). Audit successivo: `ui_web/pagine.js`, in particolare Attività e diagnostica TV/Streaming, dove restano etichette statiche in italiano e interpolazioni `${t(...)}` inserite dentro stringhe tra apici singoli.
 4. [ ] Per ogni gruppo di stringhe corretto, aggiungere o aggiornare prove mirate e mantenere identiche le chiavi e i segnaposto nei due cataloghi.
 5. [ ] Verificare che il selettore lingua si applichi subito e in modo coerente a PC, browser e PWA; verificare anche la scelta «Come Windows».
 6. [ ] Verificare TMDB con il parametro lingua e la resa bilingue dei generi, inclusa la ricerca/filtraggio italiano e inglese.
@@ -48,6 +51,8 @@ Ultimo aggiornamento: 2026-12-16
 - Run [49774949545](https://github.com/xeenz99/MyCinema/actions/runs/49774949545), commit `8e16d94`: **in corso** al controllo; le prove lingua dirette erano verdi, la suite unitaria e le prove generali erano in esecuzione.
 - Run [49775056364](https://github.com/xeenz99/MyCinema/actions/runs/49775056364), commit `ee547f0`: prove unitarie e passaggi 9–24 **verdi**, ma il passaggio 25 ha fallito per span.ex-nota fuori viewport nella schermata 05_elenco_serie@390; corretto il CSS nel commit `49d2bfd`.
 - Run [49777544230](https://github.com/xeenz99/MyCinema/actions/runs/49777544230), commit `c62bf57`: fallite le prove lingua perché il nuovo test cercava le chiamate letterali delle chiavi login.wait_one e login.wait_many, mentre il codice sceglie la chiave dinamicamente; corretto il test nel commit `195e660`.
+- Run [49777859792](https://github.com/xeenz99/MyCinema/actions/runs/49777859792), commit `195e660`: fallita per l'asserzione obsoleta della prova accessibilità (`inline-block`), corretta nel commit `bcad84d`.
+- Run [49779707660](https://github.com/xeenz99/MyCinema/actions/runs/49779707660), commit `3f8313f`; [49779857767](https://github.com/xeenz99/MyCinema/actions/runs/49779857767), commit `51b72d6`; [49779928664](https://github.com/xeenz99/MyCinema/actions/runs/49779928664), commit `f3fd97a`: tutte in corso all'ultimo controllo; continuare senza attenderle e verificare al prossimo punto utile.
 - Run [49777751599](https://github.com/xeenz99/MyCinema/actions/runs/49777751599), commit `49d2bfd`, e run [49777802009](https://github.com/xeenz99/MyCinema/actions/runs/49777802009), commit `f70bd40`: in corso all'ultimo controllo; non attendere, controllare al prossimo passo.
 - Il commit documentale `e9d8901` non ha generato una nuova run CI.
 - Run precedenti hanno mostrato i difetti della pagina Impostazioni e del test Service Worker; le correzioni sono incluse nel branch attuale.
@@ -55,7 +60,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Ultimo aggiornamento di sessione
 - Roadmap condivisa aggiornata nel commit documentale `d28a4a8` con piano 1.8.0, beta.4–beta.6 e lista di riserva R1–R7 (esclusa dalla 1.8.0).
-- Dopo il commit `bcad84d` proseguire l'audit della localizzazione; non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
+- Dopo il commit `f3fd97a` proseguire l'audit di `ui_web/pagine.js`, quindi verificare i risultati CI dei commit recenti; non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
 
 ## Vincoli operativi
 - Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.

@@ -58,3 +58,13 @@ Ultimo aggiornamento: 2026-12-16
 - In caso di interruzione, al messaggio «continua» rileggere questo documento e riprendere dal punto esatto indicato.
 - A fine sessione aggiornare questo file. Al messaggio «CONTINUA», rileggerlo e ripartire dal prossimo punto non completato.
 - Ordine successivo stabilito dal responsabile: dopo il Blocco 24, integrare l'hardening nel branch di lavoro; quindi Blocchi 32 e 33 (unici autorizzati a modificare `android/`), poi Blocchi 25–31 nell'ordine concordato e infine Blocco 34. Nessuna integrazione o pubblicazione finale senza revisione di Claude.
+
+
+## Regola permanente — revisione esterna dei blocchi
+
+- Ogni blocco viene revisionato da un revisore separato. Il suo esito è registrato in `docs/revisioni/blocco-NN.md` sul ramo `revisione/blocco-NN`.
+- Quando un blocco è completato, annotare nel registro **«pronto per revisione»** e passare immediatamente al blocco successivo, senza attendere la revisione.
+- Quando l'utente scrive **«applica la revisione del blocco NN»**, leggere `docs/revisioni/blocco-NN.md` dal ramo `revisione/blocco-NN`; correggere sul ramo `chatgpt/blocco-NN` tutti e soli i punti classificati **PROBLEMI**, con commit dedicati; non correggere i **DUBBI**, che restano a Claude.
+- Per le correzioni di revisione, attendere che le prove siano verdi prima di segnare le correzioni come completate; aggiornare il registro con l'esito e le correzioni applicate, quindi riprendere dal punto in cui il lavoro era stato interrotto.
+- Una beta può includere esclusivamente blocchi con esito **APPROVATO**, oppure **DA CORREGGERE** con tutte le correzioni applicate e le relative prove verdi. Non includere mai blocchi **DA BLOCCARE**.
+- Questa procedura si applica insieme alla regola di avanzamento senza attesa CI per il normale sviluppo. L'attesa delle prove verdi è richiesta specificamente dopo aver applicato una revisione.

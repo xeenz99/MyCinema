@@ -35,5 +35,12 @@
   "ricerca.etichetta": "Search your library",
   "finestra.riduci": "Minimize",
   "finestra.ingrandisci": "Maximize",
-  "finestra.chiudi": "Close"
+  "finestra.chiudi": "Close",
+  "https.titolo": "Secure address available",
+  "https.testo": "With HTTPS, MyCinema can be installed as a full-screen app and keep the screen on while you watch. You will need to enter your PIN once.",
+  "https.apri": "Open",
+  "https.non_ora": "Not now",
+  "menu.altro": "More",
+  "menu.indirizzo_pc": "PC address",
+  "menu.altre_pagine": "More pages"
 }

@@ -4,7 +4,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit verificato prima di questo aggiornamento: `3f38c2c056681577726446af5f6c94f367832da6` — «Estende le prove alle finestre di ripristino».
+- Ultimo commit di sviluppo: `a869833178e456153c1baba04a4fb48635406d0c` — aggiunge una prova per le etichette offline bilingui. Il file di stato era stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
 
@@ -19,23 +19,23 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Adeguamenti di TMDB e dei generi bilingui già eseguiti nei commit precedenti.
 - [x] Script `prove/controlla_traduzioni.py` e prove automatiche della lingua presenti.
 - [x] Audit fotografico web bilingue già verificato verde nelle run precedenti (#835/#836, secondo il resoconto di sessione).
-- [x] Ultima esecuzione CI osservata: controllo cataloghi di traduzione superato e invocazione diretta delle prove lingua superata.
+- [x] Corretto in `ui_web/sw.js` il ramo italiano, che mostrava per errore i pulsanti inglesi «Wake up PC / Try again / Change address»; aggiunta prova automatica in `prove/prove_lingua.py`.
 
 ## Da completare — punto per punto
-1. [ ] Attendere la conclusione della CI del commit `3f38c2c` e correggere eventuali errori effettivi senza modificare i workflow.
-2. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer).
-3. [ ] Per ogni gruppo di stringhe corretto, aggiungere o aggiornare prove mirate e mantenere identiche le chiavi e i segnaposto nei due cataloghi.
-4. [ ] Verificare che il selettore lingua si applichi subito e in modo coerente a PC, browser e PWA; verificare anche la scelta «Come Windows».
-5. [ ] Verificare TMDB con il parametro lingua e la resa bilingue dei generi, inclusa la ricerca/filtraggio italiano e inglese.
-6. [ ] Eseguire `prove/controlla_traduzioni.py` e l'audit `prove/foto_web.py` in entrambe le lingue; entrambi devono risultare verdi.
-7. [ ] Ottenere una CI verde sul branch per il Blocco 24 prima di passare al Blocco 25.
+1. [ ] Verificare la CI dei commit `d1bb1f4` e `a869833` (la prima run è in corso e la seconda è in coda); correggere eventuali errori effettivi senza modificare i workflow.
+2. [ ] Risolvere il blocco dell'audit fotografico bilingue: la run `49773149565` ha rilevato che, nella pagina Impostazioni in italiano, non vengono trovati nel DOM `Impostazioni`, `Generale`, `Cerca un'impostazione`, `Cartella dei film e delle serie`, `Avvia con Windows`, `Pulizia automatica`, `Nel Cestino`, `Riepilogo della domenica sera` e `MyCinema sul telefono`. Individuare la causa prima di cambiare l'audit.
+3. [ ] Continuare l'audit completo di tutte le schermate, testi e messaggi visibili per trovare stringhe rimaste solo in italiano o solo in inglese (web/JS/HTML, Service Worker, notifiche, server e installer).
+4. [ ] Per ogni gruppo di stringhe corretto, aggiungere o aggiornare prove mirate e mantenere identiche le chiavi e i segnaposto nei due cataloghi.
+5. [ ] Verificare che il selettore lingua si applichi subito e in modo coerente a PC, browser e PWA; verificare anche la scelta «Come Windows».
+6. [ ] Verificare TMDB con il parametro lingua e la resa bilingue dei generi, inclusa la ricerca/filtraggio italiano e inglese.
+7. [ ] Eseguire `prove/controlla_traduzioni.py` e l'audit `prove/foto_web.py` in entrambe le lingue; entrambi devono risultare verdi.
+8. [ ] Ottenere una CI verde sul branch per il Blocco 24 prima di passare al Blocco 25.
 
 ## Ultima CI nota
-- Workflow: **Prove MyCinema**, run [49773149565](https://github.com/xeenz99/MyCinema/actions/runs/49773149565), commit `3f38c2c`.
-- Stato al controllo: **in corso**.
-- Passi già completati con esito positivo: setup, installazione dipendenze, controllo cataloghi di traduzione, invocazione diretta delle prove lingua.
-- Passo in esecuzione: suite unitaria completa; successive verifiche tecniche e audit grafico ancora in attesa.
-- Non dichiarare la CI verde finché la run non termina con `success`.
+- Run [49773149565](https://github.com/xeenz99/MyCinema/actions/runs/49773149565), commit `3f38c2c`: **fallita** nella fase «Nuova grafica (schermate con Edge)» per l'audit italiano della pagina Impostazioni (elenco sopra); le prove precedenti erano passate.
+- Run [49773536175](https://github.com/xeenz99/MyCinema/actions/runs/49773536175), commit `d1bb1f4`: **in corso** al controllo.
+- Run [49773545818](https://github.com/xeenz99/MyCinema/actions/runs/49773545818), commit `a869833`: **in coda** al controllo.
+- Non dichiarare la CI verde finché una run riferita all'ultimo commit non termina con `success`.
 
 ## Vincoli operativi
 - Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.

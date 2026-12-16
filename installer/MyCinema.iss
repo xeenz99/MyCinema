@@ -31,8 +31,28 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "english"; MessagesFile: "compiler:Languages\English.isl"
 
+[CustomMessages]
+italian.DesktopIconTask=Crea un'icona sul desktop
+english.DesktopIconTask=Create a desktop icon
+italian.IconsGroup=Icone:
+english.IconsGroup=Icons:
+italian.UninstallShortcut=Disinstalla {#AppName}
+english.UninstallShortcut=Uninstall {#AppName}
+italian.PowerShellMissing=Non trovo PowerShell: non posso chiedere a MyCinema di chiudersi in sicurezza.
+english.PowerShellMissing=PowerShell was not found: MyCinema cannot be asked to shut down safely.
+italian.SafeShutdownStartFailed=Non riesco ad avviare la chiusura sicura di MyCinema. Chiudi il programma e riprova.
+english.SafeShutdownStartFailed=Could not start the safe shutdown of MyCinema. Close the app and try again.
+italian.CloseMyCinema=Chiudi MyCinema dall'icona vicino all'orologio (tasto destro > Esci) e riprova.
+english.CloseMyCinema=Close MyCinema from the system tray icon (right-click > Exit) and try again.
+italian.ActiveVersionWriteFailed=Non riesco a preparare il registro della versione attiva.
+english.ActiveVersionWriteFailed=Could not prepare the active-version record.
+italian.ActiveVersionMoveFailed=Non riesco ad attivare la nuova versione in modo sicuro.
+english.ActiveVersionMoveFailed=Could not safely activate the new version.
+italian.LaunchMyCinema=Avvia {#AppName}
+english.LaunchMyCinema=Start {#AppName}
+
 [Tasks]
-Name: "desktopicon"; Description: "Crea un'icona sul desktop"; GroupDescription: "Icone:"
+Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:IconsGroup}"
 
 [Files]
 Source: "..\dist\MyCinema\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -40,7 +60,7 @@ Source: "..\dist\MyCinemaLauncher\*"; DestDir: "{app}"; Flags: ignoreversion rec
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"
-Name: "{group}\Disinstalla {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:UninstallShortcut}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"; Tasks: desktopicon
 
 [Code]
@@ -55,7 +75,7 @@ begin
   Result := '';
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   if not FileExists(PowerShell) then begin
-    Result := 'Non trovo PowerShell: non posso chiedere a MyCinema di chiudersi in sicurezza.';
+    Result := CustomMessage('PowerShellMissing');
     exit;
   end;
 
@@ -77,11 +97,11 @@ begin
     'if ($app -or $launcher) { exit 1 } else { exit 0 }"';
 
   if not Exec(PowerShell, Parametri, '', SW_HIDE, ewWaitUntilTerminated, Codice) then begin
-    Result := 'Non riesco ad avviare la chiusura sicura di MyCinema. Chiudi il programma e riprova.';
+    Result := CustomMessage('SafeShutdownStartFailed');
     exit;
   end;
   if Codice <> 0 then
-    Result := 'Chiudi MyCinema dall''icona vicino all''orologio (tasto destro › Esci) e riprova.';
+    Result := CustomMessage('CloseMyCinema');
 end;
 
 // Tiene SOLO la versione appena installata e quella precedente (per il ritorno indietro): le altre cartelle
@@ -154,9 +174,9 @@ begin
 
   Temporaneo := ExpandConstant('{app}\active.txt.new');
   if not SaveStringToFile(Temporaneo, '{#AppVersion}' + #13#10 + Precedente + #13#10, False) then
-    RaiseException('Non riesco a preparare il registro della versione attiva.');
+    RaiseException(CustomMessage('ActiveVersionWriteFailed'));
   if not MoveFileEx(Temporaneo, ExpandConstant('{app}\active.txt'), 9) then
-    RaiseException('Non riesco ad attivare la nuova versione in modo sicuro.');
+    RaiseException(CustomMessage('ActiveVersionMoveFailed'));
   SistemaInstallazionePiatta(Precedente);
   PulisciVersioni('{#AppVersion}', Precedente);
   // segno di installazione: se questa versione era stata scartata, l'avviatore la riprova
@@ -172,5 +192,5 @@ Type: files; Name: "{app}\MyCinema.exe"
 Type: files; Name: "{app}\active.txt"
 
 [Run]
-Filename: "{app}\MyCinemaLauncher.exe"; Description: "Avvia {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\MyCinemaLauncher.exe"; Description: "{cm:LaunchMyCinema}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 Filename: "{app}\MyCinemaLauncher.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent

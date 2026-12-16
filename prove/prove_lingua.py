@@ -839,6 +839,17 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["web.other","web.searching","web.open_title_for","web.open_releases_on","web.more_titles_on","web.open_title","web.update_to_version","web.watched_lower_f","web.episodes_watched_count","web.in_catch_up","web.open_in_library","web.to_catch_up","web.episodes","web.saga_library_count","web.this_title","web.owned","web.not_owned"]), f"Chiavi calendario/persona mancanti in {codice}.json")
 
+    def test_testi_rollback_presenti_nei_cataloghi(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('t("web.back_to_version"', js)
+        self.assertIn('t("web.rollback_explanation"', js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ["web.back_to_version","web.rollback_explanation"]), f"Chiavi rollback mancanti in {codice}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

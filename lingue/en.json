@@ -869,5 +869,7 @@
   "web.saga_library_count": "{owned} of {total} in library",
   "web.this_title": "This title",
   "web.owned": "Owned",
-  "web.not_owned": "Not owned"
+  "web.not_owned": "Not owned",
+  "web.back_to_version": "Back to version {version}",
+  "web.rollback_explanation": "MyCinema closes and reopens with version {previous}. Version {current} stays installed: if you reinstall it, it becomes active again."
 }

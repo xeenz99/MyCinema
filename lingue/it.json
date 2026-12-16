@@ -1106,5 +1106,12 @@
   "page.password": "Password",
   "page.leave_blank_to_keep": "(lascia vuoto per tenere quella salvata)",
   "page.save_and_test": "Salva e prova",
-  "player.pip_unavailable": "Riquadro Picture-in-Picture non disponibile"
+  "player.pip_unavailable": "Riquadro Picture-in-Picture non disponibile",
+  "streaming.select_and_copy": "Selezionalo e copialo:",
+  "settings.ntfy_find_name": "Lo trovi in MyCinema sul PC",
+  "settings.version": "Versione {version}",
+  "settings.update_source": "Gli aggiornamenti arrivano da github.com/{repo}.",
+  "settings.update_requires_confirmation": "Si installano dopo la tua conferma.",
+  "settings.folder": "Cartella",
+  "settings.last_successful": "Ultimo riuscito"
 }

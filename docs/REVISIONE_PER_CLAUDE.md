@@ -42,3 +42,8 @@ Verificare il documento unico e la ricostruzione della base di `chatgpt/consigli
 - Run `49819832562` sul commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`: ancora in esecuzione oltre 25 minuti al controllo; classificata CI BLOCCATA. Nessun esito verde dichiarato.
 - Audit statico indipendente ha individuato etichette italiane residue nella pagina Uscite e nel player: fallback «Riproduzione», avviso PiP, «al cinema», «nuova serie», «stagione N», intestazione vuota «Usciti e non li hai» e conteggio episodi. Corrette nel commit corrente con chiavi IT/EN esistenti e nuova chiave `player.pip_unavailable`; aggiunta prova mirata in `prove/prove_lingua.py`.
 - Audit Edge della pagina Impostazioni resta BLOCCATO dopo tre tentativi: gli screenshot mostrano la pagina in stato skeleton; non si ripete un tentativo equivalente né si abbassano i controlli. Si continua con il censimento indipendente delle altre pagine.
+
+
+## Blocco 24 — localizzazione impostazioni e streaming (16/12/2026)
+- Le run `49819832562` (commit `1c365f67812a3c3479d08a7f9c97a39fa16b8238`) e `49820822614` (commit `bbbe53c1735ddaf8976aeea85953334e5530796a`) risultano ancora in esecuzione oltre 25 minuti al controllo: entrambe classificate CI BLOCCATA, nessuna dichiarata verde.
+- Audit indipendente di `P.streaming` e `P.impostazioni`: trovati messaggi non localizzati nel dialogo copia indirizzo, fallback nome ntfy, etichetta versione/provenienza aggiornamenti e label cartella/ultimo backup riuscito. Localizzati con chiavi esistenti o 7 nuove chiavi IT/EN; aggiunta prova mirata in `prove/prove_lingua.py`.

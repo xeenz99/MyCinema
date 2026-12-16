@@ -1106,5 +1106,12 @@
   "page.password": "Password",
   "page.leave_blank_to_keep": "(leave blank to keep the saved one)",
   "page.save_and_test": "Save and test",
-  "player.pip_unavailable": "Picture-in-Picture is unavailable"
+  "player.pip_unavailable": "Picture-in-Picture is unavailable",
+  "streaming.select_and_copy": "Select it and copy it:",
+  "settings.ntfy_find_name": "You can find it in MyCinema on your PC",
+  "settings.version": "Version {version}",
+  "settings.update_source": "Updates come from github.com/{repo}.",
+  "settings.update_requires_confirmation": "They are installed after your confirmation.",
+  "settings.folder": "Folder",
+  "settings.last_successful": "Last successful"
 }

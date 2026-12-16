@@ -986,6 +986,21 @@ class ProveLingua(unittest.TestCase):
                 catalogo = json.load(f)
             self.assertTrue(all(k in catalogo for k in ["web.see_all_titles_for","web.watch_title","web.featured","web.episode_open_details","web.season_marked_watched","web.episode_marked_watched","web.season_marked_unwatched","web.episode_marked_unwatched","web.cast","web.save_failed","web.in_list","web.added_to_catch_up","web.opening_on_pc","web.cannot_open","web.ok","web.to_catch_up","web.choose_folder","web.add_profile"]), f"Chiavi home/pagine mancanti in {codice}.json")
 
+    def test_impostazioni_streaming_fallbacks_localizzati(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            pagine = f.read()
+        for chiave in ("streaming.away.copy_address", "streaming.select_and_copy", "streaming.diag.specific_address", "server.done", "settings.ntfy_find_name", "settings.version", "settings.update_source", "settings.update_requires_confirmation", "settings.folder", "settings.last_successful"):
+            self.assertIn('t("' + chiave + '"', pagine)
+        self.assertNotIn("Copia l'indirizzo", pagine)
+        self.assertNotIn("Selezionalo e copialo:", pagine)
+        self.assertNotIn("lo trovi in MyCinema sul PC", pagine)
+        self.assertNotIn("Ultimo riuscito:", pagine)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in ("streaming.select_and_copy", "settings.ntfy_find_name", "settings.version", "settings.update_source", "settings.update_requires_confirmation", "settings.folder", "settings.last_successful")), f"Chiavi mancanti in {codice}.json")
+
     def test_testi_residui_uscite_e_player_localizzati(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:

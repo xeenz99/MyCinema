@@ -802,7 +802,7 @@ P.attivita = () => apri(async () => {
           <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || "Attività")}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : '<div class="mini-vuoto">Ancora niente da quando hai aperto MyCinema.</div>'}</div></section>
       <section class="riquadro"><div class="r-testa"><h3>${t("activity.disk_users", "Current disk activity")}</h3><div class="azioni">${bp(d.disco_in_corso ? t("activity.checking", "Checking…") : IC.disco + t("activity.check", "Check"), `id="b-disco" ${d.disco_in_corso ? "disabled" : ""}`, "piccolo")}</div></div>
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : '<div class="mini-vuoto">Non sono riuscito a leggerlo.</div>')
-          : '<div class="mini-vuoto">Premi «Controlla» per vedere i programmi che stanno leggendo o scrivendo di più sul disco (e in rete).</div>'}</div></section>
+          : '<div class="mini-vuoto">${t("activity.disk_prompt", "Select “Check” to see which programs are reading or writing most to disk and over the network.")}</div>'}</div></section>
     </div>`;
   if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina">${testa("Cosa sta facendo", "Cosa sta facendo MyCinema adesso.", "", "Strumenti")}<div id="att-corpo">${html}</div></div>`;
   else if ($("#att-corpo").innerHTML !== html) $("#att-corpo").innerHTML = html;
@@ -890,11 +890,11 @@ async function oraStreaming() {
       (aSpazio.cartelle.length ? '<h4 style="margin-top:14px">Spazio per cartella</h4><div class="righe">' +
         aSpazio.cartelle.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
           '</div></div><div class="fine">' + gb(x.byte) + '</div></div>').join("") + '</div>' : '') +
-      (aSpazio.file_grandi.length ? '<h4 style="margin-top:14px">File più grandi</h4><div class="righe">' +
+      (aSpazio.file_grandi.length ? '<h4 style="margin-top:14px">${t("streaming.largest_files", "Largest files")}</h4><div class="righe">' +
         aSpazio.file_grandi.map(x => '<div class="riga"><div class="corpo"><div class="t">' + esc(x.nome) +
           '</div><div class="s">' + esc(x.percorso) + '</div></div><div class="fine">' + gb(x.byte) +
           '</div></div>').join("") + '</div>' : '')) :
-      '<p class="spiega" style="margin-top:12px">Avvia una scansione per vedere quanto spazio occupa la libreria, quali cartelle pesano di più e i file più grandi. La scansione non cambia i tuoi contenuti.</p>') +
+      '<p class="spiega" style="margin-top:12px">${t("streaming.space_scan_prompt", "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.")}</p>') +
     '</section>';
   const pannelloDiagnostica = o.diagnosi ? '<section class="riquadro"><div class="r-testa"><h3>Diagnostica server</h3><span class="etic info">Controllo stato</span></div><div class="righe" style="margin-top:10px">' +
     o.diagnosi.map((d) => '<div class="riga"><span class="ic-riga">' + (d.ok ? IC.live : IC.ferma) + '</span><div class="corpo"><div class="t">' + esc(d.nome) + ' · ' + esc(d.stato) + '</div><div class="s">' + esc(d.dettaglio) + '</div></div></div>').join("") + '</div></section>' : "";

@@ -565,7 +565,7 @@
   "web.annulla": "Cancel",
   "login.prompt": "Enter the PIN shown on your PC under Settings › MyCinema on your phone.",
   "login.enter": "Sign in",
-  "login.once": "You only need to enter it once on this phone.",
+  "login.once": "You only need to do this once on this phone.",
   "login.pin": "PIN",
   "login.wrong_pin": "Incorrect PIN.",
   "login.unavailable": "Sign-in is temporarily unavailable.",

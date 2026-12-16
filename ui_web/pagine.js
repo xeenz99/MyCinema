@@ -1319,17 +1319,17 @@ function finestraRitorno(r) {
   };
 }
 function ripristina(elenco, profili) {
-  if (!elenco.length) return avviso("Non trovo backup nella cartella scelta", "errore");
-  apriModale("Ripristina da un backup", `<p class="nota">Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto (poi MyCinema si chiude: riaprilo). Per Jellyfin c'è un file LEGGIMI dentro ogni backup.</p>
+  if (!elenco.length) return avviso(t("backup.none_found", "No backups found in the selected folder"), "errore");
+  apriModale(t("backup.restore_title", "Restore from backup"), `<p class="nota">Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto (poi MyCinema si chiude: riaprilo). Per Jellyfin c'è un file LEGGIMI dentro ogni backup.</p>
     <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
     chiudiModale();
     const altri = (profili && profili.elenco) || [];
     if (altri.length > 1) {
-      apriModale("Cosa ripristino?", `<p class="nota">Backup del ${esc(n)}.</p><div class="righe">
-        <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">Tutto MyCinema</span><span class="s">Impostazioni e dati di tutti i profili</span></span></button>
-        ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">Solo «${esc(v.nome)}»</span><span class="s">Gli altri profili restano come sono</span></span></button>`).join("")}</div>`);
+      apriModale(t("backup.what_to_restore", "What should be restored?"), `<p class="nota">Backup del ${esc(n)}.</p><div class="righe">
+        <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">${t("backup.all_myczinema", "All MyCinema")}</span><span class="s">${t("backup.all_profiles", "Settings and data for all profiles")}</span></span></button>
+        ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">Solo «${esc(v.nome)}»</span><span class="s">${t("backup.other_profiles_unchanged", "Other profiles stay as they are")}</span></span></button>`).join("")}</div>`);
       const scelta = await new Promise((ok) => {
         $("[data-tutto]").onclick = () => ok("");
         $$("[data-solo]").forEach((x) => x.onclick = () => ok(x.dataset.solo));
@@ -1338,13 +1338,13 @@ function ripristina(elenco, profili) {
       if (scelta) {
         if (!(await conferma("Ripristino solo quel profilo? I suoi dati di adesso vengono sostituiti (prima ne salvo una copia). MyCinema si riapre da solo.", "Ripristina"))) return;
         const r = await fai("backup_ripristina_profilo", { nome: n, profilo: scelta });
-        if (r.ok) avviso("Ripristino il profilo: MyCinema si riapre");
+        if (r.ok) avviso(t("backup.restoring_profile", "Restoring profile: MyCinema will restart"));
         return;
       }
     }
     if (!(await conferma(`Ripristino i dati di MyCinema del ${n}? Quelli di adesso vengono sostituiti. Poi MyCinema si chiude: riaprilo.`, "Ripristina"))) return;
     const r = await fai("backup_ripristina", { nome: n });
-    if (r.ok) avviso("Fatto: MyCinema si chiude, riaprilo");
+    if (r.ok) avviso(t("backup.restore_done", "Done: MyCinema is closing. Reopen it."));
   });
 }
 

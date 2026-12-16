@@ -97,7 +97,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prove tecniche beta.3 (rollback, installer, Home)
         id: tecnico
-        if: steps.changes.outputs.tecnico == 'true'
+        if: always() && steps.changes.outputs.tecnico == 'true'
         run: |
           python -m py_compile launcher.py core/rollback.py core/ui_web.py prove/prove_rollback.py prove/prove_tecnico_beta3.py
           python prove/prove_rollback.py

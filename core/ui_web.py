@@ -87,22 +87,26 @@ class Dati:
     def _id_film(titolo, anno):
         return catalogo.chiave(f"{titolo} {anno or ''}")
 
+    @staticmethod
+    def _calcola_aggiunto_serie(serie):
+        ultimo = 0
+        for episodi in serie.get("locale", {}).values():
+            for percorso in episodi.values():
+                if isinstance(percorso, str) and os.path.isfile(percorso):
+                    try:
+                        ultimo = max(ultimo, os.path.getmtime(percorso))
+                    except OSError:
+                        pass
+        return ultimo
+
     def _prepara_aggiunti_serie(self, analisi):
         """Calcola una volta per ogni lettura della libreria la data più recente degli episodi locali."""
         if analisi is self._analisi_aggiunti:
             return
         self._analisi_aggiunti = analisi
-        self._aggiunti_serie = {}
-        for serie in analisi or []:
-            ultimo = 0
-            for episodi in serie.get("locale", {}).values():
-                for percorso in episodi.values():
-                    if isinstance(percorso, str) and os.path.isfile(percorso):
-                        try:
-                            ultimo = max(ultimo, os.path.getmtime(percorso))
-                        except OSError:
-                            pass
-            self._aggiunti_serie[id(serie)] = ultimo
+        self._aggiunti_serie = {
+            id(serie): self._calcola_aggiunto_serie(serie) for serie in (analisi or [])
+        }
 
     def _serie_breve(self, s):
         i = s.get("info") or {}
@@ -125,7 +129,7 @@ class Dati:
                             for st, v in sorted(conf.items()) if (v.get("totale") or v.get("hai"))]
         else:
             per_stagione = [{"n": st, "totale": len(e), "visti": 0, "hai": len(e)} for st, e in sorted(s["locale"].items())]
-        aggiunto = self._aggiunti_serie.get(id(s), 0)
+        aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_it(i.get("generi"), 3),
@@ -366,7 +370,10 @@ class Dati:
         s = self._trova_serie(sid)
         if not s:
             return {"errore": "Serie non trovata"}
-        self._prepara_aggiunti_serie(self.arc().analisi or [])
+        if not hasattr(self, "_aggiunti_serie"):
+            self._aggiunti_serie = {}
+        if id(s) not in self._aggiunti_serie:
+            self._aggiunti_serie[id(s)] = self._calcola_aggiunto_serie(s)
         b = self._serie_breve(s)
         try:
             sc = media.scheda_serie(s["nome"], media._carica_cache()) or {}

@@ -182,5 +182,9 @@
   "web.riprova": "Try again",
   "web.leggo_libreria": "Reading your library…",
   "web.primo_controllo_online": "The first time, I check your shows online. This may take a few minutes",
-  "web.dettagli": "Details"
+  "web.dettagli": "Details",
+  "web.mancanti": "missing",
+  "web.scorri_sinistra": "Scroll left in",
+  "web.scorri_destra": "Scroll right in",
+  "web.titoli_sezione": "Titles in section"
 }

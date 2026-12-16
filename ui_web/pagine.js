@@ -647,17 +647,17 @@ P.raccolta = () => apri(async () => {
   const d = await pagina("raccolta");
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">${t("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + t("raccolta.gathering", "Collecting…")  : IC.giu + t("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("raccolta.title", "Collection"), t("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("raccolta.title", "Collection"), t("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, t("menu.strumenti", "Tools"))}
     <section class="riquadro"><h3>${t("raccolta.where_to", "Destination")}</h3>
       <p class="spiega">${t("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + t("raccolta.default_folder", "Using the library folder for now.")}</p>
       <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : t("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? '<div class="s warn">${t("raccolta.folder_missing", "Folder not found")}</div>' : ""}</div>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : t("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? `<div class="s warn">${t("raccolta.folder_missing", "Folder not found")}</div>` : ""}</div>
         <div class="fine">${bp(t("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(t("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
     </section>
     <section class="riquadro"><h3>${t("raccolta.source", "Source folders")}</h3>
       <p class="spiega">${t("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : '<div class="s warn">Cartella non trovata</div>'}</div>
+        <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : `<div class="s warn">${t("raccolta.folder_missing", "Folder not found")}</div>`}</div>
         <div class="fine">${segmenti(c.percorso, ["Sposta", "Copia"], c.modo === "copia" ? "Copia" : "Sposta", "data-modo")}
           <button type="button" class="tondo" style="width:34px;height:34px" aria-label="Togli" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
         || '<div class="mini-vuoto">Nessuna cartella: aggiungine una.</div>'}</div>

@@ -4,12 +4,12 @@
 |---|---|
 | Versione corrente e ultima pubblicata | [1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13), pubblicata alle 23:20 ora italiana. Nessuna RC. |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x · [b01c128](https://github.com/xeenz99/MyCinema/commit/b01c128b3c6c5905ddaf830eeba5c5d83550b2d3). I commit successivi sono documentali. |
-| Blocco corrente | Beta.14: correzioni di regressione segnalate dall’utente dopo beta.13; analisi iniziale svolta, codice non ancora modificato. |
+| Blocco corrente | Su richiesta utente, completare ottimizzazione CI prima delle correzioni beta.14. Player P1: analisi iniziata, nessuna modifica applicativa pubblicata. |
 | Completato | Localizzazione italiana e inglese delle superfici principali e dell’installer. Correzione del limite GitHub e gestione condivisa della sfumatura nelle schede. |
 | Prove | [Suite completa verde](https://github.com/xeenz99/MyCinema/actions/runs/49915585443) su Windows, Edge, installer, APK e aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.12. [Pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/49919422854) verificata. In locale: cambio lingua e player in Edge, 58 misure responsive e 18 configurazioni di film, serie e anime a 1366, 390 e 412 px. |
 | File interessati | core/lingua.py, core/aggiornamenti.py, core/ui_web*.py, ui_web, installer/MyCinema.iss, Android, prove e note. |
 | Problemi aperti | Utente conferma persistenza lingua dopo riavvio. In inglese restano testi italiani in attività, controllo file e hero Home; caricamenti da verificare. Screenshot mostrano sfumatura assente dopo cambio lingua: causa non ancora verificata. Telefono e TV fisici da provare. |
-| Prossimo passo esatto | Correggere localizzazione dinamica e perdita della sfumatura al cambio lingua; prove IT/EN, incluse transizioni IT→EN→IT, storico e caricamenti. Poi audit da zero e valutazione AI Doctor Developer Edition. Ottimizzazione CI separata in PR #5, non integrare prima di esito verde. |
+| Prossimo passo esatto | Verificare run 49933939520 della PR #5, completezza artefatti, durata e propagazione fallimento; integrare solo dopo esito positivo e collaudo hardening completo. Poi P1 player: indice Jellyfin, errori di lookup e sessioni, con prove di regressione; poi lingua/grafica e audit. |
 | Modello consigliato | Sol High per l’audit. Astra High per la revisione di sicurezza e protezione dati. |
 
 [Storico delle prove, delle correzioni e dei tentativi](archivio/STATO-LAVORI-fino-a-beta13.md).
@@ -50,3 +50,9 @@
 - Collaudo positivo: l’utente conferma ripresa della posizione di visione TV → telefono e telefono → TV praticamente immediata e molto precisa (valutazione manuale, non misura strumentale). Preservare il meccanismo di sincronizzazione della posizione; restano aperte la precedente selezione dell’episodio errato e la stabilità del player. Aggiungere una prova di regressione bidirezionale.
 
 - Collaudo punto 2 Android: finestra cambio indirizzo tradotta in inglese (screenshot); italiano da verificare. Menu Altro: intestazioni GUARDA e STRUMENTI rimaste italiane, prima fila parzialmente tagliata nella schermata osservata (verificare scorrimento e altezza). Utente chiede migliore collocazione del comando PC address: proposta spostarlo in Impostazioni → Connessione al server, conservando accesso al cambio indirizzo anche in caso di server irraggiungibile. P2 traduzioni/layout, P4 collocazione. Verificare anche menu web app; nessuna correzione ancora applicata.
+
+## Ottimizzazione CI — 17/12/2026
+
+- Su richiesta utente, anticipata rispetto alle correzioni player. PR #5, commit `bfdf18972f5c450e475776d2c4466af97ba9bba5`, [run in corso](https://github.com/xeenz99/MyCinema/actions/runs/49933939520). Catture, DOM e finestra reale separati da misure 390 e 412; rapporto unico ricomposto con verifica completezza. Modalità manuale preesistente conservata. Nessun codice prodotto modificato. Baseline beta.13 17m08s; primo run parallelo fallito 9m36s, retry web verde 11m16s. Obiettivo dimezzamento non ancora dimostrato; installer/APK esclusi sul ramo sperimentale come da vincolo precedente. Misurare nuovo run verde e testare failure gate prima dell’integrazione.
+- Vincolo scoperto: `.github/workflows/pubblica-beta.yml` ammette beta.12 e beta.13 della 1.8.0, poi solo RC; beta.14 richiederà allineamento esplicitamente autorizzato del gate, senza indebolire i controlli. Non modificato.
+- Analisi player preliminare: `_indice_jellyfin` cache globale di 600s, `_id_di` refresh su miss solo dopo 120s; `_resolve` intercetta ogni eccezione e la confonde con media mancante. Causa del guasto reale non provata. Riprendere da qui dopo ottimizzazione CI.

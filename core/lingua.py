@@ -62,12 +62,12 @@ def lingua_attiva():
 
 
 def imposta_lingua(codice):
-    """Salva e restituisce la lingua scelta (solo it/en)."""
+    """Salva it/en o ripristina «Come Windows» con auto."""
     codice = str(codice or "").strip().lower()
-    if codice not in LINGUE_SUPPORTATE:
+    if codice not in (*LINGUE_SUPPORTATE, "auto"):
         raise ValueError("Lingua non supportata: " + codice)
-    impostazioni.imposta("lingua", codice)
-    _PREFERITA["valore"] = codice
+    impostazioni.imposta("lingua", "" if codice == "auto" else codice)
+    _PREFERITA["valore"] = "" if codice == "auto" else codice
     return codice
 
 

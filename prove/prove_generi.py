@@ -64,6 +64,21 @@ def prova_generi_inglesi_trovati_col_nome_italiano():
     return "genere inglese di TMDB/TVmaze trovato e mostrato in italiano"
 
 
+def prova_ricerca_genere_inglese_con_interfaccia_inglese():
+    p = pagina_finta()
+    def home():
+        d = dati_finti()
+        d["serie"][0]["generi"] = ["Drama"]
+        return d
+    p.dati.home = home
+    with patch("core.lingua.lingua_attiva", return_value="en"), patch("core.tmdb.attivo", return_value=False):
+        r = p.p_genere({"genere": ["Drama"], "scoperta": ["0"]})
+    assert r["genere"] == "Drama"
+    assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"]
+    assert r["titoli"][0]["generi"][0] == "Drama"
+    return "filtro e nome genere funzionano in inglese"
+
+
 def prova_discover_server_side_senza_esporre_chiave():
     p = pagina_finta()
     def chiama(percorso, **_kw):
@@ -114,7 +129,7 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 
 def main():
     prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
-             prova_discover_server_side_senza_esporre_chiave,
+             prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())

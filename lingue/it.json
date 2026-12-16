@@ -1023,5 +1023,20 @@
   "phonepage.pair_instruction_2": "Scegli «Associa dispositivo con codice di accoppiamento»",
   "phonepage.pair_instruction_3": "Scrivi qui indirizzo e codice che vedi sul telefono",
   "phonepage.pair_instruction_4": "Poi copia «Indirizzo IP e porta» dalla schermata Debug wireless",
-  "phonepage.pair_address_label": "Indirizzo per l'associazione"
+  "phonepage.pair_address_label": "Indirizzo per l'associazione",
+  "web.profiles_title": "Profili",
+  "web.profile_in_use": "in uso",
+  "web.jellyfin_account": "Jellyfin: {account}",
+  "web.profile_pc_account": "account Jellyfin di questo PC",
+  "web.profiles_description": "Ogni profilo ha il suo account Jellyfin, i suoi visti, la sua lista e le notifiche sul suo telefono. Le cartelle e le impostazioni del PC restano in comune.",
+  "web.new_profile_title": "Nuovo profilo",
+  "web.profile_login_instruction": "Accedi con l'account Jellyfin della persona. La password viene cifrata con Windows e resta su questo PC.",
+  "web.profile_name": "Nome del profilo",
+  "web.jellyfin_user": "Utente Jellyfin",
+  "web.jellyfin_password": "Password Jellyfin",
+  "web.verify_and_add_profile": "Verifica e aggiungi",
+  "web.switch_profile_confirm": "Passo al profilo «{name}»? MyCinema ferma i lavori in sicurezza e si riapre.",
+  "web.switch_profile_title": "Cambia profilo",
+  "web.separate_profile_confirm": "Prima faccio un backup completo e lo controllo, poi copio visti, lista e dati del telefono nel profilo principale. Gli originali restano dove sono. MyCinema si riapre da solo.",
+  "web.separate_profile_title": "Separa i dati"
 }

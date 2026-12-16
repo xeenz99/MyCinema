@@ -975,6 +975,10 @@ class ProveLingua(unittest.TestCase):
             "en": {
                 "web.choose_media_folder_title": "Choose your movies and TV folder",
                 "phonepage.pair_address_label": "Pairing address",
+                "web.profiles_title": "Profiles",
+                "web.profile_in_use": "in use",
+                "web.new_profile_title": "New profile",
+                "web.switch_profile_title": "Switch profile",
             },
         }
         for codice, valori in attesi.items():

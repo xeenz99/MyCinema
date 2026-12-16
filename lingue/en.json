@@ -1023,5 +1023,20 @@
   "phonepage.pair_instruction_2": "Choose “Pair device with pairing code”",
   "phonepage.pair_instruction_3": "Enter the address and code shown on the phone",
   "phonepage.pair_instruction_4": "Then copy “IP address and port” from the Wireless debugging screen",
-  "phonepage.pair_address_label": "Pairing address"
+  "phonepage.pair_address_label": "Pairing address",
+  "web.profiles_title": "Profiles",
+  "web.profile_in_use": "in use",
+  "web.jellyfin_account": "Jellyfin: {account}",
+  "web.profile_pc_account": "Jellyfin account on this PC",
+  "web.profiles_description": "Each profile has its own Jellyfin account, watched items, list and phone notifications. Folders and PC settings are shared.",
+  "web.new_profile_title": "New profile",
+  "web.profile_login_instruction": "Sign in with this person's Jellyfin account. The password is encrypted by Windows and stays on this PC.",
+  "web.profile_name": "Profile name",
+  "web.jellyfin_user": "Jellyfin username",
+  "web.jellyfin_password": "Jellyfin password",
+  "web.verify_and_add_profile": "Verify and add",
+  "web.switch_profile_confirm": "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.",
+  "web.switch_profile_title": "Switch profile",
+  "web.separate_profile_confirm": "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. MyCinema restarts automatically.",
+  "web.separate_profile_title": "Separate profile data"
 }

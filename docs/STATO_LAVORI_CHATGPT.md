@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `b2637e10d42189316642e4380f925118a833d990` (registro CI; genitore `e86b54828d70ce13996f518dd715d52a10fb57ca`).
+- HEAD aggiornato: `ef1a9c3c64ada2152f389bc96a9b8eb02a0e8caf` (localizzazione uscite/cartella/associazione; genitore `b2637e10d42189316642e4380f925118a833d990`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale da includere nei rami di lavoro: `origin/hardening/stabilita-1.7.x`; SHA da riverificare prima della prossima integrazione.
 - Il contenuto esistente di questo registro riportava in precedenza un SHA hardening `fc9061a6d631892d76b79224eac1a923fe000b00`; non considerarlo attuale senza nuova verifica.
@@ -53,4 +53,4 @@ Ultimo aggiornamento: 2026-12-16
 - Nessuna dichiarazione di CI verde.
 
 ## Prossimo passo
-Completare la localizzazione dei testi residui nelle pagine Uscite, profili e associazione telefono; aggiungere test mirati e controllare la run `49799038534` al prossimo punto utile. Non attendere la CI.
+Completare la localizzazione dei testi residui nelle pagine Uscite e controllare le stringhe ancora hardcoded in altre pagine; aggiungere prove mirate e controllare le run CI al prossimo punto utile. Non attendere la CI.

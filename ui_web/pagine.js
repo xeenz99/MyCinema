@@ -1265,11 +1265,11 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
 // ================================================================== profili
 function sezProfili(p, sez) {
   if (!p || !p.elenco) return "";
-  if (p.errore) return sez("Profili", `<p class="spiega">${esc(p.errore)}</p>`);
+  if (p.errore) return sez(t("web.profiles_title", "Profiles"), `<p class="spiega">${esc(p.errore)}</p>`);
   const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
-    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">in uso</span>' : ""}</div><div class="s">${v.account ? "Jellyfin: " + esc(v.account) : "account Jellyfin di questo PC"}</div></div>
+    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + t("web.profile_in_use", "in use") + '</span>' : ""}</div><div class="s">${v.account ? t("web.jellyfin_account", "Jellyfin: {account}").replace("{account}", esc(v.account)) : t("web.profile_pc_account", "Jellyfin account on this PC")}</div></div>
     <div class="fine">${v.attivo ? "" : bp(t("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
-  return sez("Profili", `<p class="spiega" style="margin:0 0 10px">Ogni profilo ha il suo account Jellyfin, i suoi visti, la sua lista e le notifiche sul suo telefono. Le cartelle e le impostazioni del PC restano in comune.</p>
+  return sez(t("web.profiles_title", "Profiles"), `<p class="spiega" style="margin:0 0 10px">${t("web.profiles_description", "Each profile has its own Jellyfin account, watched items, list and phone notifications. Folders and PC settings are shared.")}</p>
     <div class="righe">${righe}</div>
     <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + t("web.add_profile", "Add profile…"), 'id="b-prof-agg"', "piccolo")}
     ${p.da_migrare && p.elenco.length > 1 ? bp(t("web.separate_main_profile_data", "Separate main profile data…"), 'id="b-prof-migra"', "piccolo") : ""}</div>`);
@@ -1278,21 +1278,21 @@ function collegaProfili(p) {
   if (!p || !p.elenco) return;
   const agg = $("#b-prof-agg");
   if (agg) agg.onclick = async () => {
-    const v = await chiedi("Nuovo profilo", "Accedi con l'account Jellyfin della persona. La password viene cifrata con Windows e resta su questo PC.",
-      [{ testo: "Nome del profilo", esempio: "Sara" }, { testo: "Utente Jellyfin" }, { testo: "Password Jellyfin", tipo: "password" }], "Verifica e aggiungi");
+    const v = await chiedi(t("web.new_profile_title", "New profile"), t("web.profile_login_instruction", "Sign in with this person's Jellyfin account. The password is encrypted by Windows and stays on this PC."),
+      [{ testo: t("web.profile_name", "Profile name"), esempio: "Sara" }, { testo: t("web.jellyfin_user", "Jellyfin username") }, { testo: t("web.jellyfin_password", "Jellyfin password"), tipo: "password" }], t("web.verify_and_add_profile", "Verify and add"));
     if (!v) return;
     const r = await fai("profilo_crea", { nome: v[0], utente: v[1], password: v[2] });
     if (r.ok) avviso(t("web.checking_account", "Checking account…"));
   };
   $$("[data-prof-attiva]").forEach((b) => b.onclick = async () => {
-    if (!(await conferma(`Passo al profilo «${b.dataset.profNome}»? MyCinema ferma i lavori in sicurezza e si riapre.`, "Cambia profilo"))) return;
+    if (!(await conferma(t("web.switch_profile_confirm", "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.").replace("{name}", b.dataset.profNome), t("web.switch_profile_title", "Switch profile")))) return;
     const r = await fai("profilo_attiva", { id: b.dataset.profAttiva });
     if (r.ok) avviso(t("web.switching_profile_restart", "Switching profile: MyCinema will restart"));
   });
   const mig = $("#b-prof-migra");
   if (mig) mig.onclick = async () => {
     if (!p.backup_pronto) return avviso(t("web.choose_backup_folder_first", "Choose where to save backups first"), "errore");
-    if (!(await conferma("Prima faccio un backup completo e lo controllo, poi copio visti, lista e dati del telefono nel profilo principale. Gli originali restano dove sono. MyCinema si riapre da solo.", "Separa i dati"))) return;
+    if (!(await conferma(t("web.separate_profile_confirm", "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. MyCinema restarts automatically."), t("web.separate_profile_title", "Separate profile data")))) return;
     const r = await fai("profilo_migra");
     if (r.ok) avviso(t("web.backup_separate_restart", "Backing up and separating data: MyCinema will restart"));
   };

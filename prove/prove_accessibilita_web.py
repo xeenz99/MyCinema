@@ -153,7 +153,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
     def test_selettore_consigliati_comunica_categoria_attiva(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="Categoria consigliati"', pagine)
+        self.assertIn('role="group" aria-label="${t("cons.categories", "Recommendation categories")}"', pagine)
         self.assertIn('data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}"', pagine)
 
     def test_selettore_streaming_comunica_sezione_attiva(self):
@@ -169,7 +169,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_calendario_uscite_mostra_trenta_giorni_e_sette_colonne(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         self.assertIn("Array.from({ length: 30 }", pagine)
-        self.assertIn("Prossimi 30 giorni", pagine)
+        self.assertIn('t("page.next_30_days", "Next 30 days")', pagine)
         self.assertIn("x.giorni < 30", pagine)
         self.assertIn(".calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));", CSS)
 

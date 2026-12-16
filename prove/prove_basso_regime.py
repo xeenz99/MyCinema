@@ -39,6 +39,16 @@ class ProveCoordinatore(Base):
         with patch.object(coordinatore, "lavori_pesanti", return_value=["Backup: copio"]):
             self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "Backup: copio")
 
+    def test_lavoro_scaduto_segnalato_una_sola_volta(self):
+        limite = coordinatore.BLOCCATO_DOPO_S
+        lavori = [{"testo": "Backup: lento", "inizio": 0}, {"testo": "Telefono", "inizio": 1}]
+        with patch.object(coordinatore.attivita, "adesso", return_value=(lavori, [])), \
+                patch.object(coordinatore, "_segnalati", set()), patch("time.time", return_value=limite + 1), \
+                self.assertLogs(level="WARNING") as registro:
+            for _ in range(2):
+                self.assertEqual(coordinatore.lavori_pesanti(), ["Telefono"])
+        self.assertEqual(len(registro.records), 1)
+
     def test_limite_telefono(self):
         self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)
         self.assertIsNone(coordinatore.limite_telefono(SimpleNamespace(guardando=False)))

@@ -5,11 +5,13 @@ raccolta…), visti, lista «da recuperare», correzioni dei nomi, cache e strum
 Lo fa una volta sola e non sovrascrive niente che MyCinema abbia già.
 """
 
-import glob
 import json
 import logging
 import os
 import shutil
+import tempfile
+
+from core import impostazioni
 
 FILE = ["correzioni_nomi.json", "da_vedere.json", "media_cache.json", "pulizia_visti.json", "raccolta.json",
         "serie_online.json", "sincronizza.json", "tmdb_cache.json", "uscite_avvisate.json", "visti.json"]
@@ -22,46 +24,58 @@ def _base():
     return os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
 
 
-def da_devicedesk():
-    """Restituisce l'elenco di quello che ha copiato (vuoto se non c'era niente o l'aveva già fatto)."""
-    vecchia = os.path.join(_base(), "DeviceDesk")
-    nuova = os.path.join(_base(), "MyCinema")
-    segno = os.path.join(nuova, "migrato_da_devicedesk.json")
-    if os.path.exists(segno) or not os.path.isdir(vecchia):
-        return []
-    os.makedirs(nuova, exist_ok=True)
-    fatti = []
+def _leggi_impostazioni(percorso):
+    """Solo un file assente equivale a impostazioni vuote."""
     try:
-        for nome in FILE + [os.path.basename(p) for p in glob.glob(os.path.join(vecchia, "sync_*.json"))]:
-            da, a = os.path.join(vecchia, nome), os.path.join(nuova, nome)
-            if os.path.isfile(da) and not os.path.exists(a):
-                shutil.copy2(da, a)
-                fatti.append(nome)
-        for nome in CARTELLE:
-            da, a = os.path.join(vecchia, nome), os.path.join(nuova, nome)
-            if os.path.isdir(da) and not os.path.exists(a):
-                shutil.copytree(da, a)
-                fatti.append(nome + "/")
-        # impostazioni: unisco (quelle di MyCinema, se ci sono, hanno la precedenza)
-        try:
-            with open(os.path.join(vecchia, "impostazioni.json"), encoding="utf-8") as f:
-                vecchie = json.load(f)
-        except (OSError, ValueError):
-            vecchie = {}
-        p = os.path.join(nuova, "impostazioni.json")
-        try:
-            with open(p, encoding="utf-8") as f:
-                attuali = json.load(f)
-        except (OSError, ValueError):
-            attuali = {}
+        with open(percorso, encoding="utf-8") as f:
+            dati = json.load(f)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(dati, dict):
+        raise ValueError("Formato delle impostazioni non valido")
+    return dati
+
+
+def da_devicedesk():
+    """Copia solo elementi completi. Un errore lascia la migrazione ripetibile."""
+    base = _base()
+    vecchia = os.path.join(base, "DeviceDesk")
+    nuova = os.path.join(base, "MyCinema")
+    segno = os.path.join(nuova, "migrato_da_devicedesk.json")
+    fatti = []
+    if os.path.exists(segno) or not os.path.isdir(vecchia):
+        return fatti
+    try:
+        presenti = set(os.listdir(vecchia))
+        vecchie = _leggi_impostazioni(os.path.join(vecchia, "impostazioni.json"))
+        percorso = os.path.join(nuova, "impostazioni.json")
+        attuali = _leggi_impostazioni(percorso)
         unite = {k: v for k, v in vecchie.items() if k not in SOLO_DEVICEDESK}
         unite.update(attuali)
+
+        os.makedirs(nuova, exist_ok=True)
+        sincronizzazioni = sorted(n for n in presenti if n.startswith("sync_") and n.endswith(".json"))
+        # Sullo stesso disco il cambio di nome rende visibile il file o l'intera
+        # cartella solo dopo l'ultima copia. Al riavvio si saltano i dati già presenti.
+        with tempfile.TemporaryDirectory(dir=nuova, prefix=".migrazione-") as lavoro:
+            for nome in FILE + sincronizzazioni + CARTELLE:
+                destinazione = os.path.join(nuova, nome)
+                if nome not in presenti or os.path.lexists(destinazione):
+                    continue
+                origine = os.path.join(vecchia, nome)
+                temporaneo = os.path.join(lavoro, nome)
+                if nome in CARTELLE:
+                    shutil.copytree(origine, temporaneo)
+                else:
+                    shutil.copy2(origine, temporaneo)
+                os.rename(temporaneo, destinazione)
+                fatti.append(nome + "/" if nome in CARTELLE else nome)
+
         if unite != attuali:
-            with open(p, "w", encoding="utf-8") as f:
-                json.dump(unite, f, indent=2, ensure_ascii=False)
+            impostazioni._scrivi_atomico(percorso, json.dumps(unite, indent=2, ensure_ascii=False))
             fatti.append("impostazioni.json")
-    except Exception:
-        logging.exception("migrazione da DeviceDesk")
-    with open(segno, "w", encoding="utf-8") as f:
-        json.dump({"copiati": fatti}, f, ensure_ascii=False, indent=1)
+        impostazioni._scrivi_atomico(segno, json.dumps({"copiati": fatti}, ensure_ascii=False, indent=1))
+    except Exception as errore:
+        logging.warning("Migrazione da DeviceDesk incompleta (%s). Nuovo tentativo al prossimo avvio.",
+                        type(errore).__name__)
     return fatti

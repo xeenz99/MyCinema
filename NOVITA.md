@@ -1,9 +1,12 @@
 # Novità della versione 1.8.0-beta.11
 
+- Se il passaggio da DeviceDesk si interrompe, MyCinema riprova al prossimo avvio senza sostituire i file già presenti. Un file di impostazioni illeggibile resta intatto.
 - Il registro del PC oscura i parametri di accesso riconosciuti per la web app, Jellyfin e i servizi esterni, anche quando compaiono nei dettagli di un errore.
 - L’installer Windows e l’APK Android provengono dallo stesso collaudo. Se uno dei due manca o le prove falliscono, la beta non viene pubblicata.
 
 ## Problemi noti
+
+La correzione della migrazione non riapre le importazioni già segnate come concluse dalle versioni precedenti.
 
 I registri scritti dalle versioni precedenti restano invariati. Prima di condividerli, controlla che non contengano informazioni personali. Il filtro dei nuovi registri riconosce i formati previsti e può omettere il resto della riga.
 

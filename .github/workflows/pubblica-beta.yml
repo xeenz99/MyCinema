@@ -4,6 +4,7 @@ on:
     tags: ["v*.*.*-beta.*"]
 permissions:
   actions: read
+  issues: read
   contents: read
 concurrency: pubblicazione-${{ github.ref }}
 jobs:
@@ -37,6 +38,19 @@ jobs:
             if (!prova || prova.head_sha !== context.sha || prova.head_branch !== ramo ||
                 prova.status !== 'completed' || prova.conclusion !== 'success')
               throw Error('Manca un collaudo verde sul ramo di lavoro per questo commit')
+            const esecuzioni = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+              ...context.repo, branch: ramo, head_sha: context.sha, event: 'push', per_page: 100
+            })
+            if (esecuzioni.some(e => e.id !== context.runId && e.conclusion !== 'success'))
+              throw Error('Controlli del commit non ancora conclusi con successo')
+            const aperte = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', per_page: 100
+            })
+            const grave = /\b(critica?|critico|critical|blocker|bloccante|grave|urgente|p0|p1|security|sicurezza)\b/i
+            const bloccanti = aperte.filter(i => !i.pull_request &&
+              (grave.test(i.title) || i.labels.some(l => grave.test(l.name))))
+            if (bloccanti.length)
+              throw Error('Segnalazioni gravi aperte: ' + bloccanti.map(i => '#' + i.number).join(', '))
             return prova.id
   pubblica:
     needs: verifica

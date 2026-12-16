@@ -12,13 +12,15 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 - **P4** Profili, pagina Generi con filtri, impostazioni in sezioni e web app installabile.
 - **P4** Schermo intero sul PC e blocco dello zoom involontario su Android, web e player fino alla beta.10.
 
+- **P1** Dodici prove mirate su migrazione, coordinatore, finestra del player e sottotitoli.
+
 ## In sviluppo
 
 - **P1** Beta.11 con protezione dei registri, prova completa Windows e pubblicazione congiunta di installer e APK.
 
 ## Pianificato
 
-- **P1** Completare le prove di sottotitoli, cornice web, migrazione e coordinatore. Verificare anche la chiusura dei processi e i limiti di attesa.
+- **P1** Verificare la chiusura dei processi e i limiti di attesa.
 - **P1** Collaudare profili, revoca delle sessioni e recupero dei dati su PC e telefono reali. Verificare il rollback della candidata e le segnalazioni prima della stabile 1.8.0.
 - **P2** Verificare la ripresa della sincronizzazione dopo perdita della rete o interruzione ADB, con controllo di duplicati e progressi.
 - **P3** Misurare cache, scansioni e consumi a riposo. Valutare la riduzione delle dipendenze video.
@@ -29,6 +31,10 @@ P1 stabilità e sicurezza · P2 sincronizzazione · P3 prestazioni · P4 esperie
 - **P5** Sottotitoli italiani dal player, statistiche periodiche e notifiche delle uscite.
 - **P5** Telecomando TV, invio DLNA e tema Jellyfin rimovibile.
 - **P5** Analisi dei duplicati senza eliminazioni automatiche e download da fonti autorizzate.
+
+## Problemi aperti
+
+- **P1** Le migrazioni già marcate come concluse dalle versioni precedenti non vengono ripetute automaticamente. Valutare una verifica in sola lettura prima di proporre il recupero.
 
 ## Resoconti
 

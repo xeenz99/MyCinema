@@ -1715,3 +1715,8 @@ a.mini-poster { display: block; flex-shrink: 0; }
 /* il blocco della rotazione serve solo sui telefoni */
 @media (pointer: fine) { .player-web [data-azione="rotazione"] { display: none; } }
 .player-web [data-azione="rotazione"][aria-pressed="true"] { color: var(--accento); border-color: rgba(255, 122, 61, .45); }
+
+/* Telefono: niente riquadro azzurro del browser quando si tocca un pulsante (soprattutto nell'app Android);
+   per la tastiera resta il contorno di focus (:focus-visible). */
+html, body, a, button, input, select, label, [role="button"], .player-web, .player-web * { -webkit-tap-highlight-color: transparent; }
+.player-web button:focus:not(:focus-visible) { outline: none; }

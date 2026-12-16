@@ -23,5 +23,10 @@
   "impostazioni.notifiche": "Notifiche",
   "impostazioni.telefono": "Telefono",
   "impostazioni.profili": "Profili",
-  "impostazioni.backup": "Backup e versioni"
+  "impostazioni.backup": "Backup e versioni",
+  "lingua.titolo": "Lingua dell'app",
+  "lingua.descrizione": "Applica subito. «Come Windows» segue la lingua di visualizzazione del PC.",
+  "lingua.windows": "Come Windows",
+  "lingua.italiano": "Italiano",
+  "lingua.inglese": "English"
 }

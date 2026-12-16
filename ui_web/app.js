@@ -891,6 +891,10 @@ const PIC = {
   chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   successivo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.5v11a1 1 0 0 0 1.5.85l8.2-5.5a1 1 0 0 0 0-1.7L7.5 5.65A1 1 0 0 0 6 6.5z" fill="currentColor"/><rect x="16.5" y="5.5" width="2.5" height="13" rx="1" fill="currentColor"/></svg>',
   tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  lucchetto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  aperto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 };
 function caricaHlsLocale() {
   if (window.Hls) return Promise.resolve(window.Hls);
@@ -944,12 +948,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
     '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
     '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
+    '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
     '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
     '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
     '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
-    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>';
+    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
+    '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
+    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
   document.body.appendChild(root);
   // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
   // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:
@@ -1159,6 +1166,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
     else if (az === "indietro") video.currentTime = Math.max(0, video.currentTime - 10);
     else if (az === "avanti") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+    else if (az === "blocca") bloccaTocchi(true);
     else if (az === "schermo") { if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
@@ -1273,10 +1281,94 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   video.addEventListener("play", mostraComandi);
   video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
+
+  // --- Telefono: scorrendo in verticale a sinistra si regola la luminosità, a destra il volume ---
+  // Una pagina web non può cambiare la luminosità del telefono: si schiarisce o scurisce l'immagine del video.
+  const indicatore = $(".player-indicatore", root);
+  let timerIndicatore = null, gesto = null, gestoFatto = false;
+  const LUM_MIN = 0.2, LUM_MAX = 1.5;
+  let luminosita = 1;
+  try { const l = parseFloat(localStorage.getItem("mycinema-luminosita")); if (l >= LUM_MIN && l <= LUM_MAX) luminosita = l; } catch (e) { /* niente */ }
+  const applicaLuminosita = () => { video.style.filter = luminosita === 1 ? "" : `brightness(${luminosita.toFixed(2)})`; };
+  applicaLuminosita();
+  const mostraIndicatore = (tipo, frazione, testo) => {
+    $("[data-indicatore-icona]", indicatore).innerHTML = tipo === "luce" ? PIC.sole : PIC.volume;
+    $("[data-indicatore-livello]", indicatore).style.height = Math.round(Math.max(0, Math.min(1, frazione)) * 100) + "%";
+    $("[data-indicatore-testo]", indicatore).textContent = testo;
+    indicatore.classList.toggle("a-destra", tipo === "volume");
+    indicatore.hidden = false;
+    clearTimeout(timerIndicatore);
+    timerIndicatore = setTimeout(() => { indicatore.hidden = true; }, 900);
+  };
+  root.addEventListener("touchstart", (e) => {
+    gesto = null;
+    if (root.classList.contains("bloccato") || e.touches.length !== 1) return;
+    if (e.target.closest("button, input, select, label, .player-prossimo, .player-errore, .player-pannello")) return;
+    const t = e.touches[0], r = root.getBoundingClientRect();
+    // i bordi in alto e in basso sono dei gesti di sistema (tendina, barra di navigazione)
+    if (t.clientY < r.top + 36 || t.clientY > r.bottom - 36) return;
+    const sinistra = t.clientX < r.left + r.width / 2;
+    gesto = { x: t.clientX, y: t.clientY, altezza: r.height, tipo: sinistra ? "luce" : "volume", attivo: false,
+              inizio: sinistra ? luminosita : video.volume };
+  }, { passive: true });
+  root.addEventListener("touchmove", (e) => {
+    if (!gesto || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - gesto.x, dy = gesto.y - t.clientY;
+    if (!gesto.attivo) {
+      if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
+      gesto.attivo = true; gesto.y = t.clientY; gestoFatto = true;
+      return;
+    }
+    e.preventDefault();
+    const passo = dy / Math.max(160, gesto.altezza * 0.75);
+    if (gesto.tipo === "luce") {
+      luminosita = Math.max(LUM_MIN, Math.min(LUM_MAX, gesto.inizio + passo * (LUM_MAX - LUM_MIN)));
+      if (Math.abs(luminosita - 1) < 0.04) luminosita = 1;   // aggancio al valore normale
+      applicaLuminosita();
+      mostraIndicatore("luce", (luminosita - LUM_MIN) / (LUM_MAX - LUM_MIN), "Luminosità " + Math.round(luminosita * 100) + "%");
+    } else {
+      const v = Math.max(0, Math.min(1, gesto.inizio + passo));
+      video.volume = v; video.muted = v === 0;
+      const vol = $('[data-azione="volume"]', root); if (vol) vol.value = String(v);
+      // iPhone: il volume del video lo decidono solo i tasti
+      if (Math.abs(video.volume - v) > 0.01) mostraIndicatore("volume", 1, "Usa i tasti del volume");
+      else mostraIndicatore("volume", v, "Volume " + Math.round(v * 100) + "%");
+    }
+  }, { passive: false });
+  const fineGesto = () => {
+    if (gesto && gesto.attivo && gesto.tipo === "luce") { try { localStorage.setItem("mycinema-luminosita", String(luminosita)); } catch (e) { /* niente */ } }
+    gesto = null;
+    setTimeout(() => { gestoFatto = false; }, 350);
+  };
+  root.addEventListener("touchend", fineGesto, { passive: true });
+  root.addEventListener("touchcancel", fineGesto, { passive: true });
+  video.addEventListener("click", (e) => { if (gestoFatto) { e.stopImmediatePropagation(); gestoFatto = false; } }, true);
+
+  // --- Blocco dei tocchi: niente pausa o salti per sbaglio; un tocco mostra il lucchetto per sbloccare ---
+  const blocco = $(".player-blocco", root), avvisoBlocco = $(".player-blocco-avviso", blocco);
+  let timerBlocco = null;
+  const mostraSblocca = () => {
+    avvisoBlocco.hidden = false;
+    clearTimeout(timerBlocco);
+    timerBlocco = setTimeout(() => { avvisoBlocco.hidden = true; }, 2500);
+  };
+  const bloccaTocchi = (si) => {
+    root.classList.toggle("bloccato", si);
+    blocco.hidden = !si;
+    $(".player-pannello", root).hidden = true;
+    if (si) { if (root.contains(document.activeElement)) document.activeElement.blur(); mostraSblocca(); }
+    else { avvisoBlocco.hidden = true; clearTimeout(timerBlocco); mostraComandi(); }
+  };
+  stato.bloccaTocchi = bloccaTocchi;
+  blocco.addEventListener("click", (e) => {
+    if (e.target.closest(".player-sblocca")) { bloccaTocchi(false); return; }
+    mostraSblocca();
+  });
   stato.pagehide = () => { if (stato.sid) chiudiSessionePlayer(stato.sid, true, stato.posizione); };
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {
     if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
+    if (root.classList.contains("bloccato") && ev.key !== "Escape") { ev.preventDefault(); return; }
     if (ev.key === "Escape") { ev.preventDefault(); chiudiPlayer(); }
     else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
       ev.preventDefault();

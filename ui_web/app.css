@@ -1580,3 +1580,45 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .hero-freccia:hover { background: rgba(7, 7, 11, .85); }
 @media (pointer: coarse) { .hero-freccia { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-freccia { transition: none; } }
+
+/* Player: indicatore di luminosità/volume (gesti col dito) e blocco dei tocchi */
+.player-indicatore {
+  position: absolute; z-index: 1006; top: 50%; left: 9%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; min-width: 64px;
+  border-radius: 18px; background: rgba(7, 7, 11, .72); color: #fff; pointer-events: none;
+}
+.player-indicatore.a-destra { left: auto; right: 9%; }
+.player-indicatore svg { width: 24px; height: 24px; }
+.player-indicatore-barra { position: relative; width: 6px; height: 110px; border-radius: 6px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.player-indicatore-barra i { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 6px; }
+.player-indicatore b { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.player-blocco { position: absolute; inset: 0; z-index: 1010; background: transparent; touch-action: none; }
+.player-blocco-avviso {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 13px; text-shadow: 0 1px 4px #000;
+}
+.player-sblocca {
+  width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .35); background: rgba(7, 7, 11, .7); color: #fff;
+}
+.player-sblocca svg { width: 28px; height: 28px; }
+.player-web.bloccato .player-comandi, .player-web.bloccato .player-centro, .player-web.bloccato .player-chiudi,
+.player-web.bloccato .player-titolo, .player-web.bloccato .player-pannello, .player-web.bloccato .player-salta { visibility: hidden; }
+.player-web [data-azione="blocca"] svg { width: 20px; height: 20px; }
+/* Il blocco serve solo sui touch: sul PC il pulsante non compare */
+@media (pointer: fine) { .player-web [data-azione="blocca"] { display: none; } }
+
+/* Telefono in orizzontale: X sempre sopra il titolo (prima il titolo la copriva e non si poteva toccare);
+   comandi come Netflix: barra e tempo sulla stessa riga, sotto ⚙ e lucchetto a sinistra, episodio successivo a destra. */
+.player-chiudi { z-index: 6; }
+@media (max-height: 560px) {
+  .player-chiudi { z-index: 6; }
+  .player-comandi { justify-content: flex-start; align-items: center; column-gap: 10px; row-gap: 4px; padding: 26px 18px 10px; }
+  .player-comandi [data-azione="barra"] { order: -2; flex: 1 1 0; min-width: 0; }
+  .player-comandi [data-player-tempo] { order: -1; flex: 0 0 auto; min-width: 0; font-size: 13px; text-align: right; }
+  .player-comandi::after { content: ""; order: 0; flex-basis: 100%; height: 0; }   /* a capo dopo barra e tempo */
+  .player-comandi [data-azione="ingranaggio"] { order: 1; }
+  .player-comandi [data-azione="blocca"] { order: 2; }
+  .player-comandi [data-azione="schermo"] { order: 3; }
+  .player-comandi [data-azione="successivo"] { order: 4; margin-left: auto; }
+}

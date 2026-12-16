@@ -35,5 +35,12 @@
   "ricerca.etichetta": "Cerca nella libreria",
   "finestra.riduci": "Riduci a icona",
   "finestra.ingrandisci": "Ingrandisci",
-  "finestra.chiudi": "Chiudi"
+  "finestra.chiudi": "Chiudi",
+  "https.titolo": "Indirizzo sicuro disponibile",
+  "https.testo": "Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.",
+  "https.apri": "Apri",
+  "https.non_ora": "Non ora",
+  "menu.altro": "Altro",
+  "menu.indirizzo_pc": "Indirizzo del PC",
+  "menu.altre_pagine": "Altre pagine"
 }

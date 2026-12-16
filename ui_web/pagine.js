@@ -696,7 +696,7 @@ P.raccolta = () => apri(async () => {
     await fai("raccolta_modo", { percorso: b.dataset.modo, modo: b.dataset.valore === t("raccolta.copy", "Copy") ? "copia" : "sposta" });
     avviso(t("raccolta.saved", "Saved"));
   });
-  $("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente }));
+  $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente }));
   $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente }); P.raccolta(); });
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];

@@ -613,30 +613,30 @@ P.statistiche = () => apri(async () => {
   }
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>Disco della libreria</h3><span class="etic">${esc(d.disco.libero)} liberi su ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Statistiche", "Quanto guardi e quanto spazio occupa la libreria.", az, "Strumenti")}
-    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? "ore guardate in tutto" : "stima complessiva") : kpi("—", "ore guardate: serve Jellyfin acceso", true)}
-      ${kpi(d.episodi_visti, "episodi visti")}${kpi(d.film_visti, "film visti")}</div>
-    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>La tua attività di visione</h3>${etic("dati reali Jellyfin", "ok")}</div>
-      <div class="kpi-fila" style="margin-top:14px">${kpi(d.ore_oggi, "oggi")}${kpi(d.ore_7, "ultimi 7 giorni")}${kpi(d.ore_30, "ultimi 30 giorni")}</div>
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("stats.title", "Statistics"), t("stats.description", "How much you watch and how much space your library uses."), az, t("menu.strumenti", "Tools"))}
+    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? t("stats.hours_total", "total hours watched") : t("stats.estimate", "overall estimate")) : kpi("—", t("stats.requires_jellyfin", "hours watched: Jellyfin must be running"), true)}
+      ${kpi(d.episodi_visti, t("stats.episodes_watched", "episodes watched"))}${kpi(d.film_visti, t("stats.movies_watched", "movies watched"))}</div>
+    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>${t("stats.attivita", "Your viewing activity")}</h3>${etic(t("stats.real_jellyfin", "Jellyfin data"), "ok")}</div>
+      <div class="kpi-fila" style="margin-top:14px">${kpi(d.ore_oggi, t("stats.today", "today"))}${kpi(d.ore_7, t("stats.last_7", "last 7 days"))}${kpi(d.ore_30, t("stats.last_30", "last 30 days"))}</div>
       <div class="colonne" style="margin-top:12px">
-        <div><b>Confronto 7 giorni</b><div class="nota">Periodo precedente: ${esc(d.ore_7_precedenti)}</div></div>
-        <div><b>Confronto 30 giorni</b><div class="nota">Periodo precedente: ${esc(d.ore_30_precedenti)}</div></div>
+        <div><b>${t("stats.compare_7", "7-day comparison")}</b><div class="nota">${t("stats.previous_period", "Previous period: {value}").replace("{value}", esc(d.ore_7_precedenti))}</div></div>
+        <div><b>${t("stats.compare_30", "30-day comparison")}</b><div class="nota">${t("stats.previous_period", "Previous period: {value}").replace("{value}", esc(d.ore_30_precedenti))}</div></div>
       </div>
-      <div style="margin-top:18px"><b>Attività giorno per giorno · ultimi 30 giorni</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
-    </section>` : `<section class="riquadro"><div class="r-testa"><h3>Statistiche dettagliate</h3>${etic("non disponibili", "warn")}</div>
-      <p class="nota">Per calcolare con precisione le ore di ogni giorno e i confronti tra periodi serve il plugin Jellyfin «Playback Reporting». Senza il plugin mostriamo soltanto una stima basata sulla durata dei contenuti e sul numero di riproduzioni.</p></section>`}
-    ${d.cronologia && d.cronologia.length ? `<section class="riquadro"><div class="r-testa"><h3>Ultime riproduzioni</h3>${etic(d.cronologia.length + " registrate", "info")}</div>
+      <div style="margin-top:18px"><b>${t("stats.daily", "Daily activity · last 30 days")}</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
+    </section>` : `<section class="riquadro"><div class="r-testa"><h3>${t("stats.detailed", "Detailed statistics")}</h3>${etic(t("stats.unavailable", "unavailable"), "warn")}</div>
+      <p class="nota">${t("stats.plugin_needed", "The Jellyfin Playback Reporting plugin is required for accurate daily and period statistics.")}</p></section>`}
+    ${d.cronologia && d.cronologia.length ? `<section class="riquadro"><div class="r-testa"><h3>${t("stats.last_playbacks", "Recent playback")}</h3>${etic(t("stats.registered", "{count} recorded").replace("{count}", d.cronologia.length), "info")}</div>
       <div class="righe" style="margin-top:12px">${d.cronologia.map((x) => `<div class="riga"><span class="riga-copertina">${immagine(x.poster, (x.titolo || "").split(" - ")[0])}</span>
         <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${esc(x.tipo)} · ${esc(x.data)} · ${esc(x.dispositivo)}</div></div><div class="fine">${esc(x.durata)}</div></div>`).join("")}</div>
     </section>` : ""}
     ${disco}
     <div class="colonne">
-      <section class="riquadro"><h3>Le serie che guardi di più</h3><div style="margin-top:16px">${barre(d.per_serie)}</div></section>
-      <section class="riquadro"><h3>Ultimi 6 mesi</h3><div style="margin-top:16px">${barre(d.per_mese)}</div></section>
-      <section class="riquadro"><h3>Spazio occupato <span class="etic" style="margin-left:8px">${esc(d.spazio_tot)} in tutto</span></h3><div style="margin-top:16px">${barre(d.spazio)}</div></section>
-      <section class="riquadro"><h3>Episodi visti per serie</h3><div style="margin-top:16px">${barre(d.episodi_per_serie)}</div></section>
-      ${d.dove ? `<section class="riquadro"><h3>Dove guardi</h3><div style="margin-top:16px">${barre(d.dove)}</div></section>` : ""}
-      ${d.come ? `<section class="riquadro"><h3>Come arrivano i video</h3><div style="margin-top:16px">${barre(d.come)}</div></section>` : ""}
+      <section class="riquadro"><h3>${t("stats.top_serie", "Your most-watched TV shows")}</h3><div style="margin-top:16px">${barre(d.per_serie)}</div></section>
+      <section class="riquadro"><h3>${t("stats.last_6_months", "Last 6 months")}</h3><div style="margin-top:16px">${barre(d.per_mese)}</div></section>
+      <section class="riquadro"><h3>${t("stats.space_used", "Space used")} <span class="etic" style="margin-left:8px">${esc(d.spazio_tot)} ${t("stats.all", "total")}</span></h3><div style="margin-top:16px">${barre(d.spazio)}</div></section>
+      <section class="riquadro"><h3>${t("stats.episodes_per_show", "Episodes watched by show")}</h3><div style="margin-top:16px">${barre(d.episodi_per_serie)}</div></section>
+      ${d.dove ? `<section class="riquadro"><h3>${t("stats.where_watch", "Where you watch")}</h3><div style="margin-top:16px">${barre(d.dove)}</div></section>` : ""}
+      ${d.come ? `<section class="riquadro"><h3>${t("stats.how_videos_arrive", "How videos arrive")}</h3><div style="margin-top:16px">${barre(d.come)}</div></section>` : ""}
     </div></div>`;
   $("#b-agg").onclick = async () => { await fai("statistiche"); P.statistiche(); };
 });
@@ -646,16 +646,16 @@ P.raccolta = () => apri(async () => {
   if (!ancoraQui("raccolta")) return;
   const d = await pagina("raccolta");
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
-      <span class="testo-op">In automatico</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>Sto raccogliendo…' : IC.giu + "Raccogli ora", `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa("Raccolta", "I download arrivano da soli nella libreria, già in ordine.", `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
-    <section class="riquadro"><h3>Dove li porto</h3>
-      <p class="spiega">Episodi, anime e film finiscono qui, dentro Serie TV, Anime e Film.${d.dest_scelta ? "" : " Per ora uso la cartella della libreria."}</p>
+      <span class="testo-op">${t("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + t("raccolta.gathering", "Collecting…")  : IC.giu + t("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(t("raccolta.title", "Collection"), t("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, "Strumenti")}
+    <section class="riquadro"><h3>${t("raccolta.where_to", "Destination")}</h3>
+      <p class="spiega">${t("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + t("raccolta.default_folder", "Using the library folder for now.")}</p>
       <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione) : "Nessuna cartella scelta"}</div>${d.destinazione && !d.dest_esiste ? '<div class="s warn">Cartella non trovata</div>' : ""}</div>
-        <div class="fine">${bp("Cambia…", 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp("Usa la libreria", 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : t("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? '<div class="s warn">${t("raccolta.folder_missing", "Folder not found")}</div>' : ""}</div>
+        <div class="fine">${bp(t("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(t("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
     </section>
-    <section class="riquadro"><h3>Da dove prendo i file</h3>
-      <p class="spiega">«Sposta» li toglie da qui; «Copia» li lascia anche qui (meglio per i torrent che continui a condividere).</p>
+    <section class="riquadro"><h3>${t("raccolta.source", "Source folders")}</h3>
+      <p class="spiega">${t("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
         <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : '<div class="s warn">Cartella non trovata</div>'}</div>
         <div class="fine">${segmenti(c.percorso, ["Sposta", "Copia"], c.modo === "copia" ? "Copia" : "Sposta", "data-modo")}

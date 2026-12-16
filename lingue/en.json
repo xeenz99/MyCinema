@@ -549,5 +549,7 @@
   "backup.other_profiles_unchanged": "Other profiles stay as they are",
   "backup.restoring_profile": "Restoring profile: MyCinema will restart",
   "backup.restore_done": "Done: MyCinema is closing. Reopen it.",
-  "backup.none_found": "No backups found in the selected folder"
+  "backup.none_found": "No backups found in the selected folder",
+  "settings.update_available_title": "MyCinema {version} is available",
+  "settings.update_available_body": "You have version {current}{size}. The update installs automatically and MyCinema restarts; your settings, watched status and library stay as they are."
 }

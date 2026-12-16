@@ -541,5 +541,13 @@
   "settings.update_now": "Update now",
   "settings.downloading_update": "Downloading the update: MyCinema will restart automatically",
   "settings.cleanup_watched": "{count} files ({size}) you have watched. With automatic cleanup enabled, they are removed after you watch the next episode.",
-  "settings.cleanup_recent": "{count} files ({size}) recently opened in the PC player: you may have finished watching them."
+  "settings.cleanup_recent": "{count} files ({size}) recently opened in the PC player: you may have finished watching them.",
+  "backup.restore_title": "Restore from backup",
+  "backup.what_to_restore": "What should be restored?",
+  "backup.all_myczinema": "All MyCinema",
+  "backup.all_profiles": "Settings and data for all profiles",
+  "backup.other_profiles_unchanged": "Other profiles stay as they are",
+  "backup.restoring_profile": "Restoring profile: MyCinema will restart",
+  "backup.restore_done": "Done: MyCinema is closing. Reopen it.",
+  "backup.none_found": "No backups found in the selected folder"
 }

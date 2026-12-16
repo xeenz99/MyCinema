@@ -30,5 +30,10 @@
   "lingua.descrizione": "Applica subito. «Come Windows» segue la lingua di visualizzazione del PC.",
   "lingua.windows": "Come Windows",
   "lingua.italiano": "Italiano",
-  "lingua.inglese": "English"
+  "lingua.inglese": "English",
+  "ricerca.placeholder": "Cerca titoli, attori, generi, anni…",
+  "ricerca.etichetta": "Cerca nella libreria",
+  "finestra.riduci": "Riduci a icona",
+  "finestra.ingrandisci": "Ingrandisci",
+  "finestra.chiudi": "Chiudi"
 }

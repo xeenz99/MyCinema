@@ -1127,7 +1127,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     interr("notifiche", d.notifiche, t("settings.notifiche_windows","Notifiche di Windows"), t("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
       + (d.icona ? "" : " <span style='color:var(--attenzione)'>L'icona vicino all'orologio non è disponibile in questa installazione.</span>")));
   const notificheTelefono = sez(t("settings.notifiche_telefono","Notifiche anche sul telefono"),
-    interr("ntfy_attivo", d.ntfy_attivo, t("settings.notifiche_attive","Attive"), `Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : "<b>lo trovi in MyCinema sul PC</b>"}. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
+    interr("ntfy_attivo", d.ntfy_attivo, t("settings.notifiche_attive","Attive"), ` ${t("settings.ntfy_istruzioni","Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : "<b>lo trovi in MyCinema sul PC</b>"}. Tienilo per te: chi lo conosce può leggere gli avvisi.`)
     + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + t("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + t("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>`
     + interr("riepilogo_settimana", d.riepilogo_settimana, t("settings.riepilogo","Riepilogo della domenica sera"), t("settings.riepilogo_desc","Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni.")));
   const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${t("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
@@ -1137,7 +1137,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(t("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + t("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(t("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + t("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const aggiornamenti = sez(t("settings.aggiornamenti","Aggiornamenti"),
     voce(`Versione ${d.versione}`, `Gli aggiornamenti arrivano da github.com/${esc(d.repo)}${d.aggiorna_da_solo ? "." : " e si installano dopo la tua conferma."}`, bp(IC.aggiorna + t("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
-    + interr("aggiorna_da_solo", d.aggiorna_da_solo, t("settings.installa_update","Installa da solo gli aggiornamenti"), "Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno.")
+    + interr("aggiorna_da_solo", d.aggiorna_da_solo, t("settings.installa_update","Installa da solo gli aggiornamenti"), t("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
     + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `Se questa versione ti dà problemi. ${d.ritorno.backup ? "Puoi anche rimettere i dati com'erano prima di installarla." : "I tuoi visti e le liste restano."}`, bp(IC.annulla + "Torna indietro…", 'id="b-ritorno"', "piccolo")) : ""));
   const dati = sez(t("settings.dati","Dati"),
     voce(t("settings.cartella_dati","Cartella dei dati di MyCinema"), `<span class="mono">${esc(d.cartella_dati)}</span><br>Impostazioni, visti, lista, registro, ADB e cache delle locandine.`, bp(IC.cartella + "Apri", `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
@@ -1250,7 +1250,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     if (!r.ok) el.checked = !el.checked;
   }));
   $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?"MyCinema partirà con Windows":"MyCinema non partirà più con Windows");}));
-  if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
+  if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(t("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r=await fai("backup_cartella"); if(r.ok){avviso(t("settings.salvato","Salvato"));P.impostazioni("backup");} };

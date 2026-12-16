@@ -799,6 +799,9 @@ class ProvePlayer(unittest.TestCase):
         p = risultato["prossimo_da_vedere"]
         self.assertEqual((p["st"], p["ep"]), (1, 13))
         self.assertTrue(p["a_meta"])
+        e13 = next(e for e in risultato["stagioni"][0]["episodi"] if e["n"] == 13)
+        self.assertEqual(e13["pct"], 48)
+        self.assertNotIn("pct", next(e for e in risultato["stagioni"][0]["episodi"] if e["n"] == 14))
 
 
 

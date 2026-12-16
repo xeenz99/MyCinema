@@ -484,9 +484,10 @@ function disegnaEpisodi() {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
-      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">Prossimo</span>` : ""));
+      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${pr.a_meta ? "Da riprendere" : "Prossimo"}</span>` : ""));
+    const avanz = e.pct > 0 ? `<span class="ep-avanz" role="progressbar" aria-label="Visto al ${e.pct}%${e.resto ? `, mancano ${e.resto} minuti` : ""}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${e.pct}"><i style="width:${e.pct}%"></i></span>` : "";
     return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}. Premi Invio per aprire i dettagli.">
-      <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
+      <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span>${avanz}</div>
       ${stato}
       <div class="strumenti">
         ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>

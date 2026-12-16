@@ -367,7 +367,8 @@ class Dati:
 
     # ------------------------------------------------------------------ scheda serie
     def _episodio_a_meta(self, s):
-        """(stagione, episodio) dell'episodio di questa serie in «Continua a guardare» di Jellyfin, o None."""
+        """(stagione, episodio, percentuale, minuti rimasti) dell'episodio di questa serie in «Continua a guardare»
+        di Jellyfin, o None."""
         from core import visti
         try:
             a = self.arc()
@@ -376,7 +377,8 @@ class Dati:
             for v in ((a.attivita or {}).get("continua") or []):
                 if v.get("tipo") == "episodio" and catalogo.chiave(visti.nome_serie(v)) in chiavi \
                         and v.get("stagione") is not None and v.get("episodio") is not None:
-                    return int(v["stagione"]), int(v["episodio"])
+                    return (int(v["stagione"]), int(v["episodio"]), float(v.get("percentuale") or 0),
+                            v.get("minuti_restanti"))
         except Exception:
             logging.debug("episodio a metà", exc_info=True)
         return None
@@ -426,6 +428,12 @@ class Dati:
         if a_meta and a_meta[1] in s["locale"].get(a_meta[0], {}):
             e = per_st.get(a_meta[0], {}).get(a_meta[1], {})
             prossimo_da_vedere = {"st": a_meta[0], "ep": a_meta[1], "titolo": e.get("name") or "", "a_meta": True}
+            for stg in stagioni:   # barra di avanzamento sulla scheda dell'episodio
+                if stg["n"] == a_meta[0]:
+                    for voce in stg["episodi"]:
+                        if voce["n"] == a_meta[1]:
+                            voce["pct"] = max(0, min(100, round(a_meta[2])))
+                            voce["resto"] = a_meta[3]
         i = s.get("info") or {}
         return dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                     i.get("fonte") == "tmdb" else None, url=i.get("url"))

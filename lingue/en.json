@@ -852,5 +852,22 @@
   "web.program_and_data": "Program and previous data",
   "web.previous_data_desc": "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder.",
   "web.tmdb_setup_instructions": "1. Create a free account at themoviedb.org.<br>2. Settings › API: request a “Developer” key for personal use.<br>3. Copy the “API Key” (32 characters) or the “Read Access Token” and paste it here.",
-  "web.save": "Save"
+  "web.save": "Save",
+  "web.other": "Other…",
+  "web.searching": "Searching…",
+  "web.open_title_for": "Open the title {title}",
+  "web.open_releases_on": "Open releases for {date}, {count} titles",
+  "web.more_titles_on": "More {count} titles on day {day}",
+  "web.open_title": "Open {title}",
+  "web.update_to_version": "Update to {version}",
+  "web.watched_lower_f": "watched",
+  "web.episodes_watched_count": "{count} episodes watched",
+  "web.in_catch_up": "In To Catch Up",
+  "web.open_in_library": "Open in library",
+  "web.to_catch_up": "To catch up",
+  "web.episodes": "episodes",
+  "web.saga_library_count": "{owned} of {total} in library",
+  "web.this_title": "This title",
+  "web.owned": "Owned",
+  "web.not_owned": "Not owned"
 }

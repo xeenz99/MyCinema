@@ -141,7 +141,7 @@ document.addEventListener("click", (ev) => {
     if (box) { box.hidden = false; $("input", box).focus(); }
   }
   if (s) {
-    $$(`[data-altro="${s.dataset.segmento}"]`).forEach((b) => { b.classList.remove("attivo"); b.textContent = "Altro…"; });
+    $$(`[data-altro="${s.dataset.segmento}"]`).forEach((b) => { b.classList.remove("attivo"); b.textContent = t("web.other", "Other…"); });
     $$(`.min-perso[data-per="${s.dataset.segmento}"]`).forEach((b) => { b.hidden = true; });
     $$(`[data-segmento="${s.dataset.segmento}"]`).forEach((b) => b.classList.toggle("attivo", b === s));
     fai("imposta", { chiave: s.dataset.segmento, valore: s.dataset.valore }).then((r) => { if (r.ok) avviso(t("raccolta.saved", "Saved")); });
@@ -278,7 +278,7 @@ P.da_recuperare = () => apri(async () => {
   sfondoApp((d.voci[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), "", tr("menu.scopri", "Scopri"))}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga${v.tmdb ? " riga-apribile" : ""}" style="padding:14px 16px;align-items:flex-start"${v.tmdb ? ` data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"` : ""}>
-      ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="Apri la scheda di ${esc(v.nome)}">${immagine(v.poster, v.nome)}</a>`
+      ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="${t("web.open_title_for", "Open the title {title}").replace("{title}", esc(v.nome))}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
       <div class="corpo"><div class="t" style="font-size:16px">${v.tmdb ? `<a class="link-titolo" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}">${esc(v.nome)}</a>` : esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
         ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>esce ${esc(e.esce)}</small>` : ""}</span>`).join("")}</div>` : ""}
@@ -340,7 +340,7 @@ async function giornoUscite(data, mie, conConsigli) {
       avviso(`${x.titolo} aggiunto a «Da recuperare»`);
     });
     const a = $("#g-altri");
-    if (a) a.onclick = () => { a.disabled = true; a.textContent = "Cerco…"; carica(); };
+    if (a) a.onclick = () => { a.disabled = true; a.textContent = t("web.searching", "Searching…"); carica(); };
   };
   const carica = async () => {
     pagina += 1;
@@ -396,9 +396,9 @@ P.uscite = () => apri(async () => {
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
     return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}">
-      <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">
+      <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="${t("web.open_releases_on", "Open releases for {date}, {count} titles").replace("{date}", g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "long", day: "numeric", month: "long" })).replace("{count}", voci.length)}">
         <span>${k === 0 ? "oggi" : k === 1 ? "domani" : nomiG[g.getDay()]}</span><b>${g.getDate()}</b></button>
-      <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
+      <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="${t("web.more_titles_on", "More {count} titles on day {day}").replace("{count}", voci.length - perCasella).replace("{day}", g.getDate())}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
   const gruppi = [[t("page.oggi", "Today"), (x) => x.giorni === 0], [t("page.domani", "Tomorrow"), (x) => x.giorni === 1], [t("page.questa_settimana", "This week"), (x) => x.giorni > 1 && x.giorni <= 7],
@@ -493,7 +493,7 @@ function ordinaConsigli(voci) {
 function schedaConsiglio(c, i, gruppo) {
   return `<article class="consiglio" data-chiave="${esc(c.chiave)}">
       <button type="button" class="scarta" data-scarta="${gruppo}-${i}" aria-label="${t("cons.non_interessa", "Not interested")}: ${esc(c.titolo)}" title="${t("cons.non_interessa", "Not interested")}">${IC.x}</button>
-      ${c.tmdb ? `<a class="imm" href="${linkTitolo(c.tipo_tmdb, c.tmdb)}" aria-label="Apri ${esc(c.titolo)}">` : '<div class="imm">'}${immagine(c.poster, c.titolo)}${c.tmdb ? "</a>" : "</div>"}
+      ${c.tmdb ? `<a class="imm" href="${linkTitolo(c.tipo_tmdb, c.tmdb)}" aria-label="${t("web.open_title", "Open {title}").replace("{title}", esc(c.titolo))}">` : '<div class="imm">'}${immagine(c.poster, c.titolo)}${c.tmdb ? "</a>" : "</div>"}
       <div class="corpo"><h3>${c.tmdb ? `<a href="${linkTitolo(c.tipo_tmdb, c.tmdb)}">${esc(c.titolo)}</a>` : esc(c.titolo)}</h3>
         <div class="meta">${c.voto ? `<span class="voto">★ ${esc(c.voto)}</span>` : ""}${c.anno ? `<span>${esc(c.anno)}</span>` : ""}${c.generi.length ? `<span>${esc(c.generi.slice(0, 2).join(" · "))}</span>` : ""}${c.stato ? `<span>${esc(c.stato)}</span>` : ""}</div>
         ${perche(c) ? `<div class="perche">${esc(perche(c))}</div>` : ""}
@@ -1364,7 +1364,7 @@ window.controllaAvvisoAggiornamento = (versione) => {
   if (!pill) {
     const b = document.createElement("button");
     b.id = "pill-agg"; b.type = "button"; b.className = "pillola agg";
-    b.innerHTML = `<span class="punto"></span>Aggiorna alla ${esc(versione)}`;
+    b.innerHTML = `<span class="punto"></span>${t("web.update_to_version", "Update to {version}").replace("{version}", esc(versione))}`;
     b.onclick = async () => { const d = await pagina("aggiornamento"); if (d.aggiornamento) finestraAggiornamento(d.aggiornamento, d.attuale); };
     $("#stato").prepend(b);
   }
@@ -1400,7 +1400,7 @@ P.persona = (id) => apri(async () => {
     const tag = href ? "a" : "div";
     return `<${tag}${href ? ` href="${href}"` : ""} class="card">
       <div class="imm">${immagine(t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
-        ${mio ? '<span class="badge visto">Ce l\'hai</span>' : ""}</div>
+        ${mio ? '<span class="badge visto">${t("web.owned", "Owned")}</span>' : ""}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc([t.anno, t.tipo === "film" ? "Film" : "Serie", t.ruolo].filter(Boolean).join(" · "))}</div>
       ${mio ? "" : `<div class="az-persona">${t.in_lista ? bp(TICK + "In lista", "disabled", "piccolo") : bp(IC.piu + "Da recuperare", `data-lista-p="${rif}"`, "piccolo primario")}</div>`}
     </${tag}>`;
@@ -1442,19 +1442,19 @@ P.titolo = (rif) => apri(async () => {
   sfondoApp(t.poster || t.sfondo);
   const film = t.tipo === "film";
   const nomeTipo = film ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV";
-  const stato = film ? (t.visto ? "visto" : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? "vista" : (t.visti ? `${t.visti} episodi visti` : ""));
-  const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}In «Da recuperare»</button>`;
-  const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}Apri nella libreria</a>`
-    : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}Da recuperare</button>`);
+  const stato = film ? (t.visto ? t("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? t("web.watched_lower_f", "watched") : (t.visti ? t("web.episodes_watched_count", "{count} episodes watched").replace("{count}", t.visti) : ""));
+  const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}${t("web.in_catch_up", "In To Catch Up")}</button>`;
+  const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${t("web.open_in_library", "Open in library")}</a>`
+    : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}${t("web.to_catch_up", "To catch up")}</button>`);
   const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${t.stagioni.map((s) => {
       const p = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
-      return `<div class="ps-riga"><b>Stagione ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="Avanzamento stagione ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
-        <span>${s.visti ? `${s.visti} di ${s.episodi} visti` : `${s.episodi} episodi`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
+      return `<div class="ps-riga"><b>${t("web.season", "Season")} ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="${t("web.season_progress", "Season progress")} ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
+        <span>${s.visti ? `${t("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", s.visti).replace("{total}", s.episodi)}` : `${s.episodi} ${t("web.episodes", "episodes")}`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
     }).join("")}</div>` : "";
   const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${t.saga.parti.filter((p) => p.hai).length} di ${t.saga.parti.length} nella libreria${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} visti` : ""}</span></div>
+      <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${t("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", t.saga.parti.filter((p) => p.hai).length).replace("{total}", t.saga.parti.length)}${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} ${t("web.watched_lower", "watched")}` : ""}</span></div>
       <div class="scorri">${t.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${esc(p.link)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.6"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? '<span class="badge visto">Ce l\'hai</span>' : '<span class="badge">Non ce l\'hai</span>'))}</div>
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">${t("web.this_title", "This title")}</span>' : (p.visto ? '<span class="badge visto">${t("web.watched", "Watched")}</span>' : (p.hai ? '<span class="badge visto">${t("web.owned", "Owned")}</span>' : '<span class="badge">${t("web.not_owned", "Not owned")}</span>'))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">

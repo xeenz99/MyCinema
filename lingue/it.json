@@ -852,5 +852,22 @@
   "web.program_and_data": "Programma e dati di prima",
   "web.previous_data_desc": "Rimette i dati com'erano il {date}, prima di installare la {version}. Quello che hai fatto dopo si perde, ma prima ne salvo una copia di sicurezza nella cartella dei backup.",
   "web.tmdb_setup_instructions": "1. Registrati gratis su themoviedb.org.<br>2. Impostazioni › API: chiedi una chiave «Developer» per uso personale.<br>3. Copia la «Chiave API» (32 caratteri) oppure il «Token di accesso in lettura» e incollalo qui.",
-  "web.save": "Salva"
+  "web.save": "Salva",
+  "web.other": "Altro…",
+  "web.searching": "Cerco…",
+  "web.open_title_for": "Apri la scheda di {title}",
+  "web.open_releases_on": "Apri le uscite di {date}, {count} titoli",
+  "web.more_titles_on": "Altri {count} titoli del giorno {day}",
+  "web.open_title": "Apri {title}",
+  "web.update_to_version": "Aggiorna alla {version}",
+  "web.watched_lower_f": "vista",
+  "web.episodes_watched_count": "{count} episodi visti",
+  "web.in_catch_up": "In «Da recuperare»",
+  "web.open_in_library": "Apri nella libreria",
+  "web.to_catch_up": "Da recuperare",
+  "web.episodes": "episodi",
+  "web.saga_library_count": "{owned} di {total} nella libreria",
+  "web.this_title": "Questo",
+  "web.owned": "Ce l'hai",
+  "web.not_owned": "Non ce l'hai"
 }

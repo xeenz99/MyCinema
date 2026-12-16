@@ -46,7 +46,7 @@ jobs:
           function Has-File([string]$pattern) {
             return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
           }
-          if (Has-File '^requisiti\.txt
+          if ($files -contains 'requisiti.txt' -or ($files | Where-Object { $_ -like 'lingue/*' })) { $full = $true }
           $proofFiles = Has-File '^prove/'
           $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|prove_rollback|prove_tecnico_beta3|schermo|foto_web)\.py)$'
           if ($proofFiles -and -not $knownProof) { $full = $true }

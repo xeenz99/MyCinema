@@ -1500,21 +1500,21 @@ async function telefonoWeb() {
   if (!el) return;
   let d;
   try { d = await pagina("telefono_web"); } catch (e) { return; }
-  el.innerHTML = interr("telefono_web", d.attivo, "Usa MyCinema anche dal telefono",
-      "Sul S24 e sull'iPhone, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN.", "data-tw")
+  el.innerHTML = interr("telefono_web", d.attivo, t("telefono.attiva","Usa MyCinema anche dal telefono"),
+      t("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN."), "data-tw")
     + (d.attivo ? `
-      <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">PIN</b><small>Lo chiede una volta sola per ogni telefono.</small></span>
-        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp("Nuovo PIN", 'id="tw-pin"', "fantasma piccolo")}</div>
+      <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${t("telefono.pin","PIN")}</b><small>${t("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
+        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(t("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
-        ${bp(IC.copia + "Copia", `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
+        ${bp(IC.copia + t("telefono.copia","Copia"), `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
       <label class="opzione"><span class="interr"><input type="checkbox" data-ts-https ${d.tailscale_https ? "checked" : ""}><i></i></span>
-        <span class="testo-op"><b style="font-weight:650">Indirizzo sicuro (HTTPS) con Tailscale</b><small>Accessibile solo ai dispositivi collegati alla tua rete Tailscale. Non attiva Funnel.</small></span></label>
-      ${!d.tailscale.nome_https ? `<p class="spiega" style="margin:4px 0 8px">${esc(d.tailscale.errore || "Nome HTTPS non disponibile.")} <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">Apri impostazioni DNS di Tailscale</a></p>` : ""}
-      <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + "Manda il link al telefono", 'id="tw-link"', "primario piccolo")}</div>
-      <p class="spiega" style="margin:10px 0 4px">Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi: <b>Android</b> › menu del browser › «Aggiungi a schermata Home»; <b>iPhone</b> › Condividi › «Aggiungi alla schermata Home». Avrai l'icona di MyCinema come un'app.</p>
-      ${d.dispositivi.length ? `<div class="gruppo-titolo">Telefoni collegati</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
-        <div class="corpo"><div class="t">${esc(/iphone/i.test(x.nome) ? "iPhone" : /android/i.test(x.nome) ? "Android" : "Dispositivo")}</div><div class="s">dal ${esc(x.creato)}</div></div>
-        <div class="fine">${bp("Scollega", `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
+        <span class="testo-op"><b style="font-weight:650">${t("telefono.https","Indirizzo sicuro (HTTPS) con Tailscale")}</b><small>${t("telefono.https_desc","Accessibile solo ai dispositivi collegati alla tua rete Tailscale. Non attiva Funnel.")}</small></span></label>
+      ${!d.tailscale.nome_https ? `<p class="spiega" style="margin:4px 0 8px">${esc(d.tailscale.errore || t("telefono.https_nome_assente","Nome HTTPS non disponibile."))} <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">${t("telefono.dns","Apri impostazioni DNS di Tailscale")}</a></p>` : ""}
+      <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + t("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
+      <p class="spiega" style="margin:10px 0 4px">${t("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${t("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${t("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${t("telefono.icona_app","Avrai l'icona di MyCinema come un'app.")}</p>
+      ${d.dispositivi.length ? `<div class="gruppo-titolo">${t("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
+        <div class="corpo"><div class="t">${esc(/iphone/i.test(x.nome) ? "iPhone" : /android/i.test(x.nome) ? "Android" : t("telefono.dispositivo","Dispositivo"))}</div><div class="s">${t("telefono.dal","dal")} ${esc(x.creato)}</div></div>
+        <div class="fine">${bp(t("telefono.scollega","Scollega"), `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
   $("[data-tw]", el).addEventListener("change", async (e) => {
     const r = await fai("telefono_web", { valore: e.target.checked });
     if (r.lavoro || r.ok) setTimeout(telefonoWeb, r.lavoro ? 4000 : 300);
@@ -1535,6 +1535,6 @@ async function telefonoWeb() {
     }
     tsHttps.disabled = false;
   });
-  $$("[data-copia]", el).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); avviso("Copiato"); } catch (e) { avviso(b.dataset.copia); } });
+  $$("[data-copia]", el).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); avviso(t("telefono.copiato","Copiato")); } catch (e) { avviso(b.dataset.copia); } });
   $$("[data-tw-togli]", el).forEach((b) => b.onclick = async () => { await fai("telefono_togli", { id: b.dataset.twTogli }); telefonoWeb(); });
 }

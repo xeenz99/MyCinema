@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-import urllib.error
+import sys
 
 from core import impostazioni, streaming
 
@@ -15,7 +15,8 @@ BLOCCO_RE = re.compile(re.escape(INIZIO) + r".*?" + re.escape(FINE), re.S)
 
 
 def _css_tema():
-    percorso = os.path.join(os.path.dirname(__file__), "tema_jellyfin.css")
+    radice = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    percorso = os.path.join(radice, "ui_web", "tema_jellyfin.css")
     with open(percorso, encoding="utf-8") as f:
         return f.read().strip()
 

@@ -420,5 +420,22 @@
   "phonepage.create": "Create",
   "phonepage.use_folder": "Use this folder",
   "phonepage.pairing": "Pairing…",
-  "phonepage.connected_wifi": "Connected over Wi-Fi!"
+  "phonepage.connected_wifi": "Connected over Wi-Fi!",
+  "phonepage.auto": "Sync automatically",
+  "phonepage.auto_desc": "Only when new files have finished arriving in the folder. If nothing is new, your phone won’t be disturbed.",
+  "phonepage.next_episodes": "Only the next 3 episodes to watch and unwatched movies",
+  "phonepage.next_desc": "As you watch, the next ones are copied automatically.",
+  "phonepage.remove_watched": "Remove watched items from the phone",
+  "phonepage.remove_watched_desc": "An episode after you watch the next one, and a movie as soon as it’s watched (only files copied by MyCinema).",
+  "phonepage.notify_watched": "“✓ I watched it” notification for every copied video",
+  "phonepage.notify_watched_desc": "For when you watch with VLC or your phone’s player. ntfy notifications are required (Settings).",
+  "phonepage.ask_watched": "Ask “I watched it” for videos already on the phone",
+  "phonepage.rename_sort": "Rename and sort by show and season",
+  "phonepage.folder_format": "TV Shows › Name › Season 01",
+  "phonepage.episode_title": "Include the episode title in the filename",
+  "phonepage.episode_example": "e.g. “Dark - S01E03 - Past and Present”",
+  "phonepage.rename_pc": "Organise names in the PC folder too",
+  "phonepage.undo_preview": "You can undo this in the preview.",
+  "phonepage.stop_after_current": "I’ll stop after the current file",
+  "phonepage.enabling_wifi": "Enabling Wi-Fi: check the log"
 }

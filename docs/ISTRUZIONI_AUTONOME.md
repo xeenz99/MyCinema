@@ -40,6 +40,43 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 - **R6 — Proposta conversione, sola analisi:** `docs/PROPOSTA_CONVERSIONE.md`; file di qualità bassa, prova di 2 minuti, coda notturna GPU NVENC e CPU di riserva, tempi e rischi. Nessun codice; decisione all'utente.
 - **R7 — Proposta pulizia codice, sola analisi:** `docs/PROPOSTA_PULIZIA_CODICE.md`; file grandi, proposta di suddivisione e valutazione sostituzione OpenCV/numpy con ffprobe/ffmpeg. Nessun codice; decisione a Claude.
 
+## Specifica vincolante — Blocco 33 «Modalità download integrata»
+
+Questa specifica dell'utente del 16/12/2026 sostituisce integralmente la precedente «AGGIUNTA AL BLOCCO 33 – APP ANDROID FUNZIONANTE OFFLINE». Non creare una sezione Download separata: i download sono integrati nelle pagine normali (Home, scheda serie, scheda film e player).
+
+### Serie TV
+- Ogni episodio offre il pulsante «Scarica». Dopo il primo download la serie può essere mantenuta «Sempre pronta sul telefono»: mantenere scaricati i prossimi N episodi dopo quello in riproduzione; N configurabile in Impostazioni → Telefono: 1, 2, 3 o 5, predefinito 2.
+- Alla fine di un episodio, scaricare automaticamente il successivo mancante per mantenere N e cancellare quello appena finito, rispettando la preferenza già esistente «Subito / Il giorno dopo».
+- Nella scheda serie aggiungere l'interruttore per fermare «Sempre pronta». Disattivarlo non cancella i file già scaricati.
+- Gli episodi successivi sono individuati nei file della libreria PC MyCinema/Jellyfin, in ordine e saltando gli speciali.
+
+### Film
+- Download solo manuale dalla scheda film; nessun automatismo.
+- Cancellazione manuale oppure automatica dopo la visione se l'utente abilita l'opzione in Impostazioni; disattivata per impostazione predefinita.
+
+### Rete, esecuzione e spazio
+- Solo Wi-Fi per impostazione predefinita; opzione «anche con dati mobili» disattivata inizialmente. Supportare accesso anche fuori casa tramite Tailscale quando raggiungibile.
+- Download in background tramite servizio Android appropriato (WorkManager o foreground service con notifica di avanzamento); riprendere dal punto raggiunto dopo caduta della connessione.
+- Limite spazio configurabile in Impostazioni, predefinito 10 GB. Prima di scaricare verificare spazio libero e non scendere mai sotto 2 GB disponibili. Se manca spazio, avvisare e non cancellare file automaticamente, salvo episodi già visti.
+- Scaricare il file originale se riproducibile sul telefono; altrimenti usare la versione convertita da Jellyfin con qualità configurabile: Originale / Alta / Media.
+
+### Integrazione UI e offline
+- Su locandine ed episodi mostrare una piccola icona «sul telefono» quando scaricati e l'avanzamento durante il download.
+- Il player preferisce sempre il file locale quando presente, anche se il PC è raggiungibile.
+- Senza PC raggiungibile l'app deve avviarsi e mostrare soltanto i titoli scaricati, usando le stesse pagine e lo stesso stile salvati nell'APK sotto `android/app/src/main/assets`; mostrare l'avviso discreto «Offline: vedi solo quello sul telefono».
+- In Impostazioni → Telefono mostrare elenco dei contenuti locali, spazio occupato e azione «Cancella» per titolo.
+
+### Posizioni, stato visto e compatibilità
+- Offline memorizzare posizione di riproduzione e stato visto. Al ripristino della rete sincronizzarli con PC e Jellyfin senza sovrascrivere una posizione più recente proveniente da altro dispositivo: confrontare le date.
+- «Cinema in tasca» resta disponibile per uso via cavo/ADB. Riconoscere i file già presenti per non scaricare due volte gli stessi episodi.
+- File nella cartella privata dell'app, rimossi con la disinstallazione. Download consentiti solo con sessione PIN valida; nessun link scaricabile senza sessione. Non richiedere permesso «tutti i file».
+
+### Prove e localizzazione
+- Coprire logica «prossimi N» (fine episodio, episodi saltati, fine stagione, ultima puntata), «Subito / Il giorno dopo», limiti spazio, sincronizzazione posizioni basata sulle date, riconoscimento dei file di «Cinema in tasca» e compilazione APK verde in CI.
+- Tutti i testi in italiano e inglese.
+- Ogni controllo touch almeno 40×32 px e ogni testo almeno 12 px.
+- `android/` è autorizzato nel Blocco 33, come già previsto dai divieti generali.
+
 ## 3. Regole CI e prove — mai fermo
 
 - Dopo ogni commit, push e continuare immediatamente con il successivo passo previsto; non attendere la CI.

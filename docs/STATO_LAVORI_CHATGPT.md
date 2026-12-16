@@ -22,6 +22,12 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 6. Blocco 34 — preparazione 1.8.0 stabile.
 7. Riserva R1–R7 solo dopo Blocco 34 e fuori dalla 1.8.0.
 
+## Specifica Blocco 33 aggiornata — 16/12/2026
+- Ricevuta nuova specifica «Download integrati nell'app», che sostituisce integralmente la precedente aggiunta «App Android funzionante offline». Nessuna sezione Download separata: download integrati in Home, schede serie/film e player.
+- Serie: modalità «Sempre pronta» con N prossimi episodi (1/2/3/5, predefinito 2), avanzamento automatico a fine episodio, rispetto «Subito / Il giorno dopo», esclusione speciali, interruttore che non cancella i file. Film: solo download manuale, cancellazione manuale o automatica post-visione opt-in.
+- Specificati Wi-Fi predefinito, dati mobili opt-in, Tailscale, servizio Android in background con ripresa, limite 10 GB e soglia 2 GB liberi, originale/convertito Jellyfin, UI integrata, player prioritario locale, avvio offline da asset APK, gestione spazio, sincronizzazione visto/posizione senza sovrascrivere posizioni più recenti, compatibilità «Cinema in tasca», cartella privata, sessione PIN, prove richieste e testi IT/EN.
+- La specifica è registrata in `docs/ISTRUZIONI_AUTONOME.md`; il Blocco 33 resta da eseguire dopo Consigliati e Blocco 32. Non modificare `android/` prima dei Blocchi 32–33.
+
 ## Blocco 24 — punto noto
 - Il registro precedente documenta selettore lingua, cataloghi IT/EN, molte localizzazioni web/server/player/PWA/notifiche e prove dedicate.
 - Restano da verificare i punti finali dell'audit localizzazione e la CI; non dichiarare il blocco completato finché il controllo finale non è documentato.

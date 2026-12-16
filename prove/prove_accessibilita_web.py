@@ -13,7 +13,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         blocco = pagine[pagine.index("P.da_recuperare ="):pagine.index("async function extraRiga")]
         # poster e titolo sono link alla scheda TMDB (anche per i titoli che non hai), con un nome accessibile
         self.assertEqual(blocco.count('href="${linkTitolo(v.tipo_tmdb, v.tmdb)}"'), 2)
-        self.assertIn('aria-label="Apri la scheda di ${esc(v.nome)}"', blocco)
+        self.assertIn('aria-label="${t("web.open_title_for"', blocco)
         self.assertIn("a.mini-poster", CSS)
         # tutta la riga apre la scheda, ma i pulsanti (Trailer, Togli) e «Dove guardarlo» restano indipendenti
         self.assertIn('data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"', blocco)
@@ -182,7 +182,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         # il giorno si apre con un vero <button> (tastiera: Invio e Spazio li gestisce il browser), con la data
         # letta per intero e il numero di titoli; anche «+N» è un pulsante con la sua etichetta
-        self.assertIn('<button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">', pagine)
+        self.assertIn('<button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="${t("web.open_releases_on"', pagine)
         self.assertIn('<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">', pagine)
         self.assertIn('$$("[data-apri-giorno]").forEach', pagine)   # tutti i pulsanti, non solo il primo
         # ogni titolo nel calendario dice nome, episodio (o «Film») e perché è lì

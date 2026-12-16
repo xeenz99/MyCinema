@@ -986,33 +986,45 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", tr("player.title", "Video player"));
-  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="${tr("player.close", "Close player")}">' + PIC.chiudi + '</button>' +
-    '<div class="player-titolo">' + esc(nome || tr("player.playback", "Playback")) + '</div>' +
-    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>' +
-    '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">' + PIC.indietro + '</button>' +
-    '<button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">' + PIC.pausa + '</button>' +
-    '<button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">' + PIC.avanti + '</button></div>' +
-    '<button type="button" class="player-salta" hidden data-salta></button>' +
-    '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button><button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button></span></div>' +
-    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>${tr("player.retry", "Retry")}</button></div></div>' +
-    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">' + PIC.pausa + '</button>' +
-    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
-    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">' +
-    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
-    '<span data-player-tempo>0:00 / 0:00</span><label class="player-volume">${tr("player.volume", "Volume")} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>' +
-    '<button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
-    '<button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">' + PIC.lucchetto + '</button>' +
-    '<button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>' + PIC.pip + '</button>' +
-    '<button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
-    '<button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">' + PIC.schermo + '</button>' +
-    '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>${tr("player.next_episode", "Next episode")}</span></button></div>' +
-    '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
-    '<label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>' +
-    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>' +
-    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>${tr("player.watch_tv", "Watch on TV…")}</span></button></div>' +
-    '<div class="player-pip-barra" aria-hidden="true"><i></i></div>' +
-    '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
-    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="${tr("player.unlock_controls", "Unlock controls")}">' + PIC.aperto + '</button><span>${tr("player.tap_lock_to_unlock", "Tap the lock to unlock")}</span></div></div>';
+  root.innerHTML = `
+    <button type="button" class="player-chiudi" aria-label="${tr("player.close", "Close player")}">${PIC.chiudi}</button>
+    <div class="player-titolo">${esc(nome || tr("player.playback", "Playback"))}</div>
+    <div class="player-palco"><video class="player-video" playsinline controlslist="nodownload"></video>
+      <div class="player-centro">
+        <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+        <button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
+        <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+      </div>
+      <button type="button" class="player-salta" hidden data-salta></button>
+      <div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni">
+        <button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button>
+        <button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button>
+      </span></div>
+      <div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>${tr("player.retry", "Retry")}</button></div>
+    </div>
+    <div class="player-comandi">
+      <button type="button" data-azione="play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
+      <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+      <input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">
+      <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+      <span data-player-tempo>0:00 / 0:00</span>
+      <label class="player-volume">${tr("player.volume", "Volume")} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
+      <button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.ingranaggio}</button>
+      <button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">${PIC.lucchetto}</button>
+      <button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
+      <button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">${PIC.rotazioneBloccata}</button>
+      <button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+      <button type="button" data-azione="successivo" hidden>${PIC.successivo}<span>${tr("player.next_episode", "Next episode")}</span></button>
+    </div>
+    <div class="player-pannello" hidden role="dialog" aria-label="${tr("player.settings", "Audio, subtitles and more")}">
+      <label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>
+      <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
+      <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on TV…")}</span></button>
+    </div>
+    <div class="player-pip-barra" aria-hidden="true"><i></i></div>
+    <div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>
+    <div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="${tr("player.unlock_controls", "Unlock controls")}">${PIC.aperto}</button><span>${tr("player.tap_lock_to_unlock", "Tap the lock to unlock")}</span></div></div>`;
+
   document.body.appendChild(root);
   // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
   // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:

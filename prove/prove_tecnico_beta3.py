@@ -42,7 +42,9 @@ class ProveMessaggioInstaller(unittest.TestCase):
     def test_messaggio_dopo_timeout_60_secondi(self):
         radice = Path(__file__).resolve().parent.parent
         testo = (radice / "installer" / "MyCinema.iss").read_text(encoding="utf-8")
-        self.assertIn("Chiudi MyCinema dall''icona vicino all''orologio (tasto destro › Esci) e riprova.", testo)
+        self.assertIn("Result := CustomMessage('CloseMyCinema');", testo)
+        self.assertIn("italian.CloseMyCinema=Chiudi MyCinema dall'icona vicino all'orologio (tasto destro > Esci) e riprova.", testo)
+        self.assertIn("english.CloseMyCinema=Close MyCinema from the system tray icon (right-click > Exit) and try again.", testo)
         self.assertNotIn("Attendi e riprova", testo)
 
 

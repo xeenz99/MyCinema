@@ -404,7 +404,7 @@ class ProveBackup(unittest.TestCase):
         ]
         risposta = mock.MagicMock()
         risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
-        with mock.patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"), \
+        with mock.patch.object(aggiornamenti, "repo", return_value="demo/installer-pronto"), \
              mock.patch.object(aggiornamenti, "installato", return_value=True), \
              mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta) as apri:
             info = aggiornamenti.controlla(canale="beta")
@@ -415,7 +415,9 @@ class ProveBackup(unittest.TestCase):
         # quando anche la 9.0.0 ha l'installer, vince lei (la più nuova)
         releases[1]["assets"] = [{"name": "MyCinema_Setup_9.0.0.exe", "browser_download_url": "https://esempio.invalid/9.exe"}]
         risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
-        with mock.patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"), \
+        dopo_scadenza = aggiornamenti.time.monotonic() + aggiornamenti.INTERVALLO_CONTROLLO + 1
+        with mock.patch.object(aggiornamenti, "repo", return_value="demo/installer-pronto"), \
+             mock.patch.object(aggiornamenti.time, "monotonic", return_value=dopo_scadenza), \
              mock.patch.object(aggiornamenti, "installato", return_value=True), \
              mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta):
             info = aggiornamenti.controlla(canale="beta")

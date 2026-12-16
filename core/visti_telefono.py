@@ -7,7 +7,7 @@ import logging
 import os
 import secrets
 
-from core import catalogo, impostazioni, notifiche_tel, percorsi_profili, visti
+from core import catalogo, impostazioni, lingua, notifiche_tel, percorsi_profili, visti
 
 def _attesa():
     percorso = percorsi_profili.percorso_personale("tel_da_confermare.json")
@@ -84,13 +84,12 @@ def chiedi(copiati, app=None, stop=None):
     for i in range(0, len(voci), 3):
         gruppo = voci[i:i + 3]
         if len(gruppo) == 1:
-            testo = f"{gruppo[0][0]}\nQuando l'hai finito, tocca «L'ho visto»: lo tolgo dal telefono e ti copio il " \
-                    "successivo."
-            pulsanti = [("✓ L'ho visto", f"visto:{gruppo[0][2]}")]
+            testo = f"{gruppo[0][0]}\n" + lingua.t("notifica.telefono.singolo")
+            pulsanti = [(lingua.t("notifica.telefono.visto"), f"visto:{gruppo[0][2]}")]
         else:
-            testo = "\n".join(n for n, _, _ in gruppo) + "\nQuando ne finisci uno, tocca il suo «✓»."
+            testo = "\n".join(n for n, _, _ in gruppo) + "\n" + lingua.t("notifica.telefono.gruppo")
             pulsanti = [(f"✓ {b[:20]}", f"visto:{t}") for _, b, t in gruppo]
-        notifiche_tel.invia_con_pulsanti("Pronti sul telefono 📲" if len(gruppo) > 1 else "Pronto sul telefono 📲",
+        notifiche_tel.invia_con_pulsanti(lingua.t("notifica.telefono.pronti" if len(gruppo) > 1 else "notifica.telefono.pronto"),
                                          testo, pulsanti, stop=stop, app=app)
     if len(attesa) > 200:   # tengo solo le ultime 200 richieste
         attesa = dict(list(attesa.items())[-200:])

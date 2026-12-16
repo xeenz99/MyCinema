@@ -537,7 +537,7 @@ def annulla(operazione):
 def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
     """Per i file «da controllare» manda sul telefono (ntfy) una notifica con «Va bene» e «Lascia stare», una sola
     volta per file e al massimo `massimo` per giro. Restituisce quante ne ha mandate."""
-    from core import notifiche_tel
+    from core import notifiche_tel, lingua
     if not notifiche_tel.attive():
         return 0
     attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
@@ -556,9 +556,9 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
         attesa[codice] = v["sorgente"]
         testo = os.path.basename(v["rel"]) + (f"\n→ {v['nuovo']}" if v.get("nuovo") else "") + \
             f"\n{v.get('motivo', '')}"
-        pulsanti = ([("✓ Va bene", f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
-            [("Lascia stare", f"racc:no:{codice}")]
-        notifiche_tel.invia_con_pulsanti("Raccolta: da controllare 📥", testo, pulsanti, stop=stop, app=app)
+        pulsanti = ([(lingua.t("notifica.raccolta.ok"), f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
+            [(lingua.t("notifica.raccolta.no"), f"racc:no:{codice}")]
+        notifiche_tel.invia_con_pulsanti(lingua.t("notifica.raccolta.titolo"), testo, pulsanti, stop=stop, app=app)
         mandate += 1
     impostazioni.imposta("racc_da_confermare", dict(list(attesa.items())[-100:]))
     return mandate

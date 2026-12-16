@@ -148,14 +148,21 @@ public class MainActivity extends Activity {
         return u.getScheme() + "://" + u.getHost() + (u.getPort() == -1 ? "" : ":" + u.getPort());
     }
 
+    private String testo(int risorsa) {
+        String scelta = prefs.getString("lingua_interfaccia", "");
+        if (!"it".equals(scelta) && !"en".equals(scelta)) return getString(risorsa);
+        android.content.res.Configuration config = new android.content.res.Configuration(getResources().getConfiguration());
+        config.setLocale(java.util.Locale.forLanguageTag(scelta));
+        return createConfigurationContext(config).getString(risorsa);
+    }
+
     private void chiediIndirizzo(boolean annullabile) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, pad / 2, pad, 0);
         TextView spiega = new TextView(this);
-        spiega.setText("Scrivi l'indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono.\n"
-                + "A casa: http://192.168.…:47672 — Con Tailscale: l'indirizzo https.");
+        spiega.setText(testo(R.string.address_help));
         box.addView(spiega);
         EditText campo = new EditText(this);
         campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -165,10 +172,10 @@ public class MainActivity extends Activity {
         if (attuale != null) campo.setText(attuale);
         box.addView(campo);
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Indirizzo di MyCinema")
+                .setTitle(testo(R.string.address_title))
                 .setView(box)
                 .setCancelable(annullabile)
-                .setPositiveButton("Collegati", (d, w) -> {
+                .setPositiveButton(testo(R.string.connect), (d, w) -> {
                     String url = normalizza(campo.getText().toString());
                     if (url == null) { chiediIndirizzo(annullabile); return; }
                     prefs.edit().putString(CHIAVE_INDIRIZZO, url).apply();
@@ -176,7 +183,7 @@ public class MainActivity extends Activity {
                     web.clearHistory();
                     web.loadUrl(url);
                 });
-        if (annullabile) b.setNegativeButton("Annulla", null);
+        if (annullabile) b.setNegativeButton(testo(R.string.cancel), null);
         b.show();
     }
 
@@ -184,14 +191,13 @@ public class MainActivity extends Activity {
         if (erroreMostrato || isFinishing()) return;
         erroreMostrato = true;
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("MyCinema non risponde")
-                .setMessage("Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete "
-                        + "(o con Tailscale acceso). Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.")
+                .setTitle(testo(R.string.offline_title))
+                .setMessage(testo(R.string.offline_help))
                 .setCancelable(false)
-                .setPositiveButton("Riprova", (d, w) -> { erroreMostrato = false; web.reload(); })
-                .setNegativeButton("Cambia indirizzo", (d, w) -> { erroreMostrato = false; chiediIndirizzo(true); });
+                .setPositiveButton(testo(R.string.retry), (d, w) -> { erroreMostrato = false; web.reload(); })
+                .setNegativeButton(testo(R.string.change_address), (d, w) -> { erroreMostrato = false; chiediIndirizzo(true); });
         if (prefs.getString("mac", null) != null) {
-            b.setNeutralButton("Sveglia il PC", (d, w) -> { erroreMostrato = false; svegliaPc(); });
+            b.setNeutralButton(testo(R.string.wake), (d, w) -> { erroreMostrato = false; svegliaPc(); });
         }
         b.show();
     }
@@ -204,7 +210,7 @@ public class MainActivity extends Activity {
         final String mac = prefs.getString("mac", null);
         final String casa = prefs.getString(CHIAVE_INDIRIZZO, "");
         if (mac == null) return;
-        if (!silenzioso) Toast.makeText(this, "Sveglio il PC… riapro MyCinema appena risponde", Toast.LENGTH_LONG).show();
+        if (!silenzioso) Toast.makeText(this, testo(R.string.waking), Toast.LENGTH_LONG).show();
         new Thread(() -> {
             try {
                 byte[] m = new byte[6];
@@ -356,16 +362,16 @@ public class MainActivity extends Activity {
         String modo = modoPip;
         // durante sigla/riassunto il pulsante di sinistra salta; quando c'è il prossimo episodio, quello di destra
         if (modo.startsWith("sigla")) {
-            azioni.add(pulsantePip(R.drawable.pip_salta, modo.endsWith("riassunto") ? "Salta riassunto" : "Salta sigla", "sigla", 4));
+            azioni.add(pulsantePip(R.drawable.pip_salta, modo.endsWith("riassunto") ? testo(R.string.skip_recap) : testo(R.string.skip_intro), "sigla", 4));
         } else {
-            azioni.add(pulsantePip(R.drawable.pip_indietro, "Indietro di 10 secondi", "indietro", 1));
+            azioni.add(pulsantePip(R.drawable.pip_indietro, testo(R.string.back_10), "indietro", 1));
         }
-        azioni.add(inRiproduzione ? pulsantePip(R.drawable.pip_pausa, "Pausa", "pausa", 2)
-                : pulsantePip(R.drawable.pip_play, "Riprendi", "pausa", 2));
+        azioni.add(inRiproduzione ? pulsantePip(R.drawable.pip_pausa, testo(R.string.pause), "pausa", 2)
+                : pulsantePip(R.drawable.pip_play, testo(R.string.resume), "pausa", 2));
         if ("prossimo".equals(modo)) {
-            azioni.add(pulsantePip(R.drawable.pip_prossimo, "Prossimo episodio", "prossimo", 5));
+            azioni.add(pulsantePip(R.drawable.pip_prossimo, testo(R.string.next_episode), "prossimo", 5));
         } else {
-            azioni.add(pulsantePip(R.drawable.pip_avanti, "Avanti di 10 secondi", "avanti", 3));
+            azioni.add(pulsantePip(R.drawable.pip_avanti, testo(R.string.next_10), "avanti", 3));
         }
         return new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).setActions(azioni).build();
     }
@@ -396,6 +402,12 @@ public class MainActivity extends Activity {
     /** Ciò che la pagina può chiedere al telefono. Solo regolazioni dello schermo e dell'audio: nessun dato. */
     private class Ponte {
         @JavascriptInterface public String versione() { return MainActivity.this.versione(); }
+
+        @JavascriptInterface public void linguaInterfaccia(String codice) {
+            if ("it".equals(codice) || "en".equals(codice)) {
+                prefs.edit().putString("lingua_interfaccia", codice).apply();
+            }
+        }
 
         @JavascriptInterface public void luminosita(final float valore) {
             runOnUiThread(() -> {

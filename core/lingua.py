@@ -1,8 +1,8 @@
 """Selezione della lingua e traduzioni per MyCinema.
 
 Le traduzioni sono caricate da ui_web/traduzioni/<codice>.json. La preferenza utente è
-memorizzata nelle impostazioni già esistenti; in assenza si usa la lingua UI
-di Windows quando disponibile, altrimenti l'italiano.
+memorizzata nelle impostazioni già esistenti; in assenza si usa l’italiano.
+La scelta automatica segue la lingua UI di Windows.
 """
 import ctypes
 import json
@@ -51,14 +51,13 @@ def lingua_attiva():
     """Preferenza salvata, lingua UI Windows, infine italiano."""
     if "valore" not in _PREFERITA:
         try:
-            _PREFERITA["valore"] = str(impostazioni.carica().get("lingua", "")).strip().lower()
+            _PREFERITA["valore"] = str(impostazioni.carica().get("lingua", "it")).strip().lower()
         except Exception:
             _PREFERITA["valore"] = ""
     preferita = _PREFERITA["valore"]
     if preferita in LINGUE_SUPPORTATE:
         return preferita
-    windows = _lingua_windows()
-    return windows if windows in LINGUE_SUPPORTATE else "it"
+    return (_lingua_windows() or "it") if preferita == "auto" else "it"
 
 
 def imposta_lingua(codice):
@@ -66,8 +65,8 @@ def imposta_lingua(codice):
     codice = str(codice or "").strip().lower()
     if codice not in (*LINGUE_SUPPORTATE, "auto"):
         raise ValueError("Lingua non supportata: " + codice)
-    impostazioni.imposta("lingua", "" if codice == "auto" else codice)
-    _PREFERITA["valore"] = "" if codice == "auto" else codice
+    impostazioni.imposta("lingua", codice)
+    _PREFERITA["valore"] = codice
     return codice
 
 
@@ -84,7 +83,7 @@ def _formatta(testo, valori):
         return testo
 
 
-def t(chiave, **valori):
+def t(chiave, ripiego=None, **valori):
     """Traduzione con ricaduta lingua attiva -> italiano -> chiave."""
     chiave = str(chiave)
     attiva = lingua_attiva()
@@ -92,7 +91,7 @@ def t(chiave, **valori):
     if not isinstance(testo, str) and attiva != "it":
         testo = _carica("it").get(chiave)
     if not isinstance(testo, str):
-        testo = chiave
+        testo = chiave if ripiego is None else ripiego
     return _formatta(testo, valori)
 
 

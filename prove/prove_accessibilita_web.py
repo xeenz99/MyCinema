@@ -13,7 +13,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         blocco = pagine[pagine.index("P.da_recuperare ="):pagine.index("async function extraRiga")]
         # poster e titolo sono link alla scheda TMDB (anche per i titoli che non hai), con un nome accessibile
         self.assertEqual(blocco.count('href="${linkTitolo(v.tipo_tmdb, v.tmdb)}"'), 2)
-        self.assertIn('aria-label="Apri la scheda di ${esc(v.nome)}"', blocco)
+        self.assertIn('aria-label="${tr("web.open_title_for"', blocco)
         self.assertIn("a.mini-poster", CSS)
         # tutta la riga apre la scheda, ma i pulsanti (Trailer, Togli) e «Dove guardarlo» restano indipendenti
         self.assertIn('data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"', blocco)
@@ -24,17 +24,17 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('ev.target === testata ||', JS)
 
     def test_selettore_stagioni_esposto_ai_lettori_di_schermo(self):
-        self.assertIn('id="stagioni" role="group" aria-label="Selezione stagione"', JS)
+        self.assertIn('id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"', JS)
         self.assertIn('aria-pressed="${st.n === STAGIONE.n}"', JS)
         self.assertIn('id="b-stagione-vista" aria-pressed=', JS)
 
     def test_cambio_stagione_annunciato(self):
         self.assertIn('id="episodi" aria-live="polite"', JS)
-        self.assertIn('setAttribute("aria-label", `Episodi della stagione ${st.n}`)', JS)
+        self.assertIn('$("#episodi").setAttribute("aria-label", `${tr("web.stagione", "Season")} ${st.n} · ${tr("web.episodi", "episodes")}`)', JS)
 
     def test_avanzamento_stagioni_esposto_come_progressbar(self):
         # La stagione 0 si chiama «Speciali» (17B-1): l'etichetta resta descrittiva per entrambe.
-        self.assertIn('role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}"', JS)
+        self.assertIn('role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress"', JS)
         self.assertIn('aria-valuemin="0" aria-valuemax="100"', JS)
         self.assertIn('aria-valuenow="${Math.min(100, p)}"', JS)
 
@@ -45,9 +45,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_schede_episodio_utilizzabili_da_tastiera(self):
-        self.assertIn('tabindex="0" role="group" aria-label="Episodio ${e.n}', JS)
+        self.assertIn('tabindex="0" role="group" aria-label="${tr("web.episode_open_details"', JS)
         self.assertIn('ev.key === "Enter" || ev.key === " "', JS)
-        self.assertIn('Nessun episodio disponibile', JS)
+        self.assertIn('tr("web.nessun_episodio", "No episodes available")', JS)
 
     def test_griglia_episodi_adatta_agli_smartphone(self):
         self.assertIn('.episodi { grid-template-columns: minmax(0, 1fr); gap: 14px; }', CSS)
@@ -55,7 +55,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
     def test_stato_episodi_ripristinato_se_il_salvataggio_fallisce(self):
         self.assertIn("const precedenti = new Map(", JS)
         self.assertIn("precedenti.get(episodio.n)", JS)
-        self.assertIn("aggiornaRiepilogo();\n    disegnaStagioni();\n    avviso(\"Non sono riuscito a salvare lo stato degli episodi", JS)
+        self.assertIn('avviso(tr("web.episode_save_failed"', JS)
 
     def test_stato_film_ripristinato_se_il_salvataggio_fallisce(self):
         self.assertIn("const precedente = f.visto;", JS)
@@ -77,10 +77,10 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_cast_usa_carosello_condiviso_accessibile(self):
-        self.assertIn('el.innerHTML = fila("Cast", r.cast', JS)
-        self.assertIn('Attori e persone coinvolte nel titolo', JS)
+        self.assertIn('el.innerHTML = fila(tr("web.cast", "Cast"), r.cast', JS)
+        self.assertIn('descrizione: tr("web.cast_description"', JS)
         self.assertIn('aria-controls="${listaId}"', JS)
-        self.assertIn('role="group" aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+        self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
 
 
     def test_hero_collega_tab_e_slide_con_ruoli_accessibili(self):
@@ -122,6 +122,11 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('.hero-testi > *, .hero p.trama { max-width: 100%; min-width: 0; }', CSS)
 
 
+    def test_nota_titoli_non_piu_sul_pc_non_esce_dalla_scheda(self):
+        self.assertIn(".card .stato-pc.assente {", CSS)
+        self.assertIn('class="stato-pc assente"', JS)
+
+
     def test_screenshot_responsive_include_home_serie_e_film_su_smartphone(self):
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
         self.assertIn('("mobile_home", "#/home")', foto)
@@ -147,28 +152,29 @@ class ProveAccessibilitaWeb(unittest.TestCase):
 
 
     def test_caroselli_conservano_nome_specifico_della_sezione(self):
-        self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");', JS)
-        self.assertIn('aria-label="Titoli nella sezione ${esc(titolo)}"', JS)
+        self.assertIn('if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", tr("web.title_scroller"', JS)
+        self.assertIn('aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}"', JS)
+        self.assertIn('web.titoli_sezione', JS)
 
     def test_selettore_consigliati_comunica_categoria_attiva(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="Categoria consigliati"', pagine)
+        self.assertIn('role="group" aria-label="${tr("cons.categories", "Recommendation categories")}"', pagine)
         self.assertIn('data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}"', pagine)
 
     def test_selettore_streaming_comunica_sezione_attiva(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="Sezione TV e streaming"', pagine)
+        self.assertIn('role="group" aria-label="${tr("streaming.tabs", "TV & Streaming sections")}"', pagine)
         self.assertIn('data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}"', pagine)
 
     def test_azioni_controllo_file_identificano_il_file_interessato(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('aria-label="Sistema audio per ${esc(v.rel)}" data-audio=', pagine)
-        self.assertIn('aria-label="Scarica sottotitoli per ${esc(v.rel)}" data-sub=', pagine)
+        self.assertRegex(pagine, r'aria-label="\$\{tr\("files\.fix_audio_for"[^\n]+?esc\(v\.rel\)\)\}" data-audio=')
+        self.assertRegex(pagine, r'aria-label="\$\{tr\("files\.download_subtitles_for"[^\n]+?esc\(v\.rel\)\)\}" data-sub=')
 
     def test_calendario_uscite_mostra_trenta_giorni_e_sette_colonne(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         self.assertIn("Array.from({ length: 30 }", pagine)
-        self.assertIn("Prossimi 30 giorni", pagine)
+        self.assertIn('tr("page.next_30_days", "Next 30 days")', pagine)
         self.assertIn("x.giorni < 30", pagine)
         self.assertIn(".calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));", CSS)
 
@@ -176,8 +182,8 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         # il giorno si apre con un vero <button> (tastiera: Invio e Spazio li gestisce il browser), con la data
         # letta per intero e il numero di titoli; anche «+N» è un pulsante con la sua etichetta
-        self.assertIn('<button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="Apri le uscite di ${g.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, ${voci.length} titoli">', pagine)
-        self.assertIn('<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="Altri ${voci.length - perCasella} titoli del ${g.getDate()}">', pagine)
+        self.assertIn('<button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="${tr("web.open_releases_on"', pagine)
+        self.assertIn('<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="${tr("web.more_titles_on"', pagine)
         self.assertIn('$$("[data-apri-giorno]").forEach', pagine)   # tutti i pulsanti, non solo il primo
         # ogni titolo nel calendario dice nome, episodio (o «Film») e perché è lì
         self.assertIn('aria-label="${esc(nome)}, ${esc(meta)}${motivo}"', pagine)

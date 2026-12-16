@@ -1022,8 +1022,9 @@ class App(ctk.CTk):
             self.withdraw()
             if not getattr(self, "_detto_sfondo", False):
                 self._detto_sfondo = True
-                self.icona.notifica(f"{APP} è ancora attivo", "Lo trovi vicino all'orologio. "
-                                    "Per chiuderlo: tasto destro sull'icona › Esci.")
+                from core import lingua
+                self.icona.notifica(lingua.t("desktop.background_title", app=APP),
+                                    lingua.t("desktop.background_body"))
         else:
             self.esci()
 
@@ -1202,7 +1203,7 @@ class App(ctk.CTk):
             except Exception as exc:
                 logging.warning("aggiornamenti: %s", exc)
                 if manuale and not self._chiusura.is_set():
-                    self.after(0, lambda: messagebox.showwarning(APP, f"Non riesco a controllare gli aggiornamenti:\n{exc}"))
+                    self.after(0, lambda messaggio=str(exc): messagebox.showwarning(APP, messaggio))
                 elif not manuale and getattr(self, "_agg_riprova", 0) < 3 and not self._chiusura.is_set():
                     # spesso è il PC appena risvegliato senza rete: riprovo fra 10 minuti invece che fra 6 ore
                     self._agg_riprova = getattr(self, "_agg_riprova", 0) + 1
@@ -1221,7 +1222,9 @@ class App(ctk.CTk):
                         self._finestra_aggiornamento(info)
                     if getattr(self, "_agg_notificato", None) != info["versione"]:
                         self._agg_notificato = info["versione"]
-                        self.notifica("Aggiornamento disponibile", f"{APP} {info['versione']} è pronto da installare.")
+                        from core import lingua
+                        self.notifica(lingua.t("desktop.update_title"),
+                                      lingua.t("desktop.update_body", app=APP, versione=info["versione"]))
                     if not info.get("beta") and impostazioni.carica().get("aggiorna_da_solo", False) and aggiornamenti.installato() \
                             and info.get("installer") and not self._chiusura.is_set():
                         self._aggiorna_da_solo(info)
@@ -1312,7 +1315,8 @@ class App(ctk.CTk):
             return
         impostazioni.imposta("aggiornato_da_solo", "")
         if v == VERSIONE:
-            self.notifica("MyCinema aggiornato", f"Ora hai la versione {VERSIONE}, installata da sola.")
+            from core import lingua
+            self.notifica(lingua.t("desktop.updated_title"), lingua.t("desktop.updated_body", versione=VERSIONE))
         else:
             logging.warning("aggiornamento automatico a %s non riuscito: hai ancora la %s", v, VERSIONE)
 

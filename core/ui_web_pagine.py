@@ -155,18 +155,19 @@ def _prove_insieme(compiti, tempo=25):
 
 def _riepilogo_rete(st, dispositivi=None):
     """Riepilogo rete locale e client Jellyfin attualmente collegati."""
+    from core.lingua import t as _t
     st = st or {}
     scheda = st.get("scheda") or {}
     dispositivi = dispositivi or []
     ip = st.get("ip")
     return {
-        "profilo": {"Private": "Privata", "Public": "Pubblica",
-                    "DomainAuthenticated": "Dominio"}.get(st.get("profilo"), "Non rilevata"),
-        "ip": ip if ip and ip != "127.0.0.1" else "Non rilevato",
-        "scheda": scheda.get("descrizione") or scheda.get("nome") or "Non rilevata",
+        "profilo": {"Private": _t("streaming.diag.private"), "Public": _t("streaming.diag.public"),
+                    "DomainAuthenticated": _t("streaming.diag.domain")}.get(st.get("profilo"), _t("streaming.diag.not_detected")),
+        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.not_detected"),
+        "scheda": scheda.get("descrizione") or scheda.get("nome") or _t("streaming.diag.not_detected"),
         "velocita": scheda.get("velocita") or "",
         "dispositivi_attivi": [
-            {"nome": d.get("nome") or "Dispositivo", "app": d.get("app") or "",
+            {"nome": d.get("nome") or _t("streaming.diag.device"), "app": d.get("app") or "",
              "guarda": bool(d.get("sta_guardando"))}
             for d in dispositivi
         ],
@@ -176,6 +177,7 @@ def _riepilogo_rete(st, dispositivi=None):
 
 def _diagnostica_server(st, token_configurato):
     """Prepara controlli leggibili sul server senza esporre credenziali."""
+    from core.lingua import t as _t
     st = st or {}
     info = st.get("info")
     fc = st.get("tailscale") or {}
@@ -287,6 +289,16 @@ def _diagnostica_server(st, token_configurato):
                       (" gestisce la conversione video." if attiva else
                        " disponibile, ma Jellyfin non la sta usando per la conversione.")})
     righe.append({"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio})
+    traduzioni = {"Jellyfin":"streaming.diag.jellyfin","Accesso dalla rete locale":"streaming.diag.local_access","Interfaccia di ascolto":"streaming.diag.listen_interface","Installazione":"streaming.diag.installation","Rete locale":"streaming.diag.local_network","Scheda di rete":"streaming.diag.network_adapter","Accesso fuori casa":"streaming.diag.away_access","Accelerazione video":"streaming.diag.video_acceleration","Firewall Windows":"streaming.diag.windows_firewall","Non installato":"streaming.diag.not_installed","Non raggiungibile":"streaming.diag.unreachable","Token mancante":"streaming.diag.missing_token","Token non valido":"streaming.diag.invalid_token","API non disponibile":"streaming.diag.api_unavailable","Connessione API fallita":"streaming.diag.api_failed","Attivo":"streaming.diag.active","Da verificare":"streaming.diag.to_verify","Raggiungibile":"streaming.diag.reachable","Non raggiungibile dalla rete":"streaming.diag.unreachable_network","Server non raggiungibile":"streaming.diag.server_unreachable","Non verificabile":"streaming.diag.not_verifiable","Tutte le interfacce":"streaming.diag.all_interfaces","Solo sul PC":"streaming.diag.local_only","Indirizzo specifico":"streaming.diag.specific_address","Nessuna porta in ascolto":"streaming.diag.no_listening_port","Regola TCP 8096 compatibile":"streaming.diag.firewall_compatible","Regola TCP 8096 con restrizioni":"streaming.diag.firewall_restricted","Regola TCP 8096 non trovata":"streaming.diag.firewall_missing","Installato":"streaming.diag.installed","Non trovato":"streaming.diag.not_found","Privata":"streaming.diag.private","Pubblica":"streaming.diag.public","Non rilevata":"streaming.diag.not_detected","Rilevata":"streaming.diag.detected","Collegato":"streaming.diag.connected","Non collegato":"streaming.diag.not_connected","Attiva":"streaming.diag.enabled","Da configurare":"streaming.diag.needs_setup","MyCinema non trova Jellyfin sul PC. Verifica l'installazione.":"streaming.diag.jellyfin_missing","Il server non risponde su questo PC. Controlla che Jellyfin sia avviato e che la porta locale 8096 sia corretta e libera.":"streaming.diag.jellyfin_unreachable","Il server risponde, ma manca il token di accesso. Riconfigura l'accesso a Jellyfin da MyCinema.":"streaming.diag.token_missing","Jellyfin rifiuta le credenziali salvate. Riconfigura l'accesso; il token non viene mostrato.":"streaming.diag.token_invalid","Il server risponde, ma l'API di Jellyfin non è disponibile. Controlla i registri del server e riprova.":"streaming.diag.api_unavailable_detail","Il server risponde al controllo iniziale, ma la verifica dell'accesso non riesce. Controlla rete locale e porta 8096.":"streaming.diag.api_failed_detail","Server raggiungibile e accesso API verificato.":"streaming.diag.api_verified","Il server risponde, ma non è ancora stato verificato l'accesso API.":"streaming.diag.api_not_verified","La porta 8096 risponde sia sul PC sia tramite l'indirizzo IP locale.":"streaming.diag.port_reachable","Jellyfin risponde sul PC ma non sul suo IP locale. Controlla che ascolti anche sulla scheda di rete ":"streaming.diag.port_not_reachable_prefix","e verifica la regola firewall TCP 8096 per reti private.":"streaming.diag.port_not_reachable_suffix","La porta TCP 8096 non risponde nemmeno sul PC. Verifica che il servizio Jellyfin sia avviato.":"streaming.diag.port_server_unreachable","MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096.":"streaming.diag.no_local_ip","Jellyfin ascolta su tutte le interfacce di rete. La connessione da altri dispositivi dipende comunque da rete e firewall.":"streaming.diag.all_interfaces_detail","Jellyfin ascolta solo su localhost: gli altri dispositivi non possono collegarsi direttamente. Verifica l'indirizzo di ascolto configurato in Jellyfin.":"streaming.diag.local_only_detail","Jellyfin ascolta su: ":"streaming.diag.specific_address_prefix",". Verifica che sia l'indirizzo della scheda di rete usata dalla TV.":"streaming.diag.specific_address_suffix","Non risulta un processo in ascolto sulla porta TCP 8096.":"streaming.diag.no_process_listening","Windows non ha restituito le interfacce di ascolto di Jellyfin.":"streaming.diag.listen_unavailable","La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale. ":"streaming.diag.firewall_allowed_prefix","La sua presenza non garantisce da sola l'accesso dalla TV: possono esserci altri limiti di profilo, rete o indirizzi.":"streaming.diag.firewall_allowed_suffix","La regola trovata è limitata. Profili: ":"streaming.diag.firewall_limited_prefix","; indirizzi remoti: ":"streaming.diag.firewall_limited_middle",". Verifica che includa la rete privata e la rete locale.":"streaming.diag.firewall_limited_suffix","non specificati":"streaming.diag.unspecified","Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private.":"streaming.diag.firewall_not_found_detail","Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente.":"streaming.diag.firewall_unavailable","Programma presente sul PC.":"streaming.diag.installation_present","MyCinema non trova l'installazione di Jellyfin.":"streaming.diag.installation_missing","La rete privata permette ai dispositivi di casa di raggiungere il PC.":"streaming.diag.private_network_detail","Una rete pubblica può bloccare la connessione dalla TV.":"streaming.diag.public_network_detail","Non è stato possibile leggere il profilo di rete.":"streaming.diag.profile_unavailable","Scheda collegata":"streaming.diag.adapter_connected","Controlla il collegamento di rete del PC.":"streaming.diag.adapter_check","Tailscale è collegato.":"streaming.diag.tailscale_connected","Tailscale è installato ma non collegato.":"streaming.diag.tailscale_not_connected","Facoltativo: installa Tailscale per accedere da fuori casa.":"streaming.diag.tailscale_optional"," gestisce la conversione video.":"streaming.diag.gpu_manages"," disponibile, ma Jellyfin non la sta usando per la conversione.":"streaming.diag.gpu_not_used","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Jellyfin pronto: ora installa l'app Jellyfin sulla TV.":"server.jellyfin_ready_install_tv","Rete di casa: privata":"server.home_network_private","Nessuna sigla da correggere.":"server.no_intros_to_fix","Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione.":"server.analysis_started","Scansioni di Jellyfin sistemate.":"server.jellyfin_scans_fixed","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
+    def traduci(testo):
+        if not isinstance(testo, str):
+            return testo
+        for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
+            testo = testo.replace(originale, _t(chiave))
+        return testo
+    for riga in righe:
+        for campo in ("nome", "stato", "dettaglio"):
+            riga[campo] = traduci(riga[campo])
     return righe
 
 # --------------------------------------------------------------------------- lavori in sottofondo
@@ -299,6 +311,30 @@ def _descrivi_dispositivo(ua, modo=""):
     except Exception:
         logging.exception("nome dispositivo")
         return "Dispositivo"
+def _traduci_messaggi_ui(risposta):
+    """Traduce messaggi applicativi noti senza modificare titoli o dati della libreria."""
+    from core.lingua import t as _t
+    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming».":"server.jellyfin_required","L'analisi è già in corso.":"server.analysis_running","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Jellyfin pronto: ora installa l'app Jellyfin sulla TV.":"server.jellyfin_ready_install_tv","Rete di casa: privata":"server.home_network_private","Nessuna sigla da correggere.":"server.no_intros_to_fix","Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione.":"server.analysis_started","Scansioni di Jellyfin sistemate.":"server.jellyfin_scans_fixed","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
+    campi = {"errore", "messaggio", "testo", "dettaglio", "suggerimento", "titolo_lavoro"}
+    def traduci(testo):
+        if not isinstance(testo, str):
+            return testo
+        chiave = traduzioni.get(testo)
+        return _t(chiave, testo) if chiave else testo
+    def visita(valore):
+        if isinstance(valore, str):
+            return traduci(valore)
+        if isinstance(valore, dict):
+            for chiave, contenuto in list(valore.items()):
+                if chiave in campi and isinstance(contenuto, str):
+                    valore[chiave] = traduci(contenuto)
+                elif isinstance(contenuto, (dict, list)):
+                    visita(contenuto)
+        elif isinstance(valore, list):
+            for elemento in valore:
+                visita(elemento)
+    visita(risposta)
+    return risposta
 
 class Lavori:
     """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
@@ -501,12 +537,11 @@ class Pagine:
     def pagina(self, nome, q):
         fn = getattr(self, "p_" + nome, None)
         if not fn:
-            return {"errore": "pagina sconosciuta"}
+            return _traduci_messaggi_ui({"errore": "pagina sconosciuta"})
         if q.get("_remoto"):
-            return ripulisci_remoto(fn(dal_remoto(q)))
-        return fn(q)
+            return ripulisci_remoto(_traduci_messaggi_ui(fn(dal_remoto(q))))
+        return _traduci_messaggi_ui(fn(q))
 
-    # ------------------------------------------------------------------ banner della home
     def p_avvisi(self, q):
         """Segnalibri del sonno, cosa si sta guardando adesso, file già visti da cancellare."""
         from core import sonno, streaming
@@ -589,6 +624,7 @@ class Pagine:
     def p_titolo(self, q):
         """Scheda di un titolo da TMDB, anche se non ce l'hai: id «film-123» o «serie-123»."""
         from core import da_vedere, tmdb, visti
+        from core.lingua import t as _t
         rif = (q.get("id") or [""])[0]
         tipo, _, tid = rif.partition("-")
         if tipo not in ("film", "serie") or not tid.isdigit():
@@ -603,7 +639,7 @@ class Pagine:
                 return None
             img = lambda k, base=tmdb.IMG: base + r[k] if r.get(k) else None   # noqa: E731
             d = {"tmdb": tid, "voto": round(r.get("vote_average") or 0, 1) or None,
-                 "generi": _generi.lista_it([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
+                 "generi": _generi.lista_attiva([g["name"] for g in r.get("genres") or []], 4), "trama": r.get("overview") or "",
                  "immagine": img("poster_path"), "sfondo": img("backdrop_path", tmdb.SFONDO_GRANDE),
                  "url": f"https://www.themoviedb.org/{'movie' if tipo == 'film' else 'tv'}/{tid}?language=it-IT"}
             if tipo == "film":
@@ -625,8 +661,8 @@ class Pagine:
 
         try:
             d = self.dati._cache(f"titolo:{rif}", 6 * 3600, scarica)
-        except Exception as exc:
-            return {"errore": f"TMDB non risponde: {exc}"}
+        except Exception:
+            return {"errore": _t("server.tmdb_unavailable", "TMDB is not responding. Try again later.")}
         if not d:
             return {"errore": "Titolo non trovato su TMDB"}
         d = dict(d)
@@ -671,6 +707,7 @@ class Pagine:
         genere = str((q.get("genere") or [""])[0]).strip()[:80]
         if not genere:
             return {"errore": "Genere non valido"}
+        genere_base = _generi.it(genere)
 
         def normalizza(testo):
             testo = unicodedata.normalize("NFD", str(testo or "").casefold())
@@ -719,8 +756,9 @@ class Pagine:
 
         # i generi si confrontano e si mostrano in italiano (TMDB/TVmaze ne lasciano alcuni in inglese)
         for titolo in titoli:
-            titolo["generi"] = _generi.lista_it(titolo.get("generi"))
-        trovati = [t for t in titoli if any(normalizza(g) == normalizza(genere) for g in t.get("generi") or [])]
+            titolo["generi"] = _generi.lista_attiva(titolo.get("generi"))
+        trovati = [t for t in titoli if any(normalizza(_generi.it(g)) == normalizza(genere_base)
+                                             for g in t.get("generi") or [])]
         altri = {}
         for titolo in trovati:
             for g in titolo.get("generi") or []:
@@ -735,7 +773,7 @@ class Pagine:
                 risultati = []
                 for tipo_tmdb in ("movie", "tv"):
                     nomi = tmdb.generi(tipo_tmdb)
-                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere)]
+                    ids = [gid for gid, nome in nomi.items() if normalizza(_generi.it(nome)) == normalizza(genere_base)]
                     for gid in ids:
                         parametri = {"sort_by": "popularity.desc", "page": 1, "with_genres": gid}
                         if tipo_tmdb == "movie":
@@ -745,7 +783,7 @@ class Pagine:
                             if not r.get("id"):
                                 continue
                             voce = tmdb._film(r) if tipo_tmdb == "movie" else tmdb._serie_breve(r)
-                            voce["generi"] = _generi.lista_it([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
+                            voce["generi"] = _generi.lista_attiva([nomi[x] for x in r.get("genre_ids") or [] if x in nomi])
                             risultati.append({"tipo_tmdb": tipo_tmdb, "tipo": "film" if tipo_tmdb == "movie" else
                                               ("anime" if tmdb._anime(r) else "serie"), **voce})
                 return risultati
@@ -778,7 +816,7 @@ class Pagine:
             except Exception as exc:
                 errore_scoperta = f"Ricerca TMDB non riuscita: {exc}"
 
-        return {"pronta": True, "genere": genere, "titoli": trovati,
+        return {"pronta": True, "genere": _generi.nome_attivo(genere_base), "titoli": trovati,
                 "altri_generi": sorted(altri.values(), key=lambda x: x.casefold()),
                 "tmdb": tmdb_attivo, "scoperta": scoperta, "errore_scoperta": errore_scoperta}
 
@@ -844,13 +882,14 @@ class Pagine:
 
     def p_persona(self, q):
         from core import da_vedere, tmdb
+        from core.lingua import t as _t
         pid = (q.get("id") or [""])[0]
         if not tmdb.attivo():
             return {"errore": "Serve la chiave TMDB (Impostazioni)"}
         try:
             p = self.dati._cache(f"persona:{pid}", 86400, lambda: tmdb.persona(pid))
-        except Exception as exc:
-            return {"errore": str(exc)}
+        except Exception:
+            return {"errore": _t("server.tmdb_unavailable", "TMDB is not responding. Try again later.")}
         mio_link = self._miei()
         nella = []
         gruppi = {"protagonista": [], "altro": [], "regia": []}
@@ -867,7 +906,7 @@ class Pagine:
             else:
                 x = dict(x, voce=voce, in_lista=da_vedere.contiene(voce))
             gruppi.get(t.get("parte") or "altro", gruppi["altro"]).append(x)
-        nomi = {"protagonista": "Da protagonista", "altro": "Altri ruoli", "regia": "Regia"}
+        nomi = {"protagonista": _t("web.person_lead_roles", "Lead roles"), "altro": _t("web.person_other_roles", "Other roles"), "regia": _t("web.person_directing", "Directing")}
         # quelli che hai prima, poi gli altri (già in ordine di notorietà); regia prima se è un regista
         ordine = ["regia", "protagonista", "altro"] if p.get("mestiere") == "Directing" else ["protagonista", "altro", "regia"]
         sezioni = [{"chiave": k, "titolo": nomi[k], "voci": sorted(gruppi[k], key=lambda v: not v.get("link"))[:60]}
@@ -1160,7 +1199,7 @@ class Pagine:
                     "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
                     "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
-                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_it(i.get("generi"), 4),
+                    "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_attiva(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
                     "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),
@@ -1663,6 +1702,28 @@ class Pagine:
                       "testo": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci "
                                "a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si "
                                "collega, apri Tailscale sul PC e controlla che risulti «Connected»."})
+        # I testi della procedura TV/Streaming vengono tradotti sul server, mantenendo invariati i dati dinamici.
+        from core.lingua import t as _t
+        traduzioni = {"Jellyfin acceso":"streaming.sum.jellyfin_on","Jellyfin non pronto":"streaming.sum.jellyfin_not_ready","Rete pubblica: la TV non vede il PC":"streaming.sum.public_network","Risveglio":"streaming.sum.wake","Risveglio da attivare":"streaming.sum.wake_enable","Scheda video":"streaming.sum.gpu","Scheda video spenta":"streaming.sum.gpu_off","Salta intro":"streaming.sum.skip_intro","Salta intro spento":"streaming.sum.skip_intro_off","Fuori casa":"streaming.sum.away","Fuori casa non attivo":"streaming.sum.away_off","pronto":"streaming.state.ready","da fare":"streaming.state.todo","rete pubblica":"streaming.state.public_network","sulla TV":"streaming.state.on_tv","nessun cavo":"streaming.state.no_cable","attivo":"streaming.state.active","da attivare":"streaming.state.enable","consigliato":"streaming.state.recommended","riserva":"streaming.state.backup","con TMDB":"streaming.state.with_tmdb","serve TMDB":"streaming.state.need_tmdb","tutti attivi":"streaming.state.all_active","da sistemare":"streaming.state.fix","a posto":"streaming.state.ok","installato":"streaming.state.installed","da installare":"streaming.state.install","fatto":"streaming.state.done","sul telefono":"streaming.state.phone","indirizzo pronto":"streaming.state.address_ready","dopo l'accesso":"streaming.state.after_login","importante":"streaming.state.important","Jellyfin sul PC":"streaming.conf.jellyfin_title","Apri Jellyfin":"streaming.conf.open_jellyfin","Aggiorna librerie":"streaming.conf.refresh_libraries","Installa e configura":"streaming.conf.install_configure","App sulla TV Samsung":"streaming.conf.tv_app","Rendi privata la rete":"streaming.conf.make_private","Risveglio dal riposo":"streaming.conf.wake_title","Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo via cavo.":"streaming.conf.no_wired_card","Il PC non si sospende?":"streaming.conf.wake_question","Attiva il risveglio":"streaming.conf.enable_wake","Funziona già":"streaming.conf.already_works","Scheda video per lo streaming":"streaming.conf.gpu_title","Attiva la scheda video":"streaming.conf.enable_gpu","Se il PC non si sveglia":"streaming.conf.if_pc_not_wake","Riposo automatico":"streaming.comfort.sleep_title","Riposo dopo":"streaming.comfort.sleep_after","Tienilo sveglio mentre guardo":"streaming.comfort.keep_awake","Se si sveglia e nessuno lo usa, torna a dormire":"streaming.comfort.sleep_if_idle","Torna a dormire dopo":"streaming.comfort.sleep_again_after","«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto metto in pausa e torno dov'eri":"streaming.comfort.awake_prompt","«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare":"streaming.comfort.movie_prompt","Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro in corso, nessun gioco a schermo intero)":"streaming.comfort.auto_sleep","Salta la sigla":"streaming.comfort.skip_title","Saghe sulla TV":"streaming.comfort.saga_title","Crea le saghe ora":"streaming.comfort.create_sagas","Extra di Jellyfin":"streaming.comfort.extra_title","Attiva tutto":"streaming.comfort.enable_all","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.comfort.preview_line","PC leggero":"streaming.comfort.pc_light","Sistema":"streaming.comfort.setup","Tailscale sul PC":"streaming.away.pc_title","Installa Tailscale":"streaming.away.install","Accedi":"streaming.away.sign_in","Accedi a Tailscale":"streaming.away.sign_in_tailscale","Tailscale sul telefono":"streaming.away.phone_title","Nell'app Jellyfin del telefono":"streaming.away.jellyfin_phone","Copia l'indirizzo":"streaming.away.copy_address","Da sapere":"streaming.away.know"}
+        traduzioni.update({"Server attivo all'indirizzo ":"streaming.body.server_running_prefix","Librerie: Serie TV, Anime e Film dalla cartella ":"streaming.body.libraries_prefix",". Le aggiorno da solo quando aggiungi file.":"streaming.body.library_auto_update","Jellyfin è installato ma non configurato.":"streaming.body.jellyfin_not_configured","Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime e Film. Windows chiederà una conferma come amministratore.":"streaming.body.install_jellyfin","Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo ":"streaming.body.tv_setup_prefix","(se no scrivi ":"streaming.body.tv_setup_fallback","). Entra con l'utente e la password del passo 1.":"streaming.body.tv_login","Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). ":"streaming.body.public_network","Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n":"streaming.body.private_network","La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il ":"streaming.body.wol_phone","widget sulla schermata home): MAC ":"streaming.body.wol_widget",", indirizzo ":"streaming.body.wol_address",", porta 9. ":"streaming.body.wol_port","Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC».":"streaming.body.wol_smartthings","Va attivato il risveglio dalla rete su questa scheda.":"streaming.body.wol_enable","\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled (nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»).":"streaming.body.wol_bios","\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB.":"streaming.body.wol_usb","\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo.":"streaming.body.modern_standby","Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta fluido e il PC fatica poco.":"streaming.body.gpu_active","attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione al volo la fa la scheda video invece del processore, senza scatti.":"streaming.body.gpu_enable","Le serie sono anche sul S24 Ultra (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le mandi sulla TV con Smart View.":"streaming.body.phone_backup","Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai guardando qualcosa sulla TV.":"streaming.body.sleep_auto","Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi «Mostra le informazioni del prossimo video».)":"streaming.body.skip_intro"," Lo installo io in Jellyfin (plugin Intro Skipper).":"streaming.body.install_intro_plugin","I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.":"streaming.body.sagas","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.body.preview","Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.":"streaming.body.pc_light","Installato.":"streaming.body.tailscale_installed","Lo installo io (Windows chiede una conferma).":"streaming.body.tailscale_installing","Collegato":"streaming.body.connected","Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO account anche sul telefono.":"streaming.body.tailscale_login","Dispositivi collegati: ":"streaming.body.devices_connected","Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando sei fuori casa lascia Tailscale acceso sul telefono.":"streaming.body.tailscale_phone","Aggiungi un server con questo indirizzo: ":"streaming.body.jellyfin_address_prefix","\nEntra con lo stesso utente di casa. A casa funziona anche questo indirizzo, quindi puoi usare sempre lui.":"streaming.body.jellyfin_home_login","Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app.":"streaming.body.address_after_login","Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected».":"streaming.body.away_note"})
+        traduzioni.update({"attiva":"streaming.state.active_f","spenta":"streaming.state.inactive"})
+        def traduci(valore):
+            if not isinstance(valore, str):
+                return valore
+            for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
+                valore = valore.replace(originale, _t(chiave))
+            return valore
+        pezzi = [(traduci(testo), colore) for testo, colore in pezzi]
+        for gruppo in (conf, com, fuori):
+            for passo in gruppo:
+                for campo in ("titolo", "stato", "testo"):
+                    if campo in passo:
+                        passo[campo] = traduci(passo[campo])
+                for pulsante in passo.get("pulsanti", []):
+                    pulsante["testo"] = traduci(pulsante.get("testo", ""))
+                for opzione in passo.get("opzioni", []):
+                    opzione["testo"] = traduci(opzione.get("testo", ""))
+
         return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
                 "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
 
@@ -1748,7 +1809,7 @@ class Pagine:
         from core import tema_jellyfin
         tema = tema_jellyfin.stato()
         return {"jellyfin_tema": tema, "versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
-                "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
+                "lingua": imp.get("lingua") or "it", "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
                 "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
                 "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),
                 "ntfy_attivo": imp.get("ntfy_attivo", False), "ntfy_nome": notifiche_tel.argomento(),
@@ -1806,21 +1867,22 @@ class Pagine:
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana", "uscite_extra"}
+                            "riepilogo_settimana", "uscite_extra", "lingua"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")
         if corpo.get("_remoto") and (nome not in self.DAL_TELEFONO or
                                      (nome == "imposta" and corpo.get("chiave") not in self.IMPOSTA_DAL_TELEFONO)):
-            return {"ok": False, "errore": "Questa si fa dal PC."}
+            return _traduci_messaggi_ui({"ok": False, "errore": "Questa si fa dal PC."})
         remoto = corpo.get("_remoto")
         if remoto and _segnaposto_non_valido(corpo):
-            return {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}
+            return _traduci_messaggi_ui({"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."})
         fn = getattr(self, "a_" + nome, None)
         if not fn:
-            return {"ok": False, "errore": "azione sconosciuta"}
+            return _traduci_messaggi_ui({"ok": False, "errore": "azione sconosciuta"})
         r = fn(dal_remoto(corpo) if remoto else corpo)
         r = r if isinstance(r, dict) else {"ok": True}
+        r = _traduci_messaggi_ui(r)
         return ripulisci_remoto(r) if remoto else r
 
     def _job(self, chiave, titolo, fn, poi=None):
@@ -1834,11 +1896,18 @@ class Pagine:
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
-                    "streaming_scheda", "uscite_extra",
+                    "streaming_scheda", "uscite_extra", "lingua",
                     "riposo_min"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "lingua":
+            from core import lingua
+            try:
+                scelta = lingua.imposta_lingua(v)
+            except ValueError as exc:
+                return {"ok": False, "errore": str(exc)}
+            return {"ok": True, "lingua": scelta}
         if k == "riposo_min":
             minuti = 0 if v == "Mai" else minuti_riposo(v)
             if minuti is None:
@@ -2881,8 +2950,12 @@ class Pagine:
             return {"ok": False, "errore": "Manca il repository degli aggiornamenti."}
         try:
             info = aggiornamenti.controlla()
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non riesco a controllare gli aggiornamenti: {exc}"}
+        except aggiornamenti.ControlloNonDisponibile as exc:
+            return {"ok": False, "errore": str(exc)}
+        except Exception:
+            logging.exception("controllo aggiornamenti")
+            from core import lingua
+            return {"ok": False, "errore": lingua.t("updates.check_failed")}
         if info:
             self.agg_info = info
             return {"ok": True, "aggiornamento": self._agg_breve(info), "attuale": VERSIONE}

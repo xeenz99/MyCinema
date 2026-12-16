@@ -12,6 +12,7 @@ sys.path.insert(0, ROOT)
 os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_generi_"))
 
 from core.ui_web_pagine import Pagine  # noqa: E402
+from core.ui_web import Dati  # noqa: E402
 
 
 def dati_finti():
@@ -57,11 +58,66 @@ def prova_generi_inglesi_trovati_col_nome_italiano():
         return d
     p = pagina_finta()
     p.dati.home = home
-    with patch("core.tmdb.attivo", return_value=False):
+    with patch("core.lingua.lingua_attiva", return_value="it"), \
+         patch("core.tmdb.attivo", return_value=False):
         r = p.p_genere({"genere": ["Azione e avventura"], "scoperta": ["0"]})
     assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"], r["titoli"]
     assert r["titoli"][0]["generi"] == ["Azione e avventura", "Dramma"]
     return "genere inglese di TMDB/TVmaze trovato e mostrato in italiano"
+
+
+def prova_ricerca_genere_inglese_con_interfaccia_inglese():
+    p = pagina_finta()
+    def home():
+        d = dati_finti()
+        for tipo in ("serie", "anime", "film"):
+            for voce in d[tipo]:
+                voce["generi"] = []
+            for voce in d["ex"][tipo]:
+                voce["generi"] = []
+        d["serie"][0]["generi"] = ["Drama"]
+        return d
+    p.dati.home = home
+    with patch("core.lingua.lingua_attiva", return_value="en"), patch("core.tmdb.attivo", return_value=False):
+        r = p.p_genere({"genere": ["Drama"], "scoperta": ["0"]})
+    assert r["genere"] == "Drama"
+    assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"]
+    assert r["titoli"][0]["generi"][0] == "Drama"
+    return "filtro e nome genere funzionano in inglese"
+
+
+def prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua():
+    def home():
+        d = dati_finti()
+        for tipo in ("serie", "anime", "film"):
+            for voce in d[tipo]:
+                voce["generi"] = []
+            for voce in d["ex"][tipo]:
+                voce["generi"] = []
+        d["serie"][0]["generi"] = ["Drama"]
+        return d
+    for lingua_ui, genere_cercato in (("it", "Drama"), ("it", "Dramma"),
+                                      ("en", "Drama"), ("en", "Dramma")):
+        p = pagina_finta()
+        p.dati.home = home
+        with patch("core.lingua.lingua_attiva", return_value=lingua_ui), \
+             patch("core.tmdb.attivo", return_value=False):
+            r = p.p_genere({"genere": [genere_cercato], "scoperta": ["0"]})
+        assert [x["titolo"] for x in r["titoli"]] == ["Serie PC"], (lingua_ui, genere_cercato, r)
+    return "nome inglese e italiano accettati sia con interfaccia italiana sia inglese"
+
+
+def prova_generi_nella_lingua_attiva_nella_home_web():
+    dati = Dati(SimpleNamespace())
+    serie = {"nome": "Serie test", "locale": {1: {1: "episodio.mkv"}}, "stagioni": {},
+             "info": {"generi": ["Drama"], "nome": "Serie test"}}
+    with patch("core.lingua.lingua_attiva", return_value="en"):
+        r = dati._serie_breve(serie)
+    assert r["generi"] == ["Drama"], r["generi"]
+    with patch("core.lingua.lingua_attiva", return_value="it"):
+        r = dati._serie_breve(serie)
+    assert r["generi"] == ["Dramma"], r["generi"]
+    return "i generi restituiti dalla Home web seguono la lingua selezionata"
 
 
 def prova_discover_server_side_senza_esporre_chiave():
@@ -101,9 +157,9 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
     with open(os.path.join(ROOT, "ui_web", "pagine.js"), encoding="utf-8") as f:
         pagine = f.read()
     assert 'href="#/genere/${encodeURIComponent(g)}"' in js
-    assert 'aria-label="Vedi tutti i titoli:' in js
+    assert 'tr("web.see_all_titles_for", "See all titles for {genre}")' in js
     assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
-    assert "data-genere-altro" in js and "Azzera filtri" in js
+    assert "data-genere-altro" in js and 'tr("web.genre_reset_filters", "Reset filters")' in js
     assert "metaTitolo(t)" in js and "metaTitolo(t)" in pagine
     assert "function paginaGenere(" in js and "aggiornaHashGenere" in js
     assert "genere-filtro-riga" in css and "overflow-x: auto" in css
@@ -114,7 +170,8 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 
 def main():
     prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
-             prova_discover_server_side_senza_esporre_chiave,
+             prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua,
+             prova_generi_nella_lingua_attiva_nella_home_web, prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())

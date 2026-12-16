@@ -41,13 +41,38 @@
 <form class="box" id="f">
   <img src="/icona-192.png" alt="">
   <h1><span>My</span>Cinema</h1>
-  <p>Scrivi il PIN che trovi sul PC in<br>Impostazioni › MyCinema sul telefono.</p>
+  <p id="istruzioni">Scrivi il PIN che trovi sul PC in<br>Impostazioni › MyCinema sul telefono.</p>
   <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="PIN" autofocus>
-  <button type="submit">Entra</button>
+  <button id="entra" type="submit">Entra</button>
   <div class="errore" id="e" role="alert"></div>
-  <small>Lo chiede una volta sola su questo telefono.</small>
+  <small id="una-volta">Lo chiede una volta sola su questo telefono.</small>
 </form>
 <script>
+let TESTI = {};
+function t(chiave, fallback) { return TESTI[chiave] || fallback; }
+async function caricaLingua() {
+  try {
+    const risposta = await fetch("/traduzioni/attiva.json", { cache: "no-store" });
+    if (!risposta.ok) return;
+    TESTI = await risposta.json();
+    document.documentElement.lang = TESTI.__lingua__ === "en" ? "en" : "it";
+    document.title = "MyCinema";
+    document.getElementById("istruzioni").textContent = t("login.prompt", "Scrivi il PIN che trovi sul PC in Impostazioni › MyCinema sul telefono.");
+    document.getElementById("entra").textContent = t("login.enter", "Entra");
+    document.getElementById("una-volta").textContent = t("login.once", "Lo chiede una volta sola su questo telefono.");
+    document.getElementById("pin").setAttribute("aria-label", t("login.pin", "PIN"));
+  } catch (_) { /* la pagina resta utilizzabile in italiano */ }
+}
+function traduciErrore(errore) {
+  if (errore === "PIN sbagliato.") return t("login.wrong_pin", "PIN sbagliato.");
+  if (errore === "Accesso temporaneamente non disponibile.") return t("login.unavailable", "Accesso temporaneamente non disponibile.");
+  const attesa = errore.match(/^Troppi tentativi: riprova fra ([0-9]+) (minuto|minuti)\.$/);
+  if (attesa) return t(Number(attesa[1]) === 1 ? "login.wait_one" : "login.wait_many",
+    Number(attesa[1]) === 1 ? "Troppi tentativi: riprova fra {minutes} minuto." : "Troppi tentativi: riprova fra {minutes} minuti.")
+    .replace("{minutes}", attesa[1]);
+  return errore || t("login.failed", "Non riuscito");
+}
+caricaLingua();
 document.getElementById("f").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const e = document.getElementById("e");
@@ -56,8 +81,8 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
     const r = await (await fetch("/api/accedi", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin: document.getElementById("pin").value,
         modo: matchMedia("(display-mode: standalone)").matches ? "schermata" : "browser" }) })).json();
-    if (r.ok) location.replace("/"); else e.textContent = r.errore || "Non riuscito";
-  } catch (x) { e.textContent = "Il PC non risponde: è acceso?"; }
+    if (r.ok) location.replace("/"); else e.textContent = traduciErrore(r.errore || "");
+  } catch (x) { e.textContent = t("login.pc_unavailable", "Il PC non risponde: è acceso?"); }
 });
 </script>
 </body>

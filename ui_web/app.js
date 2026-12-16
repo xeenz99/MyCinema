@@ -3,6 +3,52 @@
 
 const CHIAVE = new URLSearchParams(location.search).get("t") || "";
 const TELEFONO = !CHIAVE;   // aperta da un altro dispositivo (telefono): accesso con il PIN, niente chiave
+let CATALOGO_WEB = {};
+let LINGUA_WEB = "it";
+function t(chiave, fallback = chiave) { return CATALOGO_WEB[chiave] || fallback; }
+const tr = t;
+async function caricaLinguaWeb() {
+  try {
+    const risposta = await fetch("/traduzioni/attiva.json", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (!risposta.ok) throw new Error("Catalogo non disponibile");
+    CATALOGO_WEB = await risposta.json();
+    LINGUA_WEB = CATALOGO_WEB.__lingua__ === "en" ? "en" : "it";
+    document.documentElement.lang = LINGUA_WEB;
+    if (ANDROID) android("linguaInterfaccia", LINGUA_WEB);
+    const barra = $("#barra");
+    if (barra) barra.setAttribute("aria-label", tr("menu.menu", "Menu"));
+    const logo = $("#barra .logo");
+    if (logo) logo.setAttribute("aria-label", "MyCinema, " + tr("menu.home", "Home"));
+    const chiudiModale = $("#modale .b-chiudi");
+    if (chiudiModale) chiudiModale.setAttribute("aria-label", tr("web.chiudi", "Close"));
+    const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
+      "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",
+      "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
+      "Cinema in tasca":"menu.cinema_in_tasca","Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
+      "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
+      "Cosa sta facendo":"menu.cosa_sta_facendo","Impostazioni":"menu.impostazioni"};
+    const cerca = $("#cerca-input");
+    if (cerca) {
+      cerca.placeholder = tr("ricerca.placeholder", cerca.placeholder);
+      cerca.setAttribute("aria-label", tr("ricerca.etichetta", "Cerca nella libreria"));
+    }
+    const comandi = [["#cf-riduci","finestra.riduci"],["#cf-ingrandisci","finestra.ingrandisci"],["#cf-chiudi","finestra.chiudi"]];
+    comandi.forEach(([selettore, chiave]) => { const el = $(selettore); if (el) el.setAttribute("aria-label", t(chiave, el.getAttribute("aria-label") || "")); });
+    document.querySelectorAll("#barra a[data-pagina], #barra .separatore span").forEach(el => {
+      const span = el.querySelector("span");
+      const testo = span?.textContent.trim() || el.textContent.trim();
+      const chiave = mappa[testo];
+      if (chiave) { if (span) span.textContent = t(chiave, testo); el.title = t(chiave, testo); }
+    });
+    // Se il pannello mobile era già stato costruito prima del caricamento del catalogo, rigeneralo
+    // così usa i nomi già tradotti delle voci e dei gruppi.
+    if ($("#foglio-altro") && typeof menuTelefono === "function") {
+      $("#foglio-altro").remove();
+      $("#barra-altro")?.remove();
+      menuTelefono();
+    }
+  } catch (_) { /* ricaduta italiana */ }
+}
 if (TELEFONO) document.documentElement.classList.add("telefono");
 // gli indirizzi (trailer, siti) si aprono sul dispositivo che stai usando
 function apriUrl(url) {
@@ -119,10 +165,10 @@ function metaTitolo(t) {
   if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
   const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
-  if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt} stagion${nSt === 1 ? "e" : "i"}</span>`);
+  if (t.tipo !== "film" && nSt) parti.push(`<span>${tr("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
-  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="Vedi tutti i titoli: ${esc(g)}">${esc(g)}</a>`);
+  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${tr("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
   return `<div class="meta">${parti.join("")}</div>`;
 }
 
@@ -131,25 +177,25 @@ function statoVisione(t) {
   const film = t.tipo === "film";
   const finito = film ? t.visto : t.totale > 0 && t.visti >= t.totale;
   const iniziato = t.visti > 0 || t.percentuale > 0 || t.in_riproduzione;
-  const [classe, testo] = finito ? ["completo", "Completato"] :
-    iniziato ? ["iniziato", "In visione"] : ["iniziale", "Non iniziato"];
+  const [classe, testo] = finito ? ["completo", tr("web.completed_state", "Completato")] :
+    iniziato ? ["iniziato", tr("web.watching", "In visione")] : ["iniziale", tr("web.not_started", "Non iniziato")];
   return `<div class="stato-visione ${classe}"><span aria-hidden="true">${finito ? "✓" : iniziato ? "▶" : "○"}</span>${testo}</div>`;
 }
 
 function disponibilitaTitolo(t) {
-  if (t.ex) return '<div class="stato-pc assente">Non più sul PC</div>';
+  if (t.ex) return `<div class="stato-pc assente">${tr("web.non_piu_pc", "Non più sul PC")}</div>`;
   if (t.tipo === "film" || !(t.episodi < t.totale)) return "";
-  return `<div class="stato-pc parziale" title="Parzialmente disponibile">${t.episodi} di ${t.totale} sul PC · Parziale</div>`;
+  return `<div class="stato-pc parziale" title="${tr("web.partial_available", "Parzialmente disponibile")}">${tr("web.partial_count", "{available} di {total} sul PC · Parziale").replace("{available}", t.episodi).replace("{total}", t.totale)}</div>`;
 }
 
 function cardTitolo(t, opz = {}) {
   if (t.ex) return cardEx(t);
   const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
   let badge = "";
-  if (opz.nuovo) badge = '<span class="badge nuovo">Nuovo</span>';
+  if (opz.nuovo) badge = '<span class="badge nuovo">' + tr("web.nuovo", "Nuovo") + '</span>';
   const mancanti = t.mancanti > 0
-    ? `<div class="episodi-mancanti" title="Episodi usciti, assenti dal PC e non ancora visti">${t.mancanti} ${t.mancanti === 1 ? "mancante" : "mancanti"}</div>` +
-      (t.disponibili_da_vedere ? `<div class="pronti-pc">${t.disponibili_da_vedere} da vedere sul PC</div>` : "") : "";
+    ? `<div class="episodi-mancanti" title="${tr("web.missing_explanation", "Episodi usciti, assenti dal PC e non ancora visti")}">${t.mancanti} ${t.mancanti === 1 ? tr("web.missing_one", "mancante") : tr("web.mancanti", "mancanti")}</div>` +
+      (t.disponibili_da_vedere ? `<div class="pronti-pc">${tr("web.available_unwatched", "{count} da vedere sul PC").replace("{count}", t.disponibili_da_vedere)}</div>` : "") : "";
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
   const tot = t.totale || t.episodi;
@@ -178,11 +224,11 @@ function cardTitolo(t, opz = {}) {
   }
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
   const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
-  const dopo = t.tipo === "film" ? (t.visto ? "Già visto" : "Da vedere")
-    : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : "Tutto visto"));
+  const dopo = t.tipo === "film" ? (t.visto ? tr("web.gia_visto", "Già visto") : tr("web.da_vedere", "Da vedere"))
+    : (t.da_vedere ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.da_vedere.st, t.da_vedere.ep)) : (t.mancanti ? tr("web.to_download_count", "{count} to download").replace("{count}", t.mancanti) : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="Guarda ${esc(t.titolo)}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}${elencoSt}</div>
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
@@ -191,13 +237,13 @@ function cardTitolo(t, opz = {}) {
 // titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
-  const sotto = t.tipo === "film" ? [t.anno, "Visto"].filter(Boolean).join(" · ")
-    : (t.totale ? `${t.visti} di ${t.totale} episodi visti` : `${t.visti} episodi visti`);
+  const sotto = t.tipo === "film" ? [t.anno, tr("web.visto", "Visto")].filter(Boolean).join(" · ")
+    : (t.totale ? tr("web.watched_episodes_total", "{watched} di {total} episodi visti").replace("{watched}", t.visti).replace("{total}", t.totale) : tr("web.episodes_watched_count", "{count} episodi visti").replace("{count}", t.visti));
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
   const vai = linkTitolo(t.tipo, t.tmdb);
-  return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="Non è più sul PC">
+  return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="${tr("web.non_piu_pc", "Non è più sul PC")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${voto}${avanz}
-      <span class="sopra"><span class="sopra-dopo">Non più sul PC</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+      <span class="sopra"><span class="sopra-dopo">${tr("web.non_piu_pc", "Non più sul PC")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div>${disponibilitaTitolo(t)}</${vai ? "a" : "div"}>`;
 }
 function statoStagioneBreve(x) {
@@ -232,13 +278,13 @@ document.addEventListener("keydown", (ev) => {
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
   const ps = t.per_stagione || [];
-  if (!ps.length) return `${t.totale || t.episodi} episodi`;
-  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? `${x.totale} ep, tutti visti` : (x.visti ? `${x.visti} di ${x.totale} visti` : `${x.totale} episodi`)); }
-  return ps.map(statoStagioneBreve).join(" · ");
+  if (!ps.length) return tr("web.episodes_count", "{count} episodes").replace("{count}", t.totale || t.episodi);
+  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? tr("web.season_summary_all_watched", "{count} episodes, all watched").replace("{count}", x.totale) : (x.visti ? tr("web.season_summary_progress", "{watched} of {total} watched").replace("{watched}", x.visti).replace("{total}", x.totale) : tr("web.episodes_count", "{count} episodes").replace("{count}", x.totale))); }
+  return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : tr("web.episodes_short", "{count} eps").replace("{count}", x.totale)))).join(" · ");
 }
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
-  const s = c.tipo === "film" ? (c.resto ? `Mancano ${c.resto} min` : "Film")
+  const s = c.tipo === "film" ? (c.resto ? tr("web.minutes_left", "{minutes} min left").replace("{minutes}", c.resto) : tr("web.film", "Film"))
     : `${sxey(c.st, c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
   const pct = Math.round(c.pct || 0);
   return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
@@ -246,7 +292,7 @@ function cardContinua(c) {
       <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
       ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
     </a>
-    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="Guarda ${esc(c.titolo)}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(c.titolo))}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
   </div>`;
 }
 function fila(titolo, elementi, html, opz = {}) {
@@ -254,11 +300,11 @@ function fila(titolo, elementi, html, opz = {}) {
   const id = "f" + Math.random().toString(36).slice(2, 8);
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
-      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || "Vedi tutto")}</a>` : ""}</div>
-    <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
-    <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
-    <button type="button" class="freccia dx" aria-label="Scorri a destra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
+    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${tr("web.item_count_aria", "{count} items").replace("{count}", elementi.length)}">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
+      ${opz.tutti ? `<a href="${opz.tutti}" aria-label="${tr("web.see_all_in_section", "See all titles in {section}").replace("{section}", esc(titolo))}">${esc(opz.testoTutti || tr("web.vedi_tutto", "See all"))}</a>` : ""}</div>
+    <button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
+    <div class="scorri" id="${listaId}" role="group" aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}">${elementi.map(html).join("")}</div>
+    <button type="button" class="freccia dx" aria-label="${tr("web.scorri_destra", "Scroll right in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
   </section>`;
 }
 
@@ -278,38 +324,38 @@ async function paginaHome() {
   try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
   if (!d.pronta) {
     if (d.errore) {
-      contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Non riesco a leggere la libreria</h2>${esc(d.errore)}<br><br>
-        <button type="button" class="b b-primario b-piccolo" id="b-riprova">Riprova</button>
-        <a class="b b-vetro b-piccolo" href="#/impostazioni">Impostazioni</a></div></div>`;
+      contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
+        <button type="button" class="b b-primario b-piccolo" id="b-riprova">${tr("web.riprova", "Riprova")}</button>
+        <a class="b b-vetro b-piccolo" href="#/impostazioni">${tr("menu.impostazioni", "Impostazioni")}</a></div></div>`;
       $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); paginaHome(); };
       return;
     }
-    const minuti = d.da >= 60 ? ` · da ${Math.floor(d.da / 60)} min` : "";
-    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || "Leggo la libreria…")}<br><small>La prima volta controllo le serie online: qualche minuto${minuti}.</small></div></div>`;
+    const minuti = d.da >= 60 ? tr("web.since_minutes", "· {count} min ago").replace("{count}", Math.floor(d.da / 60)) : "";
+    contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || tr("web.leggo_libreria", "Leggo la libreria…"))}<br><small>${tr("web.primo_controllo_online", "La prima volta controllo le serie online: qualche minuto")}${minuti}.</small></div></div>`;
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }
   HOME = d; HOME_T = Date.now();
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
-    ${ev.length ? `<section class="hero" aria-roledescription="carosello" aria-label="In evidenza">
-      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} di ${ev.length}" aria-labelledby="hero-tab-${i}" data-i="${i}">
+    ${ev.length ? `<section class="hero" aria-roledescription="${tr("web.carousel", "carousel")}" aria-label="${tr("web.featured", "Featured")}">
+      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${tr("web.slide_number", "Slide {index} of {total}").replace("{index}", i + 1).replace("{total}", ev.length)}" aria-labelledby="hero-tab-${i}" data-i="${i}">
         <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
       <div class="hero-poster" id="hero-poster" aria-hidden="true"></div>
-      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="Titolo precedente">${ICONE.sx}</button>
-      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="Titolo successivo">${ICONE.dx}</button>` : ""}
+      ${ev.length > 1 ? `<button type="button" class="hero-freccia sx" data-hero-passo="-1" aria-label="${tr("web.titolo_precedente", "Titolo precedente")}">${ICONE.sx}</button>
+      <button type="button" class="hero-freccia dx" data-hero-passo="1" aria-label="${tr("web.titolo_successivo", "Titolo successivo")}">${ICONE.dx}</button>` : ""}
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    ${fila("Continua a guardare", d.continua, cardContinua, { descrizione: "Riprendi film ed episodi dal punto in cui ti eri fermato" })}
-    ${fila("In uscita", d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: "Le prossime novità in arrivo" })}
-    ${fila("Appena arrivati", d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: "Gli ultimi titoli aggiunti alla libreria" })}
-    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: "Esplora tutte le serie disponibili" })}
-    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: "Animazione e storie da scoprire" })}
-    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: "Tutti i film della tua raccolta" })}
-    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>La libreria è vuota</h2>Scegli la cartella dei film in Impostazioni.</div>` : ""}
+    ${fila(tr("web.continua_guardare", "Continua a guardare"), d.continua, cardContinua, { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") })}
+    ${fila(tr("web.in_uscita", "In uscita"), d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") })}
+    ${fila(tr("web.appena_arrivati", "Appena arrivati"), d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") })}
+    ${fila(tr("menu.serie_tv", "Serie TV"), d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") })}
+    ${fila(tr("menu.anime", "Anime"), d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") })}
+    ${fila(tr("menu.film", "Film"), d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })}
+    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div>` : ""}
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
@@ -343,8 +389,8 @@ function avviaHero(ev) {
       ${metaTitolo(t)}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? "Riprendi " + sxey(t.azione.st, t.azione.ep) : "Guarda"}</button>` : ""}
-        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}Dettagli</a>
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? tr("web.resume_episode", "Resume {episode}").replace("{episode}", sxey(t.azione.st, t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
+        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
     const p = $("#hero-poster");
     p.style.backgroundImage = t.poster ? `url('${conChiave(t.poster)}')` : tinta(t.titolo);
@@ -401,7 +447,7 @@ function collegaFile() {
     if (!s) return;
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
     s.tabIndex = 0;
-    if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", "Elenco scorrevole di titoli");
+    if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", tr("web.title_scroller", "Title carousel"));
     const aggiornaFrecce = () => {
       const max = Math.max(0, s.scrollWidth - s.clientWidth);
       const posizione = Math.max(0, Math.min(max, s.scrollLeft));
@@ -462,7 +508,7 @@ async function puntoDaRiprendere(cerca, cosa = "") {
 // ------------------------------------------------------------------ scheda serie
 let SERIE = null, STAGIONE = null;
 async function paginaSerie(id) {
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
   let s;
   try { s = await api("/api/serie?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (s.errore) return errorePagina(new Error(s.errore));
@@ -478,28 +524,28 @@ async function paginaSerie(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
-          <div class="tipo">${s.tipo === "anime" ? "Anime" : "Serie TV"}${s.stato ? " · " + esc(s.stato) : ""}</div>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
+          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>
           <div class="azioni">
-            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? "Continua" : "Inizia"} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
-            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
+            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
+            <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? "Avanzamento speciali" : `Avanzamento stagione ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
-              <span class="ps-dati">${st.visti >= tot && tot ? "vista ✓" : `${st.visti} di ${tot} visti`} · ${st.hai} sul PC${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} in arrivo` : ""}</span></div>`;
+            return `<div class="ps-riga"><b>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress", "Specials progress") : `${tr("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+              <span class="ps-dati">${st.visti >= tot && tot ? tr("web.season_watched", "Watched ✓") : tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${tr("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${tr("web.upcoming", "upcoming")}` : ""}</span></div>`;
           }).join("")}
-            ${s.prossimo ? `<div class="ps-riga"><b>Prossimo</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} esce il ${esc(s.prossimo.quando)}</span></div>` : ""}
+            ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}
           </div>
           <div class="dove" id="dove"></div>
         </div>
       </div>
     </div>
     <section class="sezione">
-      <div class="stagioni" id="stagioni" role="group" aria-label="Selezione stagione"></div>
+      <div class="stagioni" id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"></div>
       <div class="episodi" id="episodi" aria-live="polite"></div>
     </section>
     <div id="cast"></div>
@@ -511,11 +557,11 @@ async function paginaSerie(id) {
 }
 function disegnaStagioni() {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, ${st.visti} di ${st.totale} episodi visti">
-      ${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}<span class="mini">${st.visti}/${st.totale} visti · ${st.hai} sul PC</span></button>`).join("")
+  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${tr("web.season_button_aria", "{season}, {watched} of {total} episodes watched").replace("{season}", st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`).replace("{watched}", st.visti).replace("{total}", st.totale)}">
+      ${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} ${tr("web.watched_lower", "watched")} · ${st.hai} ${tr("web.on_pc", "on PC")}</span></button>`).join("")
     + `<span class="spazio"></span>
-       <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ Mancanti in «Da recuperare»</button>
-       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? "Segna la stagione come da vedere" : "Segna la stagione come vista"; })()}</button>`;
+       <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</button>
+       <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? tr("web.mark_season_unwatched", "Mark season as unwatched") : tr("web.mark_season_watched", "Mark season as watched"); })()}</button>`;
   $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
   $("#b-stagione-vista").addEventListener("click", () => {
     const st = s.stagioni.find((x) => x.n === STAGIONE.n);
@@ -529,10 +575,10 @@ function disegnaStagioni() {
   const bl = $("#b-lista");
   if (mancanti.length) {
     bl.hidden = false;
-    bl.textContent = `+ ${mancanti.length} mancant${mancanti.length === 1 ? "e" : "i"} in «Da recuperare»`;
+    bl.textContent = tr("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
     bl.onclick = async () => {
       const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: STAGIONE.n, episodi: mancanti.map((e) => ({ n: e.n, titolo: e.titolo, data_iso: e.data_iso })) });
-      avviso(r.n ? `${r.n} episodi aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+      avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
     };
   }
   disegnaEpisodi();
@@ -542,28 +588,30 @@ function disegnaEpisodi() {
   const st = s.stagioni.find((x) => x.n === STAGIONE.n);
   if (!st) { $("#episodi").innerHTML = ""; return; }
   const pr = s.prossimo_da_vedere;
-  $("#episodi").setAttribute("aria-label", `Episodi della stagione ${st.n}`);
+  $("#episodi").setAttribute("aria-label", `${tr("web.stagione", "Season")} ${st.n} · ${tr("web.episodi", "episodes")}`);
   $("#episodi").innerHTML = st.episodi.length ? st.episodi.map((e) => {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
-    const stato = e.arrivo ? `<span class="stato-ep arrivo">In arrivo</span>` : (!e.hai ? `<span class="stato-ep">Non ce l'hai</span>`
-      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${pr.a_meta ? "Da riprendere" : "Prossimo"}</span>` : ""));
-    const avanz = e.pct > 0 ? `<span class="ep-avanz" role="progressbar" aria-label="Visto al ${e.pct}%${e.resto ? `, mancano ${e.resto} minuti` : ""}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${e.pct}"><i style="width:${e.pct}%"></i></span>` : "";
-    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="Episodio ${e.n}: ${esc(e.titolo || "")}. Premi Invio per aprire i dettagli.">
+    const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${tr("web.non_sul_pc", "Not on your PC")}</span>`
+      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${pr.a_meta ? tr("web.resume_episode", "Resume") : tr("web.prossimo", "Next")}</span>` : ""));
+    const pct = tr("web.progress_percent", "Watched {percent}%").replace("{percent}", e.pct);
+    const resto = e.resto ? ", " + tr("web.remaining_minutes", "{count} minutes left").replace("{count}", e.resto) : "";
+    const avanz = e.pct > 0 ? `<span class="ep-avanz" role="progressbar" aria-label="${esc(pct + resto)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${e.pct}"><i style="width:${e.pct}%"></i></span>` : "";
+    return `<article class="${cls}" data-n="${e.n}" tabindex="0" role="group" aria-label="${tr("web.episode_open_details", "Episode {number}: {title}. Press Enter to open details.").replace("{number}", e.n).replace("{title}", esc(e.titolo || ""))}">
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span>${avanz}</div>
       ${stato}
       <div class="strumenti">
-        ${e.hai ? `<button type="button" class="tondo" aria-label="Apri l'episodio ${e.n} sul PC" title="Apri sul PC" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="Guarda l'episodio ${e.n}" title="Guarda" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
-        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? "Segna come non visto" : "Segna come visto"}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
+        ${e.hai ? `<button type="button" class="tondo" aria-label="${tr("web.open_episode_pc_aria", "Open episode {number} on PC").replace("{number}", e.n)}" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
+        <button type="button" class="tondo" aria-label="${tr("web.watch_episode_aria", "Watch episode {number}").replace("{number}", e.n)}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
-        <div class="t">${esc(e.titolo || "Episodio " + e.n)}</div>
+        <div class="t">${esc(e.titolo || tr("web.episode_number", "Episode {number}").replace("{number}", e.n))}</div>
         <div class="d">${esc([e.data, e.durata ? e.durata + " min" : ""].filter(Boolean).join(" · "))}</div>
         ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}
       </div>
     </article>`;
-  }).join("") : `<div class="vuoto" role="status"><h2>Nessun episodio disponibile</h2>Non ci sono episodi registrati per questa stagione.</div>`;
+  }).join("") : `<div class="vuoto" role="status"><h2>${tr("web.nessun_episodio", "No episodes available")}</h2>${tr("web.nessun_episodio_stagione", "There are no episodes recorded for this season.")}</div>`;
   $$("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
     if (ev.target.closest("button")) return;
     schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
@@ -581,16 +629,16 @@ function disegnaEpisodi() {
 function schedaEpisodio(st, e) {
   if (!e) return;
   const s = SERIE, dati = { serie: s.id, st: st.n, ep: e.n };
-  const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
+  const stato = e.arrivo ? tr("web.in_arrivo", "Upcoming") : (!e.hai ? tr("web.non_sul_pc", "Not on your PC") : (e.visto ? tr("web.visto", "Watched") : tr("web.da_vedere", "To watch")));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
-    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? "Speciali" : `Stagione ${st.n}`}, episodio ${e.n}</span>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}, ${tr("web.episode_number", "Episode {number}").replace("{number}", e.n)}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
-    <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || "Nessuna trama disponibile.")}</p>
+    <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
-      ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}Apri sul PC</button>` : ""}
-      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
-      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}Guarda</button><button type="button" class="bp" id="ep-guarda-su">Guarda su…</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
+      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
+      ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
@@ -617,14 +665,14 @@ async function segnaVisto(stN, eps, visto) {
   disegnaStagioni();
   try {
     await api("/api/visto", { serie: SERIE.id, st: stN, episodi: eps, visto });
-    avviso(eps.length > 1 ? (visto ? `Stagione ${stN} segnata come vista` : `Stagione ${stN} segnata come da vedere`)
-      : (visto ? `${sxey(stN, eps[0])} visto` : `${sxey(stN, eps[0])} da vedere`));
+    avviso(eps.length > 1 ? (visto ? tr("web.season_marked_watched", "Season {number} marked as watched").replace("{number}", stN) : tr("web.season_marked_unwatched", "Season {number} marked as unwatched").replace("{number}", stN))
+      : (visto ? tr("web.episode_marked_watched", "{episode} watched").replace("{episode}", sxey(stN, eps[0])) : tr("web.episode_marked_unwatched", "{episode} to watch").replace("{episode}", sxey(stN, eps[0]))));
     HOME = null;
   } catch (e) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
     disegnaStagioni();
-    avviso("Non sono riuscito a salvare lo stato degli episodi: ho ripristinato i valori precedenti", "errore");
+    avviso(tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
   }
 }
 async function extra(tipo, id) {
@@ -638,7 +686,7 @@ async function extra(tipo, id) {
     const el = $("#dove");
     if (el && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 6);
-      el.innerHTML = s.length ? `<span>Anche su</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
+      el.innerHTML = s.length ? `<span>${tr("web.also_on", "Also on")}</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
     }
   } catch (e) { /* facoltativo */ }
 }
@@ -650,24 +698,24 @@ async function mostraCast(tipo, id) {
   try { r = await api(`/api/pagina?nome=cast&tipo=${tipo}&id=${id}`); } catch (e) { return; }
   const el = $("#cast");
   if (!el || !r.cast || !r.cast.length) return;
-  el.innerHTML = fila("Cast", r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
+  el.innerHTML = fila(tr("web.cast", "Cast"), r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
     <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
-    <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: "Attori e persone coinvolte nel titolo" });
+    <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: tr("web.cast_description", "Actors and people involved in this title") });
   collegaFile();
 }
 
 // ------------------------------------------------------------------ scheda film
 async function paginaFilm(id) {
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>Apro la scheda…</div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.opening_title", "Opening title…")}</div></div>`;
   let f;
   try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${f.saga.parti.filter((p) => p.hai).length} di ${f.saga.parti.length} nella libreria${f.saga.parti.some((p) => p.visto) ? ` · ${f.saga.parti.filter((p) => p.visto).length} visti` : ""}</span>
-        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ Mancanti in «Da recuperare»</a>` : ""}</div>
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${tr("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", f.saga.parti.filter((p) => p.hai).length).replace("{total}", f.saga.parti.length)}${f.saga.parti.some((p) => p.visto) ? ` · ${tr("web.saga_watched_count", "{count} watched").replace("{count}", f.saga.parti.filter((p) => p.visto).length)}` : ""}</span>
+        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : ""}</div>
       <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? '<span class="badge nuovo">Questo</span>' : (p.visto ? '<span class="badge visto">Visto</span>' : (p.hai ? "" : '<span class="badge">Non ce l\'hai</span>'))}</div>
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
@@ -675,15 +723,15 @@ async function paginaFilm(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}Indietro</a>
-          <div class="tipo">Film${f.visto ? " · visto" : ""}</div>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.back", "Back")}</a>
+          <div class="tipo">${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
           <p class="trama">${esc(f.trama || "")}</p>
           <div class="azioni">
-            <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}Guarda</button>
-            <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}Apri sul PC</button>
-            <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? "Visto" : "Segna come visto"}</button>
+            <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}${tr("web.watch", "Watch")}</button>
+            <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}${tr("web.open_on_pc", "Open on PC")}</button>
+            <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched")}</button>
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
           <div class="dove" id="dove"></div>
@@ -697,8 +745,8 @@ async function paginaFilm(id) {
   const etichettaTipo = $(".scheda-info .tipo");
   const aggiornaStatoVisto = () => {
     bottoneVisto.setAttribute("aria-pressed", String(f.visto));
-    bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? "Visto" : "Segna come visto");
-    etichettaTipo.textContent = `Film${f.visto ? " · visto" : ""}`;
+    bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched"));
+    etichettaTipo.textContent = `${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}`;
   };
   bottoneVisto.addEventListener("click", async () => {
     const precedente = f.visto;
@@ -707,12 +755,12 @@ async function paginaFilm(id) {
     aggiornaStatoVisto();
     try {
       await api("/api/visto", { film: f.id, visto: f.visto });
-      avviso(f.visto ? "Film segnato come visto" : "Film segnato come da vedere");
+      avviso(f.visto ? tr("web.film_marked_watched", "Film marked as watched") : tr("web.film_marked_unwatched", "Film marked as unwatched"));
       HOME = null;
     } catch (e) {
       f.visto = precedente;
       aggiornaStatoVisto();
-      avviso("Non sono riuscito a salvarlo", "errore");
+      avviso(tr("web.save_failed", "Could not save"), "errore");
     } finally {
       bottoneVisto.disabled = false;
     }
@@ -725,12 +773,13 @@ async function paginaFilm(id) {
     ev.preventDefault();
     const voci = f.saga.parti.filter((p) => !p.hai && !p.visto && !p.questo).map((p) => p.voce);
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci });
-    avviso(r.n ? `${r.n} film aggiunti a «Da recuperare»` : "Erano già tutti nella lista");
+    avviso(r.n ? tr("web.film_aggiunti_lista", "{n} movies added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
   });
 }
 
 // ------------------------------------------------------------------ elenchi
-const NOMI = { serie: "Serie TV", anime: "Anime", film: "Film" };
+const NOMI = { serie: "menu.serie_tv", anime: "menu.anime", film: "menu.film" };
+function nomeTipo(tipo) { const chiave = NOMI[tipo]; return tr(chiave, tipo === "serie" ? "TV shows" : tipo === "anime" ? "Anime" : "Movies"); }
 const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
 async function paginaElenco(tipo) {
   try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
@@ -738,9 +787,9 @@ async function paginaElenco(tipo) {
   const sulPc = HOME[tipo] || [];
   const ex = (HOME.ex || {})[tipo] || [];
   const tutti = sulPc.concat(ex);
-  const filtri = (tipo === "film" ? [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ["visti", "Visti"]]
-    : [["tutti", "Tutte"], ["in_corso", "In corso"], ["da_iniziare", "Da iniziare"], ["finite", "Finite"], ["mancano", "Con episodi mancanti"]])
-    .concat(ex.length ? [["sul_pc", "Sul PC"], ["ex", "Non più sul PC"]] : []);
+  const filtri = (tipo === "film" ? [["tutti", tr("web.tutti", "All")], ["da_vedere", tr("web.da_vedere", "To watch")], ["visti", tr("web.visti", "Watched")]]
+    : [["tutti", tr("web.tutte_serie", "All")], ["in_corso", tr("web.in_corso", "In progress")], ["da_iniziare", tr("web.da_iniziare", "Not started")], ["finite", tr("web.finite", "Completed")], ["mancano", tr("web.with_missing_episodes", "With missing episodes")]])
+    .concat(ex.length ? [["sul_pc", tr("web.sul_pc", "On PC")], ["ex", tr("web.non_piu_pc", "No longer on PC")]] : []);
   const filtro = filtri.some(([k]) => k === FILTRI_ELENCO[tipo]) ? FILTRI_ELENCO[tipo] : "tutti";
   FILTRI_ELENCO[tipo] = filtro;
   const passa = (t) => ({
@@ -751,9 +800,9 @@ async function paginaElenco(tipo) {
   const lista = tutti.filter(passa);
   sfondoApp((lista[0] || {}).poster);
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${NOMI[tipo]}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} sul PC${ex.length ? ` · ${ex.length} visti e non più sul PC` : ""}` : `${lista.length} di ${tutti.length}`}</div>
-    <div class="filtri" role="group" aria-label="Filtri per ${NOMI[tipo]}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
-    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? "Nessun titolo con questo filtro" : "La libreria è vuota"}</h2>${tutti.length ? `Prova un altro filtro.${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>Mostra tutti</button>` : ""}` : "Quando aggiungerai film o serie, li troverai qui."}</div>`}
+    <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} ${tr("web.sul_pc", "on PC")}${ex.length ? ` · ${ex.length} ${tr("web.stato_visto_pc", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`}</div>
+    <div class="filtri" role="group" aria-label="${tr("web.filtri_per", "Filters for {type}").replace("{type}", nomeTipo(tipo))}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
+    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}</div>`}
   </div>`;
   $$("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
     FILTRI_ELENCO[tipo] = b.dataset.filtro;
@@ -805,7 +854,7 @@ function aggiornaHashGenere(patch) {
 function paginaGenere(genere) {
   return (async () => {
     const f = filtriDaHash();
-    contenuto.innerHTML = attendi("Cerco i titoli di questo genere…");
+    contenuto.innerHTML = attendi(tr("web.searching_genre", "Finding titles in this genre…"));
     let d;
     try {
       const qs = new URLSearchParams({ nome: "genere", genere, scoperta: f.dove === "scoperta" ? "1" : "0" });
@@ -814,7 +863,7 @@ function paginaGenere(genere) {
     if (rotta().pagina !== "genere" || decodeURIComponent((location.hash.slice(2).split("?")[0].split("/").slice(1).join("/"))) !== genere) return;
     if (d.errore) return errorePagina(new Error(d.errore));
     if (!d.pronta) {
-      contenuto.innerHTML = attendi(d.messaggio || "La libreria non è ancora pronta…");
+      contenuto.innerHTML = attendi(d.messaggio || tr("web.libreria_non_pronta", "The library is not ready yet…"));
       setTimeout(() => { if (rotta().pagina === "genere") paginaGenere(genere); }, 2500);
       return;
     }
@@ -831,29 +880,29 @@ function paginaGenere(genere) {
       .map((g) => [norm(g), g]))).values()].sort((a, b) => a.localeCompare(b, "it"));
     const opzioni = (chiave, voci, corrente) => `<div class="genere-filtro-riga"><b>${chiave}</b><div class="filtri">${voci.map(([k, n]) =>
       `<button type="button" data-genere-filtro="${chiave.toLowerCase()}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
-    const tipi = [["tutti", "Tutti"], ["film", "Film"], ["serie", "Serie TV"], ["anime", "Anime"]];
-    const stati = [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ...(f.tipo === "film" ? [] : [["in_corso", "In corso"]]), ["visti", "Visti"]];
-    const dove = d.tmdb ? [["pc", "Sul PC"], ["scoperta", "Anche da scoprire"]] : [["pc", "Sul PC"]];
-    const ordinamenti = [["voto", "Voto"], ["anno", "Anno"], ["recenti", "Aggiunti di recente"], ["titolo", "Titolo"]];
+    const tipi = [["tutti", tr("web.tutti", "All")], ["film", tr("menu.film", "Movies")], ["serie", tr("menu.serie_tv", "TV Shows")], ["anime", tr("menu.anime", "Anime")]];
+    const stati = [["tutti", tr("web.tutti", "All")], ["da_vedere", tr("web.da_vedere", "To watch")], ...(f.tipo === "film" ? [] : [["in_corso", tr("web.in_corso", "In progress")]]), ["visti", tr("web.visti", "Watched")]];
+    const dove = d.tmdb ? [["pc", tr("web.sul_pc", "On PC")], ["scoperta", tr("web.genre_discover", "Discover")]] : [["pc", tr("web.sul_pc", "On PC")]];
+    const ordinamenti = [["voto", tr("web.genre_sort_rating", "Rating")], ["anno", tr("web.genre_sort_year", "Year")], ["recenti", tr("web.genre_sort_recent", "Recently added")], ["titolo", tr("web.genre_sort_title", "Title")]];
     const selezionati = new Set(f.altri.map(norm));
-    const chips = altri.length ? `<div class="genere-filtro-riga"><b>Altri generi</b><div class="chip-generi">${altri.map((g) =>
+    const chips = altri.length ? `<div class="genere-filtro-riga"><b>${tr("web.genre_other_genres", "Other genres")}</b><div class="chip-generi">${altri.map((g) =>
       `<button type="button" data-genere-altro="${esc(g)}" class="${selezionati.has(norm(g)) ? "attivo" : ""}" aria-pressed="${selezionati.has(norm(g))}">${esc(g)}</button>`).join("")}</div></div>` : "";
     const scoperta = f.dove === "scoperta" && d.tmdb ? (d.scoperta || []) : [];
     contenuto.innerHTML = `<div class="pagina pagina-elenco pagina-genere">
       <h1>${esc(genere)}</h1>
-      <div class="sottotitolo">${lista.length} ${lista.length === 1 ? "titolo trovato" : "titoli trovati"} nella tua libreria</div>
+      <div class="sottotitolo">${lista.length === 1 ? tr("web.genre_one_title_found", "1 title found in your library") : tr("web.genre_titles_found", "{count} titles found in your library").replace("{count}", lista.length)}</div>
       <div class="genere-filtri">
-        ${opzioni("Tipo", tipi, f.tipo)}
-        ${opzioni("Stato", stati, f.stato)}
-        ${opzioni("Dove", dove, f.dove)}
-        ${opzioni("Ordina", ordinamenti, f.ordina)}
+        ${opzioni(tr("web.genre_filter_type", "Type"), tipi, f.tipo)}
+        ${opzioni(tr("web.genre_filter_status", "Status"), stati, f.stato)}
+        ${opzioni(tr("web.genre_filter_where", "Where"), dove, f.dove)}
+        ${opzioni(tr("web.genre_filter_sort", "Sort"), ordinamenti, f.ordina)}
         ${chips}
       </div>
       ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>`
-        : `<div class="vuoto vuoto-piccolo" role="status"><h2>Nessun titolo con questi filtri</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">Azzera filtri</button></div>`}
-      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>Da scoprire <span class="mini">${scoperta.length}</span></h2>
+        : `<div class="vuoto vuoto-piccolo" role="status"><h2>${tr("web.genre_no_results", "No titles match these filters")}</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">${tr("web.genre_reset_filters", "Reset filters")}</button></div>`}
+      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>${tr("web.genre_discover", "Discover")} <span class="mini">${scoperta.length}</span></h2>
         <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
-      ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire</h2><p class="spiega">${esc(d.errore_scoperta || "Nessun altro titolo trovato per questo genere.")}</p></section>` : ""}
+      ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>${tr("web.genre_discover", "Discover")}</h2><p class="spiega">${esc(d.errore_scoperta || tr("web.genre_no_other_titles", "No other titles found for this genre."))}</p></section>` : ""}
     </div>`;
     $$("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
       const [k, v] = b.dataset.genereFiltro.split(":");
@@ -875,7 +924,7 @@ function paginaGenere(genere) {
       const t = scoperta[i];
       if (!t || !t.voce) return;
       const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_lista", "In list")}</span>`; avviso(tr("web.aggiunto_lista", "{title} added to To Catch Up").replace("{title}", t.titolo)); }
     }));
   })();
 }
@@ -920,12 +969,12 @@ async function paginaCerca(q) {
   const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];
   const ris = testo ? cerca(tutti, testo) : tutti.map((t) => ({ t, perche: "" }));
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${testo ? "Risultati" : "Tutta la libreria"}</h1>
-    <div class="sottotitolo">${testo ? `«${esc(q)}» · nella tua libreria e online` : `${tutti.length} titoli · cerca un titolo, un attore, un regista, una saga, un genere o un anno`}</div>
-    ${testo ? `<h2 class="titolo-sezione">Nella tua libreria <span class="mini">${ris.length}</span></h2>` : ""}
+    <h1>${testo ? tr("web.risultati", "Results") : tr("web.tutta_libreria", "All library")}</h1>
+    <div class="sottotitolo">${testo ? `«${esc(q)}» · ${tr("web.nella_libreria_online", "in your library and online")}` : tr("web.righe_cerca_online", "{count} titles · search {terms}").replace("{count}", tutti.length).replace("{terms}", tr("web.cerca_titolo_attore_regista", "titles, actors, directors, franchises, genres or years"))}</div>
+    ${testo ? `<h2 class="titolo-sezione">${tr("web.nella_tua_libreria", "In your library")} <span class="mini">${ris.length}</span></h2>` : ""}
     ${ris.length ? `<div class="griglia">${ris.map((r) => cardTitolo(r.t, { perche: r.perche })).join("")}</div>`
-      : `<div class="vuoto vuoto-piccolo">${testo ? "Niente nella tua libreria con queste parole." : "La libreria è vuota."}</div>`}
-    <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi("Cerco attori, saghe e titoli online…")}</div>` : ""}</div>
+      : `<div class="vuoto vuoto-piccolo">${testo ? tr("web.niente_risultati_libreria", "Nothing in your library matches these words.") : tr("web.libreria_vuota", "Your library is empty.")}</div>`}
+    <div id="cerca-online">${testo.length >= 2 ? `<div class="cerca-attesa">${attendi(tr("web.cerco_online", "Searching for actors, franchises and titles online…"))}</div>` : ""}</div>
   </div>`;
   if (testo.length < 2) return;
   clearTimeout(window.tCercaOnline);
@@ -936,26 +985,26 @@ async function cercaOnline(testo) {
   try { d = await api(`/api/pagina?nome=cerca&q=${encodeURIComponent(testo)}`); } catch (e) { d = { errore: e.message }; }
   const box = $("#cerca-online");
   if (!box || testo !== CERCA_ULTIMA) return;          // nel frattempo hai scritto altro
-  if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">Per cercare anche attori, saghe e titoli che non hai serve la chiave TMDB (Impostazioni).</p>`; return; }
+  if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">${tr("web.tmdb_key_needed", "To search for actors, franchises and titles you do not own, add a TMDB key in Settings.")}</p>`; return; }
   const parti = [];
   // attori e registi: chi è e quali dei suoi titoli hai
   for (const p of d.persone || []) {
     parti.push(`<section class="cerca-persona">
       <a class="faccia-grande" href="#/persona/${p.id}">${p.foto ? `<img src="${esc(conChiave(p.foto))}" alt="" loading="lazy">` : esc(p.nome.slice(0, 2))}</a>
       <div class="corpo"><div class="occhiello">${esc(p.mestiere || "Persona")}</div><h2><a href="#/persona/${p.id}">${esc(p.nome)}</a></h2>
-        <div class="spiega">${p.nella.length ? `Ce l'hai in <b>${p.nella.length}</b> ${p.nella.length === 1 ? "titolo" : "titoli"}` : "Non hai ancora niente con questa persona"}${p.totale > p.nella.length ? ` · altri ${p.totale - p.nella.length} online` : ""}</div>
+        <div class="spiega">${p.nella.length ? `${tr("web.titles_you_have_for_person", "You have {count} titles in your library").replace("{count}", p.nella.length)}` : tr("web.no_titles_for_person_yet", "You don’t have any titles with this person yet.")}${p.totale > p.nella.length ? ` · ${tr("web.more_titles_online", "{count} more online").replace("{count}", p.totale - p.nella.length)}` : ""}</div>
         ${p.nella.length ? `<div class="mini-poster">${p.nella.slice(0, 10).map((t) => `<a href="${t.link}" title="${esc(t.titolo)}${t.ruolo ? " · " + esc(t.ruolo) : ""}"><span class="mp">${immagine(t.poster, t.titolo)}</span><span class="tt">${esc(t.titolo)}</span></a>`).join("")}</div>` : ""}
-        <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">Tutti i suoi titoli</a></div></section>`);
+        <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">${tr("web.all_person_titles", "All their titles")}</a></div></section>`);
   }
   // saghe: quante ne hai e quali mancano
   for (const s of d.saghe || []) {
-    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.parti.some((x) => x.visto) ? ` · ${s.parti.filter((x) => x.visto).length} visti` : ""}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
+    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `${tr("web.saga_have_count", "You own {owned} of {total}").replace("{owned}", s.hai).replace("{total}", s.parti.length)}${s.parti.some((x) => x.visto) ? ` · ${tr("web.saga_watched_count", "{count} watched").replace("{count}", s.parti.filter((x) => x.visto).length)}` : ""}${s.hai < s.parti.length ? tr("web.saga_missing_hint", ": add the titles you don’t own to “To catch up”") : " · " + tr("web.saga_complete", "complete collection")}` })}</section>`);
   }
   if ((d.titoli || []).length) {
-    parti.push(`<h2 class="titolo-sezione">Altri titoli online <span class="mini">${d.titoli.length}</span></h2>
+    parti.push(`<h2 class="titolo-sezione">${tr("web.other_online_titles", "Other titles online")} <span class="mini">${d.titoli.length}</span></h2>
       <div class="griglia">${d.titoli.map((t, i) => cardOnline(t, `t-${i}`)).join("")}</div>`);
   }
-  box.innerHTML = parti.length ? parti.join("") : `<p class="spiega" style="margin-top:28px">${d.errore ? "Ricerca online non riuscita: " + esc(d.errore) : "Nessun attore, saga o altro titolo online con queste parole."}</p>`;
+  box.innerHTML = parti.length ? parti.join("") : `<p class="spiega" style="margin-top:28px">${d.errore ? tr("web.online_search_failed", "Online search failed: ") + esc(d.errore) : tr("web.no_online_matches", "No actors, franchises or other online titles match these words.")}</p>`;
   collegaFile();
   const trova = (rif) => {
     if (rif.startsWith("t-")) return d.titoli[+rif.slice(2)];
@@ -967,23 +1016,23 @@ async function cercaOnline(testo) {
     const t = trova(b.dataset.cercaLista);
     if (!t || !t.voce) return;
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">In lista</span>`; avviso(`${t.titolo} aggiunto a «Da recuperare»`); }
+    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_list", "In list")}</span>`; avviso(tr("web.added_to_catch_up", "{title} added to “To catch up”").replace("{title}", t.titolo)); }
   }));
 }
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
 function cardOnline(t, rif) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
-  const sotto = [t.anno, t.tipo === "film" ? "Film" : t.tipo === "anime" ? "Anime" : "Serie TV"].filter(Boolean).join(" · ");
+  const sotto = [t.anno, t.tipo === "film" ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")].filter(Boolean).join(" · ");
   if (t.link) {
-    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? "Visto" : "Ce l'hai"}</span>${voto}</div>
+    return `<a class="card" href="${t.link}"><div class="imm">${immagine(t.poster, t.titolo)}<span class="badge visto">${t.visto ? tr("web.visto", "Watched") : tr("web.ce_lhai", "You have it")}</span>${voto}</div>
       <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
   }
   const vai = linkTitolo(t.tipo, t.voce && t.voce.tmdb_id);
   const ap = (x) => vai ? `<a href="${vai}" class="card-link">${x}</a>` : x;
   return `<div class="card card-online">${ap(`<div class="imm">${immagine(t.poster, t.titolo)}${voto}
-      ${t.visto ? '<span class="badge visto">Visto</span>' : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? "Visto, non è più sul PC" : "Non ce l'hai"}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
+      ${t.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? tr("web.stato_visto_pc", "Watched, no longer on PC") : tr("web.non_ce_lhai", "You don't have it")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div>`)}<div class="sotto">${esc(sotto)}</div>
-    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">In lista</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}Da recuperare</button>`}</div>`;
+    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">${tr("web.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}${tr("menu.da_recuperare", "To Catch Up")}</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ player web locale
@@ -1053,38 +1102,50 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.className = "player-web in-caricamento";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Lettore video");
-  root.innerHTML = '<button type="button" class="player-chiudi" aria-label="Chiudi player" title="Chiudi">' + PIC.chiudi + '</button>' +
-    '<button type="button" class="player-riduci" data-azione="mini" aria-label="Riduci il video e continua a usare MyCinema" title="Riduci">' + PIC.riduci + '</button>' +
-    '<div class="player-titolo">' + esc(nome || "Riproduzione") + '</div>' +
-    '<div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>' +
-    '<div class="player-centro"><button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
-    '<button type="button" data-azione="play" class="player-centro-play" aria-label="Pausa">' + PIC.pausa + '</button>' +
-    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button></div>' +
-    '<button type="button" class="player-salta" hidden data-salta></button>' +
-    '<div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni"><button type="button" class="bp primario" data-prossimo-vai>Guarda ora</button><button type="button" class="bp" data-prossimo-annulla>Annulla</button></span></div>' +
-    '<div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>Riprova</button></div></div>' +
-    '<div class="player-comandi"><button type="button" data-azione="play" aria-label="Pausa">' + PIC.pausa + '</button>' +
-    '<button type="button" data-azione="indietro" aria-label="Indietro di 10 secondi">' + PIC.indietro + '</button>' +
-    '<input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="Posizione video">' +
-    '<button type="button" data-azione="avanti" aria-label="Avanti di 10 secondi">' + PIC.avanti + '</button>' +
-    '<span data-player-tempo>Caricamento…</span><label class="player-volume">Volume <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="Volume"></label>' +
-    '<button type="button" data-azione="ingranaggio" aria-label="Audio, sottotitoli e altro" aria-haspopup="true" aria-expanded="false">' + PIC.ingranaggio + '</button>' +
-    '<button type="button" data-azione="blocca" aria-label="Blocca i tocchi">' + PIC.lucchetto + '</button>' +
-    '<button type="button" data-azione="pip" aria-label="Riquadro sopra le altre app (PiP)" hidden>' + PIC.pip + '</button>' +
-    '<button type="button" data-azione="rotazione" aria-label="Rotazione: bloccata in orizzontale" aria-pressed="true">' + PIC.rotazioneBloccata + '</button>' +
-    '<button type="button" data-azione="schermo" aria-label="Schermo intero">' + PIC.schermo + '</button>' +
-    '<button type="button" data-azione="successivo" hidden>' + PIC.successivo + '<span>Episodio successivo</span></button></div>' +
-    '<div class="player-pannello" hidden role="dialog" aria-label="Audio, sottotitoli e altro">' +
-    '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
-    '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
-    '<label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> Salta la sigla da sola</label>' +
-    '<label class="player-traccia">Velocità <select data-player-velocita aria-label="Velocità di riproduzione"><option value="0.75">0,75×</option><option value="1" selected>Normale</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select></label>' +
-    '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
-    '<div class="player-pip-barra" aria-hidden="true"><i></i></div><div class="player-pip-tempo" aria-hidden="true"></div>' +
-    '<div class="player-carica" aria-hidden="true"></div>' +
-    '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
-    '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
+  root.setAttribute("aria-label", tr("player.title", "Video player"));
+  root.innerHTML = `
+    <button type="button" class="player-chiudi" aria-label="${tr("player.close", "Close player")}" title="${tr("player.close_short", "Close")}">${PIC.chiudi}</button>
+    <button type="button" class="player-riduci" data-azione="mini" aria-label="${tr("player.minimize_detail", "Minimize video and keep using MyCinema")}" title="${tr("player.minimize", "Minimize")}">${PIC.riduci}</button>
+    <div class="player-titolo">${esc(nome || tr("player.playback", "Playback"))}</div>
+    <div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>
+      <div class="player-centro">
+        <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+        <button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
+        <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+      </div>
+      <button type="button" class="player-salta" hidden data-salta></button>
+      <div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni">
+        <button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button>
+        <button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button>
+      </span></div>
+      <div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>${tr("player.retry", "Retry")}</button></div>
+    </div>
+    <div class="player-comandi">
+      <button type="button" data-azione="play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
+      <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+      <input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">
+      <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+      <span data-player-tempo>${tr("player.loading", "Loading…")}</span>
+      <label class="player-volume">${tr("player.volume", "Volume")} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
+      <button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.ingranaggio}</button>
+      <button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">${PIC.lucchetto}</button>
+      <button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
+      <button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">${PIC.rotazioneBloccata}</button>
+      <button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+      <button type="button" data-azione="successivo" hidden>${PIC.successivo}<span>${tr("player.next_episode", "Next episode")}</span></button>
+    </div>
+    <div class="player-pannello" hidden role="dialog" aria-label="${tr("player.settings", "Audio, subtitles and more")}">
+      <label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>
+      <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
+      <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
+      <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+      <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on TV…")}</span></button>
+    </div>
+    <div class="player-pip-barra" aria-hidden="true"><i></i></div>
+    <div class="player-carica" aria-hidden="true"></div>
+    <div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>
+    <div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="${tr("player.unlock_controls", "Unlock controls")}">${PIC.aperto}</button><span>${tr("player.tap_lock_to_unlock", "Tap the lock to unlock")}</span></div></div>`;
+
   document.body.appendChild(root);
   // Telefono: il video parte a schermo intero e in orizzontale (Android/Chrome e Samsung Internet).
   // Va chiesto subito, finché vale il tocco su «Guarda». Su iPhone il blocco dell'orientamento non esiste:
@@ -1154,7 +1215,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("durationchange", aggiornaTempo);
   for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
-    if (!stato.chiuso) messaggioPlayerErrore("Il video non è più disponibile o la sessione è scaduta. Premi Riprova per continuare dalla stessa posizione.");
+    if (!stato.chiuso) messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
   });
   const sganciaFlusso = () => {
     video.pause();
@@ -1196,14 +1257,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     sottotitoliSelect.replaceChildren();
     const off = document.createElement("option");
     off.value = "";
-    off.textContent = "Disattivati";
+    off.textContent = tr("player.off", "Off");
     sottotitoliSelect.appendChild(off);
     for (const traccia of sottotitoli) {
       const opzione = document.createElement("option");
       opzione.value = traccia.url || "";
       opzione.dataset.indice = String(traccia.indice);
       opzione.textContent = traccia.immagine || traccia.non_disponibile
-        ? traccia.nome + " — non disponibili nel browser"
+        ? traccia.nome + " — " + tr("player.unavailable_browser", "not available in this browser")
         : traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
       opzione.disabled = !!(traccia.immagine || traccia.non_disponibile || !traccia.url);
       sottotitoliSelect.appendChild(opzione);
@@ -1269,27 +1330,27 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
       if (!risposta.ok) {
         const errore = info.errore || "";
-        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error("Jellyfin non è raggiungibile. Controlla che il server sia acceso.");
-        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error("Questo episodio non è ancora disponibile su Jellyfin.");
+        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error(tr("player.jellyfin_unreachable", "Jellyfin is unreachable. Check that the server is running."));
+        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error(tr("player.episode_unavailable", "This episode is not available on Jellyfin yet."));
         // i messaggi tecnici del motore non dicono niente a chi guarda
-        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error("Jellyfin ha risposto in un modo inatteso e il video non è partito. Riprova; se succede ancora, segnalalo.");
-        throw new Error(errore || "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.");
+        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error(tr("player.unexpected_response", "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it."));
+        throw new Error(errore || tr("player.open_failed", "Could not open the video. Check Jellyfin and try again."));
       }
       stato.info = info; stato.sid = info.sessione;
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
-      const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || "Riproduzione";
+      const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
       titoloPlayer.textContent = stato.nome;
       stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
-      if (!info.flusso) throw new Error("Il flusso video non è disponibile.");
+      if (!info.flusso) throw new Error(tr("web.flusso_non_disponibile", "The video stream is unavailable."));
       if (info.modalita === "conversione") {
         if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = info.flusso;
         else {
           let Hls;
-          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error("Questo video richiede la conversione e il browser non la supporta"); }
-          if (!Hls || !Hls.isSupported()) throw new Error("Questo video richiede la conversione e il browser non la supporta");
+          try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support")); }
+          if (!Hls || !Hls.isSupported()) throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support"));
           // Carica in anticipo tutto l'episodio che il telefono riesce a tenere in memoria (non solo il minuto
           // successivo): uscendo di casa il video continua con quello già scaricato. Si tiene solo 1,5 minuti
           // dietro la posizione (per tornare indietro) così c'è più spazio per quello che viene dopo; se la memoria
@@ -1303,7 +1364,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
           stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
-            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore("Errore durante la riproduzione. Verifica la connessione a Jellyfin e riprova.");
+            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check your connection to Jellyfin and try again."));
           });
         }
       } else video.src = info.flusso;
@@ -1341,7 +1402,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     } catch (errore) {
       if (stato.sid) await chiudiSessionePlayer(stato.sid, false, stato.posizione);
       stato.sid = null;
-      messaggioPlayerErrore(errore.message || "Non sono riuscito ad avviare il video.");
+      messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
     }
   };
   const riprova = async () => {
@@ -1415,8 +1476,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
   video.addEventListener("playing", pingaPosizione);
   video.addEventListener("seeked", pingaPosizione);
-  video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", "Pausa"); }));
-  video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", "Riproduci"); }));
+  video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", tr("player.pause", "Pause")); }));
+  video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", tr("player.play", "Play")); }));
   // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori
   const pannello = $(".player-pannello", root), ingranaggio = $('[data-azione="ingranaggio"]', root);
   const apriPannello = (aperto) => { pannello.hidden = !aperto; ingranaggio.setAttribute("aria-expanded", String(aperto)); };
@@ -1429,7 +1490,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   let contoProssimo = null;
   const etichettaProssimo = () => {
     const p = stato.prossimo; if (!p) return "";
-    return "Prossimo episodio: " + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
+    return tr("player.next_episode_prefix", "Next episode: ") + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
   };
   function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; aggiornaAzioniPip(); }
   const vaiAlProssimo = () => { nascondiProssimo(); const b = $('[data-azione="successivo"]', root); if (!b.hidden) b.click(); };
@@ -1452,12 +1513,12 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     let secondi = 10;
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();
-    testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
+    testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     contoProssimo = setInterval(() => {
       secondi -= 1;
       if (stato.chiuso) return nascondiProssimo();
       if (secondi <= 0) return vaiAlProssimo();
-      testoProssimo.textContent = etichettaProssimo() + " · parte tra " + secondi + " s";
+      testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     }, 1000);
   };
   video.addEventListener("ended", avviaContoProssimo);
@@ -1518,7 +1579,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const pos = stato.offset + video.currentTime;
     const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto") && pos >= x.inizio && pos < x.fine - 1);
     if (s) {
-      pulsanteSalta.textContent = s.tipo === "sigla" ? "Salta sigla ⏭" : "Salta riassunto ⏭";
+      pulsanteSalta.textContent = s.tipo === "sigla" ? tr("player.skip_intro", "Skip intro") + " ⏭" : tr("player.skip_recap", "Skip recap") + " ⏭";
       pulsanteSalta.dataset.tipo = s.tipo; pulsanteSalta.dataset.inizio = String(s.inizio);
     }
     pulsanteSalta.hidden = !s;
@@ -1721,7 +1782,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       }
       if (pipStandard) await video.requestPictureInPicture();
       else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
-    } catch (e) { mostraIndicatore("volume", 0, "Riquadro non disponibile"); }
+    } catch (e) { mostraIndicatore("volume", 0, tr("player.pip_unavailable", "Picture-in-Picture unavailable")); }
   };
   // Barra di avanzamento nel riquadro: compare per qualche secondo (entrando nel PiP, dopo ±10/pausa) e resta
   // visibile solo in pausa; mentre il video va scompare, come i comandi del player.
@@ -1746,7 +1807,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   tornaPieno.type = "button";
   tornaPieno.className = "player-torna-pieno";
   tornaPieno.hidden = true;
-  tornaPieno.innerHTML = PIC.schermo + "<span>Tocca per tornare a schermo intero</span>";
+  tornaPieno.innerHTML = PIC.schermo + "<span>" + tr("player.tap_return_fullscreen", "Tap to return to full screen") + "</span>";
   root.appendChild(tornaPieno);
   tornaPieno.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1777,15 +1838,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const libera = rotazioneLibera();
     bRotazione.innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
     bRotazione.setAttribute("aria-pressed", String(!libera));
-    bRotazione.setAttribute("aria-label", libera ? "Rotazione libera: tocca per bloccare in orizzontale" : "Bloccato in orizzontale: tocca per la rotazione libera");
-    bRotazione.title = libera ? "Rotazione libera" : "Bloccato in orizzontale";
+    bRotazione.setAttribute("aria-label", libera ? tr("player.rotation_free_aria", "Rotation unlocked: tap to lock to landscape") : tr("player.rotation_locked_aria", "Locked to landscape: tap to unlock rotation"));
+    bRotazione.title = libera ? tr("player.rotation_free", "Rotation unlocked") : tr("player.rotation_locked_short", "Locked to landscape");
   };
   const cambiaRotazione = () => {
     const libera = !rotazioneLibera();
     try { localStorage.setItem("mycinema-rotazione-libera", libera ? "1" : "0"); } catch (e) { /* niente */ }
     applicaRotazione();
     mostraRotazione();
-    mostraIndicatore("volume", 0, libera ? "Rotazione libera" : "Orizzontale");
+    mostraIndicatore("volume", 0, libera ? tr("player.rotation_free", "Rotation unlocked") : tr("player.landscape", "Landscape"));
     $("[data-indicatore-icona]", indicatore).innerHTML = libera ? PIC.rotazione : PIC.rotazioneBloccata;
   };
   mostraRotazione();
@@ -2032,7 +2093,7 @@ async function chiudiPlayer() {
 // ------------------------------------------------------------------ Guarda su…
 async function guardaSu(dati, nome) {
   const m = $("#modale");
-  $("#modale-titolo").textContent = "Guarda su…";
+  $("#modale-titolo").textContent = tr("web.watch_on", "Watch on…");
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p><div class="rotella" style="width:32px;height:32px"></div>`;
   m.hidden = false;
   let r;
@@ -2041,15 +2102,15 @@ async function guardaSu(dati, nome) {
   const icona = (n) => /tv|tizen|samsung|android tv|webos/i.test(n) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(n) ? ICONE.tel : ICONE.pc);
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
       <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>
-        <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · sta guardando" : ""}</small></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">Nessuna app Jellyfin aperta.<br><small>Apri Jellyfin sulla TV o sul telefono e riprova.</small></div>`);
+        <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · " + tr("web.watching", "watching") : ""}</small></span></button>`).join("")
+    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_jellyfin_app", "No Jellyfin app is open.")}<br><small>${tr("web.open_jellyfin_tv_phone", "Open Jellyfin on your TV or phone and try again.")}</small></div>`);
   $$("#modale-corpo .dispositivo").forEach((b) => b.addEventListener("click", async () => {
     const d = disp[+b.dataset.i];
     chiudiModale();
     try {
       const x = await api("/api/guarda", Object.assign({ sessione: d.sessione }, dati));
-      if (x.ok) avviso(`Parte su ${d.nome}`); else avviso(x.errore || "Non sono riuscito a farlo partire", "errore");
-    } catch (e) { avviso("Non sono riuscito a farlo partire", "errore"); }
+      if (x.ok) avviso(`${tr("web.playing_on", "Playing on")} ${d.nome}`); else avviso(x.errore || tr("web.play_failed", "Could not start playback"), "errore");
+    } catch (e) { avviso(tr("web.play_failed", "Could not start playback"), "errore"); }
   }));
 }
 function chiudiModale() {
@@ -2064,8 +2125,8 @@ async function aggiornaStato() {
     const s = await api("/api/stato");
     const parti = [];
     for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
-    if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>Aggiorno la libreria</span>`);
-    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>Jellyfin ${s.jellyfin ? "acceso" : "spento"}</span>`);
+    if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
+    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}</span>`);
     const html = parti.join("");
     if ($("#stato").dataset.html !== html) {   // ridisegno solo se cambia (niente lampeggi)
       $("#stato").dataset.html = html;
@@ -2082,8 +2143,8 @@ function rotta() {
   return { pagina: h[0] || "home", arg: decodeURIComponent(h.slice(1).join("/")) };
 }
 function errorePagina(e) {
-  contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>Qualcosa non va</h2>${esc(e.message || e)}<br><br>
-    <a class="b b-vetro b-piccolo" href="#/home">Torna alla home</a></div></div>`;
+  contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.something_wrong", "Something went wrong")}</h2>${esc(e.message || e)}<br><br>
+    <a class="b b-vetro b-piccolo" href="#/home">${tr("web.back_home", "Back to home")}</a></div></div>`;
 }
 async function vai() {
   PAGINA_T = Date.now();
@@ -2152,7 +2213,7 @@ document.addEventListener("click", (ev) => {
   if (pc) {
     ev.preventDefault();
     api("/api/fai", Object.assign({ azione: "apri_file" }, JSON.parse(pc.dataset.apriPc)))
-      .then((r) => avviso(r.ok ? "Si apre sul PC" : (r.errore || "Non riesco ad aprirlo"), r.ok ? "ok" : "errore"));
+      .then((r) => avviso(r.ok ? tr("web.opening_on_pc", "Opening on the PC") : (r.errore || tr("web.cannot_open", "Could not open it")), r.ok ? "ok" : "errore"));
     return;
   }
   const v = ev.target.closest("[data-vecchia]");
@@ -2181,7 +2242,7 @@ async function avviaCornice(tentativi = 20) {
     const ingr = await f.ingrandita();
     document.body.classList.toggle("ingrandita", ingr);
     $("#cf-ingrandisci").innerHTML = ingr ? ICONA_RIPRISTINA : ICONA_INGRANDISCI;
-    $("#cf-ingrandisci").setAttribute("aria-label", ingr ? "Ripristina" : "Ingrandisci");
+    $("#cf-ingrandisci").setAttribute("aria-label", ingr ? tr("finestra.ripristina", "Restore") : tr("finestra.ingrandisci", "Maximize"));
   };
   icona();
   window.addEventListener("resize", () => setTimeout(icona, 120));
@@ -2198,7 +2259,12 @@ async function avviaCornice(tentativi = 20) {
 }
 window.addEventListener("pywebviewready", () => avviaCornice());
 // telefono: menu completo da «Altro», e si chiude scegliendo una pagina
-if (TELEFONO && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+function registraServiceWorker() {
+  if (TELEFONO && "serviceWorker" in navigator) {
+    const lingua = LINGUA_WEB === "en" ? "en" : "it";
+    navigator.serviceWorker.register("/sw.js?lang=" + lingua).catch(() => {});
+  }
+}
 
 // Prova browser dei filtri genere: attiva solo con ?prova_generi=1 (mai nelle sessioni normali).
 if (new URLSearchParams(location.search).get("prova_generi") === "1") {
@@ -2216,7 +2282,7 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
 async function preparaSveglia(tentativo = 0) {
@@ -2243,10 +2309,10 @@ async function proponiHttps() {
   const box = document.createElement("div");
   box.className = "banner-https";
   box.setAttribute("role", "dialog");
-  box.setAttribute("aria-label", "Indirizzo sicuro disponibile");
-  box.innerHTML = `<div class="banner-https-testo"><b>Usa l'indirizzo sicuro</b>
-      <span>Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.</span></div>
-    <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">Apri</a><button type="button" class="b b-vetro" data-https-dopo>Non ora</button></div>`;
+  box.setAttribute("aria-label", tr("https.titolo", "Indirizzo sicuro disponibile"));
+  box.innerHTML = `<div class="banner-https-testo"><b>${tr("https.titolo", "Usa l\'indirizzo sicuro")}</b>
+      <span>${tr("https.testo", "Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.")}</span></div>
+    <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">${tr("https.apri", "Apri")}</a><button type="button" class="b b-vetro" data-https-dopo>${tr("https.non_ora", "Non ora")}</button></div>`;
   document.body.appendChild(box);
   $("[data-https-dopo]", box).onclick = () => {
     try { sessionStorage.setItem("mycinema-https-visto", "1"); } catch (e) { /* niente */ }
@@ -2267,7 +2333,7 @@ function menuTelefono() {
   altro.id = "barra-altro";
   altro.setAttribute("aria-haspopup", "dialog");
   altro.setAttribute("aria-expanded", "false");
-  altro.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span>';
+  altro.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>' + tr("menu.altro", "Altro") + '</span>';
   $(".voci", barra).appendChild(altro);
   // pannello: gruppi presi dai separatori del menu, più Impostazioni
   const gruppi = [];
@@ -2279,11 +2345,11 @@ function menuTelefono() {
   if (corrente.voci.length) gruppi.push(corrente);
   const imp = $(".basso a[data-pagina]", barra);
   if (imp) gruppi.push({ titolo: "", voci: [imp] });
-  const voceIndirizzo = ANDROID ? '<button type="button" class="foglio-voce" data-cambia-indirizzo><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Indirizzo del PC</span></button>' : "";
+  const voceIndirizzo = ANDROID ? '<button type="button" class="foglio-voce" data-cambia-indirizzo><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>' + tr("menu.indirizzo_pc", "Indirizzo del PC") + '</span></button>' : "";
   const foglio = document.createElement("div");
   foglio.id = "foglio-altro";
   foglio.hidden = true;
-  foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="Altre pagine"><div class="foglio-maniglia" aria-hidden="true"></div>' +
+  foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="' + tr("menu.altre_pagine", "Altre pagine") + '"><div class="foglio-maniglia" aria-hidden="true"></div>' +
     gruppi.map((g) => (g.titolo ? `<div class="foglio-titolo">${esc(g.titolo)}</div>` : '<div class="foglio-titolo foglio-vuoto"></div>') +
       '<div class="foglio-griglia">' + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
     (voceIndirizzo ? '<div class="foglio-griglia" style="margin-top:8px">' + voceIndirizzo + "</div>" : "") + "</div>";

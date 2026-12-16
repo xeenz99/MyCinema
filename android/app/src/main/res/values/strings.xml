@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="address_help">Scrivi l’indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono.\nA casa: http://192.168.…:47672. Con Tailscale: l’indirizzo HTTPS.</string>
+    <string name="address_title">Indirizzo di MyCinema</string>
+    <string name="connect">Collegati</string>
+    <string name="cancel">Annulla</string>
+    <string name="offline_title">MyCinema non risponde</string>
+    <string name="offline_help">Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete o con Tailscale acceso. Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.</string>
+    <string name="retry">Riprova</string>
+    <string name="change_address">Cambia indirizzo</string>
+    <string name="wake">Sveglia il PC</string>
+    <string name="waking">Sveglio il PC… riapro MyCinema appena risponde</string>
+    <string name="skip_recap">Salta riassunto</string>
+    <string name="skip_intro">Salta sigla</string>
+    <string name="back_10">Indietro di 10 secondi</string>
+    <string name="pause">Pausa</string>
+    <string name="resume">Riprendi</string>
+    <string name="next_episode">Prossimo episodio</string>
+    <string name="next_10">Avanti di 10 secondi</string>
+</resources>

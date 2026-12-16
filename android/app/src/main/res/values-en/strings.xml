@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone.\nAt home: http://192.168.…:47672. With Tailscale: use the HTTPS address.</string>
+    <string name="address_title">MyCinema address</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="offline_title">MyCinema is not responding</string>
+    <string name="offline_help">Check that MyCinema is running on your PC and that your phone is on the same network or connected to Tailscale. If the PC is asleep, Wake PC can start it from your home network.</string>
+    <string name="retry">Retry</string>
+    <string name="change_address">Change address</string>
+    <string name="wake">Wake PC</string>
+    <string name="waking">Waking the PC… MyCinema will reopen when it responds</string>
+    <string name="skip_recap">Skip recap</string>
+    <string name="skip_intro">Skip intro</string>
+    <string name="back_10">Back 10 seconds</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="next_episode">Next episode</string>
+    <string name="next_10">Forward 10 seconds</string>
+</resources>

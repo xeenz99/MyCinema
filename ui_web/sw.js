@@ -5,7 +5,20 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
-const PAGINA_PC_NON_RISPONDE = `<!doctype html><html lang="it"><head><meta charset="utf-8">
+const LINGUA_OFFLINE = new URL(self.location.href).searchParams.get("lang") === "en" ? "en" : "it";
+const TESTI_OFFLINE = LINGUA_OFFLINE === "en" ? {
+  titolo: "PC is not responding",
+  descrizione: "The PC may be asleep or MyCinema may be closed. I will retry every 5 seconds and reopen MyCinema as soon as the PC responds.",
+  sveglia: "Wake up PC", riprova: "Try again", indirizzo: "Change address",
+  nota: "Wake-up signal sent: the PC usually takes 10–30 seconds to respond."
+} : {
+  titolo: "Il PC non risponde",
+  descrizione: "Forse è a riposo o MyCinema è chiuso. Riprovo da solo ogni 5 secondi: appena il PC risponde, MyCinema si riapre.",
+  sveglia: "Sveglia il PC", riprova: "Riprova ora", indirizzo: "Cambia indirizzo",
+  nota: "Ho mandato il segnale di risveglio: il PC impiega di solito 10–30 secondi."
+};
+
+const PAGINA_PC_NON_RISPONDE = `<!doctype html><html lang="${LINGUA_OFFLINE}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07070b">
 <title>MyCinema</title><style>
 html,body{margin:0;height:100%;background:#07070b;color:#f3f0f7;font-family:system-ui,-apple-system,Roboto,sans-serif}
@@ -16,10 +29,10 @@ h1{font-size:22px;margin:6px 0 0}p{color:#a9a3b3;margin:0;max-width:340px;line-h
 button{min-height:46px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:700;font-size:15px}
 button.primo{background:#ff7a3d;border-color:#ff7a3d;color:#120a05}.azioni{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
 </style></head><body><main>
-<div class="giro" aria-hidden="true"></div><h1>Il PC non risponde</h1>
-<p>Forse è a riposo o MyCinema è chiuso. Riprovo da solo ogni 5 secondi: appena il PC risponde, MyCinema si riapre.</p>
-<div class="azioni"><button type="button" id="sveglia" class="primo" hidden>Sveglia il PC</button>
-<button type="button" id="riprova">Riprova ora</button><button type="button" id="indirizzo" hidden>Cambia indirizzo</button></div>
+<div class="giro" aria-hidden="true"></div><h1>${TESTI_OFFLINE.titolo}</h1>
+<p>${TESTI_OFFLINE.descrizione}</p>
+<div class="azioni"><button type="button" id="sveglia" class="primo" hidden>${TESTI_OFFLINE.sveglia}</button>
+<button type="button" id="riprova">${TESTI_OFFLINE.riprova}</button><button type="button" id="indirizzo" hidden>${TESTI_OFFLINE.indirizzo}</button></div>
 <p id="nota"></p></main><script>
 const app = window.MyCinemaAndroid;
 let ricarico = false;
@@ -34,7 +47,7 @@ const veloce = () => { clearInterval(giro); giro = setInterval(prova, 1500); pro
 document.getElementById("riprova").onclick = prova;
 if (app) {
   const s = document.getElementById("sveglia"), i = document.getElementById("indirizzo");
-  if (app.puoSvegliare && app.puoSvegliare()) { s.hidden = false; s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = "Ho mandato il segnale di risveglio: il PC impiega di solito 10–30 secondi."; }; }
+  if (app.puoSvegliare && app.puoSvegliare()) { s.hidden = false; s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = TESTI_OFFLINE.nota; }; }
   i.hidden = false; i.onclick = () => app.cambiaIndirizzo();
 }
 </script></body></html>`;

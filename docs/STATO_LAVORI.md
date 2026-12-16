@@ -20,3 +20,11 @@
 - Riprodurre perdita dello sfondo al cambio lingua e correggere senza modificare la persistenza già verificata.
 - Note beta.14: seguire nuova regola AGENTS.md con passaggi, risultati attesi e priorità.
 - PR #5: primo run 49917613199 fallito su chiusura WebView2, 58 misure responsive verdi; retry del solo job web avviato. Nessuna integrazione effettuata.
+
+## Collaudo manuale beta.13 — aggiornamento utente
+
+- Punto 1: preferenza lingua persistente dopo riavvio; traduzioni dinamiche incomplete e sfumatura persa al cambio lingua.
+- Punto 2: PC → web app cambia lingua; web app → PC non si aggiorna. Richiesta sincronizzazione bidirezionale, verificare anche Android e interfacce aperte, senza perdere stato grafico. Causa da accertare.
+- Punto 3: generi/calendario superato dall’utente.
+- Punto 4: controllo aggiornamenti superato dall’utente.
+- Punto 5: episodio guardato sulla TV prima dell’aggiornamento; sul telefono ripresa dall’episodio precedente. P1 da investigare, distinguere cache, stato Jellyfin, profilo/account e migrazione; non modificare cronologia reale durante le prove. Verificare anche posizione e ripresa tra dispositivi prima/dopo aggiornamento. Causa non confermata.

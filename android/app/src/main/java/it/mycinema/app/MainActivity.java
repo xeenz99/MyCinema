@@ -1,0 +1,357 @@
+package it.mycinema.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.InputType;
+import android.util.Rational;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * MyCinema per Android: apre la web app del PC (indirizzo scelto al primo avvio) e le dà accesso, tramite
+ * l'oggetto JavaScript «MyCinemaAndroid», a ciò che una pagina web non può fare: luminosità e volume del telefono,
+ * schermo sempre acceso, schermo intero in orizzontale e riquadro PiP (anche automatico premendo Home).
+ */
+public class MainActivity extends Activity {
+    private static final String PREF = "mycinema";
+    private static final String CHIAVE_INDIRIZZO = "indirizzo";
+    private static final int PORTA_PREDEFINITA = 47672;
+
+    private WebView web;
+    private FrameLayout contenitore;
+    private View vistaSchermoIntero;
+    private WebChromeClient.CustomViewCallback richiamoSchermoIntero;
+    private SharedPreferences prefs;
+    private volatile boolean videoInCorso = false;
+    private boolean schermoInteroAttivo = false;
+    private boolean erroreMostrato = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(PREF, MODE_PRIVATE);
+        contenitore = new FrameLayout(this);
+        contenitore.setBackgroundColor(Color.BLACK);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#07070b"));
+        contenitore.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(contenitore);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setUserAgentString(s.getUserAgentString() + " MyCinemaAndroid/" + versione());
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+
+        web.addJavascriptInterface(new Ponte(), "MyCinemaAndroid");
+        web.setWebViewClient(new Navigazione());
+        web.setWebChromeClient(new Cromo());
+
+        String indirizzo = prefs.getString(CHIAVE_INDIRIZZO, null);
+        if (savedInstanceState != null) {
+            web.restoreState(savedInstanceState);
+        } else if (indirizzo == null) {
+            chiediIndirizzo(false);
+        } else {
+            web.loadUrl(indirizzo);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        web.saveState(outState);
+    }
+
+    // ------------------------------------------------------------------ indirizzo del PC
+    private static String normalizza(String testo) {
+        String t = testo == null ? "" : testo.trim();
+        if (t.isEmpty()) return null;
+        if (!t.startsWith("http://") && !t.startsWith("https://")) t = "http://" + t;
+        Uri u = Uri.parse(t);
+        if (u.getHost() == null || u.getHost().isEmpty()) return null;
+        // indirizzo di casa senza porta: quella di MyCinema per il telefono
+        if ("http".equals(u.getScheme()) && u.getPort() == -1) {
+            t = "http://" + u.getHost() + ":" + PORTA_PREDEFINITA + (u.getPath() == null ? "" : u.getPath());
+        }
+        while (t.endsWith("/")) t = t.substring(0, t.length() - 1);
+        return t + "/";
+    }
+
+    private String origine(String url) {
+        Uri u = Uri.parse(url);
+        return u.getScheme() + "://" + u.getHost() + (u.getPort() == -1 ? "" : ":" + u.getPort());
+    }
+
+    private void chiediIndirizzo(boolean annullabile) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        TextView spiega = new TextView(this);
+        spiega.setText("Scrivi l'indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono.\n"
+                + "A casa: http://192.168.…:47672 — Con Tailscale: l'indirizzo https.");
+        box.addView(spiega);
+        EditText campo = new EditText(this);
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        campo.setSingleLine(true);
+        campo.setHint("http://192.168.1.10:47672");
+        String attuale = prefs.getString(CHIAVE_INDIRIZZO, null);
+        if (attuale != null) campo.setText(attuale);
+        box.addView(campo);
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Indirizzo di MyCinema")
+                .setView(box)
+                .setCancelable(annullabile)
+                .setPositiveButton("Collegati", (d, w) -> {
+                    String url = normalizza(campo.getText().toString());
+                    if (url == null) { chiediIndirizzo(annullabile); return; }
+                    prefs.edit().putString(CHIAVE_INDIRIZZO, url).apply();
+                    erroreMostrato = false;
+                    web.clearHistory();
+                    web.loadUrl(url);
+                });
+        if (annullabile) b.setNegativeButton("Annulla", null);
+        b.show();
+    }
+
+    private void mostraErrore() {
+        if (erroreMostrato || isFinishing()) return;
+        erroreMostrato = true;
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("MyCinema non risponde")
+                .setMessage("Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete "
+                        + "(o con Tailscale acceso).")
+                .setCancelable(false)
+                .setPositiveButton("Riprova", (d, w) -> { erroreMostrato = false; web.reload(); })
+                .setNegativeButton("Cambia indirizzo", (d, w) -> { erroreMostrato = false; chiediIndirizzo(true); })
+                .show();
+    }
+
+    private class Navigazione extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            String casa = prefs.getString(CHIAVE_INDIRIZZO, null);
+            if (casa != null && url.startsWith(origine(casa))) return false;
+            // tutto il resto (TMDB, GitHub, indirizzo https…) si apre fuori dall'app
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { /* niente */ }
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (request.isForMainFrame()) mostraErrore();
+        }
+    }
+
+    // Schermo intero chiesto dalla pagina (requestFullscreen): la vista del video copre tutto.
+    private class Cromo extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (vistaSchermoIntero != null) { callback.onCustomViewHidden(); return; }
+            vistaSchermoIntero = view;
+            richiamoSchermoIntero = callback;
+            contenitore.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            impostaSchermoIntero(true);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            if (vistaSchermoIntero == null) return;
+            contenitore.removeView(vistaSchermoIntero);
+            vistaSchermoIntero = null;
+            if (richiamoSchermoIntero != null) richiamoSchermoIntero.onCustomViewHidden();
+            richiamoSchermoIntero = null;
+            impostaSchermoIntero(false);
+        }
+    }
+
+    // ------------------------------------------------------------------ funzioni del telefono
+    private void impostaSchermoIntero(boolean si) {
+        schermoInteroAttivo = si;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(!si);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                if (si) {
+                    c.hide(WindowInsets.Type.systemBars());
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    c.show(WindowInsets.Type.systemBars());
+                }
+            }
+        } else {
+            int flag = si ? (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE) : 0;
+            getWindow().getDecorView().setSystemUiVisibility(flag);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = si ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+            getWindow().setAttributes(lp);
+        }
+        setRequestedOrientation(si ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    }
+
+    private boolean entraPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        try {
+            PictureInPictureParams p = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build();
+            return enterPictureInPictureMode(p);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private AudioManager audio() {
+        return (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    private String versione() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+
+    /** Ciò che la pagina può chiedere al telefono. Solo regolazioni dello schermo e dell'audio: nessun dato. */
+    private class Ponte {
+        @JavascriptInterface public String versione() { return MainActivity.this.versione(); }
+
+        @JavascriptInterface public void luminosita(final float valore) {
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = valore < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        : Math.max(0.01f, Math.min(1f, valore));
+                getWindow().setAttributes(lp);
+            });
+        }
+
+        @JavascriptInterface public float luminositaAttuale() {
+            float v = getWindow().getAttributes().screenBrightness;
+            if (v >= 0) return v;
+            try {
+                return Math.max(0.01f, Math.min(1f, Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS) / 255f));
+            } catch (Exception e) {
+                return 0.5f;
+            }
+        }
+
+        @JavascriptInterface public void volume(float frazione) {
+            AudioManager a = audio();
+            int max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int v = Math.round(Math.max(0f, Math.min(1f, frazione)) * max);
+            a.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+        }
+
+        @JavascriptInterface public float volumeAttuale() {
+            AudioManager a = audio();
+            int max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            return max <= 0 ? 0f : a.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) max;
+        }
+
+        @JavascriptInterface public void schermoAcceso(final boolean si) {
+            runOnUiThread(() -> {
+                if (si) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        @JavascriptInterface public void schermoIntero(final boolean si) {
+            runOnUiThread(() -> impostaSchermoIntero(si));
+        }
+
+        @JavascriptInterface public void videoInCorso(boolean si) { videoInCorso = si; }
+
+        @JavascriptInterface public boolean pipDisponibile() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O; }
+
+        @JavascriptInterface public void pip() { runOnUiThread(MainActivity.this::entraPip); }
+
+        @JavascriptInterface public void cambiaIndirizzo() { runOnUiThread(() -> chiediIndirizzo(true)); }
+    }
+
+    // ------------------------------------------------------------------ ciclo di vita
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // premendo Home durante un video: continua nel riquadro
+        if (videoInCorso) entraPip();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, Configuration nuova) {
+        super.onPictureInPictureModeChanged(inPip, nuova);
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('mycinema-pip',{detail:" + inPip + "}))", null);
+        if (!inPip && schermoInteroAttivo) impostaSchermoIntero(true);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+        // nel riquadro PiP il video deve continuare
+        boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        if (!pip) web.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // riquadro PiP chiuso con la X: il video si ferma
+        boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        if (!pip) web.evaluateJavascript("(function(){var v=document.querySelector('.player-video');if(v&&!v.paused)v.pause();})()", null);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (vistaSchermoIntero != null) { web.getWebChromeClient().onHideCustomView(); return; }
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.removeJavascriptInterface("MyCinemaAndroid");
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+}

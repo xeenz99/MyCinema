@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">#07070b</item>
+        <item name="android:navigationBarColor">#07070b</item>
+    </style>
+    <string name="app_name">MyCinema</string>
+</resources>

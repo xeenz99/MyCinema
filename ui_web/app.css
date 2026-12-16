@@ -1658,12 +1658,13 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .foglio-titolo { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); margin: 14px 4px 8px; }
   .foglio-titolo.foglio-vuoto { margin: 6px 0; height: 1px; background: var(--bordo); }
   .foglio-griglia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .foglio-griglia a {
+  .foglio-griglia a, .foglio-griglia .foglio-voce {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 6px;
     border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); color: var(--testo); text-align: center;
     font-size: 12.5px; font-weight: 600; text-decoration: none;
   }
-  .foglio-griglia a svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .foglio-griglia .foglio-voce { font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .foglio-griglia a svg, .foglio-griglia .foglio-voce svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .foglio-griglia a.attiva { border-color: rgba(255, 122, 61, .6); background: rgba(255, 122, 61, .14); }
   .foglio-griglia a.attiva svg { color: var(--accento); }
 }
@@ -1679,3 +1680,8 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .banner-https-azioni .b { min-height: 42px; }
 @keyframes foglio-su { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .foglio-corpo { animation: none !important; } }
+
+/* App Android nel riquadro PiP: solo il video */
+.player-web.in-pip .player-comandi, .player-web.in-pip .player-centro, .player-web.in-pip .player-chiudi,
+.player-web.in-pip .player-titolo, .player-web.in-pip .player-salta, .player-web.in-pip .player-prossimo,
+.player-web.in-pip .player-indicatore, .player-web.in-pip .player-pannello { display: none !important; }

@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD verificato al momento della creazione di questo aggiornamento: `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.
+- HEAD aggiornato: `e101c523398c2b5a41b55e4786a4341327dbf2e5` (commit documentale; genitore `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale da includere nei rami di lavoro: `origin/hardening/stabilita-1.7.x`; SHA da riverificare prima della prossima integrazione.
 - Il contenuto esistente di questo registro riportava in precedenza un SHA hardening `fc9061a6d631892d76b79224eac1a923fe000b00`; non considerarlo attuale senza nuova verifica.
@@ -40,10 +40,10 @@ Ultimo aggiornamento: 2026-12-16
 - Creato `docs/REVISIONE_PER_CLAUDE.md` con riepilogo, problemi e DUBBI.
 
 ## CI e prove
-- Nessuna nuova prova eseguita da questo commit documentale.
+- Verifica post-commit: i tre file sono stati riletti da GitHub; lunghezze e intestazioni/finali controllate, nessun troncamento rilevato. Nessuna nuova prova applicativa eseguita da questo commit documentale.
 - Nessuna nuova run CI avviata o verificata da questo commit.
 - CI del Blocco 24: stato da riverificare tramite GitHub; non attendere per proseguire con lavoro indipendente.
 - Nessuna dichiarazione di CI verde.
 
 ## Prossimo passo
-Rileggere i tre documenti da GitHub per verificare il contenuto salvato; poi riprendere il Blocco 24 dal primo punto non completato, senza aspettare la CI. Preparare parallelamente la ricostruzione sicura del ramo Consigliati, senza force-push e senza merge in hardening.
+Riprendere il Blocco 24 dal primo punto non completato, senza aspettare la CI. Preparare parallelamente la ricostruzione sicura del ramo Consigliati, senza force-push e senza merge in hardening.

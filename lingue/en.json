@@ -1077,5 +1077,12 @@
   "web.person": "Person",
   "web.born_on": "Born on {date}",
   "web.titles_in_library": "{count} in your library",
-  "web.no_titles_for_person": "No movies or shows found for this person."
+  "web.no_titles_for_person": "No movies or shows found for this person.",
+  "web.titles_you_have_for_person": "You have {count} titles in your library",
+  "web.no_titles_for_person_yet": "You don’t have any titles with this person yet.",
+  "web.more_titles_online": "{count} more online",
+  "web.saga_have_count": "You own {owned} of {total}",
+  "web.saga_missing_hint": ": add the titles you don’t own to “To catch up”",
+  "web.saga_complete": "complete collection",
+  "web.tmdb_sheet": "TMDB page"
 }

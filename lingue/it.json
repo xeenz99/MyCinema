@@ -1077,5 +1077,12 @@
   "web.person": "Persona",
   "web.born_on": "Nato il {date}",
   "web.titles_in_library": "{count} nella tua libreria",
-  "web.no_titles_for_person": "Nessun film o serie trovato per questa persona."
+  "web.no_titles_for_person": "Nessun film o serie trovato per questa persona.",
+  "web.titles_you_have_for_person": "Hai {count} titoli nella tua libreria",
+  "web.no_titles_for_person_yet": "Non hai ancora titoli con questa persona",
+  "web.more_titles_online": "{count} altri online",
+  "web.saga_have_count": "Ne hai {owned} di {total}",
+  "web.saga_missing_hint": ": quelli che non hai puoi metterli in «Da recuperare»",
+  "web.saga_complete": "saga completa",
+  "web.tmdb_sheet": "Scheda su TMDB"
 }

@@ -162,7 +162,7 @@ function cardTitolo(t, opz = {}) {
     : (t.da_vedere ? `Prossimo: ${sxey(t.da_vedere.st, t.da_vedere.ep)}` : (t.mancanti ? `${t.mancanti} da scaricare` : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="${t("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}</div>
     <div class="titolo">${esc(t.titolo)}</div><div class="sotto">${esc(sotto)}</div></a>`;
@@ -244,7 +244,7 @@ async function paginaHome() {
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
     ${ev.length ? `<section class="hero" aria-roledescription="${t("web.carousel", "carousel")}" aria-label="${t("web.featured", "Featured")}">
-      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${t("web.slide_number", "Slide {index} of {total}").replace("{index}", i + 1).replace("{total}", ev.length)}" aria-labelledby="hero-tab-${i}" data-i="${i}">
+      ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${tr("web.slide_number", "Slide {index} of {total}").replace("{index}", i + 1).replace("{total}", ev.length)}" aria-labelledby="hero-tab-${i}" data-i="${i}">
         <div class="hero-img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
       </div>`).join("")}
       <div class="hero-testi" id="hero-testi"></div>
@@ -881,13 +881,13 @@ async function cercaOnline(testo) {
     parti.push(`<section class="cerca-persona">
       <a class="faccia-grande" href="#/persona/${p.id}">${p.foto ? `<img src="${esc(conChiave(p.foto))}" alt="" loading="lazy">` : esc(p.nome.slice(0, 2))}</a>
       <div class="corpo"><div class="occhiello">${esc(p.mestiere || "Persona")}</div><h2><a href="#/persona/${p.id}">${esc(p.nome)}</a></h2>
-        <div class="spiega">${p.nella.length ? `Ce l'hai in <b>${p.nella.length}</b> ${p.nella.length === 1 ? "titolo" : "titoli"}` : "Non hai ancora niente con questa persona"}${p.totale > p.nella.length ? ` · altri ${p.totale - p.nella.length} online` : ""}</div>
+        <div class="spiega">${p.nella.length ? `${t("web.titles_you_have_for_person", "You have {count} titles in your library").replace("{count}", p.nella.length)}` : t("web.no_titles_for_person_yet", "You don’t have any titles with this person yet.")}${p.totale > p.nella.length ? ` · ${t("web.more_titles_online", "{count} more online").replace("{count}", p.totale - p.nella.length)}` : ""}</div>
         ${p.nella.length ? `<div class="mini-poster">${p.nella.slice(0, 10).map((t) => `<a href="${t.link}" title="${esc(t.titolo)}${t.ruolo ? " · " + esc(t.ruolo) : ""}"><span class="mp">${immagine(t.poster, t.titolo)}</span><span class="tt">${esc(t.titolo)}</span></a>`).join("")}</div>` : ""}
         <a class="b b-vetro b-piccolo" href="#/persona/${p.id}" style="margin-top:12px">${t("web.all_person_titles", "All their titles")}</a></div></section>`);
   }
   // saghe: quante ne hai e quali mancano
   for (const s of d.saghe || []) {
-    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `Ne hai ${s.hai} di ${s.parti.length}${s.parti.some((x) => x.visto) ? ` · ${s.parti.filter((x) => x.visto).length} visti` : ""}${s.hai < s.parti.length ? ": quelli senza «Ce l'hai» puoi metterli in «Da recuperare»" : " · saga completa"}` })}</section>`);
+    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `${t("web.saga_have_count", "You own {owned} of {total}").replace("{owned}", s.hai).replace("{total}", s.parti.length)}${s.parti.some((x) => x.visto) ? ` · ${t("web.saga_watched_count", "{count} watched").replace("{count}", s.parti.filter((x) => x.visto).length)}` : ""}${s.hai < s.parti.length ? t("web.saga_missing_hint", ": add the titles you don’t own to “To catch up”") : " · " + t("web.saga_complete", "complete collection")}` })}</section>`);
   }
   if ((d.titoli || []).length) {
     parti.push(`<h2 class="titolo-sezione">${t("web.other_online_titles", "Other titles online")} <span class="mini">${d.titoli.length}</span></h2>
@@ -905,7 +905,7 @@ async function cercaOnline(testo) {
     const t = trova(b.dataset.cercaLista);
     if (!t || !t.voce) return;
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${t("web.in_list", "In list")}</span>`; avviso(t("web.added_to_catch_up", "{title} added to “To catch up”").replace("{title}", t.titolo)); }
+    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_list", "In list")}</span>`; avviso(tr("web.added_to_catch_up", "{title} added to “To catch up”").replace("{title}", t.titolo)); }
   }));
 }
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»

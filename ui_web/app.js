@@ -1878,7 +1878,7 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
 async function preparaSveglia() {
@@ -1965,7 +1965,6 @@ function segnaAltro() {
   altro.classList.toggle("attiva", fuori);
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
-caricaLinguaWeb();
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
 

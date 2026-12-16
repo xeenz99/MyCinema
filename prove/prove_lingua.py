@@ -85,6 +85,21 @@ class ProveLingua(unittest.TestCase):
         self.assertEqual(lingua.t("menu.guarda"), "Watch")
         self.assertEqual(lingua.t("menu.strumenti"), "Tools")
 
+    def test_messaggi_server_tradotti_in_italiano_e_inglese(self):
+        attesi = {
+            "server.serie_non_trovata": ("Serie non trovata", "TV show not found"),
+            "server.film_non_trovato": ("Film non trovato", "Movie not found"),
+            "server.dispositivi_non_disponibili": ("Dispositivi non disponibili", "Devices unavailable"),
+            "server.episodio_non_in_libreria": ("Questo episodio non è nella libreria", "This episode is not in your library"),
+            "server.solo_pc": ("Si fa dal PC", "This action must be done on the PC"),
+            "server.azione_sconosciuta": ("Azione sconosciuta", "Unknown action"),
+        }
+        for codice, indice in (("it", 0), ("en", 1)):
+            lingua.imposta_lingua(codice)
+            for chiave, valori in attesi.items():
+                with self.subTest(lingua=codice, chiave=chiave):
+                    self.assertEqual(lingua.t(chiave), valori[indice])
+
     def test_ricaduta_lingua_scelta_italiano_e_chiave(self):
         with patch.object(lingua, "lingua_attiva", return_value="en"), \
              patch.object(lingua, "_carica", side_effect=lambda c: {

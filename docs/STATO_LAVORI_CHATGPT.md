@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `IN AGGIORNAMENTO` (correzioni mirate prove Blocco 24 dopo beta.10).
+- Ultimo commit codice/prove: `1d75df031cacf85511ac50110f5bb83c4ee5b16b`; ultimo commit registro/istruzioni in questo aggiornamento: in preparazione.
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -34,7 +34,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
-- Run `49799838750` sul commit `536ece367258380391c96cc85f93591be601f9e2`, ROSSA per due problemi indipendenti: `prove_sicurezza_ui_web.py` confrontava un messaggio solo italiano mentre il runner Windows usa la lingua inglese; `foto_web.py` eseguiva `--dump-dom` senza attesa esplicita del completamento delle chiamate asincrone, perciò l'audit non vedeva i testi della pagina Impostazioni. Cataloghi, prove lingua, suite e controlli Tailscale/generi erano verdi.
+- Run `49799838750` sul commit `536ece367258380391c96cc85f93591be601f9e2`, ROSSA per due problemi indipendenti: `prove_sicurezza_ui_web.py` confrontava un messaggio solo italiano mentre il runner Windows usa la lingua inglese; `foto_web.py` eseguiva `--dump-dom` senza attesa esplicita del completamento delle chiamate asincrone, perciò l'audit non vedeva i testi della pagina Impostazioni nel DOM. Il motivo temporale è un'ipotesi: gli screenshot delle pagine Impostazioni sono stati creati, mentre il comando separato `--dump-dom` non attendeva esplicitamente la fine del caricamento. Cataloghi, prove lingua, suite e controlli Tailscale/generi erano verdi.
 - Correzione in corso: l'asserzione sicurezza confronta `lingua.t("server.solo_pc")`, verificando la traduzione attiva; l'audit DOM aggiunge un'attesa headless esplicita di 20 secondi prima di controllare il markup renderizzato.
 - Run rossa analizzata: `49788260192`, commit testato `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.
 - Causa: due asserzioni obsolete in `prove/prove_accessibilita_web.py` non riconoscevano le etichette accessibili localizzate. Il codice applicativo usa già `web.episode_open_details` e `web.cast`; nessuna regressione funzionale dimostrata.
@@ -63,6 +63,12 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Audit schermate: controlli toccabili ≥40×32 px; testo ≥12 px; usare `::before` per ampliare hit area senza alterare l'aspetto, quando necessario.
 - Regole aggiornate in `docs/ISTRUZIONI_AUTONOME.md`; eccezione esplicita ai divieti di branch rilascio/tag per beta.11+ soltanto secondo procedura; Blocco 24 resta il primo lavoro da chiudere.
 
+## Correzioni prove Blocco 24 — commit `1d75df031cacf85511ac50110f5bb83c4ee5b16b`
+- `prove/prove_sicurezza_ui_web.py`: l'errore remoto «solo PC» ora è confrontato con `lingua.t("server.solo_pc")`, evitando l'aspettativa fissa italiana su runner Windows in inglese.
+- `prove/foto_web.py`: il dump DOM dell'audit impostazioni attende fino a 20 secondi (`--timeout=20000`) oltre al budget virtuale, per consentire il completamento del rendering asincrono.
+- Rilettura GitHub dei due file completata; SHA blob: sicurezza `0cd1635484e96841a39a39d099a5780518b54486`, foto `f4d93b3446727f13d6410bbaf6c51d72a122fdec`.
+- CI precedente: run `49799838750` ROSSA; nuova CI sul commit di correzione non ancora verificata.
+
 ## Aggiornamento finale utente — 16/12/2026, beta.10
 - Claude ha pubblicato le beta 6–10; hardening remoto `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e`. La beta.10 disattiva lo zoom col pizzico in app, web app e player.
 - Prossimo numero beta disponibile a ChatGPT: **beta.11**.
@@ -71,4 +77,4 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Aggiornato `docs/ISTRUZIONI_AUTONOME.md` nei commit `9c715a9f9ffe628e234a721a51c88eb5fa2d6914` e `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca`; verificata la regola che mantiene `maximum-scale=1`, `user-scalable=no` e `setSupportZoom(false)`.
 
 ## Prossimo passo
-Controllare la nuova CI al prossimo punto utile; se l'audit DOM resta rosso, usare l'esito e il DOM diagnostico per correggere la causa senza abbassare i controlli. Poi completare il censimento delle stringhe e chiudere Blocco 24. Solo dopo passare a Consigliati. Nessun lavoro sullo schermo intero PC.
+Controllare la nuova CI al prossimo punto utile; se l'audit DOM resta rosso, aggiungere diagnostica mirata (stato pagina, contenuto DOM e risposta API) senza abbassare i controlli. Poi completare il censimento delle stringhe e chiudere Blocco 24. Solo dopo passare a Consigliati. Nessun lavoro sullo schermo intero PC.

@@ -66,7 +66,7 @@ Ogni nuovo ramo di blocco deve partire dall'ultimo ramo con CI verde e contenere
 ## 5. Beta e rilasci
 
 - Le beta si preparano solo con blocchi revisionati e ammessi secondo i criteri sopra, seguendo la procedura beta già definita nei documenti di progetto.
-- Claude ha pubblicato le beta **1.8.0-beta.6, beta.7, beta.8, beta.9 e beta.10**. L'hardening aggiornato è `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9). Non modificare né ripubblicare quelle beta.
+- Claude ha pubblicato le beta **1.8.0-beta.6, beta.7, beta.8, beta.9 e beta.10**. L'hardening aggiornato è `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10). Non modificare né ripubblicare quelle beta.
 - Il prossimo numero libero per ChatGPT è **1.8.0-beta.11**. ChatGPT può pubblicare beta.11 e successive soltanto quando i blocchi inclusi sono completati, revisionati e ammessi, e tutte e sei le prove previste dalla procedura sono verdi. Usare il branch `rilascio/1.8.0-beta.N` e la procedura esistente, con release marcata pre-release. Se non è possibile creare la release con gli strumenti disponibili, fornire all'utente il link alla release creata; non simulare la pubblicazione.
 - Nessuna pubblicazione della **1.8.0 stabile** da parte di ChatGPT. La stabile è responsabilità esclusiva di Claude.
 - Dopo il Blocco 34 non aggiungere nuove funzioni o voci R1–R7 al contenuto 1.8.0; solo correzioni bloccanti richieste da Claude per la verifica finale.

@@ -24,7 +24,7 @@
 ## Collaudo manuale beta.13 — aggiornamento utente
 
 - Punto 1: preferenza lingua persistente dopo riavvio; traduzioni dinamiche incomplete e sfumatura persa al cambio lingua.
-- Punto 2 (rettifica utente): PC → Android cambia lingua; Android → PC non si aggiorna. PC → web app e web app → PC ancora da verificare. Richiesta sincronizzazione bidirezionale fra PC, web app e Android, anche con interfacce aperte, senza perdere stato grafico. Causa da accertare.
+- Punto 2 (rettifica utente): PC → Android e PC → web app cambiano lingua correttamente; Android → PC non si aggiorna. Web app → PC, Android → web app e web app → Android ancora da verificare. Richiesta sincronizzazione bidirezionale fra PC, web app e Android, anche con interfacce aperte, senza perdere stato grafico. Causa da accertare.
 - Punto 3: generi/calendario superato dall’utente.
 - Punto 4: controllo aggiornamenti superato dall’utente.
 - Punto 5: episodio guardato sulla TV prima dell’aggiornamento; sul telefono ripresa dall’episodio precedente. P1 da investigare, distinguere cache, stato Jellyfin, profilo/account e migrazione; non modificare cronologia reale durante le prove. Verificare anche posizione e ripresa tra dispositivi prima/dopo aggiornamento. Causa non confermata.

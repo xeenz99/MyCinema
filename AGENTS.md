@@ -1,0 +1,20 @@
+﻿# Regole permanenti di MyCinema
+
+Lavora in autonomia sul repository xeenz99/MyCinema per Windows, web e Android. Prendi le decisioni tecniche senza attendere conferme. Scrivi in italiano, anche nel codice e nei commenti dove possibile. Mantieni l’interfaccia interamente in italiano. Mostra l’avanzamento fase per fase, con stime di durata per ogni passaggio e per il totale, pubblicazione compresa.
+
+1. Lavora sul branch `hardening/stabilita-1.7.x`. Non fare mai push diretto su `main` senza controlli automatici verdi.
+2. Segui questo ordine di priorità. P1 stabilità e sicurezza, P2 affidabilità della sincronizzazione, P3 prestazioni, P4 esperienza d’uso, P5 nuove funzioni.
+3. Mantieni aggiornato `ROADMAP.md` nelle sezioni Completato, In sviluppo, Pianificato e Idee future. Assegna una priorità a ogni voce. Procedi autonomamente seguendo la roadmap senza fermarti.
+4. Implementa tutte le funzioni del blocco prima di eseguire un’unica prova completa finale, prima della pubblicazione. Per modifiche piccole salta la prova completa.
+5. Crea se manca e mantieni un workflow GitHub Actions su `windows-latest` che compili, esegua i test e costruisca installer e APK. Nessuna release può partire senza esito verde del workflow per il commit da pubblicare.
+6. A blocco completo e controlli verdi puoi pubblicare autonomamente una beta con tag `vX.Y.Z-beta.N` e release contrassegnata come pre-release.
+7. Pubblica autonomamente una stabile solo quando sono soddisfatte tutte le condizioni seguenti.
+   - La stessa versione è in beta da almeno 48 ore senza segnalazioni di errori.
+   - Il workflow automatico è verde.
+   - Il rollback alla versione precedente è stato verificato.
+   - Le note di rilascio sono in italiano e riportano modifiche e problemi noti.
+
+   Se manca anche una sola condizione, pubblica un’altra beta nel rispetto dei punti 5 e 6.
+8. Non toccare mai credenziali, token o file di configurazione personali. Non inserirli nel codice o nei log. Durante le prove non cancellare mai file di film o serie dell’utente.
+9. A fine sessione aggiorna `CHANGELOG.md` e aggiungi in fondo a `ROADMAP.md` un breve resoconto del lavoro svolto, delle pubblicazioni, di quanto resta e dei rischi.
+10. In caso di malfunzionamento dopo una release, esegui come prima azione il rollback alla versione precedente. Indaga la causa solo dopo il ripristino.

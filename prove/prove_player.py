@@ -838,5 +838,20 @@ class ProveFineVisione(unittest.TestCase):
         finally:
             p.chiudi_tutte()
 
+
+class ProveRiletturaDuranteVisione(unittest.TestCase):
+    def test_a_video_aperto_rilegge_al_massimo_una_volta_al_minuto(self):
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        chiamate = []
+        server.rileggi_continua = lambda: chiamate.append(1)
+        self.assertTrue(server.rileggi_continua_ogni(60))
+        for _ in range(5):
+            self.assertFalse(server.rileggi_continua_ogni(60))
+        self.assertEqual(chiamate, [1])
+        server._ultima_rilettura_continua -= 61
+        self.assertTrue(server.rileggi_continua_ogni(60))
+        self.assertEqual(chiamate, [1, 1])
+
 if __name__ == "__main__":
     unittest.main()

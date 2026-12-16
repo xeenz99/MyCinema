@@ -612,6 +612,15 @@ class Server:
                 logging.debug("rilettura di Continua a guardare", exc_info=True)
         threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()
 
+    def rileggi_continua_ogni(self, secondi):
+        """Durante la visione: rilegge «Continua a guardare» al massimo una volta ogni «secondi»."""
+        ora = time.monotonic()
+        if ora - getattr(self, "_ultima_rilettura_continua", -1e9) < secondi:
+            return False
+        self._ultima_rilettura_continua = ora
+        self.rileggi_continua()
+        return True
+
     def telefono_attivo(self, secondi=10 * 60):
         """True se il telefono (web app o app Android) ha usato MyCinema negli ultimi «secondi»."""
         return bool(self.ultimo_telefono) and time.monotonic() - self.ultimo_telefono < secondi
@@ -937,7 +946,9 @@ class Server:
                         sid = (q.get("sid") or [""])[0]
                         pos = (q.get("pos") or [""])[0]
                         if u.path == "/api/video/ping":
-                            return self._manda(200, {"ok": player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")})
+                            ok = player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")
+                            server.rileggi_continua_ogni(60)   # anche a video aperto, gli altri vedono il punto giusto
+                            return self._manda(200, {"ok": ok})
                         chiusa = player.chiudi(sid, pos)   # «Continua a guardare» si rilegge da solo (alla_fine)
                         return self._manda(200, {"ok": chiusa})
                     except ErrorePlayer as exc:

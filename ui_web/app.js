@@ -13,12 +13,18 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto");
 let HOME = null;              // ultimi dati della home (servono anche a elenchi e ricerca)
 let HOME_T = 0;               // quando sono stati letti: elenchi e ricerca li rileggono se hanno più di 30 s
-// Tornando alla finestra (es. dopo aver guardato dal telefono) la Home si rilegge, se è vecchia di più di 30 s:
-// così «Continua a guardare» mostra il punto lasciato sull'altro dispositivo.
-function homeAggiornataAlRitorno() {
-  if (document.hidden || PLAYER || !HOME || Date.now() - HOME_T < 30000) return;
-  if (!/^(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) return;
-  HOME_T = 0; vai();
+// Tornando alla finestra (es. dopo aver guardato su un altro dispositivo) Home, scheda serie e scheda film si
+// rileggono se sono vecchie di più di 30 s, restando allo stesso punto della pagina: così «Continua», le barre
+// di avanzamento e l'episodio da riprendere sono gli stessi su PC, telefono e app.
+let PAGINA_T = 0;
+async function homeAggiornataAlRitorno() {
+  if (document.hidden || PLAYER || Date.now() - PAGINA_T < 30000) return;
+  if (!/^(home)?$|^(serie|film)\//.test((location.hash || "").replace(/^#\/?/, ""))) return;
+  if ($("#modale") && !$("#modale").hidden) return;   // non disturbare una finestra aperta
+  const y = contenuto.scrollTop;
+  HOME_T = 0;
+  await vai();
+  contenuto.scrollTop = y;
 }
 window.addEventListener("focus", homeAggiornataAlRitorno);
 document.addEventListener("visibilitychange", homeAggiornataAlRitorno);
@@ -1274,7 +1280,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         aggiornaTempo();
       }, { once: true });
       if (stato.ping) clearInterval(stato.ping);
-      stato.ping = setInterval(pingaPosizione, 15000);
+      stato.ping = setInterval(pingaPosizione, 10000);   // ogni 10 s: gli altri dispositivi riprendono quasi dallo stesso punto
     } catch (errore) {
       if (stato.sid) await chiudiSessionePlayer(stato.sid, false, stato.posizione);
       stato.sid = null;
@@ -1995,6 +2001,7 @@ function errorePagina(e) {
     <a class="b b-vetro b-piccolo" href="#/home">Torna alla home</a></div></div>`;
 }
 async function vai() {
+  PAGINA_T = Date.now();
   clearInterval(timerHero);
   clearInterval(window.timerPagina);
   const precedente = ultimaRotta;

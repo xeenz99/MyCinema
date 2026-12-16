@@ -131,8 +131,13 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
         remoto = Pagine.p_telefono_web(p, {"_remoto": True})
     assert locale["tailscale_https"] and locale["tailscale"]["nome_https"] == "https://my-pc.example.ts.net"
     assert locale["indirizzi"][0]["url"].startswith("https://")
-    assert remoto == {"attivo": True}
-    return "pagina Telefono: link HTTPS e stato disponibili localmente, nessun dato extra remoto"
+    # al telefono (già entrato col PIN) arriva solo l'indirizzo sicuro, per proporgli di passarci:
+    # mai PIN, elenco indirizzi, dispositivi o stato di Tailscale
+    assert remoto == {"attivo": True, "https": "https://my-pc.example.ts.net"}
+    dati_off = dict(dati, web_tailscale_https=False)
+    with patch("core.ui_web_pagine.impostazioni.carica", return_value=dati_off):
+        assert Pagine.p_telefono_web(p, {"_remoto": True}) == {"attivo": True, "https": ""}
+    return "pagina Telefono: link HTTPS e stato disponibili localmente; al telefono solo l'indirizzo sicuro, niente altro"
 
 
 def prova_manifest_e_service_worker_senza_cache_api_video():

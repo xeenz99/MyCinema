@@ -2692,7 +2692,16 @@ class Pagine:
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
-            return {"attivo": attivo}
+            # al telefono (già entrato col PIN) basta sapere se c'è l'indirizzo sicuro, per proporgli di passarci
+            https = ""
+            try:
+                ui = getattr(self.app, "ui", None)
+                stato = ui.tailscale_stato() if ui else {}
+                if attivo and imp.get("web_tailscale_https") and stato.get("nome_https"):
+                    https = stato["nome_https"]
+            except Exception:
+                https = ""
+            return {"attivo": attivo, "https": https}
         ui = getattr(self.app, "ui", None)
         ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],

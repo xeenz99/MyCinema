@@ -1606,6 +1606,7 @@ async function vai() {
     : pagina === "film" ? "film"
     : pagina === "serie" ? "serie"
     : pagina;
+  setTimeout(() => { if (typeof segnaAltro === "function") segnaAltro(); }, 0);
   $$("#barra a[data-pagina]").forEach((a) => {
     const attiva = a.dataset.pagina === voceAttiva;
     a.classList.toggle("attiva", attiva);
@@ -1714,7 +1715,81 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); });
+window.addEventListener("DOMContentLoaded", () => { vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); });
+
+// ------------------------------------------------------------------ telefono: indirizzo sicuro
+// Aperto dal telefono con http (rete di casa) mentre l'indirizzo HTTPS di Tailscale è attivo: lo propone una volta
+// per sessione. Con https l'app si installa a schermo intero e lo schermo resta acceso durante i video.
+async function proponiHttps() {
+  try {
+    if (location.protocol !== "http:" || !matchMedia("(pointer: coarse)").matches) return;
+    if (sessionStorage.getItem("mycinema-https-visto")) return;
+  } catch (e) { return; }
+  let d;
+  try { d = await pagina("telefono_web"); } catch (e) { return; }
+  if (!d || !d.https || !/^https:\/\/[a-z0-9.-]+$/i.test(d.https)) return;
+  const box = document.createElement("div");
+  box.className = "banner-https";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Indirizzo sicuro disponibile");
+  box.innerHTML = `<div class="banner-https-testo"><b>Usa l'indirizzo sicuro</b>
+      <span>Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.</span></div>
+    <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">Apri</a><button type="button" class="b b-vetro" data-https-dopo>Non ora</button></div>`;
+  document.body.appendChild(box);
+  $("[data-https-dopo]", box).onclick = () => {
+    try { sessionStorage.setItem("mycinema-https-visto", "1"); } catch (e) { /* niente */ }
+    box.remove();
+  };
+}
+
+// ------------------------------------------------------------------ telefono: barra in basso
+// Cinque voci chiare con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello
+// con tutte le altre pagine divise per gruppo, Impostazioni compresa.
+const VOCI_PRINCIPALI = new Set(["home", "serie", "anime", "film"]);
+function menuTelefono() {
+  const barra = $("#barra");
+  if (!barra || $("#barra-altro")) return;
+  $$("#barra .voci a[data-pagina]").forEach((a) => { if (VOCI_PRINCIPALI.has(a.dataset.pagina)) a.classList.add("voce-principale"); });
+  const altro = document.createElement("button");
+  altro.type = "button";
+  altro.id = "barra-altro";
+  altro.setAttribute("aria-haspopup", "dialog");
+  altro.setAttribute("aria-expanded", "false");
+  altro.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span>';
+  $(".voci", barra).appendChild(altro);
+  // pannello: gruppi presi dai separatori del menu, più Impostazioni
+  const gruppi = [];
+  let corrente = { titolo: "", voci: [] };
+  $$(".voci > *", barra).forEach((el) => {
+    if (el.classList.contains("separatore")) { if (corrente.voci.length) gruppi.push(corrente); corrente = { titolo: el.textContent.trim(), voci: [] }; }
+    else if (el.matches("a[data-pagina]") && !VOCI_PRINCIPALI.has(el.dataset.pagina)) corrente.voci.push(el);
+  });
+  if (corrente.voci.length) gruppi.push(corrente);
+  const imp = $(".basso a[data-pagina]", barra);
+  if (imp) gruppi.push({ titolo: "", voci: [imp] });
+  const foglio = document.createElement("div");
+  foglio.id = "foglio-altro";
+  foglio.hidden = true;
+  foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="Altre pagine"><div class="foglio-maniglia" aria-hidden="true"></div>' +
+    gruppi.map((g) => (g.titolo ? `<div class="foglio-titolo">${esc(g.titolo)}</div>` : '<div class="foglio-titolo foglio-vuoto"></div>') +
+      '<div class="foglio-griglia">' + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
+    "</div>";
+  document.body.appendChild(foglio);
+  const chiudi = () => { foglio.hidden = true; altro.setAttribute("aria-expanded", "false"); };
+  altro.onclick = () => { const apri = foglio.hidden; foglio.hidden = !apri; altro.setAttribute("aria-expanded", String(apri)); };
+  foglio.addEventListener("click", (e) => { if (e.target.closest("[data-chiudi-foglio], a")) chiudi(); });
+  window.addEventListener("hashchange", chiudi);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !foglio.hidden) chiudi(); });
+  segnaAltro();
+}
+function segnaAltro() {
+  const altro = $("#barra-altro");
+  if (!altro) return;
+  const attiva = $("#barra a[data-pagina].attiva");
+  const fuori = !!attiva && !VOCI_PRINCIPALI.has(attiva.dataset.pagina);
+  altro.classList.toggle("attiva", fuori);
+  $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
+}
 setInterval(aggiornaStato, 8000);
 setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
 

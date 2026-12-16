@@ -17,6 +17,8 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **App sul telefono con HTTPS:** se usi Tailscale, un interruttore nelle impostazioni attiva l'indirizzo sicuro (https) per il telefono; da lì puoi aggiungere MyCinema alla schermata Home come un'app vera. Aperta dall'icona è già a schermo intero: i video partono senza l'avviso di Chrome «trascina dall'alto…» e senza l'indirizzo in alto.
 - **Esplora per genere:** tocca «Dramma», «Commedia» o un altro genere per vedere tutti i film, le serie e gli anime di quel genere, con filtri per tipo e per ordine, più i suggerimenti da scoprire.
 - **Jellyfin con lo stile di MyCinema sulla TV:** un interruttore in Impostazioni › Visione applica a Jellyfin colori e caratteri simili a MyCinema; si spegne in un attimo e torna tutto com'era.
+- **Barra in basso del telefono più chiara:** cinque voci con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello con tutte le altre pagine divise per gruppo, Impostazioni compresa.
+- **Passaggio all'indirizzo sicuro:** se apri MyCinema dal telefono con l'indirizzo di casa (http) e l'HTTPS di Tailscale è attivo, ti propone di passare all'indirizzo sicuro.
 - **Vetrina della Home più comoda:** sul telefono scorri col dito a destra e a sinistra tra i titoli in evidenza; sul PC compaiono due frecce ai lati passando col mouse.
 - **Generi in italiano:** spariti «Action & Adventure», «Sci-Fi & Fantasy» e simili.
 - **«Da recuperare» cliccabile:** tocca un titolo per aprirne la scheda.

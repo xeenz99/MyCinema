@@ -1860,7 +1860,12 @@ async function avviaCornice(tentativi = 20) {
 }
 window.addEventListener("pywebviewready", () => avviaCornice());
 // telefono: menu completo da «Altro», e si chiude scegliendo una pagina
-if (TELEFONO && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+function registraServiceWorker() {
+  if (TELEFONO && "serviceWorker" in navigator) {
+    const lingua = LINGUA_WEB === "en" ? "en" : "it";
+    navigator.serviceWorker.register("/sw.js?lang=" + lingua).catch(() => {});
+  }
+}
 
 // Prova browser dei filtri genere: attiva solo con ?prova_generi=1 (mai nelle sessioni normali).
 if (new URLSearchParams(location.search).get("prova_generi") === "1") {
@@ -1878,7 +1883,7 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
 async function preparaSveglia() {

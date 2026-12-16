@@ -307,7 +307,7 @@ def interpreta_regole_firewall(output, profilo_rete=None):
             "ambiti": sorted({x for _, _, _, rs in valide for x in rs})}
 
 
-def diagnostica_firewall(profilo_rete=None, timeout=8):
+def diagnostica_firewall(profilo_rete=None, timeout=20):
     """Legge regole Windows Firewall per TCP 8096 senza modificarle."""
     script = (
         "$out = @(); "

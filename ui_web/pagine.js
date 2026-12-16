@@ -467,13 +467,6 @@ function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>Scegli la cartella dei tuoi film e serie</h2>MyCinema riconosce serie, stagioni ed episodi anche se i nomi sono disordinati.<br><br>
     ${bp(IC.cartella + "Scegli la cartella…", 'id="b-cart"', "primario")}</div></div>`;
-  $$("[data-tema-jellyfin]").forEach(el => el.addEventListener("change", async () => {
-    el.disabled = true;
-    const r = await fai("tema_jellyfin", { valore: el.checked });
-    el.disabled = false;
-    if (!r.ok) el.checked = !el.checked;
-    else avviso(r.testo || "Salvato");
-  }));
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso("Cartella scelta: leggo la libreria"); vai(); } };
 }
 
@@ -1241,6 +1234,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       : `${p.n} file (${p.peso}) aperti di recente col lettore del PC: forse li hai finiti.`;
     b.disabled=false; b.onclick=()=>finestraPulizia(p);
   });
+  // tema MyCinema su Jellyfin (fai() mostra già esito o errore)
+  $$("[data-tema-jellyfin]").forEach((el) => el.addEventListener("change", async () => {
+    el.disabled = true;
+    const r = await fai("tema_jellyfin", { valore: el.checked });
+    el.disabled = false;
+    if (!r.ok) el.checked = !el.checked;
+  }));
   $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?"MyCinema partirà con Windows":"MyCinema non partirà più con Windows");}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso("Nome copiato: incollalo nell'app ntfy"); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");

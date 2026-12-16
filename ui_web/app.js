@@ -2267,7 +2267,8 @@ function registraServiceWorker() {
 }
 
 // Prova browser dei filtri genere: attiva solo con ?prova_generi=1 (mai nelle sessioni normali).
-if (new URLSearchParams(location.search).get("prova_generi") === "1") {
+function verificaGeneriBrowser() {
+  if (new URLSearchParams(location.search).get("prova_generi") !== "1") return;
   const finti = [
     { tipo: "film", generi: ["Dramma"], visto: false, voto: 7 },
     { tipo: "serie", generi: ["DRÁMMA", "Crime"], visti: 2, totale: 8, voto: 9 },
@@ -2275,14 +2276,15 @@ if (new URLSearchParams(location.search).get("prova_generi") === "1") {
   ];
   const filtrati = filtraTitoliGenere(finti, "dràmma", { tipo: "serie", stato: "in_corso", altri: ["crime"] });
   const chip = metaTitolo({ generi: ["Dramma"] });
-  const risultato = { chipLink: chip.includes('href="#/genere/Dramma"') && chip.includes('aria-label="Vedi tutti i titoli: Dramma"'),
+  const etichetta = LINGUA_WEB === "en" ? "See all titles for Dramma" : "Vedi tutti i titoli: Dramma";
+  const risultato = { chipLink: chip.includes('href="#/genere/Dramma"') && chip.includes(`aria-label="${etichetta}"`),
     filtroRiduce: filtrati.length === 1 && filtrati[0].tipo === "serie",
     accentiMaiuscole: filtraTitoliGenere(finti, "dràmma", {}).length === 3 };
   const pre = document.createElement("pre"); pre.id = "prova-generi"; pre.textContent = JSON.stringify(risultato);
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); verificaGeneriBrowser(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
 async function preparaSveglia(tentativo = 0) {

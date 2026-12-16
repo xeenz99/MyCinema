@@ -46,3 +46,5 @@ Lo sblocco autorizzato nel workflow ammette solo beta.13 oltre alla beta.12. Rim
 Il primo collaudo di a469607 ha superato installer, APK e aggiornamenti. Due prove Windows non erano allineate alla localizzazione del messaggio di arresto dell’installer e all’intervallo della cache. Le prove ora verificano entrambe le traduzioni dell’installer e il rinnovo della cache a intervallo scaduto.
 
 Correzione grafica aggiunta alla candidata: i livelli di sfondo su PC e telefono seguono l’altezza effettiva della testata e sfumano al margine inferiore. Verificate schede film, serie e anime a 390 e 412 px in due lingue, con generi su più righe, descrizioni lunghe e fino a 14 stagioni. La geometria e la sfumatura sono verificate anche a 1366 px.
+
+Nel secondo collaudo la prova Generi partiva prima del caricamento della lingua. È stata messa dopo l’inizializzazione del catalogo. Edge locale ha poi superato il controllo del collegamento e dell’etichetta accessibile e tutte le 58 misure previste a 390 e 412 px. Questi esiti sono locali. La pubblicazione richiede ancora il nuovo collaudo integrale di GitHub.

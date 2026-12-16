@@ -20,6 +20,13 @@ os.makedirs(USCITA, exist_ok=True)
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
 
 
+ATTESA_IMPOSTAZIONI = """new Promise(ok => {
+  const scad=Date.now()+25000;
+  (function attesa(){ if(document.querySelector('.impostazioni-menu') &&
+     document.querySelector('#b-bk-ora')) return ok(true);
+     if(Date.now()>scad) return ok(false); setTimeout(attesa,100); })();
+})"""
+
 def verifica_screenshot(percorso, nome):
     """Controlla che la cattura esista, non sia vuota e sia un PNG leggibile."""
     if not os.path.isfile(percorso) or os.path.getsize(percorso) < 1024:
@@ -531,12 +538,16 @@ def verifica_impostazioni_dom():
         if b" 101 " not in risposta.split(b"\r\n", 1)[0]:
             raise AssertionError("Handshake DevTools WebSocket fallito")
         ws = sock
-        pronto = cdp_eval(ws, 1, """new Promise(ok => {
-          const scad=Date.now()+25000;
-          (function attesa(){ if(document.querySelector('.impostazioni-menu') &&
-             document.querySelector('#b-bk-ora')) return ok(true);
-             if(Date.now()>scad) return ok(false); setTimeout(attesa,100); })();
-        })""")
+        # La pagina può ancora essere in navigazione: «Execution context was destroyed» → si riprova.
+        pronto = None
+        for tentativo in range(6):
+            try:
+                pronto = cdp_eval(ws, 100 + tentativo, ATTESA_IMPOSTAZIONI)
+                break
+            except RuntimeError as e:
+                if "context was destroyed" not in str(e) or tentativo == 5:
+                    raise
+                time.sleep(1)
         if not pronto:
             raise AssertionError("Pagina Impostazioni non ha caricato menu e pulsante backup")
         verifica = cdp_eval(ws, 2, """(() => {

@@ -48,5 +48,12 @@
   "server.dispositivi_non_disponibili": "Devices unavailable",
   "server.episodio_non_in_libreria": "This episode is not in your library",
   "server.solo_pc": "This action must be done on the PC",
-  "server.azione_sconosciuta": "Unknown action"
+  "server.azione_sconosciuta": "Unknown action",
+  "notifica.raccolta.titolo": "Collection: needs review 📥",
+  "notifica.raccolta.ok": "✓ Approve",
+  "notifica.raccolta.no": "Leave it",
+  "notifica.telefono.pronto": "Ready on your phone 📲",
+  "notifica.telefono.pronti": "Ready on your phone 📲",
+  "notifica.telefono.singolo": "When you finish it, tap “Watched”: I’ll remove it from your phone and copy the next one.",
+  "notifica.telefono.gruppo": "When you finish one, tap its “✓” button."
 }

@@ -1933,6 +1933,43 @@ function menuTelefono() {
   foglio.addEventListener("click", (e) => { if (e.target.closest("[data-chiudi-foglio], a")) chiudi(); });
   window.addEventListener("hashchange", chiudi);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !foglio.hidden) chiudi(); });
+  // Trascinando il pannello verso il basso si chiude (dalla maniglia, o dal contenuto quando è in cima).
+  const corpo = $(".foglio-corpo", foglio);
+  let trascina = null;
+  corpo.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { trascina = null; return; }
+    const dallaManiglia = !!e.target.closest(".foglio-maniglia") || e.touches[0].clientY - corpo.getBoundingClientRect().top < 44;
+    if (!dallaManiglia && corpo.scrollTop > 0) { trascina = null; return; }
+    trascina = { y: e.touches[0].clientY, t: Date.now(), dy: 0, attivo: false };
+  }, { passive: true });
+  corpo.addEventListener("touchmove", (e) => {
+    if (!trascina) return;
+    const dy = e.touches[0].clientY - trascina.y;
+    if (!trascina.attivo) {
+      if (dy < 8) { if (dy < -8) trascina = null; return; }   // verso l'alto: scorre il contenuto
+      trascina.attivo = true;
+      corpo.style.transition = "none";
+    }
+    e.preventDefault();
+    trascina.dy = Math.max(0, dy);
+    corpo.style.transform = `translateY(${trascina.dy}px)`;
+  }, { passive: false });
+  const fine = () => {
+    if (!trascina || !trascina.attivo) { trascina = null; return; }
+    const { dy, t } = trascina;
+    trascina = null;
+    const veloce = dy > 40 && Date.now() - t < 250;
+    corpo.style.transition = "transform .2s ease";
+    if (dy > Math.min(140, corpo.offsetHeight * 0.25) || veloce) {
+      corpo.style.transform = "translateY(100%)";
+      setTimeout(() => { chiudi(); corpo.style.transition = ""; corpo.style.transform = ""; }, 200);
+    } else {
+      corpo.style.transform = "";
+      setTimeout(() => { corpo.style.transition = ""; }, 220);
+    }
+  };
+  corpo.addEventListener("touchend", fine, { passive: true });
+  corpo.addEventListener("touchcancel", fine, { passive: true });
   segnaAltro();
 }
 function segnaAltro() {

@@ -293,9 +293,10 @@ jobs:
             $processo = Start-Process $file -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
             if (-not $processo.WaitForExit(240000)) { throw "Installazione $versione bloccata" }
             if ($processo.ExitCode -ne 0) { throw "Installazione $versione fallita" }
+            Verifica-Avvio $versione
+          }
+          function Verifica-Avvio([string]$versione) {
             $exe = "$dir\versions\$versione\MyCinema.exe"
-            $attiva = @(Get-Content "$dir\active.txt")[0]
-            if ($attiva -ne $versione) { throw "Attesa $versione, attiva $attiva" }
             for ($i = 0; $i -lt 60; $i++) {
               $avviato = Get-Process -Name MyCinema -ErrorAction SilentlyContinue | Where-Object Path -eq $exe
               if ($avviato) { break }
@@ -306,6 +307,8 @@ jobs:
             if (-not (Get-Process -Name MyCinema -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)) {
               throw "Chiusura imprevista della versione $versione"
             }
+            $attiva = @(Get-Content "$dir\active.txt")[0]
+            if ($attiva -ne $versione) { throw "Attesa $versione, attiva $attiva" }
             Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue |
               Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
           }
@@ -320,3 +323,17 @@ jobs:
           if ((Get-FileHash $precedente).Hash -ne $impronta) { throw "Eseguibile precedente modificato" }
           if (-not (Test-Path "$dir\versions\$env:PRECEDENTE\_internal")) { throw "Librerie precedenti mancanti" }
           "Aggiornamento $env:PRECEDENTE → $env:CANDIDATA riuscito. Versione precedente conservata."
+          # Solo nell'installazione isolata del runner. Simula l'assenza del
+          # programma attivo e lascia che sia l'avviatore a scegliere il precedente.
+          $attuale = "$dir\versions\$env:CANDIDATA\MyCinema.exe"
+          $riserva = "$attuale.prova"
+          Move-Item -LiteralPath $attuale -Destination $riserva
+          try {
+            Start-Process "$dir\MyCinemaLauncher.exe" -WindowStyle Hidden
+            Verifica-Avvio $env:PRECEDENTE
+            $ritorno = @(Get-Content "$dir\active.txt")
+            if ($ritorno[1] -ne $env:CANDIDATA) { throw "Il ripiego ha perso la versione candidata" }
+          } finally {
+            Move-Item -LiteralPath $riserva -Destination $attuale
+          }
+          "Ripiego automatico riuscito. Avviata la versione $env:PRECEDENTE."

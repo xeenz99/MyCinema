@@ -18,7 +18,7 @@ on:
       - ".github/workflows/**"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   piano:
     runs-on: windows-latest
@@ -240,21 +240,13 @@ jobs:
           Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
           if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
-      - name: Pubblica i risultati nel ramo «risultati-prove»
+      - name: Allega il riepilogo del collaudo ai risultati
         if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
         shell: pwsh
         run: |
           if (-not (Test-Path risultati)) { New-Item -ItemType Directory risultati | Out-Null }
-          $dst = "$env:RUNNER_TEMP\pubblica"
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item -Recurse risultati\* $dst -ErrorAction SilentlyContinue
-          "Commit: ${{ github.sha }}" | Out-File "$dst\riepilogo.txt" -Encoding utf8
-          "Suite completa: ${{ steps.changes.outputs.full }}" | Out-File "$dst\riepilogo.txt" -Append -Encoding utf8
-          cd $dst
-          git init -q -b risultati-prove
-          git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add -A; git commit -qm "Risultati prove ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" risultati-prove
+          "Commit: ${{ github.sha }}" | Set-Content "risultati\riepilogo.txt" -Encoding utf8
+          "Suite completa: ${{ steps.changes.outputs.full }}" | Add-Content "risultati\riepilogo.txt" -Encoding utf8
       - uses: actions/upload-artifact@v4
         if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
         with:

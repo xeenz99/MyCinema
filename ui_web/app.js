@@ -135,7 +135,7 @@ function cardTitolo(t, opz = {}) {
   let badge = "";
   if (opz.nuovo) badge = '<span class="badge nuovo">' + tr("web.nuovo", "Nuovo") + '</span>';
   else if (t.tipo === "film" && t.visto) badge = '<span class="badge visto">' + tr("web.visto", "Visto") + '</span>';
-  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} mancanti</span>`;
+  else if (t.mancanti) badge = `<span class="badge">${t.mancanti} ${tr("web.mancanti", "mancanti")}</span>`;
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   let avanz = "";
   const tot = t.totale || t.episodi;
@@ -201,9 +201,9 @@ function fila(titolo, elementi, html, opz = {}) {
   return `<section class="fila" aria-labelledby="${id}">
     <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${elementi.length} elementi">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
       ${opz.tutti ? `<a href="${opz.tutti}" aria-label="Vedi tutti i titoli di ${esc(titolo)}">${esc(opz.testoTutti || tr("web.vedi_tutto", "Vedi tutto"))}</a>` : ""}</div>
-    <button type="button" class="freccia sx" aria-label="Scorri a sinistra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
-    <div class="scorri" id="${listaId}" role="group" aria-label="Titoli nella sezione ${esc(titolo)}">${elementi.map(html).join("")}</div>
-    <button type="button" class="freccia dx" aria-label="Scorri a destra in ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
+    <button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
+    <div class="scorri" id="${listaId}" role="group" aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}">${elementi.map(html).join("")}</div>
+    <button type="button" class="freccia dx" aria-label="${tr("web.scorri_destra", "Scroll right in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.dx}</button>
   </section>`;
 }
 
@@ -251,9 +251,9 @@ async function paginaHome() {
     ${fila(tr("web.continua_guardare", "Continua a guardare"), d.continua, cardContinua, { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") })}
     ${fila(tr("web.in_uscita", "In uscita"), d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") })}
     ${fila(tr("web.appena_arrivati", "Appena arrivati"), d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") })}
-    ${fila("Serie TV", d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") })}
-    ${fila("Anime", d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") })}
-    ${fila("Film", d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })}
+    ${fila(tr("menu.serie_tv", "Serie TV"), d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") })}
+    ${fila(tr("menu.anime", "Anime"), d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") })}
+    ${fila(tr("menu.film", "Film"), d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })}
     ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div>` : ""}
   </div>`;
   if (ev.length) avviaHero(ev);

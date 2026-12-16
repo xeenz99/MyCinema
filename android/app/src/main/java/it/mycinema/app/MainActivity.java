@@ -2,7 +2,14 @@ package it.mycinema.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.graphics.drawable.Icon;
+import java.util.ArrayList;
+import java.util.List;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -52,6 +59,17 @@ public class MainActivity extends Activity {
     private volatile boolean videoInCorso = false;
     private boolean schermoInteroAttivo = false;
     private boolean erroreMostrato = false;
+    private volatile boolean inRiproduzione = true;
+    private static final String AZIONE_PIP = "it.mycinema.app.COMANDO_PIP";
+    // pulsanti del riquadro PiP: indietro 10 s, pausa/riprendi, avanti 10 s
+    private final BroadcastReceiver comandiPip = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            String cmd = i.getStringExtra("cmd");
+            if (!"indietro".equals(cmd) && !"avanti".equals(cmd) && !"pausa".equals(cmd)) return;
+            web.evaluateJavascript("window.mycinemaComando&&window.mycinemaComando('" + cmd + "')", null);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,6 +92,9 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
         web.addJavascriptInterface(new Ponte(), "MyCinemaAndroid");
+        IntentFilter filtro = new IntentFilter(AZIONE_PIP);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(comandiPip, filtro, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(comandiPip, filtro);
         web.setWebViewClient(new Navigazione());
         web.setWebChromeClient(new Cromo());
 
@@ -227,11 +248,31 @@ public class MainActivity extends Activity {
                 : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
 
+    private RemoteAction pulsantePip(int icona, String nome, String cmd, int codice) {
+        Intent i = new Intent(AZIONE_PIP).setPackage(getPackageName()).putExtra("cmd", cmd);
+        PendingIntent pi = PendingIntent.getBroadcast(this, codice, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new RemoteAction(Icon.createWithResource(this, icona), nome, nome, pi);
+    }
+
+    private PictureInPictureParams parametriPip() {
+        List<RemoteAction> azioni = new ArrayList<>();
+        azioni.add(pulsantePip(R.drawable.pip_indietro, "Indietro di 10 secondi", "indietro", 1));
+        azioni.add(inRiproduzione ? pulsantePip(R.drawable.pip_pausa, "Pausa", "pausa", 2)
+                : pulsantePip(R.drawable.pip_play, "Riprendi", "pausa", 2));
+        azioni.add(pulsantePip(R.drawable.pip_avanti, "Avanti di 10 secondi", "avanti", 3));
+        return new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).setActions(azioni).build();
+    }
+
+    private void aggiornaPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode()) {
+            try { setPictureInPictureParams(parametriPip()); } catch (Exception e) { /* niente */ }
+        }
+    }
+
     private boolean entraPip() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
         try {
-            PictureInPictureParams p = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build();
-            return enterPictureInPictureMode(p);
+            return enterPictureInPictureMode(parametriPip());
         } catch (Exception e) {
             return false;
         }
@@ -294,6 +335,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void videoInCorso(boolean si) { videoInCorso = si; }
 
+        @JavascriptInterface public void statoRiproduzione(boolean si) {
+            inRiproduzione = si;
+            runOnUiThread(MainActivity.this::aggiornaPip);
+        }
+
         @JavascriptInterface public boolean pipDisponibile() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O; }
 
         @JavascriptInterface public void pip() { runOnUiThread(MainActivity.this::entraPip); }
@@ -348,6 +394,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { unregisterReceiver(comandiPip); } catch (Exception e) { /* niente */ }
         if (web != null) {
             web.removeJavascriptInterface("MyCinemaAndroid");
             web.destroy();

@@ -1685,3 +1685,11 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-web.in-pip .player-comandi, .player-web.in-pip .player-centro, .player-web.in-pip .player-chiudi,
 .player-web.in-pip .player-titolo, .player-web.in-pip .player-salta, .player-web.in-pip .player-prossimo,
 .player-web.in-pip .player-indicatore, .player-web.in-pip .player-pannello { display: none !important; }
+
+/* Riquadro PiP dell'app: sottile barra di avanzamento sotto il video */
+.player-pip-barra { display: none; }
+.player-web.in-pip .player-pip-barra { display: block; position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .25); }
+.player-pip-barra i { display: block; height: 100%; width: 0; background: var(--accento); }
+/* icone ±10 con il numero leggibile anche piccole */
+.player-web [data-azione="indietro"] svg, .player-web [data-azione="avanti"] svg { overflow: visible; }
+.player-centro button[data-azione="indietro"] svg, .player-centro button[data-azione="avanti"] svg { width: 34px; height: 34px; }

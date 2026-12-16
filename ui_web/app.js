@@ -882,13 +882,14 @@ function cardOnline(t, rif) {
 let PLAYER = null, HLS_SCRIPT = null;
 // App Android di MyCinema: espone luminosità e volume veri, schermo acceso, schermo intero e PiP del telefono.
 const ANDROID = (typeof window !== "undefined" && window.MyCinemaAndroid) || null;
+window.mycinemaComando = (cmd) => { if (PLAYER && !PLAYER.chiuso && PLAYER.comando) PLAYER.comando(String(cmd)); };
 const android = (nome, ...arg) => { try { return ANDROID && typeof ANDROID[nome] === "function" ? ANDROID[nome](...arg) : undefined; } catch (e) { return undefined; } };
 // icone del player (SVG, nitide a ogni dimensione)
 const PIC = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
-  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.2 6.3v11.4a.6.6 0 0 1-.95.49L3.1 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49zM20.4 6.3v11.4a.6.6 0 0 1-.95.49L12.3 12.5a.6.6 0 0 1 0-1l7.15-5.69a.6.6 0 0 1 .95.49z" fill="currentColor"/></svg>',
-  avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.8 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L13.75 5.81a.6.6 0 0 0-.95.49zM3.6 6.3v11.4a.6.6 0 0 0 .95.49l7.15-5.69a.6.6 0 0 0 0-1L4.55 5.81a.6.6 0 0 0-.95.49z" fill="currentColor"/></svg>',
+  indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g><text x="12" y="15.4" text-anchor="middle" font-size="8.6" font-weight="800" font-family="Arial, sans-serif" fill="currentColor" stroke="none">10</text></svg>',
+  avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g><text x="12" y="15.4" text-anchor="middle" font-size="8.6" font-weight="800" font-family="Arial, sans-serif" fill="currentColor" stroke="none">10</text></svg>',
   ingranaggio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   schermo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -960,6 +961,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     '<label class="player-traccia" data-player-audio-wrap hidden>Audio <select data-player-audio aria-label="Traccia audio"></select></label>' +
     '<label class="player-traccia" data-player-sottotitoli-wrap hidden>Sottotitoli <select data-player-sottotitoli aria-label="Sottotitoli"></select></label>' +
     '<button type="button" class="player-pannello-voce" data-azione="guarda-tv">' + PIC.tv + '<span>Guarda su TV…</span></button></div>' +
+    '<div class="player-pip-barra" aria-hidden="true"><i></i></div>' +
     '<div class="player-indicatore" hidden aria-live="polite"><span data-indicatore-icona></span><span class="player-indicatore-barra"><i data-indicatore-livello></i></span><b data-indicatore-testo></b></div>' +
     '<div class="player-blocco" hidden><div class="player-blocco-avviso" hidden><button type="button" class="player-sblocca" aria-label="Sblocca i comandi">' + PIC.aperto + '</button><span>Tocca il lucchetto per sbloccare</span></div></div>';
   document.body.appendChild(root);
@@ -980,7 +982,43 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const posizione = stato.offset + video.currentTime;
     tempo.textContent = fmt(posizione) + " / " + fmt(durata);
     barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
+    const pipBarra = $(".player-pip-barra i", root);
+    if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
+    aggiornaSessioneMedia(durata, posizione);
   };
+  // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
+  // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
+  const saltaDi = (secondi) => { video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + secondi)); };
+  const vaiAlSecondo = (assoluto) => {
+    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, Number(assoluto) - stato.offset));
+  };
+  let ultimoStatoMedia = 0;
+  function aggiornaSessioneMedia(durata, posizione) {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+    const ora = Date.now();
+    if (ora - ultimoStatoMedia < 1000) return;
+    ultimoStatoMedia = ora;
+    try {
+      if (durata > 0) navigator.mediaSession.setPositionState({ duration: durata, playbackRate: video.playbackRate || 1,
+                                                              position: Math.max(0, Math.min(durata, posizione)) });
+    } catch (e) { /* niente */ }
+  }
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: nome || "MyCinema", artist: "MyCinema" }); } catch (e) { /* niente */ }
+    const azione = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* non supportata */ } };
+    azione("play", () => video.play().catch(() => {}));
+    azione("pause", () => video.pause());
+    azione("seekbackward", (d) => saltaDi(-((d && d.seekOffset) || 10)));
+    azione("seekforward", (d) => saltaDi((d && d.seekOffset) || 10));
+    azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
+  }
+  stato.comando = (cmd) => {
+    if (cmd === "indietro") saltaDi(-10);
+    else if (cmd === "avanti") saltaDi(10);
+    else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+  };
+  video.addEventListener("play", () => android("statoRiproduzione", true));
+  video.addEventListener("pause", () => android("statoRiproduzione", false));
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
@@ -1542,6 +1580,10 @@ async function chiudiPlayer() {
   if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
   if (stato.lasciaSpegnere) stato.lasciaSpegnere();
   if (stato.pipAndroid) window.removeEventListener("mycinema-pip", stato.pipAndroid);
+  if ("mediaSession" in navigator) {
+    for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
+    try { navigator.mediaSession.metadata = null; } catch (e) { /* niente */ }
+  }
   if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();

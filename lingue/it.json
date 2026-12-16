@@ -551,5 +551,16 @@
   "backup.restore_done": "Fatto: MyCinema si chiude, riaprilo",
   "backup.none_found": "Non trovo backup nella cartella scelta",
   "settings.update_available_title": "MyCinema {version} è disponibile",
-  "settings.update_available_body": "Hai la versione {current}{size}. L'aggiornamento si installa da solo e MyCinema si riapre; impostazioni, visti e libreria restano come sono."
+  "settings.update_available_body": "Hai la versione {current}{size}. L'aggiornamento si installa da solo e MyCinema si riapre; impostazioni, visti e libreria restano come sono.",
+  "backup.restore_description": "Rimette impostazioni, visti e dati di MyCinema com'erano nel giorno scelto. Poi MyCinema si chiude: riaprilo. Per Jellyfin c'è un file LEGGIMI dentro ogni backup.",
+  "backup.backup_date": "Backup del {date}.",
+  "backup.only_profile": "Solo {profile}",
+  "backup.restore_profile_confirm": "Ripristino solo quel profilo? I suoi dati di adesso vengono sostituiti (prima ne salvo una copia). MyCinema si riapre da solo.",
+  "backup.restore": "Ripristina",
+  "backup.restore_date_confirm": "Ripristino i dati di MyCinema del {date}? Quelli di adesso vengono sostituiti. Poi MyCinema si chiude: riaprilo.",
+  "backup.go_back": "Torna indietro",
+  "backup.rollback_data_confirm": "Rimetto i dati di prima dell'aggiornamento? Quelli di adesso finiscono in una copia di sicurezza.",
+  "backup.restore_data": "Rimetti i dati",
+  "backup.rollback_preparing": "Preparo il ritorno: MyCinema si riapre da solo",
+  "web.annulla": "Annulla"
 }

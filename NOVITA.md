@@ -1,4 +1,14 @@
-# Novità della versione 1.8.0-beta.6
+# Novità della versione 1.8.0-beta.7
+
+Settima beta della 1.8.0: lo stesso punto di ripresa su PC, telefono e app, e qualche comodità in più.
+
+- **Stesso punto su tutti i dispositivi:** PC, telefono e app riprendono dallo stesso punto, anche mentre il video è ancora aperto su un altro dispositivo (la posizione si salva ogni 10 secondi). Tornando su una finestra già aperta, Home e schede si aggiornano da sole.
+- **«Continua» riprende l'episodio lasciato a metà** (anche sul telefono), invece di proporre quello dopo; nell'elenco degli episodi quello a metà ha la barra di avanzamento e la scritta «Da riprendere».
+- **Barretta sotto «Continua»** nella scheda di serie e film: mostra a che punto eri arrivato e quanti minuti mancano.
+- **Dopo «Sveglia il PC» MyCinema si riapre appena il PC risponde**, senza più aspettare 20 secondi fissi.
+- **Telefoni collegati riconoscibili:** ogni accesso dice con cosa è entrato (App MyCinema, Chrome, Samsung Internet, icona sulla Home…) e, quando il telefono lo dice, il modello.
+
+## Novità della 1.8.0-beta.6
 
 Sesta beta della 1.8.0: il mini-player, nuovi comandi nel player e qualche comodità in più. L'app Android si aggiorna installandola sopra quella che hai (non serve più disinstallare).
 
@@ -10,11 +20,6 @@ Sesta beta della 1.8.0: il mini-player, nuovi comandi nel player e qualche comod
 - **«Continua a guardare» subito aggiornato** quando chiudi il video.
 - **L'episodio si carica in anticipo:** mentre guardi, il telefono scarica tutto l'episodio che riesce a tenere in memoria (non solo il minuto dopo): se esci di casa e il Wi‑Fi cade, il video continua con quello già caricato.
 - **Il PC si sveglia da solo all'apertura dell'app Android** (e quando ci torni dopo qualche minuto): se dorme si accende mentre l'app carica. Serve il PC collegato col cavo e il telefono sulla rete di casa.
-- **Dopo «Sveglia il PC» MyCinema si riapre appena il PC risponde**, senza più aspettare 20 secondi fissi.
-- **Barretta sotto «Continua»** nella scheda di serie e film: mostra a che punto eri arrivato e quanti minuti mancano.
-- **Stesso punto su tutti i dispositivi:** PC, telefono e app riprendono dallo stesso punto, anche mentre il video è ancora aperto su un altro dispositivo (la posizione si salva ogni 10 secondi). Tornando su una finestra già aperta, Home e schede si aggiornano da sole.
-- **«Continua» riprende l'episodio lasciato a metà** (anche sul telefono), invece di proporre quello dopo; nell'elenco degli episodi quello a metà ha la barra di avanzamento e la scritta «Da riprendere».
-- **Telefoni collegati riconoscibili:** ogni accesso dice con cosa è entrato (App MyCinema, Chrome, Samsung Internet, icona sulla Home…) e, quando il telefono lo dice, il modello.
 - **Più sicurezza:** la notifica «Apri MyCinema sul telefono» non contiene più il PIN.
 
 ## Novità della 1.8.0-beta.5

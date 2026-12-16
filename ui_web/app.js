@@ -127,10 +127,10 @@ function metaTitolo(t) {
   if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
   const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
-  if (t.tipo !== "film" && nSt) parti.push(`<span>${t("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
+  if (t.tipo !== "film" && nSt) parti.push(`<span>${tr("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
-  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${t("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
+  for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${tr("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
   return `<div class="meta">${parti.join("")}</div>`;
 }
 
@@ -183,8 +183,8 @@ function cardEx(t) {
 // «S1 ✓ · S2 3/7 · S3 8 ep»: ogni stagione con i suoi episodi
 function riassuntoStagioni(t) {
   const ps = t.per_stagione || [];
-  if (!ps.length) return t("web.episodes_count", "{count} episodes").replace("{count}", t.totale || t.episodi);
-  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? t("web.season_summary_all_watched", "{count} episodes, all watched").replace("{count}", x.totale) : (x.visti ? t("web.season_summary_progress", "{watched} of {total} watched").replace("{watched}", x.visti).replace("{total}", x.totale) : t("web.episodes_count", "{count} episodes").replace("{count}", x.totale))); }
+  if (!ps.length) return tr("web.episodes_count", "{count} episodes").replace("{count}", t.totale || t.episodi);
+  if (ps.length === 1) { const x = ps[0]; return `S${x.n} · ` + (x.visti >= x.totale && x.totale ? tr("web.season_summary_all_watched", "{count} episodes, all watched").replace("{count}", x.totale) : (x.visti ? tr("web.season_summary_progress", "{watched} of {total} watched").replace("{watched}", x.visti).replace("{total}", x.totale) : tr("web.episodes_count", "{count} episodes").replace("{count}", x.totale))); }
   return ps.map((x) => `S${x.n} ` + (x.totale && x.visti >= x.totale ? "✓" : (x.visti ? `${x.visti}/${x.totale}` : `${x.totale} ep`))).join(" · ");
 }
 function cardContinua(c) {

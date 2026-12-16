@@ -159,7 +159,7 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
     assert 'href="#/genere/${encodeURIComponent(g)}"' in js
     assert 'aria-label="Vedi tutti i titoli:' in js
     assert "function filtraTitoliGenere(" in js and "data-genere-filtro" in js
-    assert "data-genere-altro" in js and "Azzera filtri" in js
+    assert "data-genere-altro" in js and 't("web.genre_reset_filters", "Reset filters")' in js
     assert "metaTitolo(t)" in js and "metaTitolo(t)" in pagine
     assert "function paginaGenere(" in js and "aggiornaHashGenere" in js
     assert "genere-filtro-riga" in css and "overflow-x: auto" in css

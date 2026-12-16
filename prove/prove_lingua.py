@@ -559,8 +559,8 @@ class ProveLingua(unittest.TestCase):
             't("web.genre_sort_title"', 't("web.genre_one_title_found"', 't("web.genre_titles_found"',
             't("web.genre_no_results"', 't("web.genre_reset_filters"', 't("web.genre_discover"',
             't("web.genre_no_other_titles"',
-            't("web.season_count"', 't("web.episodes_count"', 't("web.season_summary_all_watched"',
-            't("web.season_summary_progress"', 'tr("web.minutes_left"', 't("web.see_all_in_section"',
+            'tr("web.season_count"', 'tr("web.episodes_count"', 'tr("web.season_summary_all_watched"',
+            'tr("web.season_summary_progress"', 'tr("web.minutes_left"', 't("web.see_all_in_section"',
             't("web.saga_watched_count"', 't("web.this_title"', 'tr("web.open_episode_pc_aria"',
             'tr("web.watch_episode_aria"',
 

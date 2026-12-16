@@ -206,7 +206,7 @@ def prova_elenco_azioni_dal_telefono():
     remoto = Pagine.p_impostazioni(p, {"_remoto": True})
     assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14"}
     with patch.object(lingua, "lingua_attiva", return_value="en"):
-        errore_solo_pc = lingua.t("server.solo_pc")
+        errore_solo_pc = lingua.t("server.action_pc_only")
         for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
             r = Pagine.fai(p, {"azione": nome, "_remoto": True})
             assert r == {"ok": False, "errore": errore_solo_pc}, (nome, r)

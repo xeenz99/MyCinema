@@ -562,5 +562,15 @@
   "backup.rollback_data_confirm": "Restore the data from before the update? A safety copy of the current data will be made first.",
   "backup.restore_data": "Restore data",
   "backup.rollback_preparing": "Preparing rollback: MyCinema will restart automatically",
-  "web.annulla": "Cancel"
+  "web.annulla": "Cancel",
+  "login.prompt": "Enter the PIN shown on your PC under Settings › MyCinema on your phone.",
+  "login.enter": "Sign in",
+  "login.once": "You only need to enter it once on this phone.",
+  "login.pin": "PIN",
+  "login.wrong_pin": "Incorrect PIN.",
+  "login.unavailable": "Sign-in is temporarily unavailable.",
+  "login.wait_one": "Too many attempts: try again in {minutes} minute.",
+  "login.wait_many": "Too many attempts: try again in {minutes} minutes.",
+  "login.failed": "Sign-in failed",
+  "login.pc_unavailable": "The PC is not responding. Is it turned on?"
 }

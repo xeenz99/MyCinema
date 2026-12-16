@@ -546,6 +546,34 @@ class ProveLingua(unittest.TestCase):
             self.assertTrue(all(k in catalogo for k in chiavi), f"Chiavi mancanti in {codice}.json")
 
 
+    def test_pagina_genere_e_scheda_episodio_localizzate(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        for frammento in (
+            'tr("web.in_arrivo"', 'tr("web.non_sul_pc"', 'tr("web.visto"',
+            'tr("web.da_vedere"', 'tr("web.segna_non_visto"', 'tr("web.segna_visto"',
+            'tr("web.episode_number"', 't("web.genre_filter_type"', 't("web.genre_filter_status"',
+            't("web.genre_filter_where"', 't("web.genre_filter_sort"', 't("web.genre_other_genres"',
+            't("web.genre_sort_rating"', 't("web.genre_sort_year"', 't("web.genre_sort_recent"',
+            't("web.genre_sort_title"', 't("web.genre_one_title_found"', 't("web.genre_titles_found"',
+            't("web.genre_no_results"', 't("web.genre_reset_filters"', 't("web.genre_discover"',
+            't("web.genre_no_other_titles"',
+        ):
+            with self.subTest(frammento=frammento):
+                self.assertIn(frammento, js)
+        for codice in ("it", "en"):
+            with open(os.path.join(radice, "lingue", codice + ".json"), encoding="utf-8") as f:
+                catalogo = json.load(f)
+            self.assertTrue(all(k in catalogo for k in (
+                "web.episode_number", "web.genre_filter_type", "web.genre_filter_status",
+                "web.genre_filter_where", "web.genre_filter_sort", "web.genre_sort_rating",
+                "web.genre_sort_year", "web.genre_sort_recent", "web.genre_sort_title",
+                "web.genre_other_genres", "web.genre_one_title_found", "web.genre_titles_found",
+                "web.genre_no_results", "web.genre_reset_filters", "web.genre_discover",
+                "web.genre_no_other_titles",
+            )), f"Traduzioni genere/episodio mancanti in {codice}.json")
+
     def test_service_worker_offline_usa_etichette_nella_lingua_selezionata(self):
         radice = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(radice, "ui_web", "sw.js"), encoding="utf-8") as f:

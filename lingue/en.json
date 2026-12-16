@@ -1038,5 +1038,21 @@
   "web.switch_profile_confirm": "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.",
   "web.switch_profile_title": "Switch profile",
   "web.separate_profile_confirm": "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. MyCinema restarts automatically.",
-  "web.separate_profile_title": "Separate profile data"
+  "web.separate_profile_title": "Separate profile data",
+  "web.episode_number": "Episode {number}",
+  "web.genre_filter_type": "Type",
+  "web.genre_filter_status": "Status",
+  "web.genre_filter_where": "Where",
+  "web.genre_filter_sort": "Sort",
+  "web.genre_sort_rating": "Rating",
+  "web.genre_sort_year": "Year",
+  "web.genre_sort_recent": "Recently added",
+  "web.genre_sort_title": "Title",
+  "web.genre_other_genres": "Other genres",
+  "web.genre_one_title_found": "1 title found in your library",
+  "web.genre_titles_found": "{count} titles found in your library",
+  "web.genre_no_results": "No titles match these filters",
+  "web.genre_reset_filters": "Reset filters",
+  "web.genre_discover": "Discover",
+  "web.genre_no_other_titles": "No other titles found for this genre."
 }

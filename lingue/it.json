@@ -1038,5 +1038,21 @@
   "web.switch_profile_confirm": "Passo al profilo «{name}»? MyCinema ferma i lavori in sicurezza e si riapre.",
   "web.switch_profile_title": "Cambia profilo",
   "web.separate_profile_confirm": "Prima faccio un backup completo e lo controllo, poi copio visti, lista e dati del telefono nel profilo principale. Gli originali restano dove sono. MyCinema si riapre da solo.",
-  "web.separate_profile_title": "Separa i dati"
+  "web.separate_profile_title": "Separa i dati",
+  "web.episode_number": "Episodio {number}",
+  "web.genre_filter_type": "Tipo",
+  "web.genre_filter_status": "Stato",
+  "web.genre_filter_where": "Dove",
+  "web.genre_filter_sort": "Ordina",
+  "web.genre_sort_rating": "Voto",
+  "web.genre_sort_year": "Anno",
+  "web.genre_sort_recent": "Aggiunti di recente",
+  "web.genre_sort_title": "Titolo",
+  "web.genre_other_genres": "Altri generi",
+  "web.genre_one_title_found": "1 titolo trovato nella tua libreria",
+  "web.genre_titles_found": "{count} titoli trovati nella tua libreria",
+  "web.genre_no_results": "Nessun titolo con questi filtri",
+  "web.genre_reset_filters": "Azzera filtri",
+  "web.genre_discover": "Da scoprire",
+  "web.genre_no_other_titles": "Nessun altro titolo trovato per questo genere."
 }

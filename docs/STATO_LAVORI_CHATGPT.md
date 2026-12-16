@@ -8,7 +8,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- Ultimo commit codice/prove: `1d75df031cacf85511ac50110f5bb83c4ee5b16b`; documentazione riallineata a beta.10 nei commit `ffeb9e1224c1245cefe3e613ecc5e154bb055cb7` e `6857e9b9476b67163f13ae6c08919cec1c9b664c` (eliminato l'ultimo riferimento hardening beta.9 rimasto nelle istruzioni).
+- Ultimo commit codice/prove prima del nuovo blocco di localizzazione: `1d75df031cacf85511ac50110f5bb83c4ee5b16b`; documentazione riallineata a beta.10 nei commit `ffeb9e1224c1245cefe3e613ecc5e154bb055cb7` e `6857e9b9476b67163f13ae6c08919cec1c9b664c` (eliminato l'ultimo riferimento hardening beta.9 rimasto nelle istruzioni).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
 - Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
@@ -34,6 +34,7 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 - Non è ancora stato completato codice di questa funzione. Il ramo va riallineato alla base richiesta in modo controllato prima di iniziare le modifiche.
 
 ## Blocco 24 — correzione CI
+- Nuovo lavoro di localizzazione in corso: `ui_web/app.js` aveva ancora testi hardcoded nella pagina di filtro per genere (etichette, ordinamenti, conteggio risultati, stato vuoto e sezione «Da scoprire») e nella scheda episodio (stato, numero episodio e pulsante visto/non visto). Sono stati sostituiti con chiavi `web.*` e aggiunte 16 traduzioni IT/EN; aggiunta prova mirata in `prove/prove_lingua.py`.
 - Run `49799838750` sul commit `536ece367258380391c96cc85f93591be601f9e2`, ROSSA per due problemi indipendenti: `prove_sicurezza_ui_web.py` confrontava un messaggio solo italiano mentre il runner Windows usa la lingua inglese; `foto_web.py` eseguiva `--dump-dom` senza attesa esplicita del completamento delle chiamate asincrone, perciò l'audit non vedeva i testi della pagina Impostazioni nel DOM. Il motivo temporale è un'ipotesi: gli screenshot delle pagine Impostazioni sono stati creati, mentre il comando separato `--dump-dom` non attendeva esplicitamente la fine del caricamento. Cataloghi, prove lingua, suite e controlli Tailscale/generi erano verdi.
 - Correzione in corso: l'asserzione sicurezza confronta `lingua.t("server.solo_pc")`, verificando la traduzione attiva; l'audit DOM aggiunge un'attesa headless esplicita di 20 secondi prima di controllare il markup renderizzato.
 - Run rossa analizzata: `49788260192`, commit testato `fe29cad3d6abd9ac7f6fe20a1fcb8e05d656c1bb`.

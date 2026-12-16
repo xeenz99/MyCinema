@@ -519,15 +519,15 @@ function disegnaEpisodi() {
 function schedaEpisodio(st, e) {
   if (!e) return;
   const s = SERIE, dati = { serie: s.id, st: st.n, ep: e.n };
-  const stato = e.arrivo ? "In arrivo" : (!e.hai ? "Non ce l'hai sul PC" : (e.visto ? "Visto" : "Da vedere"));
+  const stato = e.arrivo ? tr("web.in_arrivo", "Upcoming") : (!e.hai ? tr("web.non_sul_pc", "Not on your PC") : (e.visto ? tr("web.visto", "Watched") : tr("web.da_vedere", "To watch")));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
-    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}, episodio ${e.n}</span>
+    <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? t("web.specials", "Specials") : `${t("web.season", "Season")} ${st.n}`}, ${tr("web.episode_number", "Episode {number}").replace("{number}", e.n)}</span>
       ${e.data ? `<span>${esc(e.data)}</span>` : ""}${e.durata ? `<span>${e.durata} min</span>` : ""}<span class="chip">${stato}</span></div>
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
-      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? "Segna come da vedere" : "Segna come visto"}</button>` : ""}
+      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
       ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
@@ -769,29 +769,29 @@ function paginaGenere(genere) {
       .map((g) => [norm(g), g]))).values()].sort((a, b) => a.localeCompare(b, "it"));
     const opzioni = (chiave, voci, corrente) => `<div class="genere-filtro-riga"><b>${chiave}</b><div class="filtri">${voci.map(([k, n]) =>
       `<button type="button" data-genere-filtro="${chiave.toLowerCase()}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
-    const tipi = [["tutti", "Tutti"], ["film", "Film"], ["serie", "Serie TV"], ["anime", "Anime"]];
-    const stati = [["tutti", "Tutti"], ["da_vedere", "Da vedere"], ...(f.tipo === "film" ? [] : [["in_corso", "In corso"]]), ["visti", "Visti"]];
-    const dove = d.tmdb ? [["pc", "Sul PC"], ["scoperta", "Anche da scoprire"]] : [["pc", "Sul PC"]];
-    const ordinamenti = [["voto", "Voto"], ["anno", "Anno"], ["recenti", "Aggiunti di recente"], ["titolo", "Titolo"]];
+    const tipi = [["tutti", t("web.tutti", "All")], ["film", t("menu.film", "Movies")], ["serie", t("menu.serie_tv", "TV Shows")], ["anime", t("menu.anime", "Anime")]];
+    const stati = [["tutti", t("web.tutti", "All")], ["da_vedere", t("web.da_vedere", "To watch")], ...(f.tipo === "film" ? [] : [["in_corso", t("web.in_corso", "In progress")]]), ["visti", t("web.visti", "Watched")]];
+    const dove = d.tmdb ? [["pc", t("web.sul_pc", "On PC")], ["scoperta", t("web.genre_discover", "Discover")]] : [["pc", t("web.sul_pc", "On PC")]];
+    const ordinamenti = [["voto", t("web.genre_sort_rating", "Rating")], ["anno", t("web.genre_sort_year", "Year")], ["recenti", t("web.genre_sort_recent", "Recently added")], ["titolo", t("web.genre_sort_title", "Title")]];
     const selezionati = new Set(f.altri.map(norm));
-    const chips = altri.length ? `<div class="genere-filtro-riga"><b>Altri generi</b><div class="chip-generi">${altri.map((g) =>
+    const chips = altri.length ? `<div class="genere-filtro-riga"><b>${t("web.genre_other_genres", "Other genres")}</b><div class="chip-generi">${altri.map((g) =>
       `<button type="button" data-genere-altro="${esc(g)}" class="${selezionati.has(norm(g)) ? "attivo" : ""}" aria-pressed="${selezionati.has(norm(g))}">${esc(g)}</button>`).join("")}</div></div>` : "";
     const scoperta = f.dove === "scoperta" && d.tmdb ? (d.scoperta || []) : [];
     contenuto.innerHTML = `<div class="pagina pagina-elenco pagina-genere">
       <h1>${esc(genere)}</h1>
-      <div class="sottotitolo">${lista.length} ${lista.length === 1 ? "titolo trovato" : "titoli trovati"} nella tua libreria</div>
+      <div class="sottotitolo">${lista.length === 1 ? t("web.genre_one_title_found", "1 title found in your library") : t("web.genre_titles_found", "{count} titles found in your library").replace("{count}", lista.length)}</div>
       <div class="genere-filtri">
-        ${opzioni("Tipo", tipi, f.tipo)}
-        ${opzioni("Stato", stati, f.stato)}
-        ${opzioni("Dove", dove, f.dove)}
-        ${opzioni("Ordina", ordinamenti, f.ordina)}
+        ${opzioni(t("web.genre_filter_type", "Type"), tipi, f.tipo)}
+        ${opzioni(t("web.genre_filter_status", "Status"), stati, f.stato)}
+        ${opzioni(t("web.genre_filter_where", "Where"), dove, f.dove)}
+        ${opzioni(t("web.genre_filter_sort", "Sort"), ordinamenti, f.ordina)}
         ${chips}
       </div>
       ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>`
-        : `<div class="vuoto vuoto-piccolo" role="status"><h2>Nessun titolo con questi filtri</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">Azzera filtri</button></div>`}
-      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>Da scoprire <span class="mini">${scoperta.length}</span></h2>
+        : `<div class="vuoto vuoto-piccolo" role="status"><h2>${t("web.genre_no_results", "No titles match these filters")}</h2><button type="button" class="b b-vetro b-piccolo" id="b-genere-reset">${t("web.genre_reset_filters", "Reset filters")}</button></div>`}
+      ${scoperta.length ? `<section class="genere-scoperta" id="genere-scoperta"><h2>${t("web.genre_discover", "Discover")} <span class="mini">${scoperta.length}</span></h2>
         <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
-      ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>Da scoprire</h2><p class="spiega">${esc(d.errore_scoperta || "Nessun altro titolo trovato per questo genere.")}</p></section>` : ""}
+      ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>${t("web.genre_discover", "Discover")}</h2><p class="spiega">${esc(d.errore_scoperta || t("web.genre_no_other_titles", "No other titles found for this genre."))}</p></section>` : ""}
     </div>`;
     $$("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
       const [k, v] = b.dataset.genereFiltro.split(":");

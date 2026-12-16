@@ -100,6 +100,40 @@ class ProveLingua(unittest.TestCase):
                 with self.subTest(lingua=codice, chiave=chiave):
                     self.assertEqual(lingua.t(chiave), valori[indice])
 
+    def test_impostazioni_web_localizzate_in_italiano_e_inglese(self):
+        radice = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(radice, "ui_web", "pagine.js"), encoding="utf-8") as f:
+            js = f.read()
+        inizio = js.index("P.impostazioni =")
+        fine = js.index("// ================================================================== profili", inizio)
+        blocco = js[inizio:fine]
+        richieste = (
+            "settings.libreria", "settings.cartella_film", "settings.avvio", "settings.avvio_desc",
+            "settings.sfondo", "settings.recupera_nuovi", "settings.jellyfin_tema",
+            "settings.riavvia_jellyfin", "settings.mentre_guardi", "settings.auto_cancella",
+            "settings.film_finiti", "settings.cestino", "settings.notifiche_windows",
+            "settings.notifiche_telefono", "settings.ntfy_istruzioni", "settings.riepilogo",
+            "settings.backup_auto", "settings.aggiornamenti", "settings.installa_update",
+            "settings.cartella_dati", "settings.github", "settings.sezioni"
+        )
+        for chiave in richieste:
+            with self.subTest(chiave=chiave):
+                self.assertIn(f't("{chiave}"', blocco)
+        with open(os.path.join(radice, "lingue", "it.json"), encoding="utf-8") as f:
+            it = json.load(f)
+        with open(os.path.join(radice, "lingue", "en.json"), encoding="utf-8") as f:
+            en = json.load(f)
+        for chiave, italiano, inglese in (
+            ("settings.cartella_film", "Cartella dei film e delle serie", "Movies and TV folders"),
+            ("settings.avvio", "Avvia con Windows", "Start with Windows"),
+            ("settings.cestino", "Nel Cestino", "Recycle Bin"),
+            ("settings.riepilogo", "Riepilogo della domenica sera", "Sunday evening summary"),
+            ("settings.telefono", "MyCinema sul telefono", "MyCinema on your phone"),
+            ("settings.backup", "Backup", "Backup"),
+        ):
+            self.assertEqual(it[chiave], italiano)
+            self.assertEqual(en[chiave], inglese)
+
     def test_ricaduta_lingua_scelta_italiano_e_chiave(self):
         with patch.object(lingua, "lingua_attiva", return_value="en"), \
              patch.object(lingua, "_carica", side_effect=lambda c: {

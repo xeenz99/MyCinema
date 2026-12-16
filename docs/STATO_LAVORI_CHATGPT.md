@@ -4,7 +4,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Sessione e branch
 - Branch di lavoro: `chatgpt/blocco-24`.
-- Ultimo commit di sviluppo: `439e01024065c203e4e5eb7f0c5acd963e14b2e2` — limita la traduzione automatica ai campi messaggio, senza toccare i titoli dei contenuti.
+- Ultimo commit di sviluppo: `30baf0c8dae0ba1fc580722db93b88baf23195e0` — completa la mappa dei messaggi server che mancava in un aggiornamento precedente.
 - Ultimo commit di codice precedente: `ee547f00804769a13ab2470dae86bcdb6c8b3bcd` — rende stabile la prova delle copie simultanee in CI. Il file di stato è stato creato nel commit `e88cfe68`.
 - Branch hardening remoto verificato: `hardening/stabilita-1.7.x` @ `fc9061a6d631892d76b79224eac1a923fe000b00`. Non ancora integrato: l'integrazione è prevista solo dopo il completamento del Blocco 24.
 - Questo documento è stato creato perché non era presente nel branch.
@@ -45,7 +45,8 @@ Ultimo aggiornamento: 2026-12-16
 - [x] Localizzate altre etichette della web app: stagioni e progress bar, pulsanti film, ricerca per genere/persona, schede di cast, messaggi TMDB, controllo tracce, aggiornamento e finestra rollback; aggiornati i cataloghi IT/EN e aggiunte prove di regressione. Commit `7afc53c`, `7be91e4`, `2479ab0`, `b2f7ccc`, `8ca596a`, `4a1e677`, `e75c300`.
 - [x] Aggiornate le prove di accessibilità che verificavano le vecchie stringhe italiane letterali: progress bar, nome dei caroselli, cast, salvataggio stato episodi, calendario e link della lista «Da recuperare». Commit `c347f33`, `15a5aa3`, `f6009be`.
 - [x] Localizzati i testi della diagnostica server (Jellyfin, rete, interfacce di ascolto, firewall, profilo rete, Tailscale e accelerazione video) e il riepilogo rete/dispositivi; aggiunte 84 chiavi IT/EN e prove dedicate. Commit `72bf7dc`, `3f29cda`.
-- [x] Aggiunto un traduttore mirato per messaggi applicativi noti nelle risposte GET/POST del server (errori, messaggi, stati e testi), senza tradurre i nomi dei film/serie; aggiunte 18 chiavi e prove dedicate. Commit `247ba29`, `aa8b901`, `439e010`.
+- [x] Aggiunto un traduttore mirato per messaggi applicativi noti nelle risposte GET/POST del server (errori, messaggi, stati e testi), senza tradurre i nomi dei film/serie; aggiunte 18 chiavi e prove dedicate. Commit `247ba29`, `aa8b901`, `439e010`, `30baf0c`.
+- [x] Completata la mappa delle 18 chiavi server: la prima modifica aveva aggiunto i cataloghi e le prove, ma non le corrispondenti voci nella mappa runtime; corretto con commit `30baf0c`.
 - [x] La diagnostica firewall Jellyfin scadeva ripetutamente dopo 8 secondi sui runner Windows (TimeoutExpired in `Get-NetFirewallRule`); portato il limite a 20 secondi e aggiunta prova mirata del timeout e del fallback sicuro. Commit `eada0dc`.
 
 ## Da completare — punto per punto
@@ -72,7 +73,7 @@ Ultimo aggiornamento: 2026-12-16
 
 ## Ultimo aggiornamento di sessione
 - Roadmap condivisa aggiornata nel commit documentale `d28a4a8` con piano 1.8.0, beta.4–beta.6 e lista di riserva R1–R7 (esclusa dalla 1.8.0).
-- Dopo il commit `439e010` continuare l'audit dei messaggi server restituiti dalle azioni e delle notifiche; controllare le run recenti senza attenderle. non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
+- Dopo il commit `30baf0c` continuare l'audit dei messaggi server restituiti dalle azioni e delle notifiche; controllare le run recenti senza attenderle. non dichiarare completato il Blocco 24 finché l'audit e una CI verde non sono confermati.
 
 ## Vincoli operativi
 - Lavorare solo su `chatgpt/blocco-24` finché non diversamente richiesto.

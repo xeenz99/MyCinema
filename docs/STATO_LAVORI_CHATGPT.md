@@ -8,9 +8,9 @@ Ultimo aggiornamento: 2026-12-16 — istruzioni finali fino a lunedì
 
 ## Branch e commit
 - Branch attivo per l'ordine dei lavori: `chatgpt/blocco-24`.
-- HEAD aggiornato: `469f4f6a17ba959b4aaa5d0b1cccc0f307d8bcca` (regole beta.10 e divieto riattivazione zoom col pizzico) (estensione prove profili; genitore `0db73880f65ab6bc1c9464c1d62ed0584c2e6a07`).
+- HEAD aggiornato: `db0a3105a308839fa38482a85deccc952780aee3` (registro aggiornato dopo beta.10).
 - Branch `chatgpt/consigliati` esiste già ma era stato creato sulla base hardening prima della correzione delle istruzioni. Non spostarlo con force-push; va ricostruita in sicurezza la storia affinché includa Blocco 24 e hardening attuale, come richiesto. Vedi DUBBI nel rapporto Claude.
-- Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `010e9bba13058b64c6e05dc33b9968188c06d3be` (beta.9, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
+- Hardening attuale confermato da GitHub: `origin/hardening/stabilita-1.7.x` @ `b14ed86d8f7cb7da017697e97dc8bb7aad20f08e` (beta.10, pubblicata da Claude). Prima di iniziare ogni blocco, riverificare e integrare nuovamente l'hardening aggiornato.
 - Non è stato eseguito alcun merge in hardening, né tag o release.
 
 ## Ordine vincolante

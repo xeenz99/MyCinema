@@ -1217,3 +1217,7 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - 3ca6ab2 propaga la lingua tra client aperti e rinvia gli aggiornamenti durante player o modali. Verifiche locali Node ed Edge.
 - La preparazione della candidata registra note, limiti e prove manuali. Nessun cambiamento ai workflow in questo passaggio.
 - af6b9f5 prepara note e versione candidata. 6c2a4fa normalizza il fine file CSS dopo l’integrazione. Collaudo completo #1080 avviato su 6c2a4fa.
+
+- 397ea5a registra #1080 e il backup verificato. Il controllo separato Jellyfin segnala una discordanza sul testo dell’indirizzo IP, corretta con chiave dedicata IT/EN e riprovata in locale.
+- [123a5d9](https://github.com/xeenz99/MyCinema/commit/123a5d9) registra l’estensione P1 in roadmap.
+- [9d98227](https://github.com/xeenz99/MyCinema/commit/9d98227), P1 beta.14: titoli e anni distinti, correzione manuale persistente, anteprima e rinomina con recupero, continuità dell’identità locale e degli stati Jellyfin, blocco delle cancellazioni concorrenti. Prove mirate e grafiche locali con dati simulati. Nuova candidata al collaudo completo, pubblicazione sospesa. Nessuna modifica ai workflow.

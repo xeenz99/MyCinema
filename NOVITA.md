@@ -2,10 +2,14 @@
 
 ## Novità
 
+- Da PC, «Correggi identificazione» permette di scegliere il risultato TMDB per film, serie TV e anime. Cerca per titolo, anno o ID. MyCinema memorizza l’ID e aggiorna la scheda preservando cronologia e posizione. Puoi confermare la correzione dei nomi dopo aver visto l’anteprima oppure salvare i soli metadati.
+
 - I client MyCinema aperti adottano la lingua scelta sul server senza ricaricare la pagina. Un cambio ricevuto durante la visione viene applicato dopo la chiusura del player.
 - La Home traduce anche le etichette dei contenuti in evidenza. La pagina Attività traduce l’esito e la data del backup.
 
 ## Correzioni
+
+- L’identificazione automatica delle serie rifiuta i risultati che coincidono soltanto come prefisso. I risultati ambigui finiscono in «Da controllare». Per la rinomina la numerazione resta quella dei file sul disco.
 
 - Il player distingue un episodio realmente assente da un errore temporaneo di Jellyfin. Può recuperare una sessione o un identificativo scaduto senza perdere la posizione.
 - Durante un errore, il messaggio e «Riprova» rimangono separati dalla rotella, dai pulsanti centrali e dagli avvisi di riproduzione.
@@ -23,7 +27,8 @@ Prima di installare fai un backup da MyCinema. Annota la versione di Jellyfin e 
 1. **PC** e **Telefono**, prioritario. Apri **Impostazioni → Generale → Lingua** su PC, lasciando aperti browser e app Android. Passa a inglese, poi torna a italiano dall’app. Entro circa otto secondi gli altri client visibili devono aggiornare le etichette senza riavvio. Segnala menu rimasti nella lingua precedente o sfondo che sparisce.
 2. **TV** e **Telefono**, prioritario. In Jellyfin sulla TV riprendi un episodio più recente della stessa serie e fermati dopo qualche minuto. Sul telefono apri **Home → Continua a guardare**. Controlla che l’episodio proposto sia quello appena guardato e che il tempo coincida. Segnala stagione, episodio e scostamento se sbaglia.
 3. **Telefono**, prioritario. Apri un episodio, riduci il player, passa a un’altra app e torna dopo un minuto. Se compare un errore, premi **Riprova**. La riproduzione deve ripartire dalla posizione precedente e il messaggio deve restare leggibile. Segnala spinner o comandi sovrapposti, loop del tentativo o perdita di posizione.
-4. **TV**, facoltativo. Nel client Jellyfin originale apri un episodio che prima mostrava **Salta intro** e ripeti il controllo ai titoli di coda per **Prossimo episodio**. Segnala quale comando manca, modello del dispositivo, versione del client e episodio.
+4. **PC**, prioritario. Apri **Anime → Attack on Titan → Correggi identificazione**. Cerca il titolo e seleziona la serie principale, verificando nome e anno. Controlla copertina, trame e stagioni, poi riapri la scheda. Segnala se ricompare Junior High o se cambia la posizione di ripresa. Per verificare la rinomina, usa prima un contenuto di prova: chiudi la riproduzione, controlla vecchi e nuovi percorsi, conferma e attendi la scansione Jellyfin. Verifica che il video riparta dallo stesso punto e che gli episodi già visti siano ancora segnati.
+5. **TV**, facoltativo. Nel client Jellyfin originale apri un episodio che prima mostrava **Salta intro** e ripeti il controllo ai titoli di coda per **Prossimo episodio**. Segnala quale comando manca, modello del dispositivo, versione del client e episodio.
 
 ## Problemi noti
 
@@ -205,3 +210,5 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Tornare avanti dopo un ritorno:** se torni alla versione precedente e poi scegli di nuovo questa, ora riparte davvero (prima restava sulla precedente finché non reinstallavi).
 - **Registro più utile:** backup e ripristini riusciti lasciano una riga con nome del backup, numero di file e durata, senza percorsi personali.
 - **Pagina dell'attore più precisa:** solo titoli in cui è davvero nel cast (niente comparse non accreditate o spezzoni d'archivio); i ruoli di voce sono indicati come «(voce)».
+
+La rinomina si esegue dal PC. Se Jellyfin è presente, serve un accesso amministratore per conservare i progressi di tutti gli utenti e i file in riproduzione restano esclusi. La funzione può lasciare file accessori non riconosciuti nella cartella originale. Se uno spostamento viene interrotto, riapri «Correggi identificazione» e seleziona «Ripristina una rinomina interrotta».

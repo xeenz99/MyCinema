@@ -4,6 +4,10 @@
 
 ## In collaudo · 1.8.0-beta.14
 
+- Aggiunta «Correggi identificazione» su PC con scelta di un risultato TMDB e associazione durevole per ID. Ricerca per titolo, anno o ID, con dettagli di stagioni ed episodi. Anteprima dei percorsi, conferma separata, protezione contro sovrascritture e ripristino degli spostamenti interrotti. Identità locale e progressi Jellyfin conservati.
+- La rinomina automatica mette in revisione associazioni ambigue e spin-off. La pulizia automatica aspetta la conclusione della correzione e la conferma dei progressi trasferiti, rispettando la preferenza attiva.
+- Il riconoscimento automatico delle serie evita la corrispondenza per semplice prefisso: Attack on Titan e Junior High restano distinti.
+
 - Recupero limitato delle sessioni e degli ID Jellyfin su percorso esatto. Errori di rete distinti dai contenuti mancanti. Overlay d’errore separato dagli altri comandi.
 - Selezione della visione più recente di Jellyfin prima di deduplicare gli episodi della stessa serie.
 - Propagazione della lingua sui client aperti senza ricaricare il player. Tradotte le etichette Home e gli esiti di backup in Attività.

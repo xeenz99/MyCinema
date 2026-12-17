@@ -504,9 +504,12 @@ function collegaFile() {
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
 async function puntoDaRiprendere(cerca, cosa = "") {
+  const azioni = $(".scheda-info .azioni");
+  if (!azioni) return;
   let h;
   try { h = await homeFresca(); } catch (e) { return; }
-  const c = ((h && h.continua) || []).find(cerca), azioni = $(".scheda-info .azioni");
+  if (azioni !== $(".scheda-info .azioni")) return;
+  const c = ((h && h.continua) || []).find(cerca);
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
   if (!c || !pct || !azioni || $(".riprendi-punto")) return;
   azioni.insertAdjacentHTML("afterend", `<div class="riprendi-punto"><span class="barra-vista" role="progressbar" aria-label="Punto in cui ti eri fermato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
@@ -514,12 +517,17 @@ async function puntoDaRiprendere(cerca, cosa = "") {
 }
 
 // ------------------------------------------------------------------ scheda serie
-let SERIE = null, STAGIONE = null;
-async function paginaSerie(id) {
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
+let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
+async function paginaSerie(id, { silenziosa = false } = {}) {
+  const richiesta = ++RICHIESTA_SERIE;
+  const corrente = () => richiesta === RICHIESTA_SERIE && rotta().pagina === "serie" && rotta().arg === id;
+  if (!silenziosa) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
   let s;
-  try { s = await api("/api/serie?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
-  if (s.errore) return errorePagina(new Error(s.errore));
+  try { s = await api("/api/serie?id=" + encodeURIComponent(id)); }
+  catch (e) { if (corrente() && !silenziosa) errorePagina(e); return; }
+  if (!corrente()) return;
+  if (s.errore) { if (!silenziosa) errorePagina(new Error(s.errore)); return; }
+  const y = contenuto.scrollTop;
   SERIE = s;
   const prossimo = s.prossimo_da_vedere;
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
@@ -566,6 +574,7 @@ async function paginaSerie(id) {
   if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep));
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
+  if (silenziosa) contenuto.scrollTop = y;
 }
 function disegnaStagioni() {
   const s = SERIE;
@@ -689,13 +698,13 @@ async function segnaVisto(stN, eps, visto) {
 }
 async function extra(tipo, id) {
   if (!id) return;
+  const b = $("#b-trailer"), el = $("#dove");
   try {
     const x = await api(`/api/extra?tipo=${tipo}&id=${id}`);
+    if (b !== $("#b-trailer") || el !== $("#dove")) return;
     if (x.trailer) {
-      const b = $("#b-trailer");
       if (b) { b.hidden = false; b.onclick = () => apriUrl(x.trailer); }
     }
-    const el = $("#dove");
     if (el && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 6);
       el.innerHTML = s.length ? `<span>${tr("web.also_on", "Also on")}</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
@@ -706,10 +715,10 @@ async function extra(tipo, id) {
 // ------------------------------------------------------------------ cast (persone)
 async function mostraCast(tipo, id) {
   if (!id) return;
+  const el = $("#cast");
   let r;
   try { r = await api(`/api/pagina?nome=cast&tipo=${tipo}&id=${id}`); } catch (e) { return; }
-  const el = $("#cast");
-  if (!el || !r.cast || !r.cast.length) return;
+  if (!el || el !== $("#cast") || !r.cast || !r.cast.length) return;
   el.innerHTML = fila(tr("web.cast", "Cast"), r.cast, (a) => `<a class="persona" href="#/persona/${a.id}">
     <span class="faccia">${a.foto ? `<img src="${esc(conChiave(a.foto))}" alt="" loading="lazy">` : `<span class="iniziali">${esc(a.nome.split(" ").map((x) => x[0]).slice(0, 2).join(""))}</span>`}</span>
     <span class="nome">${esc(a.nome)}</span><span class="ruolo">${esc(a.ruolo)}${a.episodi ? ` · ${a.episodi} ep` : ""}</span></a>`, { descrizione: tr("web.cast_description", "Actors and people involved in this title") });

@@ -9,6 +9,8 @@
 - Pendenti su dispositivo/emulatore: PiP, tasti volume, luminosità, pagina offline e wake, APK/PC di versioni miste, upgrade APK. Pendenti domestici precedenti: S02E04/S02E05 seek/retry e misura del rendering; nessun intervento sul PC reale.
 - Prossimo passo (Astra High): acquisire l'esito cumulativo e verificare la firma del relativo APK contro beta.16 con `apksigner verify --print-certs`. Proseguire con journal e recupero dopo arresto durante la sostituzione dei sorgenti. File principali: `MainActivity.java`, `ponte_web.js`, `ui_web/sw.js`, `core/aggiornamenti.py`. Audit prove chiuso; [WebView2 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50167442271) ereditato.
 
+- CI staging iniziale: il mock non intercettava la destinazione canonica del runner Windows. Allineata la radice della fixture al percorso risolto, mantenute le verifiche di errore e ripristino. CI ponte iniziale: APK/installer e prova finestra desktop verdi; job schermate fallito per download icona PWA. Causa dell'intermittenza da confermare sulla cumulativa.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

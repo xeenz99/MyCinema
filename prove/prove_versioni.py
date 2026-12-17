@@ -256,7 +256,7 @@ class ProveInstallazione(unittest.TestCase):
         import tempfile
         import zipfile
         with tempfile.TemporaryDirectory() as cartella:
-            base = Path(cartella)
+            base = Path(cartella).resolve()
             app = base / "app.py"
             configurazione = base / "config.json"
             app.write_bytes(b"versione precedente")

@@ -81,5 +81,50 @@ const reset = () => {
         self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
 
 
+    def test_errore_player_esclude_caricamento_e_conto_successivo(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        errore = app[app.index("function messaggioPlayerErrore(testo) {"):
+                     app.index("async function chiudiSessionePlayer(")]
+        toggle = next(r.strip() for r in app.splitlines()
+                      if 'root.classList.toggle("in-caricamento"' in r)
+        reset = app[app.index('    $("#player-errore", root).hidden = true;'):
+                    app.index('    $("#player-errore", root).hidden = true;') + 200]
+        reset = reset[:reset.index("    try {")]
+        script = """
+const assert = require("node:assert/strict");
+const classi = new Set(["in-caricamento"]);
+const root = {classList: {add: x => classi.add(x), remove: x => classi.delete(x),
+  contains: x => classi.has(x), toggle: (x, v) => v ? classi.add(x) : classi.delete(x)}};
+const msg = {};
+const box = {hidden: true, closest: () => root, querySelector: () => msg};
+const $ = () => box;
+let cancellazioni = 0;
+const PLAYER = {root, nascondiProssimo: () => cancellazioni++};
+const pronto = false;
+""" + errore + """
+messaggioPlayerErrore("Riprova");
+assert.equal(box.hidden, false);
+assert.equal(msg.textContent, "Riprova");
+assert.equal(cancellazioni, 1);
+assert.equal(classi.has("in-errore"), true);
+assert.equal(classi.has("in-caricamento"), false);
+""" + toggle + """
+assert.equal(classi.has("in-caricamento"), false);
+""" + reset + """
+assert.equal(box.hidden, true);
+assert.equal(classi.has("in-errore"), false);
+assert.equal(classi.has("in-caricamento"), true);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True,
+                                    capture_output=True, timeout=30, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+        css = (Path(__file__).resolve().parents[1] / "ui_web" / "app.css").read_text(encoding="utf-8")
+        for selettore in ("player-carica", "player-centro", "player-salta", "player-prossimo", "player-pip-barra"):
+            self.assertIn(".player-web.in-errore ." + selettore, css)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1487,7 +1487,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (az === "pip") attivaPip();
     else if (az === "rotazione") cambiaRotazione();
     else if (az === "mini") riduciPlayer(true);
-    else if (az === "schermo") { if (cornicePc()) alternaSchermoIntero(root); else if (document.fullscreenElement) esciSchermoIntero(); else schermoInteroOrizzontale(root); }
+    else if (az === "schermo") comandoSchermoPlayer(root, video);
     else if (az === "guarda-tv") {
       const datiTv = Object.assign({}, stato.dati);
       const nomeTv = stato.nome;
@@ -2098,6 +2098,29 @@ async function schermoInteroPc(si) {
 function alternaSchermoIntero(root) {
   if (cornicePc()) return schermoInteroPc(!PC_PIENO);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else root.requestFullscreen?.().catch(() => {});
+}
+// Safari su iPhone consente lo schermo intero nativo del video anche quando
+// non consente quello del contenitore. Il comando deve restare sincrono al tocco.
+function comandoSchermoPlayer(root, video) {
+  if (cornicePc()) return alternaSchermoIntero(root);
+  if (document.fullscreenElement) return esciSchermoIntero();
+  if (!ANDROID && !appSchermoIntero()) {
+    const nativo = video && typeof video.webkitEnterFullscreen === "function";
+    if (nativo && video.webkitDisplayingFullscreen) {
+      try { video.webkitExitFullscreen(); } catch (e) { /* video ancora utilizzabile */ }
+      return;
+    }
+    if (nativo && (!root.requestFullscreen || document.fullscreenEnabled === false)) {
+      try {
+        video.webkitEnterFullscreen();
+        return;
+      } catch (e) {
+        // Il video puo' non essere ancora pronto. Non chiudere il player.
+        return;
+      }
+    }
+  }
+  return schermoInteroOrizzontale(root);
 }
 function esciSchermoIntero() {
   if (PC_PIENO) schermoInteroPc(false);

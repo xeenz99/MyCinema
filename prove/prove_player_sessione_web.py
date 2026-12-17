@@ -15,6 +15,8 @@ class ProveSessioneWeb(unittest.TestCase):
                       app.index("  $('[data-player-riprova]', root).onclick = riprova;")]
         ping = app[app.index("  function pingaPosizione(uscendo = false) {"):
                    app.index('  video.addEventListener("pause", () => { if (video.currentSrc')]
+        posizione = app[app.index("function posizioneFinalePlayer("):
+                        app.index("async function passaEpisodioPlayer(")]
         script = """
 const assert = require("node:assert/strict");
 let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci;
@@ -27,15 +29,16 @@ const chiudiSessionePlayer = (sid, beacon, pos) => {
 };
 const avviaFlusso = async da => { avvii.push(da); stato.sid = "nuova"; };
 let richieste;
-const fetch = () => new Promise(ok => richieste.push(ok));
+const fetch = url => { assert.match(url, /[?&]pos=105\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
 const reset = () => {
   stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false };
   PLAYER = stato;
   video = { currentSrc: "flusso", currentTime: 85, paused: true, readyState: 1 };
+  stato.video = video;
   document = { hidden: false };
   chiuse = []; avvii = []; messaggi = []; attese = []; sganci = 0; richieste = [];
 };
-""" + riprova + ping + """
+""" + posizione + riprova + ping + """
 (async () => {
   reset();
   const a = riprova(), b = riprova();

@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 class ProvePassaggioEpisodio(unittest.TestCase):
@@ -11,16 +12,32 @@ class ProvePassaggioEpisodio(unittest.TestCase):
             self.skipTest("Node non disponibile")
         sorgente = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         self.assertIn("await passaEpisodioPlayer(stato, info.prossimo, sganciaFlusso, avviaFlusso)", sorgente)
-        self.assertIn("await chiudiSessionePlayer(sid, false, posizione);\n  stato.root.remove();", sorgente)
         self.assertIn("stato.posizione = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);", sorgente)
         inizio = sorgente.index("function posizioneFinalePlayer(")
         fine = sorgente.index("async function apriPlayer(", inizio)
-        script = sorgente[inizio:fine] + """
+        inizio_chiusura = sorgente.index("async function chiudiPlayer(")
+        fine_chiusura = sorgente.index("// ------------------------------------------------------------------ Guarda su", inizio_chiusura)
+        script = sorgente[inizio:fine] + sorgente[inizio_chiusura:fine_chiusura] + """
 const assert = require('node:assert/strict');
-let PLAYER, eventi, s;
-async function chiudiSessionePlayer(sid, beacon, pos) {
+let PLAYER, eventi, s, rispondi, rimossa, aggiornate;
+let REVISIONE_ROTTA = 0, REVISIONE_VISTI = 0, GENERAZIONE_PLAYER = 0, SALVATAGGI_VISTI = 0, HOME_T = 0;
+const location = {hash:"#/serie/a"};
+const rotta = () => ({pagina:"serie", arg:"a"});
+const setTimeout = () => {};
+const window = {removeEventListener() {}}, document = window;
+const navigator = {};
+function esciSchermoIntero() {}
+async function paginaSerie(id, opzioni) {
+  assert.equal(id, "a");
+  assert(opzioni.silenziosa && opzioni.valida());
+  aggiornate++;
+}
+async function chiudiSessionePlayer(sid, beacon, pos, conferma = false) {
   eventi.push([sid, pos]);
   assert.equal(s.sid, null);
+  assert.equal(beacon, false);
+  if (conferma) await new Promise(resolve => { rispondi = resolve; });
+  return conferma;
 }
 function prepara() {
   eventi = [];
@@ -62,10 +79,33 @@ async function prova() {
   await passaEpisodioPlayer(s,{st:1,ep:2},()=>{s.chiuso=true},avvia);
   assert.equal(avvii,1);
   assert.deepEqual(eventi,[['ep1',1350]]);
+
+  // L'uscita deve inviare la posizione del vecchio video prima che pause/load la azzerino.
+  prepara();
+  s.dati.serie = "a";
+  rimossa = false; aggiornate = 0;
+  Object.assign(s.video, {
+    pause() { this.currentTime = 0; }, removeAttribute() { this.currentSrc = ""; },
+    load() { this.readyState = 0; }
+  });
+  s.root = {remove() { rimossa = true; }};
+  const chiusura = chiudiPlayer();
+  assert(rimossa);
+  assert.equal(PLAYER, null);
+  assert.deepEqual(eventi, [["ep1", 1350]]);
+  assert.equal(typeof rispondi, "function");
+  assert.equal(aggiornate, 0);
+  rispondi();
+  await chiusura;
+  assert.equal(aggiornate, 1);
 }
 prova().catch(e=>{console.error(e);process.exitCode=1});
 """
-        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            risultato = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                       capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
 if __name__ == "__main__":

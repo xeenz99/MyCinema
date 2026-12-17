@@ -1077,6 +1077,12 @@ function caricaHlsLocale() {
 function messaggioPlayerErrore(testo) {
   const box = $("#player-errore");
   if (!box) return;
+  const root = box.closest(".player-web");
+  if (root) {
+    root.classList.add("in-errore");
+    root.classList.remove("in-caricamento");
+    if (PLAYER && PLAYER.root === root && PLAYER.nascondiProssimo) PLAYER.nascondiProssimo();
+  }
   box.hidden = false;
   box.querySelector("[data-player-messaggio]").textContent = testo;
 }
@@ -1165,7 +1171,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     // finché il video non ha durata né il primo fotogramma: «Caricamento…» invece di 0:00 / 0:00
     const pronto = durata > 0 && video.readyState >= 2;
     tempo.textContent = pronto ? fmt(posizione) + " / " + fmt(durata) : "Caricamento…";
-    root.classList.toggle("in-caricamento", !pronto);
+    root.classList.toggle("in-caricamento", !pronto && !root.classList.contains("in-errore"));
     barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
     const pipBarra = $(".player-pip-barra i", root);
     if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
@@ -1324,6 +1330,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   const avviaFlusso = async (posizione) => {
     $("#player-errore", root).hidden = true;
+    root.classList.remove("in-errore");
+    root.classList.add("in-caricamento");
     try {
       const risposta = await fetch(conChiave(urlInfo(posizione)));
       let info = {};
@@ -1335,6 +1343,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         // i messaggi tecnici del motore non dicono niente a chi guarda
         if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error(tr("player.unexpected_response", "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it."));
         throw new Error(errore || tr("player.open_failed", "Could not open the video. Check Jellyfin and try again."));
+      }
+      if (stato.chiuso || PLAYER !== stato) {
+        await chiudiSessionePlayer(info.sessione);
+        return;
       }
       stato.info = info; stato.sid = info.sessione;
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
@@ -1406,12 +1418,19 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
   };
   const riprova = async () => {
+    if (stato.chiuso || PLAYER !== stato || stato.riprovaInCorso) return;
+    stato.riprovaInCorso = true;
+    const sid = stato.sid;
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
-    sganciaFlusso();
-    await chiudiSessionePlayer(stato.sid, false, stato.posizione);
+    // Scollega la vecchia sessione prima degli eventi pause/emptied: nessun ping tardivo.
     stato.sid = null;
-    await avviaFlusso(da);
+    if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
+    try {
+      sganciaFlusso();
+      await chiudiSessionePlayer(sid, false, da);
+      if (!stato.chiuso && PLAYER === stato) await avviaFlusso(da);
+    } finally { stato.riprovaInCorso = false; }
   };
   $('[data-player-riprova]', root).onclick = riprova;
   audioSelect.addEventListener("change", async () => {
@@ -1471,7 +1490,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (!stato.sid || stato.chiuso) return;
     const pos = Number(stato.posizione);
     const extra = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
-    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid) + extra), { method: "POST", keepalive: uscendo === true }).catch(() => {});
+    const sid = stato.sid;
+    fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(sid) + extra), { method: "POST", keepalive: uscendo === true }).then((risposta) => {
+      // Una risposta tardiva non deve interrompere un episodio/sessione già sostituito.
+      if (risposta.status === 404 && PLAYER === stato && !stato.chiuso && stato.sid === sid &&
+          !stato.riprovaInCorso && !document.hidden && (video.paused || video.readyState < 2)) {
+        messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
+      }
+    }).catch(() => {});
   }
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
   video.addEventListener("playing", pingaPosizione);
@@ -1493,11 +1519,12 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     return tr("player.next_episode_prefix", "Next episode: ") + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
   };
   function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; aggiornaAzioniPip(); }
+  stato.nascondiProssimo = nascondiProssimo;
   const vaiAlProssimo = () => { nascondiProssimo(); const b = $('[data-azione="successivo"]', root); if (!b.hidden) b.click(); };
   $("[data-prossimo-vai]", root).addEventListener("click", vaiAlProssimo);
   $("[data-prossimo-annulla]", root).addEventListener("click", () => { stato.prossimoAnnullato = true; nascondiProssimo(); });
   video.addEventListener("timeupdate", () => {
-    if (!stato.prossimo || stato.prossimoAnnullato || contoProssimo || !video.currentSrc) return;
+    if (root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || contoProssimo || !video.currentSrc) return;
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     const resto = durata - (stato.offset + video.currentTime);
     // con i titoli di coda segnati da Jellyfin la carta compare lì; altrimenti negli ultimi 30 secondi
@@ -1509,7 +1536,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     aggiornaAzioniPip();
   });
   const avviaContoProssimo = () => {
-    if (!stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
+    if (root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
     let secondi = 10;
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();
@@ -1563,7 +1590,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (ultimaSaltata) video.currentTime = Math.max(0, ultimaSaltata.inizio - stato.offset);
   });
   video.addEventListener("timeupdate", () => {
-    if (!saltaAuto.checked || !video.currentSrc || video.paused) return;
+    if (root.classList.contains("in-errore") || !saltaAuto.checked || !video.currentSrc || video.paused) return;
     const pos = stato.offset + video.currentTime;
     const s = segmenti("sigla").find((x) => pos >= x.inizio && pos < x.fine - 2);
     if (!s || sigleSaltate.has(s.inizio)) return;
@@ -1575,7 +1602,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     timerSaltata = setTimeout(() => { avvisoSaltata.hidden = true; }, 5000);
   });
   video.addEventListener("timeupdate", () => {
-    if (!video.currentSrc) return;
+    if (root.classList.contains("in-errore") || !video.currentSrc) return;
     const pos = stato.offset + video.currentTime;
     const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto") && pos >= x.inizio && pos < x.fine - 1);
     if (s) {
@@ -1911,14 +1938,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const controllaRitorno = async () => {
     if (document.hidden || stato.chiuso || PLAYER !== stato || ripresaInCorso || !stato.sid) return;
     ripresaInCorso = true;
+    const sid = stato.sid;
     try {
       let viva = true;
       try {
-        const r = await fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(stato.sid)), { method: "POST" });
+        const r = await fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(sid)), { method: "POST" });
         viva = r.ok;
       } catch (e) { viva = false; }
       await new Promise((ok) => setTimeout(ok, 600));
-      if (stato.chiuso || PLAYER !== stato) return;
+      if (stato.chiuso || PLAYER !== stato || stato.sid !== sid || stato.riprovaInCorso) return;
       const perso = !!video.error || video.readyState === 0 || !video.currentSrc;
       if (!viva || perso) await riprova();
       if (appSchermoIntero() && matchMedia("(pointer: coarse)").matches) schermoInteroOrizzontale(root, true);

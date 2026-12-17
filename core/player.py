@@ -135,8 +135,14 @@ class GestorePlayer:
         try:
             # La ricerca parte esclusivamente dal percorso locale già noto a MyCinema.
             item = streaming._id_di({"percorso": percorso})
-        except Exception:
-            item = None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            # Una ricerca fallita non dimostra che il file manchi dalla libreria.
+            logging.warning("player: ricerca Jellyfin non raggiungibile (%s)", type(exc).__name__)
+            raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
+        except Exception as exc:
+            # Non riportare dettagli, percorsi o credenziali dell'eccezione al client.
+            logging.warning("player: ricerca Jellyfin non riuscita (%s)", type(exc).__name__)
+            raise ErrorePlayer("Richiesta Jellyfin rifiutata", 502) from exc
         if not isinstance(item, str) or not item:
             if tipo != "film":
                 raise ErrorePlayer("Questo episodio non è ancora su Jellyfin: riprova tra poco")
@@ -207,10 +213,21 @@ class GestorePlayer:
             self._termina(vecchia)
 
     def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):
-        token = streaming.token_attivo()
-        if not token:
-            raise ErrorePlayer("Jellyfin non configurato", 503)
-        uid = streaming._id_utente(token)
+        try:
+            token = streaming.token_attivo()
+            if not token:
+                raise ErrorePlayer("Jellyfin non configurato", 503)
+            uid = streaming._id_utente(token)
+            if streaming.token_attivo() != token:
+                raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
+        except ErrorePlayer:
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            logging.warning("player: verifica identità Jellyfin non raggiungibile (%s)", type(exc).__name__)
+            raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
+        except Exception as exc:
+            logging.warning("player: verifica identità Jellyfin non riuscita (%s)", type(exc).__name__)
+            raise ErrorePlayer("Richiesta Jellyfin rifiutata", 502) from exc
         percorso, item = self._resolve(dati, tipo, ident, st, ep)
         if streaming.token_attivo() != token:
             raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
@@ -236,7 +253,28 @@ class GestorePlayer:
                 corpo["StartTimeTicks"] = int(posizione_secondi * 10_000_000)
             except (TypeError, ValueError, OverflowError):
                 raise ErrorePlayer("Posizione di riproduzione non valida", 400)
-        risultato = self._json("POST", endpoint, token, corpo, device)
+        try:
+            risultato = self._json("POST", endpoint, token, corpo, device)
+        except ErrorePlayer as exc:
+            # Solo un 404 effettivo di Jellyfin può indicare un ID scaduto.
+            # Non riprovare errori 400, di rete, di autorizzazione o di conversione.
+            if not isinstance(exc.__cause__, urllib.error.HTTPError) or exc.__cause__.code != 404:
+                raise
+            try:
+                nuovo = streaming._rinnova_id_percorso(percorso, item, token)
+            except (urllib.error.URLError, TimeoutError, OSError) as causa:
+                raise ErrorePlayer("Jellyfin non raggiungibile", 503) from causa
+            except Exception as causa:
+                logging.warning("player: rinnovo ID Jellyfin non riuscito (%s)", type(causa).__name__)
+                raise ErrorePlayer("Richiesta Jellyfin rifiutata", 502) from causa
+            if streaming.token_attivo() != token:
+                raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
+            if not isinstance(nuovo, str) or not nuovo or nuovo == item:
+                raise
+            item = nuovo
+            endpoint = _url(f"/Items/{item}/PlaybackInfo?userId={urllib.parse.quote(uid)}")
+            logging.info("player: ID Jellyfin rinnovato, nuovo tentativo")
+            risultato = self._json("POST", endpoint, token, corpo, device)
         sorgenti = risultato.get("MediaSources") or []
         if not sorgenti:
             raise ErrorePlayer("Nessuna sorgente riproducibile")

@@ -25,7 +25,6 @@ Stato parziale, non attestazione di copertura. Base applicativa 4fac2ec; audit s
 | prove_percorsi_profili.py | 34 | da_vedere, profili, visti, tempfile, mock | migrazione, rollback, isolamento; inventario preliminare |
 | prove_backup.py | 50 | backup, aggiornamenti, filesystem, SQLite | inventario preliminare; conservare integrità e recovery |
 | prove_ripristino.py | 8 | archivio_db, backup, SQLite, filesystem | inventario preliminare; staging/rollback |
-
 | prove_profili.py | 5 | profili, filesystem temporaneo | registro legacy, isolamento, duplicati e corruzione |
 | prove_profili_web.py | 7 | Pagine, aggiornamenti, profili, streaming, mock | arresto lavori, cambio profilo e recupero |
 | prove_credenziali.py | 2 | credenziali, filesystem, mock | identificativi e archiviazione cifrata; verificare copertura DPAPI reale |
@@ -49,6 +48,10 @@ Stato parziale, non attestazione di copertura. Base applicativa 4fac2ec; audit s
 | copia_vista_sottratta | storico grafie diverse | rilevata |
 
 Player: [5a74ef7 / CI 50132648333](https://github.com/xeenz99/MyCinema/actions/runs/50132648333), Windows 586 test, 3 skip POSIX, baseline e ripristino verdi. Dati: [d6b74ec / CI 50134404016](https://github.com/xeenz99/MyCinema/actions/runs/50134404016), Windows 585 test, 3 skip POSIX, tre mutazioni rilevate con baseline/ripristino. Rami separati: 9 mutazioni su due esperimenti, non unico checkout cumulativo. Nessuna sopravvissuta tra queste nove; non implica copertura completa.
+
+Profili: [dd04a33 / CI 50137018709](https://github.com/xeenz99/MyCinema/actions/runs/50137018709), tre mutazioni rilevate (token legacy altro profilo, identità incoerente, credenziale cambiata); 585 test in 36.603s, 3 skip POSIX, tutti i sette job previsti verdi. Totale 12/12 su tre esperimenti.
+
+Backup: commit 41e871e, tre mutazioni preparate (volume identico, alterazione file, ripristino senza verifica hash), ancoraggi univoci, ambiente dati isolato per subprocess, CI 50138513740 ancora da verificare. Nessuna modifica applicativa.
 
 Anomalie: primo esperimento CRLF corretto; timeout lingua Node 10s non riprodotto al rerun; inizializzazione WebView2 e trascinamento finestra non superato, rerun grafica verde. Cause non dimostrate; non aumentate soglie.
 

@@ -9,8 +9,12 @@
 | Prove | Candidata 986d62c: #1087 12/12, Jellyfin #505 e audit #141 verdi. Ramo isolato: #1088/#1089/#1090 7/7 eseguiti ciascuno, installer e APK saltati. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Revisione indipendente Claude sul commit 90b7a3d; integrare dopo esito positivo e ripetere gate completo. Diagnosi domestica differita; nessuna pubblicazione ora. |
+| Prossimo passo esatto | Controllare diff e integrare P1 collaudato, aggiornare note e predisporre nuovo gate completo. Claude differito a lunedì; diagnosi domestica differita, nessuna pubblicazione ora. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+
+## Decisione utente — revisione Claude differita a lunedì 21/12/2026
+
+Non coinvolgere Claude fino a lunedì. La revisione indipendente è differita e non deve bloccare la prosecuzione dei blocchi già autorizzati e la preparazione della beta.15. ChatGPT effettua i controlli tecnici disponibili e può integrare le correzioni P1 già collaudate dopo controllo del diff, preservando il lavoro remoto; registrare chiaramente che non si tratta di revisione indipendente. Eseguire un nuovo gate completo sul commit integrato. Restano invariati protezione dei dati, backup pre-beta, autorizzazioni per modifica workflow/pubblicazione, diagnosi domestica differita, collaudo reale e revisione indipendente obbligatoria prima della stabile. Conservare la consegna per Claude per lunedì. Nessun intervento sul PC durante lo streaming.
 
 ## Esito definitivo #1090 — 17/12/2026
 

@@ -8,6 +8,7 @@ import unittest
 import urllib.parse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.request import urlopen
 from unittest.mock import patch
@@ -1016,6 +1017,7 @@ class ProvePlayer(unittest.TestCase):
         }
         dati._trova_serie = lambda ident: serie
         dati._serie_breve = lambda valore: {}
+        dati.arc = lambda: SimpleNamespace(analisi=[serie], attivita=None)
         with patch("core.media.scheda_serie", return_value={}):
             with patch("core.media._carica_cache", return_value={}):
                 with patch("core.media._data", return_value=None):
@@ -1040,6 +1042,7 @@ class ProvePlayer(unittest.TestCase):
         }
         dati._trova_serie = lambda ident: serie
         dati._serie_breve = lambda valore: {}
+        dati.arc = lambda: SimpleNamespace(analisi=[serie], attivita=None)
         with patch("core.media.scheda_serie", return_value={}):
             with patch("core.media._carica_cache", return_value={}):
                 with patch("core.media._data", return_value=None):
@@ -1056,8 +1059,8 @@ class ProvePlayer(unittest.TestCase):
                  "locale": {1: {n: rf"C:\Media\E{n}.mkv" for n in range(1, 16)}}}
         dati._trova_serie = lambda ident: serie
         dati._serie_breve = lambda valore: {}
-        arc = type("A", (), {"attivita": {"continua": [
-            {"tipo": "episodio", "serie": "Death Note", "stagione": 1, "episodio": 13, "percentuale": 48}]}})()
+        arc = SimpleNamespace(analisi=[serie], attivita={"continua": [
+            {"tipo": "episodio", "serie": "Death Note", "stagione": 1, "episodio": 13, "percentuale": 48}]})
         dati.arc = lambda: arc
         with patch("core.media.scheda_serie", return_value={}), patch("core.media._carica_cache", return_value={}), \
                 patch("core.media._data", return_value=None), patch("core.visti.carica", return_value={}), \

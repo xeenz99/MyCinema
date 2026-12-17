@@ -1159,5 +1159,12 @@
   "web.completed_state": "Completato",
   "cons.sceltibase": "Scelti per te",
   "cons.sceltibase_desc": "Titoli da scoprire",
-  "page.to_catch_up": "Da recuperare"
+  "page.to_catch_up": "Da recuperare",
+  "web.appena_arrivato": "Appena arrivato",
+  "web.from_library": "Dalla tua libreria",
+  "activity.backup_succeeded": "riuscito",
+  "activity.backup_partial": "PARZIALE, non utilizzabile",
+  "activity.backup_failed": "non riuscito",
+  "activity.backup_interrupted": "interrotto",
+  "activity.last_backup_attempt": "Ultimo tentativo"
 }

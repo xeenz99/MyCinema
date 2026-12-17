@@ -1159,5 +1159,12 @@
   "web.completed_state": "Completed",
   "cons.sceltibase": "Picked for you",
   "cons.sceltibase_desc": "Titles to discover",
-  "page.to_catch_up": "To catch up"
+  "page.to_catch_up": "To catch up",
+  "web.appena_arrivato": "Just added",
+  "web.from_library": "From your library",
+  "activity.backup_succeeded": "succeeded",
+  "activity.backup_partial": "PARTIAL, unusable",
+  "activity.backup_failed": "failed",
+  "activity.backup_interrupted": "interrupted",
+  "activity.last_backup_attempt": "Last attempt"
 }

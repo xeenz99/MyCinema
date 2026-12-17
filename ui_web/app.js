@@ -11,8 +11,10 @@ async function caricaLinguaWeb() {
   try {
     const risposta = await fetch("/traduzioni/attiva.json", { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!risposta.ok) throw new Error("Catalogo non disponibile");
-    CATALOGO_WEB = await risposta.json();
-    LINGUA_WEB = CATALOGO_WEB.__lingua__ === "en" ? "en" : "it";
+    const catalogo = await risposta.json();
+    if (!["it", "en"].includes(catalogo?.__lingua__)) return false;
+    CATALOGO_WEB = catalogo;
+    LINGUA_WEB = catalogo.__lingua__;
     document.documentElement.lang = LINGUA_WEB;
     if (ANDROID) android("linguaInterfaccia", LINGUA_WEB);
     const barra = $("#barra");
@@ -37,8 +39,11 @@ async function caricaLinguaWeb() {
     document.querySelectorAll("#barra a[data-pagina], #barra .separatore span").forEach(el => {
       const span = el.querySelector("span");
       const testo = span?.textContent.trim() || el.textContent.trim();
-      const chiave = mappa[testo];
-      if (chiave) { if (span) span.textContent = t(chiave, testo); el.title = t(chiave, testo); }
+      const chiave = el.dataset.chiaveLingua || mappa[testo];
+      if (!chiave) return;
+      el.dataset.chiaveLingua = chiave;
+      (span || el).textContent = t(chiave, testo);
+      el.title = t(chiave, testo);
     });
     // Se il pannello mobile era già stato costruito prima del caricamento del catalogo, rigeneralo
     // così usa i nomi già tradotti delle voci e dei gruppi.
@@ -47,7 +52,8 @@ async function caricaLinguaWeb() {
       $("#barra-altro")?.remove();
       menuTelefono();
     }
-  } catch (_) { /* ricaduta italiana */ }
+    return true;
+  } catch (_) { return false; }
 }
 if (TELEFONO) document.documentElement.classList.add("telefono");
 // gli indirizzi (trailer, siti) si aprono sul dispositivo che stai usando
@@ -382,9 +388,11 @@ function avviaHero(ev) {
       b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
     });
     const t = ev[i];
+    const motivi = {"Continua a guardare": "web.continua_guardare", "Appena arrivato": "web.appena_arrivato",
+                    "Dalla tua libreria": "web.from_library"};
     const guarda = t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
     $("#hero-testi").innerHTML = `
-      <div class="hero-motivo">${esc(t.motivo || "")}</div>
+      <div class="hero-motivo">${esc(tr(motivi[t.motivo], t.motivo || ""))}</div>
       <h1>${esc(t.titolo)}</h1>
       ${metaTitolo(t)}
       <p class="trama">${esc(t.trama || "")}</p>
@@ -2147,10 +2155,32 @@ function chiudiModale() {
   if (window.alChiudereModale) { const f = window.alChiudereModale; window.alChiudereModale = null; f(); }
 }
 
+let sincronizzazioneLinguaInCorso = false;
+async function sincronizzaLingua(codice) {
+  // Il player e le finestre modali non vengono ricostruiti mentre sono aperti.
+  if (!["it", "en"].includes(codice) || codice === LINGUA_WEB || sincronizzazioneLinguaInCorso ||
+      document.hidden || PLAYER || $("#modale:not([hidden])")) return;
+  sincronizzazioneLinguaInCorso = true;
+  try {
+    const prima = LINGUA_WEB;
+    if (!await caricaLinguaWeb() || prima === LINGUA_WEB) return;
+    registraServiceWorker();
+    const hash = location.hash;
+    const scorrimento = contenuto.scrollTop;
+    HOME = null;
+    HOME_T = 0;
+    await vai({ ridisegna: true });
+    if (location.hash === hash) contenuto.scrollTo({ top: scorrimento, behavior: "instant" });
+  } finally {
+    sincronizzazioneLinguaInCorso = false;
+  }
+}
+
 // ------------------------------------------------------------------ stato in alto
 async function aggiornaStato() {
   try {
     const s = await api("/api/stato");
+    await sincronizzaLingua(s.lingua);
     const parti = [];
     for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
@@ -2174,7 +2204,7 @@ function errorePagina(e) {
   contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.something_wrong", "Something went wrong")}</h2>${esc(e.message || e)}<br><br>
     <a class="b b-vetro b-piccolo" href="#/home">${tr("web.back_home", "Back to home")}</a></div></div>`;
 }
-async function vai() {
+async function vai({ ridisegna = false } = {}) {
   PAGINA_T = Date.now();
   clearInterval(timerHero);
   clearInterval(window.timerPagina);
@@ -2182,7 +2212,7 @@ async function vai() {
   const { pagina, arg } = rotta();
   // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
   // conserva nodo di ricerca, gestori e posizione di scorrimento.
-  if (pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
+  if (!ridisegna && pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
     ultimaRotta = location.hash || "#/impostazioni";
     window.selezionaSezioneImpostazioni(arg || "generale", false);
     return;
@@ -2226,7 +2256,7 @@ async function vai() {
   else await paginaHome();
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
-  if (titolo) {
+  if (titolo && !ridisegna) {
     titolo.setAttribute("tabindex", "-1");
     titolo.focus({ preventScroll: true });
   }

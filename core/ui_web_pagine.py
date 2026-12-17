@@ -1907,7 +1907,7 @@ class Pagine:
                 scelta = lingua.imposta_lingua(v)
             except ValueError as exc:
                 return {"ok": False, "errore": str(exc)}
-            return {"ok": True, "lingua": scelta}
+            return {"ok": True, "lingua": scelta, "lingua_effettiva": lingua.lingua_attiva()}
         if k == "riposo_min":
             minuti = 0 if v == "Mai" else minuti_riposo(v)
             if minuti is None:

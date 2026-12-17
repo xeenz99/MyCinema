@@ -777,11 +777,14 @@ async function accountSottotitoli(d, poi) {
 // ultimo tentativo di backup (riuscito, parziale, fallito, interrotto) con l'errore, se c'è
 function esitoBackup(d) {
   if (!d.backup_tentativo || !d.backup_esito) return "";
-  const nomi = { riuscito: "riuscito", parziale: "PARZIALE, non utilizzabile", fallito: "non riuscito", interrotto: "interrotto" };
+  const nomi = { riuscito: tr("activity.backup_succeeded", "riuscito"),
+    parziale: tr("activity.backup_partial", "PARZIALE, non utilizzabile"),
+    fallito: tr("activity.backup_failed", "non riuscito"),
+    interrotto: tr("activity.backup_interrupted", "interrotto") };
   const quando = new Date(d.backup_tentativo);
-  if (!isNaN(quando)) d = Object.assign({}, d, { backup_tentativo: quando.toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
+  if (!isNaN(quando)) d = Object.assign({}, d, { backup_tentativo: quando.toLocaleString(LINGUA_WEB === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
   const colore = d.backup_esito === "riuscito" ? "var(--ok, #43d29a)" : "var(--avviso, #f5a524)";
-  return `<br><span style="color:${colore}">Ultimo tentativo: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
+  return `<br><span style="color:${colore}">${tr("activity.last_backup_attempt", "Ultimo tentativo")}: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
     + (d.backup_errore && d.backup_esito !== "riuscito" ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
 }
 // «Raccolta: …», «Raccolta: …» -> un solo riquadro «Raccolta» con le sue voci (nell'ordine in cui arrivano)
@@ -802,7 +805,7 @@ P.attivita = () => apri(async () => {
   let d;
   try { d = await pagina("attivita"); } catch (e) { return; }
   if (!ancoraQui("attivita")) return;
-  const primo = !$("#att-pagina");
+  const primo = $("#att-pagina")?.dataset.lingua !== LINGUA_WEB;
   const html = `<div>
       <section class="riquadro"><div class="r-testa"><h3>${tr("activity.in_progress", "In progress")}</h3>${d.in_corso.length ? etic(String(d.in_corso.length), "info") : etic(tr("activity.idle", "Idle"), "ok")}</div>
         <div class="righe" style="margin-top:12px">${d.in_corso.length ? d.in_corso.map((v) => `<div class="riga"><span class="rotella" style="width:20px;height:20px;margin:0 6px;border-width:2px"></span>
@@ -820,7 +823,7 @@ P.attivita = () => apri(async () => {
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : `<div class="mini-vuoto">${tr("activity.disk_read_failed", "Could not read disk activity.")}</div>`)
           : `<div class="mini-vuoto">${tr("activity.disk_prompt", "Select “Check” to see which programs are reading or writing most to disk and over the network.")}</div>`}</div></section>
     </div>`;
-  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina">${testa(tr("activity.title", "What MyCinema is doing"), tr("activity.description", "What MyCinema is doing right now."), "", tr("menu.strumenti", "Tools"))}<div id="att-corpo">${html}</div></div>`;
+  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina" data-lingua="${LINGUA_WEB}">${testa(tr("activity.title", "What MyCinema is doing"), tr("activity.description", "What MyCinema is doing right now."), "", tr("menu.strumenti", "Tools"))}<div id="att-corpo">${html}</div></div>`;
   else if ($("#att-corpo").innerHTML !== html) $("#att-corpo").innerHTML = html;
   $("#b-disco").onclick = () => fai("disco").then(() => P.attivita());
   clearTimeout(window.timerPagina);
@@ -1241,7 +1244,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     if (r.ok) {
       avviso(tr("settings.salvato","Salvato"));
       if (s.dataset.sel === "lingua") {
-        location.reload();
+        await sincronizzaLingua(r.lingua_effettiva);
       }
     }
   }));

@@ -172,10 +172,10 @@ def _esegui_gruppo(cartella, nome):
             rapporto = json.loads(dettagli.read_text(encoding="utf-8"))
             esito.prove = rapporto["prove"]
             esito.saltate = rapporto["saltate"]
-            if esito.codice == 0 and esito.prove:
+            if esito.codice == 0 and len(esito.prove) > len(esito.saltate):
                 esito.stato = "passato"
-            elif not esito.prove:
-                esito.motivo = "Nessuna prova eseguita"
+            elif not esito.prove or len(esito.saltate) == len(esito.prove):
+                esito.motivo = "Nessuna prova completata"
         else:
             esito.motivo = "Rapporto del processo assente"
     except (OSError, ValueError, KeyError) as errore:
@@ -223,6 +223,22 @@ def _figlio(dettagli, moduli):
     return 0 if risultato.wasSuccessful() and casi else 1
 
 
+def esegui_catalogo(cartella, nomi, lavoratori, modalita):
+    """Esegue il catalogo richiesto e conserva il rapporto nella directory indicata."""
+    iniziato = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=lavoratori) as esecutore:
+        esiti = list(esecutore.map(lambda nome: _esegui_gruppo(cartella, nome), nomi))
+    rapporto = {
+        "modalita": modalita, "lavoratori": lavoratori,
+        "python": sys.version.split()[0], "piattaforma": sys.platform,
+        "secondi": round(time.perf_counter() - iniziato, 4),
+        "gruppi": [vars(esito) for esito in esiti],
+    }
+    file_rapporto = cartella / "rapporto.json"
+    file_rapporto.write_text(json.dumps(rapporto, indent=2, ensure_ascii=False), encoding="utf-8")
+    return esiti, file_rapporto
+
+
 def principale():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modalita", choices=("rapida", "mirata", "completa"))
@@ -239,17 +255,7 @@ def principale():
         nomi = RAPIDI if args.modalita == "rapida" else tuple(GRUPPI)
 
     cartella = Path(tempfile.mkdtemp(prefix="mycinema-prove-locali-"))
-    iniziato = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=args.lavoratori) as esecutore:
-        esiti = list(esecutore.map(lambda nome: _esegui_gruppo(cartella, nome), nomi))
-    rapporto = {
-        "modalita": args.modalita, "lavoratori": args.lavoratori,
-        "python": sys.version.split()[0], "piattaforma": sys.platform,
-        "secondi": round(time.perf_counter() - iniziato, 4),
-        "gruppi": [vars(esito) for esito in esiti],
-    }
-    file_rapporto = cartella / "rapporto.json"
-    file_rapporto.write_text(json.dumps(rapporto, indent=2, ensure_ascii=False), encoding="utf-8")
+    esiti, file_rapporto = esegui_catalogo(cartella, nomi, args.lavoratori, args.modalita)
     for esito in esiti:
         print(f"{esito.gruppo} · {esito.stato} · {len(esito.prove or [])} prove · "
               f"{len(esito.saltate or [])} saltate · {esito.secondi:.2f} s")

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from prove import esegui_locali as esecutore
+from prove import esegui_locali as esecutore, misura_prove_locali as misura
 
 
 class ProveEsecutoreLocale(unittest.TestCase):
@@ -86,3 +86,34 @@ time.sleep(20)
                                capture_output=True, timeout=10)
         self.assertEqual(esito.returncode, 2)
         self.assertIn(b"--gruppo", esito.stderr)
+
+    def test_il_catalogo_parallelo_conserva_casi_e_skip(self):
+        campioni = []
+        for lavoratori in (1, 2):
+            cartella = self.radice / str(lavoratori)
+            cartella.mkdir()
+            campioni.append(misura.campione(cartella, lavoratori))
+
+        self.assertEqual(campioni[0]["copertura"], campioni[1]["copertura"])
+        self.assertEqual(campioni[0]["casi"], campioni[1]["casi"])
+        print("P3 parita:", json.dumps(campioni, sort_keys=True))
+
+    def test_la_baseline_rifiuta_rapporti_non_comparabili(self):
+        primo = self.radice / "a.json"
+        secondo = self.radice / "b.json"
+        esito = {"fase": "freddo", "riferimento": {"commit": "abc"}, "misure": [
+            {"secondi": 1.0, "lavoratori": 1, "copertura": "tutte"},
+        ]}
+        primo.write_text(json.dumps(esito), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "almeno cinque"):
+            misura._confronta([primo])
+        with self.assertRaisesRegex(ValueError, "più volte"):
+            misura._confronta([primo, primo])
+        esito["misure"][0]["copertura"] = "una omessa"
+        secondo.write_text(json.dumps(esito), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Casi o skip"):
+            misura._confronta([primo, secondo])
+
+
+if __name__ == "__main__":
+    unittest.main()

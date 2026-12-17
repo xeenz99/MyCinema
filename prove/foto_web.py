@@ -851,11 +851,13 @@ if MISURE_390:
 def prova_finestra():
     """Verifica la finestra reale con attese a condizione e un solo retry completo."""
     import ctypes
+    import secrets
     from ctypes import wintypes
+    from urllib.parse import parse_qs, urlsplit
 
     u = ctypes.windll.user32
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
+    richiesti = ("aperta", "barra_integrata", "webview_pronta", "si_trascina", "si_ingrandisce", "si_chiude")
 
     def attendi(condizione, timeout=8, intervallo=0.1):
         """Restituisce il valore della condizione appena diventa vero, o None al timeout."""
@@ -901,14 +903,63 @@ def prova_finestra():
         # del processo appena chiuso o terminato forzatamente. Solo nella prova.
         ambiente["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(cartella, "profilo")
 
+        # Il server finto serve la pagina reale con una sola sonda aggiuntiva,
+        # riservata alla URL univoca di questo tentativo. Nessuna modifica al
+        # prodotto: i comandi e il ponte nativo restano quelli originali.
+        nonce = secrets.token_urlsafe(18)
+        pronta = threading.Event()
+        gestore = srv.httpd.RequestHandlerClass
+        get_originale = gestore.do_GET
+        percorso_sonda = "/__prova_finestra_pronta"
+        sonda = """<script>
+(async function provaFinestraPronta() {
+  const limite = performance.now() + 20000;
+  while (performance.now() < limite) {
+    const api = window.pywebview && window.pywebview.api;
+    const testata = document.querySelector("#testata");
+    const pulsante = document.querySelector("#cf-ingrandisci");
+    const comandi = document.querySelector("#comandi-finestra");
+    if (api && typeof api.integrata === "function" && typeof api.ingrandita === "function" &&
+        document.body.classList.contains("cornice") && testata && pulsante && comandi &&
+        !comandi.hidden && pulsante.getBoundingClientRect().width > 0 &&
+        testata.getBoundingClientRect().width > 0 && typeof pulsante.onclick === "function") {
+      try {
+        if (await api.integrata() && typeof (await api.ingrandita()) === "boolean") {
+          const r = await fetch(PERCORSO_SONDA, {cache: "no-store"});
+          if (r.ok) return;
+        }
+      } catch (_) { /* ponte ancora in inizializzazione */ }
+    }
+    await new Promise(ok => setTimeout(ok, 100));
+  }
+})();
+</script>""".replace("PERCORSO_SONDA", json.dumps(percorso_sonda + "?nonce=" + nonce))
+
+        def get_con_sonda(self):
+            u = urlsplit(self.path)
+            q = parse_qs(u.query)
+            if u.path == percorso_sonda and q.get("nonce") == [nonce]:
+                pronta.set()
+                return self._manda(200, {"ok": True})
+            if u.path in ("/", "/index.html") and q.get("prova_finestra") == [nonce]:
+                with open(os.path.join(ui_web.cartella_web(), "index.html"), "rb") as f:
+                    pagina = f.read()
+                if pagina.count(b"</body>") != 1:
+                    return self._manda(500, "Sonda finestra: body non univoco", "text/plain")
+                pagina = pagina.replace(b"</body>", sonda.encode("utf-8") + b"</body>", 1)
+                return self._manda(200, pagina, "text/html; charset=utf-8")
+            return get_originale(self)
+
         def fase(nome):
             risultato["fase"] = nome
             risultato["tempi_s"][nome] = round(time.monotonic() - inizio, 3)
 
         try:
             fase("avvio")
+            gestore.do_GET = get_con_sonda
+            indirizzo = base + ("&" if "?" in base else "?") + "prova_finestra=" + nonce
             with open(log, "wb") as uscita:
-                proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base],
+                proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", indirizzo],
                                         env=ambiente, stdout=uscita, stderr=subprocess.STDOUT)
 
             h = attendi(lambda: finestra_del_processo(proc.pid) if proc.poll() is None else None, timeout=60)
@@ -967,15 +1018,18 @@ def prova_finestra():
             if not barra:
                 risultato["motivo"] = "barra integrata non pronta entro 20 secondi"
                 return risultato
-            # La cornice integrata è pronta subito, ma la pagina web dentro (WebView2 + grafica) no: finché non ha
-            # caricato i suoi script il clic sulla barra non avvia il trascinamento. La versione che passava
-            # aspettava 8 s; li rimetto (ingrandisci, che arriva più tardi, passava anche così).
+            risultato["barra_integrata"] = bool(barra)
             fase("attesa_webview")
-            time.sleep(8)
+            # Una HWND senza cornice non dimostra che DOM e ponte rispondano.
+            # Non eseguire gesti alla cieca: attendere la sonda della pagina.
+            risultato["webview_pronta"] = bool(attendi(pronta.is_set, timeout=20))
+            if not risultato["webview_pronta"]:
+                risultato["motivo"] = "DOM o ponte WebView2 non pronti entro 20 secondi"
+                return risultato
+            fase("webview_pronta")
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area
-            risultato["barra_integrata"] = bool(barra)
             from PIL import ImageGrab
             ImageGrab.grab(bbox=tuple(posizione)).save(os.path.join(USCITA, "23_finestra.png"))
 
@@ -1044,6 +1098,7 @@ def prova_finestra():
             risultato["errore"] = traceback.format_exc()
             return risultato
         finally:
+            gestore.do_GET = get_originale
             if premuto:
                 u.mouse_event(0x0004, 0, 0, 0, 0)
             if proc is not None:
@@ -1068,12 +1123,24 @@ def prova_finestra():
             except OSError as exc:
                 risultato["errore_log"] = type(exc).__name__
             risultato["segnali_runtime"] = segnali
-            try:
-                shutil.rmtree(cartella)
-                risultato["profilo_rimosso"] = True
-            except OSError as exc:
-                risultato["profilo_rimosso"] = False
-                risultato["errore_pulizia"] = type(exc).__name__
+            risultato["profilo_rimosso"] = False
+            # Il processo browser può liberare i file subito dopo il processo
+            # padre. Ritentare la pulizia per al massimo tre secondi.
+            limite_pulizia = time.monotonic() + 3
+            while True:
+                try:
+                    shutil.rmtree(cartella)
+                    risultato["profilo_rimosso"] = True
+                    break
+                except FileNotFoundError:
+                    if not os.path.exists(cartella):
+                        risultato["profilo_rimosso"] = True
+                        break
+                except OSError as exc:
+                    risultato["errore_pulizia"] = type(exc).__name__
+                if time.monotonic() >= limite_pulizia:
+                    break
+                time.sleep(.2)
             risultato["durata_s"] = round(time.monotonic() - inizio, 3)
             print("Finestra desktop: " + json.dumps({k: risultato.get(k) for k in (
                 "tentativo", "fase", "tempi_s", "segnali_runtime", "codice_uscita",
@@ -1106,7 +1173,7 @@ if errori:
 
 if FOTO and sys.platform == "win32":
     finestra = esiti.get("finestra_vera", {})
-    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
+    richiesti = ("aperta", "barra_integrata", "webview_pronta", "si_trascina", "si_ingrandisce", "si_chiude")
     mancanti = [nome for nome in richiesti if not finestra.get(nome)]
     if mancanti:
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))

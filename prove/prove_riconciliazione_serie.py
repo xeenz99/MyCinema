@@ -167,6 +167,33 @@ class ProveRiconciliazione(unittest.TestCase):
             self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
         self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
 
+    def test_registro_gruppi_non_valido_blocca_pulizia(self):
+        self.scansiona(lambda *_: scheda())
+        d = visti.carica()
+        for nome, numeri in ((ERRATO, self.primo), (ORIGINALE, self.secondo)):
+            d["serie"][catalogo.chiave(nome)]["episodi"].update({f"1x{n}": "manuale" for n in numeri})
+        residua = "Serie residua"
+        cartella = self.radice / "Anime" / residua
+        cartella.mkdir()
+        accessorio = cartella / "serie.nfo"
+        accessorio.write_text("test", encoding="utf-8")
+        d["serie"][catalogo.chiave(residua)] = {"nome": residua, "episodi": {"1x1": "manuale"}}
+        visti.salva(d)
+        with (patch.object(pulizia_visti, "stato", return_value={"tieni": []}),
+              patch("core.sonno.titoli_recenti", return_value=set())):
+            # Un registro valido ma senza gruppi non cambia la pulizia ordinaria.
+            self.registro.write_text("{}", encoding="utf-8")
+            self.assertTrue(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True))
+            self.assertIn(str(accessorio), {x["percorso"] for x in pulizia_visti.residui_serie_finite(str(self.radice))})
+            # JSON sintatticamente valido ma schema gruppi danneggiato.
+            for registro in ('{"gruppi_serie": []}', '{"gruppi_serie": {"11": {"nomi": []}}}', "{"):
+                self.registro.write_text(registro, encoding="utf-8")
+                with self.subTest(registro=registro):
+                    self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
+                    self.assertEqual(pulizia_visti.residui_serie_finite(str(self.radice)), [])
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+        self.assertTrue(accessorio.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

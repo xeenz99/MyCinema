@@ -539,6 +539,7 @@ async function paginaSerie(id) {
           <p class="trama">${esc(s.trama || "")}</p>
           <div class="azioni">
             ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
+            ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           <div class="per-stagione">${s.stagioni.map((st) => {
@@ -558,6 +559,8 @@ async function paginaSerie(id) {
     </section>
     <div id="cast"></div>
   </div>`;
+  const correggi = $("#b-identificazione");
+  if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
   disegnaStagioni();
   if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep));
   extra("tv", s.tmdb);
@@ -740,6 +743,7 @@ async function paginaFilm(id) {
             <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}${tr("web.watch", "Watch")}</button>
             <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}${tr("web.open_on_pc", "Open on PC")}</button>
             <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched")}</button>
+            ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
           <div class="dove" id="dove"></div>
@@ -749,6 +753,8 @@ async function paginaFilm(id) {
     ${saga}
     <div id="cast"></div>
   </div>`;
+  const correggi = $("#b-identificazione");
+  if (correggi) correggi.onclick = () => correggiIdentificazione("film", f.id);
   const bottoneVisto = $("#b-visto-film");
   const etichettaTipo = $(".scheda-info .tipo");
   const aggiornaStatoVisto = () => {

@@ -1,0 +1,166 @@
+"""Associazioni TMDB della libreria, indipendenti da visti e sessioni Jellyfin."""
+
+import hashlib
+import json
+import os
+import threading
+import unicodedata
+from pathlib import Path
+
+from core import android, catalogo
+
+_BLOCCO = threading.RLock()
+_LETTURA = {"chiave": None, "dati": {}}
+
+
+def _file():
+    return Path(android.cartella_dati()) / "identificazioni_tmdb.json"
+
+
+def chiave(tipo, riferimento):
+    if tipo == "film":
+        # La stessa copia locale conserva l’identità usata per lo storico.
+        percorso = os.path.normcase(os.path.abspath(os.path.normpath(riferimento)))
+        digest = hashlib.sha256(percorso.encode("utf-8", "surrogatepass")).hexdigest()
+        return "film:" + digest
+    if tipo == "serie":
+        nome = unicodedata.normalize("NFKC", riferimento).casefold()
+        return "serie:" + "".join(c for c in nome if c.isalnum())
+    raise ValueError("Tipo di titolo non valido")
+
+
+def _leggi():
+    try:
+        dati = json.loads(_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(dati, dict):
+        raise ValueError("Archivio delle identificazioni non valido")
+    return dati
+
+
+
+def _lettura():
+    """Snapshot in sola lettura per non rileggere il registro per ogni episodio."""
+    file = _file()
+    try:
+        st = file.stat()
+    except FileNotFoundError:
+        return {}
+    chiave_snapshot = (file, st.st_ino, st.st_size, st.st_mtime_ns)
+    if _LETTURA["chiave"] != chiave_snapshot:
+        dati = _leggi()
+        _LETTURA.update(chiave=chiave_snapshot, dati=dati)
+    return _LETTURA["dati"]
+
+def leggi(tipo, riferimento):
+    with _BLOCCO:
+        try:
+            dati = _lettura()
+        except (OSError, ValueError):
+            return None
+        voce = dati.get(chiave(tipo, riferimento))
+        return dict(voce) if isinstance(voce, dict) and type(voce.get("id")) is int and voce["id"] > 0 else None
+
+
+def salva(tipo, riferimento, id_tmdb, titolo_locale=None, anno_locale=None, percorsi=()):
+    if type(id_tmdb) is not int or not 0 < id_tmdb <= 2_147_483_647:
+        raise ValueError("ID TMDB non valido")
+    with _BLOCCO:
+        dati = _leggi()
+        k = chiave(tipo, riferimento)
+        voce = {"id": id_tmdb}
+        if tipo == "film":
+            precedente = dati.get(k) or {}
+            voce["titolo_locale"] = precedente.get("titolo_locale") or titolo_locale
+            voce["anno_locale"] = precedente.get("anno_locale", anno_locale)
+        dati[k] = voce
+        if tipo == "serie" and percorsi:
+            alias = dati.setdefault("percorsi_serie", {})
+            alias.update({chiave("film", p): riferimento for p in percorsi})
+        catalogo._scrivi_json_atomico(str(_file()), dati)
+        return voce
+
+def storico_percorso(percorso, tipo):
+    if not percorso:
+        return None
+    with _BLOCCO:
+        try:
+            return _lettura().get("percorsi_serie", {}).get(chiave("film", percorso)) if tipo == "serie" else leggi("film", percorso)
+        except (OSError, ValueError):
+            return None
+
+
+def prepara_spostamento(tipo, locale, sorgenti, destinazioni, progresso, impronte):
+    """Registra gli alias e i progressi prima di toccare i file."""
+    with _BLOCCO:
+        dati = _leggi()
+        if dati.get("spostamento_in_corso"):
+            raise ValueError("È necessario ripristinare lo spostamento precedente")
+        if tipo == "film":
+            chiave_prima = chiave("film", locale[2])
+            per_origine = {chiave("film", p): a for p, a in zip(sorgenti, destinazioni)}
+            destinazione = per_origine.get(chiave_prima)
+            destinazioni_identita = {chiave("film", destinazione): dati[chiave_prima]} if destinazione else {}
+            registro = dati
+        else:
+            destinazioni_identita = {chiave("film", p): locale["nome"] for p in destinazioni}
+            registro = dati.setdefault("percorsi_serie", {})
+        mancanti = [k for k in destinazioni_identita if k not in registro]
+        precedenti = {k: registro[k] for k in destinazioni_identita if k in registro}
+        registro.update(destinazioni_identita)
+        dati["spostamento_in_corso"] = {"sorgenti": sorgenti, "destinazioni": destinazioni, "tipo": tipo,
+                                        "mancanti": mancanti, "precedenti": precedenti,
+                                        "progresso": progresso, "impronte": impronte}
+        catalogo._scrivi_json_atomico(str(_file()), dati)
+
+
+def spostamento_in_corso():
+    with _BLOCCO:
+        return _leggi().get("spostamento_in_corso")
+
+
+def termina_spostamento(conserva):
+    with _BLOCCO:
+        dati = _leggi()
+        lavoro = dati.pop("spostamento_in_corso")
+        if conserva:
+            dati.setdefault("progresso", []).extend(lavoro["progresso"])
+            dati.setdefault("rinomine", []).append({"da": lavoro["sorgenti"], "a": lavoro["destinazioni"]})
+        else:
+            registro = dati if lavoro["tipo"] == "film" else dati["percorsi_serie"]
+            for k in lavoro["mancanti"]:
+                registro.pop(k, None)
+            registro.update(lavoro["precedenti"])
+        catalogo._scrivi_json_atomico(str(_file()), dati)
+
+
+def progressi_da_ripristinare():
+    with _BLOCCO:
+        return _leggi().get("progresso", [])
+
+
+def progresso_ripristinato(voce):
+    with _BLOCCO:
+        dati = _leggi()
+        if voce in dati.get("progresso", []):
+            dati["progresso"].remove(voce)
+            catalogo._scrivi_json_atomico(str(_file()), dati)
+
+def percorsi_protetti():
+    """I file rinominati attendono la conferma di Jellyfin prima di tornare idonei alla pulizia."""
+    return {os.path.normcase(os.path.abspath(v["destinazione"])) for v in progressi_da_ripristinare()}
+
+
+
+def estendi_percorsi_da_tenere(percorsi):
+    protetti = set(percorsi)
+    if not protetti:
+        return protetti
+    with _BLOCCO:
+        lavori = _leggi().get("rinomine", [])
+    for lavoro in lavori:
+        for da, a in zip(lavoro["da"], lavoro["a"]):
+            if os.path.normcase(os.path.abspath(da)) in protetti:
+                protetti.add(os.path.normcase(os.path.abspath(a)))
+    return protetti

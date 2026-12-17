@@ -157,7 +157,8 @@ def candidati(cartella):
     if not cartella or not os.path.isdir(cartella):
         return []
     s = stato()
-    tieni = {os.path.normcase(p) for p in s["tieni"]}
+    from core import identificazioni
+    tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
     from core import sonno
     dormivi = sonno.titoli_recenti()
     d = visti.carica()
@@ -376,11 +377,12 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     (nella stessa serie, anche a cavallo tra stagioni), dal giorno dopo averli visti — così l'ultimo episodio
     visto resta sempre e quelli di oggi si possono rivedere — e i film visti fino alla fine, dal giorno dopo.
     Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
-    from core import sonno
+    from core import identificazioni, sonno
     if not cartella or not os.path.isdir(cartella):
         return []
     s = stato()
-    tieni = {os.path.normcase(p) for p in s["tieni"]}
+    tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
+    tieni |= identificazioni.percorsi_protetti()
     dormivi = sonno.titoli_recenti()
     d = visti.carica()
     serie, _ = media.libreria(cartella)

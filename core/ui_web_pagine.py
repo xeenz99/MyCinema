@@ -163,7 +163,7 @@ def _riepilogo_rete(st, dispositivi=None):
     return {
         "profilo": {"Private": _t("streaming.diag.private"), "Public": _t("streaming.diag.public"),
                     "DomainAuthenticated": _t("streaming.diag.domain")}.get(st.get("profilo"), _t("streaming.diag.not_detected")),
-        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.not_detected"),
+        "ip": ip if ip and ip != "127.0.0.1" else _t("streaming.diag.ip_not_detected"),
         "scheda": scheda.get("descrizione") or scheda.get("nome") or _t("streaming.diag.not_detected"),
         "velocita": scheda.get("velocita") or "",
         "dispositivi_attivi": [
@@ -1851,6 +1851,167 @@ class Pagine:
             return {"disponibile": False}
         st.pop("radice", None)
         return st
+
+    def _titolo_identificabile(self, tipo, sid):
+        if tipo == "film":
+            return self.dati._trova_film(sid)
+        if tipo == "serie":
+            return self.dati._trova_serie(sid)
+        return None
+
+    def p_identificazione(self, q):
+        from core import identificazioni, lingua, tmdb
+        if q.get("_remoto"):
+            return {"errore": lingua.t("identificazione.solo_pc")}
+        tipo = (q.get("tipo") or [""])[0]
+        sid = (q.get("id") or [""])[0]
+        locale = self._titolo_identificabile(tipo, sid)
+        if not locale:
+            return {"errore": lingua.t("identificazione.non_trovato")}
+        if not tmdb.attivo():
+            return {"errore": lingua.t("identificazione.tmdb_non_configurato")}
+        nome = locale[0] if tipo == "film" else locale["nome"]
+        testo = (q.get("cerca") or [nome])[0].strip()
+        anno = (q.get("anno") or [""])[0].strip()
+        if not testo or len(testo) > 160 or (anno and not re.fullmatch(r"[12][0-9]{3}", anno)):
+            return {"errore": lingua.t("identificazione.ricerca_non_valida")}
+        categoria = "movie" if tipo == "film" else "tv"
+        try:
+            recupero = bool(identificazioni.spostamento_in_corso())
+            if re.fullmatch(r"(?:id: *)?[0-9]{1,10}", testo, re.I):
+                id_tmdb = int(testo.split(":")[-1])
+                voce = tmdb.dettaglio_identificazione(categoria, id_tmdb) if 0 < id_tmdb <= 2_147_483_647 else None
+                risultati = [voce] if voce and (not anno or voce["anno"] == anno) else []
+            else:
+                risultati = [
+                    {"id": v["id"], "titolo": v["titolo"], "originale": v["originale"],
+                     "anno": v["anno"], "poster": v["immagine"], "trama": v["trama"], "anime": v["anime"]}
+                    for v in tmdb.risultati_identificazione(categoria, testo, anno or None)[:15]
+                    if not anno or v["anno"] == anno]
+        except (OSError, RuntimeError, ValueError):
+            return {"errore": lingua.t("identificazione.tmdb_non_risponde")}
+        for voce in risultati:
+            voce["poster"] = _img(voce["poster"])
+        return {"ricerca": testo, "risultati": risultati, "recupero": recupero}
+
+    def p_identificazione_anteprima(self, q):
+        from core import lingua, rinomina_identificazione, tmdb
+        if q.get("_remoto"):
+            return {"errore": lingua.t("identificazione.solo_pc")}
+        tipo, sid = (q.get("tipo") or [""])[0], (q.get("id") or [""])[0]
+        locale = self._titolo_identificabile(tipo, sid)
+        valore = (q.get("tmdb") or [""])[0]
+        if not locale or not re.fullmatch(r"[1-9][0-9]{0,9}", valore) or int(valore) > 2_147_483_647:
+            return {"errore": lingua.t("identificazione.id_non_valido")}
+        id_tmdb = int(valore)
+        try:
+            dettaglio = tmdb.dettaglio_identificazione("movie" if tipo == "film" else "tv", id_tmdb)
+            if dettaglio:
+                dettaglio["poster"] = _img(dettaglio["poster"])
+                dati = tmdb.film_per_id(id_tmdb) if tipo == "film" else tmdb.scheda_serie(locale["nome"], id_tmdb=id_tmdb)
+                if dati:
+                    try:
+                        _, firma, righe = rinomina_identificazione.anteprima(cartella_media(), tipo, locale, dati)
+                    except (OSError, ValueError):
+                        return {"dettaglio": dettaglio, "avviso": lingua.t("identificazione.rinomina_bloccata")}
+                    return {"dettaglio": dettaglio, "firma": firma, "spostamenti": righe}
+        except (OSError, RuntimeError, ValueError):
+            pass
+        return {"errore": lingua.t("identificazione.tmdb_non_risponde")}
+
+    def a_identificazione_ripristina(self, corpo):
+        from core import lingua, rinomina_identificazione
+        try:
+            if not self.dati.arc().in_corso and rinomina_identificazione.ripristina(cartella_media()):
+                return {"ok": True}
+        except (OSError, ValueError):
+            pass
+        return {"ok": False, "errore": lingua.t("identificazione.ripristino_fallito")}
+
+    def a_correggi_identificazione(self, corpo):
+        from core import rinomina_identificazione
+        with rinomina_identificazione.BLOCCO:
+            return self._correggi_identificazione(corpo)
+
+    def _correggi_identificazione(self, corpo):
+        from core import identificazioni, lingua, media, rinomina_identificazione, streaming, tmdb
+        tipo, sid = corpo.get("tipo"), corpo.get("id")
+        id_tmdb = corpo.get("tmdb")
+        if type(id_tmdb) is not int or not 0 < id_tmdb <= 2_147_483_647:
+            return {"ok": False, "errore": lingua.t("identificazione.id_non_valido")}
+        if not tmdb.attivo():
+            return {"ok": False, "errore": lingua.t("identificazione.tmdb_non_configurato")}
+        archivio = self.dati.arc()
+        locale = self._titolo_identificabile(tipo, sid)
+        if not locale:
+            return {"ok": False, "errore": lingua.t("identificazione.non_trovato")}
+        if archivio.in_corso:
+            return {"ok": False, "errore": lingua.t("identificazione.libreria_in_corso")}
+        try:
+            dati = tmdb.film_per_id(id_tmdb) if tipo == "film" else tmdb.scheda_serie(locale["nome"], id_tmdb=id_tmdb)
+            if not dati:
+                return {"ok": False, "errore": lingua.t("identificazione.tmdb_non_risponde")}
+            # Verifica di nuovo la libreria dopo le richieste di rete.
+            attuale = self._titolo_identificabile(tipo, sid)
+            if archivio.in_corso or attuale != locale:
+                return {"ok": False, "errore": lingua.t("identificazione.libreria_in_corso")}
+            spostamenti, progresso = [], []
+            if corpo.get("firma") is not None:
+                if corpo.get("conferma_rinomina") is not True:
+                    return {"ok": False, "errore": lingua.t("identificazione.conferma_richiesta")}
+                cartella = cartella_media()
+                try:
+                    if identificazioni.spostamento_in_corso() or getattr(self.app, "guardando", False):
+                        raise RuntimeError("Attività in corso")
+                    spostamenti, firma, _ = rinomina_identificazione.anteprima(cartella, tipo, locale, dati)
+                    if not spostamenti or corpo["firma"] != firma:
+                        raise ValueError("Anteprima cambiata")
+                    progresso = streaming.salva_progressi_rinomina(spostamenti)
+                except (OSError, RuntimeError, ValueError):
+                    return {"ok": False, "errore": lingua.t("identificazione.rinomina_bloccata")}
+                if archivio.in_corso or self._titolo_identificabile(tipo, sid) != locale:
+                    return {"ok": False, "errore": lingua.t("identificazione.libreria_in_corso")}
+            if tipo == "film":
+                titolo, anno, percorso = locale
+                identificazioni.salva("film", percorso, id_tmdb, titolo, anno)
+            else:
+                identificazioni.salva("serie", locale["nome"], id_tmdb,
+                                       percorsi=[p for episodi in locale["locale"].values() for p in episodi.values()])
+            mappa = dict(spostamenti)
+            if spostamenti:
+                try:
+                    rinomina_identificazione.applica(cartella, tipo, locale, spostamenti, progresso)
+                except (OSError, ValueError):
+                    return {"ok": False, "errore": lingua.t("identificazione.rinomina_fallita")}
+            if tipo == "film":
+                nuovi = dict(getattr(media.analizza_libreria, "film_info", {}))
+                if percorso in mappa:
+                    nuovi.pop(percorso, None)
+                    archivio.film = [(t, a, mappa.get(p, p)) for t, a, p in archivio.film]
+                nuovi[mappa.get(percorso, percorso)] = dict(dati, identificazione_manuale=True)
+                media.analizza_libreria.film_info = nuovi
+            else:
+                locale_anime = locale["nome"] in getattr(media.libreria, "anime", set())
+                episodi = ({st: {ep: mappa.get(p, p) for ep, p in voci.items()}
+                            for st, voci in locale["locale"].items()} if mappa else locale["locale"])
+                scheda = media.descrivi_serie(locale["nome"], episodi,
+                                             dict(dati, identificazione_manuale=True), locale_anime)
+                media.applica_visti([scheda])
+                archivio.analisi = [scheda if s is attuale else s for s in archivio.analisi]
+        except (OSError, RuntimeError, ValueError):
+            return {"ok": False, "errore": lingua.t("identificazione.salvataggio_fallito")}
+        tmdb.salva_cache()
+        self.dati.attori.pop(sid, None)
+        self.dati._attori_quando = 0
+        self.dati._ricordo.clear()
+        if spostamenti:
+            for voci in (getattr(archivio, "attivita", None) or {}).values():
+                for v in voci or []:
+                    if v.get("percorso") in mappa:
+                        v["percorso"] = mappa[v["percorso"]]
+            streaming.aggiorna_librerie([(p, "Created") for p in mappa.values()] + [(p, "Deleted") for p in mappa])
+            return {"ok": True, "rinominati": len(mappa), "progressi_in_attesa": bool(progresso)}
+        return {"ok": True}
 
     def p_lavori(self, q):
         return {"lavori": self.lavori.elenco()}

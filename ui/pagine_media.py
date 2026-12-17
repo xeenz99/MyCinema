@@ -1558,8 +1558,23 @@ class FinestraPulizia(ctk.CTkToplevel):
 
 
 def cancella_in_automatico(app, stop=None):
+    """L'anteprima confermata e la pulizia scrivono nella libreria a turni distinti."""
+    from core import identificazioni, rinomina_identificazione
+    if not rinomina_identificazione.BLOCCO.acquire(blocking=False):
+        return
+    try:
+        # Dopo un’interruzione, la libreria deve poter essere ripristinata prima della pulizia.
+        if not identificazioni.spostamento_in_corso():
+            _cancella_in_automatico(app, stop)
+    except (OSError, ValueError):
+        logging.warning("Pulizia automatica sospesa: registro delle identificazioni non leggibile")
+    finally:
+        rinomina_identificazione.BLOCCO.release()
+
+
+def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import pulizia_visti, streaming
+    from core import identificazioni, pulizia_visti, streaming
     if stop is not None and stop.is_set():
         return
     imp = impostazioni.carica()
@@ -1582,7 +1597,12 @@ def cancella_in_automatico(app, stop=None):
         if stop is None or not stop.is_set():
             logging.exception("cancellazione automatica")
         return
+    protetti = identificazioni.percorsi_protetti()
+    voci = [v for v in voci if os.path.normcase(os.path.abspath(v["percorso"])) not in protetti]
     if not voci or (stop is not None and stop.is_set()):
+        return
+    # La preferenza potrebbe essere cambiata mentre il disco veniva letto.
+    if not impostazioni.carica().get("auto_cancella", True):
         return
     liberati, falliti = pulizia_visti.cancella(
         voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info, stop=stop)

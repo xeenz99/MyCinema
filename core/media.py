@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import android, catalogo, impostazioni, tmdb
+from core import android, catalogo, identificazioni, impostazioni, tmdb
 from core.sincronizza import elenco_locale
 
 API = "https://api.tvmaze.com"
@@ -37,7 +37,8 @@ def libreria(cartella, online=False):
             continue
         m = RE_EPISODIO_NUOVO.match(nuovo)
         if m:
-            nome, st = m.group(2), int(m.group(4))
+            nome = identificazioni.storico_percorso(locali[rel][1], "serie") or m.group(2)
+            st = int(m.group(4))
             if m.group(1).lower() == "anime":
                 libreria.anime.add(nome)
             primo, ultimo = int(m.group(5)), int(m.group(6) or m.group(5))
@@ -128,6 +129,14 @@ def scheda_serie(nome, cache, forza=False, stop=None):
     """Dati della serie con tutti gli episodi. None se non trovata o senza internet e senza cache.
     Con la chiave TMDB i testi sono in italiano; altrimenti TVmaze (in inglese)."""
     _controlla_stop(stop)
+    manuale = identificazioni.leggi("serie", nome)
+    if manuale:
+        try:
+            sc = tmdb.scheda_serie(nome, id_tmdb=manuale["id"]) if tmdb.attivo() else None
+        except RuntimeError:
+            sc = None
+        _controlla_stop(stop)
+        return dict(sc, identificazione_manuale=True) if sc else None
     if tmdb.attivo():
         try:
             sc = tmdb.scheda_serie(nome)
@@ -137,8 +146,13 @@ def scheda_serie(nome, cache, forza=False, stop=None):
         except RuntimeError:
             _controlla_stop(stop)
     q = urllib.parse.quote(nome)
-    return _ottieni(cache, f"serie:{catalogo.chiave(nome)}", f"/singlesearch/shows?q={q}&embed[]=episodes"
-                                                             f"&embed[]=nextepisode", forza=forza, stop=stop)
+    sc = _ottieni(cache, f"serie:{catalogo.chiave(nome)}", f"/singlesearch/shows?q={q}&embed[]=episodes"
+                 f"&embed[]=nextepisode", forza=forza, stop=stop)
+    if sc:
+        titoli = [sc.get("name", "")] + [v.get("name", "") for v in sc.get("akas") or [] if isinstance(v, dict)]
+        if any(tmdb._nome_identificazione(t) == tmdb._nome_identificazione(nome) for t in titoli if t):
+            return sc
+    return None
 
 
 def _testo(html_breve):
@@ -191,7 +205,8 @@ def info(scheda):
     prossimo = ((scheda.get("_embedded") or {}).get("nextepisode")) or {}
     rating = (scheda.get("rating") or {}).get("average")
     rete = (scheda.get("network") or scheda.get("webChannel") or {}).get("name", "")
-    return {"id": scheda.get("id"), "nome": scheda.get("name", ""), "stato": scheda.get("stato_it") or {
+    return {"id": scheda.get("id"), "identificazione_manuale": bool(scheda.get("identificazione_manuale")),
+            "nome": scheda.get("name", ""), "stato": scheda.get("stato_it") or {
         "Running": "In corso", "Ended": "Conclusa",
             "To Be Determined": "In attesa di rinnovo", "In Development": "In sviluppo"}.get(scheda.get("status"),
                                                                                             scheda.get("status", "")),
@@ -204,6 +219,18 @@ def info(scheda):
                          _data(prossimo.get("airdate"))) if prossimo else None}
 
 
+def descrivi_serie(nome, stagioni, scheda, anime_locale=False):
+    """Rigenera i metadati senza cambiare nome della libreria o percorsi."""
+    conf = confronta(stagioni, scheda)
+    dettagli = info(scheda)
+    anime = anime_locale or dettagli.get("anime") or "Anime" in dettagli.get("generi", []) or (
+        dettagli.get("tipo") == "Animation" and dettagli.get("lingua") == "Japanese")
+    return {"nome": nome, "locale": stagioni, "info": dettagli, "stagioni": conf,
+            "mancanti": sum(len(v["mancano"]) for v in conf.values() if v["hai"]),
+            "stagioni_assenti": [st for st, v in conf.items() if not v["hai"] and v["totale"]],
+            "trovata": scheda is not None, "anime": anime}
+
+
 def analizza_libreria(cartella, avanzamento=None, forza=False):
     """Libreria completa con il confronto online. [{nome, locale, info, stagioni, mancanti, trovata}], film."""
     serie, film = libreria(cartella)
@@ -213,29 +240,32 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
         if avanzamento:
             avanzamento(nome, i, len(serie))
         sc = scheda_serie(nome, cache, forza)
-        conf = confronta(stagioni, sc)
-        # stagioni che non hai per niente ma sono uscite: le conto a parte
-        mancanti = sum(len(v["mancano"]) for st, v in conf.items() if v["hai"])
-        stagioni_assenti = [st for st, v in conf.items() if not v["hai"] and v["totale"]]
-        inf = info(sc)
-        anime = nome in libreria.anime or inf.get("anime") or "Anime" in inf.get("generi", []) or (
-            inf.get("tipo") == "Animation" and inf.get("lingua") == "Japanese")
-        out.append({"nome": nome, "locale": stagioni, "info": inf, "stagioni": conf, "mancanti": mancanti,
-                    "stagioni_assenti": stagioni_assenti, "trovata": sc is not None, "anime": anime})
+        out.append(descrivi_serie(nome, stagioni, sc, nome in libreria.anime))
     _salva_cache(cache)
     applica_visti(out)
-    if tmdb.attivo():   # titoli italiani dei film
-        film_it = []
-        for i, (titolo, anno, percorso) in enumerate(film, 1):
-            if avanzamento:
-                avanzamento(f"film «{titolo}»", i, len(film))
-            try:
-                f = tmdb.cerca_film(titolo, anno)
-            except RuntimeError:
-                f = None
-            film_it.append((f["titolo"] if f else titolo, anno, percorso, f))
-        film = [(t, a, p) for t, a, p, _ in film_it]
-        analizza_libreria.film_info = {p: f for _, _, p, f in film_it if f}
+    film_it = []
+    tmdb_attivo = tmdb.attivo()
+    for i, (titolo, anno, percorso) in enumerate(film, 1):
+        manuale = identificazioni.leggi("film", percorso)
+        if avanzamento and tmdb_attivo:
+            avanzamento(f"film «{titolo}»", i, len(film))
+        f = None
+        try:
+            if tmdb_attivo:
+                f = tmdb.film_per_id(manuale["id"]) if manuale else tmdb.cerca_film(titolo, anno)
+        except RuntimeError:
+            pass
+        if manuale:
+            titolo = manuale.get("titolo_locale") or titolo
+            anno = manuale.get("anno_locale", anno)
+            if f:
+                f = dict(f, identificazione_manuale=True)
+        elif f:
+            titolo = f["titolo"]
+        film_it.append((titolo, anno, percorso, f))
+    film = [(t, a, p) for t, a, p, _ in film_it]
+    analizza_libreria.film_info = {p: f for _, _, p, f in film_it if f}
+    if tmdb_attivo:
         tmdb.salva_cache()
     return out, film
 
@@ -573,9 +603,9 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
         percorsi = list(elenco_locale(cartella))
     orig = catalogo.originali(cartella)
     corr = catalogo.correzioni()
-    mappa = catalogo.nuovi_nomi_cartella(cartella, percorsi, titoli, online=True)
+    mappa = catalogo.nuovi_nomi_cartella(cartella, percorsi, titoli, online=False)
     cache = _carica_cache()
-    schede = {}
+    schede, fissate = {}, set()
     voci = []
     for rel in sorted(percorsi):
         _controlla_stop(stop)
@@ -592,17 +622,28 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
             primo, ultimo = int(m.group(5)), int(m.group(6) or m.group(5))
             voce.update(serie=serie, stagione=st, episodio=primo)
             if serie not in schede:
-                schede[serie] = scheda_serie(serie, cache, forza, stop=stop)
+                manuale = identificazioni.leggi("serie", serie)
+                if not manuale and cartella:
+                    percorso = os.path.join(cartella, *rel.split("/"))
+                    alias = identificazioni.storico_percorso(percorso, "serie")
+                    manuale = identificazioni.leggi("serie", alias) if alias else None
+                if manuale:
+                    fissate.add(serie)
+                if manuale or tmdb.attivo():
+                    try:
+                        schede[serie] = tmdb.scheda_serie(serie, id_tmdb=manuale["id"] if manuale else None)
+                    except RuntimeError:
+                        schede[serie] = None
+                else:
+                    ufficiale = catalogo.nome_ufficiale(serie)
+                    schede[serie] = scheda_serie(ufficiale, cache, forza, stop=stop) if ufficiale else None
                 _controlla_stop(stop)
             sc = schede[serie]
             ep_online = _episodi_online(sc)
             if sc is None:
                 voce.update(stato=CONTROLLARE, motivo="serie non trovata online: controlla il nome")
-            elif not any(catalogo.chiave(n) == catalogo.chiave(serie) or (n and catalogo.chiave(n).startswith(
-                    catalogo.chiave(serie))) for n in [sc.get("name", "")] + [x.get("name", "") for x in sc.get("akas") or []
-                                                                               if isinstance(x, dict)]) \
-                    and not (sc.get("stato_it") is not None):
-                voce.update(stato=CONTROLLARE, motivo=f"online il nome più vicino è «{sc.get('name')}»")
+            elif a.get("anime") and sc.get("stato_it") is not None and not sc.get("anime") and serie not in fissate:
+                voce.update(stato=CONTROLLARE, motivo="il risultato TMDB non è un anime")
             elif st not in ep_online:
                 voce.update(stato=CONTROLLARE, motivo=f"online la serie non ha la stagione {st}")
             elif any(n not in ep_online[st] for n in range(primo, ultimo + 1)):
@@ -613,23 +654,29 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
                     if e.get("season") == st and e.get("number") == primo and e.get("runtime"):
                         voce["durata_attesa"] = e["runtime"] * (ultimo - primo + 1)
                         break
-            if sc is not None and italiano() and voce["stato"] == SICURO:
+            if sc is not None and (italiano() or serie in fissate) and voce["stato"] == SICURO:
                 voce["nuovo"] = _nome_italiano(nuovo, a, sc, st, primo, ultimo, titoli)
                 voce["serie"] = catalogo._sicuro(sc.get("name") or serie)
         elif a["tipo"] == "film":
             voce.update(serie="Film")
             _controlla_stop(stop)
-            if italiano():
+            if tmdb.attivo():
+                riferimento = os.path.join(cartella, *rel.split("/")) if cartella else rel
+                manuale = identificazioni.leggi("film", riferimento)
                 try:
-                    f = tmdb.cerca_film(a["titolo"], a["anno"])
+                    f = tmdb.film_per_id(manuale["id"]) if manuale else tmdb.film_per_rinomina(a["titolo"], a["anno"])
                     _controlla_stop(stop)
                 except RuntimeError:
                     _controlla_stop(stop)
                     f = None
-                if f and f["titolo"]:
-                    nome = catalogo._sicuro(f"{f['titolo']} ({a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
+                if not f:
+                    voce.update(stato=CONTROLLARE, motivo="film senza una corrispondenza TMDB univoca")
+                if f and f["titolo"] and (italiano() or manuale):
+                    nome = catalogo._sicuro(f"{f['titolo']} ({f.get('anno') or a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
                                                                                  else "")
                     voce["nuovo"] = f"{catalogo.CARTELLA_FILM}/{nome}{a['est']}"
+        if voce["stato"] == CONTROLLARE and voce["sottotitolo"]:
+            voce["motivo"] = "controlla l’identificazione del video associato"
         if sorgente in corr["conferma"] and voce["stato"] == CONTROLLARE:
             voce.update(stato=SICURO, motivo="confermato da te")
         if sorgente in corr["escludi"]:

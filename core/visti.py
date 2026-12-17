@@ -86,6 +86,10 @@ def segna(serie, st, ep, visto=True, data="manuale", d=None):
 
 def nome_serie(voce_jf):
     """Il nome della serie come nella Libreria: la cartella del file, se no il nome che usa Jellyfin."""
+    from core import identificazioni
+    storico = identificazioni.storico_percorso(voce_jf.get("percorso"), "serie")
+    if storico:
+        return storico
     m = RE_CARTELLA.search(voce_jf.get("percorso") or "")
     return m.group(1) if m else voce_jf.get("serie") or ""
 

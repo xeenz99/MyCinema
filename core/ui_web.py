@@ -166,7 +166,10 @@ class Dati:
             aggiunto = os.path.getmtime(percorso) if os.path.isfile(percorso) else 0
         except OSError:
             aggiunto = 0
-        return {"id": self._id_film(titolo, anno), "tipo": "film", "titolo": titolo, "anno": str(anno or ""),
+        manuale = fi.get("identificazione_manuale")
+        return {"id": self._id_film(titolo, anno), "tipo": "film",
+                "titolo": (fi.get("titolo") or titolo) if manuale else titolo,
+                "anno": str((fi.get("anno") or anno or "") if manuale else (anno or "")),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
                 "generi": _generi.lista_attiva(fi.get("generi"), 4), "trama": fi.get("trama") or "",
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
@@ -194,7 +197,10 @@ class Dati:
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
         film = [self._film_breve(t, an, p, info_film, d) for t, an, p in a.film or []]
-        film_per_chiave = {catalogo.chiave(f["titolo"]): f for f in film}
+        film_per_chiave = {}
+        for (titolo, _, _), film_breve in zip(a.film or [], film):
+            film_per_chiave[catalogo.chiave(titolo)] = film_breve
+            film_per_chiave.setdefault(catalogo.chiave(film_breve["titolo"]), film_breve)
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
         att = a.attivita or {}
@@ -316,11 +322,16 @@ class Dati:
             for titolo, anno, percorso in a.film or []:
                 chiave = catalogo.chiave(titolo)
                 info = info_film.get(percorso) or {}
-                scheda = archivio.scheda_film(titolo, anno, info)
+                manuale = info.get("identificazione_manuale")
+                scheda = archivio.scheda_film((info.get("titolo") or titolo) if manuale else titolo,
+                                              (info.get("anno") or anno) if manuale else anno, info)
                 scheda["generi"] = info.get("generi") or (precedente.get("film", {}).get(chiave) or {}).get("generi") or []
                 schede_film[chiave] = scheda
+                if manuale:
+                    schede_film.setdefault(catalogo.chiave(scheda["titolo"]), scheda)
             archivio.ricorda(schede_serie, schede_film)
             ks, kf = archivio.presenti(a.analisi, a.film)
+            kf.update(schede_film)
             serie, film = archivio.non_piu_sul_pc(dv, ks, kf)
         except Exception:
             logging.exception("titoli non più sul PC")
@@ -492,8 +503,8 @@ class Dati:
                                                "url": p.get("url"), "tmdb_id": p["id"]}})
             except Exception:
                 logging.exception("dettagli film")
-        return dict(b, sfondo=_img(det.get("sfondo")) or b["poster"], durata=det.get("durata"),
-                    generi=_generi.lista_attiva(det.get("generi")), trama=det.get("trama") or b["trama"],
+        return dict(b, sfondo=_img(det.get("sfondo")) or b["sfondo"] or b["poster"], durata=det.get("durata"),
+                    generi=_generi.lista_attiva(det["generi"]) if "generi" in det else b["generi"], trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
 
     # ------------------------------------------------------------------ extra (lenti: a parte)

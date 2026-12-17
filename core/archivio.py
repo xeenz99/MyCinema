@@ -56,13 +56,15 @@ def scheda_serie(s, totale):
     return {"tipo": "anime" if s.get("anime") else "serie", "titolo": i.get("nome") or s["nome"],
             "anno": str(i.get("anno") or ""), "immagine": i.get("immagine"), "voto": i.get("voto"),
             "trama": (i.get("trama") or "")[:400], "totale": totale,
-            "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None}
+            "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
+            "identificazione_manuale": bool(i.get("identificazione_manuale"))}
 
 
 def scheda_film(titolo, anno, fi):
     fi = fi or {}
     return {"tipo": "film", "titolo": titolo, "anno": str(anno or ""), "immagine": fi.get("immagine"),
-            "voto": fi.get("voto"), "trama": (fi.get("trama") or "")[:400], "tmdb": fi.get("id")}
+            "voto": fi.get("voto"), "trama": (fi.get("trama") or "")[:400], "tmdb": fi.get("id"),
+            "identificazione_manuale": bool(fi.get("identificazione_manuale"))}
 
 
 def ricorda(serie, film):
@@ -72,6 +74,14 @@ def ricorda(serie, film):
     for sezione, nuove in (("serie", serie), ("film", film)):
         for k, v in nuove.items():
             vecchia = d[sezione].get(k) or {}
+            # Una nuova associazione sostituisce i metadati del titolo precedente,
+            # anche se il risultato corretto ha meno stagioni o nessuna immagine.
+            if v.get("identificazione_manuale") and v.get("tmdb") and (
+                v["tmdb"] != vecchia.get("tmdb") or not vecchia.get("identificazione_manuale")
+            ):
+                d[sezione][k] = dict(v)
+                cambiato = True
+                continue
             # non perdere copertina o episodi se questa volta TMDB/TVmaze non ha risposto
             unita = dict(v, **{c: vecchia[c] for c in ("immagine", "totale", "tmdb") if not v.get(c) and vecchia.get(c)})
             if sezione == "serie":

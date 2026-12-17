@@ -1,0 +1,299 @@
+"""Identificazione TMDB con catalogo, cronologia e libreria simulati."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from core import archivio, catalogo, identificazioni, media, rinomina_identificazione as nomi, streaming, tmdb, visti
+from core.ui_web import Dati
+from core.ui_web_pagine import Pagine
+
+
+class ProveIdentificazione(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.radice = Path(temp.name)
+        self.registro = self.radice / "identificazioni_tmdb.json"
+        prova = patch.object(identificazioni, "_file", return_value=self.registro)
+        prova.start()
+        self.addCleanup(prova.stop)
+
+    def test_attack_on_titan_non_diventa_junior_high(self):
+        spin_off = {"id": 71, "name": "Attack on Titan: Junior High", "first_air_date": "2015-10-04"}
+        originale = {"id": 72, "name": "Attack on Titan", "first_air_date": "2013-04-07"}
+        with (patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),
+              patch.object(tmdb, "chiama", side_effect=[{"results": [spin_off]}, {"results": [spin_off, originale]}])):
+            self.assertEqual(tmdb.cerca_serie("Attack on Titan"), 72)
+        with patch.object(tmdb, "chiama", return_value={"results": [spin_off]}):
+            self.assertIsNone(tmdb.cerca_serie("Attack on Titan"))
+        with patch.object(tmdb, "chiama", return_value={"results": [spin_off, originale]}):
+            self.assertEqual([v["id"] for v in tmdb.risultati_identificazione("tv", "Attack on Titan")], [72, 71])
+
+    def test_serie_anime_corregge_metadati_preservando_file_e_storico(self):
+        storia = self.radice / "visti.json"
+        storia.write_bytes(b'{"campione":"da conservare"}')
+        locale = {1: {1: "episodio-di-prova.mkv"}}
+        vecchia = {"nome": "Attack on Titan", "locale": locale,
+                   "info": {"id": 71, "fonte": "tmdb", "nome": "Junior High"},
+                   "stagioni": {}, "mancanti": 0}
+        a = SimpleNamespace(analisi=[vecchia], film=[], in_corso=False, attivita={"continua": [
+            {"tipo": "episodio", "serie": "Attack on Titan", "stagione": 1, "episodio": 1,
+             "percentuale": 42, "posizione_s": 720}]})
+        app = SimpleNamespace(archivio_media=a)
+        dati = Dati(app)
+        pag = Pagine(app, dati)
+        sid = dati._id_serie(vecchia)
+        scheda = {"id": 72, "name": "L’attacco dei giganti", "stato_it": "Conclusa", "anime": True,
+                  "summary": "Trama corretta", "image": {"medium": "https://example.test/giusta.jpg"},
+                  "_embedded": {"episodes": [{"season": 1, "number": 1, "name": "Episodio corretto"}]}}
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value=scheda) as lookup,
+              patch.object(tmdb, "salva_cache"), patch.object(media, "applica_visti")):
+            self.assertEqual(pag.fai({"azione": "correggi_identificazione", "tipo": "serie",
+                                      "id": sid, "tmdb": 72}), {"ok": True})
+            lookup.assert_called_once_with("Attack on Titan", id_tmdb=72)
+            self.assertEqual(media.scheda_serie("Attack on Titan", {})["id"], 72)
+            lookup.assert_called_with("Attack on Titan", id_tmdb=72)
+        nuova = a.analisi[0]
+        self.assertEqual(dati._id_serie(nuova), sid)
+        self.assertIs(nuova["locale"], locale)
+        self.assertEqual(nuova["info"]["trama"], "Trama corretta")
+        self.assertEqual(nuova["info"]["immagine"], "https://example.test/giusta.jpg")
+        self.assertEqual(a.attivita["continua"][0]["posizione_s"], 720)
+        self.assertEqual(storia.read_bytes(), b'{"campione":"da conservare"}')
+        self.assertEqual(identificazioni.leggi("serie", "Attack on Titan")["id"], 72)
+
+    def test_film_conserva_identita_locale_dopo_nuova_scansione(self):
+        film = ("Titolo già usato per i visti", 1999, str(self.radice / "Film prova (1999).mkv"))
+        a = SimpleNamespace(analisi=[], film=[film], in_corso=False)
+        app = SimpleNamespace(archivio_media=a)
+        dati = Dati(app)
+        pag = Pagine(app, dati)
+        metadati = {"id": 5, "titolo": "Titolo corretto", "anno": "1998", "trama": "Nuova",
+                    "generi": ["Dramma"], "immagine": "https://example.test/film.jpg"}
+        sid = dati._id_film(*film[:2])
+        with (patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "film_per_id", return_value=metadati),
+              patch.object(media.analizza_libreria, "film_info", {}, create=True),
+              patch.object(media, "libreria", return_value=({}, [("Nome dal file", 1999, film[2])])),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache"),
+              patch.object(media, "applica_visti"), patch.object(tmdb, "salva_cache"),
+              patch("core.visti.film_visto", return_value=True) as visto):
+            self.assertEqual(pag.fai({"azione": "correggi_identificazione", "tipo": "film",
+                                      "id": sid, "tmdb": 5}), {"ok": True})
+            _, dopo = media.analizza_libreria(str(self.radice))
+            self.assertEqual(dopo, [film])
+            voce = dati._film_breve(*film, media.analizza_libreria.film_info, {})
+        self.assertEqual((voce["id"], voce["titolo"], voce["anno"], voce["tmdb"]),
+                         (sid, "Titolo corretto", "1998", 5))
+        self.assertEqual(visto.call_args.args[1], film[0])
+
+    def test_metadati_archivio_non_riusano_locandina_e_totale_di_altra_serie(self):
+        precedente = {"serie": {"titolo": {"tmdb": 1, "totale": 70, "immagine": "vecchia"}}, "film": {}}
+        corretta = {"tmdb": 2, "totale": 24, "immagine": None, "identificazione_manuale": True}
+        with patch.object(archivio, "carica", return_value=precedente), patch.object(archivio, "salva") as salva:
+            archivio.ricorda({"titolo": corretta}, {})
+        self.assertEqual(salva.call_args.args[0]["serie"]["titolo"], corretta)
+
+    def test_rifiuta_azione_remota_e_file_non_valido_non_sovrascritto(self):
+        app = SimpleNamespace()
+        pag = Pagine(app, Dati(app))
+        self.assertFalse(pag.fai({"azione": "correggi_identificazione", "_remoto": True,
+                                 "tipo": "film", "id": "test", "tmdb": 10})["ok"])
+        self.assertFalse(self.registro.exists())
+        self.registro.write_bytes(b"contenuto non valido")
+        with self.assertRaises(ValueError):
+            identificazioni.salva("serie", "test", 11)
+        self.assertEqual(self.registro.read_bytes(), b"contenuto non valido")
+
+
+    def test_omonimi_anno_e_titoli_italiano_inglese_giapponese(self):
+        originale = {"id": 11, "name": "L’attacco dei giganti", "original_name": "進撃の巨人",
+                     "first_air_date": "2013-04-07"}
+        remake = {**originale, "id": 12, "first_air_date": "2036-01-01"}
+        with patch.object(tmdb, "chiama", return_value={"results": [originale, remake]}):
+            self.assertIsNone(tmdb.cerca_serie("進撃の巨人"))
+            self.assertEqual(tmdb.cerca_serie("L'attacco dei giganti", 2013), 11)
+        def cerca(percorso, **parametri):
+            if percorso.endswith("/alternative_titles"):
+                return {"results": [{"title": "Attack on Titan"}]}
+            return {"results": [originale]}
+        with patch.object(tmdb, "chiama", side_effect=cerca):
+            self.assertEqual(tmdb.cerca_serie("Attack on Titan"), 11)
+        film = {"id": 30, "title": "Omonimo", "release_date": "1997-01-01"}
+        with patch.object(tmdb, "chiama", return_value={"results": [film, {**film, "id": 31, "release_date": "2002-01-01"}]}):
+            self.assertEqual(tmdb.film_per_rinomina("Omonimo", 2002)["id"], 31)
+            self.assertIsNone(tmdb.film_per_rinomina("Omonimo", 2021))
+
+    def test_ricerca_manuale_per_id_e_anno_mostra_stagioni(self):
+        film = ("Titolo", 2013, str(self.radice / "Titolo (2013).mp4"))
+        app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=[film]))
+        dati = Dati(app)
+        pag = Pagine(app, dati)
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "dettaglio_identificazione",
+                           return_value={"anno": "2013", "poster": None, "stagioni": [{"n": 1, "episodi": 25}]}) as det):
+            q = {"tipo": ["film"], "id": [dati._id_film(*film[:2])], "cerca": ["id: 117"], "anno": ["2013"]}
+            self.assertEqual(pag.p_identificazione(q)["risultati"][0]["stagioni"][0]["episodi"], 25)
+            det.assert_called_once_with("movie", 117)
+            self.assertEqual(pag.p_identificazione(dict(q, anno=["2015"]))["risultati"], [])
+
+    def _anime_errato(self):
+        nome = "Attack on Titan Junior High"
+        rubrica = self.radice / "Anime" / nome / "Stagione 01"
+        rubrica.mkdir(parents=True)
+        video = rubrica / f"{nome} - S01E01-E02.mkv"
+        video.write_bytes(b"video")
+        video.with_suffix(".it.srt").write_bytes(b"testo")
+        locale = {"nome": nome, "locale": {1: {1: str(video), 2: str(video)}}, "anime": True}
+        scheda = {"name": "Attack on Titan", "anime": True, "_embedded": {"episodes": [
+            {"season": 1, "number": 1, "name": "Episodio corretto"}]}}
+        return video, locale, scheda
+
+    def test_anteprima_nomi_e_riavvio_non_perdono_episodi_senza_file(self):
+        video, locale, scheda = self._anime_errato()
+        storico = {"serie": {catalogo.chiave(locale["nome"]): {"nome": locale["nome"],
+                   "episodi": {"1x1": "manuale", "1x3": "manuale"}}}, "film": {}}
+        piano, firma, righe = nomi.anteprima(self.radice, "serie", locale, scheda)
+        self.assertIn("Junior High", righe[0][0])
+        self.assertIn("S01E01-E02", righe[0][1])
+        self.assertIn("it.srt", righe[1][1])
+        self.assertTrue(video.is_file())
+        self.assertEqual(len(firma), 64)
+        identificazioni.salva("serie", locale["nome"], 11)
+        nomi.applica(self.radice, "serie", locale, piano, [])
+        nuovo = Path(piano[0][1])
+        self.assertFalse(video.exists())
+        self.assertFalse(video.parent.exists())
+        self.assertEqual(nuovo.read_bytes(), b"video")
+        self.assertEqual(Path(piano[1][1]).read_bytes(), b"testo")
+        serie, _ = media.libreria(str(self.radice))
+        self.assertEqual(serie[locale["nome"]][1], {1: str(nuovo), 2: str(nuovo)})
+        self.assertEqual(visti.nome_serie({"percorso": str(nuovo)}), locale["nome"])
+        self.assertEqual(visti.episodi_visti(storico, locale["nome"]), {(1, 1), (1, 3)})
+        self.assertEqual(identificazioni.leggi("serie", locale["nome"])["id"], 11)
+        self.assertIn(str(nuovo), identificazioni._leggi()["rinomine"][0]["a"])
+        self.assertIn(os.path.normcase(str(nuovo)),
+                      identificazioni.estendi_percorsi_da_tenere([os.path.normcase(str(video))]))
+
+    def test_conflitti_file_e_cartella_non_sovrascrivono(self):
+        _, locale, scheda = self._anime_errato()
+        piano, _, _ = nomi.anteprima(self.radice, "serie", locale, scheda)
+        destinazione = Path(piano[0][1])
+        destinazione.parent.mkdir(parents=True)
+        destinazione.write_bytes(b"altra copia")
+        with self.assertRaises(FileExistsError):
+            nomi.anteprima(self.radice, "serie", locale, scheda)
+        self.assertEqual(destinazione.read_bytes(), b"altra copia")
+        destinazione.unlink()
+        destinazione.parent.rmdir()
+        destinazione.parent.touch()
+        with self.assertRaises(FileExistsError):
+            nomi.anteprima(self.radice, "serie", locale, scheda)
+
+    def test_anteprima_obbligatoria_e_metadati_correggibili_durante_la_visione(self):
+        video, locale, scheda = self._anime_errato()
+        scheda.update(id=11, stato_it="Conclusa")
+        archivio_media = SimpleNamespace(analisi=[locale], film=[], in_corso=False, attivita={"continua": [
+            {"percorso": str(video), "tipo": "episodio", "stagione": 1, "episodio": 1, "posizione_s": 720}]})
+        app = SimpleNamespace(archivio_media=archivio_media, guardando=True)
+        dati = Dati(app)
+        pag = Pagine(app, dati)
+        azione = {"azione": "correggi_identificazione", "tipo": "serie", "id": dati._id_serie(locale), "tmdb": 11}
+        _, firma, _ = nomi.anteprima(self.radice, "serie", locale, scheda)
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value=scheda), patch.object(tmdb, "salva_cache"),
+              patch.object(media, "applica_visti"), patch("core.ui_web_pagine.cartella_media", return_value=str(self.radice)),
+              patch.object(streaming, "salva_progressi_rinomina") as progresso):
+            self.assertFalse(pag.fai(dict(azione, firma=firma))["ok"])
+            self.assertFalse(pag.fai(dict(azione, firma=firma, conferma_rinomina=True))["ok"])
+            self.assertTrue(pag.fai(azione)["ok"])
+            app.guardando = False
+            self.assertFalse(pag.fai(dict(azione, firma="anteprima superata", conferma_rinomina=True))["ok"])
+            progresso.assert_not_called()
+        self.assertEqual(video.read_bytes(), b"video")
+        self.assertEqual(archivio_media.attivita["continua"][0]["posizione_s"], 720)
+        self.assertEqual(dati._id_serie(archivio_media.analisi[0]), azione["id"])
+
+    def test_riconoscimento_incerto_escluso_dalla_rinomina_automatica(self):
+        file = "Attack on Titan S01E01.mkv"
+        (self.radice / file).touch()
+        film = "Omonimo (2001).mkv"
+        (self.radice / film).touch()
+        with (patch.object(catalogo, "correzioni", return_value={"serie": {}, "conferma": set(), "escludi": set()}),
+              patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "scheda_serie", return_value=None),
+              patch.object(tmdb, "film_per_rinomina", return_value=None), patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
+            voci = media.verifica_nomi(str(self.radice), [file, film])
+            self.assertEqual([v["stato"] for v in voci], [media.CONTROLLARE] * 2)
+            self.assertEqual(media.mappa_sicura(str(self.radice), [file, film]), {file: file, film: film})
+
+    def test_interruzione_e_ripristino_dopo_riavvio(self):
+        video, locale, scheda = self._anime_errato()
+        piano, _, _ = nomi.anteprima(self.radice, "serie", locale, scheda)
+        originale = nomi._sposta
+        def interrotto(da, a):
+            if da.suffix == ".srt":
+                raise KeyboardInterrupt
+            originale(da, a)
+        identificazioni.salva("serie", locale["nome"], 11)
+        with patch.object(nomi, "_sposta", side_effect=interrotto), self.assertRaises(KeyboardInterrupt):
+            nomi.applica(self.radice, "serie", locale, piano, [])
+        self.assertFalse(video.exists())
+        self.assertTrue(identificazioni.spostamento_in_corso())
+        self.assertTrue(nomi.ripristina(self.radice))
+        self.assertEqual(video.read_bytes(), b"video")
+        self.assertFalse(Path(piano[0][1]).exists())
+        self.assertFalse(identificazioni.spostamento_in_corso())
+        self.assertEqual(identificazioni.leggi("serie", locale["nome"])["id"], 11)
+
+    def test_progresso_jellyfin_trasferito_al_nuovo_id_solo_dopo_indicizzazione(self):
+        video, locale, scheda = self._anime_errato()
+        piano, _, _ = nomi.anteprima(self.radice, "serie", locale, scheda)
+        stato = {"PlaybackPositionTicks": 7200000000, "Played": False, "PlayCount": 1,
+                 "LastPlayedDate": "2026-12-17T12:00:00Z"}
+        vecchio = {"Id": "prima", "Path": str(video), "UserData": stato}
+        utente = {"Id": "u1", "Policy": {"IsAdministrator": True}}
+        with (patch.object(streaming, "token_disponibile", return_value=True),
+              patch.object(streaming, "token_attivo", return_value="simulato"),
+              patch.object(streaming, "_richiesta", side_effect=[utente, {"Id": "server"}, [utente], []]),
+              patch.object(streaming, "_elementi", return_value=[vecchio])):
+            salvati = streaming.salva_progressi_rinomina(piano)
+        identificazioni.salva("serie", locale["nome"], 11)
+        nomi.applica(self.radice, "serie", locale, piano, salvati)
+        destinazione = salvati[0]["destinazione"]
+        nuovo = {"Id": "dopo", "Path": destinazione, "UserData": {}}
+        with (patch.object(streaming, "_server_rinomina", return_value="server"),
+              patch.object(streaming, "_elementi", side_effect=[[], [nuovo], [dict(nuovo, UserData=stato)]]),
+              patch.object(streaming, "_dati_utente") as scrivi):
+            self.assertTrue(streaming._ripristina_progressi_rinomina("u1", "simulato"))
+            scrivi.assert_not_called()
+            self.assertTrue(identificazioni.percorsi_protetti())
+            self.assertTrue(streaming._ripristina_progressi_rinomina("u1", "simulato"))
+            scrivi.assert_called_once_with("dopo", stato, "simulato", "u1")
+            self.assertFalse(streaming._ripristina_progressi_rinomina("u1", "simulato"))
+            self.assertFalse(identificazioni.percorsi_protetti())
+
+    def test_pulizia_automatica_rispetta_preferenza_e_non_opera_durante_ripristino(self):
+        from ui import pagine_media
+        from core import impostazioni, pulizia_visti
+        app = SimpleNamespace()
+        with (patch.object(identificazioni, "spostamento_in_corso", return_value={"tipo": "serie"}),
+              patch.object(pulizia_visti, "cancella") as cancella,
+              patch.object(impostazioni, "carica") as preferenze):
+            pagine_media.cancella_in_automatico(app)
+            cancella.assert_not_called()
+            preferenze.assert_not_called()
+        with (patch.object(impostazioni, "carica", return_value={"auto_cancella": False}),
+              patch.object(impostazioni, "imposta") as imposta,
+              patch.object(pulizia_visti, "da_cancellare_in_automatico") as calcola):
+            pagine_media.cancella_in_automatico(app)
+            calcola.assert_not_called()
+            imposta.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

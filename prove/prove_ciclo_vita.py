@@ -309,6 +309,8 @@ class ProveCicloVita(unittest.TestCase):
                  {"tipo": "episodio", "serie": "SerieA", "sottotitolo": False, "titolo": "", "lingua": "", "est": ".mkv"},
                  {"tipo": "episodio", "serie": "SerieB", "sottotitolo": False, "titolo": "", "lingua": "", "est": ".mkv"},
              ]), \
+             mock.patch.object(media.tmdb, "attivo", return_value=False), \
+             mock.patch.object(media.catalogo, "nome_ufficiale", side_effect=lambda nome: nome), \
              mock.patch.object(media, "scheda_serie", side_effect=scheda) as richiesta, \
              mock.patch.object(media, "_salva_cache") as salva:
             with self.assertRaises(InterruptedError):

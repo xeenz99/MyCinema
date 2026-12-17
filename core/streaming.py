@@ -1039,12 +1039,15 @@ def _elementi(percorsi, token, stop=None, rigoroso=False):
 
 def _voce(it):
     """Un elemento di Jellyfin in forma semplice."""
+    from core import identificazioni
     ud = it.get("UserData") or {}
+    film = identificazioni.storico_percorso(it.get("Path"), "film") if it.get("Type") == "Movie" else None
     durata = it.get("RunTimeTicks") or 0
     posizione = ud.get("PlaybackPositionTicks") or 0
     return {"tipo": "episodio" if it.get("Type") == "Episode" else "film" if it.get("Type") == "Movie" else it.get("Type"),
             "serie": it.get("SeriesName") or "", "stagione": it.get("ParentIndexNumber"),
-            "episodio": it.get("IndexNumber"), "titolo": it.get("Name") or "", "anno": it.get("ProductionYear"),
+            "episodio": it.get("IndexNumber"), "titolo": (film or {}).get("titolo_locale") or it.get("Name") or "",
+            "anno": film.get("anno_locale") if film else it.get("ProductionYear"),
             "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
             "data": (ud.get("LastPlayedDate") or "")[:10],
             "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
@@ -1067,6 +1070,91 @@ def _ultima_riproduzione(item):
         return float("-inf")
 
 
+
+_CAMPI_VISIONE = ("PlaybackPositionTicks", "Played", "PlayCount", "LastPlayedDate")
+
+
+def _elementi_per_rinomina(uid, tok):
+    q = "IncludeItemTypes=Episode,Movie&Recursive=true&Fields=Path&EnableUserData=true&EnableImages=false"
+    voci = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True)
+    return {os.path.normcase(os.path.abspath(v["Path"])): v for v in voci if v.get("Path") and v.get("Id")}
+
+
+def _server_rinomina(tok):
+    info = _richiesta("GET", "/System/Info/Public", token=tok, timeout=10)
+    if not isinstance(info, dict) or not info.get("Id"):
+        raise RuntimeError("Server Jellyfin non identificabile")
+    return info["Id"]
+
+
+def salva_progressi_rinomina(mappa):
+    """I dati di visione vengono letti prima dello spostamento, per tutti gli utenti del server."""
+    if not token_disponibile():
+        if in_esecuzione() or installato():
+            raise RuntimeError("Non è possibile leggere i progressi di Jellyfin")
+        return []
+    tok = _token()
+    identita = _richiesta("GET", "/Users/Me", token=tok, timeout=10)
+    if not (identita or {}).get("Policy", {}).get("IsAdministrator"):
+        raise RuntimeError("Serve un amministratore Jellyfin per conservare i progressi di tutti gli utenti")
+    server = _server_rinomina(tok)
+    utenti = _richiesta("GET", "/Users", token=tok, timeout=10)
+    if not isinstance(utenti, list) or not any(u.get("Id") == identita.get("Id") for u in utenti):
+        raise RuntimeError("Utenti Jellyfin non verificati")
+    sessioni = _richiesta("GET", "/Sessions", token=tok, timeout=10)
+    if not isinstance(sessioni, list):
+        raise RuntimeError("Impossibile verificare le riproduzioni in corso")
+    attivi = {(x.get("NowPlayingItem") or {}).get("Id") for x in sessioni}
+    salvati = []
+    for utente in utenti:
+        uid = utente["Id"]
+        indice = _elementi_per_rinomina(uid, tok)
+        for origine, nuovo in mappa:
+            it = indice.get(os.path.normcase(os.path.abspath(origine)))
+            if not it:
+                continue
+            if it["Id"] in attivi:
+                raise RuntimeError("Uno dei video è in riproduzione")
+            d = it.get("UserData")
+            if not isinstance(d, dict):
+                raise RuntimeError("Progressi Jellyfin non leggibili")
+            if any(d.get(k) for k in _CAMPI_VISIONE):
+                salvati.append({"server": server, "utente": uid, "prima": it["Id"], "destinazione": nuovo,
+                                "dati": {k: d[k] for k in _CAMPI_VISIONE if k in d}})
+    if tok != token_attivo():
+        raise RuntimeError("Profilo Jellyfin cambiato durante la preparazione")
+    return salvati
+
+
+def _ripristina_progressi_rinomina(uid, tok):
+    """Riaggancia i progressi quando Jellyfin indicizza il nuovo percorso."""
+    from core import identificazioni
+    attesi = [v for v in identificazioni.progressi_da_ripristinare() if v["utente"] == uid]
+    if not attesi:
+        return set()
+    server = _server_rinomina(tok)
+    attesi = [v for v in attesi if v["server"] == server]
+    indice = _elementi_per_rinomina(uid, tok) if attesi else {}
+    in_attesa = set()
+    for voce in attesi:
+        nuovo = os.path.normcase(os.path.abspath(voce["destinazione"]))
+        it = indice.get(nuovo)
+        if not it or not isinstance(it.get("UserData"), dict):
+            in_attesa.add(nuovo)
+            continue
+        d = voce["dati"]
+        corrente = it["UserData"]
+        # Se il nuovo elemento ha già lo stato giusto o attività più recente, non scrivere.
+        uguale = all(corrente.get(k) == v or not (corrente.get(k) or v) for k, v in d.items())
+        recente = _ultima_riproduzione(it) > _ultima_riproduzione({"UserData": d})
+        if not (uguale or recente):
+            _dati_utente(it["Id"], d, tok, uid)
+            # Ritenta al prossimo giro se il server non ha ancora confermato i progressi.
+            in_attesa.add(nuovo)
+        else:
+            identificazioni.progresso_ripristinato(voce)
+    return in_attesa
+
 def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
@@ -1076,6 +1164,11 @@ def attivita_jellyfin():
     uid = _id_utente(token)
     if not uid:
         return None
+    try:
+        da_riagganciare = _ripristina_progressi_rinomina(uid, token)
+    except (OSError, ValueError, RuntimeError):
+        # Non importare un elenco «non visti» incompleto mentre è pendente un trasferimento.
+        da_riagganciare = None
     campi = "Fields=Path&EnableUserData=true&EnableImages=false&EnableTotalRecordCount=false"
     visti = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}",
                        f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}"], token)
@@ -1091,8 +1184,10 @@ def attivita_jellyfin():
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
     # scelgono la prima voce, quindi deve essere la visione più recente.
     continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
+    non_visti = _non_visti(uid, token, campi) if da_riagganciare is not None else []
+    non_visti = [v for v in non_visti if os.path.normcase(os.path.abspath(v.get("percorso") or "")) not in da_riagganciare]
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
-            "prossimi": [_voce(i) for i in prossimi], "non_visti": _non_visti(uid, token, campi)}
+            "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
 
 
 NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora

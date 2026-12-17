@@ -361,13 +361,13 @@ def nome_ufficiale(nome, cache=None, timeout=6):
             risultati = json.loads(r.read().decode("utf-8", "replace"))
     except Exception:
         return None
-    trovato = ""
-    for x in risultati[:5]:
+    esatti = {}
+    for x in risultati:
         show = x.get("show") or {}
         nomi = [show.get("name", "")] + [a.get("name", "") for a in (show.get("akas") or []) if isinstance(a, dict)]
-        if any(chiave(n) == k or (len(k) > 5 and chiave(n).startswith(k)) for n in nomi if n):
-            trovato = show.get("name", "")
-            break
+        if any(chiave(n) == k for n in nomi if n):
+            esatti[show.get("id")] = show.get("name", "")
+    trovato = next(iter(esatti.values())) if len(esatti) == 1 else ""
     if cache is not None:
         cache[k] = trovato
     return trovato

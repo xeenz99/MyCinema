@@ -90,6 +90,134 @@ function apriModale(titolo, html, larga = false) {
   $(".modale-scatola").classList.toggle("larga", larga);
   $("#modale").hidden = false;
 }
+function correggiIdentificazione(tipo, id) {
+  apriModale(tr("identificazione.titolo", "Correggi identificazione"), `
+    <p class="nota">${esc(tr("identificazione.spiega", "Scegli il titolo corretto. La cronologia di visione resta invariata."))}</p>
+    <form id="identificazione-ricerca" role="search">
+      <label class="etichetta-campo" for="identificazione-testo">${esc(tr("identificazione.titolo_o_id", "Titolo o ID TMDB"))}</label>
+      <input id="identificazione-testo" class="campo" type="search" maxlength="160" autocomplete="off">
+      <label class="etichetta-campo" for="identificazione-anno">${esc(tr("identificazione.anno", "Anno (facoltativo)"))}</label>
+      <input id="identificazione-anno" class="campo" inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4">
+      <button class="bp primario">${esc(tr("identificazione.cerca", "Cerca su TMDB"))}</button>
+    </form>
+    <p id="identificazione-stato" role="status" aria-live="polite"></p>
+    <button id="identificazione-ripristina" type="button" class="bp" hidden>${esc(tr("identificazione.ripristina", "Ripristina una rinomina interrotta"))}</button>
+    <ul class="identificazione-risultati" id="identificazione-risultati"></ul>
+    <section id="identificazione-anteprima" hidden></section>`, true);
+  const form = $("#identificazione-ricerca");
+  const campo = $("#identificazione-testo");
+  const stato = $("#identificazione-stato");
+  const elenco = $("#identificazione-risultati");
+  const anteprima = $("#identificazione-anteprima");
+  const ripristina = $("#identificazione-ripristina");
+  let tentativo = 0, salvando = false;
+
+  ripristina.onclick = async () => {
+    const esito = await fai("identificazione_ripristina");
+    if (esito.ok) {
+      ripristina.hidden = true;
+      cerca(campo.value.trim());
+    }
+  };
+
+  async function salva(voce, firma) {
+    if (salvando) return;
+    salvando = true;
+    const parametri = { tipo, id, tmdb: voce.id };
+    if (firma) Object.assign(parametri, { firma, conferma_rinomina: true });
+    const r = await fai("correggi_identificazione", parametri);
+    salvando = false;
+    if (!r.ok) {
+      if (firma) ripristina.hidden = false;
+      return;
+    }
+    if (form.isConnected && !$("#modale").hidden) chiudiModale();
+    HOME = null;
+    HOME_T = 0;
+    const corrente = rotta();
+    if (corrente.pagina === tipo && corrente.arg === id) await vai({ ridisegna: true });
+    avviso(r.progressi_in_attesa ? tr("identificazione.progressi_in_attesa", "Progressi in attesa di Jellyfin")
+      : tr("identificazione.salvata", "Identificazione aggiornata"));
+  }
+
+  async function mostraAnteprima(voce) {
+    if (salvando) return;
+    const richiesta = ++tentativo;
+    stato.textContent = tr("identificazione.caricamento", "Cerco i risultati…");
+    const q = new URLSearchParams({ tipo, id, tmdb: voce.id });
+    const r = await pagina("identificazione_anteprima", "&" + q);
+    if (richiesta !== tentativo || !form.isConnected) return;
+    stato.textContent = r.errore || r.avviso || "";
+    if (!r.dettaglio) return;
+    elenco.hidden = true;
+    anteprima.hidden = false;
+    const dettagli = r.dettaglio;
+    anteprima.innerHTML = `
+      <h3 id="identificazione-conferma-titolo" tabindex="-1">${esc(dettagli.titolo)}</h3>
+      <p>${esc([dettagli.originale, dettagli.anno].filter(Boolean).join(" · "))}</p>
+      <p>${esc(dettagli.trama || "")}</p>
+      <ul>${(dettagli.stagioni || []).map(s => `<li>${esc(tr("identificazione.stagione", "Season {n} · {count} episodes")
+        .replace("{n}", s.n).replace("{count}", s.episodi))}</li>`).join("")}</ul>
+      ${r.spostamenti?.length ? `<h4>${esc(tr("identificazione.nomi", "Anteprima file e cartelle"))}</h4>
+        <ol class="identificazione-spostamenti">${r.spostamenti.map(([da, a]) => `<li><del>${esc(da)}</del><ins>${esc(a)}</ins></li>`).join("")}</ol>` : ""}
+      <div class="identificazione-azioni">
+        <button class="bp" id="identificazione-indietro">${esc(tr("identificazione.indietro", "Torna ai risultati"))}</button>
+        <button class="bp" id="identificazione-metadati">${esc(tr("identificazione.metadati", "Salva solo i metadati"))}</button>
+        ${r.spostamenti?.length ? `<button class="bp primario" id="identificazione-rinomina">${esc(tr("identificazione.rinomina", "Conferma e rinomina"))}</button>` : ""}
+      </div>`;
+    $("#identificazione-conferma-titolo").focus();
+    $("#identificazione-indietro").onclick = () => {
+      anteprima.hidden = true;
+      elenco.hidden = false;
+      campo.focus();
+    };
+    $("#identificazione-metadati").onclick = () => salva(voce);
+    if (r.spostamenti?.length) $("#identificazione-rinomina").onclick = () => salva(voce, r.firma);
+  }
+
+  async function cerca(testo) {
+    if (salvando) return;
+    const richiesta = ++tentativo;
+    stato.textContent = tr("identificazione.caricamento", "Cerco i risultati…");
+    elenco.replaceChildren();
+    elenco.hidden = false;
+    anteprima.hidden = true;
+    const q = new URLSearchParams({ tipo, id });
+    if (testo !== undefined) q.set("cerca", testo);
+    q.set("anno", $("#identificazione-anno").value.trim());
+    try {
+      const risultato = await pagina("identificazione", "&" + q);
+      if (richiesta !== tentativo || !form.isConnected) return;
+      if (testo === undefined && !campo.value) campo.value = risultato.ricerca || "";
+      stato.textContent = risultato.errore || (risultato.risultati?.length
+        ? "" : tr("identificazione.nessun_risultato", "Nessun risultato. Prova con un altro titolo."));
+      ripristina.hidden = !risultato.recupero;
+      if (risultato.errore) return;
+      for (const voce of risultato.risultati || []) {
+        const riga = document.createElement("li");
+        const titolo = [voce.titolo, voce.anno].filter(Boolean).join(" · ");
+        riga.innerHTML = `${voce.poster ? `<img src="${esc(conChiave(voce.poster))}" alt="" loading="lazy">` : ""}
+          <div class="identificazione-info"><strong>${esc(titolo)}</strong>
+          ${voce.originale && voce.originale !== voce.titolo ? `<span>${esc(voce.originale)}</span>` : ""}
+          <span>TMDB ${esc(voce.id)}</span>
+          ${voce.trama ? `<p>${esc(voce.trama)}</p>` : ""}
+          <button type="button" class="bp" aria-label="${esc(tr("identificazione.usa_titolo", "Usa {title}").replace("{title}", titolo))}">${esc(tr("identificazione.usa", "Usa questo risultato"))}</button></div>`;
+        riga.querySelector("button").onclick = () => mostraAnteprima(voce).catch(() => {
+          stato.textContent = tr("identificazione.tmdb_non_risponde", "TMDB non risponde. Riprova più tardi.");
+        });
+        elenco.appendChild(riga);
+      }
+    } catch (e) {
+      if (richiesta === tentativo && form.isConnected) {
+        stato.textContent = tr("identificazione.tmdb_non_risponde", "TMDB non risponde. Riprova più tardi.");
+      }
+    }
+  }
+  form.onsubmit = (e) => { e.preventDefault(); cerca(campo.value.trim()); };
+  campo.focus();
+  cerca();
+}
+
 function conferma(testo, si = "Procedi", titolo = "Confermi?") {
   return new Promise((risolvi) => {
     apriModale(titolo, `<p class="nota" style="font-size:14.5px;line-height:1.55;color:var(--testo)">${esc(testo)}</p>

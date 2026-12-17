@@ -1906,3 +1906,20 @@ html, body { touch-action: pan-x pan-y; }
 .player-web.in-errore .player-saltata,
 .player-web.in-errore .player-pip-barra,
 .player-web.in-errore .player-pannello { display: none !important; }
+
+.identificazione-risultati { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.identificazione-risultati li {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+  border: 1px solid var(--bordo); border-radius: 12px; background: var(--vetro);
+}
+.identificazione-risultati img { width: 52px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; flex: none; }
+.identificazione-info { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.identificazione-info span, .identificazione-info p { font-size: 13px; color: var(--tenue); margin: 0; }
+.identificazione-info .bp, #identificazione-ricerca .bp { min-height: 44px; justify-self: start; }
+
+#identificazione-anteprima p { overflow-wrap: anywhere; }
+.identificazione-azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.identificazione-spostamenti { max-height: 36vh; overflow: auto; padding: 0 0 0 1.5rem; }
+.identificazione-spostamenti li { padding: .5rem; overflow-wrap: anywhere; }
+.identificazione-spostamenti del, .identificazione-spostamenti ins { display: block; }
+.identificazione-spostamenti ins { text-decoration: none; font-weight: 600; }

@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import unicodedata
 
 from core import android, impostazioni
 
@@ -125,28 +126,83 @@ SFONDO = "https://image.tmdb.org/t/p/w500"          # fotogrammi degli episodi
 SFONDO_GRANDE = "https://image.tmdb.org/t/p/w1280"  # sfondi grandi per la nuova grafica
 
 
-def cerca_serie(nome):
-    """L'id TMDB della serie che corrisponde meglio al nome (italiano o originale)."""
-    ris = (chiama("/search/tv", query=nome) or {}).get("results", [])
-    if not ris:
-        ris = (chiama("/search/tv", query=nome, language="en-US") or {}).get("results", [])
-    k = _norm(nome)
-    for r in ris[:8]:
-        if k in (_norm(r.get("name")), _norm(r.get("original_name"))):
-            return r["id"]
-    for r in ris[:3]:   # niente di identico: accetto solo se uno dei due nomi inizia uguale
-        if len(k) > 4 and (_norm(r.get("name")).startswith(k) or _norm(r.get("original_name")).startswith(k)):
-            return r["id"]
-    return None
+def _nome_identificazione(nome):
+    testo = unicodedata.normalize("NFKD", str(nome or "")).casefold()
+    return "".join(c for c in testo if c.isalnum())
 
 
-def scheda_serie(nome):
-    """Serie in formato compatibile con quello di TVmaze usato da media.py (con i testi in italiano)."""
-    sid = cerca_serie(nome)
+def risultati_identificazione(tipo, nome, anno=None, esatto=False):
+    """Candidati distinti per ID, con eventuali titoli in più lingue."""
+    if tipo not in ("tv", "movie"):
+        raise ValueError("Tipo TMDB non valido")
+    lingua_preferita = lingua_tmdb()
+    lingue = dict.fromkeys((lingua_preferita, "en-US", "it-IT"))
+    titolo = "name" if tipo == "tv" else "title"
+    data = "first_air_date" if tipo == "tv" else "release_date"
+    risultati = {}
+    for lingua in lingue:
+        parametri = {"query": nome, "language": lingua}
+        if anno:
+            parametri["first_air_date_year" if tipo == "tv" else "year"] = anno
+        for r in (chiama(f"/search/{tipo}", **parametri) or {}).get("results") or []:
+            if type(r.get("id")) is not int or r["id"] <= 0:
+                continue
+            voce = risultati.setdefault(r["id"], {
+                "id": r["id"], "titolo": r.get(titolo) or r.get("original_" + titolo) or "",
+                "originale": r.get("original_" + titolo) or "", "anno": (r.get(data) or "")[:4],
+                "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
+                "trama": (r.get("overview") or "")[:230], "anime": _anime(r), "nomi": set(),
+            })
+            voce["nomi"].update(filter(None, (_nome_identificazione(r.get(titolo)),
+                                               _nome_identificazione(r.get("original_" + titolo)))))
+        # Per il riconoscimento automatico la lingua corrente basta se il nome è esatto.
+        if not esatto and any(_nome_identificazione(nome) in v["nomi"] for v in risultati.values()):
+            break
+    chiave = _nome_identificazione(nome)
+    if esatto and not any(chiave in v["nomi"] for v in risultati.values()):
+        # TMDB può restituire un titolo localizzato diverso dal nome alternativo cercato.
+        for voce in list(risultati.values())[:5]:
+            alternativi = chiama(f"/{tipo}/{voce['id']}/alternative_titles") or {}
+            voce["nomi"].update(filter(None, (_nome_identificazione(a.get("title"))
+                                               for a in alternativi.get("titles", alternativi.get("results", [])))))
+    return sorted(risultati.values(), key=lambda v: (
+        chiave not in v["nomi"], bool(anno and v["anno"] != str(anno))))
+
+
+
+def dettaglio_identificazione(tipo, identificativo):
+    """Informazioni confrontabili prima della conferma, anche cercando direttamente per ID."""
+    d = chiama(f"/{tipo}/{identificativo}") or {}
+    if d.get("id") != identificativo:
+        return None
+    nome, data = ("name", "first_air_date") if tipo == "tv" else ("title", "release_date")
+    return {"id": identificativo, "titolo": d.get(nome) or d.get("original_" + nome),
+            "originale": d.get("original_" + nome), "anno": (d.get(data) or "")[:4],
+            "poster": IMG + d["poster_path"] if d.get("poster_path") else None,
+            "trama": d.get("overview") or "",
+            "stagioni": [{"n": st["season_number"], "episodi": st.get("episode_count") or 0}
+                         for st in d.get("seasons") or [] if st.get("season_number") is not None],
+            "anime": _anime(d)}
+
+def cerca_serie(nome, anno=None):
+    """Accetta un nome esatto. Un prefisso può identificare uno spin-off."""
+    chiave = _nome_identificazione(nome)
+    if not chiave:
+        return None
+    risultati = risultati_identificazione("tv", nome, anno, esatto=True)
+    esatti = [v["id"] for v in risultati if chiave in v["nomi"] and (not anno or v["anno"] == str(anno))]
+    return esatti[0] if len(esatti) == 1 else None
+
+
+def scheda_serie(nome, id_tmdb=None):
+    """Serie e stagioni nel formato usato dall’analisi della libreria."""
+    datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
+    sid = id_tmdb if id_tmdb is not None else (
+        cerca_serie(datazione[1], datazione[2]) if datazione else cerca_serie(nome))
     if not sid:
         return None
     d = chiama(f"/tv/{sid}")
-    if not d:
+    if not d or (id_tmdb is not None and d.get("id") != sid):
         return None
     episodi = []
     for st in d.get("seasons", []):
@@ -184,15 +240,27 @@ def cerca_film(titolo, anno=None):
     if anno:
         parametri["year"] = anno
     ris = (chiama("/search/movie", **parametri) or {}).get("results", [])
-    if not ris and anno:
-        ris = (chiama("/search/movie", query=titolo) or {}).get("results", [])
-    k = _norm(titolo)
-    scelto = next((r for r in ris[:8] if k in (_norm(r.get("title")), _norm(r.get("original_title")))), None)
-    if scelto is None and ris and anno and (ris[0].get("release_date") or "")[:4] == str(anno):
-        scelto = ris[0]
-    if scelto is None:
+    k = _nome_identificazione(titolo)
+    esatti = {r["id"]: r for r in ris if r.get("id")
+              and k and k in (_nome_identificazione(r.get("title")), _nome_identificazione(r.get("original_title")))
+              and (not anno or (r.get("release_date") or "")[:4] == str(anno))}
+    return _film(next(iter(esatti.values()))) if len(esatti) == 1 else None
+
+
+
+def film_per_rinomina(titolo, anno):
+    """Una corrispondenza esatta e univoca, anche nell'anno."""
+    k = _nome_identificazione(titolo)
+    esatti = [v for v in risultati_identificazione("movie", titolo, anno, esatto=True)
+              if k in v["nomi"] and v["anno"] == str(anno)]
+    return esatti[0] if len(esatti) == 1 else None
+
+def film_per_id(id_tmdb):
+    """Metadati completi del film associato, compresi generi e sfondo."""
+    dati = chiama(f"/movie/{id_tmdb}")
+    if not dati or dati.get("id") != id_tmdb:
         return None
-    return _film(scelto)
+    return dict(_film(dati), generi=[g["name"] for g in dati.get("genres") or []])
 
 
 def _film(r):

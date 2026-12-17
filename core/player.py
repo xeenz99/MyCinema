@@ -135,8 +135,14 @@ class GestorePlayer:
         try:
             # La ricerca parte esclusivamente dal percorso locale già noto a MyCinema.
             item = streaming._id_di({"percorso": percorso})
-        except Exception:
-            item = None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            # Una ricerca fallita non dimostra che il file manchi dalla libreria.
+            logging.warning("player: ricerca Jellyfin non raggiungibile (%s)", type(exc).__name__)
+            raise ErrorePlayer("Jellyfin non raggiungibile", 503) from exc
+        except Exception as exc:
+            # Non riportare dettagli, percorsi o credenziali dell'eccezione al client.
+            logging.warning("player: ricerca Jellyfin non riuscita (%s)", type(exc).__name__)
+            raise ErrorePlayer("Richiesta Jellyfin rifiutata", 502) from exc
         if not isinstance(item, str) or not item:
             if tipo != "film":
                 raise ErrorePlayer("Questo episodio non è ancora su Jellyfin: riprova tra poco")

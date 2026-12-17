@@ -5,6 +5,7 @@ Jellyfin è gratuito e open source (jellyfin.org). Sulla TV Samsung (dal 2021) c
 """
 
 import ctypes
+import hashlib
 import json
 import logging
 import ntpath
@@ -761,6 +762,8 @@ def _aggiorna_ora(token, stop=None):
     _refresh["ultimo"] = time.time()
     try:
         _richiesta("POST", "/Library/Refresh", token=token)
+        with _indice_lock:
+            _indice["t"] = 0
     except Exception:
         pass
 
@@ -792,7 +795,8 @@ def aggiorna_librerie(percorsi=None, stop=None):
             _richiesta("POST", "/Library/Media/Updated",
                        {"Updates": [{"Path": c, "UpdateType": "Created"} for c in cartelle] +
                                    [{"Path": p, "UpdateType": t} for p, t in percorsi]}, token=token, timeout=15)
-            _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
+            with _indice_lock:
+                _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
             if nuovi:
                 threading.Thread(target=controlla_arrivo, args=(nuovi,), kwargs={"stop": stop},
                                  daemon=True, name="jellyfin-arrivo").start()
@@ -1007,7 +1011,7 @@ def _id_utente(token):
     return uid
 
 
-def _elementi(percorsi, token, stop=None):
+def _elementi(percorsi, token, stop=None, rigoroso=False):
     """Prova gli indirizzi nell'ordine (cambiano tra le versioni di Jellyfin) e restituisce gli elementi."""
     errore = None
     for p in percorsi:
@@ -1021,9 +1025,12 @@ def _elementi(percorsi, token, stop=None):
             errore = exc
             continue
         if isinstance(r, dict):
-            return r.get("Items") or []
+            if not rigoroso or isinstance(r.get("Items"), list):
+                return r.get("Items") or []
         if isinstance(r, list):
             return r
+        if rigoroso:
+            errore = RuntimeError("Risposta Jellyfin non valida per l'indice.")
     if errore:
         raise errore
     return []
@@ -1523,37 +1530,67 @@ def dispositivi_jellyfin():
 
 
 _indice = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
+_indice_lock = threading.RLock()
 INDICE_VALIDO_S = 600   # la mappa dei file di Jellyfin vale 10 minuti
+INDICE_MISS_PERCORSO_S = 15   # un file appena arrivato può comparire prima del prossimo rinnovo ordinario
 
 
-def _indice_jellyfin(forza=False):
-    """Mappa dei file di Jellyfin: percorso → id, (serie, stagione, episodio) → id, film → id.
-    Si legge una volta e serve a tante richieste (prima ognuna scorreva l'intera libreria)."""
-    adesso = time.time()
-    if not forza and _indice["percorsi"] and adesso - _indice["t"] < INDICE_VALIDO_S:
-        return _indice
-    from core import catalogo, visti
+def _identita_indice():
+    profilo = profili.attivo()
     tok = _token()
-    uid = _id_utente(tok)
-    q = "Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path&EnableUserData=false&EnableImages=false&EnableTotalRecordCount=false"
-    percorsi, episodi, film = {}, {}, []
-    for it in _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok):
-        if it.get("Path"):
-            percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
-        if it.get("Type") == "Episode" and it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
-            nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
-            episodi[(catalogo.chiave(nome), int(it["ParentIndexNumber"]), int(it["IndexNumber"]))] = it["Id"]
-        elif it.get("Type") == "Movie":
-            film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
-    _indice.update(t=adesso, percorsi=percorsi, episodi=episodi, film=film)
-    return _indice
+    if profili.attivo()["id"] != profilo["id"]:
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+    chiave = (INDIRIZZO, profilo["id"], hashlib.sha256(tok.encode("utf-8")).digest())
+    return chiave, tok, profilo.get("jellyfin_id")
+
+
+def _indice_jellyfin(forza=False, precedente=None):
+    """Snapshot dell'indice, isolato per server, profilo e credenziale."""
+    global _indice
+    with _indice_lock:
+        chiave, tok, associato = _identita_indice()
+        adesso = time.time()
+        valido = (_indice.get("chiave") == chiave
+                  and (not associato or _indice.get("uid") == associato)
+                  and _indice["t"] > 0
+                  and adesso - _indice["t"] < INDICE_VALIDO_S)
+        # Una richiesta concorrente può avere già rinnovato lo snapshot.
+        if valido and (not forza or (precedente is not None and _indice is not precedente)):
+            return _indice
+        from core import catalogo, visti
+        uid = _id_utente(tok)
+        q = "Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path&EnableUserData=false&EnableImages=false&EnableTotalRecordCount=false"
+        percorsi, episodi, film = {}, {}, []
+        elementi = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True)
+        for it in elementi:
+            if not isinstance(it, dict) or not isinstance(it.get("Id"), str) or not it["Id"]:
+                raise RuntimeError("Elemento Jellyfin non valido nell'indice.")
+            if it.get("Path"):
+                percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
+            if it.get("Type") == "Episode" and it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
+                nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
+                episodi[(catalogo.chiave(nome), int(it["ParentIndexNumber"]), int(it["IndexNumber"]))] = it["Id"]
+            elif it.get("Type") == "Movie":
+                film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
+        attuale, _, associato = _identita_indice()
+        if attuale != chiave or (associato and associato != uid):
+            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+        # Pubblica solo un risultato completo, senza mutare gli snapshot già consegnati.
+        _indice = {"t": time.time(), "chiave": chiave, "uid": uid,
+                   "percorsi": percorsi, "episodi": episodi, "film": film}
+        return _indice
 
 
 def _id_di(voce):
     """Id in Jellyfin di una voce {"percorso"} o {"serie","stagione","episodio"} o {"titolo","anno"}; None se non c'è."""
     from core import catalogo
-    for tentativo in (0, 1):   # la seconda volta rilegge la mappa (file arrivato da poco)
-        ind = _indice_jellyfin(forza=bool(tentativo) and time.time() - _indice["t"] > 120)
+    ind = _indice_jellyfin()
+    intervallo = INDICE_MISS_PERCORSO_S if voce.get("percorso") else 120
+    for tentativo in (0, 1):
+        if tentativo:
+            if time.time() - ind["t"] <= intervallo:
+                break
+            ind = _indice_jellyfin(forza=True, precedente=ind)
         if voce.get("percorso"):
             trovato = ind["percorsi"].get(os.path.normcase(os.path.abspath(voce["percorso"])))
             if trovato:

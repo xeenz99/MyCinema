@@ -249,11 +249,11 @@ def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30):
     return _richiesta_vera(metodo, percorso, corpo, token, timeout)
 
 
-def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30):
+def _richiesta_vera(metodo, percorso, corpo=None, token=None, timeout=30, *, server=None):
     intest = {"Content-Type": "application/json",
               "Authorization": CLIENTE + (f', Token="{token}"' if token else "")}
     dati = json.dumps(corpo).encode("utf-8") if corpo is not None else None
-    req = urllib.request.Request(INDIRIZZO + percorso, data=dati, method=metodo, headers=intest)
+    req = urllib.request.Request((server or INDIRIZZO) + percorso, data=dati, method=metodo, headers=intest)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             testo = r.read().decode("utf-8", "replace")
@@ -1068,6 +1068,7 @@ def _voce(it):
             "anno": film.get("anno_locale") if film else it.get("ProductionYear"),
             "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
             "data": (ud.get("LastPlayedDate") or "")[:10],
+            "ultima_visione": ud.get("LastPlayedDate"),
             "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
             "durata_min": round(durata / 600_000_000) if durata else None, "volte": ud.get("PlayCount") or 0,
             "id": it.get("Id"), "posizione_s": posizione / 10_000_000, "durata_s": durata / 10_000_000,
@@ -1176,13 +1177,13 @@ def _ripristina_progressi_rinomina(uid, tok):
     return in_attesa
 
 
-def _stati_visione(uid, token, campi, visto):
+def _stati_visione(uid, token, campi, visto, richiedi=None):
     """Distinguo un inventario completo, anche vuoto, da una risposta incompleta."""
     filtro = "IsPlayed=true" if visto else "Filters=IsUnplayed"
     q = f"IncludeItemTypes=Episode,Movie&Recursive=true&{filtro}&{campi}&EnableTotalRecordCount=true"
     for percorso in (f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"):
         try:
-            risposta = _richiesta("GET", percorso, token=token, timeout=20)
+            risposta = richiedi(percorso) if richiedi else _richiesta("GET", percorso, token=token, timeout=20)
         except RuntimeError:
             continue
         if not isinstance(risposta, dict):
@@ -1255,6 +1256,57 @@ def attivita_jellyfin():
         return None
     return {"visti": visti or [], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
+
+
+def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
+    """Rilegge lo stato dallo stesso server e account della sessione entro un tempo condiviso."""
+    def richiedi(percorso, metodo="GET"):
+        restante = scadenza - time.monotonic()
+        if restante <= 0:
+            raise TimeoutError("Rilettura Jellyfin scaduta")
+        return _richiesta_vera(metodo, percorso, token=token, timeout=min(3, restante), server=server)
+
+    def lista(percorsi):
+        for percorso in percorsi:
+            try:
+                risposta = richiedi(percorso)
+            except RuntimeError:
+                continue
+            if (isinstance(risposta, dict) and isinstance(risposta.get("Items"), list)
+                    and all(isinstance(v, dict) for v in risposta["Items"])):
+                return risposta["Items"]
+        raise RuntimeError("Risposta Jellyfin incompleta")
+
+    uid = urllib.parse.quote(uid, safe="")
+    campi = "Fields=Path&EnableUserData=true&EnableImages=false"
+    q = "Limit=12&EnableTotalRecordCount=false&" + campi
+    percorsi_ripresa = [f"/Users/{uid}/Items/Resume?MediaTypes=Video&{q}",
+                       f"/UserItems/Resume?userId={uid}&MediaTypes=Video&{q}"]
+    riprese = lista(percorsi_ripresa)
+    voce = next((v for v in riprese if v.get("Id") == item and v.get("Type") == "Episode"), None)
+    if voce is not None:
+        posizione = (voce.get("UserData") or {}).get("PlaybackPositionTicks") or 0
+        if posizione > 60 * 10_000_000:
+            coda = inizio_titoli_coda(item, richiedi=richiedi)
+            if coda and coda > 60 and posizione >= (coda - 15) * 10_000_000:
+                codificato = urllib.parse.quote(item, safe="")
+                for percorso in (f"/Users/{uid}/PlayedItems/{codificato}", f"/UserPlayedItems/{codificato}?userId={uid}"):
+                    if valida is not None and not valida():
+                        return None
+                    try:
+                        richiedi(percorso, "POST")
+                    except RuntimeError:
+                        continue
+                    riprese = lista(percorsi_ripresa)
+                    break
+    visti = _stati_visione(uid, token, campi, visto=True, richiedi=richiedi)
+    if visti is None:
+        return None
+    prossimi = lista([f"/Shows/NextUp?userId={uid}&{q}"])
+    riprese.sort(key=_ultima_riproduzione, reverse=True)
+    # La chiusura del player importa solo conferme positive, senza propagare sottrazioni.
+    return {"visti": visti, "continua": [_voce(it) for it in riprese],
+            "prossimi": [_voce(it) for it in prossimi], "non_visti": None}
 
 
 NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora
@@ -1988,30 +2040,38 @@ def torna_al_segnalibro(seg):
 _coda_cache = {}
 
 
-def inizio_titoli_coda(item):
+def inizio_titoli_coda(item, richiedi=None):
     """Secondo in cui iniziano i titoli di coda (riconosciuti dal plugin Intro Skipper), o None."""
-    if item in _coda_cache:
-        return _coda_cache[item]
-    tok = _token()
+    usa_cache = richiedi is None
+    if usa_cache:
+        if item in _coda_cache:
+            return _coda_cache[item]
+        tok = _token()
+
+        def richiedi(percorso):
+            return _richiesta("GET", percorso, token=tok, timeout=10)
+
+    id_item = urllib.parse.quote(item, safe="")
     inizio = None
     try:   # Jellyfin 10.10+: «segmenti» (il plugin li scrive come Outro)
-        r = _richiesta("GET", f"/MediaSegments/{item}?includeSegmentTypes=Outro", token=tok, timeout=10) or {}
+        r = richiedi(f"/MediaSegments/{id_item}?includeSegmentTypes=Outro") or {}
         segmenti = [x for x in r.get("Items") or [] if str(x.get("Type", "")).lower() == "outro"]
         if segmenti:
             inizio = min(x.get("StartTicks", 0) for x in segmenti) / 10_000_000
     except RuntimeError:
         pass
     if inizio is None:   # versioni del plugin che hanno un indirizzo loro
-        for percorso in (f"/Episode/{item}/IntroSkipperSegments", f"/Episode/{item}/Timestamps"):
+        for percorso in (f"/Episode/{id_item}/IntroSkipperSegments", f"/Episode/{id_item}/Timestamps"):
             try:
-                r = _richiesta("GET", percorso, token=tok, timeout=10) or {}
+                r = richiedi(percorso) or {}
             except RuntimeError:
                 continue
             c = r.get("Credits") or r.get("Outro") or {}
             if c.get("Valid", True) and c.get("Start"):
                 inizio = float(c["Start"])
                 break
-    _coda_cache[item] = inizio
+    if usa_cache:
+        _coda_cache[item] = inizio
     return inizio
 
 

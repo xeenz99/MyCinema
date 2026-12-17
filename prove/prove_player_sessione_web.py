@@ -1,11 +1,85 @@
 """Regressioni JavaScript del recupero sessione, eseguendo le funzioni reali del player."""
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_refresh_scheda_solo_dopo_conferma_e_con_contesto_corrente(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        chiusura = app[app.index("async function chiudiPlayer("):app.index("// ---", app.index("async function chiudiPlayer("))]
+        script = """
+const assert = require("node:assert/strict");
+let PLAYER, REVISIONE_ROTTA, REVISIONE_VISTI, GENERAZIONE_PLAYER, SALVATAGGI_VISTI, HOME_T, route;
+let esito, aggiornamenti, richieste, rimossa;
+const location = {hash:"#/serie/a"};
+const rotta = () => route;
+const setTimeout = () => {};
+const esciSchermoIntero = () => {};
+const posizioneFinalePlayer = () => 10;
+const window = {removeEventListener() {}}, document = window;
+const navigator = {};
+function chiudiSessionePlayer(...args) {
+  richieste.push(args);
+  return new Promise(resolve => { esito = resolve; });
+}
+async function paginaSerie(id, opzioni) { aggiornamenti.push([id, opzioni]); }
+""" + chiusura + """
+function prepara() {
+  PLAYER = {dati: {serie:"a"}, sid:"sid", video:{pause(){}, removeAttribute(){}, load(){}},
+            root:{remove(){ rimossa = true; }}};
+  route = {pagina:"serie", arg:"a"};
+  REVISIONE_ROTTA = REVISIONE_VISTI = GENERAZIONE_PLAYER = SALVATAGGI_VISTI = 0;
+  aggiornamenti = []; richieste = []; rimossa = false;
+}
+(async () => {
+  prepara();
+  const ok = chiudiPlayer();
+  assert(rimossa);
+  assert.equal(PLAYER, null);
+  assert.deepEqual(richieste, [["sid", false, 10, true]]);
+  assert.equal(aggiornamenti.length, 0);
+  esito(true); await ok;
+  assert.equal(aggiornamenti.length, 1);
+  assert.equal(aggiornamenti[0][0], "a");
+  assert(aggiornamenti[0][1].silenziosa && aggiornamenti[0][1].valida());
+  REVISIONE_VISTI++;
+  assert.equal(aggiornamenti[0][1].valida(), false);
+
+  for (const cambia of [
+    () => { REVISIONE_ROTTA++; },
+    () => { GENERAZIONE_PLAYER++; },
+    () => { REVISIONE_VISTI++; },
+    () => { SALVATAGGI_VISTI++; },
+    () => { route = {pagina:"serie", arg:"b"}; },
+  ]) {
+    prepara();
+    const attesa = chiudiPlayer();
+    cambia();
+    esito(true); await attesa;
+    assert.equal(aggiornamenti.length, 0);
+  }
+  prepara();
+  const fallita = chiudiPlayer(); esito(false); await fallita;
+  assert.equal(aggiornamenti.length, 0);
+  prepara();
+  const cambio = chiudiPlayer(false);
+  assert.equal(richieste[0][3], false);
+  esito(false); await cambio;
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_recupero_e_ping_sessione_corrente(self):
         node = shutil.which("node")
         if not node:
@@ -15,6 +89,8 @@ class ProveSessioneWeb(unittest.TestCase):
                       app.index("  $('[data-player-riprova]', root).onclick = riprova;")]
         ping = app[app.index("  function pingaPosizione(uscendo = false) {"):
                    app.index('  video.addEventListener("pause", () => { if (video.currentSrc')]
+        posizione = app[app.index("function posizioneFinalePlayer("):
+                        app.index("async function passaEpisodioPlayer(")]
         script = """
 const assert = require("node:assert/strict");
 let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci;
@@ -27,15 +103,16 @@ const chiudiSessionePlayer = (sid, beacon, pos) => {
 };
 const avviaFlusso = async da => { avvii.push(da); stato.sid = "nuova"; };
 let richieste;
-const fetch = () => new Promise(ok => richieste.push(ok));
+const fetch = url => { assert.match(url, /[?&]pos=105\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
 const reset = () => {
-  stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false };
+  stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false, riproduzioneIniziata: true };
   PLAYER = stato;
   video = { currentSrc: "flusso", currentTime: 85, paused: true, readyState: 1 };
+  stato.video = video;
   document = { hidden: false };
   chiuse = []; avvii = []; messaggi = []; attese = []; sganci = 0; richieste = [];
 };
-""" + riprova + ping + """
+""" + posizione + riprova + ping + """
 (async () => {
   reset();
   const a = riprova(), b = riprova();

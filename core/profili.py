@@ -1,5 +1,6 @@
 """Registro dei profili Jellyfin locali, senza credenziali in chiaro."""
 import copy
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -133,6 +134,13 @@ def id_attivo():
 def attivo():
     dati = carica()
     return next(copy.deepcopy(v) for v in dati["profili"] if v["id"] == dati["attivo"])
+
+
+@contextmanager
+def mantieni_attivo(profilo_id=None):
+    """Serializza una breve operazione locale con il cambio di profilo."""
+    with _BLOCCO:
+        yield profilo_id is None or id_attivo() == profilo_id
 
 
 def imposta_attivo(profilo_id):

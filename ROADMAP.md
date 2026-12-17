@@ -10,6 +10,12 @@ La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è
 - **Backup del registro TMDB:** prova di ripristino isolata passata, salvata sul [ramo dedicato](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb) per l’integrazione successiva al rilascio.
 - **Prove locali (archiviate):** [esecutore isolato e prima misura](https://github.com/xeenz99/MyCinema/blob/codex/esecutore-prove-p3/docs/BASELINE-PROVE-LOCALI.md) salvati su ramo separato. 65 casi coincidenti con uno e due esecutori. Il confronto ripetuto in VM e la qualificazione dei gruppi browser e di sistema non sono più attività richieste; conservare i risultati senza proseguire questo progetto.
 
+## Beta.16 · collaudo di sincronizzazione
+
+[Beta.16 pubblicata](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) su e0bee6c dopo [12 job verdi](https://github.com/xeenz99/MyCinema/actions/runs/50097682762), backup su volume distinto e verifica degli hash pubblici. Su Edge installato, con video sintetico e server simulato, sono passate chiusura, ripresa, conservazione della stagione e scorrimento. Il menu Altro è passato in emulazione Edge a 390 e 412 px, in italiano e inglese.
+
+Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E03 in NextUp. Il primo episodio espone i segmenti Intro e Outro. Restano aperti la verifica del comportamento sul client TV, il passaggio effettivo della ripresa tra dispositivi, Safari iPhone e il menu Altro nell’app Android nativa.
+
 ## Necessario per la 1.8.0 stabile
 
 P0 è riservata ai problemi critici. L’audit non ne ha confermati. I rischi P1 sotto devono essere riprodotti in sicurezza o esclusi con evidenza documentata. I riferimenti A e B indicano due traguardi di collaudo dopo beta.15, nell’ordine dei blocchi. Tag e numeri verranno scelti in base al gate autorizzato. Ogni traguardo richiede collaudo del commit, backup, verifica di installer/APK, aggiornamento e ritorno alla versione precedente. Per la stabile restano revisione indipendente, periodo di prova e autorizzazione esplicita previsti da AGENTS.md.

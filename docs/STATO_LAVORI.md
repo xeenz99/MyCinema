@@ -12,6 +12,11 @@
 - Percorsi personali: [863c2ad](https://github.com/xeenz99/MyCinema/commit/863c2ad) su codex/percorsi-profili-coerenti da d49bc35. [CI ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50101315827) verde. La cartella e la compatibilità legacy derivano dallo stesso profilo. Fuori dalla beta.16, accodato al successivo riesame.
 - Prossimo passo: rendere atomiche la creazione e la revoca delle sessioni web. Inizia da Server.accedi e Pagine.a_telefono_togli; verificare anche che un salvataggio concorrente delle preferenze non ripristini una revoca. [Casi di verifica](AUDIT-1.8.0.md#prima-verifica-del-traguardo-b--sessioni-web).
 
+### Consegna Codex → ChatGPT · quota residua 14%
+
+- Verificati remoto, tag beta.16 e rami di lavoro. Nessuna CI in coda, in attesa o in corso. Tutti i worktree sono puliti. Nessun nuovo esito dell’utente allegato al messaggio di consegna; in roadmap sono riportati i riscontri già disponibili.
+- Ripartire da hardening/stabilita-1.7.x. Prima modifica prevista: serializzare creazione e revoca delle sessioni tra Server.accedi e Pagine.a_telefono_togli, con regressione per il salvataggio concorrente delle preferenze. Conservare separati i rami visti asincroni e percorsi personali già verdi. Recuperare i collaudi fisici aperti al primo riscontro utile.
+
 ### Riesami indipendenti e collaudi pendenti
 
 - Scheda/visti: chatgpt/episodi-sincronia, diff 5431a0b..0196981. Ripresa: chatgpt/ripresa-identita, 4ca6169..add7659. Profilo: chatgpt/contesto-profilo-jellyfin, 4ca6169..c094f10. Al cambio agente rivedere identità, timeout, reset concorrenti, titoli di coda e corrispondenza dei percorsi nell’ordine dei riferimenti.

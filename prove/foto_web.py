@@ -908,30 +908,56 @@ def prova_finestra():
         # prodotto: i comandi e il ponte nativo restano quelli originali.
         nonce = secrets.token_urlsafe(18)
         pronta = threading.Event()
+        lock_sonda = threading.Lock()
+        traccia_sonda = {}
+        stadi_sonda = {"pagina_servita", "script_avviato", "api_presente", "cornice_dom",
+                       "controlli_visibili", "ponte_integrato", "ponte_risponde", "pronta", "scadenza"}
+
+        def registra_sonda(stadio):
+            with lock_sonda:
+                traccia_sonda.setdefault(stadio, round(time.monotonic() - inizio, 3))
+
         gestore = srv.httpd.RequestHandlerClass
         get_originale = gestore.do_GET
         percorso_sonda = "/__prova_finestra_pronta"
         sonda = """<script>
 (async function provaFinestraPronta() {
   const limite = performance.now() + 20000;
+  const inviati = new Set();
+  function segnala(stadio) {
+    if (inviati.has(stadio)) return;
+    inviati.add(stadio);
+    fetch(PERCORSO_SONDA + "&stadio=" + stadio, {cache: "no-store"}).catch(() => inviati.delete(stadio));
+  }
+  segnala("script_avviato");
   while (performance.now() < limite) {
     const api = window.pywebview && window.pywebview.api;
     const testata = document.querySelector("#testata");
     const pulsante = document.querySelector("#cf-ingrandisci");
     const comandi = document.querySelector("#comandi-finestra");
-    if (api && typeof api.integrata === "function" && typeof api.ingrandita === "function" &&
-        document.body.classList.contains("cornice") && testata && pulsante && comandi &&
-        !comandi.hidden && pulsante.getBoundingClientRect().width > 0 &&
-        testata.getBoundingClientRect().width > 0 && typeof pulsante.onclick === "function") {
+    const apiPresente = api && typeof api.integrata === "function" && typeof api.ingrandita === "function";
+    const cornice = document.body.classList.contains("cornice");
+    const controlli = testata && pulsante && comandi && !comandi.hidden &&
+        pulsante.getBoundingClientRect().width > 0 && testata.getBoundingClientRect().width > 0 &&
+        typeof pulsante.onclick === "function";
+    if (apiPresente) segnala("api_presente");
+    if (cornice) segnala("cornice_dom");
+    if (controlli) segnala("controlli_visibili");
+    if (apiPresente && cornice && controlli) {
       try {
-        if (await api.integrata() && typeof (await api.ingrandita()) === "boolean") {
-          const r = await fetch(PERCORSO_SONDA, {cache: "no-store"});
-          if (r.ok) return;
+        if (await api.integrata()) {
+          segnala("ponte_integrato");
+          if (typeof (await api.ingrandita()) === "boolean") {
+            segnala("ponte_risponde");
+            const r = await fetch(PERCORSO_SONDA + "&stadio=pronta", {cache: "no-store"});
+            if (r.ok) return;
+          }
         }
       } catch (_) { /* ponte ancora in inizializzazione */ }
     }
     await new Promise(ok => setTimeout(ok, 100));
   }
+  segnala("scadenza");
 })();
 </script>""".replace("PERCORSO_SONDA", json.dumps(percorso_sonda + "?nonce=" + nonce))
 
@@ -939,7 +965,12 @@ def prova_finestra():
             u = urlsplit(self.path)
             q = parse_qs(u.query)
             if u.path == percorso_sonda and q.get("nonce") == [nonce]:
-                pronta.set()
+                stadi = q.get("stadio", [])
+                if len(stadi) != 1 or stadi[0] not in stadi_sonda or stadi[0] == "pagina_servita":
+                    return self._manda(400, {"ok": False})
+                registra_sonda(stadi[0])
+                if stadi[0] == "pronta":
+                    pronta.set()
                 return self._manda(200, {"ok": True})
             if u.path in ("/", "/index.html") and q.get("prova_finestra") == [nonce]:
                 with open(os.path.join(ui_web.cartella_web(), "index.html"), "rb") as f:
@@ -947,6 +978,7 @@ def prova_finestra():
                 if pagina.count(b"</body>") != 1:
                     return self._manda(500, "Sonda finestra: body non univoco", "text/plain")
                 pagina = pagina.replace(b"</body>", sonda.encode("utf-8") + b"</body>", 1)
+                registra_sonda("pagina_servita")
                 return self._manda(200, pagina, "text/html; charset=utf-8")
             return get_originale(self)
 
@@ -1141,9 +1173,11 @@ def prova_finestra():
                 if time.monotonic() >= limite_pulizia:
                     break
                 time.sleep(.2)
+            with lock_sonda:
+                risultato["traccia_sonda_s"] = dict(traccia_sonda)
             risultato["durata_s"] = round(time.monotonic() - inizio, 3)
             print("Finestra desktop: " + json.dumps({k: risultato.get(k) for k in (
-                "tentativo", "fase", "tempi_s", "segnali_runtime", "codice_uscita",
+                "tentativo", "fase", "tempi_s", "traccia_sonda_s", "segnali_runtime", "codice_uscita",
                 "uscita_forzata", "profilo_rimosso", "durata_s", *richiesti)}, ensure_ascii=False), flush=True)
 
     primo = tentativo(1)

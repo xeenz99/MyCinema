@@ -6,8 +6,8 @@
 - Chiusura esplicita serie: UI chiude subito il player, attende conferma di Stopped e rilettura applicata, poi aggiorna la scheda visibile con stagione e scroll conservati. Beacon, scadenze e passaggio episodio conservano il percorso asincrono.
 - Verificati server e credenziale della sessione, raccolta con timeout e controllo del profilo attivo prima delle scritture. Le richieste obsolete vengono scartate dopo navigazione, nuovo player o segnaVisto.
 - Locale: 90 prove mirate sul codice con dati isolati. Dopo c3efc5d ripetuta soltanto la prova di passaggio episodio, verde con un controllo funzionale della posizione reale prima dello smontaggio e dell’attesa della conferma.
-- [CI 50087836662](https://github.com/xeenz99/MyCinema/actions/runs/50087836662): Windows fallito sulla precedente asserzione che fissava la sequenza testuale della chiusura. [Nuova CI 50088712430](https://github.com/xeenz99/MyCinema/actions/runs/50088712430) in corso su 0196981, bloccante.
-- Prossimo passo: leggere un solo esito della CI e risolvere eventuali regressioni pertinenti. A CI verde, predisporre revisione indipendente e collaudo fisico del P1; niente beta.16.
+- [CI Windows/web 50088712430](https://github.com/xeenz99/MyCinema/actions/runs/50088712430/attempts/2) verde su 0196981, 7 job riusciti; APK e installer esclusi. Windows: prova corretta superata, 574 unitari. Edge 390 verde al retry del solo job fallito (controlli mobili di Anteprima al primo tentativo; causa non confermata).
+- Prossimo passo: da lunedì 21/12 revisione indipendente del diff 5431a0b..0196981 su timeout, profilo/token, salvataggi manuali concorrenti e titoli di coda. Su build isolata verificare PC e telefono: chiudere dalla scheda con stagione selezionata e scroll, controllare ripresa/visti senza ricarica, poi ripetere cambiando episodio, rotta o profilo. Nessuna integrazione o beta.16 prima degli esiti previsti. Dopo il P1 riprendere la coda della roadmap approvata.
 
 
 | Campo | Stato |

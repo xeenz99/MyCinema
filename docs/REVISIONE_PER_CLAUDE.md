@@ -1216,3 +1216,4 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - a5c50d0 preserva la posizione Jellyfin e preferisce l’episodio con la visione più recente.
 - 3ca6ab2 propaga la lingua tra client aperti e rinvia gli aggiornamenti durante player o modali. Verifiche locali Node ed Edge.
 - La preparazione della candidata registra note, limiti e prove manuali. Nessun cambiamento ai workflow in questo passaggio.
+- af6b9f5 prepara note e versione candidata. 6c2a4fa normalizza il fine file CSS dopo l’integrazione. Collaudo completo #1080 avviato su 6c2a4fa.

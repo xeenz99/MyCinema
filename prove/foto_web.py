@@ -891,11 +891,29 @@ def prova_finestra():
     def tentativo(numero):
         risultato = {"tentativo": numero, **{nome: False for nome in richiesti}}
         proc = None
+        premuto = False
+        inizio = time.monotonic()
+        risultato["tempi_s"] = {}
+        cartella = tempfile.mkdtemp(prefix="mycinema-webview-prova-")
+        log = os.path.join(cartella, "processo.log")
+        ambiente = os.environ.copy()
+        # Profilo del runtime distinto per tentativo: non riusare i lock/cache
+        # del processo appena chiuso o terminato forzatamente. Solo nella prova.
+        ambiente["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(cartella, "profilo")
+
+        def fase(nome):
+            risultato["fase"] = nome
+            risultato["tempi_s"][nome] = round(time.monotonic() - inizio, 3)
+
         try:
-            proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
+            fase("avvio")
+            with open(log, "wb") as uscita:
+                proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base],
+                                        env=ambiente, stdout=uscita, stderr=subprocess.STDOUT)
 
             h = attendi(lambda: finestra_del_processo(proc.pid) if proc.poll() is None else None, timeout=60)
             risultato["aperta"] = bool(h)
+            fase("finestra_rilevata")
             if not h:
                 risultato["motivo"] = "finestra non comparsa entro 60 secondi"
                 return risultato
@@ -952,6 +970,7 @@ def prova_finestra():
             # La cornice integrata è pronta subito, ma la pagina web dentro (WebView2 + grafica) no: finché non ha
             # caricato i suoi script il clic sulla barra non avvia il trascinamento. La versione che passava
             # aspettava 8 s; li rimetto (ingrandisci, che arriva più tardi, passava anche così).
+            fase("attesa_webview")
             time.sleep(8)
             posizione = rett()
             area = client()
@@ -960,6 +979,7 @@ def prova_finestra():
             from PIL import ImageGrab
             ImageGrab.grab(bbox=tuple(posizione)).save(os.path.join(USCITA, "23_finestra.png"))
 
+            fase("trascinamento")
             # Trascinamento reale dalla fascia libera della barra, attendendo il movimento effettivo.
             x, y = area[0] + min(640, area[2] - 100), area[1] + 20
             u.SetCursorPos(x, y)
@@ -974,12 +994,14 @@ def prova_finestra():
             u.SetCursorPos(x, y)
             time.sleep(.3)
             u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+            premuto = True
             time.sleep(.2)
             for i in range(1, 21):
                 time.sleep(.05)
                 u.SetCursorPos(x + i * 8, y + i * 5)
             time.sleep(.3)
             u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+            premuto = False
             dopo = attendi(lambda: (rett() if rett() and
                                     (rett()[0] - posizione[0] > 60 and rett()[1] - posizione[1] > 40)
                                     else None), timeout=5)
@@ -990,6 +1012,7 @@ def prova_finestra():
             if not risultato["si_trascina"]:
                 risultato["motivo_trascinamento"] = "la finestra non si è spostata oltre 60x40 pixel"
 
+            fase("ingrandimento")
             # Riposiziona e verifica che la dimensione sia effettivamente aggiornata prima del click.
             u.SetWindowPos(h, None, 0, 0, 1000, 640, 0x0004)
             if not attendi(lambda: (rett() if rett() and rett()[2] - rett()[0] >= 990 and
@@ -1003,12 +1026,15 @@ def prova_finestra():
                     c = client()
                     u.SetCursorPos(c[0] + c[2] - 69, c[1] + 19)
                     u.mouse_event(0x0002, 0, 0, 0, 0)
+                    premuto = True
                     u.mouse_event(0x0004, 0, 0, 0, 0)
+                    premuto = False
                     risultato["si_ingrandisce"] = bool(attendi(lambda: True if u.IsZoomed(h) else None, timeout=6))
                 else:
                     risultato["motivo_ingrandimento"] = "focus perso prima del pulsante Ingrandisci"
 
             ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
+            fase("chiusura")
             u.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
             risultato["si_chiude"] = bool(attendi(lambda: True if proc.poll() is not None else None, timeout=8))
             if not risultato["si_chiude"]:
@@ -1018,12 +1044,40 @@ def prova_finestra():
             risultato["errore"] = traceback.format_exc()
             return risultato
         finally:
-            if proc is not None and proc.poll() is None:
-                proc.kill()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    pass
+            if premuto:
+                u.mouse_event(0x0004, 0, 0, 0, 0)
+            if proc is not None:
+                risultato["uscita_forzata"] = proc.poll() is None
+                if risultato["uscita_forzata"]:
+                    try:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired) as exc:
+                        risultato["errore_terminazione"] = type(exc).__name__
+                risultato["codice_uscita"] = proc.poll()
+            # Non pubblicare stdout/stderr grezzi: potrebbero contenere URL di
+            # sessione. Le sole sentinelle costanti permettono di distinguere
+            # un guasto di inizializzazione da un gesto non riconosciuto.
+            segnali = {"webview_init_failed": False, "e_abort": False}
+            try:
+                with open(log, "rb") as lettura:
+                    for riga in lettura:
+                        riga = riga.lower()
+                        segnali["webview_init_failed"] |= b"webview2 initialization failed" in riga
+                        segnali["e_abort"] |= b"e_abort" in riga or b"0x80004004" in riga
+            except OSError as exc:
+                risultato["errore_log"] = type(exc).__name__
+            risultato["segnali_runtime"] = segnali
+            try:
+                shutil.rmtree(cartella)
+                risultato["profilo_rimosso"] = True
+            except OSError as exc:
+                risultato["profilo_rimosso"] = False
+                risultato["errore_pulizia"] = type(exc).__name__
+            risultato["durata_s"] = round(time.monotonic() - inizio, 3)
+            print("Finestra desktop: " + json.dumps({k: risultato.get(k) for k in (
+                "tentativo", "fase", "tempi_s", "segnali_runtime", "codice_uscita",
+                "uscita_forzata", "profilo_rimosso", "durata_s", *richiesti)}, ensure_ascii=False), flush=True)
 
     primo = tentativo(1)
     if all(primo.get(nome) for nome in richiesti):

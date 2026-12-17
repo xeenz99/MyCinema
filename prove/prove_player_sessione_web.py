@@ -123,6 +123,42 @@ async function paginaSerie(id, opzioni) {
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_refresh_home_non_concorrente_e_scarta_rotta_obsoleta(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("let refreshHomeInCorso")
+        fine = app.index("async function paginaHome(", inizio)
+        script = """
+const assert = require("node:assert/strict");
+const document = {hidden:false}, $ = () => null;
+let PLAYER = null, REVISIONE_ROTTA = 0, GENERAZIONE_PLAYER = 0, PAGINA_T = 0;
+const rotta = () => ({pagina:"home"});
+let richieste = 0, fine, opzioni;
+const paginaHome = async opts => { richieste++; opzioni = opts; await new Promise(ok => fine = ok); };
+""" + app[inizio:fine] + """
+(async () => {
+  const prima = aggiornaHomeSilenziosa(true);
+  await aggiornaHomeSilenziosa();
+  assert.equal(richieste, 1);
+  assert(opzioni.valida() && opzioni.soloContinua);
+  REVISIONE_ROTTA++;
+  assert(!opzioni.valida());
+  fine();
+  await prima;
+  PLAYER = {};
+  await aggiornaHomeSilenziosa();
+  assert.equal(richieste, 1);
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_autoplay_sospeso_durante_seek(self):
         node = shutil.which("node")
         if not node:

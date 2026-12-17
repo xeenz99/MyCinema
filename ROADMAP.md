@@ -28,8 +28,8 @@ Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E
 |---|---|---|
 | P1 | L’attacco dei giganti: 2/25 vs 1/25; ripresa E03 corretta | GET Jellyfin e registro locale in sola lettura: E02 risulta visto su Jellyfin ma ha reset locale datato successivo all’ultima visione. Al nuovo riscontro E01/E03 visti localmente. Conservare il reset; nessun recupero forzato. Eventuale modifica del reset soltanto con scelta esplicita dell’utente. |
 | P1 | Dexter S01E01 compare in Continua a guardare senza ripresa Jellyfin | Confermato NextUp con posizione 0 e Played=false, assente da Resume. Filtro condiviso web/desktop: NextUp richiede un episodio precedente visto e non resettato. Riprese reali conservate. 12 prove mirate locali verdi; CI da acquisire. |
-| P2 | Death Note appare in Continua a guardare con ritardo | Misurare conferma Jellyfin e aggiornamento della Home; evitare nuovi refresh concorrenti. |
-| P2 | Flash grafico ancora presente dopo chiusura e ritorno in primo piano | Verificare anche la Home e le risposte asincrone. Correzione del salto scroll già confermata. |
+| P2 | Death Note appare in Continua a guardare con ritardo | Corretto il timer Home che aggiornava solo la cache. Refresh non concorrente e silenzioso. Prove Node verdi; ritardo effettivo ancora da misurare. |
+| P2 | Flash grafico ancora presente dopo chiusura e ritorno in primo piano | Home aggiornata senza azzerare lo scroll, con risposte obsolete scartate. Verifica grafica pendente. Correzione del salto scroll già confermata. |
 | P4 | Mettere in pausa temporaneamente il video durante il trascinamento della barra | Ripristinare la riproduzione al rilascio solo se era attiva prima; prove pointercancel e autoplay. |
 
 ## Necessario per la 1.8.0 stabile

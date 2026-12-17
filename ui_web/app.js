@@ -77,6 +77,7 @@ async function homeAggiornataAlRitorno() {
   const revisioneRotta = REVISIONE_ROTTA;
   const y = contenuto.scrollTop;
   HOME_T = 0;
+  if (pagina === "home") return aggiornaHomeSilenziosa();
   if (pagina === "serie") {
     const revisioneVisti = REVISIONE_VISTI, generazione = GENERAZIONE_PLAYER;
     if (SALVATAGGI_VISTI) return;
@@ -336,10 +337,26 @@ function scheletroHome() {
       <span class="scheletro" style="display:block;width:min(560px,46vw);height:60px;border-radius:10px"></span></div></div>
     ${fila(4, true)}${fila(8)}</div>`;
 }
-async function paginaHome() {
-  if (!HOME) contenuto.innerHTML = scheletroHome();
+let refreshHomeInCorso = false, firmaContinuaHome = null;
+async function aggiornaHomeSilenziosa(soloContinua = false) {
+  if (refreshHomeInCorso || document.hidden || PLAYER || rotta().pagina !== "home"
+      || $("#modale:not([hidden])")) return;
+  const revisione = REVISIONE_ROTTA, generazione = GENERAZIONE_PLAYER;
+  const valida = () => !document.hidden && !PLAYER && !$("#modale:not([hidden])")
+    && rotta().pagina === "home" && REVISIONE_ROTTA === revisione && GENERAZIONE_PLAYER === generazione;
+  refreshHomeInCorso = true;
+  try {
+    PAGINA_T = Date.now();
+    await paginaHome({ silenziosa: true, valida, soloContinua });
+  } finally { refreshHomeInCorso = false; }
+}
+
+async function paginaHome({ silenziosa = false, valida = () => true, soloContinua = false } = {}) {
+  if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
   let d;
-  try { d = await api("/api/home"); } catch (e) { return errorePagina(e); }
+  try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
+  if (!valida() || (silenziosa && !d.pronta)) return;
+  if (silenziosa && soloContinua && JSON.stringify(d.continua) === firmaContinuaHome) return;
   if (!d.pronta) {
     if (d.errore) {
       contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
@@ -353,7 +370,10 @@ async function paginaHome() {
     setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }
+  const y = contenuto.scrollTop;
+  if (silenziosa) clearInterval(timerHero);
   HOME = d; HOME_T = Date.now();
+  firmaContinuaHome = JSON.stringify(d.continua);
   const ev = d.evidenza || [];
   contenuto.innerHTML = `<div class="pagina">
     ${ev.length ? `<section class="hero" aria-roledescription="${tr("web.carousel", "carousel")}" aria-label="${tr("web.featured", "Featured")}">
@@ -378,6 +398,7 @@ async function paginaHome() {
   if (ev.length) avviaHero(ev);
   collegaFile();
   if (window.avvisiHome) avvisiHome();
+  if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
 }
 function avviaHero(ev) {
   let i = 0, toccoX = null;
@@ -2201,7 +2222,7 @@ function esciSchermoIntero() {
 async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
   HOME_T = 0;
-  setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; vai(); } }, 3500);
+  setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; aggiornaHomeSilenziosa(); } }, 3500);
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   const posizione = posizioneFinalePlayer(stato), sid = stato.sid;
@@ -2582,7 +2603,7 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 setInterval(aggiornaStato, 8000);
-setInterval(() => { if (rotta().pagina === "home" && !document.hidden) api("/api/home").then((d) => { if (d.pronta && JSON.stringify(d.continua) !== JSON.stringify((HOME || {}).continua)) { HOME = d; } }).catch(() => {}); }, 60000);
+setInterval(() => aggiornaHomeSilenziosa(true), 60000);
 
 
 // Verifica responsive automatica: attiva esclusivamente con ?misura=1.

@@ -5,8 +5,8 @@
 - Ultima pubblicata beta.17 su `dc2739c`, [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17); gate autorizzato solo per beta.17.
 - Esiti utente verdi: ripresa TV ↔ S24, avvio circa 2 s, countdown durante trascinamento, stagione/scroll/ripresa, volume/luminosità/PiP Android, intro e prossimo episodio TV.
 - P1 Attack on Titan 2/25 vs 1/25: lettura GET del profilo attivo e storico locale, E02 ha reset datato successivo all’ultima visione Jellyfin; E01/E03 presenti al nuovo riscontro. Ripresa E03 confermata dall’utente. Preservare il reset; nessuna modifica a dati o cronologia.
-- P1 Dexter S01E01: assente da Resume, presente in NextUp con posizione zero/Played=false. `visti.voci_continua` filtra i prossimi delle serie senza episodio precedente visto, usato da web e desktop. Riprese reali e reset preservati. 12 test locali verdi (ripresa/reset). CI da acquisire.
-- P2 Death Note in ritardo, flash grafico ancora presente; P4 pausa durante trascinamento. Prossimo passo: CI del filtro Dexter, poi misurare il ritardo Home e correggere il flash. Modello Sol High. Nessun riavvio o accesso in scrittura a Jellyfin, nessuna nuova beta autorizzata; data da stabilire.
+- P1 Dexter S01E01: assente da Resume, presente in NextUp con posizione zero/Played=false. `visti.voci_continua` filtra i prossimi delle serie senza episodio precedente visto, usato da web e desktop. Riprese reali e reset preservati. 12 test locali verdi (ripresa/reset). [CI Dexter](https://github.com/xeenz99/MyCinema/actions/runs/50185903842) in corso.
+- P2 Death Note in ritardo, flash grafico ancora presente; P4 pausa durante trascinamento. Home: il timer aggiornava soltanto la cache, la vista restava vecchia; refresh silenzioso e non concorrente, senza reset scroll. Due prove Node verdi; CI da acquisire. Prossimo passo: verifica CI e collaudo grafico, poi pausa durante trascinamento. Modello Sol High. Nessun riavvio o accesso in scrittura a Jellyfin, nessuna nuova beta autorizzata; data da stabilire.
 
 ### Consegne precedenti
 

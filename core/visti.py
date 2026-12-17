@@ -4,6 +4,7 @@ Si riempie da solo con quello che guardi su Jellyfin (TV, telefono…) e si può
 Resta valido anche se poi cancelli i file: un episodio visto e cancellato non risulta «mancante».
 """
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -28,7 +29,8 @@ def carica():
         d = {}
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
-    d.setdefault("tolti", {})   # episodi che hai segnato «non visto» a mano: Jellyfin non li rimette
+    d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
+    d.setdefault("tolti_quando", {})  # istanti UTC dei nuovi reset, separati dal formato storico
     return d
 
 
@@ -79,6 +81,7 @@ def segna(serie, st, ep, visto=True, data="manuale", d=None):
     k, e = catalogo.chiave(serie), _ep(st, ep)
     voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
     tolti = d["tolti"].setdefault(k, [])
+    quando = d.setdefault("tolti_quando", {})
     if visto:
         voce["episodi"][e] = data
         if data == "manuale":
@@ -86,10 +89,12 @@ def segna(serie, st, ep, visto=True, data="manuale", d=None):
                 precedenti = d["tolti"].get(catalogo.chiave(nome), [])
                 if e in precedenti:
                     precedenti.remove(e)
+                quando.get(catalogo.chiave(nome), {}).pop(e, None)
     else:
         voce["episodi"].pop(e, None)
         if e not in tolti:
             tolti.append(e)
+        quando.setdefault(k, {})[e] = datetime.now(timezone.utc).isoformat()
     if salva_dopo:
         salva(d)
     return d
@@ -157,6 +162,34 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     return tolti
 
 
+def _istante(valore):
+    if not isinstance(valore, str) or "T" not in valore:
+        return None
+    try:
+        data = datetime.fromisoformat(valore.replace("Z", "+00:00"))
+        return data.timestamp() if data.tzinfo is not None else None
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _sblocca_rivisto(d, nomi, e, voce):
+    """Un reset datato si supera solo con una visione successiva confermata da Jellyfin.
+    I reset storici senza data restano protetti: non si può dedurre quando furono fatti."""
+    chiavi = {catalogo.chiave(n) for n in nomi}
+    bloccati = [k for k in chiavi if e in d["tolti"].get(k, [])]
+    if not bloccati:
+        return True, False
+    visione = _istante(voce.get("ultima_visione"))
+    quando = d.get("tolti_quando", {})
+    soglie = [_istante(quando.get(k, {}).get(e)) for k in bloccati]
+    if visione is None or any(x is None or visione <= x for x in soglie):
+        return False, False
+    for k in bloccati:
+        d["tolti"][k].remove(e)
+        quando.get(k, {}).pop(e, None)
+    return True, True
+
+
 def unisci_jellyfin(attivita):
     """Allinea visti.json a Jellyfin: aggiunge quello che Jellyfin segna come visto e toglie quello che non lo è
     più. Restituisce quanti episodi/film sono nuovi."""
@@ -166,16 +199,21 @@ def unisci_jellyfin(attivita):
     indice = identificazioni.indice_gruppi_serie()
     d = carica()
     nuovi = 0
+    sbloccati = False
     for v in attivita.get("visti", []):
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             serie = nome_serie(v)
             k, e = catalogo.chiave(serie), _ep(v["stagione"], v["episodio"])
             _, nomi = _nomi_verificati(serie, indice)
-            if any(e in d["tolti"].get(catalogo.chiave(n), []) for n in nomi):
+            ammesso, sbloccato = _sblocca_rivisto(d, nomi, e, v)
+            if not ammesso:
                 continue
+            sbloccati = sbloccati or sbloccato
             voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
             if e not in voce["episodi"]:
                 voce["episodi"][e] = v.get("data") or "jellyfin"
+                nuovi += 1
+            elif sbloccato:
                 nuovi += 1
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
@@ -183,7 +221,7 @@ def unisci_jellyfin(attivita):
                 d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                 nuovi += 1
     tolti = _tolti_da_jellyfin(d, attivita, indice)
-    if nuovi or tolti:   # niente scritture sul disco se non è cambiato niente
+    if nuovi or tolti or sbloccati:   # niente scritture sul disco se non è cambiato niente
         salva(d)
     return nuovi
 

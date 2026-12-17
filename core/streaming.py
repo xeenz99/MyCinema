@@ -1068,6 +1068,7 @@ def _voce(it):
             "anno": film.get("anno_locale") if film else it.get("ProductionYear"),
             "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
             "data": (ud.get("LastPlayedDate") or "")[:10],
+            "ultima_visione": ud.get("LastPlayedDate"),
             "percentuale": round(ud.get("PlayedPercentage") or (100 * posizione / durata if durata else 0)),
             "durata_min": round(durata / 600_000_000) if durata else None, "volte": ud.get("PlayCount") or 0,
             "id": it.get("Id"), "posizione_s": posizione / 10_000_000, "durata_s": durata / 10_000_000,

@@ -12,7 +12,9 @@
 - P1 aggiuntivo: anche se il flusso sostitutivo non parte, Riprova riutilizza la posizione esplicita, incluso 0. Cambio audio usa la stessa rilevazione. Sintassi JS e regressione Node passate; [CI player](https://github.com/xeenz99/MyCinema/actions/runs/50156247736), [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50156247698).
 - Collaudi fisici di S02E04/S02E05 pendenti. Registro TMDB e riferimento SQLite già coperti dai commit `73fdcb0` e `bc83a89`: nessuna ripetizione. Prossimo intervento indipendente: transazione per creazione e revoca delle sessioni web (traguardo B), con dati isolati. Sol High. Beta.17 in attesa di collaudo completo e autorizzazione del gate; data da definire.
 
-- P1 sessioni web: login e revoca sotto lo stesso lock del registro; 15 controlli web locali verdi, inclusa regressione concorrente isolata. File: `core/impostazioni.py`, `core/ui_web.py`, `core/ui_web_pagine.py`, `prove/prove_sicurezza_ui_web.py`. Prossimo passo indipendente: verificare gli scrittori che usano snapshot e delimitare il ponte WebView per origine/frame dopo la conferma CI.
+- P1 sessioni web: login e revoca sotto lo stesso lock del registro; 15 controlli web locali verdi, inclusa regressione concorrente isolata. File: `core/impostazioni.py`, `core/ui_web.py`, `core/ui_web_pagine.py`, `prove/prove_sicurezza_ui_web.py`. Prossimo passo indipendente: delimitare il ponte WebView per origine/frame dopo la conferma CI.
+
+- P1 snapshot: salvataggi ordinari preservano il registro corrente; ordine lock profili → impostazioni per lettura e scrittura. In locale 7 prove impostazioni, 16 autenticazione profili e regressione login/revoca verdi su dati isolati. CI cumulativa da verificare.
 
 ### Consegne precedenti
 

@@ -134,6 +134,19 @@ def prova_chiavi_e_pannelli_dentro_pagina_impostazioni():
     return f"{len(chiavi)} chiavi, 7 sezioni e 9 comandi nel blocco effettivo"
 
 
+def prova_snapshot_impostazioni_non_ripristina_sessioni_revocate():
+    ambiente()
+    impostazioni.aggiorna_sessioni_web(lambda _: {"revocata": {"scadenza": 100}})
+    snapshot = impostazioni.carica()
+    impostazioni.aggiorna_sessioni_web(lambda _: {"nuova": {"scadenza": 200}})
+    snapshot["tema"] = "Chiaro"
+    impostazioni.salva(snapshot)
+    salvate = impostazioni.carica()
+    assert salvate["tema"] == "Chiaro"
+    assert salvate["web_sessioni"] == {"nuova": {"scadenza": 200}}
+    return "le preferenze cambiano e il registro delle sessioni rimane aggiornato"
+
+
 def main():
     prove = [
         prova_copia_precedente_e_recupero_json_corrotto,
@@ -141,6 +154,7 @@ def main():
         prova_json_corrotto_senza_backup_preservato,
         prova_errore_serializzazione_non_tocca_file,
         prova_salvataggio_diretto_preserva_json_corrotto,
+        prova_snapshot_impostazioni_non_ripristina_sessioni_revocate,
         prova_chiavi_e_pannelli_dentro_pagina_impostazioni,
     ]
     for fn in prove:

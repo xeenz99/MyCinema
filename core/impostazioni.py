@@ -159,8 +159,10 @@ def carica():
     JSON globale; gli altri profili partono dai valori predefiniti.
     """
     global _ultimo_recupero
-    firma = _firma()
-    with _blocco:
+    from core import profili
+
+    with profili.mantieni_attivo(), _blocco:
+        firma = _firma()
         if _cache["dati"] is not None and firma == _cache["firma"]:
             return copy.deepcopy(_cache["dati"])
 
@@ -225,18 +227,19 @@ def _porta_nel_principale(valori):
     _scrivi_atomico(percorso, json.dumps(esistenti, indent=2, ensure_ascii=False) + "\n")
 
 
-def salva(dati):
+def salva(dati, *, salva_sessioni_web=False):
     """Salva separatamente le impostazioni macchina e le preferenze del profilo attivo."""
     global _ultimo_recupero
     if not isinstance(dati, dict):
         raise TypeError("Le impostazioni devono essere un dizionario")
 
-    percorso = _file()
-    backup = percorso + ".bak"
-    percorso_pref = _file_preferenze()
-    profilo_id = _profilo_id()
+    from core import profili
 
-    with _blocco:
+    with profili.mantieni_attivo(), _blocco:
+        percorso = _file()
+        backup = percorso + ".bak"
+        percorso_pref = _file_preferenze()
+        profilo_id = _profilo_id()
         corrente = _carica_da_file(percorso) or {}
         preferenze_correnti = _carica_preferenze(percorso_pref)
         if preferenze_correnti is None and profilo_id == "principale":
@@ -252,6 +255,15 @@ def salva(dati):
             (k in preferenze_correnti or k not in PREDEFINITE or v != PREDEFINITE[k])
         })
         globali = {k: copy.deepcopy(v) for k, v in dati.items() if k not in CHIAVI_PERSONALI}
+        # Uno snapshot del chiamante può precedere una revoca o un nuovo accesso.
+        if not salva_sessioni_web:
+            registro = corrente.get("web_sessioni")
+            if not corrente:
+                registro = (_carica_da_file(backup) or {}).get("web_sessioni")
+            if registro is None:
+                globali.pop("web_sessioni", None)
+            else:
+                globali["web_sessioni"] = registro
         legacy_personali = {k: corrente[k] for k in CHIAVI_PERSONALI if k in corrente}
         if legacy_personali and profilo_id != "principale":
             # valori personali rimasti nel file globale da una versione precedente: appartengono al profilo
@@ -297,15 +309,22 @@ def salva(dati):
 
 
 def imposta(chiave, valore):
-    with _blocco:
+    from core import profili
+
+    with profili.mantieni_attivo(), _blocco:
         d = carica()
         d[chiave] = valore
-        salva(d)
+        if chiave == "web_sessioni":
+            salva(d, salva_sessioni_web=True)
+        else:
+            salva(d)
         return d
 
 
 def aggiorna_sessioni_web(aggiorna):
     """Serializza lettura e scrittura del registro tra login e revoche."""
-    with _blocco:
+    from core import profili
+
+    with profili.mantieni_attivo(), _blocco:
         sessioni = carica().get("web_sessioni")
         return imposta("web_sessioni", aggiorna(dict(sessioni) if isinstance(sessioni, dict) else {}))

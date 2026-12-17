@@ -1,11 +1,11 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — ChatGPT, regressioni beta.16 (17/12/2026)
+## Checkpoint attivo — audit prove completato
 
-- Codex, audit in verifica finale su hardening/stabilita-1.7.x @ 1623f2a. [Suite 50150753206](https://github.com/xeenz99/MyCinema/actions/runs/50150753206), [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50150753212) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50150753343) in corso. Controllo integrale bloccante prima di riaprire lo sviluppo.
-- Sondaggi del selettore: [storico](https://github.com/xeenz99/MyCinema/actions/runs/50148820275) verde in 157 s, [storico e Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50148828893) verde in 144 s. [Caso ignoto](https://github.com/xeenz99/MyCinema/actions/runs/50148838136) ha selezionato il full; retry solo per la finestra fisica Edge fallita.
-- [Confronto 50149195987](https://github.com/xeenz99/MyCinema/actions/runs/50149195987) verde: 204 casi identici nei due ingressi, conservati entrambi. A4 comprende fixture isolate e tre casi portabili copia lenta. Node con nuovo harness passato su più runner; causa storica non dimostrata.
-- Prossimo passo: leggere esiti e log mirati della suite su 1623f2a, controllare pacchetti, aggiornamenti, tempi e casi saltati. Chiudere l'audit solo con questi esiti verificati. Funzionalità e rilascio restano fuori da questa fase.
+- Hardening @ 1623f2a: [suite integrale](https://github.com/xeenz99/MyCinema/actions/runs/50150753206) 12/12, 603 unitari con tre skip POSIX. Diagnostica e ciclo di vita verdi. Installer, APK e prove di aggiornamento verificati. Ultima release beta.16 invariata.
+- [Audit A1–A5](AUDIT_PROVE.md#validazione-finale--audit-completato) concluso, gate intatto. Tre sonde selettore validate per gruppi; il misto ignoto conferma full ma WebView2 ha fallito due volte su quel ramo. La suite definitiva ha passato anche il controllo della finestra reale.
+- Node: nuovo harness passato su più runner con timeout a 10 s, causa storica non confermata. Conservati 204 casi ripetuti e aggiunti tre casi portabili; i test POSIX originali restano nel catalogo.
+- Prossimo passo roadmap: diagnosticare seek/retry intermittente S02E04 con fixture Jellyfin isolata, distinguendo risorsa non disponibile e sessione scaduta. Conservare posizione e cronologia. Riesame indipendente della stabile ancora pendente.
 
 ### Consegne precedenti
 

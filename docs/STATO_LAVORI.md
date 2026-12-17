@@ -3,18 +3,18 @@
 | Campo | Stato |
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.15. Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
-| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Candidata applicativa 144dc8b. Audit documentale bcbe495, salvato e integrato su 4e47939. |
-| Blocco corrente | P1 integrato e collaudo integrale #1091 verde; pacchetti verificati. Audit completato. Roadmap A → B approvata il 17/12, con anticipi P3 prove locali e P4 installazione guidata/pairing. Beta.15 sospesa. |
+| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Beta.15 su 144dc8b. Primo intervento del traguardo A su 0352337. |
+| Blocco corrente | P1 integrato e collaudo integrale #1091 verde; pacchetti verificati. Audit completato. Roadmap A → B approvata il 17/12, con anticipi P3 prove locali e P4 installazione guidata/pairing. Beta.15 sospesa. Traguardo A: protezione dello storico Jellyfin sviluppata, verifiche GitHub in corso. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | 144dc8b: [#1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247) 12/12, #506 e #142 verdi, installer e APK verificati SHA-256/CRC. Locale: 30 prove leggere su accessibilità e lingua. Collaudo domestico, firme e misure hardware restano da verificare. |
+| Prove | 144dc8b: [#1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247) 12/12, #506 e #142 verdi, installer e APK verificati SHA-256/CRC. Locale: 6 prove isolate su inventario, cache e ripresa, più le 30 dell’audit UI. Nuovo commit in verifica con [#1092](https://github.com/xeenz99/MyCinema/actions/runs/50033912043) e [#507](https://github.com/xeenz99/MyCinema/actions/runs/50033912761). Collaudo domestico, firme e misure hardware in attesa. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Codex: fetch e leggere AGENTS.md e ROADMAP.md approvata. Avviare traguardo A: riproduzioni isolate P1 storico Jellyfin/identità e baseline/isolamento delle prove locali P3 in parallelo, senza usare il PC domestico durante streaming. Procedere A → B secondo dipendenze, salvare ogni traguardo. Candidata beta.15 sospesa; diagnosi reale e gate separati. |
+| Prossimo passo esatto | Verificare #1092 e #507 sul commit 0352337. Poi riprodurre in isolamento il disordine progresso/fine del player e la lettura post-ripristino di un riferimento SQLite conservato. Per P3 iniziare su VM il confronto seriale della baseline e il primo esecutore isolato. Beta.15, diagnosi domestica e gate restano separati. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
 
 ## Avvio traguardo A · storico Jellyfin e baseline P3
 
-Da b8d0f00. Il ramo di sviluppo preserva la candidata beta.15 144dc8b come riferimento di distribuzione. Le verifiche P1 usano solo risposte e profili simulati. I tempi della suite #1091 sono la base di confronto sulla CI. Nessun accesso al server domestico o benchmark pesante durante la visione.
+Da b8d0f00. Il commit 0352337 sospende la sottrazione dello storico se la lista dei visti non è completa, verifica contatori, tipi e stato delle voci, e isola la cache per server, profilo e account. Se due copie restituiscono stati opposti, la lettura preserva quella vista. Le verifiche P1 locali usano risposte e profili simulati. [Baseline P3](BASELINE-PROVE-LOCALI.md) registra tempi #1091 e requisiti di isolamento per il futuro esecutore. Nessun accesso al server domestico o benchmark pesante durante la visione.
 
 ## Approvazione roadmap — 17/12/2026
 

@@ -131,11 +131,13 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     if indice is None:
         indice = identificazioni.indice_gruppi_serie()
     tolti = 0
-    visti_jellyfin = set()
+    visti_jellyfin, film_visti = set(), set()
     for voce in attivita.get("visti", []):
         if voce["tipo"] == "episodio" and voce.get("stagione") is not None and voce.get("episodio") is not None:
             nome, _ = _nomi_verificati(nome_serie(voce), indice)
             visti_jellyfin.add((nome, voce["stagione"], voce["episodio"]))
+        elif voce["tipo"] == "film":
+            film_visti.add(catalogo.chiave(voce["titolo"]))
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             nome = nome_serie(v)
@@ -149,7 +151,7 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
                 tolti += 1
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
-            if k in d["film"] and d["film"][k].get("data") not in DA_MANO:
+            if k not in film_visti and k in d["film"] and d["film"][k].get("data") not in DA_MANO:
                 del d["film"][k]
                 tolti += 1
     return tolti

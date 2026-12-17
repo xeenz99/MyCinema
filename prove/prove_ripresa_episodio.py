@@ -23,7 +23,10 @@ class ProveRipresaEpisodio(unittest.TestCase):
         with (patch.object(streaming, "token_attivo", return_value="prova"),
               patch.object(streaming, "in_esecuzione", return_value=True),
               patch.object(streaming, "_id_utente", return_value="utente"),
-              patch.object(streaming, "_elementi", side_effect=[[], [vecchio, recente], [prossimo]]),
+              patch.object(streaming.profili, "id_attivo", return_value="principale"),
+              patch.object(streaming, "_ripristina_progressi_rinomina", return_value=set()),
+              patch.object(streaming, "_stati_visione", return_value=[]),
+              patch.object(streaming, "_elementi", side_effect=[[vecchio, recente], [prossimo]]),
               patch.object(streaming, "_non_visti", return_value=[])):
             attivita = streaming.attivita_jellyfin()
         self.assertEqual([(v["episodio"], v["posizione_s"]) for v in attivita["continua"]],

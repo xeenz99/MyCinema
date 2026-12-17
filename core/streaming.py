@@ -1175,6 +1175,45 @@ def _ripristina_progressi_rinomina(uid, tok):
             identificazioni.progresso_ripristinato(voce)
     return in_attesa
 
+
+def _stati_visione(uid, token, campi, visto):
+    """Distinguo un inventario completo, anche vuoto, da una risposta incompleta."""
+    filtro = "IsPlayed=true" if visto else "Filters=IsUnplayed"
+    q = f"IncludeItemTypes=Episode,Movie&Recursive=true&{filtro}&{campi}&EnableTotalRecordCount=true"
+    for percorso in (f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"):
+        try:
+            risposta = _richiesta("GET", percorso, token=token, timeout=20)
+        except RuntimeError:
+            continue
+        if not isinstance(risposta, dict):
+            continue
+        elementi, totale = risposta.get("Items"), risposta.get("TotalRecordCount")
+        if not isinstance(elementi, list) or type(totale) is not int or totale != len(elementi):
+            continue
+        ids = set()
+        for it in elementi:
+            if not isinstance(it, dict):
+                break
+            id_item, dati = it.get("Id"), it.get("UserData")
+            if (not isinstance(id_item, str) or not id_item or id_item in ids
+                    or it.get("Type") not in ("Episode", "Movie")
+                    or not isinstance(dati, dict) or dati.get("Played") is not visto):
+                break
+            ids.add(id_item)
+        else:
+            try:
+                voci = [_voce(it) for it in elementi]
+            except (TypeError, ValueError):
+                continue
+            if all(
+                bool(v["titolo"]) if v["tipo"] == "film" else
+                type(v["stagione"]) is int and type(v["episodio"]) is int and bool(v["serie"] or v["percorso"])
+                for v in voci
+            ):
+                return voci
+    return None
+
+
 def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
@@ -1182,6 +1221,7 @@ def attivita_jellyfin():
     token = token_attivo()
     if not token or not in_esecuzione():
         return None
+    profilo, server = profili.id_attivo(), INDIRIZZO
     uid = _id_utente(token)
     if not uid:
         return None
@@ -1190,46 +1230,53 @@ def attivita_jellyfin():
     except (OSError, ValueError, RuntimeError):
         # Non importare un elenco «non visti» incompleto mentre è pendente un trasferimento.
         da_riagganciare = None
-    campi = "Fields=Path&EnableUserData=true&EnableImages=false&EnableTotalRecordCount=false"
-    visti = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}",
-                       f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&IsPlayed=true&{campi}"], token)
+    campi = "Fields=Path&EnableUserData=true&EnableImages=false"
+    visti = _stati_visione(uid, token, campi, visto=True)
+    campi_ripresa = campi + "&EnableTotalRecordCount=false"
     try:
-        continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi}",
-                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi}"], token)
+        continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi_ripresa}",
+                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token)
     except RuntimeError:
         continua = []
     try:
-        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi}"], token)
+        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token)
     except RuntimeError:
         prossimi = []
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
     # scelgono la prima voce, quindi deve essere la visione più recente.
     continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
-    non_visti = _non_visti(uid, token, campi) if da_riagganciare is not None else None
+    non_visti = None
+    if visti is not None and da_riagganciare is not None:
+        non_visti = _non_visti(uid, token, campi, (server, profilo, uid))
     if non_visti and da_riagganciare:
         non_visti = [v for v in non_visti
                      if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
-    return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
+    if (server, profilo) != (INDIRIZZO, profili.id_attivo()):
+        return None
+    return {"visti": visti or [], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
 
 
 NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora
-_non_visti_ricordo = {"t": 0.0}
+_non_visti_ricordo = {}
+_non_visti_lock = threading.Lock()
 
 
-def _non_visti(uid, token, campi):
-    """Episodi e film che Jellyfin ha ma NON segna come visti (per togliere da MyCinema quelli che hai
-    «tolto dai visti» dalla TV). None = non riletto adesso (è già stato fatto da poco)."""
-    if time.time() - _non_visti_ricordo["t"] < NON_VISTI_OGNI_S:
-        return None
-    try:
-        elementi = _elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}",
-                              f"/Items?userId={uid}&IncludeItemTypes=Episode,Movie&Recursive=true&Filters=IsUnplayed&{campi}"],
-                             token)
-    except RuntimeError:
-        return None
-    _non_visti_ricordo["t"] = time.time()
-    return [_voce(i) for i in elementi]
+def _non_visti(uid, token, campi, chiave):
+    """Memorizzo la scadenza per server, profilo MyCinema e utente Jellyfin."""
+    adesso = time.monotonic()
+    with _non_visti_lock:
+        if _non_visti_ricordo.get(chiave, 0) > adesso:
+            return None
+    risultato = _stati_visione(uid, token, campi, visto=False)
+    if risultato is not None:
+        adesso = time.monotonic()
+        with _non_visti_lock:
+            for k, scadenza in list(_non_visti_ricordo.items()):
+                if scadenza <= adesso:
+                    _non_visti_ricordo.pop(k)
+            _non_visti_ricordo[chiave] = adesso + NON_VISTI_OGNI_S
+    return risultato
 
 
 # --------------------------------------------------------------------------- Jellyfin: scheda video NVIDIA

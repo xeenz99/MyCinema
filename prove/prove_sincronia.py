@@ -78,7 +78,7 @@ class Finto(BaseHTTPRequestHandler):
                 voci = [r for r in voci if r[0] in STATO["giocati"]]
             if q.get("Filters") == ["IsUnplayed"]:
                 voci = [r for r in voci if r[0] not in STATO["giocati"]]
-            return self._rispondi(200, {"Items": [_item(r) for r in voci]})
+            return self._rispondi(200, {"Items": [_item(r) for r in voci], "TotalRecordCount": len(voci)})
         return self._rispondi(404, {})
 
     def do_GET(self):
@@ -188,7 +188,7 @@ def main():
 
     @prova("i «non visti» si rileggono solo ogni mezz'ora")
     def _():
-        streaming._non_visti_ricordo["t"] = 0.0
+        streaming._non_visti_ricordo.clear()
         a1 = streaming.attivita_jellyfin()
         a2 = streaming.attivita_jellyfin()
         assert a1["non_visti"] is not None and a2["non_visti"] is None
@@ -200,7 +200,7 @@ def main():
         d["film"] = {}
         visti.salva(d)
         STATO["giocati"].clear()   # sulla TV hai tolto tutto
-        streaming._non_visti_ricordo["t"] = 0.0
+        streaming._non_visti_ricordo.clear()
         visti.unisci_jellyfin(streaming.attivita_jellyfin())
         ep = visti.carica()["serie"]["dark"]["episodi"]
         assert "1x1" not in ep, ep

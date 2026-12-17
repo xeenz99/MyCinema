@@ -12,6 +12,10 @@
 | Prossimo passo esatto | Codex: fetch e leggere AGENTS.md e ROADMAP.md approvata. Avviare traguardo A: riproduzioni isolate P1 storico Jellyfin/identità e baseline/isolamento delle prove locali P3 in parallelo, senza usare il PC domestico durante streaming. Procedere A → B secondo dipendenze, salvare ogni traguardo. Candidata beta.15 sospesa; diagnosi reale e gate separati. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
 
+## Avvio traguardo A · storico Jellyfin e baseline P3
+
+Da b8d0f00. Il ramo di sviluppo preserva la candidata beta.15 144dc8b come riferimento di distribuzione. Le verifiche P1 usano solo risposte e profili simulati. I tempi della suite #1091 sono la base di confronto sulla CI. Nessun accesso al server domestico o benchmark pesante durante la visione.
+
 ## Approvazione roadmap — 17/12/2026
 
 L'utente ha confermato la nuova roadmap con anticipo delle prove locali (inizio traguardo A, completamento prima della stabile) e del wizard di prima configurazione con QR/PIN (traguardo B dopo sicurezza accessi/WebView, prima della RC). Codex autorizzato a riprendere i blocchi concordati. Nessuna autorizzazione aggiuntiva necessaria per il normale sviluppo. Non anticipare la beta.15, non alterare workflow/gate, non intervenire sulla libreria o sul PC durante la visione. Conservare le regole di rilascio e revisione indipendente prima della stabile.

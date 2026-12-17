@@ -3,14 +3,20 @@
 | Campo | Stato |
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.15. Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
-| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Candidata applicativa [6151ca2](https://github.com/xeenz99/MyCinema/commit/6151ca2). Integrate le direttive e le evidenze remote fino a c7d7856. [986d62c](https://github.com/xeenz99/MyCinema/commit/986d62c) è il commit esatto del collaudo; rispetto a 6151ca2 cambiano soltanto documenti. |
-| Blocco corrente | P1: #1087 candidata precedente verde; #1088/#1089/#1090 verdi sul ramo isolato. Pronto per revisione indipendente. |
+| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x @ 144dc8b: P1 integrato da 90b7a3d, candidato 1.8.0-beta.15. |
+| Blocco corrente | P1 integrato, nuovo collaudo completo in verifica. Revisione indipendente differita al 21/12. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | Candidata 986d62c: #1087 12/12, Jellyfin #505 e audit #141 verdi. Ramo isolato: #1088/#1089/#1090 7/7 eseguiti ciascuno, installer e APK saltati. |
+| Prove | #1087 precedente candidata 12/12; #1090 ramo isolato 7/7 eseguiti, 548 unitari. Nuova CI integrale del commit 144dc8b da verificare. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Controllare diff e integrare P1 collaudato, aggiornare note e predisporre nuovo gate completo. Claude differito a lunedì; diagnosi domestica differita, nessuna pubblicazione ora. |
+| Prossimo passo esatto | Verificare CI integrale su 144dc8b e artefatti, correggere eventuali regressioni; proseguire audit compatibile. Diagnosi domestica differita; nessuna pubblicazione ora. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+
+## Integrazione P1 nella beta.15 — 17/12/2026
+
+- Candidata aggiornata [144dc8b](https://github.com/xeenz99/MyCinema/commit/144dc8b7a2ee771c6751bfdfe76813e1c4bf3225) sul ramo hardening. Integrati i quattro file con blob SHA identici al ramo collaudato 90b7a3d (#1090 verde, 548 unitari). Preservati roadmap e documenti remoti; nessun workflow modificato. Aggiornati NOVITA.md (test reali con conteggi correnti, backup, problema Jellyfin distinto) e commento in core/versione.py per descrivere la candidata e attivare il collaudo integrale esistente, mantenendo 1.8.0-beta.15.
+- Nuovo collaudo del commit integrato: [Prove mirate ciclo di vita Jellyfin #506](https://github.com/xeenz99/MyCinema/actions/runs/49968345156): in_progress; [Audit affidabilita dati #142](https://github.com/xeenz99/MyCinema/actions/runs/49968345126): in_progress; [Prove MyCinema #1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247): queued. Non riutilizzare i pacchetti della candidata precedente; verificare tutti i job e i nuovi artefatti quando pronti. Nessun rilascio o intervento sul PC. Revisione indipendente rinviata a lunedì per decisione utente; non dichiararla eseguita.
+- Prossimo passo: controllare CI integrale su 144dc8b, risolvere eventuali regressioni, continuare audit compatibile e blocchi già autorizzati. Restano obbligatori backup domestico su volume distinto, diagnosi Jellyfin in sola lettura, autorizzazione al gate e pubblicazione, collaudo reale. Non riattivare la cancellazione automatica.
 
 ## Decisione utente — revisione Claude differita a lunedì 21/12/2026
 

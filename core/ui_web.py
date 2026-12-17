@@ -209,7 +209,7 @@ class Dati:
         continua, gia = [], set()
         att = a.attivita or {}
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
-        for v in att.get("continua", []) + att.get("prossimi", []):
+        for v in visti.voci_continua(att, d):
             if v["tipo"] == "episodio":
                 s = self._serie_della_ripresa(per_nome_serie, v)
                 if not s:

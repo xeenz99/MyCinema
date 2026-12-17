@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from core import streaming
+from core import streaming, visti
 from core.ui_web import Dati
 
 
@@ -38,6 +38,25 @@ class ProveRipresaEpisodio(unittest.TestCase):
         with patch.object(dati, "arc", return_value=archivio):
             ripresa = dati._episodio_a_meta(serie)
         self.assertEqual(ripresa[:2], (1, 33))
+
+    def test_prossimi_richiedono_una_visione_precedente_verificata(self):
+        def episodio(serie, st, ep, posizione=0):
+            return dict(tipo="episodio", serie=serie, stagione=st, episodio=ep, posizione_s=posizione)
+
+        ripresa = episodio("Serie interrotta", 1, 1, 30)
+        finale = episodio("Serie avviata", 2, 1)
+        mai_iniziata = episodio("Serie nuova", 1, 1)
+        reset = episodio("Serie con reset", 1, 2)
+        d = {"serie": {
+            "serieavviata": {"episodi": {"1x8": "jellyfin"}},
+            "serieconreset": {"episodi": {"1x1": "jellyfin"}},
+        }, "tolti": {"serieconreset": ["1x1"]}}
+        attivita = {"continua": [ripresa], "prossimi": [mai_iniziata, finale, reset]}
+        with patch("core.identificazioni.indice_gruppi_serie", return_value={}), \
+                patch("core.identificazioni.storico_percorso", return_value=None):
+            self.assertEqual(visti.voci_continua(attivita, d), [ripresa, finale])
+        self.assertEqual(attivita["prossimi"], [mai_iniziata, finale, reset])
+        self.assertEqual(d["tolti"], {"serieconreset": ["1x1"]})
 
     def test_ripresa_con_alias_ambiguo_non_si_trasferisce_a_un_altra_serie(self):
         originale = {"nome": "Opera originale", "alias": ["Titolo comune"], "locale": {1: {1: "a1.mkv"}}}

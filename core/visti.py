@@ -213,6 +213,26 @@ def _sblocca_rivisto(d, nomi, e, voce):
     return True, True
 
 
+def voci_continua(attivita, d=None):
+    """Le riprese reali precedono i prossimi episodi di serie già iniziate."""
+    if d is None:
+        d = carica()
+    attivita = attivita or {}
+    riprese = list(attivita.get("continua") or [])
+    for voce in attivita.get("prossimi") or []:
+        if voce.get("tipo") != "episodio":
+            continue
+        st, ep = voce.get("stagione"), voce.get("episodio")
+        if type(st) is not int or type(ep) is not int:
+            continue
+        # NextUp può proporre S01E01 anche senza una riproduzione effettiva.
+        # Una visione precedente confermata distingue una serie già iniziata.
+        gia = episodi_visti(d, nome_serie(voce))
+        if any(st_visto > 0 and (st_visto, ep_visto) < (st, ep) for st_visto, ep_visto in gia):
+            riprese.append(voce)
+    return riprese
+
+
 def unisci_jellyfin(attivita):
     """Allinea visti.json a Jellyfin: aggiunge quello che Jellyfin segna come visto e toglie quello che non lo è
     più. Restituisce quanti episodi/film sono nuovi."""

@@ -20,6 +20,18 @@ Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E
 
 [Beta.17](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17) pubblicata il 17/12/2026 sul commit `dc2739c`. [CI 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50176471739), [gate verde](https://github.com/xeenz99/MyCinema/actions/runs/50177860372), backup su volume distinto e hash dei download verificati. Priorità al collaudo reale di storico Jellyfin, reset, ripresa, seek/retry e sincronizzazione. Nuovi blocchi sospesi.
 
+### Collaudo reale beta.17 — 18/12/2026
+
+🟢 Superati: ripresa TV ↔ Android S24, avvio circa 2 s, sospensione countdown durante trascinamento, stagione/scroll/ripresa, volume/luminosità/PiP Android, Salta intro e prossimo episodio TV.
+
+| Priorità | Riscontro | Stato/prossimo passo |
+|---|---|---|
+| P1 | L’attacco dei giganti: 2/25 vs 1/25; ripresa E03 corretta | GET Jellyfin e registro locale in sola lettura: E02 risulta visto su Jellyfin ma ha reset locale datato successivo all’ultima visione. Al nuovo riscontro E01/E03 visti localmente. Conservare il reset; nessun recupero forzato. Eventuale modifica del reset soltanto con scelta esplicita dell’utente. |
+| P1 | Dexter S01E01 compare in Continua a guardare senza ripresa Jellyfin | Confermato NextUp con posizione 0 e Played=false, assente da Resume. Filtro condiviso web/desktop: NextUp richiede un episodio precedente visto e non resettato. Riprese reali conservate. 12 prove mirate locali verdi; CI da acquisire. |
+| P2 | Death Note appare in Continua a guardare con ritardo | Misurare conferma Jellyfin e aggiornamento della Home; evitare nuovi refresh concorrenti. |
+| P2 | Flash grafico ancora presente dopo chiusura e ritorno in primo piano | Verificare anche la Home e le risposte asincrone. Correzione del salto scroll già confermata. |
+| P4 | Mettere in pausa temporaneamente il video durante il trascinamento della barra | Ripristinare la riproduzione al rilascio solo se era attiva prima; prove pointercancel e autoplay. |
+
 ## Necessario per la 1.8.0 stabile
 
 P0 è riservata ai problemi critici. L’audit non ne ha confermati. I rischi P1 sotto devono essere riprodotti in sicurezza o esclusi con evidenza documentata. I riferimenti A e B indicano due traguardi di collaudo dopo beta.15, nell’ordine dei blocchi. Tag e numeri verranno scelti in base al gate autorizzato. Ogni traguardo richiede collaudo del commit, backup, verifica di installer/APK, aggiornamento e ritorno alla versione precedente. Per la stabile restano revisione indipendente, periodo di prova e autorizzazione esplicita previsti da AGENTS.md.

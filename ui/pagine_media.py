@@ -662,9 +662,10 @@ class PaginaLibreria(ctk.CTkFrame):
         self._sonno()
         self._in_onda()
         self._banner_pulizia()
+        from core import visti
         att = self.arch.attivita or {}
         voci, visti_k = [], set()
-        for v in att.get("continua", []) + att.get("prossimi", []):
+        for v in visti.voci_continua(att):
             k = (v["serie"], v["stagione"], v["episodio"], v["titolo"])
             if k in visti_k:
                 continue
@@ -677,7 +678,6 @@ class PaginaLibreria(ctk.CTkFrame):
         etichetta(f, "▶  Continua a guardare", TXT, 14, True).pack(anchor="w", padx=14, pady=(10, 4))
         riga = ctk.CTkFrame(f, fg_color="transparent")
         riga.pack(fill="x", padx=10, pady=(0, 10))
-        from core import visti
         for v in voci[:5]:
             serie = visti.nome_serie(v) if v["tipo"] == "episodio" else v["titolo"]
             b = ctk.CTkFrame(riga, fg_color=CARD2, corner_radius=10, cursor="hand2")

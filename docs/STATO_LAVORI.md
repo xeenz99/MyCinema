@@ -1,12 +1,12 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — 1.8.0-beta.17 pubblicata
+## Checkpoint attivo — collaudo reale beta.17 (18/12/2026)
 
-- [Beta.17](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17) pubblicata come pre-release il 17/12/2026 alle 23:56 CET, tag su `dc2739c`, ramo `hardening/stabilita-1.7.x`. Autorizzata la sola beta.17.
-- [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50176471739) 12/12, inclusi Windows, web, backup, rollback e aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.16. [Diagnostica workflow](https://github.com/xeenz99/MyCinema/actions/runs/50176471745) e [gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50177860372) verdi. Nessuna issue aperta al controllo.
-- Backup pre-beta verificato alle 23:47 su volume distinto (C: → F:): 47 file, 30.324.842 byte, tutti gli SHA-256 corrispondenti. Database sorgente in sola lettura. Nessun riavvio, nessuna modifica a storico o libreria.
-- Download pubblici verificati contro gli artefatti di CI. SHA-256 installer `8d6c7e76770f6a94f10af21b19e07a23d588ef14fc89eb1e23e3bc003eae3c32`, APK `9e4cf6dec52d9bcdb687aacaa1698ffbd5f4cc3ad60c13fa8fd45ae37f1855ce`. Firma APK v2 valida con lo stesso certificato di beta.16.
-- Prossimo passo: acquisire il collaudo reale di storico e ripresa di L’attacco dei giganti, seek/retry, sincronizzazione e Android secondo [NOVITA.md](../NOVITA.md#cosa-provare). Nuovi blocchi sospesi secondo la priorità utente. Sol High per eventuali regressioni player/sincronia.
+- Ultima pubblicata beta.17 su `dc2739c`, [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17); gate autorizzato solo per beta.17.
+- Esiti utente verdi: ripresa TV ↔ S24, avvio circa 2 s, countdown durante trascinamento, stagione/scroll/ripresa, volume/luminosità/PiP Android, intro e prossimo episodio TV.
+- P1 Attack on Titan 2/25 vs 1/25: lettura GET del profilo attivo e storico locale, E02 ha reset datato successivo all’ultima visione Jellyfin; E01/E03 presenti al nuovo riscontro. Ripresa E03 confermata dall’utente. Preservare il reset; nessuna modifica a dati o cronologia.
+- P1 Dexter S01E01: assente da Resume, presente in NextUp con posizione zero/Played=false. `visti.voci_continua` filtra i prossimi delle serie senza episodio precedente visto, usato da web e desktop. Riprese reali e reset preservati. 12 test locali verdi (ripresa/reset). CI da acquisire.
+- P2 Death Note in ritardo, flash grafico ancora presente; P4 pausa durante trascinamento. Prossimo passo: CI del filtro Dexter, poi misurare il ritardo Home e correggere il flash. Modello Sol High. Nessun riavvio o accesso in scrittura a Jellyfin, nessuna nuova beta autorizzata; data da stabilire.
 
 ### Consegne precedenti
 

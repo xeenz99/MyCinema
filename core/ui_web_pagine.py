@@ -1967,6 +1967,9 @@ class Pagine:
                     if not spostamenti or corpo["firma"] != firma:
                         raise ValueError("Anteprima cambiata")
                     progresso = streaming.salva_progressi_rinomina(spostamenti)
+                    _, verifica, _ = rinomina_identificazione.anteprima(cartella, tipo, locale, dati)
+                    if verifica != firma:
+                        raise ValueError("File cambiati durante la lettura dei progressi")
                 except (OSError, RuntimeError, ValueError):
                     return {"ok": False, "errore": lingua.t("identificazione.rinomina_bloccata")}
                 if archivio.in_corso or self._titolo_identificabile(tipo, sid) != locale:

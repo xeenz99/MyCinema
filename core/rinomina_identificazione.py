@@ -13,10 +13,17 @@ BLOCCO = threading.RLock()
 
 
 def _dentro(radice, percorso):
-    risolto = percorso.resolve()
-    if percorso != risolto or not risolto.is_relative_to(radice):
-        raise ValueError("Percorso esterno o collegamento nella libreria")
-    return risolto
+    relativo = percorso.relative_to(radice)
+    if not percorso.resolve().is_relative_to(radice.resolve()):
+        raise ValueError("Percorso esterno alla libreria")
+    corrente = radice
+    for parte in relativo.parts:
+        corrente /= parte
+        if corrente.is_symlink() or corrente.is_junction():
+            raise ValueError("Collegamento nella libreria")
+    # Windows può risolvere la radice abbreviata 8.3 con il nome esteso.
+    # Conserva la radice usata dalla scansione e confronta i percorsi risolti per il confinamento.
+    return percorso
 
 
 def _video(tipo, locale):
@@ -28,7 +35,9 @@ def _video(tipo, locale):
 def anteprima(cartella, tipo, locale, dati):
     if not cartella:
         raise ValueError("Libreria non configurata")
-    radice = Path(cartella).resolve(strict=True)
+    radice = Path(os.path.abspath(cartella))
+    if not radice.is_dir():
+        raise ValueError("Libreria non accessibile")
     file = _video(tipo, locale)
     spostamenti, impronta, destinazioni = [], [], set()
     for percorso, episodio in sorted(file.items()):
@@ -114,7 +123,9 @@ def _impronta(percorso):
 
 def ripristina(cartella):
     """Riprende il giornale dopo un arresto. Mantiene entrambi i file in caso di conflitto."""
-    radice = Path(cartella).resolve(strict=True)
+    radice = Path(os.path.abspath(cartella))
+    if not radice.is_dir():
+        raise ValueError("Libreria non accessibile")
     with BLOCCO:
         lavoro = identificazioni.spostamento_in_corso()
         if not lavoro:
@@ -137,7 +148,9 @@ def ripristina(cartella):
 
 
 def applica(cartella, tipo, locale, spostamenti, progresso):
-    radice = Path(cartella).resolve(strict=True)
+    radice = Path(os.path.abspath(cartella))
+    if not radice.is_dir():
+        raise ValueError("Libreria non accessibile")
     sorgenti, destinazioni = map(list, zip(*spostamenti))
     impronte = [_impronta(Path(p)) for p in sorgenti]
     identificazioni.prepara_spostamento(tipo, locale, sorgenti, destinazioni, progresso, impronte)

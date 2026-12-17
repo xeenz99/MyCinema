@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 RADICE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RADICE))
@@ -23,12 +23,17 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.pulizia = MagicMock()
         self.pulizia.da_cancellare_in_automatico.return_value = []
         self.pulizia.residui_serie_finite.return_value = []
-        sys.modules["core.pulizia_visti"] = self.pulizia
         import core
-        core.pulizia_visti = self.pulizia
+        from core import identificazioni
+        import core.pulizia_visti
+        self.enterContext(patch.dict(sys.modules, {"core.pulizia_visti": self.pulizia}))
+        self.enterContext(patch.object(core, "pulizia_visti", self.pulizia))
+        self.enterContext(patch.object(identificazioni, "spostamento_in_corso", return_value=None))
+        self.enterContext(patch.object(identificazioni, "percorsi_protetti", return_value=set()))
         spazio = {"impostazioni": SimpleNamespace(carica=lambda: {"auto_cancella": True}),
                   "logging": logging, "cartella_media": lambda: "F:/Film"}
-        exec(compile(ast.Module(body=[funzione("cancella_in_automatico")], type_ignores=[]), "pagine_media", "exec"), spazio)
+        attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
+        exec(compile(ast.Module(body=attive, type_ignores=[]), "pagine_media", "exec"), spazio)
         self.f = spazio["cancella_in_automatico"]
 
     def test_mentre_guardi_aspetta(self):

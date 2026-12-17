@@ -179,6 +179,23 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertIn(os.path.normcase(str(nuovo)),
                       identificazioni.estendi_percorsi_da_tenere([os.path.normcase(str(video))]))
 
+    def test_radice_abbreviata_riconosciuta_ma_percorsi_esterni_rifiutati(self):
+        video, _, _ = self._anime_errato()
+        canonica = self.radice.with_name("Nome esteso della libreria")
+        reale = Path.resolve
+
+        def risolvi(p, *args, **kwargs):
+            if p.is_relative_to(self.radice):
+                return canonica / p.relative_to(self.radice)
+            return reale(p, *args, **kwargs)
+
+        with patch.object(Path, "resolve", risolvi):
+            self.assertEqual(nomi._dentro(self.radice, video), video)
+            with self.assertRaises(ValueError):
+                nomi._dentro(self.radice, self.radice.parent / "fuori.mkv")
+        with patch.object(Path, "is_junction", side_effect=[True]), self.assertRaises(ValueError):
+            nomi._dentro(self.radice, video)
+
     def test_conflitti_file_e_cartella_non_sovrascrivono(self):
         _, locale, scheda = self._anime_errato()
         piano, _, _ = nomi.anteprima(self.radice, "serie", locale, scheda)

@@ -56,3 +56,20 @@ Su Windows con Python 3.14.11, **64/64** prove verdi, zero skip, stessi identifi
 ### Qualificazione SQLite
 
 Il commit 5678acc aggiunge la prova SQLite con il suo ingresso autonomo, eseguito come singolo caso. Restano attive tutte le asserzioni di integrità, rollback, concorrenza e ripristino dello script. I due rapporti locali da cinque gruppi coincidono: **65/65** casi, zero skip. Campione singolo **1,7135 s** con un esecutore e **1,0064 s** con due. La modalità mirata SQLite e le tre regressioni dell’esecutore passano. Per la prossima misura in VM usare il catalogo a cinque gruppi, senza mescolare i tempi delle due configurazioni.
+
+## Protocollo VM ripetibile
+
+Il commit 5c3bb0b aggiunge la verifica automatica dei casi eseguiti e saltati dal catalogo seriale e parallelo. La [CI P3](https://github.com/xeenz99/MyCinema/actions/runs/50052378627) usa il workflow già presente e verifica una coppia sul runner Windows. La coppia serve come riscontro di parità e misura esplorativa.
+
+Usare una VM Windows dedicata, con stesso snapshot, risorse, versione Python, dipendenze e checkout pulito. Per ogni campione freddo ripristinare lo snapshot o avviare una VM fresca, eseguire un solo comando e conservare il rapporto fuori dal disco ripristinato. Alternare cinque avvii seriali e cinque paralleli. Per le misure calde lasciare attiva la stessa VM. Il comando esegue un riscaldamento per configurazione e alterna l’ordine dei cinque confronti. Serve lo stesso nome di ambiente per tutti i campioni comparabili.
+
+```powershell
+python -B -m prove.misura_prove_locali raccogli --ambiente p3-windows --fase freddo --lavoratori 1
+python -B -m prove.misura_prove_locali raccogli --ambiente p3-windows --fase freddo --lavoratori 2
+python -B -m prove.misura_prove_locali raccogli --ambiente p3-windows --fase caldo
+python -B -m prove.misura_prove_locali confronta @rapporti
+```
+
+Per l’ultimo comando, impostare `$rapporti` con i percorsi dei file misura.json raccolti. Il confronto verifica commit, ambiente, Python, dipendenze, casi e skip prima di calcolare le mediane. Il ripristino dello snapshot è un’operazione della VM, esterna allo strumento. Non usare il PC domestico per questo protocollo durante la visione.
+
+Il prossimo gruppo con servizi è prove_sincronia.py, il cui server finto occupa una porta loopback assegnata dal sistema. Il prossimo gruppo browser è foto_web.py, che usa profili temporanei e assegna automaticamente la porta DevTools. Per profilarli in VM mantenere processi separati e verificare accessi solo alle fixture locali, cleanup di server e browser, parità rispettivamente di scenari funzionali e schermate. Tenere il browser su un solo esecutore finché questi esiti non sono documentati.

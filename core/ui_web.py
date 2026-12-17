@@ -667,6 +667,9 @@ class Server:
                 a = self.dati.arc()
                 if getattr(a, "analisi", None) is not None and hasattr(a, "_leggi_jellyfin"):
                     a._leggi_jellyfin()
+                    # Anche i riepiloghi delle stagioni dipendono dal registro dei visti.
+                    from core import media
+                    media.applica_visti(a.analisi)
             except Exception:
                 logging.debug("rilettura di Continua a guardare", exc_info=True)
         threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()

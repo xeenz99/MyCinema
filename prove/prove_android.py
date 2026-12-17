@@ -8,9 +8,16 @@ from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
-os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="mycinema_android_")
 
 from core import android, sincronizza
+
+
+def setUpModule():
+    cartella = tempfile.TemporaryDirectory(prefix="mycinema_android_prova_")
+    unittest.addModuleCleanup(cartella.cleanup)
+    ambiente = mock.patch.dict(os.environ, {"LOCALAPPDATA": cartella.name})
+    ambiente.start()
+    unittest.addModuleCleanup(ambiente.stop)
 
 
 class ProcessoFinto:

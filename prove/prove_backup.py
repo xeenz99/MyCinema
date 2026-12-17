@@ -13,9 +13,16 @@ from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="mycinema_backup_prova_"))
 
 from core import backup, aggiornamenti  # noqa: E402
+
+
+def setUpModule():
+    cartella = tempfile.TemporaryDirectory(prefix="mycinema_backup_prova_")
+    unittest.addModuleCleanup(cartella.cleanup)
+    ambiente = mock.patch.dict(os.environ, {"LOCALAPPDATA": cartella.name})
+    ambiente.start()
+    unittest.addModuleCleanup(ambiente.stop)
 
 
 class ProveBackup(unittest.TestCase):

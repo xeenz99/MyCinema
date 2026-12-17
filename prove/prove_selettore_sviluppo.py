@@ -1,0 +1,170 @@
+"""Casi conservativi del prototipo; non sostituiscono la CI end-to-end."""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from prove.selettore_sviluppo import GRUPPI, piano_git, percorsi_git, seleziona
+
+
+class ProveSelettoreSviluppo(unittest.TestCase):
+    def assert_gruppi(self, piano, presenti, assenti=()):
+        for gruppo in presenti:
+            self.assertTrue(piano[gruppo], gruppo)
+        for gruppo in assenti:
+            self.assertFalse(piano[gruppo], gruppo)
+
+    def assert_full(self, piano, completa=False):
+        self.assertTrue(piano["full"])
+        self.assertEqual(piano["completa"], completa)
+        self.assert_gruppi(piano, GRUPPI)
+
+    def test_storico_mirato_conserva_dati(self):
+        for file in ("core/visti.py", "prove/prove_storico_jellyfin.py",
+                     "prove/prove_reset_visti.py", "prove/prove_riconciliazione_serie.py"):
+            with self.subTest(file=file):
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, ("sync", "lifecycle", "cleanup", "backup",
+                                       "restore", "settings", "sqlite"),
+                                   ("screen", "web", "giro", "adb"))
+
+    def test_player_anche_browser_e_storico(self):
+        for file in ("prove/prove_player.py", "prove/prove_player_sessione_web.py",
+                     "prove/prove_passaggio_episodio.py"):
+            with self.subTest(file=file):
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, ("web", "giro", "sync", "lifecycle", "cleanup",
+                                       "backup", "restore", "sqlite"))
+
+    def test_player_applicativo_conserva_integrazione_completa(self):
+        self.assert_full(seleziona(["core/player.py"]))
+
+    def test_accessi_e_profili_full_per_dipendenze_condivise(self):
+        for file in ("core/credenziali.py", "core/profili.py", "core/ui_web.py",
+                     "core/percorsi_profili.py", "prove/prove_sicurezza_ui_web.py"):
+            with self.subTest(file=file):
+                self.assert_full(seleziona([file]))
+
+    def test_database_e_backup_applicativi_full(self):
+        for file in ("core/archivio_db.py", "core/backup.py", "core/migrazione.py"):
+            with self.subTest(file=file):
+                self.assert_full(seleziona([file]))
+
+    def test_modifica_sola_prova_backup_mirata(self):
+        for file in ("prove/prove_backup.py", "prove/prove_ripristino.py",
+                     "prove/prove_archivio_db.py"):
+            with self.subTest(file=file):
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, ("backup", "restore", "settings", "sqlite", "lifecycle"),
+                                   ("screen", "web", "giro"))
+
+    def test_ui_e_lingue_conservano_grafica(self):
+        for file in ("ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css",
+                     "ui_web/traduzioni/en.json", "core/lingua.py", "ui/finestra.py"):
+            with self.subTest(file=file):
+                self.assert_full(seleziona([file]))
+
+    def test_android_e_installer(self):
+        self.assert_full(seleziona(["core/android.py"]))
+        self.assert_full(seleziona(["android/app/build.gradle"]), completa=True)
+        self.assert_full(seleziona(["installer/MyCinema.iss"]), completa=True)
+
+    def test_misto_unisce_gruppi(self):
+        p = seleziona(["core/visti.py", "prove/prove_raccolta.py"])
+        self.assertFalse(p["full"])
+        self.assert_gruppi(p, ("sync", "lifecycle", "cleanup", "collection", "sqlite"),
+                           ("screen", "web", "giro"))
+        self.assertEqual(p, seleziona(["prove/prove_raccolta.py", "core/visti.py"]))
+
+    def test_ignoto_anche_misto(self):
+        for file in ("core/nuovo.py", "prove/prove_nuovo.py", "ui/nuova.py",
+                     "requisiti.txt", "lingue/nuova.json", "prove/selettore_sviluppo.py"):
+            with self.subTest(file=file):
+                self.assert_full(seleziona([file]))
+                self.assert_full(seleziona(["core/visti.py", file]))
+
+    def test_candidata_e_infrastruttura(self):
+        for file in ("core/versione.py", "launcher.py", ".github/workflows/prove.yml"):
+            self.assert_full(seleziona(["core/visti.py", file]), completa=True)
+
+    def test_manual_e_base_non_valida(self):
+        self.assert_full(seleziona(["core/visti.py"], manuale=True), completa=True)
+        self.assert_full(seleziona(["core/visti.py"], base_valida=False), completa=True)
+        self.assert_full(seleziona([]), completa=True)
+
+    def test_documentazione_non_allarga_diff(self):
+        self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
+                         seleziona(["core/visti.py"]))
+        p = seleziona(["docs/AUDIT_PROVE.md", "ROADMAP.md"])
+        self.assertFalse(p["full"])
+        self.assert_gruppi(p, (), GRUPPI)
+
+    def test_percorsi_malformati_falliscono_in_sicurezza(self):
+        for file in ("", "/core/visti.py", "core/../core/visti.py",
+                     "core//visti.py", "core\\visti.py"):
+            self.assert_full(seleziona([file]), completa=True)
+
+    def test_diff_git_reale_singolo_misto_ignoto_candidata_e_rinomina(self):
+        with tempfile.TemporaryDirectory() as cartella:
+            root = Path(cartella)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Prova", "-c",
+                     "user.email=prova@example.invalid", *args],
+                    cwd=root, stderr=subprocess.PIPE, timeout=30,
+                ).decode("utf-8").strip()
+
+            def scrivi(nome, testo):
+                file = root / nome
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(testo, encoding="utf-8")
+
+            def commit():
+                git("add", "-A")
+                git("commit", "-m", "fixture")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            scrivi("prove/prove_storico_jellyfin.py", "base")
+            scrivi("prove/prove_raccolta.py", "base")
+            base = commit()
+            scrivi("prove/prove_storico_jellyfin.py", "modifica")
+            singolo = commit()
+            p, file = piano_git(base, singolo, cwd=root)
+            self.assertEqual(file, ["prove/prove_storico_jellyfin.py"])
+            self.assertEqual(p, seleziona(file))
+            self.assertFalse(p["full"])
+            scrivi("prove/prove_raccolta.py", "modifica")
+            misto = commit()
+            p, file = piano_git(base, misto, cwd=root)
+            self.assertFalse(p["full"])
+            self.assert_gruppi(p, ("sync", "collection", "cleanup"))
+            scrivi("prove/prove_nuovo.py", "ignoto")
+            ignoto = commit()
+            self.assert_full(piano_git(base, ignoto, cwd=root)[0])
+            scrivi("core/versione.py", "candidata")
+            candidata = commit()
+            self.assert_full(piano_git(ignoto, candidata, cwd=root)[0], completa=True)
+            self.assert_full(piano_git(base, singolo, completa=True, cwd=root)[0], completa=True)
+            git("mv", "prove/prove_nuovo.py", "prove/prove_reset_visti.py")
+            rinomina = commit()
+            file = percorsi_git(candidata, rinomina, cwd=root)
+            self.assertCountEqual(file, ["prove/prove_nuovo.py", "prove/prove_reset_visti.py"])
+            self.assert_full(piano_git(candidata, rinomina, cwd=root)[0])
+
+    def test_diff_non_valido_non_seleziona_parziale(self):
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   side_effect=subprocess.CalledProcessError(1, ["git"])):
+            self.assert_full(piano_git("a" * 40, "b" * 40)[0], completa=True)
+        self.assert_full(piano_git("0" * 40, "b" * 40)[0], completa=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -158,6 +158,60 @@ class ProveCopiaLenta(Base):
             sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60, stop=stop)
 
 
+class ProveCopiaLentaPortabile(Base):
+    """Verifica il ritmo e la cancellazione anche quando manca la shell POSIX."""
+
+    def esegui(self, limiti, *, arresta=False):
+        from io import BytesIO
+
+        sorgente = Path(self.tmp.name) / "film.mkv"
+        sorgente.write_bytes(b"a" * sincronizza.BLOCCO + b"b")
+        stop = threading.Event()
+        pause = []
+        stdin = BytesIO()
+        file_scritti = []
+
+        def chiudi():
+            file_scritti.append(stdin.getvalue())
+
+        def dormi(secondi):
+            pause.append(secondi)
+            if arresta:
+                stop.set()
+
+        with patch.object(stdin, "close", side_effect=chiudi), \
+                patch.object(sincronizza, "time", SimpleNamespace(monotonic=lambda: 0, sleep=dormi)), \
+                patch.object(sincronizza, "limite_velocita", side_effect=limiti), \
+                patch.object(sincronizza.android, "percorso_adb", return_value="adb-di-prova"), \
+                patch.object(sincronizza.subprocess, "Popen") as adb, \
+                patch.object(sincronizza, "_dimensione_remota", return_value=sorgente.stat().st_size) as dimensione:
+            processo = adb.return_value
+            processo.stdin = stdin
+            processo.stderr.read.return_value = b""
+            processo.wait.return_value = 0
+            if arresta:
+                with self.assertRaises(InterruptedError):
+                    sincronizza._push_lento("X", str(sorgente), "/prova.part", 10, stop=stop)
+                processo.kill.assert_called_once_with()
+                dimensione.assert_not_called()
+            else:
+                sincronizza._push_lento("X", str(sorgente), "/prova.part", 10, stop=stop)
+                processo.kill.assert_not_called()
+                dimensione.assert_called_once_with("X", "/prova.part", stop=stop)
+                self.assertEqual(file_scritti, [sorgente.read_bytes()])
+            self.assertEqual(adb.call_args.args[0][:4], ["adb-di-prova", "-s", "X", "exec-in"])
+        return pause
+
+    def test_rallenta_un_blocco_e_torna_veloce_al_successivo(self):
+        self.assertEqual(self.esegui([2 * sincronizza.BLOCCO, None]), [0.25, 0.25])
+
+    def test_senza_limite_non_attende(self):
+        self.assertEqual(self.esegui([None, None]), [])
+
+    def test_stop_interrompe_prima_del_blocco_successivo(self):
+        self.assertEqual(self.esegui([sincronizza.BLOCCO], arresta=True), [0.25])
+
+
 class ProveGioco(unittest.TestCase):
     def test_gioco_a_schermo_intero(self):
         from types import SimpleNamespace

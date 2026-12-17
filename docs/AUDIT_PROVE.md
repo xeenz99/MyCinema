@@ -200,3 +200,16 @@ Stima 55% (A1 93%, A2 76%, A3 90%, A4 5%, A5 0%).
 ### Ripresa Codex · verifica della matrice
 
 [50147477323](https://github.com/xeenz99/MyCinema/actions/runs/50147477323) verde su 35cd499. Avviati i confronti reali su push 732a548, 10962bb e 8a01a13, mantenendo lo stesso codice applicativo. Per A4, fb4ba90 sposta le variabili delle fixture ADB, backup e ripristino dal caricamento dei moduli al ciclo di vita unittest. I tre nuovi casi portabili Windows/POSIX della copia lenta verificano pacing, passaggio al regime normale e arresto con orologio simulato. Tre casi verdi in locale. Le prove POSIX end-to-end restano disponibili. Gate di pubblicazione identico.
+
+### Parità dei casi e candidata di verifica integrale
+
+| Sonda | Piano osservato | Risultato |
+|---|---|---|
+| [Storico singolo](https://github.com/xeenz99/MyCinema/actions/runs/50148820275) | Full falso, unitari e gruppi storico | 3 job verdi, 157 s dalla prima partenza all’ultima fine. |
+| [Storico e Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50148828893) | Full falso, aggiunto arresto sicuro Raccolta | 3 job verdi, 144 s. |
+| [Storico e file ignoto](https://github.com/xeenz99/MyCinema/actions/runs/50148838136) | Windows, giro e tutti i gruppi grafici avviati | Windows verde; finestra desktop fallita al primo tentativo. Ritentato solo il job fallito e il relativo aggregatore. |
+| [Confronto deduplicazione](https://github.com/xeenz99/MyCinema/actions/runs/50149195987) | Full per cambio workflow | 7 job verdi, 603 unitari, compresi i tre casi portabili aggiunti; restano i tre skip del test POSIX in ambiente Windows. |
+
+Nel confronto sullo stesso commit 3eaf90d, 204 identificativi univoci (classe e metodo) nei nove moduli del discovery coincidono esattamente con i 204 delle invocazioni dirette con -v. Verifiche entrambe verdi. Il tempo unittest delle invocazioni dirette è circa 16 s, esclusi avvio e compilazione. Le due modalità conservano contesti distinti: un processo con import condivisi e nove processi isolati. La corrispondenza dei casi non prova l'equivalenza delle fixture e degli effetti di import. Entrambe le modalità restano attive. I test grafici e funzionali conservano i propri ingressi e le proprie soglie.
+
+La candidata di audit deriva dal ramo hardening e porta esclusivamente otto file di workflow e prove, senza commenti delle sonde, mutazioni, modifiche al prodotto o variazioni al gate di pubblicazione. Il selettore conserva full sui file ignoti inclusi in un evento tracciato e mantiene distinti full di sviluppo e completa di distribuzione. Gli ignoti fuori dai path del trigger, se isolati, non generano un push CI con questo workflow; il collaudo manuale resta completo. Lo script Node è passato sul nuovo harness, anche in Windows con tutti gli unitari. Il limite di 10 s e la verifica delle cinque fasi sono intatti; la causa storica non è confermata.

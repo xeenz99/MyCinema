@@ -70,6 +70,9 @@ Estensione obbligatoria del P1 multiprofilo prima della RC/stabile: più membri 
 
 ## Blocco trasversale — audit e riorganizzazione delle prove (approvato 17/12/2026)
 
+Aggiornamento audit: confermati i piani mirati su storico singolo e storico/Raccolta e l’avvio della suite di sviluppo completa per il caso ignoto misto. I 204 casi ripetuti restano in entrambi i contesti di esecuzione. Riorganizzate le fixture ADB, backup e ripristino e aggiunta copertura portabile per la copia lenta. Verifica finale integrale in corso. Sviluppo delle funzionalità sospeso fino alla chiusura dell’audit.
+
+
 Obiettivo: ridurre attese di sviluppo e aumentare capacità di rilevare regressioni, mantenendo integralmente il gate pre-rilascio. Non riattivare l'esecutore locale archiviato. Non riscrivere tutto da zero.
 
 | Fase | Attività | Criterio di completamento |

@@ -26,6 +26,21 @@ jobs:
       contents: read
     outputs:
       completa: ${{ steps.piano.outputs.completa }}
+      full: ${{ steps.changes.outputs.full }}
+      generic_core: ${{ steps.changes.outputs.generic_core }}
+      tecnico: ${{ steps.changes.outputs.tecnico }}
+      sync: ${{ steps.changes.outputs.sync }}
+      adb: ${{ steps.changes.outputs.adb }}
+      lifecycle: ${{ steps.changes.outputs.lifecycle }}
+      backup: ${{ steps.changes.outputs.backup }}
+      restore: ${{ steps.changes.outputs.restore }}
+      settings: ${{ steps.changes.outputs.settings }}
+      cleanup: ${{ steps.changes.outputs.cleanup }}
+      collection: ${{ steps.changes.outputs.collection }}
+      sqlite: ${{ steps.changes.outputs.sqlite }}
+      screen: ${{ steps.changes.outputs.screen }}
+      web: ${{ steps.changes.outputs.web }}
+      giro: ${{ steps.changes.outputs.giro }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,39 +57,19 @@ jobs:
             $completa = [bool]($file -match '^(core/versione\.py|\.github/workflows/|android/|installer/|launcher\.py)')
           }
           "completa=$($completa.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-  installer:
-    needs: piano
-    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
-    uses: ./.github/workflows/installer.yml
-  android:
-    needs: piano
-    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
-    uses: ./.github/workflows/apk.yml
-    secrets:
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-  windows:
-    needs: piano
-    runs-on: windows-latest
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Determina le verifiche necessarie
         id: changes
         shell: pwsh
         run: |
-          $full = "${{ needs.piano.outputs.completa }}" -eq 'true'
+          $full = "${{ steps.piano.outputs.completa }}" -eq 'true'
           $files = @()
           if (-not $full) {
             $base = "${{ github.event.before }}"
             if ($base.Trim('0').Length -eq 0) { $full = $true }
-            else { $files = @(git diff --name-only $base "${{ github.sha }}") }
+            else {
+              $files = @(git diff --name-only $base "${{ github.sha }}")
+              if ($LASTEXITCODE) { throw "Confronto dei commit fallito" }
+            }
           }
           function Has-File([string]$pattern) {
             return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
@@ -117,6 +112,29 @@ jobs:
           "giro=$($giro.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "Suite completa: $full"
           "File modificati: $($files -join ', ')"
+  installer:
+    needs: piano
+    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
+    uses: ./.github/workflows/installer.yml
+  android:
+    needs: piano
+    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
+    uses: ./.github/workflows/apk.yml
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  windows:
+    needs: piano
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
       - name: Compilazione e riservatezza dei registri
         run: |
@@ -135,7 +153,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prove tecniche beta.3 (rollback, installer, Home)
         id: tecnico
-        if: always() && steps.changes.outputs.tecnico == 'true'
+        if: always() && needs.piano.outputs.tecnico == 'true'
         run: |
           python -m py_compile launcher.py core/rollback.py core/ui_web.py prove/prove_rollback.py prove/prove_tecnico_beta3.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -144,15 +162,15 @@ jobs:
           python prove/prove_tecnico_beta3.py
       - name: Prove della sincronia con Jellyfin
         id: sync
-        if: steps.changes.outputs.sync == 'true'
+        if: needs.piano.outputs.sync == 'true'
         run: python prove/prove_sincronia.py
       - name: Prove timeout e interruzione ADB
         id: adb
-        if: steps.changes.outputs.adb == 'true'
+        if: needs.piano.outputs.adb == 'true'
         run: python prove/prove_android.py
       - name: Prove ciclo di vita e callback UI
         id: lifecycle
-        if: steps.changes.outputs.lifecycle == 'true'
+        if: needs.piano.outputs.lifecycle == 'true'
         run: |
           python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py ui/impostazioni.py prove/prove_ciclo_vita.py prove/prove_ui_profili.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -167,66 +185,128 @@ jobs:
           python prove/prove_percorsi_profili.py
       - name: Prove di integrità dei backup
         id: backup
-        if: steps.changes.outputs.backup == 'true'
+        if: needs.piano.outputs.backup == 'true'
         run: python prove/prove_backup.py
       - name: Prove di ripristino protetto
         id: restore
-        if: steps.changes.outputs.restore == 'true'
+        if: needs.piano.outputs.restore == 'true'
         run: python prove/prove_ripristino.py
       - name: Prove di recupero delle impostazioni
         id: settings
-        if: steps.changes.outputs.settings == 'true'
+        if: needs.piano.outputs.settings == 'true'
         run: python prove/prove_impostazioni.py
       - name: Prove pulizia automatica degli episodi visti
         id: cleanup
-        if: steps.changes.outputs.cleanup == 'true'
+        if: needs.piano.outputs.cleanup == 'true'
         run: python prove/prove_pulizia_visti.py
       - name: Prove arresto sicuro della Raccolta
         id: collection
-        if: steps.changes.outputs.collection == 'true'
+        if: needs.piano.outputs.collection == 'true'
         run: |
           python -m py_compile core/raccolta.py ui/pagine_media.py MyCinema.py prove/prove_raccolta.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_raccolta.py
       - name: Prove di integrità SQLite
         id: sqlite
-        if: steps.changes.outputs.sqlite == 'true'
+        if: needs.piano.outputs.sqlite == 'true'
         run: python prove/prove_archivio_db.py
       - name: Prove generali delle funzioni
         id: prove
-        if: steps.changes.outputs.full == 'true'
+        if: needs.piano.outputs.full == 'true'
         continue-on-error: true
         run: python prove/prove_windows.py risultati
+      - name: Allega il riepilogo del collaudo ai risultati
+        if: always() && (needs.piano.outputs.full == 'true' || needs.piano.outputs.tecnico == 'true' || needs.piano.outputs.generic_core == 'true' || needs.piano.outputs.sync == 'true' || needs.piano.outputs.adb == 'true' || needs.piano.outputs.lifecycle == 'true' || needs.piano.outputs.backup == 'true' || needs.piano.outputs.restore == 'true' || needs.piano.outputs.settings == 'true' || needs.piano.outputs.cleanup == 'true' || needs.piano.outputs.collection == 'true' || needs.piano.outputs.sqlite == 'true' || needs.piano.outputs.screen == 'true' || needs.piano.outputs.web == 'true' || needs.piano.outputs.giro == 'true')
+        shell: pwsh
+        run: |
+          if (-not (Test-Path risultati)) { New-Item -ItemType Directory risultati | Out-Null }
+          "Commit: ${{ github.sha }}" | Set-Content "risultati\riepilogo.txt" -Encoding utf8
+          "Suite completa: ${{ needs.piano.outputs.full }}" | Add-Content "risultati\riepilogo.txt" -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        if: always() && (needs.piano.outputs.full == 'true' || needs.piano.outputs.tecnico == 'true' || needs.piano.outputs.generic_core == 'true' || needs.piano.outputs.sync == 'true' || needs.piano.outputs.adb == 'true' || needs.piano.outputs.lifecycle == 'true' || needs.piano.outputs.backup == 'true' || needs.piano.outputs.restore == 'true' || needs.piano.outputs.settings == 'true' || needs.piano.outputs.cleanup == 'true' || needs.piano.outputs.collection == 'true' || needs.piano.outputs.sqlite == 'true' || needs.piano.outputs.screen == 'true' || needs.piano.outputs.web == 'true' || needs.piano.outputs.giro == 'true')
+        with:
+          name: risultati-parte-windows
+          path: risultati
+      - name: Esito
+        if: always() && (steps.tecnico.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure')
+        run: exit 1
+  web:
+    needs: piano
+    if: needs.piano.outputs.web == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(needs.piano.outputs.full == 'true' && '["schermate","390","412"]' || '["schermate","390"]') }}
+    runs-on: windows-latest
+    env:
+      MYCINEMA_PARTE_WEB: ${{ matrix.parte }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requisiti.txt
       - name: Schermo più grande
         id: screen
-        if: steps.changes.outputs.screen == 'true'
+        if: needs.piano.outputs.screen == 'true' && matrix.parte == 'schermate'
         continue-on-error: true
         run: python prove/schermo.py
       - name: Sicurezza web (PIN, Origin, proxy Tailscale)
         id: web_security
-        if: steps.changes.outputs.web == 'true'
+        if: matrix.parte == 'schermate'
         continue-on-error: true
         run: python prove/prove_sicurezza_ui_web.py
       - name: Tailscale e PWA (comandi simulati)
         id: web_tailscale
-        if: steps.changes.outputs.web == 'true'
+        if: matrix.parte == 'schermate'
         continue-on-error: true
         run: python prove/prove_tailscale.py
       - name: Pagina Generi (prove dati, filtri e normalizzazione)
         id: generi
-        if: steps.changes.outputs.web == 'true'
+        if: matrix.parte == 'schermate'
         continue-on-error: true
         run: python prove/prove_generi.py
       - name: Nuova grafica (schermate con Edge)
         id: web
-        if: steps.changes.outputs.web == 'true'
+        if: needs.piano.outputs.web == 'true'
         continue-on-error: true
         env:
-          MYCINEMA_MISURE_COMPLETE: ${{ steps.changes.outputs.full == 'true' && '1' || '0' }}
+          MYCINEMA_MISURE_COMPLETE: ${{ needs.piano.outputs.full == 'true' && '1' || '0' }}
         run: python prove/foto_web.py risultati\schermate_web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: risultati-parte-web-${{ matrix.parte }}
+          path: risultati
+          overwrite: true
+      - name: Esito
+        if: always() && (steps.screen.outcome == 'failure' || steps.web_security.outcome == 'failure' || steps.web_tailscale.outcome == 'failure' || steps.generi.outcome == 'failure' || steps.web.outcome == 'failure')
+        run: exit 1
+  giro:
+    needs: piano
+    if: needs.piano.outputs.giro == 'true'
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requisiti.txt
+      - name: Schermo più grande
+        id: screen
+        if: needs.piano.outputs.screen == 'true'
+        continue-on-error: true
+        run: python prove/schermo.py
       - name: Giro delle pagine con screenshot
         id: giro
-        if: steps.changes.outputs.giro == 'true'
+        if: needs.piano.outputs.giro == 'true'
         continue-on-error: true
         shell: pwsh
         env:
@@ -240,18 +320,32 @@ jobs:
           Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
           if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
-      - name: Allega il riepilogo del collaudo ai risultati
-        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
-        shell: pwsh
-        run: |
-          if (-not (Test-Path risultati)) { New-Item -ItemType Directory risultati | Out-Null }
-          "Commit: ${{ github.sha }}" | Set-Content "risultati\riepilogo.txt" -Encoding utf8
-          "Suite completa: ${{ steps.changes.outputs.full }}" | Add-Content "risultati\riepilogo.txt" -Encoding utf8
       - uses: actions/upload-artifact@v4
-        if: always() && (steps.changes.outputs.full == 'true' || steps.changes.outputs.tecnico == 'true' || steps.changes.outputs.generic_core == 'true' || steps.changes.outputs.sync == 'true' || steps.changes.outputs.adb == 'true' || steps.changes.outputs.lifecycle == 'true' || steps.changes.outputs.backup == 'true' || steps.changes.outputs.restore == 'true' || steps.changes.outputs.settings == 'true' || steps.changes.outputs.cleanup == 'true' || steps.changes.outputs.collection == 'true' || steps.changes.outputs.sqlite == 'true' || steps.changes.outputs.screen == 'true' || steps.changes.outputs.web == 'true' || steps.changes.outputs.giro == 'true')
+        if: always()
+        with:
+          name: risultati-parte-giro
+          path: risultati
+      - name: Esito
+        if: always() && (steps.screen.outcome == 'failure' || steps.giro.outcome == 'failure')
+        run: exit 1
+  risultati:
+    needs: [piano, windows, web, giro]
+    if: always() && needs.piano.result == 'success' && (needs.piano.outputs.full == 'true' || needs.piano.outputs.generic_core == 'true' || needs.piano.outputs.tecnico == 'true' || needs.piano.outputs.sync == 'true' || needs.piano.outputs.adb == 'true' || needs.piano.outputs.lifecycle == 'true' || needs.piano.outputs.backup == 'true' || needs.piano.outputs.restore == 'true' || needs.piano.outputs.settings == 'true' || needs.piano.outputs.cleanup == 'true' || needs.piano.outputs.collection == 'true' || needs.piano.outputs.sqlite == 'true' || needs.piano.outputs.screen == 'true' || needs.piano.outputs.web == 'true' || needs.piano.outputs.giro == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: risultati-parte-*
+          merge-multiple: true
+          path: risultati
+      - name: Verifica e unisci i rapporti web
+        if: needs.web.result == 'success'
+        run: python prove/unisci_foto_web.py risultati/schermate_web ${{ needs.piano.outputs.full }}
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: risultati-prove
           path: risultati
-      - name: Esito
-        if: always() && (steps.tecnico.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure' || steps.screen.outcome == 'failure' || steps.web_security.outcome == 'failure' || steps.web_tailscale.outcome == 'failure' || steps.generi.outcome == 'failure' || steps.web.outcome == 'failure' || steps.giro.outcome == 'failure')
-        run: exit 1
+          overwrite: true
+          if-no-files-found: error

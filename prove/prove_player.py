@@ -1170,6 +1170,23 @@ class ProveFineVisione(unittest.TestCase):
 
 
 class ProveRiletturaDuranteVisione(unittest.TestCase):
+    def test_rilettura_aggiorna_anche_riepiloghi_stagioni(self):
+        from types import SimpleNamespace
+        from core.ui_web import Server
+        server = Server.__new__(Server)
+        ordine = []
+        analisi = [{"nome": "Serie di prova"}]
+        archivio = SimpleNamespace(analisi=analisi, _leggi_jellyfin=lambda: ordine.append("lettura"))
+        server.dati = SimpleNamespace(arc=lambda: archivio)
+        def applica(dati):
+            self.assertIs(dati, analisi)
+            ordine.append("riepiloghi")
+        with patch("core.ui_web.time.sleep"), patch("core.media.applica_visti", side_effect=applica), \
+                patch("core.ui_web.threading.Thread") as thread:
+            thread.return_value.start.side_effect = lambda: thread.call_args.kwargs["target"]()
+            server.rileggi_continua()
+        self.assertEqual(ordine, ["lettura", "riepiloghi"])
+
     def test_a_video_aperto_rilegge_al_massimo_una_volta_al_minuto(self):
         from core.ui_web import Server
         server = Server.__new__(Server)

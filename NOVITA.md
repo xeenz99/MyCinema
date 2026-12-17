@@ -20,6 +20,8 @@
 - Il ramo player ha superato il collaudo di sviluppo #1079. Le prove locali hanno verificato il recupero del player, la selezione della ripresa e la gestione del cambio lingua.
 - In Edge locale sono state simulate sei direzioni di cambio lingua fra PC, browser mobile e app Android. Verificato anche lo stato d’errore con player normale e ridotto da 1366 a 390 px.
 
+- Il collaudo della candidata [#1085](https://github.com/xeenz99/MyCinema/actions/runs/49957267318) ha verificato Windows, Edge, installer, APK Android, backup, rollback e aggiornamenti dalle versioni 1.7.3, 1.7.9, 1.7.14 e 1.8.0-beta.13.
+
 ## COSA PROVARE
 
 Prima di installare fai un backup da MyCinema. Annota la versione di Jellyfin e usa lo stesso profilo sui dispositivi.
@@ -33,6 +35,8 @@ Prima di installare fai un backup da MyCinema. Annota la versione di Jellyfin e 
 ## Problemi noti
 
 I dispositivi fisici non sono stati usati nelle prove automatiche. La causa del guasto osservato sulla TV non è confermata. La creazione e il rilevamento dei segmenti dipendono da Jellyfin e dal client TV. Alcuni testi dinamici delle attività e degli strumenti possono restare in italiano.
+
+La rinomina si esegue dal PC. Se Jellyfin è presente, serve un accesso amministratore per conservare i progressi di tutti gli utenti e i file in riproduzione restano esclusi. La funzione può lasciare file accessori non riconosciuti nella cartella originale. Se uno spostamento viene interrotto, riapri «Correggi identificazione» e seleziona «Ripristina una rinomina interrotta».
 
 ## Novità della 1.8.0-beta.13
 
@@ -210,5 +214,3 @@ Terza beta della 1.8.0 (comprende tutto quello che era previsto per la beta.2): 
 - **Tornare avanti dopo un ritorno:** se torni alla versione precedente e poi scegli di nuovo questa, ora riparte davvero (prima restava sulla precedente finché non reinstallavi).
 - **Registro più utile:** backup e ripristini riusciti lasciano una riga con nome del backup, numero di file e durata, senza percorsi personali.
 - **Pagina dell'attore più precisa:** solo titoli in cui è davvero nel cast (niente comparse non accreditate o spezzoni d'archivio); i ruoli di voce sono indicati come «(voce)».
-
-La rinomina si esegue dal PC. Se Jellyfin è presente, serve un accesso amministratore per conservare i progressi di tutti gli utenti e i file in riproduzione restano esclusi. La funzione può lasciare file accessori non riconosciuti nella cartella originale. Se uno spostamento viene interrotto, riapri «Correggi identificazione» e seleziona «Ripristina una rinomina interrotta».

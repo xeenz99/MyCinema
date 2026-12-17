@@ -1,6 +1,6 @@
 # MyCinema · roadmap approvata verso la 1.8.0
 
-**Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata e ottimizzazione delle prove locali.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
+**Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 ## Candidata beta.15 · decisione separata
 
@@ -8,7 +8,7 @@ La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è
 
 - **Storico Jellyfin, player e cache SQLite:** correzioni integrate nella candidata e suite superata. Le prove PC, telefono e TV sui dispositivi domestici restano da svolgere.
 - **Backup del registro TMDB:** prova di ripristino isolata passata, salvata sul [ramo dedicato](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb) per l’integrazione successiva al rilascio.
-- **Prove locali:** [esecutore isolato e prima misura](https://github.com/xeenz99/MyCinema/blob/codex/esecutore-prove-p3/docs/BASELINE-PROVE-LOCALI.md) salvati su ramo separato. 65 casi coincidenti con uno e due esecutori. Restano il confronto ripetuto in VM e la qualificazione dei gruppi browser e di sistema.
+- **Prove locali (archiviate):** [esecutore isolato e prima misura](https://github.com/xeenz99/MyCinema/blob/codex/esecutore-prove-p3/docs/BASELINE-PROVE-LOCALI.md) salvati su ramo separato. 65 casi coincidenti con uno e due esecutori. Il confronto ripetuto in VM e la qualificazione dei gruppi browser e di sistema non sono più attività richieste; conservare i risultati senza proseguire questo progetto.
 
 ## Necessario per la 1.8.0 stabile
 
@@ -24,12 +24,15 @@ P0 è riservata ai problemi critici. L’audit non ne ha confermati. I rischi P1
 | P1 · Integrità di aggiornamenti e pacchetti | Il flusso di autoaggiornamento non verifica esplicitamente l’EXE prima dell’avvio. Il workflow Android prevede una chiave temporanea. [Audit](docs/AUDIT-1.8.0.md#rilievi). | Verifica di provenienza e contenuto prima dell’avvio o sostituzione, staging per l’aggiornamento da sorgente, controllo di continuità del certificato APK. Evita installazioni incerte e preserva l’aggiornamento in-place. | Alta. Rischio alto per bootstrap, APK e rollback. Dipende dalla strategia di firma e da autorizzazioni specifiche ai workflow, se occorrono. | EXE e archivio alterati, aggiornamento interrotto, APK firmato con certificato atteso, aggiornamento con dati conservati e migrazioni da 1.7.3, 1.7.9, ultima stabile e ultima pre-release. Astra High. Traguardo B. |
 | P2 · Diagnostica player e TV | Segnalati overlay Android durante errori e comandi di sigla/prossimo assenti sul client TV. Nessuna causa comune stabilita. [Audit](docs/AUDIT-1.8.0.md#rilievi). | Distinguere stato del player MyCinema, disponibilità dei segmenti e capacità del client Jellyfin. Correggere le regressioni riprodotte e rendere comprensibili gli errori. | Media. Rischio medio per layout e continuità. Dipende dal blocco player e da prove TV dopo la visione. | Stati errore/caricamento esclusivi in orizzontale, PiP e desktop. Verifica sui segmenti con prova comparativa sul client Jellyfin nativo. Sol High. Traguardo A o B secondo la causa. |
 | P4 · Percorsi essenziali accessibili | Zoom limitato su PC/web/Android e gestione del focus non uniforme nei dialoghi. [Audit](docs/AUDIT-1.8.0.md#rilievi). | Rendere installazione, accesso, ricerca, ripresa, backup e dialoghi essenziali leggibili e navigabili. Il restyling generale resta separato. | Media. Rischio medio per player e layout. Dipende da fixture bilingui e test con lettori di schermo. | 320, 390, 412 px e desktop, zoom, contrasto, tastiera, ritorno focus, Narratore/TalkBack e IT/EN. Sol Medium. Traguardo B. |
-| P3 · Ottimizzazione delle prove locali (anticipata) | Tempi di verifica e stato globale condiviso; misure comparative da effettuare. | Esecutore rapido, mirato e completo; parallelismo soltanto per gruppi indipendenti, isolamento e limiti di risorse. | Media/alta. Rischio di ridurre copertura o introdurre contesa. Avviare baseline e progettazione all'inizio del traguardo A; introdurre e collaudare incrementalmente senza bloccare i P1. | Parità con suite seriale, propagazione errori, timeout, assenza di processi residui, benchmark freddo/caldo. Obiettivo indicativo 50–70% di riduzione, da misurare. Sol High. Prima della 1.8.0 stabile; gate GitHub invariato. |
 | P4 · Configurazione guidata e abbinamento | Avvio PC ed Android richiedono passaggi e indirizzo/PIN manuali. [Audit](docs/AUDIT-1.8.0.md#rilievi). | Guida con percorso manuale sempre disponibile e pairing con PIN temporaneo e QR. Controlli di accesso e consenso per passi elevati. | Alta. Rischio medio/alto per sicurezza e configurazioni esistenti. Dipende dal blocco P1 accesso remoto. | Installazione pulita, upgrade, annullamento, scadenza, ripetizione, due dispositivi, LAN e remoto IT/EN. Sol High. Traguardo B, dopo P1 accesso remoto; obbligatorio prima della RC/stabile. |
+
+## Attività archiviata per decisione utente
+
+L'ottimizzazione dell'esecutore di prove locali non fa più parte della roadmap attiva né dei requisiti della 1.8.0 stabile. Il ramo `codex/esecutore-prove-p3` e le prove già prodotte restano conservati, senza ulteriori attività assegnate. Riattivazione solo su nuova richiesta. Le prove funzionali e di rilascio, l'isolamento dei dati e la copertura GitHub non cambiano.
 
 ## Misure da avviare presto, interventi successivi
 
-La raccolta della baseline P3 è approvata in parallelo ai primi blocchi, su macchine isolate. Gli interventi prestazionali applicativi e le altre nuove funzionalità seguono la stabile salvo una regressione misurata che la blocchi. L'ottimizzazione delle prove locali e la configurazione guidata con abbinamento sono anticipate come indicato sopra.
+Gli interventi prestazionali applicativi e le altre nuove funzionalità seguono la stabile salvo una regressione misurata che la blocchi. La configurazione guidata con abbinamento resta anticipata. L'esecutore locale non è più un requisito: privilegiare GitHub Actions secondo AGENTS.md.
 
 | Priorità e intervento | Problema ed evidenza | Soluzione e beneficio | Complessità, rischio e dipendenze | Prove obbligatorie, modello e versione |
 |---|---|---|---|---|
@@ -42,11 +45,11 @@ La raccolta della baseline P3 è approvata in parallelo ai primi blocchi, su mac
 
 ## Decisione utente — 17/12/2026
 
-Approvata la sequenza A → B e confermati tutti i requisiti della 1.8.0 stabile, con due anticipi:
-- Ottimizzazione prove locali: partire subito con misure e isolamento, parallelamente ai primi P1, completare e validare prima della stabile. Nessun indebolimento delle prove o modifica workflow/gate senza autorizzazione.
+Approvata la sequenza A → B e confermati tutti i requisiti della 1.8.0 stabile, con l'anticipo della configurazione guidata:
+- Ottimizzazione dell'esecutore locale: requisito revocato dall'utente il 17/12/2026. Archiviare il lavoro già svolto, nessuna ulteriore misura VM o implementazione richiesta. Restano obbligatorie le prove e i gate GitHub; nessuna modifica dei workflow o riduzione della copertura.
 - Installazione/configurazione guidata per utenti inesperti, comprensiva di abbinamento QR/PIN ove compatibile: traguardo B dopo le protezioni di accesso remoto e WebView; requisito prima della RC. Conservare integralmente i requisiti del wizard e pairing nella [roadmap archiviata](docs/archivio/ROADMAP-prima-audit-1.8.0.md), in particolare configurazione esistente preservata, consenso, percorso manuale, distinzione tra Quick Connect Jellyfin e PIN MyCinema, nessuna esposizione automatica a Internet.
 
-Codex può riprendere i blocchi approvati senza chiedere nuova conferma. Ordine operativo: A — prove isolate e baseline P3 subito, storico Jellyfin/identità, progressi/chiusura player, registro/SQLite; B — accessi/WebView, integrità aggiornamenti/pacchetti, accessibilità e wizard/pairing. Diagnostica player/TV secondo causa; AI Doctor interno facoltativo e non bloccante. Le voci successive alla stabile mantengono le dipendenze e non anticipano automaticamente i rilasci.
+Codex può riprendere i blocchi approvati senza chiedere nuova conferma. Ordine operativo: A — storico Jellyfin/identità, progressi/chiusura player, registro/SQLite, audit multiprofilo e streaming simultaneo; B — accessi/WebView, integrità aggiornamenti/pacchetti, accessibilità e wizard/pairing. Diagnostica player/TV secondo causa; AI Doctor interno facoltativo e non bloccante. Le voci successive alla stabile mantengono le dipendenze e non anticipano automaticamente i rilasci.
 
 Il 17/12 l’utente ha autorizzato la pubblicazione anticipata della beta.15 con backup verificato, gate invariato rispetto alla candidata e collaudo funzionale sui dispositivi a cura dell’utente dopo l’installazione. Revisione indipendente rinviata al 21/12.
 
@@ -76,4 +79,4 @@ Ricognizione delle chat precedenti e confronto con STATO_LAVORI.md, NOVITA.md e 
 | P4 | Menu Altro Android: collocazione cambio indirizzo, intestazioni residue e prima fila parzialmente tagliata | Verificare versione corrente; conservare accesso al cambio server anche offline |
 | P4 | Filtri Anime 412 px alti 21 px nella CI 50076816286; precedente anomalia analoga Controllo file nel #1067 poi verde al retry | Verificare ripetibilità e causa, non indebolire soglie o gate |
 
-Restano inoltre in roadmap, senza duplicazione: P3 esecutore prove (VM dedicata e misure ripetute), P1 multiprofilo/streaming simultaneo, sicurezza accessi/WebView, integrità aggiornamenti, wizard QR/PIN e revisione indipendente (differita al 21/12). Il ripristino TMDB ha già una prova integrata sul ramo di lavoro; verificare riferimenti e registri, non risvilupparla. Generi/calendario e controllo aggiornamenti sono stati superati dall'utente nella beta.13; non riaprirli senza nuove evidenze. Nessuna nuova beta autorizzata da questa ricognizione.
+Restano inoltre in roadmap, senza duplicazione: P1 multiprofilo/streaming simultaneo, sicurezza accessi/WebView, integrità aggiornamenti, wizard QR/PIN e revisione indipendente (differita al 21/12). Il ripristino TMDB ha già una prova integrata sul ramo di lavoro; verificare riferimenti e registri, non risvilupparla. Generi/calendario e controllo aggiornamenti sono stati superati dall'utente nella beta.13; non riaprirli senza nuove evidenze. Nessuna nuova beta autorizzata da questa ricognizione.

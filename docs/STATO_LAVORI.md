@@ -12,6 +12,13 @@
 | Prossimo passo esatto | Verificare esito definitivo #1090, consegna P1 pronta per revisione indipendente (non ancora eseguita), integrare solo dopo esito positivo e ripetere gate completo. Diagnosi domestica differita; nessuna pubblicazione ora. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
 
+## Audit compatibile con CI — backup del registro TMDB (17/12/2026)
+
+- #1090: la fase Windows di compilazione, prove unitarie, sincronia Jellyfin, backup, ripristino, pulizia e SQLite risulta superata; le prove generali e quelle grafiche sono ancora in corso. Non dichiarare conclusa l'intera CI.
+- Verificato staticamente che core/identificazioni.py usa identificazioni_tmdb.json nella cartella dati globale e che core/backup.py copia tale cartella includendo il JSON (salvo file assente). Il backup pre-beta controlla leggibilità JSON, integrità SQLite e SHA-256; non verifica lo schema semantico specifico di gruppi_serie. Un hash corretto non prova che le associazioni siano logicamente valide.
+- Da valutare nell'audit P1, senza aggiungere modifiche alla candidata in questa fase: prova isolata del backup e ripristino del registro reale con alias, gruppi e progressi; distinguere registro assente alla prima installazione da perdita dopo riconciliazione, verificare ripristino da backup precedente alle modifiche del catalogo, bloccare eventuali cancellazioni finché la riconciliazione non è verificata. Non ripristinare file in automatico. Nessun problema reale di backup accertato.
+- Resta da verificare sul PC la presenza del registro nel manifest pre-beta su volume distinto. Non è stato eseguito alcun backup domestico da ChatGPT. Prossimo passo invariato: esito definitivo #1090 e revisione indipendente.
+
 ## Consegna per revisione indipendente P1 — 17/12/2026
 
 Ramo [chatgpt/beta15-protezione-registro](https://github.com/xeenz99/MyCinema/tree/chatgpt/beta15-protezione-registro) @ [90b7a3d](https://github.com/xeenz99/MyCinema/commit/90b7a3d013a932224fdcd32afccce0de95e96ad4), base 60dc7ea. [Confronto completo](https://github.com/xeenz99/MyCinema/compare/60dc7ea4ea21117de843106e91d9431006a9362...90b7a3d013a932224fdcd32afccce0de95e96ad4): quattro file, 138 righe aggiunte e 5 rimosse; core/identificazioni.py, core/media.py, core/pulizia_visti.py e prove/prove_riconciliazione_serie.py. Nessun workflow o dato reale modificato. Revisione indipendente non ancora eseguita.

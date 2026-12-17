@@ -77,3 +77,12 @@ Aggiorna brevemente l’utente sui progressi significativi. Indica quando pertin
 ## Passaggio di consegne
 
 Dopo ogni passaggio significativo aggiorna [STATO_LAVORI.md](docs/STATO_LAVORI.md) e salva su GitHub le modifiche completate. Indica versione in lavorazione e ultima pubblicata, ramo e ultimo commit, blocco e avanzamento misurabile, attività completate e residue, prove passate, fallite o in corso con link, problemi aperti, file interessati, prossimo passo esatto e modello consigliato. Mantieni il documento breve e sufficiente a riprendere senza ripetere operazioni. Non aspettare di esaurire i limiti. L’aggiornamento non interrompe lo sviluppo e non richiede un collaudo completo quando riguarda solo la documentazione.
+
+### Salvataggio anticipato prima dei limiti di utilizzo
+
+Non attendere l'esaurimento della quota. Salva i progressi a ogni piccolo traguardo coerente, anche se il blocco non è concluso. Se il limite residuo è visibile o segnalato dall'utente, intorno al 20% anticipa il passaggio di consegne; al 10% o meno, non avviare nuove attività lunghe: rendi prioritari il salvataggio e la consegna, senza attendere la fine di una CI. Le soglie sono indicative e non richiedono interrogazioni ripetute della quota. Se la quota non è accessibile, usa i traguardi e gli avvisi disponibili.
+
+Prima di esaurire l'utilizzo:
+- Verifica lo stato locale e remoto; esegui le sole verifiche minime pertinenti che riesci a completare. Salva con commit e push le modifiche coerenti e verificate, senza perdere lavoro altrui né indebolire i controlli. Se un lavoro è incompleto o non verificato, conservalo su un ramo di lavoro separato, chiaramente marcato come non pronto, senza integrarlo nel ramo candidato. Non pubblicare credenziali, dati personali, log sensibili o file della libreria.
+- Aggiorna STATO_LAVORI.md con ramo, commit, esiti effettivi, link delle CI pendenti, eventuali modifiche non ancora salvate e prossimo passo esatto. Se il ramo principale di lavoro non è sicuro da aggiornare, registra la consegna nel ramo separato e comunica il suo riferimento. Non dichiarare verdi prove non concluse.
+- Dopo il salvataggio, se resta margine sufficiente riprendi solo operazioni brevi e compatibili; altrimenti fermati lasciando una consegna riprendibile da Codex o ChatGPT. Nessuna release anticipata per esaurimento quota.

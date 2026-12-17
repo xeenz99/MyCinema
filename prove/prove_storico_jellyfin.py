@@ -174,3 +174,4 @@ if __name__ == "__main__":
     unittest.main()
 # Sonda temporanea del selettore: storico.
 # Sonda temporanea del selettore: storico e raccolta.
+# Sonda temporanea del selettore: storico e percorso ignoto.

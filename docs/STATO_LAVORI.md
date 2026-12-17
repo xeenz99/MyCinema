@@ -9,6 +9,7 @@
 - Analisi: la POST chiudi risponde prima del worker; callback rileggi_continua avvia thread con ritardo 1,5 s; non aggiorna i riepiloghi tramite media.applica_visti. UI aggiorna soltanto Home con timer 3,5 s. 
 - Prossimo passo esatto: verificare CI push di 59ffdbe e 8c07947; collegare la chiusura esplicita a un riscontro affidabile di invio e rilettura completati, con timeout e protezione profilo/token; aggiornare i riepiloghi in memoria; aggiornare la scheda visibile con controllo di rotta e generazione richieste, conservando stagione e scroll. Non usare l'evento già aggiunto come prova di successo. Conservare comportamento di beacon, scadenze e passaggio episodio. Aggiungere prove mirate e richiedere revisione indipendente.
 - Nessuna modifica al PC o alla libreria, nessuna beta.16. Non passare ad altro prima di completare questo bug.
+- Ricognizione chat precedenti: coda prioritaria salvata in ROADMAP.md (commit 32b78b5); incluse correzioni beta.14 da ricollaudare, TV, Safari, lingua, prestazioni e grafica. Allineati anche i requisiti multiprofilo e streaming simultaneo già approvati sul ramo hardening. Il prossimo passo P1 non cambia.
 
 | Campo | Stato |
 |---|---|

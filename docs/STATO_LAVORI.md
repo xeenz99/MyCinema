@@ -4,12 +4,12 @@
 |---|---|
 | Versione corrente e ultima pubblicata | [1.8.0-beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15), pubblicata il 17/12/2026 su [bee09f4](https://github.com/xeenz99/MyCinema/commit/bee09f4). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Storico Jellyfin 0352337, player 5f8db1b, SQLite bc83a89 e prova di ripristino a82c8a2. Precedente candidata 144dc8b preservata su archivio/beta.15-pre-traguardo-a. |
-| Blocco corrente | Tre correzioni integrate e verificate (3/3). Pubblicazione e verifica dei download completate. Ripresa del P3 su un ramo separato. |
+| Blocco corrente | Beta.15 pubblicata e verificata. P3 su [codex/esecutore-prove-p3](https://github.com/xeenz99/MyCinema/tree/codex/esecutore-prove-p3), codice 5678acc e consegna 325d80f. Baseline CI, esecutore e parità dei cinque gruppi qualificati completati. Misure ripetute e ampliamento in VM da fare. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | GitHub [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) 12/12 e [diagnostica #82](https://github.com/xeenz99/MyCinema/actions/runs/50043565653) verdi su bee09f4. Verifiche locali mirate, sette scenari sintetici del gate e una prova isolata del backup e ripristino del registro TMDB. |
-| File interessati | core/streaming.py, core/visti.py, core/player.py, core/ui_web.py, core/android.py, core/archivio_db.py e prove collegate. Gate in .github/workflows/pubblica-beta.yml, note in NOVITA.md e CHANGELOG.md. Prova separata in prove/prove_backup.py. |
+| Prove | Beta.15: [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) 12/12 e [diagnostica #82](https://github.com/xeenz99/MyCinema/actions/runs/50043565653) verdi. P3 locale: 65/65 casi coincidenti con uno e due esecutori, nessuno skip, tre regressioni dell’esecutore passate. Nessuna CI avviata per il ramo P3. |
+| File interessati | P3: prove/esegui_locali.py, prove/prove_esecutore_locale.py e [baseline sul ramo di lavoro](https://github.com/xeenz99/MyCinema/blob/codex/esecutore-prove-p3/docs/BASELINE-PROVE-LOCALI.md). |
 | Problemi aperti | Junior High è ancora vuota e vista nel catalogo Jellyfin, con ID distinto. Collaudo funzionale sui dispositivi fisici affidato all’utente dopo l’installazione. |
-| Prossimo passo esatto | Riprendere il P3 sul ramo codex/esecutore-prove-p3. Preparare l’esecutore dei gruppi isolati, provare parità seriale/parallelo e raccogliere le misure in VM. Integrare separatamente la prova del ripristino TMDB. |
+| Prossimo passo esatto | In VM Windows sul ramo codex/esecutore-prove-p3, confrontare cinque esecuzioni a freddo e cinque a caldo con uno e due esecutori, stesso catalogo e dipendenze. Confrontare casi e skip prima dei tempi, poi qualificare fixture browser e servizi. Conservare separata la prova del ripristino TMDB. |
 | Modello consigliato | Sol High per isolamento, gestione dei processi e misure P3. |
 
 ## Pubblicazione beta.15 · 17/12/2026

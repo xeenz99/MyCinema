@@ -8,7 +8,7 @@ La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è
 
 - **Storico Jellyfin, player e cache SQLite:** correzioni integrate nella candidata e suite superata. Le prove PC, telefono e TV sui dispositivi domestici restano da svolgere.
 - **Backup del registro TMDB:** prova di ripristino isolata passata, salvata sul [ramo dedicato](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb) per l’integrazione successiva al rilascio.
-- **Prove locali:** [baseline e inventario di isolamento](docs/BASELINE-PROVE-LOCALI.md) aggiornati. Restano misurazione in VM, implementazione dell’esecutore e confronto con la suite di riferimento.
+- **Prove locali:** [esecutore isolato e prima misura](https://github.com/xeenz99/MyCinema/blob/codex/esecutore-prove-p3/docs/BASELINE-PROVE-LOCALI.md) salvati su ramo separato. 65 casi coincidenti con uno e due esecutori. Restano il confronto ripetuto in VM e la qualificazione dei gruppi browser e di sistema.
 
 ## Necessario per la 1.8.0 stabile
 

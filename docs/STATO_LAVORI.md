@@ -3,15 +3,21 @@
 ## Checkpoint attivo — coda P1 e traguardo A (17/12/2026)
 
 - Codex, ramo di consegna chatgpt/episodi-sincronia, base direttive e roadmap 4ca6169; ultima pubblicata beta.15. Esecutore locale archiviato. Verifiche nuove principalmente su GitHub.
-- Ripresa per identità: base 4ca6169, [c7766de](https://github.com/xeenz99/MyCinema/commit/c7766de) su chatgpt/ripresa-identita. Home e scheda condividono la disambiguazione; la scheda cerca la prima ripresa riproducibile. [CI 50094126926](https://github.com/xeenz99/MyCinema/actions/runs/50094126926) in corso, bloccante per modifiche dipendenti.
-- Profilo Jellyfin: [audit traguardo A](AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a). Base 4ca6169, [c094f10](https://github.com/xeenz99/MyCinema/commit/c094f10) su chatgpt/contesto-profilo-jellyfin, impedisce di salvare un'associazione dopo un cambio di profilo, credenziale o server. [CI 50094497772](https://github.com/xeenz99/MyCinema/actions/runs/50094497772) in corso, bloccante per il passo dipendente. Sintassi Python e diff verificati in locale sui due rami.
-- Prossimo passo: leggere gli esiti delle due CI; se verdi accodare revisione e prove fisiche. Proseguire con il contesto esplicito della marcatura asincrona verso Jellyfin, mantenendo separata la futura integrazione accesso/WebView. Nessun aggiornamento o interazione sui dispositivi domestici.
+- Ripresa per identità: base 4ca6169, [c7766de](https://github.com/xeenz99/MyCinema/commit/c7766de) su chatgpt/ripresa-identita. Home e scheda condividono la disambiguazione; la scheda cerca la prima ripresa riproducibile. Prima [CI 50094126926](https://github.com/xeenz99/MyCinema/actions/runs/50094126926): Windows ha trovato tre fixture senza archivio. Aggiornate senza cambiare le asserzioni in add7659; [CI correttiva](https://github.com/xeenz99/MyCinema/actions/runs/50095564976) bloccante in corso.
+- Profilo Jellyfin: [audit traguardo A](AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a). Base 4ca6169, [c094f10](https://github.com/xeenz99/MyCinema/commit/c094f10) su chatgpt/contesto-profilo-jellyfin, impedisce di salvare un'associazione dopo un cambio di profilo, credenziale o server. [CI 50094497772](https://github.com/xeenz99/MyCinema/actions/runs/50094497772): Windows e nuovi casi verdi; ritentato solo il job schermate dopo un errore della finestra desktop. Sintassi Python e diff verificati in locale sui due rami.
+- Prossimo passo: leggere gli esiti delle due CI; se verdi accodare revisione e prove fisiche. Proseguire con il contesto esplicito della marcatura asincrona verso Jellyfin, mantenendo separata la futura integrazione accesso/WebView. Nessun aggiornamento o riavvio sui dispositivi domestici.
 
 ### Revisioni e collaudi pendenti
 
 - Scheda serie, chatgpt/episodi-sincronia, 5431a0b..0196981, [7 job verdi](https://github.com/xeenz99/MyCinema/actions/runs/50088712430/attempts/2). Revisione su account, timeout e scritture concorrenti; prova fisica di chiusura/ripresa, stagione, scroll, navigazione e cambio profilo su build isolata.
 - Safari iPhone, chatgpt/iphone-fullscreen @ 83e6361, [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50056114502). Revisione e prova fisica del fullscreen e del ritorno al player. L'integrazione resta subordinata alle verifiche previste.
 - Disservizio di tutti gli episodi e ripresa TV nativa: attendono nuove evidenze con account, client e categoria del guasto; nessuna causa attribuita. Junior High distinta e vuota nel riscontro in sola lettura; lasciare dati e storico intatti.
+
+### Collaudi domestici · 17/12/2026
+
+- PC, Edge installato a 1366 px, codice applicativo c7766de: video sintetico effettivamente riprodotto e posizione finale inviata. La scheda è rimasta invariata prima del riscontro del server simulato; dopo il riscontro ha conservato stagione 2 e scroll e mostrato il prossimo episodio. Test fuori dall'installazione e dalla libreria domestica.
+- Jellyfin domestico, sola lettura dopo verifica di zero riproduzioni: per L’attacco dei giganti l’API Resume ha restituito S01E01 a 304 s e NextUp ha indicato S01E03. L’episodio parziale espone i segmenti Intro e Outro. Il riscontro separa le due voci del server, ma resta da verificare quale riga mostri il client TV e come presenti i pulsanti.
+- Restano da verificare sul dispositivo: fullscreen Safari iPhone, comandi TV e passaggio effettivo della ripresa fra PC, telefono e TV. Nessuna installazione, modifica della cronologia o riavvio.
 
 ## Stato storico delle consegne precedenti
 

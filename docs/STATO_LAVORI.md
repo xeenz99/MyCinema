@@ -16,7 +16,9 @@
 
 - P1 snapshot: salvataggi ordinari preservano il registro corrente; ordine lock profili → impostazioni per lettura e scrittura. In locale 7 prove impostazioni, 16 autenticazione profili e regressione login/revoca verdi su dati isolati. [CI su ac2a218](https://github.com/xeenz99/MyCinema/actions/runs/50156727265) in verifica; [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50156726994) e [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50156727127) verdi.
 
-- Android: confronta schema, host e porta; soltanto il frame principale può aprire HTTPS/HTTP esterno. Il test Java resta da eseguire su GitHub perché manca il JDK locale. Il ponte nativo richiede un intervento distinto: progettare il trasporto asincrono con origine e frame verificati e compatibilità per luminosità, volume, PiP e risveglio offline.
+- Android: confronta schema, host e porta; soltanto il frame principale può aprire HTTPS/HTTP esterno. Commit `a08c715`, [CI Windows/web/APK](https://github.com/xeenz99/MyCinema/actions/runs/50157096070), [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50157096005) e [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50157095958). Test Java saltato in locale: JDK assente. Il ponte nativo richiede un intervento distinto: prossimo passo implementare il canale AndroidX con origine esatta e frame principale, snapshot asincrono per i getter e gestione della pagina offline; predisporre prova su emulatore per PiP, risveglio e accoppiamento APK/PC di versioni diverse.
+
+- Ritardo player P2: la scheda attende conferma condivisa fino a 20 s; tra gli stadi ci sono fine sessione, Resume, inventario completo dei visti e NextUp. Il codice non dimostra quale pesi nel caso domestico. Prossima misura su fixture: tempi separati di conferma e rendering, senza alterare la posizione salvata.
 
 ### Consegne precedenti
 

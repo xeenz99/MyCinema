@@ -208,16 +208,10 @@ class Dati:
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
         att = a.attivita or {}
-        per_nome_serie = {}
-        for s in a.analisi:
-            for k in media.chiavi_serie(s):
-                per_nome_serie.setdefault(k, []).append(s)
+        per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
         for v in att.get("continua", []) + att.get("prossimi", []):
             if v["tipo"] == "episodio":
-                candidati = per_nome_serie.get(catalogo.chiave(visti.nome_serie(v)), [])
-                s = candidati[0] if len(candidati) == 1 else next(
-                    (x for x in candidati if v.get("percorso") in media.percorsi_episodio(
-                        x, v.get("stagione"), v.get("episodio"))), None)
+                s = self._serie_della_ripresa(per_nome_serie, v)
                 if not s:
                     continue
                 # una sola scheda per serie: prima arrivano gli episodi a metà («continua»), poi i «prossimi» di
@@ -413,20 +407,50 @@ class Dati:
                 v["sfondo"] = _img(sf)
 
     # ------------------------------------------------------------------ scheda serie
+    @staticmethod
+    def _indice_serie_per_ripresa(analisi):
+        from core import media
+        indice = {}
+        for serie in analisi:
+            for chiave in media.chiavi_serie(serie):
+                indice.setdefault(chiave, []).append(serie)
+        return indice
+
+    @staticmethod
+    def _serie_della_ripresa(indice, voce):
+        """Un titolo condiviso richiede una sola corrispondenza di percorso."""
+        from core import identificazioni, media, visti
+        candidati = indice.get(catalogo.chiave(visti.nome_serie(voce)), [])
+        if len(candidati) < 2:
+            return candidati[0] if candidati else None
+        if not voce.get("percorso"):
+            return None
+        percorso = identificazioni.percorso_canonico(voce["percorso"])
+        compatibili = [
+            serie for serie in candidati if any(
+                identificazioni.percorso_canonico(copia) == percorso
+                for copia in media.percorsi_episodio(serie, voce.get("stagione"), voce.get("episodio"))
+            )
+        ]
+        return compatibili[0] if len(compatibili) == 1 else None
+
     def _episodio_a_meta(self, s):
-        """(stagione, episodio, percentuale, minuti rimasti) dell'episodio di questa serie in «Continua a guardare»
-        di Jellyfin, o None."""
-        from core import media, visti
-        try:
-            a = self.arc()
-            chiavi = media.chiavi_serie(s)
-            for v in ((a.attivita or {}).get("continua") or []):
-                if v.get("tipo") == "episodio" and catalogo.chiave(visti.nome_serie(v)) in chiavi \
-                        and v.get("stagione") is not None and v.get("episodio") is not None:
-                    return (int(v["stagione"]), int(v["episodio"]), float(v.get("percentuale") or 0),
-                            v.get("minuti_restanti"))
-        except Exception:
-            logging.debug("episodio a metà", exc_info=True)
+        """(stagione, episodio, percentuale, minuti rimasti) della ripresa riproducibile più recente."""
+        a = self.arc()
+        voci = (a.attivita or {}).get("continua") or []
+        if not voci:
+            return None
+        indice = self._indice_serie_per_ripresa(a.analisi or [])
+        for voce in voci:
+            if voce.get("tipo") != "episodio":
+                continue
+            try:
+                st, ep = int(voce["stagione"]), int(voce["episodio"])
+                percentuale = float(voce.get("percentuale") or 0)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if ep in s["locale"].get(st, {}) and self._serie_della_ripresa(indice, voce) is s:
+                return st, ep, percentuale, voce.get("minuti_restanti")
         return None
 
     def serie(self, sid):
@@ -472,7 +496,7 @@ class Dati:
         # Un episodio lasciato a metà (in Jellyfin, da qualsiasi dispositivo) vale più del «primo non visto»:
         # «Continua» deve riprendere da lì, anche se MyCinema lo ha già segnato come visto.
         a_meta = self._episodio_a_meta(s)
-        if a_meta and a_meta[1] in s["locale"].get(a_meta[0], {}):
+        if a_meta:
             e = per_st.get(a_meta[0], {}).get(a_meta[1], {})
             prossimo_da_vedere = {"st": a_meta[0], "ep": a_meta[1], "titolo": e.get("name") or "", "a_meta": True}
             for stg in stagioni:   # barra di avanzamento sulla scheda dell'episodio

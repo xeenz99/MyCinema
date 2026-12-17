@@ -30,8 +30,14 @@ Stato parziale, non attestazione di copertura. Base applicativa 4fac2ec; audit s
 | prove_credenziali.py | 2 | credenziali, filesystem, mock | identificativi e archiviazione cifrata; verificare copertura DPAPI reale |
 | prove_impostazioni_profili.py | 3 | impostazioni, profili, tempfile | isolamento notifiche e migrazione |
 | prove_ui_profili.py | 6 | PaginaImpostazioni, mock | verifica account, arresto lavori, rollback cambio profilo |
+| prove_archivio_db.py | script autonomo | SQLite, tempfile, thread | inventario preliminare; cache e persistenza |
+| prove_archivio.py | 5 | archivio, impostazioni, tempfile, mock | metadati e copertine dopo cancellazione |
+| prove_impostazioni.py | 6 funzioni | impostazioni, tempfile | recupero JSON, scritture protette, controllo pannelli |
+| prove_pulizia_visti.py | 12 funzioni | pulizia_visti, filesystem temporaneo, thread/mock | soglie, file da tenere, interruzione, ultima puntata |
+| prove_residui_serie.py | 6 | pulizia_visti, tempfile, mock | residui, file sconosciuti, serie mai viste |
+| prove_ciclo_vita.py | 63 metodi test | ciclo_vita, streaming, aggiornamenti, media, UI, thread/mock | arresto, callback, timeout, lavori concorrenti; helper prova_arresto non contato |
 
-22 moduli esaminati a livello diverso: non tutti con asserzioni riesaminate. Restano 50 moduli e 9 ausiliari da classificare in modo dettagliato.
+28 moduli esaminati a livello diverso: non tutti con asserzioni riesaminate. Restano 44 moduli e 9 ausiliari da classificare in modo dettagliato.
 
 ## A2 — mutazioni isolate
 

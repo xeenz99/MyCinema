@@ -12,6 +12,13 @@
 | Prossimo passo esatto | Alla ripresa controllare gli esiti definitivi di #1087, #505 e #141 sul commit 986d62c. Verificare tutti i job e gli artefatti. Poi riprendere la verifica in sola lettura della voce orfana Jellyfin prima di ogni decisione di rilascio, senza iniziare audit o ottimizzazioni. Conservare fermo il rilascio fino alla decisione sul gate. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
 
+## Esito suite beta.15 e nuova evidenza reale (17/12/2026)
+
+- Suite [#1087](https://github.com/xeenz99/MyCinema/actions/runs/49962508016): tutti i 12 job restituiti da GitHub conclusi con successo sul collaudo associato a 986d62c. Jellyfin #505 e audit dati #141 verdi. Artefatti elencati da GitHub: risultati-parte-web-schermate, MyCinema-Android, risultati-parte-giro, risultati-parte-web-412, risultati-parte-web-390, MyCinema-Installer, risultati-prove, risultati-parte-windows, Diagnostica-Installer. Verifica del contenuto e degli hash dei pacchetti, backup su volume distinto e autorizzazione al gate ancora da completare; beta.15 non pubblicata.
+- Nuove schermate dell'utente: MyCinema mostra S1 2/25 visti, 12 sul PC, ripresa S01E03 con 3 minuti rimanenti. Esplora file mostra nella cartella Film/Anime/L'attacco dei giganti/Stagione 01 video degli episodi 15–25 e file accessori, 51 elementi complessivi (non 51 video). Versione installata non attestata dalle schermate; ultima versione pubblicata beta.14. Non attribuire questa anomalia alla candidata beta.15 prima di collaudarla. Verificare anche la scansione di una sola cartella fisica con metadati accessori, eventuali alias/cache antecedenti alla rinomina e conteggio dei video effettivi; non assumere che esistano ancora due cartelle fisiche.
+- L'utente sta guardando uno streaming. Rinviare scansioni, aggiornamenti, riavvii, rinomine e modifiche a Jellyfin o ai file fino a fine visione. Solo controlli GitHub e diagnosi non invasiva. Cancellazione automatica resta disattivata.
+- Prossimo passo: dopo lo streaming, acquisire la diagnosi in sola lettura della voce orfana e dei percorsi effettivi, verificare backup e artefatti, poi valutare rilascio autorizzato e collaudo reale. Conservare cronologia e posizione effettivamente aggiornate dalla visione in corso; i conteggi iniziali 2/25 e S01E03 non sono invarianti.
+
 ## Ripresa ChatGPT — verifica intermedia della beta.15 (17/12/2026)
 
 - Consegna Codex confermata al commit 8749643. Confronto 6151ca2 → 986d62c verificato: modificati soltanto AGENTS.md, ROADMAP.md, docs/REVISIONE_PER_CLAUDE.md e docs/STATO_LAVORI.md; nessuna differenza applicativa.

@@ -12,6 +12,13 @@
 | Prossimo passo esatto | Alla ripresa controllare gli esiti definitivi di #1087, #505 e #141 sul commit 986d62c. Verificare tutti i job e gli artefatti. Poi riprendere la verifica in sola lettura della voce orfana Jellyfin prima di ogni decisione di rilascio, senza iniziare audit o ottimizzazioni. Conservare fermo il rilascio fino alla decisione sul gate. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
 
+## Ripresa ChatGPT — verifica intermedia della beta.15 (17/12/2026)
+
+- Consegna Codex confermata al commit 8749643. Confronto 6151ca2 → 986d62c verificato: modificati soltanto AGENTS.md, ROADMAP.md, docs/REVISIONE_PER_CLAUDE.md e docs/STATO_LAVORI.md; nessuna differenza applicativa.
+- Jellyfin lifecycle [#505](https://github.com/xeenz99/MyCinema/actions/runs/49962507858) e audit dati [#141](https://github.com/xeenz99/MyCinema/actions/runs/49962507959): conclusi con successo. Suite [#1087](https://github.com/xeenz99/MyCinema/actions/runs/49962508016), rilevazione intermedia: piano: success; web (412): success; web (schermate): in_progress; giro: success; web (390): success; windows: in_progress; installer / windows: in_progress; android / apk: success. Artefatti visibili a questo controllo: MyCinema-Android, risultati-parte-giro, risultati-parte-web-412, risultati-parte-web-390. Non equivale alla verifica del contenuto dei pacchetti né all'esito finale della suite.
+- Lettura di core/media.py: riconcilia_serie raggruppa le identità TMDB e conserva le copie dei percorsi, senza operare sui file o sul catalogo Jellyfin. La voce Junior High vuota richiede quindi diagnosi distinta. Accesso diretto al server domestico non disponibile a ChatGPT: acquisire in sola lettura dal PC, tramite interfaccia Jellyfin o assistente locale, ID provider, percorso, presenza di stagioni/episodi e stato visto delle due serie; non salvare modifiche, non avviare scansioni o cancellazioni prima della diagnosi. Non inviare token o credenziali.
+- Prossimo passo: controllare la suite completa e gli artefatti definitivi, quindi completare la diagnosi domestica e verificare backup/rollback. Nessun rilascio o modifica del gate; serve autorizzazione separata. Nessun codice applicativo modificato da ChatGPT in questa ripresa.
+
 [Storico delle prove, delle correzioni e dei tentativi](archivio/STATO-LAVORI-fino-a-beta13.md).
 
 ## Segnalazioni beta.13 e prossima consegna

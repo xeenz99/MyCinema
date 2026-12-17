@@ -1,6 +1,13 @@
 # Registro delle modifiche
 
 
+
+## In collaudo · 1.8.0-beta.14
+
+- Recupero limitato delle sessioni e degli ID Jellyfin su percorso esatto. Errori di rete distinti dai contenuti mancanti. Overlay d’errore separato dagli altri comandi.
+- Selezione della visione più recente di Jellyfin prima di deduplicare gli episodi della stessa serie.
+- Propagazione della lingua sui client aperti senza ricaricare il player. Tradotte le etichette Home e gli esiti di backup in Attività.
+
 ## [1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13) · 16/12/2026
 
 - Pubblicata come pre-release dopo il [collaudo completo](https://github.com/xeenz99/MyCinema/actions/runs/49915585443). Verificata la disponibilità di installer e APK.

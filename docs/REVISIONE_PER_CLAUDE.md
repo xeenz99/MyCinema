@@ -1209,3 +1209,10 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 
 - [12f68c1b](https://github.com/xeenz99/MyCinema/commit/12f68c1b3f1fe61bc96f53d00536d8f901a70091) **Integrazione della consegna.** [5385d84](https://github.com/xeenz99/MyCinema/commit/5385d84) collega il collaudo di b01c128. L’unione [12f68c1](https://github.com/xeenz99/MyCinema/commit/12f68c1) preserva la pianificazione di AI Doctor di 2ddfeae senza riscrivere il ramo.
 - **Registra la beta.13 pubblicata e archivia la pianificazione precedente** — Verifica suite e pubblicazione di b01c128, download HTTP 200 per installer e APK. Conserva pianificazione e note storiche, aggiorna la consegna per il nuovo audit.
+
+## Ripresa beta.14 · 17 dicembre
+
+- 34b69ff integra il ramo player fino a 8504182, verificato con #1079. Le modifiche sperimentali di #1073 restano sul ramo dedicato.
+- a5c50d0 preserva la posizione Jellyfin e preferisce l’episodio con la visione più recente.
+- 3ca6ab2 propaga la lingua tra client aperti e rinvia gli aggiornamenti durante player o modali. Verifiche locali Node ed Edge.
+- La preparazione della candidata registra note, limiti e prove manuali. Nessun cambiamento ai workflow in questo passaggio.

@@ -1,4 +1,35 @@
-# Novità della versione 1.8.0-beta.13
+# Novità della versione 1.8.0-beta.14
+
+## Novità
+
+- I client MyCinema aperti adottano la lingua scelta sul server senza ricaricare la pagina. Un cambio ricevuto durante la visione viene applicato dopo la chiusura del player.
+- La Home traduce anche le etichette dei contenuti in evidenza. La pagina Attività traduce l’esito e la data del backup.
+
+## Correzioni
+
+- Il player distingue un episodio realmente assente da un errore temporaneo di Jellyfin. Può recuperare una sessione o un identificativo scaduto senza perdere la posizione.
+- Durante un errore, il messaggio e «Riprova» rimangono separati dalla rotella, dai pulsanti centrali e dagli avvisi di riproduzione.
+- Se Jellyfin restituisce più episodi parziali, MyCinema dà precedenza alla visione più recente. La posizione salvata resta invariata.
+
+## Prove automatiche eseguite durante lo sviluppo
+
+- Il ramo player ha superato il collaudo di sviluppo #1079. Le prove locali hanno verificato il recupero del player, la selezione della ripresa e la gestione del cambio lingua.
+- In Edge locale sono state simulate sei direzioni di cambio lingua fra PC, browser mobile e app Android. Verificato anche lo stato d’errore con player normale e ridotto da 1366 a 390 px.
+
+## COSA PROVARE
+
+Prima di installare fai un backup da MyCinema. Annota la versione di Jellyfin e usa lo stesso profilo sui dispositivi.
+
+1. **PC** e **Telefono**, prioritario. Apri **Impostazioni → Generale → Lingua** su PC, lasciando aperti browser e app Android. Passa a inglese, poi torna a italiano dall’app. Entro circa otto secondi gli altri client visibili devono aggiornare le etichette senza riavvio. Segnala menu rimasti nella lingua precedente o sfondo che sparisce.
+2. **TV** e **Telefono**, prioritario. In Jellyfin sulla TV riprendi un episodio più recente della stessa serie e fermati dopo qualche minuto. Sul telefono apri **Home → Continua a guardare**. Controlla che l’episodio proposto sia quello appena guardato e che il tempo coincida. Segnala stagione, episodio e scostamento se sbaglia.
+3. **Telefono**, prioritario. Apri un episodio, riduci il player, passa a un’altra app e torna dopo un minuto. Se compare un errore, premi **Riprova**. La riproduzione deve ripartire dalla posizione precedente e il messaggio deve restare leggibile. Segnala spinner o comandi sovrapposti, loop del tentativo o perdita di posizione.
+4. **TV**, facoltativo. Nel client Jellyfin originale apri un episodio che prima mostrava **Salta intro** e ripeti il controllo ai titoli di coda per **Prossimo episodio**. Segnala quale comando manca, modello del dispositivo, versione del client e episodio.
+
+## Problemi noti
+
+I dispositivi fisici non sono stati usati nelle prove automatiche. La causa del guasto osservato sulla TV non è confermata. La creazione e il rilevamento dei segmenti dipendono da Jellyfin e dal client TV. Alcuni testi dinamici delle attività e degli strumenti possono restare in italiano.
+
+## Novità della 1.8.0-beta.13
 
 - In Impostazioni puoi scegliere italiano, inglese o la lingua di Windows. MyCinema ricorda la scelta.
 - Pagine web, player, avvisi principali, installer e finestre Android usano i nuovi testi bilingui.

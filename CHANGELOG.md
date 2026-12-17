@@ -7,6 +7,7 @@
 - Aggiunta «Correggi identificazione» su PC con scelta di un risultato TMDB e associazione durevole per ID. Ricerca per titolo, anno o ID, con dettagli di stagioni ed episodi. Anteprima dei percorsi, conferma separata, protezione contro sovrascritture e ripristino degli spostamenti interrotti. Identità locale e progressi Jellyfin conservati.
 - La rinomina automatica mette in revisione associazioni ambigue e spin-off. La pulizia automatica aspetta la conclusione della correzione e la conferma dei progressi trasferiti, rispettando la preferenza attiva.
 - Il controllo dei percorsi riconosce le cartelle Windows con nome abbreviato e continua a rifiutare i collegamenti. Verifiche della pulizia allineate alla funzione effettiva usata durante la rinomina.
+- Ripristinata la lettura dei visti di Jellyfin quando l’elenco dei non visti è ancora in cache. Il riaggancio dei progressi filtra soltanto gli elementi che attendono conferma.
 - Il riconoscimento automatico delle serie evita la corrispondenza per semplice prefisso: Attack on Titan e Junior High restano distinti.
 
 - Recupero limitato delle sessioni e degli ID Jellyfin su percorso esatto. Errori di rete distinti dai contenuti mancanti. Overlay d’errore separato dagli altri comandi.

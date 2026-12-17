@@ -1184,8 +1184,10 @@ def attivita_jellyfin():
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
     # scelgono la prima voce, quindi deve essere la visione più recente.
     continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
-    non_visti = _non_visti(uid, token, campi) if da_riagganciare is not None else []
-    non_visti = [v for v in non_visti if os.path.normcase(os.path.abspath(v.get("percorso") or "")) not in da_riagganciare]
+    non_visti = _non_visti(uid, token, campi) if da_riagganciare is not None else None
+    if non_visti and da_riagganciare:
+        non_visti = [v for v in non_visti
+                     if os.path.normcase(os.path.abspath(v.get("percorso") or "")) not in da_riagganciare]
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
 

@@ -75,6 +75,50 @@ function avvia(principale) {
             risultato = subprocess.run([node, str(prova), str(sorgente)], capture_output=True, text=True, timeout=30)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_risveglio_offline_con_ponte_vecchio_e_androidx(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        sorgente = Path(QUI).parent / "ui_web/sw.js"
+        script = r"""
+const fs = require("node:fs"), vm = require("node:vm"), assert = require("node:assert/strict");
+const sw = fs.readFileSync(process.argv[2], "utf8");
+
+async function prova(lingua, vecchia) {
+  const contesto = {
+    URL, self: { location: { href: "http://mycinema.test/sw.js?lang=" + lingua }, addEventListener() {} }
+  };
+  const pagina = vm.runInNewContext(sw + "\nPAGINA_PC_NON_RISPONDE", contesto);
+  const codice = pagina.match(/<script>([\s\S]*)<\/script>/)[1];
+  const elementi = Object.fromEntries(["sveglia", "indirizzo", "riprova", "nota"].map(id => [id, { hidden: true }]));
+  let pronto, wake = vecchia, sveglie = 0, indirizzi = 0;
+  const app = { puoSvegliare: () => wake, sveglia: () => sveglie++, cambiaIndirizzo: () => indirizzi++ };
+  if (!vecchia) app.quandoPronto = new Promise(ok => pronto = ok);
+  vm.runInNewContext(codice, {
+    window: { MyCinemaAndroid: app }, document: { getElementById: id => elementi[id] },
+    setInterval() {}, clearInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
+    fetch: async () => ({ ok: false })
+  });
+  assert.equal(elementi.indirizzo.hidden, false);
+  assert.equal(elementi.sveglia.hidden, !vecchia);
+  if (!vecchia) { wake = true; pronto(); await app.quandoPronto; }
+  assert.equal(elementi.sveglia.hidden, false);
+  elementi.sveglia.onclick();
+  elementi.indirizzo.onclick();
+  assert.equal(sveglie, 1);
+  assert.equal(indirizzi, 1);
+  assert.match(elementi.nota.textContent, lingua === "it" ? /segnale di risveglio/ : /Wake-up signal sent/);
+}
+
+Promise.all(["it", "en"].flatMap(lingua => [true, false].map(vecchia => prova(lingua, vecchia))))
+  .catch(e => { console.error(e); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            prova = Path(cartella) / "prova.cjs"
+            prova.write_text(script, encoding="utf-8")
+            risultato = subprocess.run([node, str(prova), str(sorgente)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_origine_e_apertura_esterna_del_frame_principale(self):
         java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
         javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")

@@ -11,6 +11,9 @@
 
 - CI staging iniziale: il mock non intercettava la destinazione canonica del runner Windows. Allineata la radice della fixture al percorso risolto, mantenute le verifiche di errore e ripristino. CI ponte iniziale: APK/installer e prova finestra desktop verdi; job schermate fallito per download icona PWA. Causa dell'intermittenza da confermare sulla cumulativa.
 
+- Risveglio offline: la pagina generata usava una variabile disponibile solo nel service worker. Inserito il testo tradotto nella risposta, con quattro combinazioni IT/EN e ponte vecchio/AndroidX superate in Node. Il certificato estratto coincide con beta.16 anche nell'APK `0da646e`.
+- [CI fixture canonica](https://github.com/xeenz99/MyCinema/actions/runs/50172677464) in corso. Su `0da646e`: Android, installer, schermate e mobile verdi; Windows ha ripetuto l'errore del mock precedente alla correzione. Icone PWA verificate localmente tramite il gestore statico (HTTP 200, PNG validi a 192/512 px).
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

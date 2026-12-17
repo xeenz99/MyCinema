@@ -50,7 +50,7 @@ if (app) {
   const mostraRisveglio = () => {
     s.hidden = !(app.puoSvegliare && app.puoSvegliare());
   };
-  s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = TESTI_OFFLINE.nota; };
+  s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = ${JSON.stringify(TESTI_OFFLINE.nota)}; };
   mostraRisveglio();
   app.quandoPronto?.then(mostraRisveglio);
   i.hidden = false; i.onclick = () => app.cambiaIndirizzo();

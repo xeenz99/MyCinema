@@ -7,7 +7,7 @@
 - Quattro prove Node mirate e sintassi JS verdi in locale. CI automatica sul ramo hardening con il nuovo selettore. Prossimo passo: leggere i test Windows/web della correzione, poi verificare autoplay durante interazione con la barra su fixture isolata.
 
 - P2 autoplay: `f7410b3`, il countdown resta sospeso durante il trascinamento e si annulla se ci si allontana dai titoli. P2 scroll: refresh silenzioso della scheda serie al ritorno in primo piano e ripristino immediato dello scroll. Entrambe le regressioni Node mirate e la sintassi JS superate in locale.
-- File player e interfaccia: `ui_web/app.js`, `prove/prove_player_sessione_web.py`. [Lifecycle su f7410b3](https://github.com/xeenz99/MyCinema/actions/runs/50153728250) verde. Prossimo passo: verificare la CI cumulativa sul commit del refresh, poi il caso intermittente su un dispositivo compatibile senza interrompere riproduzioni. Ritardo dei dati ancora da misurare. Sol High per la diagnosi intermittente. Stima beta.17 da definire dopo il riscontro e il gate autorizzato.
+- File player e interfaccia: `ui_web/app.js`, `prove/prove_player_sessione_web.py`. [Lifecycle su f7410b3](https://github.com/xeenz99/MyCinema/actions/runs/50153728250) verde. Ultimo commit applicativo `ba293e9`: [suite cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50154080291) e [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50154080386) avviati. Prossimo passo: acquisire gli esiti, poi il caso intermittente su un dispositivo compatibile senza interrompere riproduzioni. Ritardo dei dati ancora da misurare. Sol High per la diagnosi intermittente. Stima beta.17 da definire dopo il riscontro e il gate autorizzato.
 
 ### Consegne precedenti
 

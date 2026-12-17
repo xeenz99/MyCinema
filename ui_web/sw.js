@@ -47,7 +47,12 @@ const veloce = () => { clearInterval(giro); giro = setInterval(prova, 1500); pro
 document.getElementById("riprova").onclick = prova;
 if (app) {
   const s = document.getElementById("sveglia"), i = document.getElementById("indirizzo");
-  if (app.puoSvegliare && app.puoSvegliare()) { s.hidden = false; s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = TESTI_OFFLINE.nota; }; }
+  const mostraRisveglio = () => {
+    s.hidden = !(app.puoSvegliare && app.puoSvegliare());
+  };
+  s.onclick = () => { app.sveglia(); veloce(); document.getElementById("nota").textContent = TESTI_OFFLINE.nota; };
+  mostraRisveglio();
+  app.quandoPronto?.then(mostraRisveglio);
   i.hidden = false; i.onclick = () => app.cambiaIndirizzo();
 }
 </script></body></html>`;

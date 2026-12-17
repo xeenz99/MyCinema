@@ -29,7 +29,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -44,6 +43,20 @@ import android.widget.Toast;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Set;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * MyCinema per Android: apre la web app del PC (indirizzo scelto al primo avvio) e le dà accesso, tramite
@@ -56,6 +69,8 @@ public class MainActivity extends Activity {
     private static final int PORTA_PREDEFINITA = 47672;
 
     private WebView web;
+    private static final String CANALE_WEB = "MyCinemaCanaleAndroid";
+    private ScriptHandler scriptPonte;
     private FrameLayout contenitore;
     private View vistaSchermoIntero;
     private WebChromeClient.CustomViewCallback richiamoSchermoIntero;
@@ -102,7 +117,6 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
-        web.addJavascriptInterface(new Ponte(), "MyCinemaAndroid");
         IntentFilter filtro = new IntentFilter(AZIONE_PIP);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(comandiPip, filtro, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(comandiPip, filtro);
@@ -110,6 +124,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Cromo());
 
         String indirizzo = prefs.getString(CHIAVE_INDIRIZZO, null);
+        configuraPonte(indirizzo);
         // All'avvio si manda subito il segnale di risveglio (Wake on LAN) al PC: se dorme si accende mentre l'app
         // carica (la pagina «Il PC non risponde» riprova da sola); se è già acceso il segnale non fa niente.
         if (savedInstanceState == null) svegliaPc(true);
@@ -180,6 +195,7 @@ public class MainActivity extends Activity {
                     if (url == null) { chiediIndirizzo(annullabile); return; }
                     prefs.edit().putString(CHIAVE_INDIRIZZO, url).apply();
                     erroreMostrato = false;
+                    configuraPonte(url);
                     web.clearHistory();
                     web.loadUrl(url);
                 });
@@ -401,17 +417,105 @@ public class MainActivity extends Activity {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
     }
 
+    private void rimuoviPonte() {
+        if (scriptPonte != null) {
+            scriptPonte.remove();
+            scriptPonte = null;
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.removeWebMessageListener(web, CANALE_WEB);
+        }
+    }
+
+    private void configuraPonte(String indirizzo) {
+        rimuoviPonte();
+        String origine = NavigazioneWeb.origine(indirizzo);
+        if (origine == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+
+        Ponte ponte = new Ponte();
+        Set<String> origini = Collections.singleton(origine);
+        try (InputStream asset = getAssets().open("ponte_web.js")) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] blocco = new byte[4096];
+            int letti;
+            while ((letti = asset.read(blocco)) != -1) buffer.write(blocco, 0, letti);
+            String facciata = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+            String stato = ponte.stato().toString();
+            WebViewCompat.addWebMessageListener(web, CANALE_WEB, origini,
+                    (vista, messaggio, sorgente, principale, risposta) -> {
+                String configurata = prefs.getString(CHIAVE_INDIRIZZO, null);
+                if (vista != web || !principale || sorgente == null
+                        || !origine.equals(NavigazioneWeb.origine(configurata))
+                        || NavigazioneWeb.decidi(origine, sorgente.toString(), true)
+                           != NavigazioneWeb.Destinazione.INTERNA
+                        || messaggio.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
+                String testo = messaggio.getData();
+                if (testo == null || testo.length() > 256) return;
+                try {
+                    JSONArray comando = new JSONArray(testo);
+                    if (comando.length() < 1 || comando.length() > 2 || !(comando.opt(0) instanceof String)) return;
+                    if ("stato".equals(comando.optString(0)) && comando.length() == 1) {
+                        risposta.postMessage(ponte.stato().toString());
+                    } else {
+                        ponte.esegui(comando.optString(0), comando.opt(1));
+                    }
+                } catch (JSONException errore) { /* messaggio non valido */ }
+            });
+            scriptPonte = WebViewCompat.addDocumentStartJavaScript(web,
+                    "if (window === window.top) (" + facciata + ")(" + stato + ");", origini);
+        } catch (IOException | JSONException | IllegalArgumentException errore) {
+            rimuoviPonte();
+            android.util.Log.w("MyCinema", "Ponte WebView non inizializzato", errore);
+        }
+    }
+
     /** Ciò che la pagina può chiedere al telefono. Solo regolazioni dello schermo e dell'audio: nessun dato. */
     private class Ponte {
-        @JavascriptInterface public String versione() { return MainActivity.this.versione(); }
+        JSONObject stato() throws JSONException {
+            return new JSONObject().put("versione", MainActivity.this.versione())
+                    .put("luminosita", luminositaAttuale()).put("volume", volumeAttuale())
+                    .put("wake", puoSvegliare()).put("pip", pipDisponibile());
+        }
 
-        @JavascriptInterface public void linguaInterfaccia(String codice) {
+        void esegui(String nome, Object valore) {
+            if (valore instanceof Boolean) {
+                boolean si = (Boolean) valore;
+                switch (nome) {
+                    case "schermoAcceso": schermoAcceso(si); break;
+                    case "schermoIntero": schermoIntero(si); break;
+                    case "videoInCorso": videoInCorso(si); break;
+                    case "rotazioneLibera": rotazioneLibera(si); break;
+                    case "statoRiproduzione": statoRiproduzione(si); break;
+                }
+            } else if (valore instanceof Number) {
+                float numero = ((Number) valore).floatValue();
+                if (!Float.isFinite(numero)) return;
+                if ("volume".equals(nome)) volume(numero);
+                if ("luminosita".equals(nome)) luminosita(numero);
+            } else if (valore instanceof String) {
+                String testo = (String) valore;
+                switch (nome) {
+                    case "linguaInterfaccia": linguaInterfaccia(testo); break;
+                    case "azioniPip": azioniPip(testo); break;
+                    case "memorizzaSveglia": memorizzaSveglia(testo); break;
+                }
+            } else if (valore == null) {
+                switch (nome) {
+                    case "sveglia": sveglia(); break;
+                    case "pip": pip(); break;
+                    case "cambiaIndirizzo": cambiaIndirizzo(); break;
+                }
+            }
+        }
+
+        void linguaInterfaccia(String codice) {
             if ("it".equals(codice) || "en".equals(codice)) {
                 prefs.edit().putString("lingua_interfaccia", codice).apply();
             }
         }
 
-        @JavascriptInterface public void luminosita(final float valore) {
+        void luminosita(final float valore) {
             runOnUiThread(() -> {
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
                 lp.screenBrightness = valore < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -420,7 +524,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public float luminositaAttuale() {
+        float luminositaAttuale() {
             float v = getWindow().getAttributes().screenBrightness;
             if (v >= 0) return v;
             try {
@@ -430,61 +534,61 @@ public class MainActivity extends Activity {
             }
         }
 
-        @JavascriptInterface public void volume(float frazione) {
+        void volume(float frazione) {
             AudioManager a = audio();
             int max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             int v = Math.round(Math.max(0f, Math.min(1f, frazione)) * max);
             a.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
         }
 
-        @JavascriptInterface public float volumeAttuale() {
+        float volumeAttuale() {
             AudioManager a = audio();
             int max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             return max <= 0 ? 0f : a.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) max;
         }
 
-        @JavascriptInterface public void schermoAcceso(final boolean si) {
+        void schermoAcceso(final boolean si) {
             runOnUiThread(() -> {
                 if (si) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }
 
-        @JavascriptInterface public void schermoIntero(final boolean si) {
+        void schermoIntero(final boolean si) {
             runOnUiThread(() -> impostaSchermoIntero(si));
         }
 
-        @JavascriptInterface public void videoInCorso(boolean si) { videoInCorso = si; }
+        void videoInCorso(boolean si) { videoInCorso = si; }
 
-        @JavascriptInterface public void rotazioneLibera(final boolean si) {
+        void rotazioneLibera(final boolean si) {
             rotazioneLibera = si;
             runOnUiThread(() -> { if (schermoInteroAttivo) impostaSchermoIntero(true); });
         }
 
-        @JavascriptInterface public void azioniPip(String modo) {
+        void azioniPip(String modo) {
             if (modo == null || !(modo.equals("normale") || modo.equals("prossimo") || modo.startsWith("sigla:"))) return;
             modoPip = modo;
             runOnUiThread(MainActivity.this::aggiornaPip);
         }
 
-        @JavascriptInterface public void statoRiproduzione(boolean si) {
+        void statoRiproduzione(boolean si) {
             inRiproduzione = si;
             runOnUiThread(MainActivity.this::aggiornaPip);
         }
 
-        @JavascriptInterface public boolean puoSvegliare() { return prefs.getString("mac", null) != null; }
+        boolean puoSvegliare() { return prefs.getString("mac", null) != null; }
 
-        @JavascriptInterface public void sveglia() { runOnUiThread(MainActivity.this::svegliaPc); }
+        void sveglia() { runOnUiThread(MainActivity.this::svegliaPc); }
 
-        @JavascriptInterface public void memorizzaSveglia(String mac) {
+        void memorizzaSveglia(String mac) {
             if (mac != null && mac.matches("([0-9A-F]{2}:){5}[0-9A-F]{2}")) prefs.edit().putString("mac", mac).apply();
         }
 
-        @JavascriptInterface public boolean pipDisponibile() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O; }
+        boolean pipDisponibile() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O; }
 
-        @JavascriptInterface public void pip() { runOnUiThread(MainActivity.this::entraPip); }
+        void pip() { runOnUiThread(MainActivity.this::entraPip); }
 
-        @JavascriptInterface public void cambiaIndirizzo() { runOnUiThread(() -> chiediIndirizzo(true)); }
+        void cambiaIndirizzo() { runOnUiThread(() -> chiediIndirizzo(true)); }
     }
 
     // ------------------------------------------------------------------ ciclo di vita
@@ -542,7 +646,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         try { unregisterReceiver(comandiPip); } catch (Exception e) { /* niente */ }
         if (web != null) {
-            web.removeJavascriptInterface("MyCinemaAndroid");
+            rimuoviPonte();
             web.destroy();
         }
         super.onDestroy();

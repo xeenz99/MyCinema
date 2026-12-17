@@ -24,6 +24,55 @@ def setUpModule():
 
 
 class ProveNavigazioneWeb(unittest.TestCase):
+    def test_faccia_ponte_android_compatibile_e_solo_frame_principale(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        sorgente = Path(QUI).parent / "android/app/src/main/assets/ponte_web.js"
+        script = """
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const sorgente = require("node:fs").readFileSync(process.argv[2], "utf8");
+const iniziale = { versione: "test", luminosita: 0.3, volume: 0.2, wake: false, pip: true };
+
+function avvia(principale) {
+  const richieste = [], eventi = {};
+  const canale = { postMessage: (testo) => richieste.push(JSON.parse(testo)) };
+  const window = { MyCinemaCanaleAndroid: canale, addEventListener: (nome, callback) => eventi[nome] = callback };
+  window.top = principale ? window : {};
+  const document = { addEventListener: (nome, callback) => eventi[nome] = callback };
+  vm.runInNewContext(`(${sorgente})(iniziale)`, { window, document, iniziale });
+  return { app: window.MyCinemaAndroid, richieste, eventi, canale };
+}
+
+(async () => {
+  const frame = avvia(false);
+  assert.equal(frame.app, undefined);
+  assert.deepEqual(frame.richieste, []);
+  const { app, richieste, eventi, canale } = avvia(true);
+  assert.deepEqual(richieste, [["stato"]]);
+  assert.equal(app.versione(), "test");
+  assert.equal(app.puoSvegliare(), false);
+  canale.onmessage({ data: JSON.stringify({ ...iniziale, wake: true, volume: 0.8 }) });
+  await app.quandoPronto;
+  assert.equal(app.puoSvegliare(), true);
+  assert.equal(app.volumeAttuale(), 0.8);
+  assert.equal(app.luminositaAttuale(), 0.3);
+  assert.equal(app.pipDisponibile(), true);
+  app.volume(0);
+  app.sveglia();
+  app.pip();
+  app.cambiaIndirizzo();
+  eventi.focus();
+  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["cambiaIndirizzo"], ["stato"]]);
+})().catch((e) => { console.error(e); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            prova = Path(cartella) / "prova.cjs"
+            prova.write_text(script, encoding="utf-8")
+            risultato = subprocess.run([node, str(prova), str(sorgente)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_origine_e_apertura_esterna_del_frame_principale(self):
         java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
         javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")

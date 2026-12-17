@@ -21,6 +21,11 @@ final class NavigazioneWeb {
         return framePrincipale ? Destinazione.BROWSER : Destinazione.BLOCCATA;
     }
 
+    static String origine(String indirizzo) {
+        URI uri = indirizzoHttp(indirizzo);
+        return uri == null ? null : uri.getScheme() + "://" + uri.getHost() + ":" + porta(uri);
+    }
+
     private static URI indirizzoHttp(String valore) {
         if (valore == null) return null;
         try {

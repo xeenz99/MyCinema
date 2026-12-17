@@ -1,5 +1,5 @@
 // App Android di MyCinema: un contenitore (WebView) per la web app del PC, con accesso a luminosità, volume,
-// schermo acceso e PiP del telefono. Nessuna libreria esterna: solo il framework Android.
+// schermo acceso e PiP del telefono. Il ponte usa AndroidX WebKit.
 plugins { id "com.android.application" }
 
 def versioneNome = (project.findProperty("versioneNome") ?: "0.0.0-locale").toString()
@@ -40,4 +40,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.10.0"
 }

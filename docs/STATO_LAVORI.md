@@ -3,8 +3,8 @@
 | Campo | Stato |
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.14. Ultima pubblicata [1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13). |
-| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Candidata applicativa [9d98227](https://github.com/xeenz99/MyCinema/commit/9d98227). |
-| Blocco corrente | Beta.14. Implementazione e verifiche mirate completate. Collaudo integrale in partenza, quindi attesa di autorizzazione. Ultima release beta.13. |
+| Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Candidata in collaudo [0061f66](https://github.com/xeenz99/MyCinema/commit/0061f66), con P1 in 9d98227 e interfaccia dell’anteprima nel commit finale. |
+| Blocco corrente | Beta.14. Implementazione e verifiche mirate completate. Collaudo integrale [#1082](https://github.com/xeenz99/MyCinema/actions/runs/49953348336) e ciclo di vita Jellyfin [#501](https://github.com/xeenz99/MyCinema/actions/runs/49953348153) in corso. L’anteprima usa tutta la larghezza utile anche su smartphone. Ultima release beta.13. |
 | Completato | Recupero sessione player, ripresa più recente, propagazione della lingua, correzione TMDB e rinomina a conferma con protezione della cronologia e della pulizia. |
 | Prove | [#1079](https://github.com/xeenz99/MyCinema/actions/runs/49945422792) verde sul ramo player; [#1073](https://github.com/xeenz99/MyCinema/actions/runs/49944845484) verde sul ramo sperimentale, APK escluso in entrambi. [#1080](https://github.com/xeenz99/MyCinema/actions/runs/49949481048) 12/12 sulla precedente candidata. In locale, 119 prove mirate e 18 configurazioni grafiche per TMDB e anteprima, a 1366, 390 e 412 px in IT/EN. Backup pre-beta verificato su altro volume, 46 file. |
 | File interessati | core/tmdb.py, core/identificazioni.py, core/rinomina_identificazione.py, core/media.py, core/streaming.py, core/visti.py, libreria e pulizia in ui/pagine_media.py, interfaccia web e traduzioni, prove di identificazione e schermate. |
@@ -112,4 +112,4 @@
 
 Il collaudo #1080 ha chiuso verdi i dodici lavori della suite principale. La verifica separata del ciclo di vita Jellyfin ha trovato una discordanza nel testo italiano di indirizzo IP assente. Correzione del catalogo per quel campo e prova diagnostica locale passata.
 
-Rifiuto di spin-off e omonimi ambigui, ricerca per titolo, anno o ID e associazione durevole. Anteprima con dettagli TMDB e percorsi vecchi/nuovi, conferma separata, conflitti, recupero e numerazione invariata. Le prove coprono il riaggancio dei dati di visione Jellyfin dopo un cambio ID, lo storico di episodi senza file, l’interruzione di una rinomina e l’impostazione di pulizia. Solo file e Jellyfin simulati. La correzione si effettua dal PC. Verifiche complete sulla candidata prima di chiedere il via libera.
+Rifiuto di spin-off e omonimi ambigui, ricerca per titolo, anno o ID e associazione durevole. Anteprima con dettagli TMDB e percorsi vecchi/nuovi, conferma separata, conflitti, recupero e numerazione invariata. Le prove coprono il riaggancio dei dati di visione Jellyfin dopo un cambio ID, lo storico di episodi senza file, l’interruzione di una rinomina e l’impostazione di pulizia. Solo file e Jellyfin simulati. La correzione si effettua dal PC. Nuovo collaudo sul commit 0061f66. Nessuna release o modifica al workflow di pubblicazione.

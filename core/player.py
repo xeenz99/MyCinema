@@ -692,6 +692,7 @@ class GestorePlayer:
                 self._invia_eventi(sessione)
         if not in_sottofondo:
             fine.wait(self.ATTESA_FINE)
+        return fine
 
     def ping(self, sid, pos=None, pausa=False):
         self._session(sid)
@@ -715,7 +716,7 @@ class GestorePlayer:
             self._in_sottofondo(self._invia_eventi, sessione)
         return True
 
-    def chiudi(self, sid, pos=None):
+    def chiudi(self, sid, pos=None, attendi=False):
         pos = self._posizione(pos)
         with self.lock:
             sessione = self.sessions.pop(sid, None)
@@ -726,7 +727,10 @@ class GestorePlayer:
                 sessione["pos"] = pos
                 primo = not sessione.get("avviata")
                 sessione["avviata"] = True
-            self._termina(sessione, inizio=primo)
+            fine = self._termina(sessione, inizio=primo)
+        # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
+        if attendi:
+            return fine.wait(self.ATTESA_FINE)
         return True
 
     @staticmethod

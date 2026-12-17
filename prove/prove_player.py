@@ -1096,6 +1096,38 @@ class ProveFineVisione(unittest.TestCase):
         finally:
             p.chiudi_tutte()
 
+    def test_chiusura_attende_worker_senza_trattenere_lock(self):
+        entrato, libera, finito = threading.Event(), threading.Event(), threading.Event()
+        risultati = []
+        p = GestorePlayer(alla_fine=finito.set)
+        sid = "a" * 32
+        self._sessione(p, sid)
+
+        def riporta(*args):
+            entrato.set()
+            return libera.wait(3)
+
+        def chiudi():
+            risultati.append(p.chiudi(sid, 130, attendi=True))
+
+        t = threading.Thread(target=chiudi, daemon=True)
+        try:
+            with patch.object(p, "_riporta", side_effect=riporta), patch.object(p, "_stop_encoding"):
+                t.start()
+                self.assertTrue(entrato.wait(2))
+                self.assertTrue(t.is_alive())
+                self.assertFalse(finito.is_set())
+                libera.set()
+                t.join(3)
+                self.assertFalse(t.is_alive())
+                self.assertEqual(risultati, [True])
+                self.assertTrue(finito.is_set())
+        finally:
+            libera.set()
+            if t.ident is not None:
+                t.join(3)
+            p.chiudi_tutte()
+
     def test_chiusura_prima_del_primo_fotogramma_non_registra_visione(self):
         p = GestorePlayer()
         try:

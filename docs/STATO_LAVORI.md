@@ -2,11 +2,11 @@
 
 ## Checkpoint attivo — P1 scheda serie (17/12/2026)
 
-- Codex, ramo chatgpt/episodi-sincronia, codice 18bcd36. Ultima pubblicata 1.8.0-beta.15.
+- Codex, ramo chatgpt/episodi-sincronia, codice 18bcd36, correzione della prova 0196981 e regolamento c3efc5d. Ultima pubblicata 1.8.0-beta.15.
 - Chiusura esplicita serie: UI chiude subito il player, attende conferma di Stopped e rilettura applicata, poi aggiorna la scheda visibile con stagione e scroll conservati. Beacon, scadenze e passaggio episodio conservano il percorso asincrono.
 - Verificati server e credenziale della sessione, raccolta con timeout e controllo del profilo attivo prima delle scritture. Le richieste obsolete vengono scartate dopo navigazione, nuovo player o segnaVisto.
-- Locale: 90 prove mirate con dati isolati, controllo sintassi JavaScript e diff. Nessuna prova sulla libreria o sui dispositivi domestici.
-- [CI Windows/web 50087836662](https://github.com/xeenz99/MyCinema/actions/runs/50087836662) in corso sul codice 18bcd36. Bloccante per la revisione e qualunque integrazione.
+- Locale: 90 prove mirate sul codice con dati isolati. Dopo c3efc5d ripetuta soltanto la prova di passaggio episodio, verde con un controllo funzionale della posizione reale prima dello smontaggio e dell’attesa della conferma.
+- [CI 50087836662](https://github.com/xeenz99/MyCinema/actions/runs/50087836662): Windows fallito sulla precedente asserzione che fissava la sequenza testuale della chiusura. [Nuova CI 50088712430](https://github.com/xeenz99/MyCinema/actions/runs/50088712430) in corso su 0196981, bloccante.
 - Prossimo passo: leggere un solo esito della CI e risolvere eventuali regressioni pertinenti. A CI verde, predisporre revisione indipendente e collaudo fisico del P1; niente beta.16.
 
 

@@ -80,6 +80,48 @@ function prepara() {
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_autoplay_sospeso_durante_seek(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        inizio = app.index("  const posizioneDaProssimo =")
+        fine = app.index("  // Nel riquadro PiP", inizio)
+        script = """
+const assert = require("node:assert/strict");
+const video = {ended:false, duration:300, currentTime:290, addEventListener() {}};
+const stato = {offset:0, prossimo:true};
+const cartaProssimo = {}, testoProssimo = {};
+const root = {classList:{contains:()=>false}};
+const tr = (k,v) => v, etichettaProssimo = () => "";
+const aggiornaAzioniPip = () => {};
+let contoProssimo = null, inSeek = false, callback, avvii = 0, annullati = 0;
+const cercaPosizione = () => inSeek;
+const setInterval = fn => { callback = fn; return 1; };
+const vaiAlProssimo = () => { avvii++; contoProssimo = null; };
+const nascondiProssimo = () => { annullati++; contoProssimo = null; };
+""" + app[inizio:fine] + """
+avviaContoProssimo();
+inSeek = true;
+for (let i=0; i<20; i++) callback();
+assert.equal(avvii, 0);
+inSeek = false;
+video.currentTime = 120;
+callback();
+assert.equal(annullati, 1);
+assert.equal(avvii, 0);
+video.ended = true;
+avviaContoProssimo();
+for (let i=0; i<10; i++) callback();
+assert.equal(avvii, 1);
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_recupero_e_ping_sessione_corrente(self):
         node = shutil.which("node")
         if not node:

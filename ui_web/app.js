@@ -1549,6 +1549,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await guardaSu(datiTv, nomeTv);
     }
   });
+  const eventiSeek = new AbortController();
+  const puntatoriSeek = new Set();
+  stato.fermaEventiSeek = () => eventiSeek.abort();
+  barra.addEventListener("pointerdown", (ev) => puntatoriSeek.add(ev.pointerId), { signal: eventiSeek.signal });
+  for (const evento of ["pointerup", "pointercancel"]) {
+    window.addEventListener(evento, (ev) => puntatoriSeek.delete(ev.pointerId), { signal: eventiSeek.signal });
+  }
+  window.addEventListener("blur", () => puntatoriSeek.clear(), { signal: eventiSeek.signal });
+  const cercaPosizione = () => puntatoriSeek.size > 0 || video.seeking;
   barra.addEventListener("input", () => {
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
@@ -1608,20 +1617,33 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     cartaProssimo.hidden = !mostra;
     aggiornaAzioniPip();
   });
+  const posizioneDaProssimo = () => {
+    if (video.ended) return true;
+    const pos = stato.offset + video.currentTime;
+    const coda = (stato.info?.segmenti || []).find((x) => x.tipo === "coda");
+    if (coda) return pos >= coda.inizio;
+    const durata = Number(stato.info?.durata_secondi) || video.duration;
+    return Number.isFinite(durata) && durata - pos <= 30;
+  };
   const avviaContoProssimo = () => {
-    if (root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
+    if (cercaPosizione() || root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
     let secondi = 10;
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();
     testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     contoProssimo = setInterval(() => {
-      secondi -= 1;
       if (stato.chiuso) return nascondiProssimo();
+      if (cercaPosizione()) return;
+      if (!posizioneDaProssimo()) return nascondiProssimo();
+      secondi -= 1;
       if (secondi <= 0) return vaiAlProssimo();
       testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     }, 1000);
   };
   video.addEventListener("ended", avviaContoProssimo);
+  video.addEventListener("seeked", () => {
+    if (!posizioneDaProssimo()) nascondiProssimo();
+  });
   // Nel riquadro PiP: durante sigla/riassunto il pulsante di sinistra diventa «Salta sigla»; quando compare il
   // prossimo episodio quello di destra diventa «Prossimo episodio». App Android: pulsanti del riquadro;
   // browser: Media Session («skipad» e «nexttrack»).
@@ -2182,6 +2204,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   // chiuso con la X: toglie la voce di cronologia aggiunta all'apertura (così Indietro non «salta» una pagina)
   if (stato.voceIndietro) { stato.voceIndietro = false; try { history.back(); } catch (e) { /* niente */ } }
   if (stato.ping) clearInterval(stato.ping);
+  stato.fermaEventiSeek?.();
   window.removeEventListener("pagehide", stato.pagehide);
   if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
   if (stato.lasciaSpegnere) stato.lasciaSpegnere();

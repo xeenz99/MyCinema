@@ -63,6 +63,29 @@ class ProveResetVisti(unittest.TestCase):
         self.assertEqual(visti.episodi_visti(visti.carica(),self.nome),{(1,1)})
         self.assertEqual(visti.carica()["tolti"][self.k],["1x2"])
 
+    def test_grafia_alias_riconosce_reset_del_gruppo(self):
+        gruppo = {"principale": self.nome, "nomi": [self.nome, "Alias verificato"]}
+        indice = {n: gruppo for n in gruppo["nomi"]}
+        with patch("core.identificazioni.indice_gruppi_serie", return_value=indice):
+            self.reset(1)
+            vecchia = dict(self.voce(1, "2026-12-17T11:00:00Z"),
+                           serie="ALIAS.VERIFICATO")
+            nuova = dict(vecchia, ultima_visione="2026-12-17T13:00:00Z")
+            self.assertEqual(visti.unisci_jellyfin({"visti": [vecchia]}), 0)
+            self.assertEqual(visti.episodi_visti(visti.carica(), self.nome), set())
+            self.assertEqual(visti.unisci_jellyfin({"visti": [nuova]}), 1)
+            self.assertEqual(visti.episodi_visti(visti.carica(), self.nome), {(1, 1)})
+            self.assertNotIn("1x1", visti.carica()["tolti"][self.k])
+
+    def test_grafia_ambigua_non_associa_due_gruppi(self):
+        a = {"principale": "Serie A", "nomi": ["Serie A", "Alias comune"]}
+        b = {"principale": "Serie B", "nomi": ["Serie B", "Alias.comune"]}
+        indice = {n: g for g in (a, b) for n in g["nomi"]}
+        self.assertEqual(visti._nomi_verificati("ALIAS COMUNE", indice),
+                         ("ALIAS COMUNE", ("ALIAS COMUNE",)))
+        self.assertEqual(visti._nomi_verificati("Alias comune", indice),
+                         ("Serie A", a["nomi"]))
+
     def test_reset_successivo_e_visto_manuale(self):
         self.reset(1)
         visti.unisci_jellyfin({"visti":[self.voce(1,"2026-12-17T13:00:00Z")]})

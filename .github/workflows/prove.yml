@@ -75,17 +75,22 @@ jobs:
             return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
           }
           if (Has-File '^requisiti\.txt$') { $full = $true }
-          $proofFiles = Has-File '^prove/'
-          $knownProof = Has-File '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|prove_rollback|prove_tecnico_beta3|schermo|foto_web)\.py)$'
-          if ($proofFiles -and -not $knownProof) { $full = $true }
+          # Ogni file di prova non classificato impone il collaudo completo,
+          # anche quando nello stesso commit ci sono prove gia note.
+          $knownProofPattern = '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|prove_rollback|prove_tecnico_beta3|prove_storico_jellyfin|prove_reset_visti|prove_riconciliazione_serie|schermo|foto_web)\.py)$'
+          $unknownProof = [bool]($files | Where-Object { $_ -match '^prove/' -and $_ -notmatch $knownProofPattern } | Select-Object -First 1)
+          if ($unknownProof) { $full = $true }
+          # Storico e reset: unitari completi, sincronia, profili e pulizia dati,
+          # senza imporre screenshot se nessuna altra modifica li richiede.
+          $storico = Has-File '^(core/visti\.py|prove/(prove_storico_jellyfin|prove_reset_visti|prove_riconciliazione_serie)\.py)$'
           $tecnico = $full -or (Has-File '^(launcher\.py|core/rollback\.py|core/ui_web\.py|installer/MyCinema\.iss|prove/prove_rollback\.py|prove/prove_tecnico_beta3\.py)$')
-          $sync = $full -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
+          $sync = $full -or $storico -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
           $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')
-          $lifecycle = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming|percorsi_profili)\.py|ui/(sincronizza_ui|pagine_media|impostazioni)\.py|prove/(prove_ciclo_vita|prove_ui_profili|prove_percorsi_profili)\.py)$')
+          $lifecycle = $full -or $storico -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming|percorsi_profili)\.py|ui/(sincronizza_ui|pagine_media|impostazioni)\.py|prove/(prove_ciclo_vita|prove_ui_profili|prove_percorsi_profili)\.py)$')
           $backup = $full -or (Has-File '^(core/backup\.py|prove/prove_backup\.py)$')
           $restore = $full -or (Has-File '^(core/(backup|archivio_db|impostazioni|migrazione)\.py|prove/prove_ripristino\.py)$')
           $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')
-          $cleanup = $full -or (Has-File '^(core/pulizia_visti\.py|prove/prove_pulizia_visti\.py)$')
+          $cleanup = $full -or $storico -or (Has-File '^(core/pulizia_visti\.py|prove/prove_pulizia_visti\.py)$')
           $collection = $full -or (Has-File '^(core/raccolta\.py|prove/prove_raccolta\.py)$')
           $sqlite = $full -or (Has-File '^(core/archivio_db\.py|prove/prove_archivio_db\.py)$')
           $unknownCore = [bool]($files | Where-Object { $_ -match '^core/' -and $_ -notmatch '^(core/(sincronizza|android|jellyfin|backup|archivio_db|impostazioni|migrazione|percorsi_profili|ciclo_vita|versione|raccolta)\.py)$' } | Select-Object -First 1)

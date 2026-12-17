@@ -8,6 +8,7 @@
 - La rinomina automatica mette in revisione associazioni ambigue e spin-off. La pulizia automatica aspetta la conclusione della correzione e la conferma dei progressi trasferiti, rispettando la preferenza attiva.
 - Il controllo dei percorsi riconosce le cartelle Windows con nome abbreviato e continua a rifiutare i collegamenti. Verifiche della pulizia allineate alla funzione effettiva usata durante la rinomina.
 - Ripristinata la lettura dei visti di Jellyfin quando l’elenco dei non visti è ancora in cache. Il riaggancio dei progressi filtra soltanto gli elementi che attendono conferma.
+- Durante l’indicizzazione Jellyfin, MyCinema recupera stagione ed episodio dal percorso della propria libreria se Jellyfin non li ha ancora restituiti e i dati disponibili coincidono.
 - Il riconoscimento automatico delle serie evita la corrispondenza per semplice prefisso: Attack on Titan e Junior High restano distinti.
 
 - Recupero limitato delle sessioni e degli ID Jellyfin su percorso esatto. Errori di rete distinti dai contenuti mancanti. Overlay d’errore separato dagli altri comandi.

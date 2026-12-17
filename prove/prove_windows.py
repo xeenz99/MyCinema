@@ -151,7 +151,8 @@ def _():
 
 @prova("nomi verificati: si rinomina solo ciò che esiste davvero online")
 def _():
-    from core import media
+    from unittest.mock import patch
+    from core import media, tmdb
     d = tempfile.mkdtemp()
     rels = ["Serie/The Last of Us/S01/Abbandonata S01E07 [720p].mkv", "Serie/The Last of Us/S01/Pippo S01E15.mkv",
             "Nome Inventato Xyzq S01E01.mkv"]
@@ -159,11 +160,13 @@ def _():
         p = os.path.join(d, *rel.split("/"))
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "wb").close()
-    stati = {v["originale"]: (v["stato"], v["motivo"]) for v in media.verifica_nomi(d)}
+    # Questa prova esercita TVmaze reale. La chiave fittizia della migrazione non è una configurazione.
+    with patch.object(tmdb, "attivo", return_value=False):
+        stati = {v["originale"]: (v["stato"], v["motivo"]) for v in media.verifica_nomi(d)}
+        m = media.mappa_sicura(d, rels)
     assert stati[rels[0]][0] == media.SICURO, stati
     assert stati[rels[1]][0] == media.CONTROLLARE, stati
     assert stati[rels[2]][0] == media.CONTROLLARE, stati
-    m = media.mappa_sicura(d, rels)
     assert m[rels[1]] == rels[1] and m[rels[2]] == rels[2], m
     return stati
 

@@ -145,6 +145,10 @@ def scheda_serie(nome, cache, forza=False, stop=None):
                 return sc
         except RuntimeError:
             _controlla_stop(stop)
+    return _scheda_tvmaze(nome, cache, forza, stop)
+
+
+def _scheda_tvmaze(nome, cache, forza=False, stop=None):
     q = urllib.parse.quote(nome)
     sc = _ottieni(cache, f"serie:{catalogo.chiave(nome)}", f"/singlesearch/shows?q={q}&embed[]=episodes"
                  f"&embed[]=nextepisode", forza=forza, stop=stop)
@@ -633,7 +637,10 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
                     try:
                         schede[serie] = tmdb.scheda_serie(serie, id_tmdb=manuale["id"] if manuale else None)
                     except RuntimeError:
-                        schede[serie] = None
+                        # Se TMDB è inaccessibile, TVmaze deve a sua volta trovare un solo titolo esatto.
+                        # Una scelta manuale e un esito TMDB ambiguo non attivano la ricerca di riserva.
+                        ufficiale = None if manuale else catalogo.nome_ufficiale(serie)
+                        schede[serie] = _scheda_tvmaze(ufficiale, cache, forza, stop) if ufficiale else None
                 else:
                     ufficiale = catalogo.nome_ufficiale(serie)
                     schede[serie] = scheda_serie(ufficiale, cache, forza, stop=stop) if ufficiale else None

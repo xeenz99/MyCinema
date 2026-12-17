@@ -382,7 +382,12 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         return []
     s = stato()
     tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
-    tieni |= identificazioni.percorsi_protetti()
+    pendenti = identificazioni.percorsi_protetti()
+
+    def protetto(percorso):
+        return os.path.normcase(os.path.abspath(percorso)) in tieni or (
+            bool(pendenti) and identificazioni.percorso_canonico(percorso) in pendenti)
+
     dormivi = sonno.titoli_recenti()
     d = visti.carica()
     serie, _ = media.libreria(cartella)
@@ -404,7 +409,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
-            if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):
+            if protetto(p) or titolo in dormivi or not os.path.exists(p):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
@@ -416,7 +421,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             for st, ep in sorted(locali - gia_in_lista):
                 p = stagioni[st][ep]
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
-                if os.path.normcase(os.path.abspath(p)) in tieni or titolo in dormivi or not os.path.exists(p):
+                if protetto(p) or titolo in dormivi or not os.path.exists(p):
                     continue
                 if not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}")):
                     continue
@@ -428,7 +433,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     _, film = media.libreria(cartella)
     for titolo, anno, p in film:
         v = d["film"].get(catalogo.chiave(titolo))
-        if not v or os.path.normcase(os.path.abspath(p)) in tieni or not os.path.exists(p):
+        if not v or protetto(p) or not os.path.exists(p):
             continue
         try:
             giorno = dt.date.fromisoformat(v.get("data") or "")

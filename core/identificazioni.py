@@ -17,10 +17,19 @@ def _file():
     return Path(android.cartella_dati()) / "identificazioni_tmdb.json"
 
 
+
+def percorso_canonico(percorso):
+    """Unifica percorsi Windows brevi ed estesi, mantenendo valido un percorso non più presente."""
+    try:
+        percorso = Path(percorso).resolve()
+    except (OSError, RuntimeError):
+        percorso = os.path.abspath(percorso)
+    return os.path.normcase(str(percorso))
+
 def chiave(tipo, riferimento):
     if tipo == "film":
         # La stessa copia locale conserva l’identità usata per lo storico.
-        percorso = os.path.normcase(os.path.abspath(os.path.normpath(riferimento)))
+        percorso = percorso_canonico(riferimento)
         digest = hashlib.sha256(percorso.encode("utf-8", "surrogatepass")).hexdigest()
         return "film:" + digest
     if tipo == "serie":
@@ -59,7 +68,7 @@ def leggi(tipo, riferimento):
             dati = _lettura()
         except (OSError, ValueError):
             return None
-        voce = dati.get(chiave(tipo, riferimento))
+        voce = dati.get(chiave(tipo, riferimento)) if dati else None
         return dict(voce) if isinstance(voce, dict) and type(voce.get("id")) is int and voce["id"] > 0 else None
 
 
@@ -86,7 +95,10 @@ def storico_percorso(percorso, tipo):
         return None
     with _BLOCCO:
         try:
-            return _lettura().get("percorsi_serie", {}).get(chiave("film", percorso)) if tipo == "serie" else leggi("film", percorso)
+            if tipo != "serie":
+                return leggi("film", percorso)
+            alias = _lettura().get("percorsi_serie", {})
+            return alias.get(chiave("film", percorso)) if alias else None
         except (OSError, ValueError):
             return None
 
@@ -149,7 +161,7 @@ def progresso_ripristinato(voce):
 
 def percorsi_protetti():
     """I file rinominati attendono la conferma di Jellyfin prima di tornare idonei alla pulizia."""
-    return {os.path.normcase(os.path.abspath(v["destinazione"])) for v in progressi_da_ripristinare()}
+    return {percorso_canonico(v["destinazione"]) for v in progressi_da_ripristinare()}
 
 
 

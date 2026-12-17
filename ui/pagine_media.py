@@ -1598,7 +1598,8 @@ def _cancella_in_automatico(app, stop=None):
             logging.exception("cancellazione automatica")
         return
     protetti = identificazioni.percorsi_protetti()
-    voci = [v for v in voci if os.path.normcase(os.path.abspath(v["percorso"])) not in protetti]
+    if protetti:
+        voci = [v for v in voci if identificazioni.percorso_canonico(v["percorso"]) not in protetti]
     if not voci or (stop is not None and stop.is_set()):
         return
     # La preferenza potrebbe essere cambiata mentre il disco veniva letto.

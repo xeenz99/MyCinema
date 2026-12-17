@@ -1037,6 +1037,23 @@ def _elementi(percorsi, token, stop=None, rigoroso=False):
     return []
 
 
+
+def _numeri_episodio(it):
+    """I dati Jellyfin hanno precedenza. Usa il percorso se la scansione è ancora parziale."""
+    stagione = it.get("ParentIndexNumber")
+    episodio = it.get("IndexNumber")
+    if it.get("Type") == "Episode" and (stagione is None or episodio is None):
+        from core import catalogo
+        percorso = (it.get("Path") or "").replace("\\", "/")
+        if re.search(r"(?:^|/)(?:Serie TV|Anime)/", percorso, re.I):
+            dati = catalogo.analizza(percorso)
+            if dati.get("tipo") == "episodio":
+                st, ep = dati["stagione"], dati["episodio"]
+                # Se un indice noto contraddice il nome, il percorso non è abbastanza affidabile.
+                if stagione in (None, st) and episodio in (None, ep):
+                    return st, ep
+    return stagione, episodio
+
 def _voce(it):
     """Un elemento di Jellyfin in forma semplice."""
     from core import identificazioni
@@ -1044,9 +1061,10 @@ def _voce(it):
     film = identificazioni.storico_percorso(it.get("Path"), "film") if it.get("Type") == "Movie" else None
     durata = it.get("RunTimeTicks") or 0
     posizione = ud.get("PlaybackPositionTicks") or 0
+    stagione, episodio = _numeri_episodio(it)
     return {"tipo": "episodio" if it.get("Type") == "Episode" else "film" if it.get("Type") == "Movie" else it.get("Type"),
-            "serie": it.get("SeriesName") or "", "stagione": it.get("ParentIndexNumber"),
-            "episodio": it.get("IndexNumber"), "titolo": (film or {}).get("titolo_locale") or it.get("Name") or "",
+            "serie": it.get("SeriesName") or "", "stagione": stagione,
+            "episodio": episodio, "titolo": (film or {}).get("titolo_locale") or it.get("Name") or "",
             "anno": film.get("anno_locale") if film else it.get("ProductionYear"),
             "percorso": it.get("Path") or "", "visto": bool(ud.get("Played")),
             "data": (ud.get("LastPlayedDate") or "")[:10],
@@ -1075,9 +1093,10 @@ _CAMPI_VISIONE = ("PlaybackPositionTicks", "Played", "PlayCount", "LastPlayedDat
 
 
 def _elementi_per_rinomina(uid, tok):
+    from core import identificazioni
     q = "IncludeItemTypes=Episode,Movie&Recursive=true&Fields=Path&EnableUserData=true&EnableImages=false"
     voci = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True)
-    return {os.path.normcase(os.path.abspath(v["Path"])): v for v in voci if v.get("Path") and v.get("Id")}
+    return {identificazioni.percorso_canonico(v["Path"]): v for v in voci if v.get("Path") and v.get("Id")}
 
 
 def _server_rinomina(tok):
@@ -1089,6 +1108,7 @@ def _server_rinomina(tok):
 
 def salva_progressi_rinomina(mappa):
     """I dati di visione vengono letti prima dello spostamento, per tutti gli utenti del server."""
+    from core import identificazioni
     if not token_disponibile():
         if in_esecuzione() or installato():
             raise RuntimeError("Non è possibile leggere i progressi di Jellyfin")
@@ -1110,7 +1130,7 @@ def salva_progressi_rinomina(mappa):
         uid = utente["Id"]
         indice = _elementi_per_rinomina(uid, tok)
         for origine, nuovo in mappa:
-            it = indice.get(os.path.normcase(os.path.abspath(origine)))
+            it = indice.get(identificazioni.percorso_canonico(origine))
             if not it:
                 continue
             if it["Id"] in attivi:
@@ -1137,7 +1157,7 @@ def _ripristina_progressi_rinomina(uid, tok):
     indice = _elementi_per_rinomina(uid, tok) if attesi else {}
     in_attesa = set()
     for voce in attesi:
-        nuovo = os.path.normcase(os.path.abspath(voce["destinazione"]))
+        nuovo = identificazioni.percorso_canonico(voce["destinazione"])
         it = indice.get(nuovo)
         if not it or not isinstance(it.get("UserData"), dict):
             in_attesa.add(nuovo)
@@ -1158,6 +1178,7 @@ def _ripristina_progressi_rinomina(uid, tok):
 def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
+    from core import identificazioni
     token = token_attivo()
     if not token or not in_esecuzione():
         return None
@@ -1187,7 +1208,7 @@ def attivita_jellyfin():
     non_visti = _non_visti(uid, token, campi) if da_riagganciare is not None else None
     if non_visti and da_riagganciare:
         non_visti = [v for v in non_visti
-                     if os.path.normcase(os.path.abspath(v.get("percorso") or "")) not in da_riagganciare]
+                     if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
 
@@ -1682,9 +1703,11 @@ def _indice_jellyfin(forza=False, precedente=None):
                 raise RuntimeError("Elemento Jellyfin non valido nell'indice.")
             if it.get("Path"):
                 percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
-            if it.get("Type") == "Episode" and it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
-                nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
-                episodi[(catalogo.chiave(nome), int(it["ParentIndexNumber"]), int(it["IndexNumber"]))] = it["Id"]
+            if it.get("Type") == "Episode":
+                stagione, episodio = _numeri_episodio(it)
+                if stagione is not None and episodio is not None:
+                    nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
+                    episodi[(catalogo.chiave(nome), int(stagione), int(episodio))] = it["Id"]
             elif it.get("Type") == "Movie":
                 film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
         attuale, _, associato = _identita_indice()

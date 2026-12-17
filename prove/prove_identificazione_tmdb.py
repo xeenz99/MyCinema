@@ -294,6 +294,15 @@ class ProveIdentificazione(unittest.TestCase):
             self.assertFalse(streaming._ripristina_progressi_rinomina("u1", "simulato"))
             self.assertFalse(identificazioni.percorsi_protetti())
 
+    def test_jellyfin_letto_anche_quando_mancano_i_numeri_dell_episodio(self):
+        item = {"Id": "episodio", "Type": "Episode",
+                "Path": r"C:\Libreria\Serie TV\Prova Visti\Stagione 01\Prova Visti - S01E01.mp4",
+                "UserData": {"Played": True, "PlaybackPositionTicks": 7200000000}}
+        voce = streaming._voce(item)
+        self.assertEqual((voce["stagione"], voce["episodio"], voce["posizione_s"], voce["visto"]), (1, 1, 720, True))
+        self.assertEqual(visti.nome_serie(voce), "Prova Visti")
+        self.assertEqual(streaming._numeri_episodio(dict(item, IndexNumber=6)), (None, 6))
+
     def test_pulizia_automatica_rispetta_preferenza_e_non_opera_durante_ripristino(self):
         from ui import pagine_media
         from core import impostazioni, pulizia_visti

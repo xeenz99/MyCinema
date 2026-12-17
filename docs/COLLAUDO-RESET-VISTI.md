@@ -1,3 +1,6 @@
 # Reset manuale dei visti — P1
 Riscontro beta.15: l'utente aveva marcato tutti gli episodi non visti prima della nuova visione. E1/E2 terminati, contatore 0/25 anche dopo aggiornamento spontaneo della scheda e scomparsa della ripresa E3. Il blocco tolti impedisce l'importazione anche se Jellyfin conferma Played. Non abbiamo letto il registro domestico né lo stato Played effettivo.
 Nuovi reset: timestamp UTC separato, confronto strettamente successivo con LastPlayedDate completo, mantenimento blocchi degli altri episodi. Reset legacy senza timestamp: nessuna rimozione automatica perché l'ordine non è dimostrabile. Necessaria procedura di recupero mirata con evidenza o conferma, non cancellazione globale. Fixture temporanee; prove non ancora eseguite da ChatGPT. #1102 verde per il player precedente. Nessuna beta.16 e nessun dato domestico modificato.
+
+## Migrazione legacy
+#1104 verde su de1cebb1d24b950d2a33da834bd24ea97ee09b59. I reset senza orario acquisiscono una soglia UTC alla prima riconciliazione; nessun reset è cancellato dalla migrazione. Una visione con data completa strettamente successiva può sbloccare il singolo episodio. Non recupera automaticamente E1/E2 già terminati prima dell'aggiornamento: occorre conferma mirata dell'utente oppure evidenza indipendente. Prova con orologio simulato, da eseguire in CI. Non toccati dati domestici.

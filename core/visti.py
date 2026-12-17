@@ -171,9 +171,23 @@ def _istante(valore):
         return None
 
 
+def _data_reset_legacy(d):
+    """Stabilisce un limite conservativo per i reset senza orario.
+    Non presume che una visione antecedente a questo limite sia nuova."""
+    mancanti = [(k, e) for k, episodi in d.get("tolti", {}).items()
+                for e in episodi if e not in d.get("tolti_quando", {}).get(k, {})]
+    if not mancanti:
+        return False
+    adesso = datetime.now(timezone.utc).isoformat()
+    quando = d.setdefault("tolti_quando", {})
+    for k, e in mancanti:
+        quando.setdefault(k, {})[e] = adesso
+    return True
+
+
 def _sblocca_rivisto(d, nomi, e, voce):
     """Un reset datato si supera solo con una visione successiva confermata da Jellyfin.
-    I reset storici senza data restano protetti: non si può dedurre quando furono fatti."""
+    I reset storici sono protetti fino alla prima riconciliazione nella nuova versione."""
     chiavi = {catalogo.chiave(n) for n in nomi}
     bloccati = [k for k in chiavi if e in d["tolti"].get(k, [])]
     if not bloccati:
@@ -197,6 +211,7 @@ def unisci_jellyfin(attivita):
     from core import identificazioni
     indice = identificazioni.indice_gruppi_serie()
     d = carica()
+    migrati = _data_reset_legacy(d)
     nuovi = 0
     sbloccati = False
     for v in attivita.get("visti", []):
@@ -220,7 +235,7 @@ def unisci_jellyfin(attivita):
                 d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                 nuovi += 1
     tolti = _tolti_da_jellyfin(d, attivita, indice)
-    if nuovi or tolti or sbloccati:   # niente scritture sul disco se non è cambiato niente
+    if nuovi or tolti or sbloccati or migrati:   # niente scritture sul disco se non è cambiato niente
         salva(d)
     return nuovi
 

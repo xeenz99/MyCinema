@@ -42,9 +42,26 @@ class ProveResetVisti(unittest.TestCase):
         d["tolti"][self.k] = ["1x1"]
         visti.salva(d)
         self.reset(2)
-        self.assertEqual(visti.unisci_jellyfin({"visti":[self.voce(1,"2026-12-17T13:00:00Z"),
-                                                        self.voce(2,"2026-12-17")]}),0)
+        from datetime import datetime, timezone
+        with patch.object(visti, "datetime", wraps=datetime) as orologio:
+            orologio.now.return_value = datetime(2026, 12, 17, 14, tzinfo=timezone.utc)
+            self.assertEqual(visti.unisci_jellyfin({"visti":[self.voce(1,"2026-12-17T13:00:00Z"),
+                                                            self.voce(2,"2026-12-17")]}),0)
         self.assertEqual(visti.episodi_visti(visti.carica(),self.nome),set())
+
+    def test_legacy_si_sblocca_solo_dopo_la_migrazione(self):
+        d = visti.carica()
+        d["tolti"][self.k] = ["1x1", "1x2"]
+        visti.salva(d)
+        from datetime import datetime, timezone
+        with patch.object(visti, "datetime", wraps=datetime) as orologio:
+            orologio.now.return_value = datetime(2026, 12, 17, 14, tzinfo=timezone.utc)
+            self.assertEqual(visti.unisci_jellyfin({"visti":[self.voce(1,"2026-12-17T13:59:59Z")]}),0)
+        d = visti.carica()
+        self.assertEqual(d["tolti_quando"][self.k]["1x1"], "2026-12-17T14:00:00+00:00")
+        self.assertEqual(visti.unisci_jellyfin({"visti":[self.voce(1,"2026-12-17T14:01:00Z")]}),1)
+        self.assertEqual(visti.episodi_visti(visti.carica(),self.nome),{(1,1)})
+        self.assertEqual(visti.carica()["tolti"][self.k],["1x2"])
 
     def test_reset_successivo_e_visto_manuale(self):
         self.reset(1)

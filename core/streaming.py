@@ -998,17 +998,25 @@ def pacchetto_risveglio(mac, broadcast="255.255.255.255"):
 
 # --------------------------------------------------------------------------- Jellyfin: cosa hai guardato
 def _id_utente(token):
-    """Verifica che il token usato appartenga davvero al profilo attivo."""
-    identita = _richiesta("GET", "/Users/Me", token=token, timeout=10)
+    """Verifica l’account Jellyfin del profilo che ha avviato la richiesta."""
+    with profili.mantieni_attivo():
+        profilo_id = profili.id_attivo()
+        server = INDIRIZZO
+        if not token or token_attivo() != token:
+            raise RuntimeError("Il token Jellyfin non appartiene al profilo attivo: operazione bloccata.")
+    identita = _richiesta_vera("GET", "/Users/Me", token=token, timeout=10, server=server)
     uid = identita.get("Id") if isinstance(identita, dict) else None
     if not isinstance(uid, str) or not uid:
         raise RuntimeError("Jellyfin non ha restituito l'identità dell'utente autenticato.")
-    profilo = profili.attivo()
-    associato = profilo.get("jellyfin_id")
-    if associato and associato != uid:
-        raise RuntimeError("Il token Jellyfin non appartiene al profilo attivo: operazione bloccata.")
-    if not associato:
-        profili.aggiorna_identita(profilo["id"], uid, str(identita.get("Name") or profilo["nome"]))
+    with profili.mantieni_attivo(profilo_id) as attivo:
+        if not attivo or server != INDIRIZZO or token_attivo() != token:
+            raise RuntimeError("Il profilo o il server Jellyfin è cambiato durante la verifica.")
+        profilo = profili.attivo()
+        associato = profilo.get("jellyfin_id")
+        if associato and associato != uid:
+            raise RuntimeError("Il token Jellyfin non appartiene al profilo attivo: operazione bloccata.")
+        if not associato:
+            profili.aggiorna_identita(profilo_id, uid, str(identita.get("Name") or profilo["nome"]))
     return uid
 
 

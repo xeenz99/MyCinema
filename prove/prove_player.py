@@ -259,6 +259,64 @@ class ProvePlayer(unittest.TestCase):
             self.assertEqual(errore.exception.codice, 403)
             ricerca.assert_not_called()
 
+    def test_playbackinfo_404_rinnova_id_esatto_una_sola_volta(self):
+        percorso = r"C:\Media\film.mp4"
+        dati = type("D", (), {"percorso": lambda *a: percorso})()
+        sorgente = {"Id": "media", "Name": "Film", "SupportsDirectPlay": True,
+                    "DirectStreamUrl": "/Videos/nuovo/stream", "RunTimeTicks": 900000000}
+        def jellyfin(method, url, token, body=None, device=None):
+            if "/Items/vecchio/PlaybackInfo" in url:
+                raise ErrorePlayer("Richiesta Jellyfin rifiutata", 404) from HTTPError(url, 404, "", None, None)
+            if method == "POST":
+                self.assertIn("/Items/nuovo/PlaybackInfo", url)
+                self.assertEqual(body["StartTimeTicks"], 1250000000)
+                return {"MediaSources": [sorgente]}
+            return {}
+        with patch("core.player.streaming.token_attivo", return_value="token"), \
+             patch("core.player.streaming._id_utente", return_value="u1"), \
+             patch("core.player.streaming._id_di", return_value="vecchio"), \
+             patch("core.player.streaming._rinnova_id_percorso", return_value="nuovo") as rinnovo, \
+             patch.object(self.p, "_json", side_effect=jellyfin) as chiamate:
+            info = self.p.info(dati, "film", "film", posizione=125)
+        rinnovo.assert_called_once_with(percorso, "vecchio", "token")
+        self.assertEqual(info["posizione_secondi"], 125)
+        self.assertEqual(self.p.sessions[info["sessione"]]["item"], "nuovo")
+        self.assertEqual(sum(c.args[0] == "POST" for c in chiamate.call_args_list), 2)
+
+    def test_playbackinfo_non_riprova_400_o_secondo_404(self):
+        dati = type("D", (), {"percorso": lambda *a: r"C:\Media\film.mp4"})()
+        for codice, n in ((400, 1), (404, 2)):
+            def jellyfin(method, url, token, body=None, device=None):
+                raise ErrorePlayer("Richiesta Jellyfin rifiutata", 404) from HTTPError(url, codice, "", None, None)
+            with self.subTest(codice=codice), \
+                 patch("core.player.streaming.token_attivo", return_value="token"), \
+                 patch("core.player.streaming._id_utente", return_value="u1"), \
+                 patch("core.player.streaming._id_di", return_value="vecchio"), \
+                 patch("core.player.streaming._rinnova_id_percorso", return_value="nuovo") as rinnovo, \
+                 patch.object(self.p, "_json", side_effect=jellyfin) as chiamate:
+                with self.assertRaises(ErrorePlayer):
+                    self.p.info(dati, "film", "film")
+                self.assertEqual(chiamate.call_count, n)
+                self.assertEqual(rinnovo.call_count, n - 1)
+                self.assertFalse(self.p.sessions)
+
+    def test_rinnovo_id_non_sostituisce_un_file_con_altro(self):
+        from core import streaming
+        import os
+        percorso = r"C:\Media\film.mp4"
+        chiave = os.path.normcase(os.path.abspath(percorso))
+        vecchio = {"t": time.time() - 30, "percorsi": {chiave: "vecchio"}}
+        nuovo = {"t": time.time(), "percorsi": {"altro-file": "nuovo"}}
+        with patch.object(streaming, "_token", return_value="token"), \
+             patch.object(streaming, "_indice_jellyfin", side_effect=[vecchio, nuovo]) as indice:
+            self.assertIsNone(streaming._rinnova_id_percorso(percorso, "vecchio", "token"))
+            self.assertEqual(indice.call_count, 2)
+        vecchio["t"] = time.time()
+        with patch.object(streaming, "_token", return_value="token"), \
+             patch.object(streaming, "_indice_jellyfin", return_value=vecchio) as indice:
+            self.assertIsNone(streaming._rinnova_id_percorso(percorso, "vecchio", "token"))
+            indice.assert_called_once_with()
+
     def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
         default = {

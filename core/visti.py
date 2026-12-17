@@ -30,7 +30,6 @@ def carica():
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
-    d.setdefault("tolti_quando", {})  # istanti UTC dei nuovi reset, separati dal formato storico
     return d
 
 

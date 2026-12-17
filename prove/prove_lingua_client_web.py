@@ -1,6 +1,7 @@
 """Prove della funzione web reale di sincronizzazione lingua con Node."""
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -39,7 +40,13 @@ let sincronizzazioneLinguaInCorso}FUNZIONE{
     assert.deepEqual([LINGUA_WEB, caricamenti, ridisegni, worker], ['it',2,2,2]);
 })().catch(err => {console.error(err); process.exitCode = 1;});
 """.replace("}FUNZIONE{", funzione)
-        r = subprocess.run(["node", "-"], input=prova, capture_output=True, encoding="utf-8", timeout=10)
+        # Evita la gestione dello stdin di Node su Windows: esegui lo stesso
+        # script da un file temporaneo, mantenendo timeout e asserzioni.
+        with tempfile.TemporaryDirectory() as cartella:
+            script = Path(cartella) / "prova.cjs"
+            script.write_text(prova, encoding="utf-8")
+            r = subprocess.run(["node", str(script)], stdin=subprocess.DEVNULL,
+                               capture_output=True, encoding="utf-8", timeout=10)
         self.assertEqual(r.returncode, 0, r.stderr)
 
 

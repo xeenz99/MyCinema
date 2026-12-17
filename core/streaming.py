@@ -5,6 +5,7 @@ Jellyfin è gratuito e open source (jellyfin.org). Sulla TV Samsung (dal 2021) c
 """
 
 import ctypes
+from datetime import datetime, timezone
 import hashlib
 import json
 import logging
@@ -1052,6 +1053,20 @@ def _voce(it):
             "minuti_restanti": round((durata - posizione) / 600_000_000) if durata else None}
 
 
+def _ultima_riproduzione(item):
+    """Ordina le riprese per data completa, mantenendo l’ordine API a parità."""
+    valore = (item.get("UserData") or {}).get("LastPlayedDate")
+    if not isinstance(valore, str) or not valore:
+        return float("-inf")
+    try:
+        data = datetime.fromisoformat(valore[:-1] + "+00:00" if valore.endswith("Z") else valore)
+        if data.tzinfo is None:
+            data = data.replace(tzinfo=timezone.utc)
+        return data.timestamp()
+    except (ValueError, OverflowError, OSError):
+        return float("-inf")
+
+
 def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
@@ -1073,6 +1088,9 @@ def attivita_jellyfin():
         prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi}"], token)
     except RuntimeError:
         prossimi = []
+    # Resume può contenere due episodi parziali della stessa serie. Home e scheda
+    # scelgono la prima voce, quindi deve essere la visione più recente.
+    continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
     return {"visti": [_voce(i) for i in visti], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": _non_visti(uid, token, campi)}
 

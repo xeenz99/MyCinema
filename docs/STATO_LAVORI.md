@@ -4,13 +4,19 @@
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.15. Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Candidata applicativa [6151ca2](https://github.com/xeenz99/MyCinema/commit/6151ca2). Integrate le direttive e le evidenze remote fino a c7d7856. [986d62c](https://github.com/xeenz99/MyCinema/commit/986d62c) è il commit esatto del collaudo; rispetto a 6151ca2 cambiano soltanto documenti. |
-| Blocco corrente | P1: candidata beta.15 #1087 verde. Protezione registro e nuova stagione #1088/#1089 verdi; inventario copie in verifica sul ramo isolato. Collaudo domestico differito. |
+| Blocco corrente | P1: #1087 candidata precedente verde; #1088/#1089/#1090 verdi sul ramo isolato. Pronto per revisione indipendente. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | Candidata 986d62c: #1087 12/12, Jellyfin #505 e audit #141 verdi. Ramo isolato: #1088/#1089 7/7 eseguiti, installer e APK saltati; nuova CI 90b7a3d da verificare. Non integrate le modifiche del ramo. |
+| Prove | Candidata 986d62c: #1087 12/12, Jellyfin #505 e audit #141 verdi. Ramo isolato: #1088/#1089/#1090 7/7 eseguiti ciascuno, installer e APK saltati. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Verificare esito definitivo #1090, consegna P1 pronta per revisione indipendente (non ancora eseguita), integrare solo dopo esito positivo e ripetere gate completo. Diagnosi domestica differita; nessuna pubblicazione ora. |
+| Prossimo passo esatto | Revisione indipendente Claude sul commit 90b7a3d; integrare dopo esito positivo e ripetere gate completo. Diagnosi domestica differita; nessuna pubblicazione ora. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+
+## Esito definitivo #1090 — 17/12/2026
+
+- [#1090](https://github.com/xeenz99/MyCinema/actions/runs/49965920497) sul commit 90b7a3d: 7/7 job eseguiti con successo; installer e APK saltati per ramo di sviluppo. Log Windows: 2026-12-17T03:15:46.1769091Z test_copie_nella_stessa_identita_locale (prove.prove_riconciliazione_serie.ProveRiconciliazione.test_copie_nella_stessa_identita_locale) ... ok; 2026-12-17T03:15:46.2864297Z test_nuova_stagione_dopo_riconciliazione (prove.prove_riconciliazione_serie.ProveRiconciliazione.test_nuova_stagione_dopo_riconciliazione) ... ok; 2026-12-17T03:15:48.4773501Z Ran 548 tests in 33.254s. Nessuna prova fallita segnalata dai job.
+- Confronto 986d62c → hardening 737ffc4: ROADMAP.md, docs/STATO_LAVORI.md. Candidata applicativa precedente non alterata. Le proposte wizard/PIN sono solo documentali.
+- Le tre modifiche P1 del ramo isolato sono pronte per la revisione indipendente di Claude; nessuna integrazione effettuata. Non dichiarare l'intero rilascio pronto: nuova suite integrale con installer/APK dopo integrazione, autorizzazione gate, backup domestico su volume distinto, diagnosi Jellyfin e collaudo reale ancora pendenti. Nessuna pubblicazione o intervento sul PC.
 
 ## Audit compatibile con CI — backup del registro TMDB (17/12/2026)
 

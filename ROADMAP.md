@@ -27,10 +27,10 @@ Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E
 | Priorità | Riscontro | Stato/prossimo passo |
 |---|---|---|
 | P1 | L’attacco dei giganti: 2/25 vs 1/25; ripresa E03 corretta | GET Jellyfin e registro locale in sola lettura: E02 risulta visto su Jellyfin ma ha reset locale datato successivo all’ultima visione. Al nuovo riscontro E01/E03 visti localmente. Conservare il reset; nessun recupero forzato. Eventuale modifica del reset soltanto con scelta esplicita dell’utente. |
-| P1 | Dexter S01E01 compare in Continua a guardare senza ripresa Jellyfin | Confermato NextUp con posizione 0 e Played=false, assente da Resume. Filtro condiviso web/desktop: NextUp richiede un episodio precedente visto e non resettato. Riprese reali conservate. 12 prove mirate locali verdi; CI da acquisire. |
-| P2 | Death Note appare in Continua a guardare con ritardo | Corretto il timer Home che aggiornava solo la cache. Refresh non concorrente e silenzioso. Prove Node verdi; ritardo effettivo ancora da misurare. |
+| P1 | Dexter S01E01 compare in Continua a guardare senza ripresa Jellyfin | Confermato NextUp con posizione 0 e Played=false, assente da Resume. Filtro condiviso web/desktop: NextUp richiede un episodio precedente visto e non resettato. Riprese reali conservate. 12 prove mirate locali e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50185903842) verdi. |
+| P2 | Death Note appare in Continua a guardare con ritardo | Corretto il timer Home che aggiornava solo la cache. Refresh non concorrente e silenzioso. Prove Node e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50186129727) verdi; ritardo effettivo ancora da misurare. |
 | P2 | Flash grafico ancora presente dopo chiusura e ritorno in primo piano | Home aggiornata senza azzerare lo scroll, con risposte obsolete scartate. Verifica grafica pendente. Correzione del salto scroll già confermata. |
-| P4 | Mettere in pausa temporaneamente il video durante il trascinamento della barra | Implementata pausa con ripresa soltanto se era attiva e stessa sessione. Prove pointercancel e autoplay verdi in locale; CI pendente. |
+| P4 | Mettere in pausa temporaneamente il video durante il trascinamento della barra | Implementata pausa con ripresa soltanto se era attiva e stessa sessione. Prove pointercancel e autoplay verdi in locale. [CI cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50186238952) fallita solo a 390 px per Correggi identificazione alto 21 px. Ripetere solo il job fallito; nessun controllo indebolito. |
 
 ## Necessario per la 1.8.0 stabile
 

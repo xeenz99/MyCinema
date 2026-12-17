@@ -1,12 +1,14 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — collaudo reale beta.17 (18/12/2026)
+## Checkpoint attivo — consegna ChatGPT (quota 9%, 18/12/2026)
 
-- Ultima pubblicata beta.17 su `dc2739c`, [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17); gate autorizzato solo per beta.17.
-- Esiti utente verdi: ripresa TV ↔ S24, avvio circa 2 s, countdown durante trascinamento, stagione/scroll/ripresa, volume/luminosità/PiP Android, intro e prossimo episodio TV.
-- P1 Attack on Titan 2/25 vs 1/25: lettura GET del profilo attivo e storico locale, E02 ha reset datato successivo all’ultima visione Jellyfin; E01/E03 presenti al nuovo riscontro. Ripresa E03 confermata dall’utente. Preservare il reset; nessuna modifica a dati o cronologia.
-- P1 Dexter S01E01: assente da Resume, presente in NextUp con posizione zero/Played=false. `visti.voci_continua` filtra i prossimi delle serie senza episodio precedente visto, usato da web e desktop. Riprese reali e reset preservati. 12 test locali verdi (ripresa/reset). [CI Dexter](https://github.com/xeenz99/MyCinema/actions/runs/50185903842) in corso.
-- P2 Death Note in ritardo, flash grafico ancora presente; P4 pausa durante trascinamento. Home: il timer aggiornava soltanto la cache, la vista restava vecchia; refresh silenzioso e non concorrente, senza reset scroll. Due prove Node verdi; CI da acquisire. Prossimo passo: verifica CI e collaudo grafico, P4 pausa durante trascinamento implementata: riparte solo per sessione originaria e se era in riproduzione, anche su cancel. Due prove Node verdi; CI da acquisire. Modello Sol High. Nessun riavvio o accesso in scrittura a Jellyfin, nessuna nuova beta autorizzata; data da stabilire.
+- Ramo `hardening/stabilita-1.7.x`, ultimo applicativo `8611178`, ultima pubblicata [beta.17](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17) su `dc2739c`. Nessuna nuova beta autorizzata; data da stabilire.
+- Collaudo utente verde: TV ↔ S24, avvio circa 2 s, countdown durante trascinamento, stagione/scroll/ripresa, volume/luminosità/PiP Android, intro e prossimo episodio TV.
+- P1 Attack on Titan 2/25 vs 1/25: GET e registro locale in sola lettura confermano E02 con reset datato successivo all’ultima visione Jellyfin. E01/E03 presenti al nuovo riscontro. Ripresa E03 confermata. Conservare il reset; eventuale modifica intenzionale soltanto per scelta utente.
+- P1 Dexter: E01 non in Resume, presente in NextUp a posizione zero/Played=false. `04e5713` filtra NextUp senza precedente visto non resettato, condiviso web/desktop; 12 prove locali e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50185903842) verdi.
+- P2 Home ritardo/flash: `a283bb7` refresh silenzioso e non concorrente, aggiornamento della vista dal timer, risposte obsolete scartate. Due prove Node e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50186129727) verdi. Misura reale ancora pendente.
+- P4 `8611178`: pausa durante trascinamento e ripresa soltanto se era in riproduzione, stessa sessione. Due prove Node verdi; [CI cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50186238952) fallita solo web 390 px: `04_film@390`, Correggi identificazione alto 21 px; Windows, web412, schermate e giro verdi. [Lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50186239081) verde; APK/installer saltati. Causa grafica non provata; non ridurre controlli.
+- Consegna: nessuna CI pendente, nessuna modifica locale non salvata. Prossimo passo esatto (Sol High): analizzare il job 154771725554 e ripetere soltanto il job fallito (intermittenza già nota); se si ripete, diagnosticare CSS/prontezza DOM. Poi collaudo grafico reale flash/Death Note e P4. File: `core/visti.py`, `core/ui_web.py`, `ui/pagine_media.py`, `ui_web/app.js`, `prove/prove_ripresa_episodio.py`, `prove/prove_player_sessione_web.py`. Nessun reset, riavvio o scrittura domestica.
 
 ### Consegne precedenti
 

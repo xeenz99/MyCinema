@@ -4,17 +4,26 @@
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata definitiva 1.8.0-beta.15 su [bee09f4](https://github.com/xeenz99/MyCinema/commit/bee09f4). Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Storico Jellyfin 0352337, player 5f8db1b, SQLite bc83a89 e prova di ripristino a82c8a2. Precedente candidata 144dc8b preservata su archivio/beta.15-pre-traguardo-a. |
-| Blocco corrente | Tre correzioni verificate e integrate, gate adeguato alla sola beta.15. [Suite integrale #1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) e [diagnostica #82](https://github.com/xeenz99/MyCinema/actions/runs/50043565653) in corso. Rilascio previsto venerdì 18/12, soggetto alle verifiche obbligatorie. |
+| Blocco corrente | Tre correzioni integrate e verificate (3/3), gate adeguato alla sola beta.15. Collaudo automatico e verifica dei pacchetti completati. Rilascio previsto venerdì 18/12, dopo le verifiche domestiche. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | [#1092](https://github.com/xeenz99/MyCinema/actions/runs/50033912043), [#1093](https://github.com/xeenz99/MyCinema/actions/runs/50041809437), [#1095](https://github.com/xeenz99/MyCinema/actions/runs/50043012729), ciclo di vita #509 e audit #145 verdi. Sette scenari locali del gate passati. Backup e ripristino sintetici preservano registro TMDB, alias, gruppo e posizione Jellyfin pendente. |
-| File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
-| Problemi aperti | Collaudo completo #1096 e verifica degli artefatti nuovi. Venerdì 18/12 restano il backup domestico su volume distinto, la diagnosi in sola lettura dopo la visione e il collaudo domestico previsto. Nessun tag o rilascio anticipato. |
-| Prossimo passo esatto | Seguire #1096 e #82 e verificare installer/APK associati a bee09f4. Riprendere in parallelo la copertura del backup TMDB nel traguardo A senza cambiare la candidata. Prima della pubblicazione nel giorno previsto verificare backup, Issue, stato della visione e controlli obbligatori. |
-| Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+| Prove | GitHub [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) 12/12 e [diagnostica #82](https://github.com/xeenz99/MyCinema/actions/runs/50043565653) verdi su bee09f4. Verifiche locali mirate, sette scenari sintetici del gate e una prova isolata del backup e ripristino del registro TMDB. |
+| File interessati | core/streaming.py, core/visti.py, core/player.py, core/ui_web.py, core/android.py, core/archivio_db.py e prove collegate. Gate in .github/workflows/pubblica-beta.yml, note in NOVITA.md e CHANGELOG.md. Prova separata in prove/prove_backup.py. |
+| Problemi aperti | Il 18/12 restano il backup domestico verificato su volume distinto, il riscontro in sola lettura dopo la visione e il collaudo domestico previsto. Tag v1.8.0-beta.15 assente. |
+| Prossimo passo esatto | Venerdì, dopo la visione, verificare backup domestico, riscontro Jellyfin e collaudo previsto. Ricontrollare Issue gravi e pacchetti su bee09f4, quindi pubblicare con il gate autorizzato se tutti i requisiti sono soddisfatti. Verificare download e hash pubblici. Per la roadmap, proseguire con le misure P3 in VM e integrare la nuova prova TMDB dopo il rilascio. |
+| Modello consigliato | Sol Medium per la preparazione e il rilascio. Sol High se emerge una regressione sull’identità o sui progressi. |
 
 ## Candidata definitiva beta.15 · preparazione del 17/12/2026
 
 L’utente ha approvato l’integrazione delle tre correzioni e l’ammissione della sola beta.15 al gate, con rilascio da predisporre per venerdì 18 dicembre. La candidata precedente resta disponibile su [archivio/beta.15-pre-traguardo-a](https://github.com/xeenz99/MyCinema/tree/archivio/beta.15-pre-traguardo-a). Il commit bee09f4 aggiunge la sola versione autorizzata alla lista e aggiorna le note. Il collaudo mantiene controlli, migrazioni, backup, rollback e pacchetti previsti. Nessuna modifica alla libreria domestica.
+
+La suite #1096 e la diagnostica #82 sono verdi sul commit `bee09f4140d9ffbe4104db2d13095a9091c5ffde`. Verificati in GitHub Actions Windows, Edge a 390 e 412 px, schermate, giro, backup, ripristino, rollback, build e aggiornamenti dalla 1.7.3, 1.7.9, 1.7.14 (ultima stabile) e beta.14 (ultima prova). Nessuna Issue aperta al controllo del 17/12.
+
+| Pacchetto scaricato da #1096 | Verifica locale | SHA-256 del file |
+|---|---|---|
+| [Installer Windows](https://github.com/xeenz99/MyCinema/actions/runs/50043565802/artifacts/17111226278) | PE valido, versione prodotto 1.8.0-beta.15, 65.763.534 byte | `8b2f1c9be0ac5ce29415a8350e662cf2c851c844acc11c60ad0db9813ebf5ac8` |
+| [APK Android](https://github.com/xeenz99/MyCinema/actions/runs/50043565802/artifacts/17109468953) | Archivio integro, manifest, codice e risorse presenti, 63.424 byte | `8c75cc100880e30b446246f9d8a9b89d712ff7367fc011dae7b0f4448432c827` |
+
+In parallelo, sul ramo [codex/traguardo-a-backup-tmdb](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb), la prova locale [2f21c63](https://github.com/xeenz99/MyCinema/commit/2f21c63) ha verificato il backup e il ripristino di scelta TMDB, alias, gruppo e posizione Jellyfin pendente con dati temporanei e separazione dei volumi simulata. Nessun backup domestico eseguito in questa sessione.
 
 ## Avvio traguardo A · storico Jellyfin e baseline P3
 

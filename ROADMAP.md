@@ -1,10 +1,14 @@
 # MyCinema · roadmap approvata verso la 1.8.0
 
-**Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata e ottimizzazione delle prove locali.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Le attività nuove sono tutte allo 0% di implementazione. Il P1 già integrato ha il collaudo automatico verde. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico con tutti i requisiti e le decisioni. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
+**Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata e ottimizzazione delle prove locali.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 ## Candidata beta.15 · decisione separata
 
-La candidata 144dc8b riunisce i duplicati TMDB verificati conservando copie e progressi. [#1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247) ha 12/12 job verdi, con installer e APK già verificati. La beta.15 resta sospesa. Per il rilascio restano collaudo domestico previsto, riscontro in sola lettura della voce Junior High dopo la visione, backup pre-beta su volume distinto, gate autorizzato e controlli obbligatori sulla candidata. L’esito di questa beta e l’approvazione della roadmap sono decisioni distinte.
+La candidata definitiva `bee09f4` riunisce i duplicati TMDB verificati conservando copie e progressi e include tre correzioni del traguardo A approvate per la beta.15. [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) ha 12/12 job verdi, con installer e APK scaricati e verificati. La precedente candidata `144dc8b` resta su [archivio/beta.15-pre-traguardo-a](https://github.com/xeenz99/MyCinema/tree/archivio/beta.15-pre-traguardo-a). Il rilascio previsto per il 18/12 richiede ancora backup pre-beta verificato su volume distinto, collaudo domestico e riscontro in sola lettura di Junior High dopo la visione.
+
+- **Storico Jellyfin, player e cache SQLite:** correzioni integrate nella candidata e suite superata. Le prove PC, telefono e TV sui dispositivi domestici restano da svolgere.
+- **Backup del registro TMDB:** prova di ripristino isolata passata, salvata sul [ramo dedicato](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb) per l’integrazione successiva al rilascio.
+- **Prove locali:** [baseline e inventario di isolamento](docs/BASELINE-PROVE-LOCALI.md) aggiornati. Restano misurazione in VM, implementazione dell’esecutore e confronto con la suite di riferimento.
 
 ## Necessario per la 1.8.0 stabile
 

@@ -1128,6 +1128,19 @@ class ProveFineVisione(unittest.TestCase):
                 t.join(3)
             p.chiudi_tutte()
 
+    def test_chiusura_attesa_non_confonde_fallimento_con_successo(self):
+        for esiti, atteso in [([False, False], False), ([False, True], True)]:
+            with self.subTest(esiti=esiti):
+                p = GestorePlayer()
+                sid = "a" * 32
+                self._sessione(p, sid)
+                try:
+                    with patch.object(p, "_riporta", side_effect=esiti) as invio, patch.object(p, "_stop_encoding"):
+                        self.assertIs(p.chiudi(sid, 130, attendi=True), atteso)
+                        self.assertEqual(invio.call_count, 2)
+                finally:
+                    p.chiudi_tutte()
+
     def test_chiusura_prima_del_primo_fotogramma_non_registra_visione(self):
         p = GestorePlayer()
         try:

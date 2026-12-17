@@ -83,3 +83,4 @@ if __name__ == "__main__":
     prova_stop_prima_dello_spostamento()
     prova_stop_durante_copia_preserva_originale_e_parziale()
     print("3 prove arresto sicuro Raccolta superate")
+# Sonda temporanea del selettore: storico e raccolta.

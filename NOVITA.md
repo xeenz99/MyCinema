@@ -1,3 +1,32 @@
+# Novità della versione 1.8.0-beta.17
+
+## Correzioni
+
+- Le conferme degli episodi visti da Jellyfin vengono riconciliate anche se il titolo compare con grafie diverse. Un vecchio completamento non annulla un reset manuale. Una nuova visione confermata può aggiornare il conteggio.
+- Il player mantiene la posizione durante i tentativi consecutivi, anche a 0:00, e sospende l’autoplay mentre si trascina la barra. La scheda serie conserva stagione e scorrimento.
+- Su Android il ponte dei comandi del telefono è limitato alla pagina MyCinema configurata. La pagina offline mostra la conferma in italiano o inglese dopo il comando di risveglio.
+- Le impostazioni conservano le revoche delle sessioni web. L’installer scaricato viene verificato prima della scrittura.
+
+## Prove automatiche
+
+- In sviluppo sono passate le regressioni mirate su storico, reset, ripresa e chiusura del player. Il collaudo integrale è registrato nello [stato dei lavori](docs/STATO_LAVORI.md).
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa la beta dopo la pubblicazione, tramite l’avviso di aggiornamento o scaricando l’[installer Windows](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.17/MyCinema_Setup_1.8.0-beta.17.exe) e l’[APK Android](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.17/MyCinema_Android_1.8.0-beta.17.apk).
+
+1. **PC, prioritario.** Apri **Serie TV → L’attacco dei giganti → Stagione 1**. Confronta gli episodi già visti con quelli dello stesso account in Jellyfin, includendo quelli assenti dal disco. Segnala un conteggio incongruente o una ripresa cambiata senza aver guardato nulla.
+2. **TV e telefono, prioritario.** Nel client Jellyfin fermati a un minuto riconoscibile. Sul telefono apri **Home → Continua a guardare** con lo stesso account. Verifica episodio e posizione. Torna indietro, chiudi il video e riaprilo. Segnala eventuali cambi di episodio o di posizione.
+3. **PC, prioritario.** Su un episodio di prova trascina la barra vicino ai titoli di coda e tienila premuta. Il prossimo episodio deve attendere. Se appare **Riprova**, usalo e verifica che il player riparta dal punto scelto.
+4. **PC, facoltativo.** Su un episodio sacrificabile seleziona **Segna come non visto**. Una rilettura di Jellyfin deve conservare il reset. Guarda nuovamente l’episodio fino in fondo e verifica che la nuova visione sia registrata.
+5. **Android, facoltativo.** Durante un video prova volume e PiP. Se il PC è già offline e Wake on LAN è configurato, verifica che **Sveglia il PC** mostri la conferma. Segnala eventuali comandi assenti o inefficaci.
+
+## Problemi noti
+
+Il caso domestico intermittente di seek/ripresa e il recupero dei visti di L’attacco dei giganti non sono ancora confermati sul campo. Restano da verificare PiP, aggiornamento in-place dell’APK e interfaccia TV sui dispositivi reali. Per una segnalazione indica versione, dispositivo, lingua, passaggi e risultato effettivo, omettendo dati personali.
+
+---
+
 # Novità della versione 1.8.0-beta.16
 
 ## Novità

@@ -1,6 +1,10 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.17, AndroidX e aggiornamenti
+## Checkpoint attivo — candidata 1.8.0-beta.17
+
+- Priorità utente: concludere il blocco corrente e collaudare la candidata senza aprire nuovi interventi. Ultima pubblicata beta.16. Nessun accesso al server/rete domestici. Pubblicazione in attesa di autorizzazione.
+- AndroidX e aggiornamenti inclusi. Firma v2 verificata con apksigner su beta.16 e APK di `0da646e`, con lo stesso certificato. Windows fixture canonica: [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50172677464). Rimane la verifica del pacchetto della candidata esatta.
+- Attività pregresse di questo blocco:
 
 - Ramo `hardening/stabilita-1.7.x`, base documentale `9339924`, ultimo applicativo `0da646e`, ultima pubblicata beta.16. Gate invariato. Data beta.17 da definire; collaudo integrale stimato 12–16 minuti dall'avvio della candidata.
 - `05900a7`, `0da646e`: ponte AndroidX limitato a origine e frame principale, facciata compatibile con il PC precedente, snapshot per volume e risveglio offline. Node e sintassi JS passati. APK AndroidX iniziale compilato, certificato estratto pari a beta.16. Verifica crittografica con apksigner e upgrade in-place pendenti.

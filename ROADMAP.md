@@ -16,6 +16,10 @@ La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è
 
 Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E03 in NextUp. Il primo episodio espone i segmenti Intro e Outro. Restano aperti la verifica del comportamento sul client TV, il passaggio effettivo della ripresa tra dispositivi, Safari iPhone e il menu Altro nell’app Android nativa.
 
+## Beta.17 · candidata per il collaudo reale
+
+Priorità al collaudo della candidata con storico Jellyfin, reset, ripresa, seek/retry e sincronizzazione. Nuovi blocchi sospesi. Conservare cronologia e progressi; nessun accesso al server domestico durante la visione. Pubblicazione subordinata all’autorizzazione dell’utente e al gate.
+
 ## Necessario per la 1.8.0 stabile
 
 P0 è riservata ai problemi critici. L’audit non ne ha confermati. I rischi P1 sotto devono essere riprodotti in sicurezza o esclusi con evidenza documentata. I riferimenti A e B indicano due traguardi di collaudo dopo beta.15, nell’ordine dei blocchi. Tag e numeri verranno scelti in base al gate autorizzato. Ogni traguardo richiede collaudo del commit, backup, verifica di installer/APK, aggiornamento e ritorno alla versione precedente. Per la stabile restano revisione indipendente, periodo di prova e autorizzazione esplicita previsti da AGENTS.md.

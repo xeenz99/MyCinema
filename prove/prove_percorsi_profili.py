@@ -40,6 +40,15 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(visti._file(), str(legacy))
         self.assertIn("film-a", visti.carica()["film"])
 
+    def test_legacy_usa_lo_stesso_profilo_della_risoluzione_del_percorso(self):
+        legacy = self.root / "visti.json"
+        legacy.write_text("{}", encoding="utf-8")
+        principale = dict(profili.attivo(), dati_migrati=False)
+        secondo = dict(profili.elenco()[1], dati_migrati=True)
+        with patch.object(profili, "attivo", side_effect=[principale, secondo]) as attivo:
+            self.assertEqual(visti._file(), str(legacy))
+        attivo.assert_called_once_with()
+
     def test_profili_secondari_non_leggono_i_file_legacy(self):
         (self.root / "visti.json").write_text(
             json.dumps({"film": {"privato-a": {"nome": "Privato A"}}}), encoding="utf-8")

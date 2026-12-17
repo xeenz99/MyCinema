@@ -32,3 +32,23 @@ Le misure sono arrotondate dagli orari delle API GitHub. Campione singolo. Per s
 4. Prima di introdurre riutilizzo di preparazione o cache, verificare invalidazione per commit, dipendenze e fixture. Il risultato di una vecchia prova non sostituisce la sua esecuzione. Workflow di rilascio invariati.
 
 **Stato.** Misura CI e inventario di isolamento completati. Restano misure locali in VM, prima implementazione dell’esecutore e prova di parità. Nessun benchmark sul PC domestico durante la visione.
+
+## Campione della beta.15 e primo esecutore
+
+Nel [collaudo #1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) della beta.15, 12/12 job sono verdi. Il tempo osservato è **372 s** dal primo inizio all’ultima conclusione e **1.724 s** cumulativi, contro 372 s e 1.846 s del campione #1091. I campioni descrivono i runner GitHub, con carichi e disponibilità variabili.
+
+Sul ramo codex/esecutore-prove-p3, il primo esecutore gestisce quattro gruppi qualificati: sorgenti web, versioni, storico Jellyfin e ripristino. Crea una directory privata per ogni gruppo con profilo, cache, dati e temporanei separati. Avvia un processo per gruppo, con uno o due esecutori contemporanei. In Windows un Job Object termina anche i discendenti. Le prove qualificate bloccano tramite audit hook le connessioni e l’avvio di programmi dalla libreria standard Python. Le directory separate e l’hook sono misure per fixture già esaminate. I controlli che usano servizi, browser reali, ADB o installer richiedono un ambiente di sistema isolato.
+
+```powershell
+python -B prove/esegui_locali.py rapida
+python -B prove/esegui_locali.py mirata --gruppo storico --gruppo ripristino --lavoratori 2
+python -B prove/esegui_locali.py completa --lavoratori 1
+python -B prove/esegui_locali.py completa --lavoratori 2
+python -B -m unittest -v prove.prove_esecutore_locale
+```
+
+La modalità completa esegue tutto il catalogo locale qualificato. Il collaudo di pubblicazione continua a richiedere la suite GitHub completa. Il rapporto JSON e i log dei gruppi rimangono nella directory temporanea indicata dal comando. Controllare durata, codice d’uscita, identificativi dei casi e motivi di skip prima di confrontare le esecuzioni.
+
+Su Windows con Python 3.14.11, **64/64** prove verdi, zero skip, stessi identificativi nel processo aggregato di riferimento e nei processi separati con uno e due esecutori. Un campione leggero ha richiesto 1,3535 s con un esecutore e 0,8411 s con due. I tempi comprendono l’avvio dei processi. Tre regressioni dedicate hanno verificato isolamento, propagazione dell’errore, timeout, terminazione del discendente e validazione degli argomenti. La prova SQLite autonoma è stata esclusa dal catalogo unittest perché il suo ingresso separato produceva zero casi scoperti e l’esecutore ha correttamente segnalato errore.
+
+**Prossimo passo.** In una VM Windows eseguire cinque confronti a freddo e cinque a caldo con lo stesso catalogo e le stesse dipendenze, confrontando i casi prima dei tempi. Quindi qualificare l’ingresso autonomo SQLite e valutare browser e fixture di servizio in VM con limiti di risorse. L’idoneità della suite completa e l’obiettivo prestazionale restano da determinare.

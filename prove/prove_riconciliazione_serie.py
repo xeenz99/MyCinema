@@ -99,6 +99,92 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
         self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
 
+
+    def test_nuova_stagione_dopo_riconciliazione(self):
+        def metadati(*_):
+            sc = scheda()
+            sc["_embedded"]["episodes"].extend(
+                {"season": 2, "number": ep, "airdate": "2017-04-01", "name": f"Episodio {ep}"}
+                for ep in range(1, 13))
+            return sc
+
+        prima = self.scansiona(metadati)
+        self.assertEqual(len(prima), 1)
+        identita = prima[0]["nome"]
+        registro_prima = self.registro.read_bytes()
+        voce = {"tipo": "episodio", "percorso": self.primo[3], "stagione": 1, "episodio": 3,
+                "percentuale": 86, "posizione_s": 1200}
+        dati = self._dati(prima, [voce])
+        sid = dati.home()["anime"][0]["id"]
+        cartella = self.radice / "Anime" / ORIGINALE / "Stagione 02"
+        cartella.mkdir(parents=True)
+        nuovi = {}
+        for ep in range(1, 10):
+            p = cartella / f"{ORIGINALE} - S02E{ep:02d}.mkv"
+            p.write_bytes(f"stagione 2 episodio {ep}".encode())
+            nuovi[ep] = str(p)
+            p.with_suffix(".nfo").write_text("metadati", encoding="utf-8")
+        # Stessa istanza web dopo un nuovo inventario, con ripresa ancora attiva.
+        for lookup in (metadati, lambda *_: None, metadati):
+            with self.subTest(lookup=lookup):
+                aggiornata = self.scansiona(lookup)
+                dati.arc().analisi = aggiornata
+                self.assertEqual(len(aggiornata), 1)
+                unica = aggiornata[0]
+                self.assertEqual(unica["nome"], identita)
+                self.assertEqual(len(unica["locale"][1]), 25)
+                self.assertEqual(unica["locale"][2], nuovi)
+                home = dati.home()
+                self.assertEqual(len(home["anime"]), 1)
+                breve = home["anime"][0]
+                self.assertEqual(breve["id"], sid)
+                self.assertEqual((breve["episodi"], breve["visti"], breve["disponibili_da_vedere"]),
+                                 (34, 2, 32))
+                self.assertEqual({s["n"]: s["hai"] for s in breve["per_stagione"]}, {1: 25, 2: 9})
+                self.assertEqual(len(home["continua"]), 1)
+                self.assertEqual((home["continua"][0]["st"], home["continua"][0]["ep"],
+                                  home["continua"][0]["pct"]), (1, 3, 86))
+                self.assertEqual(dati.percorso({"serie": sid, "st": 1, "ep": 3}), self.primo[3])
+                self.assertEqual(dati.percorso({"serie": sid, "st": 2, "ep": 9}), nuovi[9])
+        self.assertEqual(self.registro.read_bytes(), registro_prima)
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 34)
+        self.assertEqual(len(list(self.radice.rglob("*.nfo"))), 9)
+
+
+
+    def test_copie_nella_stessa_identita_locale(self):
+        originale = Path(self.primo[3])
+        seconda = originale.with_suffix(".mp4")
+        seconda.write_bytes(b"seconda copia")
+        accessorio = originale.with_suffix(".nfo")
+        accessorio.write_text("metadati", encoding="utf-8")
+        inventario = {}
+        locali, _ = media.libreria(str(self.radice), inventario=inventario)
+        nome = next(n for n, st in locali.items() if 3 in st[1])
+        copie = inventario[nome][(1, 3)]
+        self.assertEqual(set(copie), {str(originale), str(seconda)})
+        self.assertEqual(copie[0], locali[nome][1][3])
+        # La stessa identità conserva le copie anche quando non viene riconciliata con altre.
+        separate = self.scansiona(lambda n, *a: scheda(11 if n == nome else 12))
+        s = next(s for s in separate if s["nome"] == nome)
+        self.assertEqual(set(media.percorsi_episodio(s, 1, 3)), set(copie))
+        # Dopo la riconciliazione, tre copie reali, ma sempre 25 episodi univoci.
+        terza = self.file(ORIGINALE, [3])[3]
+        serie = self.scansiona(lambda *_: scheda())
+        self.assertEqual(len(serie), 1)
+        s = serie[0]
+        self.assertEqual(len(s["locale"][1]), 25)
+        self.assertEqual(set(media.percorsi_episodio(s, 1, 3)), set(copie) | {terza})
+        dati = self._dati(serie, [{"tipo": "episodio", "percorso": str(seconda),
+                                   "stagione": 1, "episodio": 3, "percentuale": 86}])
+        self.assertEqual(dati.percorso({"serie": dati._id_serie(s), "st": 1, "ep": 3}), str(seconda))
+        self.assertEqual(dati.home()["anime"][0]["episodi"], 25)
+        self.assertTrue(all(Path(p).is_file() for p in set(copie) | {terza}))
+        self.assertTrue(accessorio.is_file())
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+
+
     def test_sovrapposizione_conserva_copie_e_riprende_dal_percorso_giusto(self):
         copia = self.file(ORIGINALE, [3])[3]
         serie = self.scansiona(lambda *_: scheda())
@@ -166,6 +252,33 @@ class ProveRiconciliazione(unittest.TestCase):
               patch("core.sonno.titoli_recenti", return_value=set())):
             self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
         self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+
+    def test_registro_gruppi_non_valido_blocca_pulizia(self):
+        self.scansiona(lambda *_: scheda())
+        d = visti.carica()
+        for nome, numeri in ((ERRATO, self.primo), (ORIGINALE, self.secondo)):
+            d["serie"][catalogo.chiave(nome)]["episodi"].update({f"1x{n}": "manuale" for n in numeri})
+        residua = "Serie residua"
+        cartella = self.radice / "Anime" / residua
+        cartella.mkdir()
+        accessorio = cartella / "serie.nfo"
+        accessorio.write_text("test", encoding="utf-8")
+        d["serie"][catalogo.chiave(residua)] = {"nome": residua, "episodi": {"1x1": "manuale"}}
+        visti.salva(d)
+        with (patch.object(pulizia_visti, "stato", return_value={"tieni": []}),
+              patch("core.sonno.titoli_recenti", return_value=set())):
+            # Un registro valido ma senza gruppi non cambia la pulizia ordinaria.
+            self.registro.write_text("{}", encoding="utf-8")
+            self.assertTrue(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True))
+            self.assertIn(str(accessorio), {x["percorso"] for x in pulizia_visti.residui_serie_finite(str(self.radice))})
+            # JSON sintatticamente valido ma schema gruppi danneggiato.
+            for registro in ('{"gruppi_serie": []}', '{"gruppi_serie": {"11": {"nomi": []}}}', "{"):
+                self.registro.write_text(registro, encoding="utf-8")
+                with self.subTest(registro=registro):
+                    self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
+                    self.assertEqual(pulizia_visti.residui_serie_finite(str(self.radice)), [])
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+        self.assertTrue(accessorio.is_file())
 
 
 if __name__ == "__main__":

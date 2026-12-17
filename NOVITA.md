@@ -7,23 +7,27 @@
 ## Correzioni
 
 - Risolto il duplicato di Attack on Titan dopo «Correggi identificazione». MyCinema conta ogni episodio una volta. Se Jellyfin ha una ripresa su una seconda copia, usa quel percorso.
-- La pulizia automatica esclude le cartelle appena riconciliate perché una singola cartella può rappresentare solo parte della serie.
+- La pulizia automatica esclude le cartelle appena riconciliate perché una singola cartella può rappresentare solo parte della serie. Se il registro delle identificazioni non è leggibile o ha uno schema non valido, sospende la proposta di pulizia automatica e dei residui.
+- Conservate anche più copie dello stesso episodio nella stessa identità locale; il conteggio resta per episodio univoco.
 
 ## Prove automatiche eseguite durante lo sviluppo
 
-- Verificati con una libreria di prova i gruppi complementari e sovrapposti, le opere distinte, il riavvio, lo storico senza file, due profili e la pulizia automatica.
+- Verificati con una libreria di prova i gruppi complementari e sovrapposti, le opere distinte, le nuove scansioni, lo storico senza file, due profili e la pulizia automatica.
+- [Collaudo di sviluppo #1090](https://github.com/xeenz99/MyCinema/actions/runs/49965920497): 548 prove unitarie, 7 job eseguiti con successo; installer e APK esclusi sul ramo di sviluppo. Verificati registro danneggiato, crescita della seconda stagione e più copie dello stesso episodio. Il nuovo collaudo integrale della candidata integrata è ancora da completare.
 
 ## COSA PROVARE
 
-Prima di installare fai un backup da MyCinema. Usa lo stesso profilo su tutti i dispositivi.
+Prima di installare verifica un backup da MyCinema su un volume distinto. Non aggiornare durante la riproduzione. Mantieni disattivata la cancellazione automatica e usa lo stesso profilo su tutti i dispositivi.
 
-1. **PC**, prioritario. Apri **Anime → L’attacco dei giganti**. Deve comparire una sola scheda. Se la libreria è identica alla segnalazione, controlla **25 sul PC, 2 visti e Continua S01E03**. Riavvia MyCinema e ripeti dopo una nuova scansione. Segnala se ricompare la seconda scheda o se manca un episodio.
-2. **Telefono** e **TV**, prioritario. Riproduci S01E03 sulla TV e fermati dopo qualche minuto. Apri la scheda sul telefono e riprendi. Verifica che tornino lo stesso episodio e lo stesso punto. Segnala eventuali salti di posizione.
-3. **PC**, facoltativo. Confronta le cartelle dei due gruppi e verifica che video e sottotitoli siano ancora presenti. Se erano presenti due copie di un episodio, controlla entrambe le cartelle.
+1. **PC**, prioritario. Apri **Anime → L’attacco dei giganti**. Deve comparire una sola scheda. Confronta i conteggi per stagione con i file effettivi: nell'ultima segnalazione erano attesi 25 episodi della stagione 1 e 9 della stagione 2 se i file sono ancora gli stessi. Verifica i visti e il punto di ripresa più recente, non imporre il valore iniziale 2 visti/S01E03. A visione conclusa, riavvia MyCinema e ripeti dopo una nuova scansione. Segnala se ricompare la seconda scheda o se manca un episodio.
+2. **Telefono** e **TV**, prioritario. Riproduci l'episodio attuale sulla TV e fermati dopo qualche minuto. Apri la scheda sul telefono e riprendi. Verifica che tornino lo stesso episodio e lo stesso punto. Segnala eventuali salti di posizione.
+3. **PC**, facoltativo. Confronta le cartelle dei due gruppi e verifica che video e sottotitoli siano ancora presenti. Se erano presenti due copie di un episodio, controlla entrambi i percorsi.
+4. **PC**, prioritario. Dopo l'arrivo autorizzato di nuovi episodi, controlla Anime → scheda della serie → stagione interessata. Deve aggiornarsi la stessa scheda, senza nuovi duplicati, mantenendo la cronologia.
+5. **TV/Jellyfin**, prioritario. Verifica in sola lettura se Junior High appare ancora vuota ma segnata vista. Non eliminare la voce e non modificarne i visti: il problema richiede una diagnosi distinta.
 
 ## Problemi noti
 
-Il riaggancio dei dati di visione è stato verificato con Jellyfin simulato. Una corrispondenza incerta o due ID TMDB diversi richiedono una verifica con «Correggi identificazione». Le cartelle riconciliate sono escluse dalla pulizia automatica.
+Il riaggancio dei dati di visione è stato verificato con Jellyfin simulato; collaudo fisico ancora da effettuare. La voce Junior High vuota nel catalogo Jellyfin non è stata corretta; revisione indipendente differita al 21 dicembre. Una corrispondenza incerta o due ID TMDB diversi richiedono una verifica con «Correggi identificazione». Le cartelle riconciliate sono escluse dalla pulizia automatica.
 
 ## Novità della 1.8.0-beta.14
 

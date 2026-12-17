@@ -11,6 +11,7 @@ Non cancello mai niente da solo: chiedo sempre. Di base i file vanno nel Cestino
 
 import ctypes
 import json
+import logging
 import os
 import re
 import time
@@ -317,7 +318,12 @@ def residui_serie_finite(cartella):
     if not cartella or not os.path.isdir(cartella):
         return []
     from core import identificazioni
-    riconciliate = {catalogo.chiave(n) for g in identificazioni.gruppi_serie().values() for n in g["nomi"]}
+    try:
+        gruppi = identificazioni.gruppi_serie(rigoroso=True)
+    except (OSError, ValueError, TypeError):
+        logging.warning("Pulizia residui sospesa: registro delle identificazioni non valido")
+        return []
+    riconciliate = {catalogo.chiave(n) for g in gruppi.values() for n in g["nomi"]}
     tieni = {os.path.normcase(p) for p in stato()["tieni"]}
     d = visti.carica()
     viste = {k for k, v in (d.get("serie") or {}).items() if (v or {}).get("episodi")}
@@ -384,6 +390,11 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     from core import identificazioni, sonno
     if not cartella or not os.path.isdir(cartella):
         return []
+    try:
+        gruppi = identificazioni.gruppi_serie(rigoroso=True)
+    except (OSError, ValueError, TypeError):
+        logging.warning("Pulizia automatica sospesa: registro delle identificazioni non valido")
+        return []
     s = stato()
     tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
     pendenti = identificazioni.percorsi_protetti()
@@ -394,7 +405,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
 
     dormivi = sonno.titoli_recenti()
     d = visti.carica()
-    riconciliate = {n for g in identificazioni.gruppi_serie().values() for n in g["nomi"]}
+    riconciliate = {n for g in gruppi.values() for n in g["nomi"]}
     serie, _ = media.libreria(cartella)
     out = []
     for nome, stagioni in serie.items():

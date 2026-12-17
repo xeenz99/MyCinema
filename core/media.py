@@ -43,7 +43,14 @@ def libreria(cartella, online=False, inventario=None):
                 libreria.anime.add(nome)
             primo, ultimo = int(m.group(5)), int(m.group(6) or m.group(5))
             for ep in range(primo, ultimo + 1):
-                serie.setdefault(nome, {}).setdefault(st, {})[ep] = locali[rel][1]
+                percorso = locali[rel][1]
+                serie.setdefault(nome, {}).setdefault(st, {})[ep] = percorso
+                if inventario is not None:
+                    copie = inventario.setdefault(nome, {}).setdefault((st, ep), [])
+                    # Conserva tutte le copie, con la scelta precedente della libreria al primo posto.
+                    if percorso in copie:
+                        copie.remove(percorso)
+                    copie.insert(0, percorso)
             continue
         m = RE_FILM_NUOVO.match(nuovo)
         if m:

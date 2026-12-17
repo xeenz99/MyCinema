@@ -85,12 +85,14 @@ def _gruppi(dati):
             raise ValueError("Gruppo di serie non valido")
     return gruppi
 
-def gruppi_serie():
-    """Alias verificati per ID TMDB, condivisi senza toccare i dati dei profili."""
+def gruppi_serie(*, rigoroso=False):
+    """Alias verificati per ID TMDB; la pulizia richiede una lettura valida."""
     with _BLOCCO:
         try:
             return dict(_gruppi(_lettura()))
         except (OSError, ValueError, TypeError):
+            if rigoroso:
+                raise
             return {}
 
 

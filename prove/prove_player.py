@@ -233,6 +233,32 @@ class ProvePlayer(unittest.TestCase):
                 streaming._indice_jellyfin()
             self.assertIs(streaming._indice, iniziale)
 
+    def test_info_errore_identita_non_avvia_ricerca_o_flusso(self):
+        for exc, codice in ((TimeoutError("TOKEN-PRIVATO"), 503),
+                            (RuntimeError("TOKEN-PRIVATO"), 502)):
+            with self.subTest(codice=codice):
+                with patch("core.player.streaming.token_attivo", return_value="token"), \
+                     patch("core.player.streaming._id_utente", side_effect=exc), \
+                     patch.object(self.p, "_resolve") as ricerca, \
+                     patch.object(self.p, "_json") as richiesta:
+                    with self.assertLogs("root", level="WARNING") as registro:
+                        with self.assertRaises(ErrorePlayer) as errore:
+                            self.p.info(None, "film", "film")
+                    self.assertEqual(errore.exception.codice, codice)
+                    self.assertNotIn("TOKEN-PRIVATO", str(errore.exception))
+                    self.assertNotIn("TOKEN-PRIVATO", "\n".join(registro.output))
+                    ricerca.assert_not_called()
+                    richiesta.assert_not_called()
+
+    def test_info_profilo_cambiato_prima_della_ricerca(self):
+        with patch("core.player.streaming.token_attivo", side_effect=["token1", "token2"]), \
+             patch("core.player.streaming._id_utente", return_value="u1"), \
+             patch.object(self.p, "_resolve") as ricerca:
+            with self.assertRaises(ErrorePlayer) as errore:
+                self.p.info(None, "film", "film")
+            self.assertEqual(errore.exception.codice, 403)
+            ricerca.assert_not_called()
+
     def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
         default = {

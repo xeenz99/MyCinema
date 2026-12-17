@@ -1,11 +1,10 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — audit prove completato
+## Checkpoint attivo — player verso beta.17
 
-- Hardening @ 1623f2a: [suite integrale](https://github.com/xeenz99/MyCinema/actions/runs/50150753206) 12/12, 603 unitari con tre skip POSIX. Diagnostica e ciclo di vita verdi. Installer, APK e prove di aggiornamento verificati. Ultima release beta.16 invariata.
-- [Audit A1–A5](AUDIT_PROVE.md#validazione-finale--audit-completato) concluso, gate intatto. Tre sonde selettore validate per gruppi; il misto ignoto conferma full ma WebView2 ha fallito due volte su quel ramo. La suite definitiva ha passato anche il controllo della finestra reale.
-- Node: nuovo harness passato su più runner con timeout a 10 s, causa storica non confermata. Conservati 204 casi ripetuti e aggiunti tre casi portabili; i test POSIX originali restano nel catalogo.
-- Prossimo passo roadmap: diagnosticare seek/retry intermittente S02E04 con fixture Jellyfin isolata, distinguendo risorsa non disponibile e sessione scaduta. Conservare posizione e cronologia. Riesame indipendente della stabile ancora pendente.
+- Base 6e957b6, audit chiuso, ultima beta pubblicata 1.8.0-beta.16. Gate invariato.
+- P1 seek/retry: Riprova condivide l'istantanea della chiusura, conserva lo zero esplicito, usa l'ultima posizione se il video ha perso i metadati e lascia decidere a Jellyfin se il video non è partito. Causa del caso S02E04 ancora da confermare.
+- Quattro prove Node mirate e sintassi JS verdi in locale. CI automatica sul ramo hardening con il nuovo selettore. Prossimo passo: leggere i test Windows/web della correzione, poi verificare autoplay durante interazione con la barra su fixture isolata.
 
 ### Consegne precedenti
 

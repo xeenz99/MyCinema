@@ -12,7 +12,7 @@ class ProvePassaggioEpisodio(unittest.TestCase):
             self.skipTest("Node non disponibile")
         sorgente = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         self.assertIn("await passaEpisodioPlayer(stato, info.prossimo, sganciaFlusso, avviaFlusso)", sorgente)
-        self.assertIn("stato.posizione = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);", sorgente)
+        self.assertIn("stato.posizione = posizioneAvvioPlayer(posizione, info);", sorgente)
         inizio = sorgente.index("function posizioneFinalePlayer(")
         fine = sorgente.index("async function apriPlayer(", inizio)
         inizio_chiusura = sorgente.index("async function chiudiPlayer(")
@@ -46,6 +46,8 @@ function prepara() {
   PLAYER = s;
 }
 async function prova() {
+  assert.equal(posizioneAvvioPlayer(0, {posizione_secondi: 480}), 0);
+  assert.equal(posizioneAvvioPlayer(null, {posizione_secondi: 480}), 480);
   prepara();
   const sgancia = () => {
     assert.equal(s.sid,null);

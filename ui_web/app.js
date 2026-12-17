@@ -1140,6 +1140,9 @@ function posizioneFinalePlayer(stato) {
   const salvata = Number(stato.posizione);
   return Number.isFinite(salvata) && salvata >= 0 ? salvata : null;
 }
+function posizioneAvvioPlayer(posizione, info) {
+  return Number.isFinite(posizione) && posizione >= 0 ? posizione : (Number(info.posizione_secondi) || 0);
+}
 async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
   if (stato.chiuso || stato.cambioEpisodio || stato.riprovaInCorso || !stato.sid) return;
   stato.cambioEpisodio = true;
@@ -1392,7 +1395,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const q = new URLSearchParams({ id: dati.film || dati.serie, tipo: dati.film ? "film" : "serie" });
     if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
     if (stato.audioEsplicito && stato.audio !== null) q.set("audio", String(stato.audio));
-    if (Number.isFinite(posizione) && posizione > 0) q.set("posizione", String(posizione));
+    if (Number.isFinite(posizione) && posizione >= 0) q.set("posizione", String(posizione));
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione) => {
@@ -1421,7 +1424,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
       titoloPlayer.textContent = stato.nome;
-      stato.posizione = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
+      stato.posizione = posizioneAvvioPlayer(posizione, info);
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
       if (!info.flusso) throw new Error(tr("web.flusso_non_disponibile", "The video stream is unavailable."));
@@ -1460,7 +1463,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.prossimo = info.prossimo && dati.serie ? info.prossimo : null;
       stato.prossimoAnnullato = false;
       video.addEventListener("loadedmetadata", () => {
-        const da = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
+        const da = posizioneAvvioPlayer(posizione, info);
         const durataAttesa = Number(info.durata_secondi) || 0;
         // Un flusso convertito può avere la timeline completa (tempi assoluti: si va a «da») oppure partire
         // già da «da» (tempi relativi: si somma lo scarto). Lo dice la durata del flusso rispetto a quella del titolo.
@@ -1484,9 +1487,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.chiuso || PLAYER !== stato || stato.riprovaInCorso || stato.cambioEpisodio) return;
     stato.riprovaInCorso = true;
     const sid = stato.sid;
-    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
-    stato.posizione = da;
     const finale = posizioneFinalePlayer(stato);
+    const da = finale ?? (stato.riproduzioneIniziata ? stato.posizione : null);
     // Scollega la vecchia sessione prima degli eventi pause/emptied: nessun ping tardivo.
     stato.sid = null;
     if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
@@ -2083,7 +2085,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     $('[data-azione="successivo"]', root).hidden = false;
     return;
   }
-  await avviaFlusso(riprendi || 0);
+  await avviaFlusso(riprendi > 0 ? riprendi : null);
 }
 // App installata e aperta dall'icona: è già a schermo intero, quindi niente richiesta a Chrome (e niente suo avviso
 // «trascina dall'alto…»). Basta bloccare l'orizzontale; il tasto Indietro chiude il player grazie a una voce di cronologia.

@@ -124,6 +124,32 @@ const reset = () => {
   assert.equal(stato.sid, "nuova");
 
   reset();
+  stato.offset = 0;
+  video.currentTime = 0;
+  const zero = riprova();
+  assert.deepEqual(chiuse, [["vecchia", 0]]);
+  attese.shift()();
+  await zero;
+  assert.deepEqual(avvii, [0]);
+
+  reset();
+  video.readyState = 0;
+  video.currentTime = 0;
+  const interrotto = riprova();
+  assert.deepEqual(chiuse, [["vecchia", 100]]);
+  attese.shift()();
+  await interrotto;
+  assert.deepEqual(avvii, [100]);
+
+  reset();
+  stato.riproduzioneIniziata = false;
+  const nonAvviato = riprova();
+  assert.deepEqual(chiuse, [["vecchia", null]]);
+  attese.shift()();
+  await nonAvviato;
+  assert.deepEqual(avvii, [null]);
+
+  reset();
   const c = riprova();
   stato.chiuso = true;
   attese.shift()();
@@ -153,8 +179,11 @@ const reset = () => {
   assert.equal(messaggi.length, 1);
 })().catch(err => { console.error(err); process.exitCode = 1; });
 """
-        risultato = subprocess.run([node, "-"], input=script, text=True,
-                                    capture_output=True, timeout=30, encoding="utf-8")
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            risultato = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                       capture_output=True, text=True, timeout=30, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
 
 

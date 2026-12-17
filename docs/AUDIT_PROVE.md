@@ -74,3 +74,68 @@ Prove generali Windows: 162, 152, 150, 157, 162 s (media 156,6 s; coda 4–5 s).
 ### Sicurezza web: approfondimento
 
 Le 14 funzioni di prove_sicurezza_ui_web.py usano handler e server simulati, richieste e cookie finti, orologio controllato e filesystem temporanei. Coprono binding locale, chiave, sessione telefonica, scadenze, origine, allowlist azioni, redazione dati, PIN/backoff concorrente e persistenza, percorsi opachi e statici. La prova dispatcher usa handler finti per tutti i p_*; non sostituisce le prove con dati e pagine reali in foto_web.py. Il test statici cerca stringhe sentinella, non dimostra l'assenza di tutti i segreti. Preservare entrambe le categorie nella selezione. Possibile miglioramento: test distinti per scadenza e origine, con controllo positivo e negativo; test end-to-end con server reale e credenziali esclusivamente sintetiche. Nessuna modifica alle protezioni o al codice applicativo.
+
+### Estensione inventario A1 — ricognizione statica dei 44 moduli restanti
+
+Base 65fae62, file letti dal repository. U = unittest; S = script/runner autonomo. Numero = metodi test_ o funzioni prova_ (— = runner con struttura differente, non zero scenari). Classificazione preliminare; fixture, asserzioni e tempi per singolo scenario ancora da approfondire. Nessun test eseguito in questo passaggio.
+
+| Modulo (prefisso prove_) | Tipo / numero | Requisito e dipendenze principali |
+|---|---|---|
+| accessibilita_web | U 29 | struttura JS/CSS, focus, layout; non sostituisce browser |
+| aggiorna_ora | U 6 | aggiornamenti, ui_web_pagine, arresto lavori e installer |
+| amministratore | U 3 | streaming, esito PowerShell elevato e cleanup |
+| analisi_spazio | S 5 | analisi_spazio, filesystem, limiti e interruzione |
+| android | U 15 | android, sincronizza, ADB simulato, timeout e stop |
+| arrivo_jellyfin | U 3 | streaming, rilettura libreria per nuovi file |
+| avvio_windows | U 8 | sfondo, segnale_launcher, avvio e segnali atomici |
+| avviso_beta | U 5 | notifiche_tel, rete simulata, riservatezza |
+| basso_regime | U 13 | coordinatore, sincronizza, streaming, attività, carico/stop |
+| cataloghi_it_en | U 2 | lingua, generi, controlla_traduzioni, persistenza |
+| catalogo | S — | catalogo, JSON e scrittura interrotta |
+| centro_controllo | S 5 | streaming, ui_web_pagine, rete e lavori |
+| cerca_globale | U 5 | TMDB, ui_web_pagine, ricerca locale/online |
+| consigli | U 9 | media, TMDB, impostazioni, raccomandazioni e storico |
+| cornice_web | U 4 | ApiFinestra, mock sincroni, trascinamento/fullscreen |
+| cronologia_copertine | U 1 | archivio, ui_web_pagine, copertine cronologia |
+| diagnostica | S 1 funzione prova_ | diagnostica, log, rotazione e riservatezza |
+| generi | S 7 | Dati/Pagine, ricerca bilingue e filtri server |
+| generi_italiano | U 4 | generi, normalizzazione e lingua |
+| identificazione_tmdb | U 16 | identificazioni, catalogo, media, streaming, visti, rinomina e rollback |
+| istanza_unica | U 4 | sfondo, socket/concorrenza, backup distinti |
+| limite_aggiornamenti | U 5 | aggiornamenti, lingua, cache/rate limit |
+| lingua_client_web | U 1 | JS reale estratto, Node, lingua e player |
+| migrazione | U 4 | migrazione DeviceDesk, temporanei, ripresa e precedenze |
+| monitor_risorse | S — | monitor_risorse, campionamento simulato |
+| nome_dispositivo | U 7 | ui_web, distinzione app/browser e sessioni |
+| persona | U 10 | TMDB, Pagine, ruoli e budget richieste |
+| pulizia_rimandata | U 4 | pulizia_visti, identificazioni, guardiano e visione |
+| raccolta | S 3 | raccolta, trasferimento interrotto e conservazione originale |
+| riposo_minuti | U 2 | impostazioni, streaming, Pagine, durata sonno |
+| rollback | U 21 | rollback, launcher, backup, profili, UI e recovery |
+| schermo_intero_pc | U 2 | ApiFinestra, thread/BeginInvoke simulato, idempotenza |
+| sintassi | U 2 | compilazione Python ricorsiva in directory temporanea |
+| stati_locandine | U 5 | archivio, catalogo, media, Dati, disponibilità e visti |
+| statistiche | U 3 | statistiche, date, durate e dati malformati |
+| tailscale | S 9 | tailscale, Pagine, PWA, subprocess simulato |
+| tecnico_beta3 | U 2 | Dati, cache Home e testo installer |
+| tema_jellyfin | U 9 | tema_jellyfin, Pagine, CSS utente e accesso |
+| uscite_extra | U 7 | TMDB, visti, Pagine, filtri e calendario |
+| vendor | U 2 | hash e licenze vendor web |
+| versioni | U 19 | aggiornamenti, rollback, launcher, canali e tag |
+| visti_telefono | U 2 | visti_telefono, notifiche, lingua, streaming |
+| windows | S — | integrazione multi-modulo, runner e report Windows |
+| launcher | U 35 | launcher, manifest, fallback, segnali, esecuzione |
+
+Ausiliari (9/9 censiti): controlla_pe.py (subsystem EXE), controlla_traduzioni.py (chiavi/segnaposto e CLI), finto_mycinema.py (fixture eseguibile avviatore), foto_web.py (server isolato, Edge, DOM e screenshot), schermo.py (risoluzione Windows), unisci_foto_web.py (aggregazione e completezza report), verifica_grafica.py (Playwright/Chromium), verifica_identificazione_grafica.py (flusso TMDB browser), verifica_riconciliazione_grafica.py (fixture riconciliazione e browser).
+
+Workflow (8/8 censiti): prove.yml (selettore, unitari, script, browser, report); prove-affidabilita-dati.yml (audit separato Windows); prove-ciclo-vita.yml (audit separato sicurezza/dati/lifecycle); prove-avviatore.yml (unitari e binari veri); installer.yml (build e collaudo installazione); apk.yml (build Android); diagnosi.yml (actionlint); pubblica-beta.yml (gate e pubblicazione). Non cambiare gli ultimi sette workflow.
+
+### A3 — duplicazioni e rischi del selettore
+
+- In prove.yml il discovery Windows cerca unittest.TestCase e la guardia __name__ == "__main__". Verificato sui nove file poi richiamati direttamente: rollback, tecnico_beta3, android, ciclo_vita, ui_profili, profili, percorsi_profili, backup, ripristino. Tutti soddisfano il discovery e terminano con unittest.main: candidati a evitare la seconda esecuzione nello stesso job di sviluppo, ma prima dimostrare stessa lista/esito dei casi, isolamento equivalente e reporting in presenza di fallimento; l'esecuzione in processo separato può rivelare contaminazioni. Non eliminare test o passaggi del gate integrale. CI 50126708950, job 154563062605, conferma esecuzione di tutti gli step pertinenti; non ancora misurato risparmio.
+- Non sono duplicati del discovery: sincronia, impostazioni, pulizia_visti, raccolta, archivio_db e prove_windows (runner autonomi). Conservare anche sicurezza_ui_web, tailscale e generi eseguiti nel job web. Gli audit separati affidabilita-dati e ciclo-vita ripetono varie suite ma conservano evidenza indipendente; avviatore/installer verificano anche binari reali. Nessun cambio a questi workflow.
+- Fullscreen: cornice_web verifica risposta sincrona e comando ignorato; schermo_intero_pc verifica thread asincrono, stato e idempotenza. Sovrapposizione solo parziale: mantenere entrambi. Sintassi: prove_sintassi copre ricorsivamente anche file fuori da core/ui; compileall e py_compile hanno scope diversi: non rimuovere senza confronto. Cataloghi: unitario invoca controlla(), CLI ha contratto di exit code distinto; mantenere il controllo.
+- Lacuna selettore: unknownCore attiva generic_core e solo backup/restore/settings/sqlite, non full; core/player.py, core/credenziali.py, core/profili.py e altri non classificati possono quindi saltare script funzionali pertinenti anche con unitari completi. Inoltre il job web lega sicurezza/Tailscale/generi alle schermate; separare logicamente le verifiche di sviluppo solo dopo mappa e test. Non classificare come noto un file senza dipendenze accertate. Modifiche UI mantengono browser e responsive pertinenti; ignoti/misti e candidata devono ricadere nel full secondo AGENTS.
+- Prossimo: costruire matrice conservativa e casi di regressione del selettore su ramo separato, includere file ignoti, player/profili, sicurezza, cambi misti e manuale/candidata. Misurare tempi per step e lista test effettiva; non modificare workflow sul ramo applicativo prima della prova. Nessuna CI avviata dal checkpoint documentale.
+
+Inventario preliminare: 72/72 moduli, 9/9 ausiliari, 8/8 workflow. A1 non chiusa (durate e mappa requisito/fixture/asserzioni dettagliata mancanti); A2 mutazioni confermate 15/15 in quattro esperimenti; A3 analisi statica duplicazioni avviata, nessuna deduplicazione integrata. A4/A5 non avviate.

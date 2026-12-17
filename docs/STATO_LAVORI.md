@@ -14,7 +14,9 @@
 
 - P1 sessioni web: login e revoca sotto lo stesso lock del registro; 15 controlli web locali verdi, inclusa regressione concorrente isolata. File: `core/impostazioni.py`, `core/ui_web.py`, `core/ui_web_pagine.py`, `prove/prove_sicurezza_ui_web.py`. Prossimo passo indipendente: delimitare il ponte WebView per origine/frame dopo la conferma CI.
 
-- P1 snapshot: salvataggi ordinari preservano il registro corrente; ordine lock profili → impostazioni per lettura e scrittura. In locale 7 prove impostazioni, 16 autenticazione profili e regressione login/revoca verdi su dati isolati. CI cumulativa da verificare.
+- P1 snapshot: salvataggi ordinari preservano il registro corrente; ordine lock profili → impostazioni per lettura e scrittura. In locale 7 prove impostazioni, 16 autenticazione profili e regressione login/revoca verdi su dati isolati. [CI su ac2a218](https://github.com/xeenz99/MyCinema/actions/runs/50156727265) in verifica; [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50156726994) e [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50156727127) verdi.
+
+- Android: confronta schema, host e porta; soltanto il frame principale può aprire HTTPS/HTTP esterno. Il test Java resta da eseguire su GitHub perché manca il JDK locale. Il ponte nativo richiede un intervento distinto: progettare il trasporto asincrono con origine e frame verificati e compatibilità per luminosità, volume, PiP e risveglio offline.
 
 ### Consegne precedenti
 

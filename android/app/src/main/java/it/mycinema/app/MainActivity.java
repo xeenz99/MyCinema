@@ -276,11 +276,13 @@ public class MainActivity extends Activity {
     private class Navigazione extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            String url = request.getUrl().toString();
+            Uri url = request.getUrl();
             String casa = prefs.getString(CHIAVE_INDIRIZZO, null);
-            if (casa != null && url.startsWith(origine(casa))) return false;
-            // tutto il resto (TMDB, GitHub, indirizzo https…) si apre fuori dall'app
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { /* niente */ }
+            NavigazioneWeb.Destinazione scelta = NavigazioneWeb.decidi(casa, url.toString(), request.isForMainFrame());
+            if (scelta == NavigazioneWeb.Destinazione.INTERNA) return false;
+            if (scelta == NavigazioneWeb.Destinazione.BROWSER) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, url)); } catch (Exception e) { /* niente */ }
+            }
             return true;
         }
 

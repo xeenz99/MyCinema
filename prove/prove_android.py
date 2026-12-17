@@ -1,9 +1,12 @@
 """Prove dei timeout e dell'interruzione cooperativa dei comandi ADB."""
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +21,48 @@ def setUpModule():
     ambiente = mock.patch.dict(os.environ, {"LOCALAPPDATA": cartella.name})
     ambiente.start()
     unittest.addModuleCleanup(ambiente.stop)
+
+
+class ProveNavigazioneWeb(unittest.TestCase):
+    def test_origine_e_apertura_esterna_del_frame_principale(self):
+        java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
+        javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")
+        java = shutil.which("java", path=str(java_home)) if java_home else shutil.which("java")
+        if not javac or not java:
+            self.skipTest("JDK non disponibile")
+        sorgente = (Path(QUI).parent / "android/app/src/main/java/it/mycinema/app/NavigazioneWeb.java")
+        with tempfile.TemporaryDirectory() as cartella:
+            prova = Path(cartella) / "ProvaNavigazione.java"
+            prova.write_text("""
+package it.mycinema.app;
+
+class ProvaNavigazione {
+    static void verifica(String casa, String url, boolean principale, NavigazioneWeb.Destinazione attesa) {
+        var scelta = NavigazioneWeb.decidi(casa, url, principale);
+        if (scelta != attesa) throw new AssertionError(url + ": " + scelta + ", attesa " + attesa);
+    }
+
+    public static void main(String[] args) {
+        var casa = "https://mycinema.test/";
+        var interna = NavigazioneWeb.Destinazione.INTERNA;
+        var browser = NavigazioneWeb.Destinazione.BROWSER;
+        var bloccata = NavigazioneWeb.Destinazione.BLOCCATA;
+        verifica(casa, "https://MYCINEMA.test:443/scheda", true, interna);
+        verifica("http://192.0.2.1:47672/", "http://192.0.2.1:47672/#/home", true, interna);
+        verifica(casa, "https://mycinema.test.example/", true, browser);
+        verifica(casa, "https://mycinema.test:4430/", true, browser);
+        verifica(casa, "http://mycinema.test/", true, browser);
+        verifica(casa, "https://github.com/", false, bloccata);
+        verifica(casa, "https://mycinema.test@other.test/", true, bloccata);
+        verifica(casa, "intent://mycinema.test/", true, bloccata);
+        verifica(casa, "file:///pagina.html", true, bloccata);
+    }
+}
+""", encoding="utf-8")
+            for comando in ([javac, "-d", cartella, str(sorgente), str(prova)],
+                            [java, "-cp", cartella, "it.mycinema.app.ProvaNavigazione"]):
+                risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
+                self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
 
 class ProcessoFinto:

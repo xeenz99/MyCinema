@@ -1,7 +1,13 @@
 """Casi conservativi del prototipo; non sostituiscono la CI end-to-end."""
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from prove.selettore_sviluppo import GRUPPI, seleziona
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from prove.selettore_sviluppo import GRUPPI, piano_git, percorsi_git, seleziona
 
 
 class ProveSelettoreSviluppo(unittest.TestCase):
@@ -27,13 +33,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                                    ("screen", "web", "giro", "adb"))
 
     def test_player_anche_browser_e_storico(self):
-        for file in ("core/player.py", "prove/prove_player_sessione_web.py",
+        for file in ("prove/prove_player.py", "prove/prove_player_sessione_web.py",
                      "prove/prove_passaggio_episodio.py"):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
                 self.assert_gruppi(p, ("web", "giro", "sync", "lifecycle", "cleanup",
                                        "backup", "restore", "sqlite"))
+
+    def test_player_applicativo_conserva_integrazione_completa(self):
+        self.assert_full(seleziona(["core/player.py"]))
 
     def test_accessi_e_profili_full_per_dipendenze_condivise(self):
         for file in ("core/credenziali.py", "core/profili.py", "core/ui_web.py",
@@ -100,6 +109,61 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         for file in ("", "/core/visti.py", "core/../core/visti.py",
                      "core//visti.py", "core\\visti.py"):
             self.assert_full(seleziona([file]), completa=True)
+
+    def test_diff_git_reale_singolo_misto_ignoto_candidata_e_rinomina(self):
+        with tempfile.TemporaryDirectory() as cartella:
+            root = Path(cartella)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Prova", "-c",
+                     "user.email=prova@example.invalid", *args],
+                    cwd=root, stderr=subprocess.PIPE, timeout=30,
+                ).decode("utf-8").strip()
+
+            def scrivi(nome, testo):
+                file = root / nome
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(testo, encoding="utf-8")
+
+            def commit():
+                git("add", "-A")
+                git("commit", "-m", "fixture")
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            scrivi("prove/prove_storico_jellyfin.py", "base")
+            scrivi("prove/prove_raccolta.py", "base")
+            base = commit()
+            scrivi("prove/prove_storico_jellyfin.py", "modifica")
+            singolo = commit()
+            p, file = piano_git(base, singolo, cwd=root)
+            self.assertEqual(file, ["prove/prove_storico_jellyfin.py"])
+            self.assertEqual(p, seleziona(file))
+            self.assertFalse(p["full"])
+            scrivi("prove/prove_raccolta.py", "modifica")
+            misto = commit()
+            p, file = piano_git(base, misto, cwd=root)
+            self.assertFalse(p["full"])
+            self.assert_gruppi(p, ("sync", "collection", "cleanup"))
+            scrivi("prove/prove_nuovo.py", "ignoto")
+            ignoto = commit()
+            self.assert_full(piano_git(base, ignoto, cwd=root)[0])
+            scrivi("core/versione.py", "candidata")
+            candidata = commit()
+            self.assert_full(piano_git(ignoto, candidata, cwd=root)[0], completa=True)
+            self.assert_full(piano_git(base, singolo, completa=True, cwd=root)[0], completa=True)
+            git("mv", "prove/prove_nuovo.py", "prove/prove_reset_visti.py")
+            rinomina = commit()
+            file = percorsi_git(candidata, rinomina, cwd=root)
+            self.assertCountEqual(file, ["prove/prove_nuovo.py", "prove/prove_reset_visti.py"])
+            self.assert_full(piano_git(candidata, rinomina, cwd=root)[0])
+
+    def test_diff_non_valido_non_seleziona_parziale(self):
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   side_effect=subprocess.CalledProcessError(1, ["git"])):
+            self.assert_full(piano_git("a" * 40, "b" * 40)[0], completa=True)
+        self.assert_full(piano_git("0" * 40, "b" * 40)[0], completa=True)
 
 
 if __name__ == "__main__":

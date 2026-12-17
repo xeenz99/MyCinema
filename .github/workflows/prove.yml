@@ -10,6 +10,7 @@ on:
       - "core/**"
       - "ui/**"
       - "ui_web/**"
+      - "lingue/**"
       - "MyCinema.py"
       - "launcher.py"
       - "installer/**"
@@ -52,71 +53,23 @@ jobs:
         run: |
           $completa = $true
           if ($env:BASE -and $env:BASE.Trim('0')) {
-            $file = git diff --name-only $env:BASE $env:GITHUB_SHA
+            $file = git diff --no-renames --name-only $env:BASE $env:GITHUB_SHA --
             if ($LASTEXITCODE) { throw "Confronto dei commit fallito" }
             $completa = [bool]($file -match '^(core/versione\.py|\.github/workflows/|android/|installer/|launcher\.py)')
           }
           "completa=$($completa.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Determina le verifiche necessarie
         id: changes
         shell: pwsh
+        env:
+          BASE: ${{ github.event.before }}
+          COMPLETA: ${{ steps.piano.outputs.completa }}
         run: |
-          $full = "${{ steps.piano.outputs.completa }}" -eq 'true'
-          $files = @()
-          if (-not $full) {
-            $base = "${{ github.event.before }}"
-            if ($base.Trim('0').Length -eq 0) { $full = $true }
-            else {
-              $files = @(git diff --name-only $base "${{ github.sha }}")
-              if ($LASTEXITCODE) { throw "Confronto dei commit fallito" }
-            }
-          }
-          function Has-File([string]$pattern) {
-            return [bool]($files | Where-Object { $_ -match $pattern } | Select-Object -First 1)
-          }
-          if (Has-File '^requisiti\.txt$') { $full = $true }
-          # Ogni file di prova non classificato impone il collaudo completo,
-          # anche quando nello stesso commit ci sono prove gia note.
-          $knownProofPattern = '^(prove/(prove_sincronia|prove_android|prove_ciclo_vita|prove_backup|prove_ripristino|prove_impostazioni|prove_profili|prove_percorsi_profili|prove_ui_profili|prove_archivio_db|prove_pulizia_visti|prove_raccolta|prove_windows|prove_accessibilita_web|prove_rollback|prove_tecnico_beta3|prove_storico_jellyfin|prove_reset_visti|prove_riconciliazione_serie|schermo|foto_web)\.py)$'
-          $unknownProof = [bool]($files | Where-Object { $_ -match '^prove/' -and $_ -notmatch $knownProofPattern } | Select-Object -First 1)
-          if ($unknownProof) { $full = $true }
-          # Storico e reset: unitari completi, sincronia, profili e pulizia dati,
-          # senza imporre screenshot se nessuna altra modifica li richiede.
-          $storico = Has-File '^(core/visti\.py|prove/(prove_storico_jellyfin|prove_reset_visti|prove_riconciliazione_serie)\.py)$'
-          $tecnico = $full -or (Has-File '^(launcher\.py|core/rollback\.py|core/ui_web\.py|installer/MyCinema\.iss|prove/prove_rollback\.py|prove/prove_tecnico_beta3\.py)$')
-          $sync = $full -or $storico -or (Has-File '^(core/(sincronizza|android|jellyfin)\.py|prove/prove_sincronia\.py)$')
-          $adb = $full -or (Has-File '^(core/(android|sincronizza)\.py|prove/prove_android\.py)$')
-          $lifecycle = $full -or $storico -or (Has-File '^\.github/workflows/') -or (Has-File '^(MyCinema\.py|core/(ciclo_vita|streaming|percorsi_profili)\.py|ui/(sincronizza_ui|pagine_media|impostazioni)\.py|prove/(prove_ciclo_vita|prove_ui_profili|prove_percorsi_profili)\.py)$')
-          $backup = $full -or (Has-File '^(core/backup\.py|prove/prove_backup\.py)$')
-          $restore = $full -or (Has-File '^(core/(backup|archivio_db|impostazioni|migrazione)\.py|prove/prove_ripristino\.py)$')
-          $settings = $full -or (Has-File '^(core/impostazioni\.py|ui/impostazioni\.py|prove/prove_impostazioni\.py)$')
-          $cleanup = $full -or $storico -or (Has-File '^(core/pulizia_visti\.py|prove/prove_pulizia_visti\.py)$')
-          $collection = $full -or (Has-File '^(core/raccolta\.py|prove/prove_raccolta\.py)$')
-          $sqlite = $full -or (Has-File '^(core/archivio_db\.py|prove/prove_archivio_db\.py)$')
-          $unknownCore = [bool]($files | Where-Object { $_ -match '^core/' -and $_ -notmatch '^(core/(sincronizza|android|jellyfin|backup|archivio_db|impostazioni|migrazione|percorsi_profili|ciclo_vita|versione|raccolta)\.py)$' } | Select-Object -First 1)
-          $genericCore = $unknownCore -and -not $full
-
-          if ($genericCore) { $backup = $true; $restore = $true; $settings = $true; $sqlite = $true }
-          $screen = $full
-          $web = $full -or (Has-File '^\.github/workflows/') -or (Has-File '^(core/(ui_web|ui_web_pagine|tailscale)\.py|ui_web/.*|prove/(foto_web|prove_accessibilita_web|prove_sicurezza_ui_web|prove_tailscale|prove_generi)\.py)$')
-          $giro = $full -or (Has-File '^(ui_web/app\.js|prove/foto_web\.py)$')
-          "full=$($full.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "generic_core=$($genericCore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "tecnico=$($tecnico.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "sync=$($sync.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "adb=$($adb.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "lifecycle=$($lifecycle.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "backup=$($backup.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "restore=$($restore.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "settings=$($settings.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "cleanup=$($cleanup.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "collection=$($collection.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "sqlite=$($sqlite.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "screen=$($screen.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "web=$($web.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "giro=$($giro.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "Suite completa: $full"
-          "File modificati: $($files -join ', ')"
+          python prove/selettore_sviluppo.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   installer:
     needs: piano
     if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'

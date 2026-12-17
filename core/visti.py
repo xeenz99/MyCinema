@@ -59,7 +59,16 @@ def _ep(st, ep):
 
 def _nomi_verificati(serie, indice=None):
     from core import identificazioni
-    gruppo = (indice if indice is not None else identificazioni.indice_gruppi_serie()).get(serie)
+    indice = indice if indice is not None else identificazioni.indice_gruppi_serie()
+    gruppo = indice.get(serie)
+    if gruppo is None and serie:
+        chiave = catalogo.chiave(serie)
+        # Il registro dei visti usa chiavi normalizzate; accetta la grafia
+        # alternativa soltanto se individua un unico gruppo verificato.
+        candidati = {tuple(sorted(v["nomi"])): v for n, v in indice.items()
+                     if chiave and catalogo.chiave(n) == chiave}
+        if len(candidati) == 1:
+            gruppo = next(iter(candidati.values()))
     return (gruppo["principale"], gruppo["nomi"]) if gruppo else (serie, (serie,))
 
 
@@ -140,14 +149,14 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     for voce in attivita.get("visti", []):
         if voce["tipo"] == "episodio" and voce.get("stagione") is not None and voce.get("episodio") is not None:
             nome, _ = _nomi_verificati(nome_serie(voce), indice)
-            visti_jellyfin.add((nome, voce["stagione"], voce["episodio"]))
+            visti_jellyfin.add((catalogo.chiave(nome), voce["stagione"], voce["episodio"]))
         elif voce["tipo"] == "film":
             film_visti.add(catalogo.chiave(voce["titolo"]))
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             nome = nome_serie(v)
             principale, _ = _nomi_verificati(nome, indice)
-            if (principale, v["stagione"], v["episodio"]) in visti_jellyfin:
+            if (catalogo.chiave(principale), v["stagione"], v["episodio"]) in visti_jellyfin:
                 continue
             voce = d["serie"].get(catalogo.chiave(nome))
             e = _ep(v["stagione"], v["episodio"])

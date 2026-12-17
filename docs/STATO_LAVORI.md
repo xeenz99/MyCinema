@@ -2,11 +2,13 @@
 
 ## Checkpoint attivo — candidata 1.8.0-beta.17
 
-- Candidata esatta `0abb522` su `hardening/stabilita-1.7.x`. Ultima pubblicata beta.16. [Suite integrale candidata](https://github.com/xeenz99/MyCinema/actions/runs/50174008224) in corso. Gate invariato. Pubblicazione in attesa di autorizzazione.
+- Candidata esatta `0abb522` su `hardening/stabilita-1.7.x`. Ultima pubblicata beta.16. [Suite integrale candidata](https://github.com/xeenz99/MyCinema/actions/runs/50174008224) verde 12/12. Gate invariato. Pubblicazione in attesa di autorizzazione.
 - Storico e reset Jellyfin da `4fac2ec`; seek, retry, ripresa, sincronizzazione e refresh del player integrati. In locale passate 34 prove isolate su riconciliazione, reset manuali, ripresa, storico e player. Nessun accesso al server domestico.
 - Completati ponte AndroidX, pagina offline IT/EN, verifica digest installer e staging dei sorgenti. Il mock di rollback Windows ora usa il percorso canonico, [CI fixture verde](https://github.com/xeenz99/MyCinema/actions/runs/50172677464). Le firme v2 di beta.16 e APK `0da646e` sono valide in apksigner e usano lo stesso certificato.
 - Precedente [CI AndroidX](https://github.com/xeenz99/MyCinema/actions/runs/50170964936): APK e interfaccia desktop nativa superati, job schermate fallito sul download di un’icona PWA. Icone verificate localmente tramite gestore statico (HTTP 200, PNG validi). [CI su 0da646e](https://github.com/xeenz99/MyCinema/actions/runs/50171743446): APK e schermate verdi, fallita la fixture Windows prima della correzione.
-- Prossimo passo: acquisire esito sul commit esatto, verificare gli artefatti installer/APK e la continuità del certificato. Collaudi fisici (Attack on Titan, PiP, wake, S02E04/S02E05) pendenti. Nuovi blocchi sospesi. Backup domestico da verificare su volume distinto prima di pubblicare. Note e prove reali in [NOVITA.md](../NOVITA.md). Tempo CI stimato 12–16 minuti dall’avvio.
+- Prossimo passo: attendere autorizzazione alla pubblicazione e al gate per il solo tag beta.17; prima di pubblicare verificare il backup domestico su volume distinto. Nessuna issue aperta al controllo. Collaudi fisici (Attack on Titan, PiP, wake, S02E04/S02E05) pendenti. Nuovi blocchi sospesi. Note e prove reali in [NOVITA.md](../NOVITA.md).
+
+- SHA-256 artefatti su `0abb522`: installer `faf688dad1dfb94ac60c3252fb91d8aa7b8cf08a701adb41cb973c0c18175850`, APK `e5846602e578570fad547a0126e3ed37a9ddc29ee07d22a8fa8b7f030524d7d5`. CI verde anche per aggiornamenti da 1.7.3, 1.7.9, 1.7.14, beta.16, backup e rollback.
 
 ### Consegne precedenti
 

@@ -18,7 +18,7 @@ Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E
 
 ## Beta.17 · candidata per il collaudo reale
 
-Priorità al collaudo della candidata con storico Jellyfin, reset, ripresa, seek/retry e sincronizzazione. Nuovi blocchi sospesi. Conservare cronologia e progressi; nessun accesso al server domestico durante la visione. Pubblicazione subordinata all’autorizzazione dell’utente e al gate.
+Priorità al collaudo della candidata con storico Jellyfin, reset, ripresa, seek/retry e sincronizzazione. Nuovi blocchi sospesi. Conservare cronologia e progressi; nessun accesso al server domestico durante la visione. Candidata `0abb522`: [12/12 job verdi](https://github.com/xeenz99/MyCinema/actions/runs/50174008224), installer e APK verificati. Pubblicazione subordinata all’autorizzazione dell’utente, al gate e alla verifica del backup su volume distinto.
 
 ## Necessario per la 1.8.0 stabile
 

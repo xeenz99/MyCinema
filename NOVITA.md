@@ -9,7 +9,7 @@
 
 ## Prove automatiche
 
-- In sviluppo sono passate le regressioni mirate su storico, reset, ripresa e chiusura del player. Il collaudo integrale è registrato nello [stato dei lavori](docs/STATO_LAVORI.md).
+- Superati 12 job su GitHub, inclusi storico, reset, ripresa, sincronizzazione, grafica, backup, rollback e installer. Verificati gli aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.16. Firma APK v2 verificata con lo stesso certificato della beta.16. [Collaudo della candidata](https://github.com/xeenz99/MyCinema/actions/runs/50174008224)
 
 ## COSA PROVARE
 

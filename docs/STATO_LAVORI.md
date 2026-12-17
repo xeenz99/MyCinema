@@ -15,6 +15,8 @@
 
 - Integrità aggiornamenti: installer verificato tramite digest SHA-256 dell'asset GitHub prima della scrittura, messaggi IT/EN. Quattro prove locali passate, incluso backup pre-beta. Rimangono staging sorgenti e continuità certificato APK. [CI ponte Android](https://github.com/xeenz99/MyCinema/actions/runs/50170964936) in corso.
 
+- Aggiornamento da sorgente: predispone e valida tutti i file prima delle sostituzioni. Ripristina i file già sostituiti se una scrittura fallisce; conserva le copie se il ripristino non riesce. Prove mirate passate. Il recupero automatico dopo arresto improvviso resta da progettare. [CI digest installer](https://github.com/xeenz99/MyCinema/actions/runs/50171227793) in corso.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

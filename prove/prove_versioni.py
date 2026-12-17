@@ -236,6 +236,54 @@ class ProveInstallazione(unittest.TestCase):
                 scarica.assert_not_called()
                 temporaneo.assert_not_called()
 
+    def test_sorgenti_archivio_incoerente_lascia_installazione_intatta(self):
+        import io
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "app.py"
+            file.write_bytes(b"versione precedente")
+            dati = io.BytesIO()
+            with zipfile.ZipFile(dati, "w") as archivio:
+                archivio.writestr("release/app.py", b"aggiornata")
+                archivio.writestr("release/APP.py", b"duplicata")
+            with self.assertRaisesRegex(RuntimeError, "conflitto"):
+                aggiornamenti._aggiorna_sorgenti(dati.getvalue(), cartella)
+            self.assertEqual(file.read_bytes(), b"versione precedente")
+
+    def test_sorgenti_errore_di_scrittura_ripristina_file_e_configurazione(self):
+        import io
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as cartella:
+            base = Path(cartella)
+            app = base / "app.py"
+            configurazione = base / "config.json"
+            app.write_bytes(b"versione precedente")
+            configurazione.write_bytes(b"configurazione locale")
+            dati = io.BytesIO()
+            with zipfile.ZipFile(dati, "w") as archivio:
+                archivio.writestr("release/app.py", b"aggiornata")
+                archivio.writestr("release/CONFIG.JSON", b"non deve sostituire i dati")
+                archivio.writestr("release/altro.py", b"nuovo file")
+            sostituisci = aggiornamenti.os.replace
+
+            def sostituisci_con_errore(src, dst):
+                if dst == base / "altro.py":
+                    raise PermissionError("blocco simulato")
+                sostituisci(src, dst)
+
+            with patch.object(aggiornamenti.os, "replace", side_effect=sostituisci_con_errore):
+                with self.assertRaises(PermissionError):
+                    aggiornamenti._aggiorna_sorgenti(dati.getvalue(), cartella)
+            self.assertEqual(app.read_bytes(), b"versione precedente")
+            self.assertEqual(configurazione.read_bytes(), b"configurazione locale")
+            self.assertFalse((base / "altro.py").exists())
+            aggiornamenti._aggiorna_sorgenti(dati.getvalue(), cartella)
+            self.assertEqual(app.read_bytes(), b"aggiornata")
+            self.assertEqual(configurazione.read_bytes(), b"configurazione locale")
+            self.assertEqual((base / "altro.py").read_bytes(), b"nuovo file")
+
     def test_aggiornamento_automatico_usa_funzioni_esistenti(self):
         # MyCinema.py chiama aggiornamenti.<nome>: ogni nome usato deve esistere nel modulo
         import ast

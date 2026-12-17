@@ -8,6 +8,7 @@
 
 import datetime as dt
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 import hashlib
 import io
 import json
@@ -15,6 +16,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -265,6 +267,78 @@ def _scarica(url, avanzamento=None):
     return buf.getvalue()
 
 
+def _aggiorna_sorgenti(dati, cartella):
+    """Prepara tutti i file prima di applicare le sostituzioni."""
+    cartella = Path(cartella).resolve()
+    esclusi = {nome.casefold() for nome in NON_TOCCARE}
+    staging = Path(tempfile.mkdtemp(prefix=".mycinema-aggiornamento-", dir=cartella))
+    conserva = False
+    try:
+        with zipfile.ZipFile(io.BytesIO(dati)) as archivio:
+            preparati = staging / "nuovi"
+            precedenti = staging / "precedenti"
+            elementi = archivio.infolist()
+            if not elementi:
+                raise RuntimeError("L'archivio della nuova versione è vuoto.")
+            radice = elementi[0].filename.split("/")[0]
+            destinazioni = {}
+            for elemento in elementi:
+                parti = elemento.filename.removesuffix("/").split("/")
+                if parti[0] != radice or any(
+                    not parte or parte in {".", ".."} or parte[-1] in ". "
+                    or any(c in parte for c in '\x00\\:<>|?"*')
+                    for parte in parti
+                ):
+                    raise RuntimeError("L'archivio contiene un percorso non valido.")
+                if elemento.is_dir():
+                    continue
+                relative = parti[1:]
+                if not relative:
+                    raise RuntimeError("L'archivio non contiene la cartella della nuova versione.")
+                if relative[0].casefold() in {".git", "dist", "build"} or relative[-1].casefold() in esclusi:
+                    continue
+                tipo = stat.S_IFMT(elemento.external_attr >> 16)
+                if tipo not in (0, stat.S_IFREG):
+                    raise RuntimeError("L'archivio contiene un elemento che non è un file.")
+                chiave = tuple(parte.casefold() for parte in relative)
+                dest = cartella.joinpath(*relative)
+                if chiave in destinazioni or dest.resolve() != dest:
+                    raise RuntimeError("L'archivio contiene destinazioni in conflitto.")
+                nuovo = preparati.joinpath(*relative)
+                nuovo.parent.mkdir(parents=True, exist_ok=True)
+                with archivio.open(elemento) as src, nuovo.open("xb") as out:
+                    shutil.copyfileobj(src, out)
+                copia = None
+                if dest.exists():
+                    copia = precedenti.joinpath(*relative)
+                    copia.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(dest, copia)
+                destinazioni[chiave] = (dest, nuovo, copia)
+
+        applicati = []
+        try:
+            for dest, nuovo, copia in destinazioni.values():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(nuovo, dest)
+                applicati.append((dest, copia))
+        except OSError:
+            for dest, copia in reversed(applicati):
+                try:
+                    if copia is None:
+                        dest.unlink()
+                    else:
+                        os.replace(copia, dest)
+                except OSError:
+                    conserva = True
+                    logging.error("Ripristino aggiornamento incompleto. Copie conservate in %s", staging)
+            if conserva:
+                raise RuntimeError("Ripristino incompleto dei file. Le copie precedenti sono nella cartella di aggiornamento.")
+            raise
+    finally:
+        if not conserva:
+            shutil.rmtree(staging, ignore_errors=True)
+
+
 def installa(info, avanzamento=None, log=print):
     """Scarica e installa. Le beta richiedono un backup verificato prima di qualsiasi modifica."""
     if info.get("beta"):
@@ -295,18 +369,7 @@ def installa(info, avanzamento=None, log=print):
     log(f"Scarico il codice di MyCinema {info['versione']}…")
     dati = _scarica(info["codice"], avanzamento)
     cartella = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with zipfile.ZipFile(io.BytesIO(dati)) as z:
-        nomi = z.namelist()
-        radice = nomi[0].split("/")[0] + "/"  # GitHub mette tutto dentro "proprietario-repo-hash/"
-        for n in nomi:
-            rel = n[len(radice):]
-            if not rel or n.endswith("/") or os.path.basename(rel) in NON_TOCCARE or rel.startswith((".git/", "dist/", "build/")):
-                continue
-            dest = os.path.join(cartella, *rel.split("/"))
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with z.open(n) as src, open(dest + ".nuovo", "wb") as out:
-                shutil.copyfileobj(src, out)
-            os.replace(dest + ".nuovo", dest)
+    _aggiorna_sorgenti(dati, cartella)
     log("File aggiornati.")
     pyw = sys.executable.replace("python.exe", "pythonw.exe")
     return [pyw, os.path.join(cartella, "MyCinema.py")]

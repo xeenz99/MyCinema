@@ -2,21 +2,11 @@
 
 ## Checkpoint attivo — candidata 1.8.0-beta.17
 
-- Priorità utente: concludere il blocco corrente e collaudare la candidata senza aprire nuovi interventi. Ultima pubblicata beta.16. Nessun accesso al server/rete domestici. Pubblicazione in attesa di autorizzazione.
-- AndroidX e aggiornamenti inclusi. Firma v2 verificata con apksigner su beta.16 e APK di `0da646e`, con lo stesso certificato. Windows fixture canonica: [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50172677464). Rimane la verifica del pacchetto della candidata esatta.
-- Attività pregresse di questo blocco:
-
-- Ramo `hardening/stabilita-1.7.x`, base documentale `9339924`, ultimo applicativo `0da646e`, ultima pubblicata beta.16. Gate invariato. Data beta.17 da definire; collaudo integrale stimato 12–16 minuti dall'avvio della candidata.
-- `05900a7`, `0da646e`: ponte AndroidX limitato a origine e frame principale, facciata compatibile con il PC precedente, snapshot per volume e risveglio offline. Node e sintassi JS passati. APK AndroidX iniziale compilato, certificato estratto pari a beta.16. Verifica crittografica con apksigner e upgrade in-place pendenti.
-- `0a6c9e1`: digest installer GitHub verificato prima della scrittura; messaggi IT/EN. Digest presenti su 1.7.9, ultima stabile 1.7.14 e beta.16. `aac7b0e`: staging e ripristino dopo errori di scrittura per aggiornamenti da sorgente. Sei prove locali mirate passate. Recupero automatico dopo arresto improvviso da implementare.
-- Collaudi GitHub: [AndroidX](https://github.com/xeenz99/MyCinema/actions/runs/50170964936), [digest installer](https://github.com/xeenz99/MyCinema/actions/runs/50171227793), [staging sorgenti](https://github.com/xeenz99/MyCinema/actions/runs/50171443916), [cumulativa esatta](https://github.com/xeenz99/MyCinema/actions/runs/50171743446), [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50171742709), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50171743048). Esiti conclusivi in corso di acquisizione.
-- Pendenti su dispositivo/emulatore: PiP, tasti volume, luminosità, pagina offline e wake, APK/PC di versioni miste, upgrade APK. Pendenti domestici precedenti: S02E04/S02E05 seek/retry e misura del rendering; nessun intervento sul PC reale.
-- Prossimo passo (Astra High): acquisire l'esito cumulativo e verificare la firma del relativo APK contro beta.16 con `apksigner verify --print-certs`. Proseguire con journal e recupero dopo arresto durante la sostituzione dei sorgenti. File principali: `MainActivity.java`, `ponte_web.js`, `ui_web/sw.js`, `core/aggiornamenti.py`. Audit prove chiuso; [WebView2 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50167442271) ereditato.
-
-- CI staging iniziale: il mock non intercettava la destinazione canonica del runner Windows. Allineata la radice della fixture al percorso risolto, mantenute le verifiche di errore e ripristino. CI ponte iniziale: APK/installer e prova finestra desktop verdi; job schermate fallito per download icona PWA. Causa dell'intermittenza da confermare sulla cumulativa.
-
-- Risveglio offline: la pagina generata usava una variabile disponibile solo nel service worker. Inserito il testo tradotto nella risposta, con quattro combinazioni IT/EN e ponte vecchio/AndroidX superate in Node. Il certificato estratto coincide con beta.16 anche nell'APK `0da646e`.
-- [CI fixture canonica](https://github.com/xeenz99/MyCinema/actions/runs/50172677464) in corso. Su `0da646e`: Android, installer, schermate e mobile verdi; Windows ha ripetuto l'errore del mock precedente alla correzione. Icone PWA verificate localmente tramite il gestore statico (HTTP 200, PNG validi a 192/512 px).
+- Candidata esatta `0abb522` su `hardening/stabilita-1.7.x`. Ultima pubblicata beta.16. [Suite integrale candidata](https://github.com/xeenz99/MyCinema/actions/runs/50174008224) in corso. Gate invariato. Pubblicazione in attesa di autorizzazione.
+- Storico e reset Jellyfin da `4fac2ec`; seek, retry, ripresa, sincronizzazione e refresh del player integrati. In locale passate 34 prove isolate su riconciliazione, reset manuali, ripresa, storico e player. Nessun accesso al server domestico.
+- Completati ponte AndroidX, pagina offline IT/EN, verifica digest installer e staging dei sorgenti. Il mock di rollback Windows ora usa il percorso canonico, [CI fixture verde](https://github.com/xeenz99/MyCinema/actions/runs/50172677464). Le firme v2 di beta.16 e APK `0da646e` sono valide in apksigner e usano lo stesso certificato.
+- Precedente [CI AndroidX](https://github.com/xeenz99/MyCinema/actions/runs/50170964936): APK e interfaccia desktop nativa superati, job schermate fallito sul download di un’icona PWA. Icone verificate localmente tramite gestore statico (HTTP 200, PNG validi). [CI su 0da646e](https://github.com/xeenz99/MyCinema/actions/runs/50171743446): APK e schermate verdi, fallita la fixture Windows prima della correzione.
+- Prossimo passo: acquisire esito sul commit esatto, verificare gli artefatti installer/APK e la continuità del certificato. Collaudi fisici (Attack on Titan, PiP, wake, S02E04/S02E05) pendenti. Nuovi blocchi sospesi. Backup domestico da verificare su volume distinto prima di pubblicare. Note e prove reali in [NOVITA.md](../NOVITA.md). Tempo CI stimato 12–16 minuti dall’avvio.
 
 ### Consegne precedenti
 

@@ -61,6 +61,36 @@ class ProveStoricoJellyfin(unittest.TestCase):
             salva.assert_not_called()
         self.assertIn("1x1", d["serie"]["animediprova"]["episodi"])
 
+    def test_copia_vista_prevale_con_grafie_diverse_della_stessa_chiave(self):
+        # I due nomi hanno la stessa chiave in visti.json: una copia non vista
+        # non deve sottrarre la conferma positiva dell'altra copia.
+        vista = dict(episodio("copia-vista", True), SeriesName="Anime di prova")
+        altra = dict(episodio("altra-copia", False), SeriesName="ANIME.DI.PROVA")
+        with patch.object(streaming, "_richiesta", side_effect=[
+                {"Items": [vista], "TotalRecordCount": 1},
+                {"Items": [altra], "TotalRecordCount": 1}]):
+            attivita = streaming.attivita_jellyfin()
+        d = {"serie": {}, "film": {}, "tolti": {}}
+        with patch.object(visti, "carica", return_value=d), patch.object(visti, "salva") as salva:
+            self.assertEqual(visti.unisci_jellyfin(attivita), 1)
+            salva.assert_called_once()
+        self.assertEqual(visti.episodi_visti(d, "Anime di prova"), {(1, 1)})
+
+    def test_copia_non_vista_di_altra_serie_non_protetta(self):
+        vista = dict(episodio("copia-vista", True), SeriesName="Anime di prova")
+        altra = dict(episodio("altra-serie", False), SeriesName="Anime distinto")
+        with patch.object(streaming, "_richiesta", side_effect=[
+                {"Items": [vista], "TotalRecordCount": 1},
+                {"Items": [altra], "TotalRecordCount": 1}]):
+            attivita = streaming.attivita_jellyfin()
+        d = {"serie": {"animedistinto": {"nome": "Anime distinto",
+                                        "episodi": {"1x1": "2026-12-17"}}},
+             "film": {}, "tolti": {}}
+        with patch.object(visti, "carica", return_value=d), patch.object(visti, "salva"):
+            visti.unisci_jellyfin(attivita)
+        self.assertEqual(visti.episodi_visti(d, "Anime di prova"), {(1, 1)})
+        self.assertEqual(visti.episodi_visti(d, "Anime distinto"), set())
+
     def test_cache_per_server_profilo_account_e_nessun_blocco_dopo_errore(self):
         a = ("server-a", "profilo-a", "uid-a")
         b = ("server-a", "profilo-b", "uid-a")

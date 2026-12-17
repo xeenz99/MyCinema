@@ -1,4 +1,38 @@
-# Novità della versione 1.8.0-beta.15
+# Novità della versione 1.8.0-beta.16
+
+## Novità
+
+- La scheda serie aggiorna i visti e il prossimo episodio dopo che Jellyfin conferma la chiusura del player e MyCinema rilegge i dati. La scheda conserva la stagione selezionata e la posizione di scorrimento.
+
+## Correzioni
+
+- Passando all’episodio successivo, MyCinema invia a Jellyfin la posizione dell’episodio appena chiuso e avvia il nuovo video con i suoi dati.
+- Un episodio segnato a mano come da vedere può tornare visto dopo una nuova visione confermata da Jellyfin. Un vecchio completamento non annulla il reset.
+- Se due serie condividono un titolo, MyCinema usa il percorso dell’episodio per distinguere la ripresa. La scheda cerca il primo episodio riprendibile tra quelli suggeriti da Jellyfin.
+- Una risposta Jellyfin arrivata durante un cambio di profilo o credenziale non può associare l’account al profilo subentrato.
+
+## Prove automatiche eseguite durante lo sviluppo
+
+- Chiusura e passaggio episodio, separazione delle posizioni, timeout, reset manuali e conservazione della cronologia verificati su dati isolati. [Prove Windows e web](https://github.com/xeenz99/MyCinema/actions/runs/50088712430/attempts/2)
+- Ripresa con titoli omonimi e copie distinte verificata con regressioni dedicate. [Prove di identità](https://github.com/xeenz99/MyCinema/actions/runs/50095564976)
+- Su PC con Edge installato, un video sintetico ha verificato invio della posizione, attesa del riscontro e conservazione di stagione e scroll.
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa tramite l’avviso di aggiornamento oppure scarica l’[installer Windows](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.16/MyCinema_Setup_1.8.0-beta.16.exe) o l’[APK Android](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.16/MyCinema_Android_1.8.0-beta.16.apk).
+
+1. **PC**, prioritario. Apri **Serie TV → una serie con più stagioni**, scegli una stagione e scorri l’elenco. Guarda parte di un episodio e chiudi il player dalla X. Verifica che la scheda conservi stagione e scorrimento e mostri la nuova ripresa. Segnala se serve ricaricare o se cambia stagione.
+2. **Telefono**, prioritario. Apri **Home → Continua a guardare** con lo stesso account Jellyfin. Riprendi l’episodio, salta indietro e chiudi il player. Riapri la stessa ripresa e verifica che la nuova posizione sia conservata. Segnala episodio e differenza se il punto è errato.
+3. **TV**, prioritario. Nel client Jellyfin confronta **Continua a guardare** con **Prossimo episodio** della stessa serie. Le due righe possono riferirsi a episodi diversi. Segnala quale hai selezionato, cosa parte e da quale minuto.
+4. **PC**, facoltativo. Su un episodio di prova usa **Segna come non visto**, poi guardalo fino in fondo. Verifica che il conteggio si aggiorni quando Jellyfin conferma la nuova visione. Conserva lo stato dei contenuti che non vuoi usare per il collaudo.
+
+## Problemi noti
+
+Fullscreen Safari iPhone e la resa dei pulsanti sigla/prossimo episodio sulla TV restano da verificare sui dispositivi fisici. Il passaggio tra PC, telefono e TV con un server reale richiede ancora il collaudo indicato sopra. Per segnalare un problema indica versione, dispositivo, lingua, passaggi e risultato effettivo.
+
+---
+
+## Novità della 1.8.0-beta.15
 
 ## Novità
 

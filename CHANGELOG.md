@@ -1,6 +1,13 @@
 # Registro delle modifiche
 
-## In collaudo · 1.8.0-beta.15
+## In collaudo · 1.8.0-beta.16
+
+- Aggiornamento silenzioso della scheda serie dopo la chiusura confermata del player.
+- Passaggio episodio con salvataggio della posizione del video uscente e avvio indipendente del successivo.
+- I reset manuali restano validi finché Jellyfin documenta una nuova visione.
+- Ripresa protetta in caso di titoli omonimi o episodi assenti e associazione dell’account protetta durante il cambio di profilo.
+
+## [1.8.0-beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) · 17/12/2026
 
 - Unificato il catalogo delle serie con lo stesso ID TMDB verificato. Il caso Attack on Titan mantiene una scheda, gli episodi delle due cartelle, il progresso Jellyfin e lo storico per profilo.
 - Gli ID precedenti continuano ad aprire la scheda. Le copie e i dati di visione restano sul disco. La pulizia automatica esclude le serie riconciliate.

@@ -1609,6 +1609,22 @@ def _id_di(voce):
     return None
 
 
+def _rinnova_id_percorso(percorso, precedente, token):
+    """Dopo un 404 di PlaybackInfo, cerca solo lo stesso file nel profilo corrente."""
+    with _indice_lock:
+        if _token() != token:
+            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+        ind = _indice_jellyfin()
+        chiave = os.path.normcase(os.path.abspath(percorso))
+        trovato = ind["percorsi"].get(chiave)
+        if trovato == precedente and time.time() - ind["t"] > INDICE_MISS_PERCORSO_S:
+            ind = _indice_jellyfin(forza=True, precedente=ind)
+            trovato = ind["percorsi"].get(chiave)
+        if _token() != token:
+            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+        return trovato if trovato and trovato != precedente else None
+
+
 def segna_non_visto(item):
     tok = _token()
     uid = _id_utente(tok)

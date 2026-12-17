@@ -1,6 +1,14 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — dopo la beta.16 sincronizzazione (17/12/2026)
+## Checkpoint attivo — ChatGPT, regressioni beta.16 (17/12/2026)
+
+- Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.
+- Collaudo utente acquisito in [ROADMAP.md](../ROADMAP.md#collaudo-reale-beta16--17122026), commit 318a50f. Posizioni PC/TV/Android, nuovi visti, reset, conteggio 3/13→4/13→3/13, stagione, Salta intro TV e prossimo episodio PC confermati. Non ripetere senza regressioni.
+- P1 aperti: storico Attack on Titan 0/25 vs S01E01/E02 visti Jellyfin, mentre The Walking Dead corretto; seek/retry S02E04 intermittente, Jellyfin nativo funzionante e ripresa conservata. P2: autoplay durante trascinamento, flash/salto scroll, ritardi UI.
+- Prossimo passo esatto: analizzare lettura e riconciliazione visti per alias TMDB/percorso e reset legacy, aggiungere regressione isolata prima di una correzione dimostrata; poi diagnosi player P1. Nessuna scrittura o modifica al server domestico. Sicurezza sessioni web sospesa con prossimo passo conservato sotto. Beta.17 non ancora autorizzata per modifica workflow/tag.
+- Collaudi fisici aperti: Safari fullscreen, menu Android nativo, prossimo episodio TV; Junior High resta diagnosi separata. Riesami al cambio agente. Nessuna CI nuova avviata per documentazione.
+
+## Checkpoint precedente — dopo la beta.16 sincronizzazione (17/12/2026)
 
 - Ramo hardening/stabilita-1.7.x, ultima pubblicata [beta.16](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) su e0bee6c attraverso il [gate](https://github.com/xeenz99/MyCinema/actions/runs/50099691625). Autorizzata solo la beta.16 con controlli invariati.
 - Riesame tecnico Codex: chiusura confermata, passaggio episodio, reset visti, ripresa per identità e verifica dell’account Jellyfin. [Scheda serie](https://github.com/xeenz99/MyCinema/actions/runs/50088712430/attempts/2) e [ripresa](https://github.com/xeenz99/MyCinema/actions/runs/50095564976) verdi. [Profilo](https://github.com/xeenz99/MyCinema/actions/runs/50094497772/attempts/2): Windows verde sui casi di cambio profilo/credenziale, finestra WebView2 fallita anche al retry con E_ABORT osservato. La suite definitiva deve passare integra.

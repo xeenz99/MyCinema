@@ -156,6 +156,83 @@ class ProvePlayer(unittest.TestCase):
                                  (percorso, "item-id"))
                 self.assertEqual(mappa.call_count, 2)
 
+    def test_indice_isolato_per_profilo_token_e_server(self):
+        from core import streaming
+        profilo = {"id": "p1", "jellyfin_id": "u1"}
+        percorso = r"C:\Media\film.mp4"
+        item = {"Id": "id1", "Type": "Movie", "Name": "Film", "Path": percorso}
+        with patch.object(streaming, "_indice", {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}), \
+             patch.object(streaming.profili, "attivo", side_effect=lambda: dict(profilo)), \
+             patch.object(streaming, "_token", return_value="token1") as token, \
+             patch.object(streaming, "_id_utente", side_effect=lambda tok: profilo["jellyfin_id"]), \
+             patch.object(streaming, "_elementi", return_value=[item]) as elementi, \
+             patch.object(streaming, "INDIRIZZO", "http://127.0.0.1:8096"):
+            self.assertEqual(streaming._id_di({"percorso": percorso}), "id1")
+            self.assertEqual(streaming._id_di({"percorso": percorso}), "id1")
+            self.assertEqual(elementi.call_count, 1)
+            profilo.update(id="p2", jellyfin_id="u2")
+            elementi.return_value = []
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
+            self.assertEqual(elementi.call_count, 2)
+            token.return_value = "token2"
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
+            self.assertEqual(elementi.call_count, 3)
+            with patch.object(streaming, "INDIRIZZO", "http://127.0.0.1:8097"):
+                self.assertIsNone(streaming._id_di({"percorso": percorso}))
+                self.assertEqual(elementi.call_count, 4)
+
+    def test_indice_risposta_anomala_non_memorizzata(self):
+        from core import streaming
+        profilo = {"id": "p1", "jellyfin_id": "u1"}
+        iniziale = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
+        with patch.object(streaming, "_indice", iniziale), \
+             patch.object(streaming.profili, "attivo", return_value=profilo), \
+             patch.object(streaming, "_token", return_value="token1"), \
+             patch.object(streaming, "_id_utente", return_value="u1"), \
+             patch.object(streaming, "_richiesta", side_effect=[{}, None, {"Items": []}]):
+            with self.assertRaises(RuntimeError):
+                streaming._indice_jellyfin()
+            self.assertIs(streaming._indice, iniziale)
+            self.assertEqual(streaming._indice["t"], 0)
+            self.assertEqual(streaming._indice_jellyfin()["percorsi"], {})
+            self.assertGreater(streaming._indice["t"], 0)
+
+    def test_indice_miss_percorso_rinnovo_limitato(self):
+        from core import streaming
+        percorso = r"C:\Media\nuovo.mp4"
+        profilo = {"id": "p1", "jellyfin_id": "u1"}
+        item = {"Id": "nuovo", "Type": "Movie", "Name": "Film", "Path": percorso}
+        with patch.object(streaming, "_indice", {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}), \
+             patch.object(streaming.profili, "attivo", return_value=profilo), \
+             patch.object(streaming, "_token", return_value="token1"), \
+             patch.object(streaming, "_id_utente", return_value="u1"), \
+             patch.object(streaming, "_elementi", side_effect=[[], [item]]) as elementi:
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
+            self.assertEqual(elementi.call_count, 1)
+            streaming._indice["t"] -= streaming.INDICE_MISS_PERCORSO_S + 1
+            self.assertEqual(streaming._id_di({"percorso": percorso}), "nuovo")
+            self.assertEqual(elementi.call_count, 2)
+
+    def test_indice_cambio_profilo_durante_richiesta_non_pubblicato(self):
+        from core import streaming
+        profilo = {"id": "p1", "jellyfin_id": "u1"}
+        iniziale = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
+
+        def cambia_profilo(*args, **kwargs):
+            profilo.update(id="p2", jellyfin_id="u2")
+            return []
+
+        with patch.object(streaming, "_indice", iniziale), \
+             patch.object(streaming.profili, "attivo", side_effect=lambda: dict(profilo)), \
+             patch.object(streaming, "_token", return_value="token1"), \
+             patch.object(streaming, "_id_utente", return_value="u1"), \
+             patch.object(streaming, "_elementi", side_effect=cambia_profilo):
+            with self.assertRaises(RuntimeError):
+                streaming._indice_jellyfin()
+            self.assertIs(streaming._indice, iniziale)
+
     def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
         default = {

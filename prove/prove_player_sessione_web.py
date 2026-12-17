@@ -176,6 +176,8 @@ assert.equal(avvii, 1);
                    app.index('  video.addEventListener("pause", () => { if (video.currentSrc')]
         posizione = app[app.index("function posizioneFinalePlayer("):
                         app.index("async function passaEpisodioPlayer(")]
+        avvio = app[app.index("  const avviaFlusso = async (posizione) => {"):
+                    app.index('    $("#player-errore", root).hidden = true;', app.index("  const avviaFlusso = async (posizione) => {"))]
         script = """
 const assert = require("node:assert/strict");
 let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci;
@@ -186,7 +188,9 @@ const chiudiSessionePlayer = (sid, beacon, pos) => {
   chiuse.push([sid, pos]);
   return new Promise(ok => attese.push(ok));
 };
-const avviaFlusso = async da => { avvii.push(da); stato.sid = "nuova"; };
+""" + avvio + """
+  avvii.push(posizione); stato.sid = "nuova"; stato.riproduzioneIniziata = false;
+};
 let richieste;
 const fetch = url => { assert.match(url, /[?&]pos=105\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
 const reset = () => {
@@ -216,6 +220,12 @@ const reset = () => {
   attese.shift()();
   await zero;
   assert.deepEqual(avvii, [0]);
+  video.readyState = 0;
+  const nuovoErrore = riprova();
+  assert.deepEqual(chiuse.at(-1), ["nuova", null]);
+  attese.shift()();
+  await nuovoErrore;
+  assert.deepEqual(avvii, [0, 0]);
 
   reset();
   video.readyState = 0;

@@ -1411,6 +1411,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione) => {
+    stato.posizioneInAttesa = posizione;
     $("#player-errore", root).hidden = true;
     root.classList.remove("in-errore");
     root.classList.add("in-caricamento");
@@ -1500,7 +1501,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     stato.riprovaInCorso = true;
     const sid = stato.sid;
     const finale = posizioneFinalePlayer(stato);
-    const da = finale ?? (stato.riproduzioneIniziata ? stato.posizione : null);
+    const da = finale ?? stato.posizioneInAttesa ?? null;
     // Scollega la vecchia sessione prima degli eventi pause/emptied: nessun ping tardivo.
     stato.sid = null;
     if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
@@ -1513,9 +1514,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   $('[data-player-riprova]', root).onclick = riprova;
   audioSelect.addEventListener("change", async () => {
     if (stato.cambioEpisodio || stato.audio === Number(audioSelect.value)) return;
-    const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
-    stato.posizione = da;
     const sid = stato.sid, finale = posizioneFinalePlayer(stato);
+    const da = finale ?? stato.posizioneInAttesa ?? null;
     stato.sid = null;
     if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
     audioSelect.disabled = true;
@@ -1593,6 +1593,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("playing", () => {
     if (!stato.sid || stato.chiuso || !video.currentSrc) return;
     stato.riproduzioneIniziata = true;
+    stato.posizioneInAttesa = null;
     pingaPosizione();
   });
   video.addEventListener("seeked", pingaPosizione);

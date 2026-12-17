@@ -9,6 +9,9 @@
 - P2 autoplay: `f7410b3`, il countdown resta sospeso durante il trascinamento e si annulla se ci si allontana dai titoli. P2 scroll: refresh silenzioso della scheda serie al ritorno in primo piano e ripristino immediato dello scroll. Entrambe le regressioni Node mirate e la sintassi JS superate in locale.
 - File player e interfaccia: `ui_web/app.js`, `prove/prove_player_sessione_web.py`. [Lifecycle su f7410b3](https://github.com/xeenz99/MyCinema/actions/runs/50153728250) verde. Ultimo commit applicativo `ba293e9`: [suite cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50154080291) e [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50154080386) verdi: 7/7 job attivi più lifecycle, Windows e web 390/412 e schermate superati; installer e APK esclusi dal collaudo di sviluppo. Prossimo passo: riprodurre seek e Riprova di S02E04 con log anonimizzati su un dispositivo compatibile senza interrompere riproduzioni; confrontare con S02E05. Ritardo dei dati ancora da misurare. Sol High per la diagnosi intermittente. Stima beta.17 da definire dopo il riscontro e il gate autorizzato.
 
+- P1 aggiuntivo: anche se il flusso sostitutivo non parte, Riprova riutilizza la posizione esplicita, incluso 0. Cambio audio usa la stessa rilevazione. Sintassi JS e regressione Node passate; CI da acquisire.
+- Collaudi fisici di S02E04/S02E05 pendenti. Registro TMDB e riferimento SQLite già coperti dai commit `73fdcb0` e `bc83a89`: nessuna ripetizione. Prossimo intervento indipendente: transazione per creazione e revoca delle sessioni web (traguardo B), con dati isolati. Sol High. Beta.17 in attesa di collaudo completo e autorizzazione del gate; data da definire.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

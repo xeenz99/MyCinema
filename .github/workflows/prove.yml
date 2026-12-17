@@ -115,9 +115,9 @@ jobs:
         run: |
           python -m py_compile launcher.py core/rollback.py core/ui_web.py prove/prove_rollback.py prove/prove_tecnico_beta3.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_rollback.py
+          python prove/prove_rollback.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_tecnico_beta3.py
+          python prove/prove_tecnico_beta3.py -v
       - name: Prove della sincronia con Jellyfin
         id: sync
         if: needs.piano.outputs.sync == 'true'
@@ -125,30 +125,30 @@ jobs:
       - name: Prove timeout e interruzione ADB
         id: adb
         if: needs.piano.outputs.adb == 'true'
-        run: python prove/prove_android.py
+        run: python prove/prove_android.py -v
       - name: Prove ciclo di vita e callback UI
         id: lifecycle
         if: needs.piano.outputs.lifecycle == 'true'
         run: |
           python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py ui/impostazioni.py prove/prove_ciclo_vita.py prove/prove_ui_profili.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_ciclo_vita.py
+          python prove/prove_ciclo_vita.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_ui_profili.py
+          python prove/prove_ui_profili.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m py_compile core/profili.py core/percorsi_profili.py core/visti.py core/da_vedere.py prove/prove_profili.py prove/prove_percorsi_profili.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_profili.py
+          python prove/prove_profili.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_percorsi_profili.py
+          python prove/prove_percorsi_profili.py -v
       - name: Prove di integrità dei backup
         id: backup
         if: needs.piano.outputs.backup == 'true'
-        run: python prove/prove_backup.py
+        run: python prove/prove_backup.py -v
       - name: Prove di ripristino protetto
         id: restore
         if: needs.piano.outputs.restore == 'true'
-        run: python prove/prove_ripristino.py
+        run: python prove/prove_ripristino.py -v
       - name: Prove di recupero delle impostazioni
         id: settings
         if: needs.piano.outputs.settings == 'true'

@@ -57,7 +57,7 @@ Player: [5a74ef7 / CI 50132648333](https://github.com/xeenz99/MyCinema/actions/r
 
 Profili: [dd04a33 / CI 50137018709](https://github.com/xeenz99/MyCinema/actions/runs/50137018709), tre mutazioni rilevate (token legacy altro profilo, identità incoerente, credenziale cambiata); 585 test in 36.603s, 3 skip POSIX, tutti i sette job previsti verdi. Totale 12/12 su tre esperimenti.
 
-Backup: commit 41e871e, tre mutazioni preparate (volume identico, alterazione file, ripristino senza verifica hash), ancoraggi univoci, ambiente dati isolato per subprocess, CI 50138513740 ancora da verificare. Nessuna modifica applicativa.
+Backup: commit 41e871e, tre mutazioni preparate (volume identico, alterazione file, ripristino senza verifica hash), ancoraggi univoci, ambiente dati isolato per subprocess, [CI 50138513740](https://github.com/xeenz99/MyCinema/actions/runs/50138513740) verde 7/7: tre mutazioni rilevate, baseline/ripristino verdi, 585 test in 36.746s, 3 skip POSIX. Totale 15/15 su quattro esperimenti. Nessuna modifica applicativa.
 
 Anomalie: primo esperimento CRLF corretto; timeout lingua Node 10s non riprodotto al rerun; inizializzazione WebView2 e trascinamento finestra non superato, rerun grafica verde. Cause non dimostrate; non aumentate soglie.
 
@@ -70,3 +70,7 @@ Da fare: matrice precisa per tutti i componenti, separare prove grafiche funzion
 ### Tempi per fase (cinque CI riuscite, 17/12)
 
 Prove generali Windows: 162, 152, 150, 157, 162 s (media 156,6 s; coda 4–5 s). Edge schermate: 246, 230, 225, 261, 293 s (media 251 s; coda 5–7 s). Calcolare attesa dal passo attivo, non soltanto dall'avvio job; considerare il massimo dei job paralleli e il riepilogo finale. Sono stime, non garanzie.
+
+### Sicurezza web: approfondimento
+
+Le 14 funzioni di prove_sicurezza_ui_web.py usano handler e server simulati, richieste e cookie finti, orologio controllato e filesystem temporanei. Coprono binding locale, chiave, sessione telefonica, scadenze, origine, allowlist azioni, redazione dati, PIN/backoff concorrente e persistenza, percorsi opachi e statici. La prova dispatcher usa handler finti per tutti i p_*; non sostituisce le prove con dati e pagine reali in foto_web.py. Il test statici cerca stringhe sentinella, non dimostra l'assenza di tutti i segreti. Preservare entrambe le categorie nella selezione. Possibile miglioramento: test distinti per scadenza e origine, con controllo positivo e negativo; test end-to-end con server reale e credenziali esclusivamente sintetiche. Nessuna modifica alle protezioni o al codice applicativo.

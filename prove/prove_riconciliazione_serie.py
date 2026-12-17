@@ -152,6 +152,39 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertEqual(len(list(self.radice.rglob("*.nfo"))), 9)
 
 
+
+    def test_copie_nella_stessa_identita_locale(self):
+        originale = Path(self.primo[3])
+        seconda = originale.with_suffix(".mp4")
+        seconda.write_bytes(b"seconda copia")
+        accessorio = originale.with_suffix(".nfo")
+        accessorio.write_text("metadati", encoding="utf-8")
+        inventario = {}
+        locali, _ = media.libreria(str(self.radice), inventario=inventario)
+        nome = next(n for n, st in locali.items() if 3 in st[1])
+        copie = inventario[nome][(1, 3)]
+        self.assertEqual(set(copie), {str(originale), str(seconda)})
+        self.assertEqual(copie[0], locali[nome][1][3])
+        # La stessa identità conserva le copie anche quando non viene riconciliata con altre.
+        separate = self.scansiona(lambda n, *a: scheda(11 if n == nome else 12))
+        s = next(s for s in separate if s["nome"] == nome)
+        self.assertEqual(set(media.percorsi_episodio(s, 1, 3)), set(copie))
+        # Dopo la riconciliazione, tre copie reali, ma sempre 25 episodi univoci.
+        terza = self.file(ORIGINALE, [3])[3]
+        serie = self.scansiona(lambda *_: scheda())
+        self.assertEqual(len(serie), 1)
+        s = serie[0]
+        self.assertEqual(len(s["locale"][1]), 25)
+        self.assertEqual(set(media.percorsi_episodio(s, 1, 3)), set(copie) | {terza})
+        dati = self._dati(serie, [{"tipo": "episodio", "percorso": str(seconda),
+                                   "stagione": 1, "episodio": 3, "percentuale": 86}])
+        self.assertEqual(dati.percorso({"serie": dati._id_serie(s), "st": 1, "ep": 3}), str(seconda))
+        self.assertEqual(dati.home()["anime"][0]["episodi"], 25)
+        self.assertTrue(all(Path(p).is_file() for p in set(copie) | {terza}))
+        self.assertTrue(accessorio.is_file())
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+
+
     def test_sovrapposizione_conserva_copie_e_riprende_dal_percorso_giusto(self):
         copia = self.file(ORIGINALE, [3])[3]
         serie = self.scansiona(lambda *_: scheda())

@@ -1,14 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — consegna ChatGPT → Codex (17/12/2026)
+## Checkpoint attivo — P1 scheda serie (17/12/2026)
 
-- Responsabile operativo: Codex, tornato disponibile; ChatGPT sospende modifiche applicative. Ramo `chatgpt/episodi-sincronia`, base consegna `f90224a` (regolamento consolidato AGENTS.md). Ultima beta pubblicata 1.8.0-beta.15.
-- P1 scheda serie: completate e verificate attesa fine worker fuori lock (700856b/59ffdbe), esito invio Stopped/retry (e43daea/8c07947), ricalcolo riepiloghi visti (263dbc9/85e4c9d), preparazione refresh silenzioso e guardie rotta/DOM (7c03073). Non ancora collegati end-to-end.
-- Ultimo commit con prove: 94e6c96. [CI 50082425863](https://github.com/xeenz99/MyCinema/actions/runs/50082425863) conclusa 7/7 verdi: piano, giro, Windows, web 390/412/schermate, risultati. APK/installer saltati. Timeout Node precedente non ricomparso dopo esecuzione da file .cjs con stdin DEVNULL; causa non definitivamente dimostrata. Nessuna CI bloccante nota.
-- Next: collegare chiusura esplicita a esito affidabile di invio Stopped **e** rilettura completata; oggi callback avvia thread con ritardo 1,5 s e POST risponde prima del worker. Usare timeout, proteggere profilo/token (percorsi personali dipendono dal profilo attivo; verificare isolamento durante lettura/scrittura), non confondere fine worker con successo. Conservare beacon, scadenze e passaggio episodio.
-- Poi collegare UI al riscontro reale: refresh silenzioso della scheda visibile, conservare stagione/scroll, proteggere richieste obsolete, navigazione, nuovo player e segnaVisto; aggiungere prove mirate server/UI, poi revisione indipendente. Non dichiarare P1 risolto prima del collaudo.
-- Coda bug e requisiti in ROADMAP.md (32b78b5); finire P1 prima di altro. Anomalia filtri Anime 412 P4 separata, non dichiarata risolta. Nessuna beta.16 o integrazione anticipata; nessun intervento sui dati del PC.
-- Codex usa AGENTS.md consolidato: checkpoint compatti ai traguardi, 20% quota prepara consegna, ≤10% salva e non avvia lavori lunghi; comunicazione diretta minima.
+- Codex, ramo chatgpt/episodi-sincronia, codice 18bcd36. Ultima pubblicata 1.8.0-beta.15.
+- Chiusura esplicita serie: UI chiude subito il player, attende conferma di Stopped e rilettura applicata, poi aggiorna la scheda visibile con stagione e scroll conservati. Beacon, scadenze e passaggio episodio conservano il percorso asincrono.
+- Verificati server e credenziale della sessione, raccolta con timeout e controllo del profilo attivo prima delle scritture. Le richieste obsolete vengono scartate dopo navigazione, nuovo player o segnaVisto.
+- Locale: 90 prove mirate con dati isolati, controllo sintassi JavaScript e diff. Nessuna prova sulla libreria o sui dispositivi domestici.
+- [CI Windows/web 50087836662](https://github.com/xeenz99/MyCinema/actions/runs/50087836662) in corso sul codice 18bcd36. Bloccante per la revisione e qualunque integrazione.
+- Prossimo passo: leggere un solo esito della CI e risolvere eventuali regressioni pertinenti. A CI verde, predisporre revisione indipendente e collaudo fisico del P1; niente beta.16.
 
 
 | Campo | Stato |

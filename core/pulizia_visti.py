@@ -316,6 +316,8 @@ def residui_serie_finite(cartella):
     nessun episodio. Restituisce voci come quelle di da_cancellare_in_automatico."""
     if not cartella or not os.path.isdir(cartella):
         return []
+    from core import identificazioni
+    riconciliate = {catalogo.chiave(n) for g in identificazioni.gruppi_serie().values() for n in g["nomi"]}
     tieni = {os.path.normcase(p) for p in stato()["tieni"]}
     d = visti.carica()
     viste = {k for k, v in (d.get("serie") or {}).items() if (v or {}).get("episodi")}
@@ -328,6 +330,8 @@ def residui_serie_finite(cartella):
             continue
         for nome in nomi:
             dir_serie = os.path.join(base, nome)
+            if catalogo.chiave(nome) in riconciliate:
+                continue
             if not os.path.isdir(dir_serie) or os.path.islink(dir_serie) or catalogo.chiave(nome) not in viste:
                 continue
             file, sicura = [], True
@@ -390,9 +394,13 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
 
     dormivi = sonno.titoli_recenti()
     d = visti.carica()
+    riconciliate = {n for g in identificazioni.gruppi_serie().values() for n in g["nomi"]}
     serie, _ = media.libreria(cartella)
     out = []
     for nome, stagioni in serie.items():
+        # Una singola cartella non rappresenta più tutta la serie. Non decidere la cancellazione su di essa.
+        if nome in riconciliate:
+            continue
         gia = visti.episodi_visti(d, nome)
         if not gia:
             continue

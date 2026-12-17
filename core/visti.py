@@ -55,26 +55,37 @@ def _ep(st, ep):
     return f"{int(st)}x{int(ep)}"
 
 
-def episodi_visti(d, serie):
-    """{(stagione, episodio)} visti per questa serie."""
-    voce = d["serie"].get(catalogo.chiave(serie)) or {}
-    out = set()
-    for k in voce.get("episodi", {}):
-        st, ep = k.split("x")
-        out.add((int(st), int(ep)))
-    return out
 
+def _nomi_verificati(serie, indice=None):
+    from core import identificazioni
+    gruppo = (indice if indice is not None else identificazioni.indice_gruppi_serie()).get(serie)
+    return (gruppo["principale"], gruppo["nomi"]) if gruppo else (serie, (serie,))
+
+
+def episodi_visti(d, serie, alias=()):
+    """Visti univoci per profilo. Un «non visto» esplicito prevale su un vecchio alias."""
+    _, nomi = _nomi_verificati(serie)
+    chiavi = {catalogo.chiave(n) for n in (*nomi, *alias) if n}
+    episodi, tolti = set(), set()
+    for k in chiavi:
+        episodi.update((d["serie"].get(k) or {}).get("episodi", {}))
+        tolti.update(d.get("tolti", {}).get(k, []))
+    return {tuple(int(n) for n in ep.split("x")) for ep in episodi - tolti}
 
 def segna(serie, st, ep, visto=True, data="manuale", d=None):
     salva_dopo = d is None
     d = d or carica()
+    serie, nomi = _nomi_verificati(serie)
     k, e = catalogo.chiave(serie), _ep(st, ep)
     voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
     tolti = d["tolti"].setdefault(k, [])
     if visto:
         voce["episodi"][e] = data
-        if e in tolti and data == "manuale":
-            tolti.remove(e)
+        if data == "manuale":
+            for nome in nomi:
+                precedenti = d["tolti"].get(catalogo.chiave(nome), [])
+                if e in precedenti:
+                    precedenti.remove(e)
     else:
         voce["episodi"].pop(e, None)
         if e not in tolti:
@@ -113,13 +124,25 @@ def rifletti(voci, visto=True):
     threading.Thread(target=lavora, daemon=True, name="visti-jellyfin").start()
 
 
-def _tolti_da_jellyfin(d, attivita):
+def _tolti_da_jellyfin(d, attivita, indice=None):
     """Toglie i visti che Jellyfin ora segna «da vedere» (li hai tolti dalla TV o dal telefono).
     Solo quelli arrivati da Jellyfin: quelli segnati a mano restano. Restituisce quanti ne ha tolti."""
+    from core import identificazioni
+    if indice is None:
+        indice = identificazioni.indice_gruppi_serie()
     tolti = 0
+    visti_jellyfin = set()
+    for voce in attivita.get("visti", []):
+        if voce["tipo"] == "episodio" and voce.get("stagione") is not None and voce.get("episodio") is not None:
+            nome, _ = _nomi_verificati(nome_serie(voce), indice)
+            visti_jellyfin.add((nome, voce["stagione"], voce["episodio"]))
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
-            voce = d["serie"].get(catalogo.chiave(nome_serie(v)))
+            nome = nome_serie(v)
+            principale, _ = _nomi_verificati(nome, indice)
+            if (principale, v["stagione"], v["episodio"]) in visti_jellyfin:
+                continue
+            voce = d["serie"].get(catalogo.chiave(nome))
             e = _ep(v["stagione"], v["episodio"])
             if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
                 del voce["episodi"][e]
@@ -137,13 +160,16 @@ def unisci_jellyfin(attivita):
     più. Restituisce quanti episodi/film sono nuovi."""
     if not attivita:
         return 0
+    from core import identificazioni
+    indice = identificazioni.indice_gruppi_serie()
     d = carica()
     nuovi = 0
     for v in attivita.get("visti", []):
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             serie = nome_serie(v)
             k, e = catalogo.chiave(serie), _ep(v["stagione"], v["episodio"])
-            if e in d["tolti"].get(k, []):
+            _, nomi = _nomi_verificati(serie, indice)
+            if any(e in d["tolti"].get(catalogo.chiave(n), []) for n in nomi):
                 continue
             voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
             if e not in voce["episodi"]:
@@ -154,7 +180,7 @@ def unisci_jellyfin(attivita):
             if k not in d["film"]:
                 d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                 nuovi += 1
-    tolti = _tolti_da_jellyfin(d, attivita)
+    tolti = _tolti_da_jellyfin(d, attivita, indice)
     if nuovi or tolti:   # niente scritture sul disco se non è cambiato niente
         salva(d)
     return nuovi

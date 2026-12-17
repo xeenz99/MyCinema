@@ -1,0 +1,172 @@
+"""Regressione beta.14: riunire episodi per ID TMDB senza modificare file e profili."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from core import archivio, catalogo, identificazioni, media, pulizia_visti, tmdb, visti
+from core.ui_web import Dati
+from core.ui_web_pagine import Pagine
+
+ERRATO = "Attack on Titan Junior High"
+ORIGINALE = "Attack on Titan"
+TITOLO = "L’attacco dei giganti"
+
+
+def scheda(id_tmdb=11, manuale=False, anno="2013"):
+    episodi = [{"season": 1, "number": ep, "airdate": "2013-04-07", "name": f"Episodio {ep}"}
+               for ep in range(1, 26)]
+    return {"id": id_tmdb, "name": TITOLO, "premiered": anno + "-04-07", "stato_it": "Conclusa", "anime": True,
+            "identificazione_manuale": manuale, "_embedded": {"episodes": episodi}}
+
+
+class ProveRiconciliazione(unittest.TestCase):
+    def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.base = Path(temp)
+        self.radice = self.base / "Libreria"
+        self.registro = self.base / "identificazioni_tmdb.json"
+        self.enterContext(patch.object(identificazioni, "_file", return_value=self.registro))
+        self.enterContext(patch.object(catalogo, "correzioni", return_value={"serie": {}, "conferma": set(), "escludi": set()}))
+        self.enterContext(patch.object(media, "_carica_cache", return_value={}))
+        self.enterContext(patch.object(media, "_salva_cache"))
+        self.enterContext(patch.object(tmdb, "attivo", return_value=False))
+        self.enterContext(patch.object(tmdb, "salva_cache"))
+        self.primo = self.file(ERRATO, range(1, 13))
+        self.secondo = self.file(ORIGINALE, range(13, 26))
+        self.profilo = self.base / "profilo1.json"
+        self.secondo_profilo = self.base / "profilo2.json"
+        self.enterContext(patch.object(visti, "_file", side_effect=lambda: str(self.profilo)))
+        visti.salva({"serie": {catalogo.chiave(ERRATO): {"nome": ERRATO, "episodi": {"1x1": "manuale"}},
+                               catalogo.chiave(ORIGINALE): {"nome": ORIGINALE, "episodi": {"1x2": "manuale"}}},
+                     "film": {}, "tolti": {}})
+        self.vecchi_visti = self.profilo.read_bytes()
+
+    def file(self, nome, numeri):
+        cartella = self.radice / "Anime" / nome / "Stagione 01"
+        cartella.mkdir(parents=True, exist_ok=True)
+        out = {}
+        for n in numeri:
+            p = cartella / f"{nome} - S01E{n:02d}.mkv"
+            p.write_bytes(f"{nome} {n}".encode())
+            out[n] = str(p)
+        return out
+
+    def scansiona(self, lookup):
+        with patch.object(media, "scheda_serie", side_effect=lookup):
+            return media.analizza_libreria(str(self.radice))[0]
+
+    def _dati(self, serie, voci=()):
+        archivio_media = SimpleNamespace(analisi=serie, film=[], in_corso=False, attivita={"continua": list(voci)})
+        dati = Dati(SimpleNamespace(archivio_media=archivio_media))
+        dati._locandine_compattate = True
+        self.enterContext(patch.object(archivio, "carica", return_value={"serie": {}, "film": {}}))
+        self.enterContext(patch.object(archivio, "ricorda"))
+        self.enterContext(patch("core.raccolta.stato", return_value={}))
+        self.enterContext(patch.object(dati, "_indice_attori"))
+        return dati
+
+    def test_scansione_persistente_e_home_25_disponibili_due_visti(self):
+        prima, _ = media.libreria(str(self.radice))
+        self.assertEqual(len(prima), 2)
+        errato = next(n for n, st in prima.items() if min(st[1]) == 1)
+        identificazioni.salva("serie", errato, 11)
+        serie = self.scansiona(lambda n, *a: scheda(manuale=n == errato))
+        self.assertEqual(len(serie), 1)
+        voce = {"tipo": "episodio", "percorso": self.primo[3], "stagione": 1, "episodio": 3,
+                "percentuale": 42, "posizione_s": 720}
+        dati = self._dati(serie, [voce])
+        home = dati.home()
+        self.assertEqual(len(home["anime"]), 1)
+        unica = home["anime"][0]
+        self.assertEqual((unica["episodi"], unica["visti"], unica["disponibili_da_vedere"]), (25, 2, 23))
+        self.assertEqual((home["continua"][0]["ep"], home["continua"][0]["pct"]), (3, 42))
+        self.assertEqual(dati.serie(unica["id"])["prossimo_da_vedere"]["ep"], 3)
+        for nome in prima:
+            self.assertIs(dati._trova_serie(catalogo.chiave(nome)), serie[0])
+        iniziale = self.registro.read_bytes()
+        nuova = self.scansiona(lambda *_: None)
+        self.assertEqual(len(nuova), 1)
+        self.assertEqual(nuova[0]["nome"], serie[0]["nome"])
+        self.assertEqual(nuova[0]["locale"], serie[0]["locale"])
+        self.assertEqual(self.registro.read_bytes(), iniziale)
+        tvmaze = self.scansiona(lambda *_: {"id": 11, "name": ORIGINALE, "premiered": "2015-02-01"})
+        self.assertEqual(len(tvmaze), 1)
+        self.assertEqual(tvmaze[0]["locale"], serie[0]["locale"])
+        self.assertEqual(self.registro.read_bytes(), iniziale)
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+
+    def test_sovrapposizione_conserva_copie_e_riprende_dal_percorso_giusto(self):
+        copia = self.file(ORIGINALE, [3])[3]
+        serie = self.scansiona(lambda *_: scheda())
+        s = serie[0]
+        self.assertEqual(len(s["locale"][1]), 25)
+        self.assertEqual(set(media.percorsi_episodio(s, 1, 3)), {self.primo[3], copia})
+        dati = self._dati(serie, [{"tipo": "episodio", "percorso": copia, "stagione": 1, "episodio": 3}])
+        self.assertEqual(dati.percorso({"serie": dati._id_serie(s), "st": 1, "ep": 3}), copia)
+        self.assertTrue(Path(copia).is_file() and Path(self.primo[3]).is_file())
+
+    def test_omonimi_id_distinti_e_anni_contraddittori_restavano_separati(self):
+        due = self.scansiona(lambda n, *a: scheda(11 if n == ORIGINALE else 12))
+        self.assertEqual(len(due), 2)
+        self.assertFalse(identificazioni.gruppi_serie())
+        due = self.scansiona(lambda n, *a: scheda(11, anno="2013" if n == ORIGINALE else "2015"))
+        self.assertEqual(len(due), 2)
+        self.assertTrue(all(s["riconciliazione_incerta"] for s in due))
+        self.assertFalse(identificazioni.gruppi_serie())
+
+    def test_profili_tombstone_storico_senza_file_e_nessuna_scrittura_di_visione(self):
+        serie = self.scansiona(lambda *_: scheda())
+        nome = serie[0]["nome"]
+        d = visti.carica()
+        d["serie"][catalogo.chiave(ERRATO)]["episodi"]["5x2"] = "2024-01-11"
+        self.assertEqual(visti.episodi_visti(d, nome), {(1, 1), (1, 2), (5, 2)})
+        self.profilo = self.secondo_profilo
+        visti.salva({"serie": {catalogo.chiave(ERRATO): {"nome": ERRATO, "episodi": {"1x13": "manuale", "1x1": "manuale"}}},
+                     "film": {}, "tolti": {catalogo.chiave(ORIGINALE): ["1x1"]}})
+        prima = self.profilo.read_bytes()
+        media.applica_visti(serie)
+        self.assertEqual(serie[0]["stagioni"][1]["visti"], [13])
+        self.assertEqual(self.profilo.read_bytes(), prima)
+        visti.segna(nome, 1, 13, visto=False)
+        self.assertEqual(visti.episodi_visti(visti.carica(), nome), set())
+        visti.segna(nome, 1, 13, visto=True)
+        self.assertEqual(visti.episodi_visti(visti.carica(), nome), {(1, 13)})
+        with patch.object(archivio, "carica", return_value={"serie": {}, "film": {}}):
+            assenti, _ = archivio.non_piu_sul_pc(d, set(), set())
+            self.assertEqual(len(assenti), 1)
+            self.assertEqual(assenti[0]["visti"], 3)
+
+    def test_riconcilia_dopo_la_conferma_dei_soli_metadati(self):
+        prima = self.scansiona(lambda n, *a: scheda(11 if n == ORIGINALE else 12))
+        dati = self._dati(prima)
+        vecchia = next(s for s in prima if s["info"]["id"] == 12)
+        pag = Pagine(dati.app, dati)
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value=scheda()),
+              patch("core.streaming.salva_progressi_rinomina") as progressi):
+            self.assertTrue(pag.fai({"azione": "correggi_identificazione", "tipo": "serie",
+                                     "id": dati._id_serie(vecchia), "tmdb": 11})["ok"])
+            progressi.assert_not_called()
+        self.assertEqual(len(dati.arc().analisi), 1)
+        self.assertEqual(len(dati.serie(dati._id_serie(vecchia))["stagioni"][0]["episodi"]), 25)
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+
+    def test_la_pulizia_non_tocca_un_gruppo_riconciliato(self):
+        self.scansiona(lambda *_: scheda())
+        d = visti.carica()
+        for nome, numeri in ((ERRATO, self.primo), (ORIGINALE, self.secondo)):
+            d["serie"][catalogo.chiave(nome)]["episodi"].update({f"1x{n}": "manuale" for n in numeri})
+        visti.salva(d)
+        with (patch.object(pulizia_visti, "stato", return_value={"tieni": []}),
+              patch("core.sonno.titoli_recenti", return_value=set())):
+            self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
+
+
+if __name__ == "__main__":
+    unittest.main()

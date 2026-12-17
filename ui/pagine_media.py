@@ -1580,6 +1580,8 @@ def _cancella_in_automatico(app, stop=None):
     imp = impostazioni.carica()
     if not imp.get("auto_cancella", True):
         return
+    if getattr(getattr(app, "archivio_media", None), "in_corso", False):
+        return
     if getattr(app, "guardando", False) or getattr(app, "gioco", False):
         # Mentre guardi (o giochi) niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
         # anteprime), e scrive sul disco da cui arriva il video. Le faccio tutte insieme quando hai finito.

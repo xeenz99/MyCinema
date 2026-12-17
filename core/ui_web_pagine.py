@@ -1856,7 +1856,11 @@ class Pagine:
         if tipo == "film":
             return self.dati._trova_film(sid)
         if tipo == "serie":
-            return self.dati._trova_serie(sid)
+            s = self.dati._trova_serie(sid)
+            if s and s.get("componenti"):
+                membri = s["componenti"]
+                return next((v for v in membri if self.dati._id_serie(v) == sid), membri[0])
+            return s
         return None
 
     def p_identificazione(self, q):
@@ -1994,13 +1998,14 @@ class Pagine:
                 nuovi[mappa.get(percorso, percorso)] = dict(dati, identificazione_manuale=True)
                 media.analizza_libreria.film_info = nuovi
             else:
-                locale_anime = locale["nome"] in getattr(media.libreria, "anime", set())
+                copie = {k: [mappa.get(p, p) for p in percorsi] for k, percorsi in locale.get("copie", {}).items()}
                 episodi = ({st: {ep: mappa.get(p, p) for ep, p in voci.items()}
                             for st, voci in locale["locale"].items()} if mappa else locale["locale"])
                 scheda = media.descrivi_serie(locale["nome"], episodi,
-                                             dict(dati, identificazione_manuale=True), locale_anime)
-                media.applica_visti([scheda])
-                archivio.analisi = [scheda if s is attuale else s for s in archivio.analisi]
+                                             dict(dati, identificazione_manuale=True), locale.get("anime", False), copie)
+                parti = [p for s in archivio.analisi for p in (s.get("componenti") or [s])]
+                archivio.analisi = media.riconcilia_serie([scheda if p is attuale else p for p in parti])
+                media.applica_visti(archivio.analisi)
         except (OSError, RuntimeError, ValueError):
             return {"ok": False, "errore": lingua.t("identificazione.salvataggio_fallito")}
         tmdb.salva_cache()

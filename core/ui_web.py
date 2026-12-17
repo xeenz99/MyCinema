@@ -153,7 +153,7 @@ class Dati:
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi"), 3),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
-                "mancanti": mancanti, "stagioni": len(per_stagione) or len(s["locale"]),
+                "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
@@ -175,8 +175,12 @@ class Dati:
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):
-        a = self.arc()
-        return next((s for s in a.analisi or [] if self._id_serie(s) == sid), None)
+        analisi = self.arc().analisi or []
+        esatta = next((s for s in analisi if self._id_serie(s) == sid), None)
+        if esatta:
+            return esatta
+        alias = [s for s in analisi if sid in {catalogo.chiave(n) for n in s.get("alias", [])}]
+        return alias[0] if len(alias) == 1 else None
 
     def _trova_film(self, fid):
         a = self.arc()
@@ -204,11 +208,16 @@ class Dati:
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
         att = a.attivita or {}
+        per_nome_serie = {}
+        for s in a.analisi:
+            for k in media.chiavi_serie(s):
+                per_nome_serie.setdefault(k, []).append(s)
         for v in att.get("continua", []) + att.get("prossimi", []):
             if v["tipo"] == "episodio":
-                nome = visti.nome_serie(v)
-                s = next((x for x in a.analisi if catalogo.chiave(x["nome"]) == catalogo.chiave(nome) or
-                          catalogo.chiave((x.get("info") or {}).get("nome") or "") == catalogo.chiave(nome)), None)
+                candidati = per_nome_serie.get(catalogo.chiave(visti.nome_serie(v)), [])
+                s = candidati[0] if len(candidati) == 1 else next(
+                    (x for x in candidati if v.get("percorso") in media.percorsi_episodio(
+                        x, v.get("stagione"), v.get("episodio"))), None)
                 if not s:
                     continue
                 # una sola scheda per serie: prima arrivano gli episodi a metà («continua»), poi i «prossimi» di
@@ -302,7 +311,7 @@ class Dati:
     def _non_piu_sul_pc(self, a, serie_brevi, info_film, dv):
         """Ricorda le schede di quello che hai e ritorna i titoli visti che non sono più sul PC:
         {"serie": [...], "anime": [...], "film": [...]} nello stesso formato delle card."""
-        from core import archivio
+        from core import archivio, media
         try:
             per_id = {x["id"]: x for x in serie_brevi}
             precedente = archivio.carica()
@@ -315,10 +324,8 @@ class Dati:
                     breve["totale"] = max(breve["totale"], storico.get("totale") or 0)
                 scheda = archivio.scheda_serie(s, breve["totale"])
                 scheda["generi"] = (s.get("info") or {}).get("generi") or (precedente.get("serie", {}).get(chiave) or {}).get("generi") or []
-                schede_serie[chiave] = scheda
-                ufficiale = catalogo.chiave(scheda["titolo"])
-                if ufficiale and ufficiale != chiave:
-                    schede_serie[ufficiale] = scheda
+                for nome in media.chiavi_serie(s):
+                    schede_serie.setdefault(nome, scheda)
             for titolo, anno, percorso in a.film or []:
                 chiave = catalogo.chiave(titolo)
                 info = info_film.get(percorso) or {}
@@ -409,11 +416,10 @@ class Dati:
     def _episodio_a_meta(self, s):
         """(stagione, episodio, percentuale, minuti rimasti) dell'episodio di questa serie in «Continua a guardare»
         di Jellyfin, o None."""
-        from core import visti
+        from core import media, visti
         try:
             a = self.arc()
-            chiavi = {catalogo.chiave(s.get("nome") or ""), catalogo.chiave((s.get("info") or {}).get("nome") or "")}
-            chiavi.discard(catalogo.chiave(""))
+            chiavi = media.chiavi_serie(s)
             for v in ((a.attivita or {}).get("continua") or []):
                 if v.get("tipo") == "episodio" and catalogo.chiave(visti.nome_serie(v)) in chiavi \
                         and v.get("stagione") is not None and v.get("episodio") is not None:
@@ -434,15 +440,16 @@ class Dati:
             self._aggiunti_serie[id(s)] = self._calcola_aggiunto_serie(s)
         b = self._serie_breve(s)
         try:
-            sc = media.scheda_serie(s["nome"], media._carica_cache()) or {}
+            sc = (s.get("_scheda") if s.get("componenti") else
+                  media.scheda_serie(s["nome"], media._carica_cache())) or {}
         except Exception:
             sc = {}
         per_st = {}
         for e in ((sc.get("_embedded") or {}).get("episodes") or []):
             if e.get("number") is not None and e.get("type", "regular") == "regular":
                 per_st.setdefault(e["season"], {})[e["number"]] = e
-        gia = visti.episodi_visti(visti.carica(), s["nome"]) or \
-            visti.episodi_visti(visti.carica(), (s.get("info") or {}).get("nome") or "")
+        gia = visti.episodi_visti(visti.carica(), s["nome"],
+                                  (*s.get("alias", []), (s.get("info") or {}).get("nome")))
         oggi = dt.date.today()
         stagioni = []
         prossimo_da_vedere = None
@@ -551,7 +558,18 @@ class Dati:
         s = self._trova_serie(corpo.get("serie"))
         if not s:
             return None
-        return (s["locale"].get(int(corpo.get("st") or 0)) or {}).get(int(corpo.get("ep") or 0))
+        from core import identificazioni, media
+        st, ep = int(corpo.get("st") or 0), int(corpo.get("ep") or 0)
+        copie = media.percorsi_episodio(s, st, ep)
+        if len(copie) > 1:
+            per_percorso = {identificazioni.percorso_canonico(p): p for p in copie}
+            for voce in (getattr(self.arc(), "attivita", None) or {}).get("continua", []):
+                if (voce.get("stagione"), voce.get("episodio")) == (st, ep) and voce.get("percorso"):
+                    p = per_percorso.get(identificazioni.percorso_canonico(voce["percorso"]))
+                    if p and os.path.isfile(p):
+                        return p
+            return next((p for p in copie if os.path.isfile(p)), copie[0])
+        return copie[0] if copie else None
 
 
 # --------------------------------------------------------------------------- server
@@ -1149,7 +1167,8 @@ class Server:
             eps = corpo.get("episodi") or [corpo.get("ep")]
             for ep in eps:
                 visti.segna(s["nome"], int(corpo["st"]), int(ep), bool(corpo.get("visto")))
-            visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep)}
+            visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep),
+                            "percorso": d.percorso({"serie": corpo["serie"], "st": corpo["st"], "ep": ep})}
                             for ep in eps], bool(corpo.get("visto")))
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}

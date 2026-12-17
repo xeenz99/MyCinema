@@ -25,7 +25,7 @@ RE_FILM_NUOVO = re.compile(r"^Film/(.+) \((\d{4})\)", re.I)
 
 
 # --------------------------------------------------------------------------- libreria locale
-def libreria(cartella, online=False):
+def libreria(cartella, online=False, inventario=None):
     """Serie e film nella cartella del PC.
     Restituisce ({serie: {stagione: {episodio: percorso}}}, [(titolo, anno, percorso)])."""
     locali = elenco_locale(cartella)
@@ -223,7 +223,7 @@ def info(scheda):
                          _data(prossimo.get("airdate"))) if prossimo else None}
 
 
-def descrivi_serie(nome, stagioni, scheda, anime_locale=False):
+def descrivi_serie(nome, stagioni, scheda, anime_locale=False, copie=None):
     """Rigenera i metadati senza cambiare nome della libreria o percorsi."""
     conf = confronta(stagioni, scheda)
     dettagli = info(scheda)
@@ -232,20 +232,99 @@ def descrivi_serie(nome, stagioni, scheda, anime_locale=False):
     return {"nome": nome, "locale": stagioni, "info": dettagli, "stagioni": conf,
             "mancanti": sum(len(v["mancano"]) for v in conf.values() if v["hai"]),
             "stagioni_assenti": [st for st, v in conf.items() if not v["hai"] and v["totale"]],
-            "trovata": scheda is not None, "anime": anime}
+            "trovata": scheda is not None, "anime": anime, "_scheda": scheda, "copie": copie or {}}
+
+
+def chiavi_serie(serie):
+    """Identità locali e titolo di catalogo riconosciuti da cronologia, Home e archivio."""
+    nomi = [serie["nome"], (serie.get("info") or {}).get("nome") or "", *serie.get("alias", [])]
+    return {k for nome in nomi if (k := catalogo.chiave(nome))}
+
+
+def percorsi_episodio(serie, stagione, episodio):
+    percorsi = serie.get("copie", {}).get((stagione, episodio))
+    if percorsi:
+        return percorsi
+    percorso = serie["locale"].get(stagione, {}).get(episodio)
+    return (percorso,) if percorso else ()
+
+
+def riconcilia_serie(analisi):
+    """Unisce file della stessa opera verificata, senza scrivere sui file o sui profili."""
+    from collections import defaultdict
+    registrati = identificazioni.gruppi_serie()
+    conosciuti = {nome: id_tmdb for id_tmdb, voce in registrati.items() for nome in voce["nomi"]}
+    per_id, indipendenti, attuali, aggiornati = defaultdict(list), [], {}, {}
+    parti = [p for s in analisi for p in (s.get("componenti") or [s])]
+    for s in parti:
+        info_serie = s.get("info") or {}
+        trovato = info_serie.get("id")
+        verificato = str(trovato) if info_serie.get("fonte") == "tmdb" and type(trovato) is int and trovato > 0 else None
+        if verificato:
+            attuali[s["nome"]] = verificato
+        id_tmdb = verificato or conosciuti.get(s["nome"])
+        if id_tmdb:
+            per_id[id_tmdb].append(s)
+        else:
+            indipendenti.append(s)
+    for id_tmdb, membri in per_id.items():
+        precedente = registrati.get(id_tmdb, {})
+        anni = {s["info"]["anno"] for s in membri if s["info"].get("fonte") == "tmdb" and s["info"].get("anno")}
+        if len(anni) > 1:
+            indipendenti.extend(dict(s, riconciliazione_incerta=True) for s in membri)
+            continue
+        if len(membri) == 1 and not precedente:
+            indipendenti.extend(membri)
+            continue
+        ordinati = sorted(membri, key=lambda s: (
+            not bool((s.get("info") or {}).get("identificazione_manuale")), s["nome"].casefold()))
+        principale = precedente.get("principale")
+        if not principale or attuali.get(principale, id_tmdb) != id_tmdb:
+            principale = ordinati[0]["nome"]
+        nomi = {s["nome"] for s in membri}
+        nomi.update(n for n in precedente.get("nomi", []) if attuali.get(n, id_tmdb) == id_tmdb)
+        if len(nomi) < 2:
+            indipendenti.extend(membri)
+            continue
+        aggiornati[id_tmdb] = {"principale": principale, "nomi": sorted(nomi)}
+        locali, copie = {}, {}
+        # Prima il percorso della scheda già usata; tutte le altre copie restano accessibili.
+        ordinati.sort(key=lambda s: s["nome"] != principale)
+        for s in ordinati:
+            for st, episodi in s["locale"].items():
+                for ep, p in episodi.items():
+                    locali.setdefault(st, {}).setdefault(ep, p)
+                    dst = copie.setdefault((st, ep), [])
+                    dst.extend(x for x in percorsi_episodio(s, st, ep) if x not in dst)
+        scheda = next((s["_scheda"] for s in ordinati if s.get("_scheda")
+                       and s["info"].get("fonte") == "tmdb" and s["info"].get("id") == int(id_tmdb)), None)
+        if scheda is not None and any(s["info"].get("identificazione_manuale") for s in membri):
+            scheda = dict(scheda, identificazione_manuale=True)
+        unita = descrivi_serie(principale, locali, scheda, any(s.get("anime") for s in membri), copie)
+        unita.update(alias=sorted(nomi - {principale}), componenti=membri)
+        indipendenti.append(unita)
+    if aggiornati or any(conosciuti.get(n, id_tmdb) != id_tmdb for n, id_tmdb in attuali.items()):
+        try:
+            identificazioni.ricorda_gruppi_serie(aggiornati, attuali)
+        except (OSError, ValueError):
+            logging.warning("Impossibile conservare la riconciliazione delle serie")
+            return analisi
+    return sorted(indipendenti, key=lambda s: s["nome"].casefold())
 
 
 def analizza_libreria(cartella, avanzamento=None, forza=False):
     """Libreria completa con il confronto online. [{nome, locale, info, stagioni, mancanti, trovata}], film."""
-    serie, film = libreria(cartella)
+    inventario = {}
+    serie, film = libreria(cartella, inventario=inventario)
     cache = _carica_cache()
     out = []
     for i, (nome, stagioni) in enumerate(serie.items(), 1):
         if avanzamento:
             avanzamento(nome, i, len(serie))
         sc = scheda_serie(nome, cache, forza)
-        out.append(descrivi_serie(nome, stagioni, sc, nome in libreria.anime))
+        out.append(descrivi_serie(nome, stagioni, sc, nome in libreria.anime, inventario.get(nome)))
     _salva_cache(cache)
+    out = riconcilia_serie(out)
     applica_visti(out)
     film_it = []
     tmdb_attivo = tmdb.attivo()
@@ -279,10 +358,8 @@ def applica_visti(analisi, d=None):
     from core import visti
     d = d or visti.carica()
     for s in analisi:
-        gia = visti.episodi_visti(d, s["nome"])
         nome_ufficiale = (s.get("info") or {}).get("nome")
-        if nome_ufficiale and nome_ufficiale != s["nome"]:
-            gia |= visti.episodi_visti(d, nome_ufficiale)
+        gia = visti.episodi_visti(d, s["nome"], (*s.get("alias", []), nome_ufficiale))
         # Conserva anche le stagioni senza file quando il catalogo online non risponde.
         s["visti_archiviati"] = sum(1 for st, _ in gia if st and st not in s["stagioni"])
         mancanti = 0

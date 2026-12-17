@@ -72,6 +72,56 @@ def leggi(tipo, riferimento):
         return dict(voce) if isinstance(voce, dict) and type(voce.get("id")) is int and voce["id"] > 0 else None
 
 
+
+
+def _gruppi(dati):
+    gruppi = dati.get("gruppi_serie", {})
+    if not isinstance(gruppi, dict):
+        raise ValueError("Registro dei gruppi di serie non valido")
+    for id_tmdb, voce in gruppi.items():
+        nomi = voce.get("nomi") if isinstance(voce, dict) else None
+        if not (id_tmdb.isdecimal() and isinstance(nomi, list) and all(isinstance(n, str) and n for n in nomi)
+                and voce.get("principale") in nomi):
+            raise ValueError("Gruppo di serie non valido")
+    return gruppi
+
+def gruppi_serie():
+    """Alias verificati per ID TMDB, condivisi senza toccare i dati dei profili."""
+    with _BLOCCO:
+        try:
+            return dict(_gruppi(_lettura()))
+        except (OSError, ValueError, TypeError):
+            return {}
+
+
+def _scollega(gruppi, identita_verificate):
+    """Un’identificazione nuova e diversa rende obsoleta la sola associazione interessata."""
+    for id_tmdb, voce in list(gruppi.items()):
+        rimasti = [n for n in voce["nomi"] if identita_verificate.get(n, id_tmdb) == id_tmdb]
+        if not rimasti:
+            gruppi.pop(id_tmdb)
+        elif rimasti != voce["nomi"]:
+            principale = voce["principale"] if voce["principale"] in rimasti else rimasti[0]
+            gruppi[id_tmdb] = {"principale": principale, "nomi": rimasti}
+
+
+def ricorda_gruppi_serie(gruppi, identita_verificate):
+    with _BLOCCO:
+        dati = _leggi()
+        prima = _gruppi(dati)
+        dopo = dict(prima)
+        _scollega(dopo, identita_verificate)
+        dopo.update(gruppi)
+        if dopo != prima:
+            dati["gruppi_serie"] = dopo
+            catalogo._scrivi_json_atomico(str(_file()), dati)
+
+
+
+def indice_gruppi_serie():
+    return {nome: voce for voce in gruppi_serie().values() for nome in voce["nomi"]}
+
+
 def salva(tipo, riferimento, id_tmdb, titolo_locale=None, anno_locale=None, percorsi=()):
     if type(id_tmdb) is not int or not 0 < id_tmdb <= 2_147_483_647:
         raise ValueError("ID TMDB non valido")
@@ -84,9 +134,11 @@ def salva(tipo, riferimento, id_tmdb, titolo_locale=None, anno_locale=None, perc
             voce["titolo_locale"] = precedente.get("titolo_locale") or titolo_locale
             voce["anno_locale"] = precedente.get("anno_locale", anno_locale)
         dati[k] = voce
-        if tipo == "serie" and percorsi:
-            alias = dati.setdefault("percorsi_serie", {})
-            alias.update({chiave("film", p): riferimento for p in percorsi})
+        if tipo == "serie":
+            _scollega(_gruppi(dati), {riferimento: str(id_tmdb)})
+            if percorsi:
+                alias = dati.setdefault("percorsi_serie", {})
+                alias.update({chiave("film", p): riferimento for p in percorsi})
         catalogo._scrivi_json_atomico(str(_file()), dati)
         return voce
 

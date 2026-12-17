@@ -1,5 +1,11 @@
 # Registro delle modifiche
 
+## In collaudo · 1.8.0-beta.15
+
+- Unificato il catalogo delle serie con lo stesso ID TMDB verificato. Il caso Attack on Titan mantiene una scheda, gli episodi delle due cartelle, il progresso Jellyfin e lo storico per profilo.
+- Gli ID precedenti continuano ad aprire la scheda. Le copie e i dati di visione restano sul disco. La pulizia automatica esclude le serie riconciliate.
+
+
 
 
 ## [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14) · 17/12/2026

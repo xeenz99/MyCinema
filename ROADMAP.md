@@ -10,7 +10,7 @@ La pianificazione precedente, con le priorità e gli avanzamenti storici, è con
 
 ## P1 — Regressione collaudo reale beta.14: serie duplicata dopo correzione TMDB (17/12/2026)
 
-**Stato: aperta, segnalazione utente confermata da schermate. Priorità prima del nuovo audit e delle ottimizzazioni P3.** Correggere nella prossima beta disponibile, senza modificare il tag beta.14 già pubblicato.
+**Stato: correzione in verifica per la beta.15. Priorità prima del nuovo audit e delle ottimizzazioni P3.** Il catalogo riunisce i gruppi per ID TMDB verificato, conserva gli alias per la cronologia e protegge le cartelle riconciliate dalla pulizia automatica. Il collaudo integrale precede ogni decisione di pubblicazione.
 
 - Su PC, dopo «Correggi identificazione», Attack on Titan appare correttamente come L'attacco dei giganti (2013), ma la pagina Anime mostra due schede con stessi titolo, anno, copertina e quattro stagioni. La prima è «In visione», S1: 2/25 visti, 12 sul PC, Continua S01E03; la seconda «Non iniziato», S1: 0/25 visti, 13 sul PC, Inizia S01E13. La cancellazione automatica è disattivata dall’utente.
 - Ipotesi da verificare in sola lettura: due gruppi complementari di episodi (S01E01–12 e S01E13–25) associati alla stessa serie TMDB ma a identità locali distinte. Non assumere che gli insiemi siano disgiunti, che i percorsi siano duplicati o che la rinomina fisica sia stata confermata. Controllare ID TMDB effettivi, file, numerazione, alias, archivio, catalogo, cache e stato Jellyfin prima di intervenire.

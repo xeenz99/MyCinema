@@ -1196,5 +1196,6 @@
   "identificazione.rinomina_bloccata": "Rinomina non disponibile. Controlla i percorsi e i conflitti. Se usi Jellyfin, accedi come amministratore e arresta le riproduzioni attive. Puoi salvare solo i metadati.",
   "identificazione.rinomina_fallita": "Metadati salvati. Lo spostamento non è riuscito. Se compare il pulsante di ripristino, usalo prima di riprovare.",
   "identificazione.conferma_richiesta": "Conferma la rinomina dopo aver controllato l’anteprima.",
-  "identificazione.progressi_in_attesa": "Nomi aggiornati. Jellyfin riaggancerà i progressi dopo l’indicizzazione."
+  "identificazione.progressi_in_attesa": "Nomi aggiornati. Jellyfin riaggancerà i progressi dopo l’indicizzazione.",
+  "identificazione.conflitto_serie": "Verifica l’identificazione con «Correggi identificazione»: le schede hanno anni di uscita diversi."
 }

@@ -99,11 +99,22 @@ def non_piu_sul_pc(dv, presenti_serie, presenti_film):
     """Titoli visti (almeno un episodio, o il film) che non sono più nella libreria.
     Ritorna (serie, film): liste di {"chiave", "nome", "visti", "anno"?, "scheda"|None}."""
     arch = carica()
-    serie = []
+    from core import identificazioni, visti
+    associazioni = identificazioni.gruppi_serie()
+    per_nome = {catalogo.chiave(n): v for v in associazioni.values() for n in v["nomi"]}
+    serie, gia = [], set()
     for k, v in dv.get("serie", {}).items():
-        n = len(v.get("episodi") or {})
-        if n and k not in presenti_serie:
-            serie.append({"chiave": k, "nome": v.get("nome") or k, "visti": n, "scheda": arch["serie"].get(k)})
+        gruppo = per_nome.get(k)
+        principale = gruppo["principale"] if gruppo else v.get("nome") or k
+        chiave = catalogo.chiave(principale) if gruppo else k
+        alias = {catalogo.chiave(n) for n in gruppo["nomi"]} if gruppo else {k}
+        if chiave in gia or alias & presenti_serie:
+            continue
+        n = len(visti.episodi_visti(dv, principale)) if gruppo else len(v.get("episodi") or {})
+        if n:
+            gia.add(chiave)
+            scheda = arch["serie"].get(chiave) or arch["serie"].get(k)
+            serie.append({"chiave": chiave, "nome": principale, "visti": n, "scheda": scheda})
     film = []
     for k, v in dv.get("film", {}).items():
         if k not in presenti_film:
@@ -156,12 +167,8 @@ def completa_da_tmdb(serie, film, log=logging.info):
 
 def presenti(analisi, film):
     """Chiavi di quello che è ora nella libreria (nome della cartella e nome ufficiale)."""
-    ks = set()
-    for s in analisi or []:
-        ks.add(catalogo.chiave(s["nome"]))
-        nome = (s.get("info") or {}).get("nome")
-        if nome:
-            ks.add(catalogo.chiave(nome))
+    from core import media
+    ks = {k for s in analisi or [] for k in media.chiavi_serie(s)}
     kf = {catalogo.chiave(t) for t, _, _ in film or []}
     return ks, kf
 

@@ -1196,5 +1196,6 @@
   "identificazione.rinomina_bloccata": "Rename unavailable. Check paths for conflicts. If you use Jellyfin, sign in as an administrator and stop active playback. You can save the metadata only.",
   "identificazione.rinomina_fallita": "Metadata saved. The move failed. If the recovery button appears, use it before trying again.",
   "identificazione.conferma_richiesta": "Review the preview and confirm the rename.",
-  "identificazione.progressi_in_attesa": "Names updated. Jellyfin will restore playback progress after indexing."
+  "identificazione.progressi_in_attesa": "Names updated. Jellyfin will restore playback progress after indexing.",
+  "identificazione.conflitto_serie": "Use “Correct identification” to verify the title. The entries have different release years."
 }

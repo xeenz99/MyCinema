@@ -1,4 +1,31 @@
-# Novità della versione 1.8.0-beta.14
+# Novità della versione 1.8.0-beta.15
+
+## Novità
+
+- Due cartelle con episodi della stessa serie identificata da TMDB confluiscono in un’unica scheda. I riferimenti precedenti, le copie dei file, la cronologia per profilo e la ripresa restano utilizzabili.
+
+## Correzioni
+
+- Risolto il duplicato di Attack on Titan dopo «Correggi identificazione». MyCinema conta ogni episodio una volta. Se Jellyfin ha una ripresa su una seconda copia, usa quel percorso.
+- La pulizia automatica esclude le cartelle appena riconciliate perché una singola cartella può rappresentare solo parte della serie.
+
+## Prove automatiche eseguite durante lo sviluppo
+
+- Verificati con una libreria di prova i gruppi complementari e sovrapposti, le opere distinte, il riavvio, lo storico senza file, due profili e la pulizia automatica.
+
+## COSA PROVARE
+
+Prima di installare fai un backup da MyCinema. Usa lo stesso profilo su tutti i dispositivi.
+
+1. **PC**, prioritario. Apri **Anime → L’attacco dei giganti**. Deve comparire una sola scheda. Se la libreria è identica alla segnalazione, controlla **25 sul PC, 2 visti e Continua S01E03**. Riavvia MyCinema e ripeti dopo una nuova scansione. Segnala se ricompare la seconda scheda o se manca un episodio.
+2. **Telefono** e **TV**, prioritario. Riproduci S01E03 sulla TV e fermati dopo qualche minuto. Apri la scheda sul telefono e riprendi. Verifica che tornino lo stesso episodio e lo stesso punto. Segnala eventuali salti di posizione.
+3. **PC**, facoltativo. Confronta le cartelle dei due gruppi e verifica che video e sottotitoli siano ancora presenti. Se erano presenti due copie di un episodio, controlla entrambe le cartelle.
+
+## Problemi noti
+
+Il riaggancio dei dati di visione è stato verificato con Jellyfin simulato. Una corrispondenza incerta o due ID TMDB diversi richiedono una verifica con «Correggi identificazione». Le cartelle riconciliate sono escluse dalla pulizia automatica.
+
+## Novità della 1.8.0-beta.14
 
 ## Novità
 

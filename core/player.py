@@ -30,8 +30,8 @@ def _h(token, device=None):
     return {"Authorization": valore, "X-Emby-Authorization": valore, "Accept": "*/*"}
 
 
-def _url(percorso):
-    return urllib.parse.urljoin(streaming.INDIRIZZO.rstrip("/") + "/", percorso.lstrip("/"))
+def _url(percorso, server=None):
+    return urllib.parse.urljoin((server or streaming.INDIRIZZO).rstrip("/") + "/", percorso.lstrip("/"))
 
 
 def _safe(url):
@@ -216,6 +216,8 @@ class GestorePlayer:
 
     def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):
         try:
+            profilo = streaming.profili.id_attivo()
+            server = streaming.INDIRIZZO
             token = streaming.token_attivo()
             if not token:
                 raise ErrorePlayer("Jellyfin non configurato", 503)
@@ -363,7 +365,12 @@ class GestorePlayer:
             int(posizione_secondi * 10_000_000) if posizione_secondi is not None else posizione
         )
         avvio_flusso_ticks = int(posizione_secondi * 10_000_000) if posizione_secondi is not None else 0
+        if profilo != streaming.profili.id_attivo() or server != streaming.INDIRIZZO or streaming.token_attivo() != token:
+            raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
         self._registra_sessione(sid, {
+            "profilo": profilo,
+            "server": server,
+            "utente": uid,
             "token": token,
             "item": item,
             "url": flusso,
@@ -625,7 +632,7 @@ class GestorePlayer:
             corpo["EventName"] = "Pause" if pausa else "TimeUpdate"
         try:
             richiesta = urllib.request.Request(
-                _url(percorso), data=json.dumps(corpo).encode("utf-8"), method="POST",
+                _url(percorso, sessione.get("server")), data=json.dumps(corpo).encode("utf-8"), method="POST",
                 headers=dict(_h(sessione["token"], sessione.get("device")), **{"Content-Type": "application/json"}))
             with urllib.request.urlopen(richiesta, timeout=6):
                 pass
@@ -673,13 +680,23 @@ class GestorePlayer:
                     if riuscito is False and evento in ("inizio", "fine"):
                         riuscito = self._riporta(copia, evento, pausa)
                 if evento == "fine":
-                    self._stop_encoding(copia)
-                    if copia.get("avviata") and self.alla_fine and not self.stop.is_set():
-                        self.alla_fine()
-                    # Il completamento del worker da solo non prova l'invio a Jellyfin.
-                    sessione["fine_inviata"] = riuscito is True
+                    inviata = bool(copia.get("avviata")) and riuscito is True
+                    conferma = copia.get("conferma_chiusura")
+                    if conferma is None:
+                        self._stop_encoding(copia)
+                        if copia.get("avviata") and self.alla_fine and not self.stop.is_set():
+                            self.alla_fine()
+                        sessione["fine_inviata"] = inviata
+                    else:
+                        try:
+                            sessione["fine_inviata"] = inviata and not self.stop.is_set() and conferma(copia)
+                        finally:
+                            copia["chiusura_confermata"].set()
+                            self._stop_encoding(copia)
         except Exception:
             logging.debug("Invio progressi del player interrotto", exc_info=True)
+            if "chiusura_confermata" in sessione:
+                sessione["chiusura_confermata"].set()
             with self.lock:
                 self._invii.pop(chiave, None)
                 fine.set()
@@ -719,7 +736,7 @@ class GestorePlayer:
             self._in_sottofondo(self._invia_eventi, sessione)
         return True
 
-    def chiudi(self, sid, pos=None, attendi=False):
+    def chiudi(self, sid, pos=None, attendi=False, conferma=None):
         pos = self._posizione(pos)
         with self.lock:
             sessione = self.sessions.pop(sid, None)
@@ -730,7 +747,11 @@ class GestorePlayer:
                 sessione["pos"] = pos
                 primo = not sessione.get("avviata")
                 sessione["avviata"] = True
+            if conferma is not None:
+                sessione["conferma_chiusura"] = conferma
+                sessione["chiusura_confermata"] = threading.Event()
             fine = self._termina(sessione, inizio=primo)
+            fine = sessione.get("chiusura_confermata", fine)
         # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
         if attendi:
             return fine.wait(self.ATTESA_FINE) and sessione.get("fine_inviata", False)
@@ -749,7 +770,7 @@ class GestorePlayer:
             url = _url(
                 "/Videos/ActiveEncodings?deviceId="
                 + urllib.parse.quote(sessione["device"])
-                + "&playSessionId=" + urllib.parse.quote(sessione["play"])
+                + "&playSessionId=" + urllib.parse.quote(sessione["play"]), sessione.get("server")
             )
             richiesta = urllib.request.Request(
                 url, method="DELETE",

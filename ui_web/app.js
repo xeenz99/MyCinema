@@ -503,11 +503,11 @@ function collegaFile() {
 }
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
-async function puntoDaRiprendere(cerca, cosa = "") {
+async function puntoDaRiprendere(cerca, cosa = "", fresca = false) {
   const azioni = $(".scheda-info .azioni");
   if (!azioni) return;
   let h;
-  try { h = await homeFresca(); } catch (e) { return; }
+  try { h = await (fresca ? api("/api/home") : homeFresca()); } catch (e) { return; }
   if (azioni !== $(".scheda-info .azioni")) return;
   const c = ((h && h.continua) || []).find(cerca);
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
@@ -518,9 +518,10 @@ async function puntoDaRiprendere(cerca, cosa = "") {
 
 // ------------------------------------------------------------------ scheda serie
 let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
-async function paginaSerie(id, { silenziosa = false } = {}) {
+let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, REVISIONE_ROTTA = 0;
+async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
   const richiesta = ++RICHIESTA_SERIE;
-  const corrente = () => richiesta === RICHIESTA_SERIE && rotta().pagina === "serie" && rotta().arg === id;
+  const corrente = () => valida() && richiesta === RICHIESTA_SERIE && rotta().pagina === "serie" && rotta().arg === id;
   if (!silenziosa) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
   let s;
   try { s = await api("/api/serie?id=" + encodeURIComponent(id)); }
@@ -571,7 +572,7 @@ async function paginaSerie(id, { silenziosa = false } = {}) {
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
   disegnaStagioni();
-  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep));
+  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), silenziosa);
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
   if (silenziosa) contenuto.scrollTop = y;
@@ -669,31 +670,37 @@ function schedaEpisodio(st, e) {
   if (bt) bt.onclick = () => { chiudiModale(); guardaSu(dati, s.titolo + " " + sxey(st.n, e.n)); };
 }
 async function segnaVisto(stN, eps, visto) {
-  const st = SERIE.stagioni.find((x) => x.n === stN);
+  const serie = SERIE;
+  const st = serie.stagioni.find((x) => x.n === stN);
   if (!st) return;
+  REVISIONE_VISTI++;
   const precedenti = new Map(st.episodi.filter((e) => eps.includes(e.n)).map((e) => [e.n, e.visto]));
   for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;
   const aggiornaRiepilogo = () => {
     st.visti = st.episodi.filter((e) => e.visto).length;
-    SERIE.visti = SERIE.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto).length, 0);
-    SERIE.prossimo_da_vedere = null;
-    for (const x of SERIE.stagioni) {
+    serie.visti = serie.stagioni.reduce((a, x) => a + x.episodi.filter((e) => e.visto).length, 0);
+    serie.prossimo_da_vedere = null;
+    for (const x of serie.stagioni) {
       const e = x.episodi.find((y) => y.hai && !y.visto);
-      if (e) { SERIE.prossimo_da_vedere = { st: x.n, ep: e.n }; break; }
+      if (e) { serie.prossimo_da_vedere = { st: x.n, ep: e.n }; break; }
     }
   };
   aggiornaRiepilogo();
   disegnaStagioni();
+  SALVATAGGI_VISTI++;
   try {
-    await api("/api/visto", { serie: SERIE.id, st: stN, episodi: eps, visto });
+    const esito = await api("/api/visto", { serie: serie.id, st: stN, episodi: eps, visto });
+    if (!esito.ok) throw new Error("Salvataggio non riuscito");
     avviso(eps.length > 1 ? (visto ? tr("web.season_marked_watched", "Season {number} marked as watched").replace("{number}", stN) : tr("web.season_marked_unwatched", "Season {number} marked as unwatched").replace("{number}", stN))
       : (visto ? tr("web.episode_marked_watched", "{episode} watched").replace("{episode}", sxey(stN, eps[0])) : tr("web.episode_marked_unwatched", "{episode} to watch").replace("{episode}", sxey(stN, eps[0]))));
     HOME = null;
   } catch (e) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
-    disegnaStagioni();
+    if (SERIE === serie && rotta().pagina === "serie" && rotta().arg === serie.id) disegnaStagioni();
     avviso(tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
+  } finally {
+    SALVATAGGI_VISTI--;
   }
 }
 async function extra(tipo, id) {
@@ -1060,7 +1067,7 @@ function cardOnline(t, rif) {
 }
 
 // ------------------------------------------------------------------ player web locale
-let PLAYER = null, HLS_SCRIPT = null;
+let PLAYER = null, HLS_SCRIPT = null, GENERAZIONE_PLAYER = 0;
 // App Android di MyCinema: espone luminosità e volume veri, schermo acceso, schermo intero e PiP del telefono.
 const ANDROID = (typeof window !== "undefined" && window.MyCinemaAndroid) || null;
 window.mycinemaComando = (cmd) => { if (PLAYER && !PLAYER.chiuso && PLAYER.comando) PLAYER.comando(String(cmd)); };
@@ -1110,15 +1117,19 @@ function messaggioPlayerErrore(testo) {
   box.hidden = false;
   box.querySelector("[data-player-messaggio]").textContent = testo;
 }
-async function chiudiSessionePlayer(sid, beacon = false, pos = null) {
+async function chiudiSessionePlayer(sid, beacon = false, pos = null, conferma = false) {
   if (!sid) return;
   // con la posizione Jellyfin aggiorna «Riprendi» (TV, telefono) e segna visto a fine episodio
   const conPos = Number.isFinite(pos) && pos >= 0 ? "&pos=" + pos.toFixed(1) : "";
-  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid) + conPos);
+  const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid) + conPos + (conferma ? "&conferma=1" : ""));
   if (beacon && navigator.sendBeacon) {
     try { navigator.sendBeacon(url, new Blob([], { type: "application/octet-stream" })); return; } catch (e) { /* fallback */ }
   }
-  try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
+  try {
+    const risposta = await fetch(url, { method: "POST", keepalive: true });
+    if (conferma && risposta.ok) return (await risposta.json()).aggiornata === true;
+  } catch (e) { /* la sessione scade comunque */ }
+  return false;
 }
 // Acquisisce la posizione prima che pause/load/destroy modifichino il video.
 function posizioneFinalePlayer(stato) {
@@ -1156,7 +1167,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const base = String(nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim();
     if (base) nome = base + " · " + sxey(dati.st, dati.ep);
   }
-  if (PLAYER) await chiudiPlayer();
+  const generazione = ++GENERAZIONE_PLAYER;
+  if (PLAYER) await chiudiPlayer(false);
+  if (generazione !== GENERAZIONE_PLAYER) return;
   const root = document.createElement("section");
   root.id = "player-web";
   root.className = "player-web in-caricamento";
@@ -2148,13 +2161,19 @@ function esciSchermoIntero() {
   try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
-async function chiudiPlayer() {
+async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
   HOME_T = 0;
   setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; vai(); } }, 3500);
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   const posizione = posizioneFinalePlayer(stato), sid = stato.sid;
+  const id = stato.dati?.serie, rottaPrima = REVISIONE_ROTTA;
+  const vistiPrima = REVISIONE_VISTI, playerPrima = GENERAZIONE_PLAYER;
+  const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id
+    && REVISIONE_ROTTA === rottaPrima && GENERAZIONE_PLAYER === playerPrima
+    && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
+  const conferma = aggiornaScheda && valida();
   stato.chiuso = true;
   stato.sid = null;
   esciSchermoIntero();
@@ -2173,9 +2192,12 @@ async function chiudiPlayer() {
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();
   stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
-  await chiudiSessionePlayer(sid, false, posizione);
   stato.root.remove();
   PLAYER = null;
+  const aggiornata = await chiudiSessionePlayer(sid, false, posizione, conferma);
+  if (aggiornata && !PLAYER && valida()) {
+    await paginaSerie(id, { silenziosa: true, valida: () => !PLAYER && valida() });
+  }
 }
 
 // ------------------------------------------------------------------ Guarda su…
@@ -2261,6 +2283,7 @@ async function vai({ ridisegna = false } = {}) {
   clearInterval(timerHero);
   clearInterval(window.timerPagina);
   const precedente = ultimaRotta;
+  if ((location.hash || "#/home") !== precedente) REVISIONE_ROTTA++;
   const { pagina, arg } = rotta();
   // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
   // conserva nodo di ricerca, gestori e posizione di scorrimento.

@@ -84,6 +84,61 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertEqual(len(streaming._stati_visione("uid-a", "test", "", visto=True)), 1)
         self.assertIn("EnableTotalRecordCount=true", richiesta.call_args.args[1])
 
+    def test_rilettura_player_usa_account_e_server_della_sessione(self):
+        import time
+
+        chiamate = []
+
+        def risposta(metodo, percorso, *, token, timeout, server):
+            chiamate.append(percorso)
+            self.assertEqual((metodo, token, server), ("GET", "prova", "http://127.0.0.1:9"))
+            self.assertGreater(timeout, 0)
+            self.assertLessEqual(timeout, 3)
+            return {"Items": [], "TotalRecordCount": 0}
+
+        with patch.object(streaming, "_richiesta_vera", side_effect=risposta):
+            attivita = streaming.attivita_dopo_player("http://127.0.0.1:9", "account", "prova",
+                                                     time.monotonic() + 2)
+        self.assertEqual(attivita, {"visti": [], "continua": [], "prossimi": [], "non_visti": None})
+        self.assertEqual(len(chiamate), 3)
+        self.assertTrue(all("account" in chiamata for chiamata in chiamate))
+
+    def test_rilettura_player_rifiuta_una_risposta_ripresa_incompleta(self):
+        import time
+
+        with patch.object(streaming, "_richiesta_vera", side_effect=[
+            {}, {},
+        ]):
+            with self.assertRaises(RuntimeError):
+                streaming.attivita_dopo_player("http://127.0.0.1:9", "account", "prova",
+                                              time.monotonic() + 2)
+
+    def test_rilettura_player_conserva_i_titoli_di_coda_del_solo_episodio_chiuso(self):
+        import time
+
+        episodio = {"Id": "episodio", "Type": "Episode",
+                    "UserData": {"PlaybackPositionTicks": 1_200_000_000}}
+        altro = dict(episodio, Id="altro")
+        for valido in (False, True):
+            with self.subTest(valido=valido):
+                richieste = []
+
+                def rete(metodo, percorso, **_):
+                    richieste.append((metodo, percorso))
+                    if "Resume" in percorso and len(richieste) == 1:
+                        return {"Items": [episodio, altro]}
+                    return {"Items": [], "TotalRecordCount": 0}
+
+                with patch.object(streaming, "_richiesta_vera", side_effect=rete), \
+                        patch.object(streaming, "inizio_titoli_coda", return_value=125) as coda:
+                    esito = streaming.attivita_dopo_player("http://127.0.0.1:9", "account", "prova",
+                                                           time.monotonic() + 2, "episodio", lambda: valido)
+                self.assertEqual(coda.call_count, 1)
+                self.assertEqual(coda.call_args.args, ("episodio",))
+                self.assertEqual([p for m, p in richieste if m == "POST"],
+                                 ["/Users/account/PlayedItems/episodio"] if valido else [])
+                self.assertEqual(esito is not None, valido)
+
 
 if __name__ == "__main__":
     unittest.main()

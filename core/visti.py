@@ -13,7 +13,7 @@ import threading
 
 from core import catalogo, profili, percorsi_profili
 
-_blocco = threading.Lock()
+_blocco = threading.RLock()
 RE_CARTELLA = re.compile(r"[\\/](?:Serie TV|Anime)[\\/]([^\\/]+)[\\/]", re.I)
 
 
@@ -34,8 +34,8 @@ def carica():
 
 
 def salva(d):
-    percorso = _file()
-    with _blocco:
+    with profili.mantieni_attivo(), _blocco:
+        percorso = _file()
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
         tmp = percorso + ".tmp"
         try:
@@ -74,29 +74,30 @@ def episodi_visti(d, serie, alias=()):
     return {tuple(int(n) for n in ep.split("x")) for ep in episodi - tolti}
 
 def segna(serie, st, ep, visto=True, data="manuale", d=None):
-    salva_dopo = d is None
-    d = d or carica()
-    serie, nomi = _nomi_verificati(serie)
-    k, e = catalogo.chiave(serie), _ep(st, ep)
-    voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
-    tolti = d["tolti"].setdefault(k, [])
-    quando = d.setdefault("tolti_quando", {})
-    if visto:
-        voce["episodi"][e] = data
-        if data == "manuale":
-            for nome in nomi:
-                precedenti = d["tolti"].get(catalogo.chiave(nome), [])
-                if e in precedenti:
-                    precedenti.remove(e)
-                quando.get(catalogo.chiave(nome), {}).pop(e, None)
-    else:
-        voce["episodi"].pop(e, None)
-        if e not in tolti:
-            tolti.append(e)
-        quando.setdefault(k, {})[e] = datetime.now(timezone.utc).isoformat()
-    if salva_dopo:
-        salva(d)
-    return d
+    with profili.mantieni_attivo(), _blocco:
+        salva_dopo = d is None
+        d = d or carica()
+        serie, nomi = _nomi_verificati(serie)
+        k, e = catalogo.chiave(serie), _ep(st, ep)
+        voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
+        tolti = d["tolti"].setdefault(k, [])
+        quando = d.setdefault("tolti_quando", {})
+        if visto:
+            voce["episodi"][e] = data
+            if data == "manuale":
+                for nome in nomi:
+                    precedenti = d["tolti"].get(catalogo.chiave(nome), [])
+                    if e in precedenti:
+                        precedenti.remove(e)
+                    quando.get(catalogo.chiave(nome), {}).pop(e, None)
+        else:
+            voce["episodi"].pop(e, None)
+            if e not in tolti:
+                tolti.append(e)
+            quando.setdefault(k, {})[e] = datetime.now(timezone.utc).isoformat()
+        if salva_dopo:
+            salva(d)
+        return d
 
 
 def nome_serie(voce_jf):
@@ -206,38 +207,39 @@ def _sblocca_rivisto(d, nomi, e, voce):
 def unisci_jellyfin(attivita):
     """Allinea visti.json a Jellyfin: aggiunge quello che Jellyfin segna come visto e toglie quello che non lo è
     più. Restituisce quanti episodi/film sono nuovi."""
-    if not attivita:
-        return 0
-    from core import identificazioni
-    indice = identificazioni.indice_gruppi_serie()
-    d = carica()
-    migrati = _data_reset_legacy(d)
-    nuovi = 0
-    sbloccati = False
-    for v in attivita.get("visti", []):
-        if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
-            serie = nome_serie(v)
-            k, e = catalogo.chiave(serie), _ep(v["stagione"], v["episodio"])
-            _, nomi = _nomi_verificati(serie, indice)
-            ammesso, sbloccato = _sblocca_rivisto(d, nomi, e, v)
-            if not ammesso:
-                continue
-            sbloccati = sbloccati or sbloccato
-            voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
-            if e not in voce["episodi"]:
-                voce["episodi"][e] = v.get("data") or "jellyfin"
-                nuovi += 1
-            elif sbloccato:
-                nuovi += 1
-        elif v["tipo"] == "film":
-            k = catalogo.chiave(v["titolo"])
-            if k not in d["film"]:
-                d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
-                nuovi += 1
-    tolti = _tolti_da_jellyfin(d, attivita, indice)
-    if nuovi or tolti or sbloccati or migrati:   # niente scritture sul disco se non è cambiato niente
-        salva(d)
-    return nuovi
+    with profili.mantieni_attivo(), _blocco:
+        if not attivita:
+            return 0
+        from core import identificazioni
+        indice = identificazioni.indice_gruppi_serie()
+        d = carica()
+        migrati = _data_reset_legacy(d)
+        nuovi = 0
+        sbloccati = False
+        for v in attivita.get("visti", []):
+            if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
+                serie = nome_serie(v)
+                k, e = catalogo.chiave(serie), _ep(v["stagione"], v["episodio"])
+                _, nomi = _nomi_verificati(serie, indice)
+                ammesso, sbloccato = _sblocca_rivisto(d, nomi, e, v)
+                if not ammesso:
+                    continue
+                sbloccati = sbloccati or sbloccato
+                voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
+                if e not in voce["episodi"]:
+                    voce["episodi"][e] = v.get("data") or "jellyfin"
+                    nuovi += 1
+                elif sbloccato:
+                    nuovi += 1
+            elif v["tipo"] == "film":
+                k = catalogo.chiave(v["titolo"])
+                if k not in d["film"]:
+                    d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
+                    nuovi += 1
+        tolti = _tolti_da_jellyfin(d, attivita, indice)
+        if nuovi or tolti or sbloccati or migrati:   # niente scritture sul disco se non è cambiato niente
+            salva(d)
+        return nuovi
 
 
 def quanti_per_serie(d=None):
@@ -251,21 +253,23 @@ def film_visto(d, titolo):
 
 
 def segna_film(titolo, visto=True, anno=None):
-    d = carica()
-    k = catalogo.chiave(titolo)
-    if visto:
-        d["film"][k] = {"nome": titolo, "anno": anno, "data": "manuale"}
-    else:
-        d["film"].pop(k, None)
-    salva(d)
+    with profili.mantieni_attivo(), _blocco:
+        d = carica()
+        k = catalogo.chiave(titolo)
+        if visto:
+            d["film"][k] = {"nome": titolo, "anno": anno, "data": "manuale"}
+        else:
+            d["film"].pop(k, None)
+        salva(d)
 
 
 def togli_da_jellyfin(percorso, serie, st, ep):
     """Toglie un episodio dai visti (era stato segnato da Jellyfin per sbaglio, per esempio mentre dormivi).
     A differenza del «togli» a mano, non impedisce di risegnarlo quando lo guarderai davvero."""
-    d = carica()
-    for nome in {nome_serie({"percorso": percorso, "serie": serie}), serie}:
-        voce = d["serie"].get(catalogo.chiave(nome))
-        if voce:
-            voce.get("episodi", {}).pop(_ep(st, ep), None)
-    salva(d)
+    with profili.mantieni_attivo(), _blocco:
+        d = carica()
+        for nome in {nome_serie({"percorso": percorso, "serie": serie}), serie}:
+            voce = d["serie"].get(catalogo.chiave(nome))
+            if voce:
+                voce.get("episodi", {}).pop(_ep(st, ep), None)
+        salva(d)

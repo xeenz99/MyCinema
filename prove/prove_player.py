@@ -1170,6 +1170,126 @@ class ProveFineVisione(unittest.TestCase):
 
 
 class ProveRiletturaDuranteVisione(unittest.TestCase):
+    def test_post_attende_stopped_e_rilettura_confermata(self):
+        from types import SimpleNamespace
+        from urllib.request import Request
+        from core.ui_web import Server
+
+        server = Server(SimpleNamespace())
+        server._player = GestorePlayer()
+        sid = "a" * 32
+        sessione = {"profilo": "A", "utente": "uid", "token": "prova",
+                    "server": "http://127.0.0.1:9", "item": "episodio",
+                    "last": time.monotonic(), "avviata": True, "pos": 120.0}
+        server._player._registra_sessione(sid, sessione)
+        ordine = []
+        entrata, libera, risposto = threading.Event(), threading.Event(), threading.Event()
+        risposte = []
+
+        def invia(_sessione, evento, _pausa):
+            ordine.append(evento)
+            return True
+
+        def rileggi(copia, _scadenza):
+            ordine.append(copia["profilo"])
+            entrata.set()
+            return libera.wait(3)
+
+        def post(url):
+            with urlopen(Request(url, data=b"", method="POST"), timeout=5) as r:
+                risposte.append(json.load(r))
+            risposto.set()
+
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={sid}&pos=130&conferma=1&t={server.chiave}"
+        t = threading.Thread(target=post, args=(url,), daemon=True)
+        try:
+            with patch.object(server._player, "_riporta", side_effect=invia), \
+                    patch.object(server, "rileggi_dopo_chiusura", side_effect=rileggi):
+                t.start()
+                self.assertTrue(entrata.wait(2))
+                self.assertFalse(risposto.is_set())
+                libera.set()
+                t.join(3)
+            self.assertEqual(ordine, ["fine", "A"])
+            self.assertEqual(risposte, [{"ok": True, "aggiornata": True}])
+        finally:
+            libera.set()
+            if t.ident:
+                t.join(3)
+            server.chiudi()
+
+    def test_stopped_fallito_non_innesca_rilettura_confermata(self):
+        p = GestorePlayer()
+        sid = "b" * 32
+        p._registra_sessione(sid, {"token": "prova", "item": "episodio",
+                                   "last": time.monotonic(), "avviata": True, "pos": 120.0})
+        try:
+            with patch.object(p, "_riporta", return_value=False) as invia, patch.object(p, "_stop_encoding"), \
+                    patch("core.ui_web.Server.rileggi_dopo_chiusura") as rileggi:
+                self.assertFalse(p.chiudi(sid, 130, attendi=True, conferma=rileggi))
+                rileggi.assert_not_called()
+                self.assertEqual(invia.call_count, 2)
+        finally:
+            p.chiudi_tutte()
+
+    def test_rilettura_scartata_se_cambia_profilo_durante_rete(self):
+        from types import SimpleNamespace
+        from core import streaming
+        from core.ui_web import Server
+
+        server = Server(SimpleNamespace())
+        profilo = ["A"]
+        sessione = {"profilo": "A", "utente": "uid", "token": "prova", "server": streaming.INDIRIZZO}
+        attivita = {"visti": [], "continua": [], "prossimi": []}
+
+        def leggi(*_, **__):
+            profilo[0] = "B"  # Stesso token, profilo locale differente.
+            return attivita
+
+        with patch("core.profili.id_attivo", side_effect=lambda: profilo[0]), \
+                patch("core.streaming.token_attivo", return_value="prova"), \
+                patch("core.streaming.attivita_dopo_player", side_effect=leggi), \
+                patch.object(server.dati, "arc") as archivio, patch("core.visti.unisci_jellyfin") as scrivi:
+            self.assertFalse(server.rileggi_dopo_chiusura(sessione, time.monotonic() + 2))
+        archivio.assert_not_called()
+        scrivi.assert_not_called()
+
+    def test_rilettura_confermata_applica_registro_e_riepiloghi_prima_di_rispondere(self):
+        from types import SimpleNamespace
+        from core import streaming
+        from core.ui_web import Server
+
+        archivio = SimpleNamespace(analisi=[], attivita=None)
+        server = Server(SimpleNamespace(archivio_media=archivio))
+        sessione = {"profilo": "A", "utente": "uid", "token": "prova", "server": streaming.INDIRIZZO}
+        attivita = {"visti": [], "continua": [], "prossimi": []}
+        with patch("core.profili.id_attivo", return_value="A"), \
+                patch("core.streaming.token_attivo", return_value="prova"), \
+                patch("core.streaming.attivita_dopo_player", return_value=attivita), \
+                patch("core.visti.unisci_jellyfin") as scrivi, patch("core.media.applica_visti") as riepiloga:
+            self.assertTrue(server.rileggi_dopo_chiusura(sessione, time.monotonic() + 2))
+        scrivi.assert_called_once_with(attivita)
+        riepiloga.assert_called_once_with(archivio.analisi)
+        self.assertIs(archivio.attivita, attivita)
+
+    def test_rilettura_fallita_o_scaduta_non_conferma(self):
+        from types import SimpleNamespace
+        from core import streaming
+        from core.ui_web import Server
+
+        server = Server(SimpleNamespace())
+        sessione = {"profilo": "A", "utente": "uid", "token": "prova", "server": streaming.INDIRIZZO}
+        with patch("core.profili.id_attivo", return_value="A"), \
+                patch("core.streaming.token_attivo", return_value="prova"), \
+                patch("core.streaming.attivita_dopo_player", return_value=None) as leggi, \
+                patch.object(server.dati, "arc") as arc:
+            self.assertFalse(server.rileggi_dopo_chiusura(sessione, time.monotonic() - 1))
+            leggi.assert_not_called()
+            self.assertFalse(server.rileggi_dopo_chiusura(sessione, time.monotonic() + 2))
+            arc.assert_not_called()
+
     def test_rilettura_aggiorna_anche_riepiloghi_stagioni(self):
         from types import SimpleNamespace
         from core.ui_web import Server
@@ -1178,6 +1298,7 @@ class ProveRiletturaDuranteVisione(unittest.TestCase):
         analisi = [{"nome": "Serie di prova"}]
         archivio = SimpleNamespace(analisi=analisi, _leggi_jellyfin=lambda: ordine.append("lettura"))
         server.dati = SimpleNamespace(arc=lambda: archivio)
+        server._rilettura_player_lock = threading.Lock()
         def applica(dati):
             self.assertIs(dati, analisi)
             ordine.append("riepiloghi")

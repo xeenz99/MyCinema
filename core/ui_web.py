@@ -649,6 +649,7 @@ class Server:
         self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
         self._pin_lock = threading.RLock()
         self._player_lock = threading.RLock()
+        self._rilettura_player_lock = threading.Lock()
         self._player = None
         self._player_in_chiusura = False
 
@@ -664,15 +665,55 @@ class Server:
         def lavora():
             time.sleep(1.5)
             try:
-                a = self.dati.arc()
-                if getattr(a, "analisi", None) is not None and hasattr(a, "_leggi_jellyfin"):
-                    a._leggi_jellyfin()
-                    # Anche i riepiloghi delle stagioni dipendono dal registro dei visti.
-                    from core import media
-                    media.applica_visti(a.analisi)
+                with self._rilettura_player_lock:
+                    a = self.dati.arc()
+                    if getattr(a, "analisi", None) is not None and hasattr(a, "_leggi_jellyfin"):
+                        a._leggi_jellyfin()
+                        # Anche i riepiloghi delle stagioni dipendono dal registro dei visti.
+                        from core import media
+                        media.applica_visti(a.analisi)
             except Exception:
                 logging.debug("rilettura di Continua a guardare", exc_info=True)
         threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()
+
+    def rileggi_dopo_chiusura(self, sessione, scadenza):
+        """Conferma solo una rilettura applicata al profilo che ha riprodotto il video."""
+        from core import media, profili, streaming, visti
+        profilo, server, uid, token = (sessione.get(k) for k in ("profilo", "server", "utente", "token"))
+        if not all((profilo, server, uid, token)):
+            return False
+        if not self._rilettura_player_lock.acquire(timeout=max(0, scadenza - time.monotonic())):
+            return False
+        try:
+            def corrente():
+                return (not getattr(self, "_player_in_chiusura", False) and time.monotonic() < scadenza
+                        and streaming.INDIRIZZO == server and streaming.token_attivo() == token)
+
+            def stesso_profilo():
+                with profili.mantieni_attivo(profilo) as attivo:
+                    return attivo and corrente()
+
+            if not stesso_profilo():
+                return False
+            attivita = streaming.attivita_dopo_player(server, uid, token, scadenza,
+                                                      item=sessione.get("item"), valida=stesso_profilo)
+            if attivita is None:
+                return False
+            with profili.mantieni_attivo(profilo) as attivo:
+                if not attivo or not corrente():
+                    return False
+                archivio = getattr(self.app, "archivio_media", None)
+                if getattr(archivio, "analisi", None) is None:
+                    return False
+                visti.unisci_jellyfin(attivita)
+                media.applica_visti(archivio.analisi)
+                archivio.attivita = attivita
+                return True
+        except Exception as errore:
+            logging.debug("rilettura confermata del player non riuscita (%s)", type(errore).__name__)
+            return False
+        finally:
+            self._rilettura_player_lock.release()
 
     def rileggi_continua_ogni(self, secondi):
         """Durante la visione: rilegge «Continua a guardare» al massimo una volta ogni «secondi»."""
@@ -1009,7 +1050,10 @@ class Server:
                     if u.path not in ("/api/video/ping", "/api/video/chiudi"):
                         return self._manda(404, {"errore": "non trovato"})
                     from core.player import ErrorePlayer
-                    if set(q) - {"sid", "t", "pos", "pausa"}:
+                    parametri = {"sid", "t", "pos", "pausa"}
+                    if u.path == "/api/video/chiudi":
+                        parametri.add("conferma")
+                    if set(q) - parametri:
                         return self._manda(400, {"errore": "parametri non validi"})
                     try:
                         n = int(self.headers.get("Content-Length") or 0)
@@ -1022,7 +1066,14 @@ class Server:
                             ok = player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")
                             server.rileggi_continua_ogni(60)   # anche a video aperto, gli altri vedono il punto giusto
                             return self._manda(200, {"ok": ok})
-                        chiusa = player.chiudi(sid, pos)   # «Continua a guardare» si rilegge da solo (alla_fine)
+                        if q.get("conferma") == ["1"]:
+                            scadenza = time.monotonic() + player.ATTESA_FINE
+                            aggiornata = player.chiudi(
+                                sid, pos, attendi=True,
+                                conferma=lambda sessione: server.rileggi_dopo_chiusura(sessione, scadenza),
+                            )
+                            return self._manda(200, {"ok": bool(aggiornata), "aggiornata": bool(aggiornata)})
+                        chiusa = player.chiudi(sid, pos)
                         return self._manda(200, {"ok": chiusa})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})

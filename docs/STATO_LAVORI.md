@@ -4,13 +4,17 @@
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.15. Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x @ 144dc8b: P1 integrato da 90b7a3d, candidato 1.8.0-beta.15. |
-| Blocco corrente | P1 integrato e collaudo integrale #1091 verde; pacchetti verificati. Audit anticipato in corso. |
+| Blocco corrente | P1 integrato e collaudo integrale #1091 verde; pacchetti verificati. Audit UI/distribuzione e piano di verifica completati. Consolidamento della proposta di roadmap in corso. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
 | Prove | 144dc8b: #1091 12/12, #506 e #142 verdi, installer e APK nuovi verificati SHA-256/CRC. Collaudo domestico ancora da effettuare. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Audit UI PC/web/Android, accessibilità, dipendenze/distribuzione e piano benchmark; consolidare la nuova roadmap. Diagnosi domestica differita; non pubblicare. |
+| Prossimo passo esatto | Consolidare la nuova roadmap dai rilievi dell’[audit 1.8.0](AUDIT-1.8.0.md) e presentarla per approvazione. Diagnosi domestica differita. Beta.15 sospesa. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+
+## Completamento dell’audit UI e distribuzione
+
+Ripreso dal checkpoint 8dfae3f, sul codice applicativo 144dc8b. In locale 30 prove leggere su accessibilità e lingua passate. Confermati #1091 12/12 e i relativi log web/Android. Documentati rischi di WebView, ergonomia del focus, firme dei pacchetti e ripetibilità della build, con piano di benchmark su ambienti isolati. Nessun accesso alla visione o al server domestico. [Rapporto completo](AUDIT-1.8.0.md).
 
 ## Audit player e cache SQLite — 17/12/2026
 

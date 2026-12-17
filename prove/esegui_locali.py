@@ -6,6 +6,7 @@ from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import json
 import os
+import runpy
 from pathlib import Path
 import signal
 import subprocess
@@ -21,7 +22,9 @@ GRUPPI = {
     "versioni": ("prove_versioni",),
     "storico": ("prove_storico_jellyfin",),
     "ripristino": ("prove_ripristino",),
+    "sqlite": ("prove_archivio_db",),
 }
+PROVE_AUTONOME = {"prove.prove_archivio_db"}
 RAPIDI = ("web-sorgenti", "versioni")
 VARIABILI_SISTEMA = {
     "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "PATH", "PATHEXT", "COMSPEC",
@@ -199,7 +202,19 @@ def _figlio(dettagli, moduli):
             casi.append(test.id())
             super().startTest(test)
 
-    suite = unittest.defaultTestLoader.loadTestsFromNames(moduli)
+    class ProvaAutonoma(unittest.FunctionTestCase):
+        def __init__(self, modulo):
+            self.modulo = modulo
+            super().__init__(lambda: runpy.run_module(modulo, run_name="__main__"))
+
+        def id(self):
+            return self.modulo + ".__main__"
+
+    suite = unittest.TestSuite(
+        ProvaAutonoma(modulo) if modulo in PROVE_AUTONOME
+        else unittest.defaultTestLoader.loadTestsFromName(modulo)
+        for modulo in moduli
+    )
     risultato = unittest.TextTestRunner(verbosity=2, resultclass=Risultato).run(suite)
     dettagli.write_text(json.dumps({
         "prove": casi,

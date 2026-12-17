@@ -25,7 +25,7 @@ MAX_VOCI_MEMORIA = 5000
 
 
 def _file():
-    return os.path.join(android.cartella_dati(), "mycinema.db")
+    return os.path.join(android.cartella_dati(crea=False), "mycinema.db")
 
 
 _percorso = None
@@ -63,19 +63,20 @@ def _salva_e_chiudi_connessione_corrente():
     c.close()
     _conn = None
     _percorso = None
-    _aperti.clear()
     _tabelle.clear()
 
 
 def _connessione():
     global _conn, _percorso
-    if _conn is not None and _percorso != _file():   # la cartella dei dati è cambiata
+    percorso = _file()
+    if _conn is not None and _percorso != percorso:   # la cartella dei dati è cambiata
         # Le cache possono contenere scritture non ancora persistite: non
         # chiudere né svuotare la vecchia connessione prima di averle salvate.
         _salva_e_chiudi_connessione_corrente()
     if _conn is None:
-        _percorso = _file()
-        _conn = sqlite3.connect(_percorso, check_same_thread=False, timeout=30)
+        os.makedirs(os.path.dirname(os.path.abspath(percorso)), exist_ok=True)
+        _conn = sqlite3.connect(percorso, check_same_thread=False, timeout=30)
+        _percorso = percorso
         _tabelle.clear()
         try:
             _conn.execute("PRAGMA journal_mode=WAL")
@@ -134,6 +135,7 @@ class Archivio(MutableMapping):
     def __getitem__(self, k):
         k = str(k)
         with _blocco:
+            c = self._c()
             if k in self._sporchi:
                 return self._sporchi[k]
             if k in self._tolti:
@@ -141,7 +143,7 @@ class Archivio(MutableMapping):
             if k in self._letti:
                 self._letti.move_to_end(k)
                 return self._letti[k]
-            r = self._c().execute(f"SELECT v FROM {self.tab} WHERE k = ?", (k,)).fetchone()
+            r = c.execute(f"SELECT v FROM {self.tab} WHERE k = ?", (k,)).fetchone()
             if r is None:
                 raise KeyError(k)
             v = json.loads(r[0])
@@ -156,6 +158,7 @@ class Archivio(MutableMapping):
     def __setitem__(self, k, v):
         k = str(k)
         with _blocco:
+            self._c()
             self._sporchi[k] = v
             self._tolti.discard(k)
             self._letti.pop(k, None)
@@ -261,5 +264,9 @@ def chiudi():
             _conn.close()
         _conn = None
         _percorso = None
-        _aperti.clear()
+        # I chiamanti possono conservare un riferimento alla stessa cache durante un ripristino.
+        # Teniamo registrato l'oggetto, ma scartiamo tutto ciò che apparteneva alla vecchia connessione.
+        for archivio_aperto in _aperti.values():
+            archivio_aperto._letti.clear()
+            archivio_aperto._conn_vista = None
         _tabelle.clear()

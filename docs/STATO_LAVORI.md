@@ -27,6 +27,12 @@ Eliminati da GitHub 12 rami autorizzati, tutti già antenati di cc82db6 e senza 
 
 Ripresa del player: una coda per sessione coordina inizio, ultimo progresso utile e fine. Il seek indietro prevale sul progresso più vecchio, la fine ritenta una volta e la chiusura attende entro un limite condiviso anche le sessioni già rimosse. Il server evita nuovi gestori durante lo spegnimento. In locale 121 prove player, ripresa e ciclo di vita verdi con dati isolati. La candidata beta.15 resta 144dc8b. In corso il [collaudo #1093](https://github.com/xeenz99/MyCinema/actions/runs/50041809437) su 5f8db1b.
 
+### Rettifica della pulizia e ripresa SQLite
+
+Eliminato e verificato anche chatgpt/ottimizzazione-prove, SHA bfdf18972f5c450e475776d2c4466af97ba9bba5. Era un antenato del ramo di lavoro, estraneo alle PR aperte e senza CI attive. Il riferimento è in .git/mycinema-recupero-rami-github-rettifica.json. chatgpt/ottimizzazione-prove-2 conserva il suo riferimento.
+
+La cache SQLite verifica la connessione prima di restituire un valore o accettare una scrittura. I riferimenti esistenti restano registrati dopo chiusura e cambio del database. Le prove SQLite passano con database temporanei, includendo ripristino nello stesso percorso e conservazione delle scritture. Verificate anche 40 prove su archivio, profili e cronologia. Il push avvia i controlli previsti sulla nuova modifica.
+
 ## Approvazione roadmap — 17/12/2026
 
 L'utente ha confermato la nuova roadmap con anticipo delle prove locali (inizio traguardo A, completamento prima della stabile) e del wizard di prima configurazione con QR/PIN (traguardo B dopo sicurezza accessi/WebView, prima della RC). Codex autorizzato a riprendere i blocchi concordati. Nessuna autorizzazione aggiuntiva necessaria per il normale sviluppo. Non anticipare la beta.15, non alterare workflow/gate, non intervenire sulla libreria o sul PC durante la visione. Conservare le regole di rilascio e revisione indipendente prima della stabile.

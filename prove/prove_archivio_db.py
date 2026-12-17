@@ -100,6 +100,28 @@ def main():
     finally:
         conn_precedente.close()
 
+    # Il riferimento già consegnato deve riallinearsi prima di servire letture calde o accettare scritture.
+    assert "prima_del_cambio" not in archivio
+    assert archivio_db.archivio("integrita") is archivio
+    archivio["dopo_il_cambio"] = {"solo_nel_nuovo": True}
+    assert archivio_db.salva_tutti()["ok"]
+    assert archivio["dopo_il_cambio"] == {"solo_nel_nuovo": True}
+
+    # Simula il ripristino nello stesso percorso, conservando il riferimento all’archivio.
+    archivio_db.chiudi()
+    conn_nuovo = sqlite3.connect(nuovo_percorso)
+    try:
+        with conn_nuovo:
+            conn_nuovo.execute(f"UPDATE {archivio.tab} SET v=? WHERE k=?",
+                               (json.dumps({"ripristinato": True}), "dopo_il_cambio"))
+    finally:
+        conn_nuovo.close()
+    assert archivio["dopo_il_cambio"] == {"ripristinato": True}
+    assert archivio_db.archivio("integrita") is archivio
+    archivio["dopo_il_ripristino"] = {"salvato": True}
+    archivio_db.chiudi()
+    assert archivio["dopo_il_ripristino"] == {"salvato": True}
+
     # Più thread possono scrivere sulla stessa cache senza perdere aggiornamenti.
     concorrente = archivio_db.archivio("concorrenza")
 

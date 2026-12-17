@@ -27,10 +27,11 @@ class ErroreAndroid(Exception):
 
 
 # =========================================================================== adb
-def cartella_dati():
+def cartella_dati(*, crea=True):
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     p = os.path.join(base, "MyCinema")
-    os.makedirs(p, exist_ok=True)
+    if crea:
+        os.makedirs(p, exist_ok=True)
     return p
 
 

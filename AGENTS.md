@@ -37,6 +37,10 @@ Le prove complete durano normalmente 12–16 minuti. Durante la suite svolgi gli
 
 ## Pubblicazione
 
+### Caricamenti ordinari senza conferme ripetute (decisione utente 17/12/2026)
+
+Per il solo progetto MyCinema, l'utente autorizza preventivamente commit, push non forzati sui rami di lavoro autorizzati e caricamento dei pacchetti delle beta già previste dalla roadmap, quando è il momento previsto e tutti i controlli obbligatori sono superati. Non chiedere un ulteriore consenso per questi caricamenti ordinari; verificare remoto, commit, esiti, artefatti e riportare i link dopo l'operazione. Questa direttiva non autorizza pubblicazioni anticipate, modifiche del gate o dei workflow, eliminazioni, force-push, diffusione di segreti, installazione sul PC durante la visione o pubblicazione della stabile. Conservare tutti i requisiti tecnici, inclusi backup e collaudo; per la beta.15 resta il piano del 18/12 e l'abilitazione del gate tecnico non va aggirata. Per eventuali richieste di permesso del terminale, usare solo approvazioni persistenti e circoscritte ai comandi necessari al repository, non disabilitare globalmente le protezioni. Le precedenti richieste di conferma per il semplice caricamento sono superate da questa direttiva.
+
 Pubblica una beta per ogni traguardo importante verificato. Prima di pubblicare aggiorna versione e changelog, esegui la suite completa e verifica interfaccia, installer Windows, APK Android, migrazioni, aggiornamenti, backup e rollback sul commit della candidata. Verifica i passaggi dalla 1.7.3, dalla 1.7.9 e dalle più recenti versioni stabile e di prova disponibili. Usa un backup pre-beta verificato su un volume distinto. Controlla le Issue gravi. Pubblica come pre-release con pacchetti prodotti dal commit collaudato. Verifica release e download. Non pubblicare se un controllo obbligatorio fallisce.
 
 Per la stabile servono revisione indipendente, autorizzazione esplicita, almeno 48 ore di prova senza problemi bloccanti, rollback verificato e note di rilascio. Se una release è guasta, ripristina la precedente senza cancellare lo storico.

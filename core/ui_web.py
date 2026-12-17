@@ -841,14 +841,18 @@ class Server:
                 logging.exception("salvataggio stato PIN")
                 return None, "Accesso temporaneamente non disponibile."
         tok = secrets.token_urlsafe(32)
-        # le sessioni scadute (o vecchie, senza scadenza) non valgono più: via dal file e dall'elenco dispositivi
-        sessioni = {k: v for k, v in (impostazioni.carica().get("web_sessioni") or {}).items()
-                    if isinstance(v, dict) and _numero(v.get("scadenza")) > ora}
-        # nel file delle impostazioni resta solo l'impronta: chi lo legge non può entrare
-        sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {"nome": str(nome or "Telefono")[:300], "modo": modo,
-                                                              "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
-                                                              "scadenza": ora + 30 * 24 * 3600}
-        impostazioni.imposta("web_sessioni", sessioni)
+        def aggiungi_sessione(sessioni):
+            sessioni = {k: v for k, v in sessioni.items()
+                        if isinstance(v, dict) and _numero(v.get("scadenza")) > ora}
+            # Nel file resta solo l'impronta, senza il token di accesso.
+            sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {
+                "nome": str(nome or "Telefono")[:300], "modo": modo,
+                "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
+                "scadenza": ora + 30 * 24 * 3600,
+            }
+            return sessioni
+
+        impostazioni.aggiorna_sessioni_web(aggiungi_sessione)
         return tok, None
 
     def tailscale_stato(self):

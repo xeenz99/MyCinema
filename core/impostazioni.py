@@ -297,7 +297,15 @@ def salva(dati):
 
 
 def imposta(chiave, valore):
-    d = carica()
-    d[chiave] = valore
-    salva(d)
-    return d
+    with _blocco:
+        d = carica()
+        d[chiave] = valore
+        salva(d)
+        return d
+
+
+def aggiorna_sessioni_web(aggiorna):
+    """Serializza lettura e scrittura del registro tra login e revoche."""
+    with _blocco:
+        sessioni = carica().get("web_sessioni")
+        return imposta("web_sessioni", aggiorna(dict(sessioni) if isinstance(sessioni, dict) else {}))

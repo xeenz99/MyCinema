@@ -261,6 +261,50 @@ def prova_accesso_ripulisce_sessioni_scadute():
 
 
 
+def prova_login_e_revoca_non_si_sovrascrivono():
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    from core import impostazioni
+    from core.ui_web_pagine import Pagine
+
+    server = _server_pin()
+    dati = {"web_pin": "123456", "web_sessioni": {"revocata": {"scadenza": time.time() + 600}}}
+    login_in_scrittura = threading.Event()
+    sblocca_login = threading.Event()
+    revoca_avviata = threading.Event()
+
+    def salva(chiave, valore):
+        if "revocata" in valore:
+            login_in_scrittura.set()
+            assert sblocca_login.wait(5)
+        dati[chiave] = valore
+
+    def revoca():
+        revoca_avviata.set()
+        return Pagine.a_telefono_togli(None, {"id": "revocata"})
+
+    with tempfile.TemporaryDirectory() as cartella, \
+            patch("core.ui_web.android.cartella_dati", return_value=cartella), \
+            patch.object(impostazioni, "carica", side_effect=lambda: dict(dati)), \
+            patch.object(impostazioni, "imposta", side_effect=salva), ThreadPoolExecutor(2) as pool:
+        login = pool.submit(server.accedi, "123456", "Telefono di prova")
+        try:
+            assert login_in_scrittura.wait(5)
+            rimozione = pool.submit(revoca)
+            assert revoca_avviata.wait(5)
+            try:
+                rimozione.result(timeout=0.1)
+            except TimeoutError:
+                pass
+            else:
+                raise AssertionError("La revoca ha terminato mentre il login stava ancora scrivendo")
+        finally:
+            sblocca_login.set()
+        token, errore = login.result(timeout=5)
+        assert not errore and rimozione.result(timeout=5)["ok"]
+    assert set(dati["web_sessioni"]) == {hashlib.sha256(token.encode()).hexdigest()}
+    return "login e revoca concorrenti conservano soltanto la nuova sessione"
+
+
 def _server_pin():
     from core.ui_web import Server
     server = object.__new__(Server)
@@ -554,6 +598,7 @@ if __name__ == "__main__":
     print("OK", prova_riassunto_credenziali_non_espone_segreti())
     print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
     print("OK", prova_accesso_ripulisce_sessioni_scadute())
+    print("OK", prova_login_e_revoca_non_si_sovrascrivono())
     print("OK", prova_backoff_pin_per_ip_persistente())
     print("OK", prova_pin_dimentica_ripulisce_e_sopravvive_al_file_rovinato())
     print("OK", prova_pin_accessi_contemporanei())

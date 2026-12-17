@@ -3007,11 +3007,10 @@ class Pagine:
         return {"ok": True, "testo": "Nuovo PIN creato (i telefoni già collegati restano collegati)."}
 
     def a_telefono_togli(self, c):
-        sessioni = dict(impostazioni.carica().get("web_sessioni") or {})
-        for k in list(sessioni):
-            if k.startswith(str(c.get("id") or "-")):
-                sessioni.pop(k)
-        impostazioni.imposta("web_sessioni", sessioni)
+        prefisso = str(c.get("id") or "-")
+        impostazioni.aggiorna_sessioni_web(
+            lambda sessioni: {k: v for k, v in sessioni.items() if not k.startswith(prefisso)}
+        )
         return {"ok": True, "testo": "Dispositivo scollegato."}
 
     def _mac_pc(self):

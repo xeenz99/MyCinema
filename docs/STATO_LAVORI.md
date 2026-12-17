@@ -4,13 +4,20 @@
 |---|---|
 | Versione corrente e ultima pubblicata | Candidata 1.8.0-beta.15. Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x @ 144dc8b: P1 integrato da 90b7a3d, candidato 1.8.0-beta.15. |
-| Blocco corrente | P1 integrato, nuovo collaudo completo in verifica. Revisione indipendente differita al 21/12. |
+| Blocco corrente | P1 integrato e collaudo integrale #1091 verde; pacchetti verificati. Audit anticipato in corso. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
-| Prove | #1087 precedente candidata 12/12; #1090 ramo isolato 7/7 eseguiti, 548 unitari. Candidata 144dc8b: #506 e #142 verdi, #1091 in verifica (vedi audit sincronizzazione). |
+| Prove | 144dc8b: #1091 12/12, #506 e #142 verdi, installer e APK nuovi verificati SHA-256/CRC. Collaudo domestico ancora da effettuare. |
 | File interessati | core/media.py, core/identificazioni.py, core/visti.py, core/archivio.py, core/pulizia_visti.py, core/ui_web*.py, ui/pagine_media.py, card e traduzioni web, prove/prove_riconciliazione_serie.py e prove/verifica_riconciliazione_grafica.py. |
 | Problemi aperti | Da verificare su PC, telefono e TV con libreria e Jellyfin reali. Problema distinto emerso al fetch finale: Junior High su Jellyfin risulta vuota ma marcata vista. Non è stato alterato il catalogo Jellyfin. Prima di considerare una correzione della voce orfana, verificare in sola lettura provider ID, percorsi, episodi e stato di visione per profilo, senza propagare il flag alla serie corretta. Il gate ammette beta.14 e poi RC: l’eventuale abilitazione della sola beta.15 e la pubblicazione richiedono un’autorizzazione separata. Il workflow è invariato. |
-| Prossimo passo esatto | Verificare esito integrale #1091 e artefatti nuovi; continuare audit delle aree non analizzate. Diagnosi domestica differita; nessuna pubblicazione ora. |
+| Prossimo passo esatto | Proseguire audit architettura, sicurezza web e prestazioni. Preparare diagnosi domestica differita; non pubblicare né modificare workflow senza autorizzazione. |
 | Modello consigliato | Sol Medium per completare il collaudo. Sol High se emerge una regressione sull’identità o sui progressi. |
+
+## Collaudo integrale #1091 concluso e pacchetti verificati — 17/12/2026
+
+- Candidata 144dc8b: [suite #1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247) 12/12 job verdi, [Jellyfin #506](https://github.com/xeenz99/MyCinema/actions/runs/49968345156) e [audit dati #142](https://github.com/xeenz99/MyCinema/actions/runs/49968345126) verdi. Verificati anche i passi di aggiornamento dalla 1.7.3, 1.7.9, 1.7.14 e beta.14, con ritorno per gli ultimi tre. Nessuna issue aperta. Artefatti associati a 144dc8b, non scaduti. Confronto con hardening: soltanto docs/STATO_LAVORI.md modificato.
+- Installer artifact 17077747388: ZIP 65.276.324 byte, SHA-256 1063030103824dc5007240c2271f1a8d8fe4a19cad6d83da305d99babcac7586; contiene MyCinema_Setup_1.8.0-beta.15.exe, 65.765.091 byte, SHA-256 bb8a6d3c8894e1dbdf4297b295294ae545809045e670bb22916848f66d70dc4a. CRC ZIP e intestazione PE verificati nel container.
+- Android artifact 17076258677: ZIP 57.834 byte, SHA-256 0b7df259a19dbb64b2c11fea4f3adf88fa6c2282692c14988bd69b35f71a6746; contiene MyCinema_Android_1.8.0-beta.15.apk, 63.424 byte, SHA-256 2eb1bd8535ed161dd0f4b38ff9f5be9a22384e0cc7cb66e01848e9dbad3d0257. CRC ZIP e APK, presenza manifest e classes.dex verificati. Entrambi gli hash ZIP coincidono con GitHub. Nessuna esecuzione dei pacchetti su dispositivi fisici o verifica indipendente della firma APK.
+- Nessun rilascio o intervento sul PC. Restano backup domestico verificato su volume distinto, diagnosi Jellyfin in sola lettura dopo streaming, autorizzazione gate beta.15 e pubblicazione, collaudo reale il 18/12. Revisione indipendente rinviata a lunedì. Proseguire audit senza alterare la candidata verificata salvo correzioni necessarie e nuovo collaudo integrale.
 
 ## Audit sincronizzazione Jellyfin — 17/12/2026
 

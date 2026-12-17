@@ -10,17 +10,23 @@
 - La pulizia automatica esclude le cartelle appena riconciliate perché una singola cartella può rappresentare solo parte della serie. Se il registro delle identificazioni non è leggibile o ha uno schema non valido, sospende la proposta di pulizia automatica e dei residui.
 - Conservate anche più copie dello stesso episodio nella stessa identità locale; il conteggio resta per episodio univoco.
 
+- Jellyfin conserva lo storico quando la risposta dei visti è incompleta. La cache dei non visti è separata per server, profilo e account.
+- Il player ordina i progressi per sessione e invia la posizione finale anche dopo un seek indietro. Durante lo spegnimento, le sessioni già chiuse hanno il tempo di completare gli invii pendenti.
+- Dopo il cambio del database o un ripristino, l’archivio SQLite ricarica i dati anche per le schermate che conservano un riferimento già aperto.
+
 ## Prove automatiche eseguite durante lo sviluppo
 
 - Verificati con una libreria di prova i gruppi complementari e sovrapposti, le opere distinte, le nuove scansioni, lo storico senza file, due profili e la pulizia automatica.
-- [Collaudo di sviluppo #1090](https://github.com/xeenz99/MyCinema/actions/runs/49965920497): 548 prove unitarie, 7 job eseguiti con successo; installer e APK esclusi sul ramo di sviluppo. Verificati registro danneggiato, crescita della seconda stagione e più copie dello stesso episodio. Il nuovo collaudo integrale della candidata integrata è ancora da completare.
+- [Collaudo di sviluppo #1090](https://github.com/xeenz99/MyCinema/actions/runs/49965920497): 548 prove unitarie, 7 job eseguiti con successo; installer e APK esclusi sul ramo di sviluppo. Verificati registro danneggiato, crescita della seconda stagione e più copie dello stesso episodio. La candidata precedente ha superato la [suite completa #1091](https://github.com/xeenz99/MyCinema/actions/runs/49968345247).
+
+- Le tre correzioni hanno superato le verifiche GitHub mirate [#1092](https://github.com/xeenz99/MyCinema/actions/runs/50033912043), [#1093](https://github.com/xeenz99/MyCinema/actions/runs/50041809437) e [#1095](https://github.com/xeenz99/MyCinema/actions/runs/50043012729), con prove isolate sullo storico, l’ordine dei progressi e il ripristino SQLite.
 
 ## COSA PROVARE
 
 Prima di installare verifica un backup da MyCinema su un volume distinto. Non aggiornare durante la riproduzione. Mantieni disattivata la cancellazione automatica e usa lo stesso profilo su tutti i dispositivi.
 
 1. **PC**, prioritario. Apri **Anime → L’attacco dei giganti**. Deve comparire una sola scheda. Confronta i conteggi per stagione con i file effettivi: nell'ultima segnalazione erano attesi 25 episodi della stagione 1 e 9 della stagione 2 se i file sono ancora gli stessi. Verifica i visti e il punto di ripresa più recente, non imporre il valore iniziale 2 visti/S01E03. A visione conclusa, riavvia MyCinema e ripeti dopo una nuova scansione. Segnala se ricompare la seconda scheda o se manca un episodio.
-2. **Telefono** e **TV**, prioritario. Riproduci l'episodio attuale sulla TV e fermati dopo qualche minuto. Apri la scheda sul telefono e riprendi. Verifica che tornino lo stesso episodio e lo stesso punto. Segnala eventuali salti di posizione.
+2. **Telefono** e **TV**, prioritario. Riproduci l'episodio attuale sulla TV e fermati dopo qualche minuto. Apri la scheda sul telefono e riprendi. Verifica che tornino lo stesso episodio e lo stesso punto. Poi torna indietro di qualche secondo sul telefono, chiudi il player e riapri la scheda. Deve rimanere il nuovo punto di ripresa. Segnala eventuali salti di posizione.
 3. **PC**, facoltativo. Confronta le cartelle dei due gruppi e verifica che video e sottotitoli siano ancora presenti. Se erano presenti due copie di un episodio, controlla entrambi i percorsi.
 4. **PC**, prioritario. Dopo l'arrivo autorizzato di nuovi episodi, controlla Anime → scheda della serie → stagione interessata. Deve aggiornarsi la stessa scheda, senza nuovi duplicati, mantenendo la cronologia.
 5. **TV/Jellyfin**, prioritario. Verifica in sola lettura se Junior High appare ancora vuota ma segnata vista. Non eliminare la voce e non modificarne i visti: il problema richiede una diagnosi distinta.

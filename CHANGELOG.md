@@ -8,6 +8,10 @@
 
 
 
+- Protezione dello storico Jellyfin su inventari incompleti e cache separata per server, profilo e account.
+- Invio ordinato dell’avanzamento e della chiusura del player, con ripresa coerente dopo un seek.
+- Cache SQLite riallineata al database corrente dopo cambio percorso o ripristino, anche con riferimenti già aperti.
+
 ## [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14) · 17/12/2026
 
 - Pubblicata come pre-release dopo il [collaudo completo #1086](https://github.com/xeenz99/MyCinema/actions/runs/49958586187). Verificati i download e gli hash SHA-256 di installer e APK.

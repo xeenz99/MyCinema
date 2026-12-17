@@ -26,9 +26,9 @@ jobs:
               .match(/^VERSIONE = "(\d+\.\d+\.\d+-(?:beta\.\d+|rc\.[1-9]))"\r?$/m)?.[1]
             if (!versione || context.ref !== 'refs/tags/v' + versione)
               throw Error('Il tag non corrisponde alla versione compilata')
-            if (versione.startsWith('1.8.0-') && !['1.8.0-beta.12', '1.8.0-beta.13', '1.8.0-beta.14'].includes(versione)) {
+            if (versione.startsWith('1.8.0-') && !['1.8.0-beta.12', '1.8.0-beta.13', '1.8.0-beta.14', '1.8.0-beta.15'].includes(versione)) {
               if (!/^1\.8\.0-rc\.[1-9]$/.test(versione))
-                throw Error('Dopo la beta.14 usare rc.1 fino a rc.9')
+                throw Error('Dopo la beta.15 usare rc.1 fino a rc.9')
               const registro = fs.readFileSync('docs/REVISIONE_PER_CLAUDE.md', 'utf8')
               if (!/^- Installazione verificata di 1\.8\.0-beta\.12 sul PC: \d{4}-\d{2}-\d{2}\b/m.test(registro))
                 throw Error('Manca la verifica di installazione della beta.12 sul PC')

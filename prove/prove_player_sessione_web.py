@@ -31,7 +31,7 @@ const avviaFlusso = async da => { avvii.push(da); stato.sid = "nuova"; };
 let richieste;
 const fetch = url => { assert.match(url, /[?&]pos=105\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
 const reset = () => {
-  stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false };
+  stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false, riproduzioneIniziata: true };
   PLAYER = stato;
   video = { currentSrc: "flusso", currentTime: 85, paused: true, readyState: 1 };
   stato.video = video;

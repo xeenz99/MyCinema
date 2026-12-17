@@ -1096,6 +1096,23 @@ class ProveFineVisione(unittest.TestCase):
         finally:
             p.chiudi_tutte()
 
+    def test_chiusura_prima_del_primo_fotogramma_non_registra_visione(self):
+        p = GestorePlayer()
+        try:
+            sid = "d" * 32
+            p._registra_sessione(sid, {"token": "T", "item": "episodio", "mode": "diretta",
+                                       "last": time.monotonic(), "resources": {}, "avviata": False,
+                                       "pos": None})
+            with patch.object(p, "_in_sottofondo", side_effect=lambda f, *a: f(*a)), \
+                    patch.object(GestorePlayer, "_riporta") as riporta, \
+                    patch.object(GestorePlayer, "_stop_encoding") as stop:
+                p.ping(sid)
+                self.assertTrue(p.chiudi(sid))
+                riporta.assert_not_called()
+                stop.assert_called_once()
+        finally:
+            p.chiudi_tutte()
+
     def test_visione_mai_iniziata_non_rilegge(self):
         chiamate = []
         p = GestorePlayer(alla_fine=lambda: chiamate.append(1))

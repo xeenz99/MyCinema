@@ -24,7 +24,7 @@ async function chiudiSessionePlayer(sid, beacon, pos) {
 }
 function prepara() {
   eventi = [];
-  s = {sid:'ep1', video:{currentSrc:'vecchio', readyState:4,currentTime:1150},
+  s = {sid:'ep1', riproduzioneIniziata:true, video:{currentSrc:'vecchio', readyState:4,currentTime:1150},
        offset:200, posizione:1340, dati:{st:1,ep:1}, info:{durata_secondi:1350}};
   PLAYER = s;
 }
@@ -49,8 +49,12 @@ async function prova() {
                      passaEpisodioPlayer(s,{st:1,ep:2},sgancia,avvia)]);
   assert.deepEqual(eventi,[['ep1',1350]]);
   assert.equal(avvii,1);
-  assert.equal(posizioneFinalePlayer(s),0);
+  assert.equal(posizioneFinalePlayer(s),null);
+  s.posizione=450;
+  assert.equal(posizioneFinalePlayer(s),null);
   s.video={currentSrc:'nuovo',readyState:4,currentTime:7};
+  assert.equal(posizioneFinalePlayer(s),null);
+  s.riproduzioneIniziata=true;
   assert.equal(posizioneFinalePlayer(s),7);
   s.video.currentTime=0;
   assert.equal(posizioneFinalePlayer(s),0);

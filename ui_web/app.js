@@ -1113,6 +1113,7 @@ async function chiudiSessionePlayer(sid, beacon = false, pos = null) {
 }
 // Acquisisce la posizione prima che pause/load/destroy modifichino il video.
 function posizioneFinalePlayer(stato) {
+  if (!stato.riproduzioneIniziata) return null;
   const video = stato.video;
   const attuale = Number(stato.offset) + Number(video.currentTime);
   if (video.currentSrc && video.readyState >= 1 && Number.isFinite(attuale) && attuale >= 0) return attuale;
@@ -1130,6 +1131,7 @@ async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
     await chiudiSessionePlayer(sid, false, posizione);
     if (stato.chiuso || PLAYER !== stato) return;
     stato.posizione = 0;
+    stato.riproduzioneIniziata = false;
     stato.offset = 0;
     stato.info = null;
     stato.prossimo = null;
@@ -1260,7 +1262,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("play", () => android("statoRiproduzione", true));
   video.addEventListener("pause", () => android("statoRiproduzione", false));
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
-  video.addEventListener("timeupdate", () => { if (stato.sid && video.currentSrc && video.readyState >= 1) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
+  video.addEventListener("timeupdate", () => { if (stato.sid && stato.riproduzioneIniziata && video.currentSrc && video.readyState >= 1) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
   for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
@@ -1391,6 +1393,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         await chiudiSessionePlayer(info.sessione);
         return;
       }
+      stato.riproduzioneIniziata = false;
       stato.info = info; stato.sid = info.sessione;
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
       const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
@@ -1450,7 +1453,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       if (stato.ping) clearInterval(stato.ping);
       stato.ping = setInterval(pingaPosizione, 10000);   // ogni 10 s: gli altri dispositivi riprendono quasi dallo stesso punto
     } catch (errore) {
-      if (stato.sid) await chiudiSessionePlayer(stato.sid, false, stato.posizione);
+      if (stato.sid) await chiudiSessionePlayer(stato.sid, false, posizioneFinalePlayer(stato));
       stato.sid = null;
       messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
     }
@@ -1461,12 +1464,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const sid = stato.sid;
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
+    const finale = posizioneFinalePlayer(stato);
     // Scollega la vecchia sessione prima degli eventi pause/emptied: nessun ping tardivo.
     stato.sid = null;
     if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
     try {
       sganciaFlusso();
-      await chiudiSessionePlayer(sid, false, da);
+      await chiudiSessionePlayer(sid, false, finale);
       if (!stato.chiuso && PLAYER === stato) await avviaFlusso(da);
     } finally { stato.riprovaInCorso = false; }
   };
@@ -1475,11 +1479,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.cambioEpisodio || stato.audio === Number(audioSelect.value)) return;
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
+    const sid = stato.sid, finale = posizioneFinalePlayer(stato);
+    stato.sid = null;
+    if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
     audioSelect.disabled = true;
     try {
       sganciaFlusso();
-      await chiudiSessionePlayer(stato.sid, false, stato.posizione);
-      stato.sid = null;
+      await chiudiSessionePlayer(sid, false, finale);
+      if (stato.chiuso || PLAYER !== stato) return;
       stato.audio = Number(audioSelect.value);
       stato.audioEsplicito = true;
       salvaTracce({ audio: descrivi((stato.tracceInfo?.audio || []).find((t) => Number(t.indice) === stato.audio)) });
@@ -1538,7 +1545,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }).catch(() => {});
   }
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
-  video.addEventListener("playing", pingaPosizione);
+  video.addEventListener("playing", () => {
+    if (!stato.sid || stato.chiuso || !video.currentSrc) return;
+    stato.riproduzioneIniziata = true;
+    pingaPosizione();
+  });
   video.addEventListener("seeked", pingaPosizione);
   video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", tr("player.pause", "Pause")); }));
   video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", tr("player.play", "Play")); }));

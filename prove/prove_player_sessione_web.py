@@ -80,6 +80,49 @@ function prepara() {
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_ritorno_alla_scheda_usa_refresh_silenzioso(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        inizio = app.index("async function homeAggiornataAlRitorno(")
+        fine = app.index('window.addEventListener("focus", homeAggiornataAlRitorno)', inizio)
+        script = """
+const assert = require("node:assert/strict");
+const location = {hash:"#/serie/a"}, document = {hidden:false};
+const contenuto = {scrollTop:300, scrollTo(){ throw Error("Scroll forzato"); }};
+const rotta = () => ({pagina:"serie",arg:"a"}), $ = () => null;
+let PLAYER = null, PAGINA_T = 0, HOME_T = 1, REVISIONE_ROTTA = 0;
+let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, GENERAZIONE_PLAYER = 0;
+let richieste = 0;
+async function vai() { throw Error("Ridisegno completo"); }
+async function paginaSerie(id, opzioni) {
+  richieste++;
+  assert.equal(id, "a");
+  assert(opzioni.silenziosa && opzioni.valida());
+  REVISIONE_ROTTA++;
+  assert(!opzioni.valida());
+  REVISIONE_ROTTA--;
+  GENERAZIONE_PLAYER++;
+  assert(!opzioni.valida());
+}
+""" + app[inizio:fine] + """
+(async () => {
+  await homeAggiornataAlRitorno();
+  assert.equal(richieste, 1);
+  assert.equal(contenuto.scrollTop, 300);
+  PAGINA_T = 0; SALVATAGGI_VISTI = 1;
+  await homeAggiornataAlRitorno();
+  assert.equal(richieste, 1);
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_autoplay_sospeso_durante_seek(self):
         node = shutil.which("node")
         if not node:

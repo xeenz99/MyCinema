@@ -6,6 +6,9 @@
 - P1 seek/retry: Riprova condivide l'istantanea della chiusura, conserva lo zero esplicito, usa l'ultima posizione se il video ha perso i metadati e lascia decidere a Jellyfin se il video non è partito. Causa del caso S02E04 ancora da confermare.
 - Quattro prove Node mirate e sintassi JS verdi in locale. CI automatica sul ramo hardening con il nuovo selettore. Prossimo passo: leggere i test Windows/web della correzione, poi verificare autoplay durante interazione con la barra su fixture isolata.
 
+- P2 autoplay: `f7410b3`, il countdown resta sospeso durante il trascinamento e si annulla se ci si allontana dai titoli. P2 scroll: refresh silenzioso della scheda serie al ritorno in primo piano e ripristino immediato dello scroll. Entrambe le regressioni Node mirate e la sintassi JS superate in locale.
+- File player e interfaccia: `ui_web/app.js`, `prove/prove_player_sessione_web.py`. [Lifecycle su f7410b3](https://github.com/xeenz99/MyCinema/actions/runs/50153728250) verde. Prossimo passo: verificare la CI cumulativa sul commit del refresh, poi il caso intermittente su un dispositivo compatibile senza interrompere riproduzioni. Ritardo dei dati ancora da misurare. Sol High per la diagnosi intermittente. Stima beta.17 da definire dopo il riscontro e il gate autorizzato.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

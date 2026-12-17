@@ -73,10 +73,22 @@ async function homeAggiornataAlRitorno() {
   if (document.hidden || PLAYER || Date.now() - PAGINA_T < 30000) return;
   if (!/^(home)?$|^(serie|film)\//.test((location.hash || "").replace(/^#\/?/, ""))) return;
   if ($("#modale") && !$("#modale").hidden) return;   // non disturbare una finestra aperta
+  const { pagina, arg } = rotta();
+  const revisioneRotta = REVISIONE_ROTTA;
   const y = contenuto.scrollTop;
   HOME_T = 0;
+  if (pagina === "serie") {
+    const revisioneVisti = REVISIONE_VISTI, generazione = GENERAZIONE_PLAYER;
+    if (SALVATAGGI_VISTI) return;
+    PAGINA_T = Date.now();
+    await paginaSerie(arg, { silenziosa: true, valida: () =>
+      !document.hidden && !PLAYER && !$("#modale:not([hidden])")
+      && REVISIONE_ROTTA === revisioneRotta && REVISIONE_VISTI === revisioneVisti
+      && GENERAZIONE_PLAYER === generazione && !SALVATAGGI_VISTI });
+    return;
+  }
   await vai();
-  contenuto.scrollTop = y;
+  if (REVISIONE_ROTTA === revisioneRotta && !PLAYER) contenuto.scrollTo({ top: y, behavior: "instant" });
 }
 window.addEventListener("focus", homeAggiornataAlRitorno);
 document.addEventListener("visibilitychange", homeAggiornataAlRitorno);
@@ -575,7 +587,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), silenziosa);
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
-  if (silenziosa) contenuto.scrollTop = y;
+  if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
 }
 function disegnaStagioni() {
   const s = SERIE;

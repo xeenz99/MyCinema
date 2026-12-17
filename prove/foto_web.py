@@ -851,11 +851,13 @@ if MISURE_390:
 def prova_finestra():
     """Verifica la finestra reale con attese a condizione e un solo retry completo."""
     import ctypes
+    import secrets
     from ctypes import wintypes
+    from urllib.parse import parse_qs, urlsplit
 
     u = ctypes.windll.user32
     radice = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
+    richiesti = ("aperta", "barra_integrata", "webview_pronta", "si_trascina", "si_ingrandisce", "si_chiude")
 
     def attendi(condizione, timeout=8, intervallo=0.1):
         """Restituisce il valore della condizione appena diventa vero, o None al timeout."""
@@ -891,11 +893,110 @@ def prova_finestra():
     def tentativo(numero):
         risultato = {"tentativo": numero, **{nome: False for nome in richiesti}}
         proc = None
+        premuto = False
+        inizio = time.monotonic()
+        risultato["tempi_s"] = {}
+        cartella = tempfile.mkdtemp(prefix="mycinema-webview-prova-")
+        log = os.path.join(cartella, "processo.log")
+        ambiente = os.environ.copy()
+        # Profilo del runtime distinto per tentativo: non riusare i lock/cache
+        # del processo appena chiuso o terminato forzatamente. Solo nella prova.
+        ambiente["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(cartella, "profilo")
+
+        # Il server finto serve la pagina reale con una sola sonda aggiuntiva,
+        # riservata alla URL univoca di questo tentativo. Nessuna modifica al
+        # prodotto: i comandi e il ponte nativo restano quelli originali.
+        nonce = secrets.token_urlsafe(18)
+        pronta = threading.Event()
+        lock_sonda = threading.Lock()
+        traccia_sonda = {}
+        stadi_sonda = {"pagina_servita", "script_avviato", "api_presente", "cornice_dom",
+                       "controlli_visibili", "ponte_integrato", "ponte_risponde", "pronta", "scadenza"}
+
+        def registra_sonda(stadio):
+            with lock_sonda:
+                traccia_sonda.setdefault(stadio, round(time.monotonic() - inizio, 3))
+
+        gestore = srv.httpd.RequestHandlerClass
+        get_originale = gestore.do_GET
+        percorso_sonda = "/__prova_finestra_pronta"
+        sonda = """<script>
+(async function provaFinestraPronta() {
+  const limite = performance.now() + 20000;
+  const inviati = new Set();
+  function segnala(stadio) {
+    if (inviati.has(stadio)) return;
+    inviati.add(stadio);
+    fetch(PERCORSO_SONDA + "&stadio=" + stadio, {cache: "no-store"}).catch(() => inviati.delete(stadio));
+  }
+  segnala("script_avviato");
+  while (performance.now() < limite) {
+    const api = window.pywebview && window.pywebview.api;
+    const testata = document.querySelector("#testata");
+    const pulsante = document.querySelector("#cf-ingrandisci");
+    const comandi = document.querySelector("#comandi-finestra");
+    const apiPresente = api && typeof api.integrata === "function" && typeof api.ingrandita === "function";
+    const cornice = document.body.classList.contains("cornice");
+    const controlli = testata && pulsante && comandi && !comandi.hidden &&
+        pulsante.getBoundingClientRect().width > 0 && testata.getBoundingClientRect().width > 0 &&
+        typeof pulsante.onclick === "function";
+    if (apiPresente) segnala("api_presente");
+    if (cornice) segnala("cornice_dom");
+    if (controlli) segnala("controlli_visibili");
+    if (apiPresente && cornice && controlli) {
+      try {
+        if (await api.integrata()) {
+          segnala("ponte_integrato");
+          if (typeof (await api.ingrandita()) === "boolean") {
+            segnala("ponte_risponde");
+            const r = await fetch(PERCORSO_SONDA + "&stadio=pronta", {cache: "no-store"});
+            if (r.ok) return;
+          }
+        }
+      } catch (_) { /* ponte ancora in inizializzazione */ }
+    }
+    await new Promise(ok => setTimeout(ok, 100));
+  }
+  segnala("scadenza");
+})();
+</script>""".replace("PERCORSO_SONDA", json.dumps(percorso_sonda + "?nonce=" + nonce))
+
+        def get_con_sonda(self):
+            u = urlsplit(self.path)
+            q = parse_qs(u.query)
+            if u.path == percorso_sonda and q.get("nonce") == [nonce]:
+                stadi = q.get("stadio", [])
+                if len(stadi) != 1 or stadi[0] not in stadi_sonda or stadi[0] == "pagina_servita":
+                    return self._manda(400, {"ok": False})
+                registra_sonda(stadi[0])
+                if stadi[0] == "pronta":
+                    pronta.set()
+                return self._manda(200, {"ok": True})
+            if u.path in ("/", "/index.html") and q.get("prova_finestra") == [nonce]:
+                with open(os.path.join(ui_web.cartella_web(), "index.html"), "rb") as f:
+                    pagina = f.read()
+                if pagina.count(b"</body>") != 1:
+                    return self._manda(500, "Sonda finestra: body non univoco", "text/plain")
+                pagina = pagina.replace(b"</body>", sonda.encode("utf-8") + b"</body>", 1)
+                registra_sonda("pagina_servita")
+                return self._manda(200, pagina, "text/html; charset=utf-8")
+            return get_originale(self)
+
+        def fase(nome):
+            risultato["fase"] = nome
+            risultato["tempi_s"][nome] = round(time.monotonic() - inizio, 3)
+
         try:
-            proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", base])
+            fase("avvio")
+            gestore.do_GET = get_con_sonda
+            indirizzo = base + ("&" if "?" in base else "?") + "prova_finestra=" + nonce
+            with open(log, "wb") as uscita:
+                proc = subprocess.Popen([sys.executable, os.path.join(radice, "MyCinema.py"), "--finestra", indirizzo],
+                                        env=ambiente, stdout=uscita, stderr=subprocess.STDOUT)
 
             h = attendi(lambda: finestra_del_processo(proc.pid) if proc.poll() is None else None, timeout=60)
             risultato["aperta"] = bool(h)
+            fase("finestra_rilevata")
             if not h:
                 risultato["motivo"] = "finestra non comparsa entro 60 secondi"
                 return risultato
@@ -949,17 +1050,22 @@ def prova_finestra():
             if not barra:
                 risultato["motivo"] = "barra integrata non pronta entro 20 secondi"
                 return risultato
-            # La cornice integrata è pronta subito, ma la pagina web dentro (WebView2 + grafica) no: finché non ha
-            # caricato i suoi script il clic sulla barra non avvia il trascinamento. La versione che passava
-            # aspettava 8 s; li rimetto (ingrandisci, che arriva più tardi, passava anche così).
-            time.sleep(8)
+            risultato["barra_integrata"] = bool(barra)
+            fase("attesa_webview")
+            # Una HWND senza cornice non dimostra che DOM e ponte rispondano.
+            # Non eseguire gesti alla cieca: attendere la sonda della pagina.
+            risultato["webview_pronta"] = bool(attendi(pronta.is_set, timeout=20))
+            if not risultato["webview_pronta"]:
+                risultato["motivo"] = "DOM o ponte WebView2 non pronti entro 20 secondi"
+                return risultato
+            fase("webview_pronta")
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area
-            risultato["barra_integrata"] = bool(barra)
             from PIL import ImageGrab
             ImageGrab.grab(bbox=tuple(posizione)).save(os.path.join(USCITA, "23_finestra.png"))
 
+            fase("trascinamento")
             # Trascinamento reale dalla fascia libera della barra, attendendo il movimento effettivo.
             x, y = area[0] + min(640, area[2] - 100), area[1] + 20
             u.SetCursorPos(x, y)
@@ -974,12 +1080,14 @@ def prova_finestra():
             u.SetCursorPos(x, y)
             time.sleep(.3)
             u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+            premuto = True
             time.sleep(.2)
             for i in range(1, 21):
                 time.sleep(.05)
                 u.SetCursorPos(x + i * 8, y + i * 5)
             time.sleep(.3)
             u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+            premuto = False
             dopo = attendi(lambda: (rett() if rett() and
                                     (rett()[0] - posizione[0] > 60 and rett()[1] - posizione[1] > 40)
                                     else None), timeout=5)
@@ -990,6 +1098,7 @@ def prova_finestra():
             if not risultato["si_trascina"]:
                 risultato["motivo_trascinamento"] = "la finestra non si è spostata oltre 60x40 pixel"
 
+            fase("ingrandimento")
             # Riposiziona e verifica che la dimensione sia effettivamente aggiornata prima del click.
             u.SetWindowPos(h, None, 0, 0, 1000, 640, 0x0004)
             if not attendi(lambda: (rett() if rett() and rett()[2] - rett()[0] >= 990 and
@@ -1003,12 +1112,15 @@ def prova_finestra():
                     c = client()
                     u.SetCursorPos(c[0] + c[2] - 69, c[1] + 19)
                     u.mouse_event(0x0002, 0, 0, 0, 0)
+                    premuto = True
                     u.mouse_event(0x0004, 0, 0, 0, 0)
+                    premuto = False
                     risultato["si_ingrandisce"] = bool(attendi(lambda: True if u.IsZoomed(h) else None, timeout=6))
                 else:
                     risultato["motivo_ingrandimento"] = "focus perso prima del pulsante Ingrandisci"
 
             ImageGrab.grab().save(os.path.join(USCITA, "24_finestra_ingrandita.png"))
+            fase("chiusura")
             u.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
             risultato["si_chiude"] = bool(attendi(lambda: True if proc.poll() is not None else None, timeout=8))
             if not risultato["si_chiude"]:
@@ -1018,12 +1130,55 @@ def prova_finestra():
             risultato["errore"] = traceback.format_exc()
             return risultato
         finally:
-            if proc is not None and proc.poll() is None:
-                proc.kill()
+            gestore.do_GET = get_originale
+            if premuto:
+                u.mouse_event(0x0004, 0, 0, 0, 0)
+            if proc is not None:
+                risultato["uscita_forzata"] = proc.poll() is None
+                if risultato["uscita_forzata"]:
+                    try:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired) as exc:
+                        risultato["errore_terminazione"] = type(exc).__name__
+                risultato["codice_uscita"] = proc.poll()
+            # Non pubblicare stdout/stderr grezzi: potrebbero contenere URL di
+            # sessione. Le sole sentinelle costanti permettono di distinguere
+            # un guasto di inizializzazione da un gesto non riconosciuto.
+            segnali = {"webview_init_failed": False, "e_abort": False}
+            try:
+                with open(log, "rb") as lettura:
+                    for riga in lettura:
+                        riga = riga.lower()
+                        segnali["webview_init_failed"] |= b"webview2 initialization failed" in riga
+                        segnali["e_abort"] |= b"e_abort" in riga or b"0x80004004" in riga
+            except OSError as exc:
+                risultato["errore_log"] = type(exc).__name__
+            risultato["segnali_runtime"] = segnali
+            risultato["profilo_rimosso"] = False
+            # Il processo browser può liberare i file subito dopo il processo
+            # padre. Ritentare la pulizia per al massimo tre secondi.
+            limite_pulizia = time.monotonic() + 3
+            while True:
                 try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    pass
+                    shutil.rmtree(cartella)
+                    risultato["profilo_rimosso"] = True
+                    break
+                except FileNotFoundError:
+                    if not os.path.exists(cartella):
+                        risultato["profilo_rimosso"] = True
+                        break
+                except OSError as exc:
+                    risultato["errore_pulizia"] = type(exc).__name__
+                if time.monotonic() >= limite_pulizia:
+                    break
+                time.sleep(.2)
+            with lock_sonda:
+                risultato["traccia_sonda_s"] = dict(traccia_sonda)
+            risultato["durata_s"] = round(time.monotonic() - inizio, 3)
+            print("Finestra desktop: " + json.dumps({k: risultato.get(k) for k in (
+                "tentativo", "fase", "tempi_s", "traccia_sonda_s", "segnali_runtime", "codice_uscita",
+                "uscita_forzata", "profilo_rimosso", "durata_s", *richiesti)}, ensure_ascii=False), flush=True)
 
     primo = tentativo(1)
     if all(primo.get(nome) for nome in richiesti):
@@ -1052,7 +1207,7 @@ if errori:
 
 if FOTO and sys.platform == "win32":
     finestra = esiti.get("finestra_vera", {})
-    richiesti = ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude")
+    richiesti = ("aperta", "barra_integrata", "webview_pronta", "si_trascina", "si_ingrandisce", "si_chiude")
     mancanti = [nome for nome in richiesti if not finestra.get(nome)]
     if mancanti:
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))

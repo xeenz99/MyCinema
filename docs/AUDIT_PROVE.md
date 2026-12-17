@@ -26,7 +26,13 @@ Stato parziale, non attestazione di copertura. Base applicativa 4fac2ec; audit s
 | prove_backup.py | 50 | backup, aggiornamenti, filesystem, SQLite | inventario preliminare; conservare integrità e recovery |
 | prove_ripristino.py | 8 | archivio_db, backup, SQLite, filesystem | inventario preliminare; staging/rollback |
 
-17 moduli esaminati a livello diverso: non tutti con asserzioni riesaminate. Restano 55 moduli e 9 ausiliari da classificare in modo dettagliato.
+| prove_profili.py | 5 | profili, filesystem temporaneo | registro legacy, isolamento, duplicati e corruzione |
+| prove_profili_web.py | 7 | Pagine, aggiornamenti, profili, streaming, mock | arresto lavori, cambio profilo e recupero |
+| prove_credenziali.py | 2 | credenziali, filesystem, mock | identificativi e archiviazione cifrata; verificare copertura DPAPI reale |
+| prove_impostazioni_profili.py | 3 | impostazioni, profili, tempfile | isolamento notifiche e migrazione |
+| prove_ui_profili.py | 6 | PaginaImpostazioni, mock | verifica account, arresto lavori, rollback cambio profilo |
+
+22 moduli esaminati a livello diverso: non tutti con asserzioni riesaminate. Restano 50 moduli e 9 ausiliari da classificare in modo dettagliato.
 
 ## A2 — mutazioni isolate
 
@@ -51,3 +57,7 @@ Anomalie: primo esperimento CRLF corretto; timeout lingua Node 10s non riprodott
 CI completa sviluppo 377s, mirata storico 129s (singolo confronto, -66%); gate integrale invariato, unitari completi mantenuti. Ultima CI dati completa: Windows 285s, schermate 302s, web390 223s, web412 212s, giro 182s, piano 15s, risultati 8s. Job paralleli: non sommare per stimare attesa.
 
 Da fare: matrice precisa per tutti i componenti, separare prove grafiche funzionali e schermate, verificare gli script autonomi, fallback full per ignoti e dipendenze ambigue. A4/A5 non avviate.
+
+### Tempi per fase (cinque CI riuscite, 17/12)
+
+Prove generali Windows: 162, 152, 150, 157, 162 s (media 156,6 s; coda 4–5 s). Edge schermate: 246, 230, 225, 261, 293 s (media 251 s; coda 5–7 s). Calcolare attesa dal passo attivo, non soltanto dall'avvio job; considerare il massimo dei job paralleli e il riepilogo finale. Sono stime, non garanzie.

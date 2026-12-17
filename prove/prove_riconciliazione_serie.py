@@ -99,6 +99,59 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
         self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
 
+
+    def test_nuova_stagione_dopo_riconciliazione(self):
+        def metadati(*_):
+            sc = scheda()
+            sc["_embedded"]["episodes"].extend(
+                {"season": 2, "number": ep, "airdate": "2017-04-01", "name": f"Episodio {ep}"}
+                for ep in range(1, 13))
+            return sc
+
+        prima = self.scansiona(metadati)
+        self.assertEqual(len(prima), 1)
+        identita = prima[0]["nome"]
+        registro_prima = self.registro.read_bytes()
+        voce = {"tipo": "episodio", "percorso": self.primo[3], "stagione": 1, "episodio": 3,
+                "percentuale": 86, "posizione_s": 1200}
+        dati = self._dati(prima, [voce])
+        sid = dati.home()["anime"][0]["id"]
+        cartella = self.radice / "Anime" / ORIGINALE / "Stagione 02"
+        cartella.mkdir(parents=True)
+        nuovi = {}
+        for ep in range(1, 10):
+            p = cartella / f"{ORIGINALE} - S02E{ep:02d}.mkv"
+            p.write_bytes(f"stagione 2 episodio {ep}".encode())
+            nuovi[ep] = str(p)
+            p.with_suffix(".nfo").write_text("metadati", encoding="utf-8")
+        # Stessa istanza web dopo un nuovo inventario, con ripresa ancora attiva.
+        for lookup in (metadati, lambda *_: None, metadati):
+            with self.subTest(lookup=lookup):
+                aggiornata = self.scansiona(lookup)
+                dati.arc().analisi = aggiornata
+                self.assertEqual(len(aggiornata), 1)
+                unica = aggiornata[0]
+                self.assertEqual(unica["nome"], identita)
+                self.assertEqual(len(unica["locale"][1]), 25)
+                self.assertEqual(unica["locale"][2], nuovi)
+                home = dati.home()
+                self.assertEqual(len(home["anime"]), 1)
+                breve = home["anime"][0]
+                self.assertEqual(breve["id"], sid)
+                self.assertEqual((breve["episodi"], breve["visti"], breve["disponibili_da_vedere"]),
+                                 (34, 2, 32))
+                self.assertEqual({s["n"]: s["hai"] for s in breve["per_stagione"]}, {1: 25, 2: 9})
+                self.assertEqual(len(home["continua"]), 1)
+                self.assertEqual((home["continua"][0]["st"], home["continua"][0]["ep"],
+                                  home["continua"][0]["pct"]), (1, 3, 86))
+                self.assertEqual(dati.percorso({"serie": sid, "st": 1, "ep": 3}), self.primo[3])
+                self.assertEqual(dati.percorso({"serie": sid, "st": 2, "ep": 9}), nuovi[9])
+        self.assertEqual(self.registro.read_bytes(), registro_prima)
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+        self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 34)
+        self.assertEqual(len(list(self.radice.rglob("*.nfo"))), 9)
+
+
     def test_sovrapposizione_conserva_copie_e_riprende_dal_percorso_giusto(self):
         copia = self.file(ORIGINALE, [3])[3]
         serie = self.scansiona(lambda *_: scheda())

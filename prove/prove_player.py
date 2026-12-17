@@ -122,6 +122,40 @@ class ProvePlayer(unittest.TestCase):
         self.assertEqual(str(errore.exception),
                          "Questo episodio non è ancora su Jellyfin: riprova tra poco")
 
+    def test_errore_ricerca_jellyfin_non_equivale_a_episodio_mancante(self):
+        dati = type("D", (), {"percorso": lambda *a: r"C:\Media\S01E03.mkv"})()
+        casi = (
+            (TimeoutError("TOKEN-PRIVATO"), 503, "Jellyfin non raggiungibile"),
+            (OSError("TOKEN-PRIVATO"), 503, "Jellyfin non raggiungibile"),
+            (RuntimeError("TOKEN-PRIVATO"), 502, "Richiesta Jellyfin rifiutata"),
+            (ValueError("TOKEN-PRIVATO"), 502, "Richiesta Jellyfin rifiutata"),
+        )
+        for tipo, st, ep in (("episodio", "1", "3"), ("film", "", "")):
+            for exc, codice, messaggio in casi:
+                with self.subTest(tipo=tipo, eccezione=type(exc).__name__):
+                    with patch("core.player.os.path.isfile", return_value=True):
+                        with patch("core.player.streaming._id_di", side_effect=exc):
+                            with self.assertLogs("root", level="WARNING") as registro:
+                                with self.assertRaises(ErrorePlayer) as errore:
+                                    self.p._resolve(dati, tipo, "id", st, ep)
+                    self.assertEqual(errore.exception.codice, codice)
+                    self.assertEqual(str(errore.exception), messaggio)
+                    self.assertNotIn("TOKEN-PRIVATO", str(errore.exception))
+                    self.assertNotIn("TOKEN-PRIVATO", "\n".join(registro.output))
+
+    def test_ricerca_jellyfin_riprova_dopo_errore_temporaneo(self):
+        percorso = r"C:\Media\S01E03.mkv"
+        dati = type("D", (), {"percorso": lambda *a: percorso})()
+        with patch("core.player.os.path.isfile", return_value=True):
+            with patch("core.player.streaming._id_di",
+                       side_effect=[TimeoutError(), "item-id"]) as mappa:
+                with self.assertRaises(ErrorePlayer) as errore:
+                    self.p._resolve(dati, "episodio", "id", "1", "3")
+                self.assertEqual(errore.exception.codice, 503)
+                self.assertEqual(self.p._resolve(dati, "episodio", "id", "1", "3"),
+                                 (percorso, "item-id"))
+                self.assertEqual(mappa.call_count, 2)
+
     def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()
         default = {

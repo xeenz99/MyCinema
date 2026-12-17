@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import contextlib
+from pathlib import Path
 from unittest import mock
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -564,6 +565,47 @@ class ProveBackup(unittest.TestCase):
             self.assertEqual(manifest["verifica_hash"], "sha256")
             self.assertGreaterEqual(manifest["file_verificati"], 2)
             self.assertEqual(backup._verifica_hash_backup(cartella, manifest["file"]), manifest["byte_verificati"])
+
+    def test_backup_e_ripristino_del_registro_tmdb_con_progressi_pendenti(self):
+        from core import archivio_db, identificazioni
+
+        with tempfile.TemporaryDirectory() as base:
+            radice = Path(base)
+            attiva, copie = radice / "dati", radice / "backup"
+            attiva.mkdir()
+            origine, nuovo = str(radice / "origine.mkv"), str(radice / "destinazione.mkv")
+            progresso = {"server": "server-finto", "utente": "utente-finto", "prima": "id-test",
+                         "destinazione": nuovo, "dati": {"PlaybackPositionTicks": 135000000, "Played": False}}
+            with (mock.patch.object(backup.android, "cartella_dati", return_value=str(attiva)),
+                  mock.patch.object(backup, "destinazione", return_value=str(copie)),
+                  mock.patch.object(backup, "cartella_jellyfin", return_value=None),
+                  mock.patch.object(backup, "_valida_volume_backup_beta") as dischi,
+                  mock.patch.object(backup.impostazioni, "imposta") as imposta):
+                try:
+                    identificazioni.salva("serie", "Serie A", 15, percorsi=[origine])
+                    identificazioni.ricorda_gruppi_serie(
+                        {"15": {"principale": "Serie A", "nomi": ["Serie A", "Alias A"]}}, {})
+                    identificazioni.prepara_spostamento(
+                        "serie", {"nome": "Serie A"}, [origine], [nuovo], [progresso], [[0, 0, 0, 0]])
+                    identificazioni.termina_spostamento(conserva=True)
+                    cartella = Path(backup.fai_pre_beta("1.8.0-beta.14", "1.8.0-beta.15",
+                                                        log=lambda *_: None, per_pubblicazione=True))
+                    manifest = json.loads((cartella / "manifest-beta.json").read_text(encoding="utf-8"))
+                    self.assertIn("MyCinema/identificazioni_tmdb.json",
+                                  [f["percorso"] for f in manifest["file"]])
+                    dischi.assert_called_once_with(str(copie), str(attiva))
+                    imposta.assert_not_called()
+
+                    identificazioni.progresso_ripristinato(progresso)
+                    identificazioni.salva("serie", "Serie A", 16)
+                    self.assertTrue(backup.ripristina_mycinema(cartella.name))
+                    self.assertEqual(identificazioni.leggi("serie", "Serie A")["id"], 15)
+                    self.assertEqual(identificazioni.indice_gruppi_serie()["Alias A"]["principale"], "Serie A")
+                    self.assertEqual(identificazioni.storico_percorso(nuovo, "serie"), "Serie A")
+                    self.assertEqual(identificazioni.progressi_da_ripristinare(), [progresso])
+                    self.assertIn(identificazioni.percorso_canonico(nuovo), identificazioni.percorsi_protetti())
+                finally:
+                    archivio_db.chiudi()
 
     def test_backup_pre_beta_rileva_file_alterato_dopo_hash(self):
         with tempfile.TemporaryDirectory() as base:

@@ -1,5 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
+## Checkpoint attivo — correzione P1 scheda serie (17/12/2026)
+
+- Ramo: `chatgpt/episodi-sincronia`. Regolamento aggiornato in 4e38969. Ultima beta pubblicata: 1.8.0-beta.15.
+- Codice: 700856b aggiunge a GestorePlayer.chiudi l'opzione attendi (predefinita False), attendendo l'evento di fine fuori dal lock. 59ffdbe aggiunge prova concorrente con worker bloccato e poi liberato. Non ancora verificati da CI; l'evento indica conclusione del worker, non conferma di successo dell'invio o di rilettura.
+- Analisi: la POST chiudi risponde prima del worker; callback rileggi_continua avvia thread con ritardo 1,5 s; non aggiorna i riepiloghi tramite media.applica_visti. UI aggiorna soltanto Home con timer 3,5 s. 
+- Prossimo passo esatto: verificare CI push di 59ffdbe; collegare la chiusura esplicita a un riscontro affidabile di invio e rilettura completati, con timeout e protezione profilo/token; aggiornare i riepiloghi in memoria; aggiornare la scheda visibile con controllo di rotta e generazione richieste, conservando stagione e scroll. Non usare l'evento già aggiunto come prova di successo. Conservare comportamento di beacon, scadenze e passaggio episodio. Aggiungere prove mirate e richiedere revisione indipendente.
+- Nessuna modifica al PC o alla libreria, nessuna beta.16. Non passare ad altro prima di completare questo bug.
+
 | Campo | Stato |
 |---|---|
 | Versione corrente e ultima pubblicata | [1.8.0-beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15), pubblicata il 17/12/2026 su [bee09f4](https://github.com/xeenz99/MyCinema/commit/bee09f4). |

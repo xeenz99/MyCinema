@@ -55,16 +55,17 @@ class ProveRipristino(unittest.TestCase):
 
     def test_ripristino_sqlite_svuota_cache_e_riapre_i_dati_del_backup(self):
         import json
+        from contextlib import closing
 
         self.scrivi(self.cart_backup, "impostazioni.json", '{"tema":"Backup"}')
         db_backup = os.path.join(self.cart_backup, "mycinema.db")
-        with sqlite3.connect(db_backup) as conn:
+        with closing(sqlite3.connect(db_backup)) as conn, conn:
             conn.execute("CREATE TABLE a_test (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
             conn.execute("INSERT INTO a_test VALUES (?, ?)",
                          ("voce", json.dumps({"valore": "backup"})))
 
         db_attivo = os.path.join(self.attiva, "mycinema.db")
-        with sqlite3.connect(db_attivo) as conn:
+        with closing(sqlite3.connect(db_attivo)) as conn, conn:
             conn.execute("CREATE TABLE a_test (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
             conn.execute("INSERT INTO a_test VALUES (?, ?)",
                          ("voce", json.dumps({"valore": "attuale"})))
@@ -76,15 +77,18 @@ class ProveRipristino(unittest.TestCase):
         cache["voce"] = {"valore": "modifica_da_salvare"}
 
         self.assertTrue(backup.ripristina_mycinema("2026-12-13 12.00.00"))
-        nuova_cache = archivio_db.archivio("test")
-        self.assertIsNot(nuova_cache, cache)
-        self.assertEqual(nuova_cache["voce"], {"valore": "backup"})
+        # Anche un riferimento già consegnato deve vedere subito il database ripristinato.
+        self.assertEqual(cache["voce"], {"valore": "backup"})
+        self.assertIs(archivio_db.archivio("test"), cache)
+        cache["dopo_ripristino"] = {"valore": "nuovo"}
+        self.assertTrue(archivio_db.salva_tutti()["ok"])
+        self.assertEqual(cache["dopo_ripristino"], {"valore": "nuovo"})
 
         # La copia di sicurezza deve invece contenere anche la modifica in cache
         # che era ancora in memoria prima del ripristino.
         sicurezza = next(n for n in os.listdir(self.base) if n.startswith("Sicurezza ripristino "))
         db_sicurezza = os.path.join(self.base, sicurezza, "MyCinema", "mycinema.db")
-        with sqlite3.connect(db_sicurezza) as conn:
+        with closing(sqlite3.connect(db_sicurezza)) as conn:
             valore = conn.execute("SELECT v FROM a_test WHERE k='voce'").fetchone()[0]
         self.assertEqual(json.loads(valore), {"valore": "modifica_da_salvare"})
         archivio_db.chiudi()

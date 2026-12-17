@@ -25,13 +25,13 @@ Da b8d0f00. Il commit 0352337 sospende la sottrazione dello storico se la lista 
 
 Eliminati da GitHub 12 rami autorizzati, tutti già antenati di cc82db6 e senza PR aperte o CI attive. Il nome chatgpt/ottimizzazione-provett era già assente. SHA salvati nel registro locale .git/mycinema-recupero-rami-github.json. La cancellazione è stata atomica e condizionata agli SHA verificati.
 
-Ripresa del player: una coda per sessione coordina inizio, ultimo progresso utile e fine. Il seek indietro prevale sul progresso più vecchio, la fine ritenta una volta e la chiusura attende entro un limite condiviso anche le sessioni già rimosse. Il server evita nuovi gestori durante lo spegnimento. In locale 121 prove player, ripresa e ciclo di vita verdi con dati isolati. La candidata beta.15 resta 144dc8b. In corso il [collaudo #1093](https://github.com/xeenz99/MyCinema/actions/runs/50041809437) su 5f8db1b.
+Ripresa del player: una coda per sessione coordina inizio, ultimo progresso utile e fine. Il seek indietro prevale sul progresso più vecchio, la fine ritenta una volta e la chiusura attende entro un limite condiviso anche le sessioni già rimosse. Il server evita nuovi gestori durante lo spegnimento. In locale 121 prove player, ripresa e ciclo di vita verdi con dati isolati. La candidata beta.15 resta 144dc8b. Il [collaudo mirato #1093](https://github.com/xeenz99/MyCinema/actions/runs/50041809437) su 5f8db1b è verde, con Windows, giro e web Edge. Installer e APK non previsti.
 
 ### Rettifica della pulizia e ripresa SQLite
 
 Eliminato e verificato anche chatgpt/ottimizzazione-prove, SHA bfdf18972f5c450e475776d2c4466af97ba9bba5. Era un antenato del ramo di lavoro, estraneo alle PR aperte e senza CI attive. Il riferimento è in .git/mycinema-recupero-rami-github-rettifica.json. chatgpt/ottimizzazione-prove-2 conserva il suo riferimento.
 
-La cache SQLite verifica la connessione prima di restituire un valore o accettare una scrittura. I riferimenti esistenti restano registrati dopo chiusura e cambio del database. Le prove SQLite passano con database temporanei, includendo ripristino nello stesso percorso e conservazione delle scritture. Verificate anche 40 prove su archivio, profili e cronologia. Il push avvia i controlli previsti sulla nuova modifica.
+La cache SQLite verifica la connessione prima di restituire un valore o accettare una scrittura. I riferimenti esistenti restano registrati dopo chiusura e cambio del database. Le prove SQLite passano con database temporanei, includendo ripristino nello stesso percorso e conservazione delle scritture. Verificate anche 40 prove su archivio, profili e cronologia. Su bc83a89, audit #144 e ciclo di vita #508 hanno rilevato una prova che richiedeva la creazione di un nuovo oggetto. La prova ora verifica letture del backup e nuove scritture tramite il riferimento già conservato. Le 8 prove locali di ripristino sono verdi.
 
 ## Approvazione roadmap — 17/12/2026
 

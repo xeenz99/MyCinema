@@ -1923,3 +1923,5 @@ html, body { touch-action: pan-x pan-y; }
 .identificazione-spostamenti li { padding: .5rem; overflow-wrap: anywhere; }
 .identificazione-spostamenti del, .identificazione-spostamenti ins { display: block; }
 .identificazione-spostamenti ins { text-decoration: none; font-weight: 600; }
+
+#identificazione-ricerca[hidden], #identificazione-risultati[hidden] { display: none; }

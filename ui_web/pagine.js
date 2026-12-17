@@ -149,6 +149,7 @@ function correggiIdentificazione(tipo, id) {
     if (richiesta !== tentativo || !form.isConnected) return;
     stato.textContent = r.errore || r.avviso || "";
     if (!r.dettaglio) return;
+    form.hidden = true;
     elenco.hidden = true;
     anteprima.hidden = false;
     const dettagli = r.dettaglio;
@@ -168,6 +169,7 @@ function correggiIdentificazione(tipo, id) {
     $("#identificazione-conferma-titolo").focus();
     $("#identificazione-indietro").onclick = () => {
       anteprima.hidden = true;
+      form.hidden = false;
       elenco.hidden = false;
       campo.focus();
     };
@@ -180,6 +182,7 @@ function correggiIdentificazione(tipo, id) {
     const richiesta = ++tentativo;
     stato.textContent = tr("identificazione.caricamento", "Cerco i risultati…");
     elenco.replaceChildren();
+    form.hidden = false;
     elenco.hidden = false;
     anteprima.hidden = true;
     const q = new URLSearchParams({ tipo, id });

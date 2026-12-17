@@ -63,6 +63,8 @@ def verifica_scheda(pagina, uscita, lingua, larghezza, tipo):
     risultati.nth(1).click()
     pagina.locator(".identificazione-spostamenti").wait_for()
     assert not conferme
+    assert pagina.locator("#identificazione-ricerca").is_hidden()
+    assert pagina.locator("#identificazione-risultati").is_hidden()
     assert pagina.locator("del").inner_text() == PERCORSI[0]
     assert pagina.locator("ins").inner_text() == PERCORSI[1]
     assert dialogo.evaluate("(e) => e.scrollWidth <= e.clientWidth")

@@ -1,6 +1,8 @@
 # Registro delle modifiche
 
-## In collaudo · 1.8.0-beta.16
+## [1.8.0-beta.16](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) · 17/12/2026
+
+- Pubblicata come pre-release dopo la [suite completa](https://github.com/xeenz99/MyCinema/actions/runs/50097682762) con 12 job verdi. Installer e APK pubblici verificati per dimensione e SHA-256.
 
 - Aggiornamento silenzioso della scheda serie dopo la chiusura confermata del player.
 - Passaggio episodio con salvataggio della posizione del video uscente e avvio indipendente del successivo.

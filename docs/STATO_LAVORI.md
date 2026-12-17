@@ -1,19 +1,20 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.16 sincronizzazione (17/12/2026)
+## Checkpoint attivo — dopo la beta.16 sincronizzazione (17/12/2026)
 
-- Ramo hardening/stabilita-1.7.x e riferimento codex/beta16-sincronia, candidata e0bee6c. Ultima pubblicata beta.15. Applicato regolamento 74acedd e autorizzazione esplicita solo al tag v1.8.0-beta.16.
+- Ramo hardening/stabilita-1.7.x, ultima pubblicata [beta.16](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) su e0bee6c attraverso il [gate](https://github.com/xeenz99/MyCinema/actions/runs/50099691625). Autorizzata solo la beta.16 con controlli invariati.
 - Riesame tecnico Codex: chiusura confermata, passaggio episodio, reset visti, ripresa per identità e verifica dell’account Jellyfin. [Scheda serie](https://github.com/xeenz99/MyCinema/actions/runs/50088712430/attempts/2) e [ripresa](https://github.com/xeenz99/MyCinema/actions/runs/50095564976) verdi. [Profilo](https://github.com/xeenz99/MyCinema/actions/runs/50094497772/attempts/2): Windows verde sui casi di cambio profilo/credenziale, finestra WebView2 fallita anche al retry con E_ABORT osservato. La suite definitiva deve passare integra.
 - Sul PC Edge a 1366 px ha riprodotto il video sintetico: chiusura, posizione, conferma, stagione e scroll verificati. Menu Altro in emulazione Edge a 390/412 px, IT/EN: prima riga visibile e comando indirizzo raggiungibile con ponte simulato. Restano fisici il fullscreen Safari, il menu Android nel client nativo e la ripresa/comandi TV.
 - Jellyfin domestico in sola lettura: Resume S01E01 a 304 s, NextUp S01E03. S01E01 e S01E02 risultano visti, S01E03 risulta non visto. Disponibili Intro e Outro sul primo episodio. Nessuna riscrittura dello storico; la presentazione del client TV resta da osservare.
 - Backup pre-beta verificato su volume distinto alle 17:12, 47 file con SHA-256. Sette scenari locali del gate passati. Nessuna Issue aperta al primo controllo. Nessun aggiornamento o riavvio del PC domestico.
-- Controlli bloccanti su e0bee6c: [suite integrale](https://github.com/xeenz99/MyCinema/actions/runs/50097682762), [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50097683126), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50097682897) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50097682709), in corso. Prossimo passo: sui soli esiti definitivi verificare installer/APK, migrazioni e rollback, quindi controllare Issue e lanciare il gate via tag se tutto è verde.
+- Su e0bee6c [suite integrale](https://github.com/xeenz99/MyCinema/actions/runs/50097682762) 12/12, [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50097683126), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50097682897) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50097682709) verdi. Verificati backup/rollback e passaggi da 1.7.3, 1.7.9, 1.7.14 e beta.15. Gli SHA-256 pubblici coincidono con i pacchetti: EXE d6a2a0a57acb54721b01aee5155d84c9079078e50ccb9d4721e57fad54c2b7af, APK da7686a97d5c870c467024b8b39b9d5c10e3199c737f6189dc2d12d40853018e.
+- Prossimo passo: controllare la [CI 50099720770](https://github.com/xeenz99/MyCinema/actions/runs/50099720770) su [5b6797e](https://github.com/xeenz99/MyCinema/commit/5b6797e), ramo codex/visti-asincroni da c094f10. Sintassi e diff passati; CI bloccante in corso per modifiche dipendenti. Poi riesaminare e proseguire dai confini multiprofilo.
 
 ### Riesami indipendenti e collaudi pendenti
 
 - Scheda/visti: chatgpt/episodi-sincronia, diff 5431a0b..0196981. Ripresa: chatgpt/ripresa-identita, 4ca6169..add7659. Profilo: chatgpt/contesto-profilo-jellyfin, 4ca6169..c094f10. Al cambio agente rivedere identità, timeout, reset concorrenti, titoli di coda e corrispondenza dei percorsi nell’ordine dei riferimenti.
 - Safari iPhone: chatgpt/iphone-fullscreen @ 83e6361, [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50056114502). Revisione e prova fisica del fullscreen e del ritorno al player. Disservizio di tutti gli episodi e ripresa TV nativa richiedono evidenza dal client. Junior High resta distinta e non modificata.
-- Dopo il rilascio, riprendere il contesto esplicito della marcatura asincrona verso Jellyfin secondo [audit traguardo A](AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a). Esecutore locale archiviato.
+- [Audit traguardo A](AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a) come base per le prossime verifiche. Esecutore locale archiviato.
 
 ## Stato storico delle consegne precedenti
 

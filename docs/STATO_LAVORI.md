@@ -2,6 +2,11 @@
 
 ## Checkpoint attivo — ChatGPT, regressioni beta.16 (17/12/2026)
 
+- Codex, audit prove da d3a0468. [CI 50147477323](https://github.com/xeenz99/MyCinema/actions/runs/50147477323) verde su 35cd499. Timeout Node non riprodotto in questa esecuzione, causa ancora aperta.
+- Sondaggi del selettore in corso sul ramo sperimentale: [storico](https://github.com/xeenz99/MyCinema/actions/runs/50148820275), [storico e Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50148828893), [storico e ignoto](https://github.com/xeenz99/MyCinema/actions/runs/50148838136). Verificare piano, esiti e tempi dei tre push.
+- A4: fb4ba90 isola le fixture ADB/backup/ripristino e aggiunge tre casi portabili della copia lenta, passati localmente. Conservati i casi POSIX. Prossimo passo: validare via CI, poi confronto dei duplicati e validazione integrale. Funzionalità sospese.
+
+
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.
 - Collaudo utente acquisito in [ROADMAP.md](../ROADMAP.md#collaudo-reale-beta16--17122026), commit 318a50f. Posizioni PC/TV/Android, nuovi visti, reset, conteggio 3/13→4/13→3/13, stagione, Salta intro TV e prossimo episodio PC confermati. Non ripetere senza regressioni.
 - P1 aperti: storico Attack on Titan 0/25 vs S01E01/E02 visti Jellyfin, mentre The Walking Dead corretto; seek/retry S02E04 intermittente, Jellyfin nativo funzionante e ripresa conservata. P2: autoplay durante trascinamento, flash/salto scroll, ritardi UI.

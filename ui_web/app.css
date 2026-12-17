@@ -1896,3 +1896,14 @@ html, body { touch-action: pan-x pan-y; }
 .card:has(.stato-visione) .sopra-play { position: static; flex: none; margin: auto auto 0; order: -1; }
 .card:has(.stato-visione) .sopra-trama { -webkit-line-clamp: 3; }
 .card:focus-visible .segnaposto { color: transparent; }
+
+/* Uno stato di errore non deve sovrapporre comandi, sigle o rotella al pulsante Riprova. */
+.player-web.in-errore .player-errore { z-index: 8; }
+.player-web.in-errore .player-carica,
+.player-web.in-errore .player-centro,
+.player-web.in-errore .player-salta,
+.player-web.in-errore .player-prossimo,
+.player-web.in-errore .player-saltata,
+.player-web.in-errore .player-pip-barra,
+.player-web.in-errore .player-pannello { display: none !important; }
+

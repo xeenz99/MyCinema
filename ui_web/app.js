@@ -1584,12 +1584,33 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   const eventiSeek = new AbortController();
   const puntatoriSeek = new Set();
-  stato.fermaEventiSeek = () => eventiSeek.abort();
-  barra.addEventListener("pointerdown", (ev) => puntatoriSeek.add(ev.pointerId), { signal: eventiSeek.signal });
+  let riprendiDopoSeek = null;
+  const terminaSeek = () => {
+    if (puntatoriSeek.size) return;
+    const sid = riprendiDopoSeek;
+    riprendiDopoSeek = null;
+    if (sid && stato.sid === sid && !stato.chiuso && !stato.riprovaInCorso
+        && !stato.cambioEpisodio && !video.ended) video.play().catch(() => {});
+  };
+  stato.fermaEventiSeek = () => {
+    riprendiDopoSeek = null;
+    eventiSeek.abort();
+  };
+  barra.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    const primo = !puntatoriSeek.size;
+    puntatoriSeek.add(ev.pointerId);
+    if (primo && !video.paused && stato.sid && !video.ended) {
+      riprendiDopoSeek = stato.sid;
+      video.pause();
+    }
+  }, { signal: eventiSeek.signal });
   for (const evento of ["pointerup", "pointercancel"]) {
-    window.addEventListener(evento, (ev) => puntatoriSeek.delete(ev.pointerId), { signal: eventiSeek.signal });
+    window.addEventListener(evento, (ev) => {
+      if (puntatoriSeek.delete(ev.pointerId)) terminaSeek();
+    }, { signal: eventiSeek.signal });
   }
-  window.addEventListener("blur", () => puntatoriSeek.clear(), { signal: eventiSeek.signal });
+  window.addEventListener("blur", () => { puntatoriSeek.clear(); terminaSeek(); }, { signal: eventiSeek.signal });
   const cercaPosizione = () => puntatoriSeek.size > 0 || video.seeking;
   barra.addEventListener("input", () => {
     const durata = Number(stato.info?.durata_secondi) || video.duration;

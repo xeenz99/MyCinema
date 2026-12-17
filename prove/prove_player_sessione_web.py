@@ -159,6 +159,48 @@ const paginaHome = async opts => { richieste++; opzioni = opts; await new Promis
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_pausa_seek_riparte_solo_se_era_in_riproduzione(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("  const eventiSeek =")
+        fine = app.index("  barra.addEventListener(\"input\"", inizio)
+        script = """
+const assert = require("node:assert/strict");
+const eventi = {}, finestra = {};
+const barra = {addEventListener: (n,f) => eventi[n] = f};
+const window = {addEventListener: (n,f) => finestra[n] = f};
+const stato = {sid:"a"};
+let riprese = 0, pause = 0;
+const video = {paused:false, ended:false, pause(){ this.paused = true; pause++; },
+  play(){ this.paused = false; riprese++; return Promise.resolve(); }};
+""" + app[inizio:fine] + """
+const giu = id => eventi.pointerdown({button:0,pointerId:id});
+const su = id => finestra.pointerup({pointerId:id});
+giu(1); giu(2);
+assert(video.paused && cercaPosizione());
+assert.equal(pause, 1);
+su(1);
+assert.equal(riprese, 0);
+su(2);
+assert.equal(riprese, 1);
+video.paused = true;
+giu(3); su(3);
+assert.equal(riprese, 1);
+video.paused = false;
+giu(4); finestra.pointercancel({pointerId:4});
+assert.equal(riprese, 2);
+giu(5); stato.sid = "b"; su(5);
+assert.equal(riprese, 2);
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_autoplay_sospeso_durante_seek(self):
         node = shutil.which("node")
         if not node:

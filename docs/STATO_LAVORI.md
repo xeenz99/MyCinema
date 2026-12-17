@@ -2,10 +2,12 @@
 
 ## Checkpoint attivo — ChatGPT, regressioni beta.16 (17/12/2026)
 
-- Codex, audit prove da d3a0468. [CI 50147477323](https://github.com/xeenz99/MyCinema/actions/runs/50147477323) verde su 35cd499. Timeout Node non riprodotto in questa esecuzione, causa ancora aperta.
-- Sondaggi del selettore in corso sul ramo sperimentale: [storico](https://github.com/xeenz99/MyCinema/actions/runs/50148820275), [storico e Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50148828893), [storico e ignoto](https://github.com/xeenz99/MyCinema/actions/runs/50148838136). Verificare piano, esiti e tempi dei tre push.
-- A4: fb4ba90 isola le fixture ADB/backup/ripristino e aggiunge tre casi portabili della copia lenta, passati localmente. Conservati i casi POSIX. Prossimo passo: validare via CI, poi confronto dei duplicati e validazione integrale. Funzionalità sospese.
+- Codex, audit in verifica finale su hardening/stabilita-1.7.x @ 1623f2a. [Suite 50150753206](https://github.com/xeenz99/MyCinema/actions/runs/50150753206), [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50150753212) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50150753343) in corso. Controllo integrale bloccante prima di riaprire lo sviluppo.
+- Sondaggi del selettore: [storico](https://github.com/xeenz99/MyCinema/actions/runs/50148820275) verde in 157 s, [storico e Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50148828893) verde in 144 s. [Caso ignoto](https://github.com/xeenz99/MyCinema/actions/runs/50148838136) ha selezionato il full; retry solo per la finestra fisica Edge fallita.
+- [Confronto 50149195987](https://github.com/xeenz99/MyCinema/actions/runs/50149195987) verde: 204 casi identici nei due ingressi, conservati entrambi. A4 comprende fixture isolate e tre casi portabili copia lenta. Node con nuovo harness passato su più runner; causa storica non dimostrata.
+- Prossimo passo: leggere esiti e log mirati della suite su 1623f2a, controllare pacchetti, aggiornamenti, tempi e casi saltati. Chiudere l'audit solo con questi esiti verificati. Funzionalità e rilascio restano fuori da questa fase.
 
+### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.
 - Collaudo utente acquisito in [ROADMAP.md](../ROADMAP.md#collaudo-reale-beta16--17122026), commit 318a50f. Posizioni PC/TV/Android, nuovi visti, reset, conteggio 3/13→4/13→3/13, stagione, Salta intro TV e prossimo episodio PC confermati. Non ripetere senza regressioni.

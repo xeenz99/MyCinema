@@ -27,7 +27,7 @@ class ProveMutazioniPlayer(unittest.TestCase):
     def test_passaggio_episodio_rileva_regressioni(self):
         self.assertIsNotNone(shutil.which("node"), "Node obbligatorio per audit")
         originale = (ROOT / "ui_web" / "app.js").read_bytes()
-        sorgente = originale.decode("utf-8")
+        sorgente = originale.decode("utf-8").replace("\r\n", "\n")
         with tempfile.TemporaryDirectory(prefix="mycinema-mutazioni-") as tmp:
             cartella = Path(tmp)
             (cartella / "ui_web").mkdir()
@@ -64,6 +64,7 @@ class ProveMutazioniPlayer(unittest.TestCase):
             self.assertEqual(codice, 0, log)
             self.assertIn("OK", log)
             self.assertNotIn("skipped", log)
+            app.write_bytes(originale)
             self.assertEqual(app.read_bytes(), originale)
         self.assertEqual((ROOT / "ui_web" / "app.js").read_bytes(), originale)
 

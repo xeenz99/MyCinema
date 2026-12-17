@@ -211,6 +211,31 @@ class ProveInstallazione(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "manca l'installer"):
                 aggiornamenti.installa({"versione": "1.8.0"}, log=lambda *_: None)
 
+    def test_installer_alterato_non_arriva_su_disco(self):
+        import hashlib
+        digest = "sha256:" + hashlib.sha256(b"installer originale").hexdigest()
+        info = aggiornamenti._info_release({
+            "tag_name": "v1.8.0",
+            "assets": [{"name": "setup.exe", "browser_download_url": "https://esempio.invalid/setup.exe",
+                        "digest": digest}],
+        })
+        self.assertEqual(info["digest_installer"], digest)
+        with patch.object(aggiornamenti, "installato", return_value=True), \
+                patch.object(aggiornamenti, "_scarica", return_value=b"installer differente") as scarica, \
+                patch.object(aggiornamenti.tempfile, "NamedTemporaryFile") as temporaneo, \
+                patch.object(aggiornamenti.lingua, "lingua_attiva", return_value="it"):
+            with self.assertRaisesRegex(RuntimeError, "non corrisponde"):
+                aggiornamenti.installa(info, log=lambda *_: None)
+            scarica.assert_called_once()
+            temporaneo.assert_not_called()
+            for valore in (None, "md5:" + "0" * 32):
+                scarica.reset_mock()
+                info["digest_installer"] = valore
+                with self.assertRaisesRegex(RuntimeError, "non disponibile"):
+                    aggiornamenti.installa(info, log=lambda *_: None)
+                scarica.assert_not_called()
+                temporaneo.assert_not_called()
+
     def test_aggiornamento_automatico_usa_funzioni_esistenti(self):
         # MyCinema.py chiama aggiornamenti.<nome>: ogni nome usato deve esistere nel modulo
         import ast

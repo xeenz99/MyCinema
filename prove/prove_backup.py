@@ -448,6 +448,7 @@ class ProveBackup(unittest.TestCase):
             with open(os.path.join(backup_beta, "manifest-beta.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
             info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
+            info["digest_installer"] = "sha256:" + __import__("hashlib").sha256(b"installer").hexdigest()
             with mock.patch.object(backup, "fai_pre_beta", return_value=backup_beta) as fai, \
                  mock.patch.object(aggiornamenti, "installato", return_value=True), \
                  mock.patch.object(aggiornamenti, "_scarica", return_value=b"installer") as scarica, \

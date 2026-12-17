@@ -1153,6 +1153,8 @@
   "desktop.update_body": "{app} {versione} è pronto da installare.",
   "desktop.updated_title": "MyCinema aggiornato",
   "desktop.updated_body": "La versione {versione} è stata installata automaticamente.",
+  "updates.installer_digest_missing": "Verifica dell'installer non disponibile. Scarica la versione dalla pagina ufficiale.",
+  "updates.installer_digest_mismatch": "Il file scaricato non corrisponde all'installer pubblicato. Riprova.",
   "updates.rate_limited": "GitHub ha sospeso temporaneamente il controllo degli aggiornamenti. Riprova tra circa {minuti} min.",
   "updates.retry_later": "Il controllo appena eseguito non è riuscito. Attendi qualche minuto prima di riprovare.",
   "updates.check_failed": "Non riesco a controllare gli aggiornamenti. Verifica la connessione e riprova fra qualche minuto.",

@@ -13,6 +13,8 @@
 
 - Ponte AndroidX: canale riservato al frame principale e all'origine configurata, comandi tipizzati, facciata compatibile con le pagine PC precedenti e aggiornamento asincrono della pagina offline. WebView prive delle API richieste continuano in modalità web. Prova Node della facciata e sintassi JS superate. Compilazione APK, collaudo emulato e dispositivi fisici da verificare. Nessuna modifica al gate.
 
+- Integrità aggiornamenti: installer verificato tramite digest SHA-256 dell'asset GitHub prima della scrittura, messaggi IT/EN. Quattro prove locali passate, incluso backup pre-beta. Rimangono staging sorgenti e continuità certificato APK. [CI ponte Android](https://github.com/xeenz99/MyCinema/actions/runs/50170964936) in corso.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

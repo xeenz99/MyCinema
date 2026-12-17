@@ -1153,6 +1153,8 @@
   "desktop.update_body": "{app} {versione} is ready to install.",
   "desktop.updated_title": "MyCinema updated",
   "desktop.updated_body": "Version {versione} was installed automatically.",
+  "updates.installer_digest_missing": "Installer verification is unavailable. Download this version from the official release page.",
+  "updates.installer_digest_mismatch": "The download does not match the published installer. Try again.",
   "updates.rate_limited": "GitHub has temporarily limited update checks. Try again in about {minuti} min.",
   "updates.retry_later": "The last update check failed. Wait a few minutes before trying again.",
   "updates.check_failed": "Could not check for updates. Check your connection and try again in a few minutes.",

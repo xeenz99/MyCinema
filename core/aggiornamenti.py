@@ -8,6 +8,7 @@
 
 import datetime as dt
 from email.utils import parsedate_to_datetime
+import hashlib
 import io
 import json
 import logging
@@ -23,7 +24,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from . import android
+from . import android, lingua
 from .versione import REPO, VERSIONE
 
 UA = {"User-Agent": "MyCinema-updater", "Accept": "application/vnd.github+json"}
@@ -105,6 +106,7 @@ def _info_release(rel, beta=False):
     setup = next((a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".exe")), None)
     return {"versione": nuova, "novita": (rel.get("body") or "").strip(),
             "installer": setup and setup["browser_download_url"], "dimensione": setup and setup.get("size"),
+            "digest_installer": setup and setup.get("digest"),
             "codice": rel.get("zipball_url"), "beta": bool(beta)}
 
 
@@ -277,10 +279,15 @@ def installa(info, avanzamento=None, log=print):
     if installato():
         if not info.get("installer"):
             raise RuntimeError("In questa versione manca l'installer: riprova più tardi.")
+        digest = info.get("digest_installer")
+        if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise RuntimeError(lingua.t("updates.installer_digest_missing"))
         log(f"Scarico MyCinema {info['versione']}…")
         dati = _scarica(info["installer"], avanzamento)
-        percorso = os.path.join(tempfile.gettempdir(), f"MyCinema_Setup_{info['versione']}.exe")
-        with open(percorso, "wb") as f:
+        if "sha256:" + hashlib.sha256(dati).hexdigest() != digest:
+            raise RuntimeError(lingua.t("updates.installer_digest_mismatch"))
+        with tempfile.NamedTemporaryFile(prefix="MyCinema_Setup_", suffix=".exe", delete=False) as f:
+            percorso = f.name
             f.write(dati)
         return [percorso, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
 

@@ -23,6 +23,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Rational;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -633,6 +634,18 @@ public class MainActivity extends Activity {
         // riquadro PiP chiuso con la X: il video si ferma
         boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
         if (!pip) web.evaluateJavascript("(function(){var v=document.querySelector('.player-video');if(v&&!v.paused)v.pause();})()", null);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent evento) {
+        boolean gestito = super.dispatchKeyEvent(evento);
+        int tasto = evento.getKeyCode();
+        if (scriptPonte != null && evento.getAction() == KeyEvent.ACTION_UP
+                && (tasto == KeyEvent.KEYCODE_VOLUME_UP || tasto == KeyEvent.KEYCODE_VOLUME_DOWN
+                    || tasto == KeyEvent.KEYCODE_VOLUME_MUTE)) {
+            web.evaluateJavascript("window.dispatchEvent(new Event('mycinema-volume-nativo'))", null);
+        }
+        return gestito;
     }
 
     @Override

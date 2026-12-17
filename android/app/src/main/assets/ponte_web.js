@@ -14,8 +14,13 @@
     volumeAttuale: () => stato.volume,
     puoSvegliare: () => stato.wake,
     pipDisponibile: () => stato.pip,
+    volume: (valore) => {
+      if (!Number.isFinite(valore)) return;
+      stato = { ...stato, volume: Math.max(0, Math.min(1, valore)) };
+      invia("volume", valore);
+    },
   };
-  for (const nome of ["linguaInterfaccia", "luminosita", "volume", "schermoAcceso", "schermoIntero",
+  for (const nome of ["linguaInterfaccia", "luminosita", "schermoAcceso", "schermoIntero",
     "videoInCorso", "rotazioneLibera", "azioniPip", "statoRiproduzione", "sveglia", "memorizzaSveglia",
     "pip", "cambiaIndirizzo"]) {
     ponte[nome] = (...argomenti) => invia(nome, ...argomenti);
@@ -28,6 +33,7 @@
   };
   window.MyCinemaAndroid = Object.freeze(ponte);
   window.addEventListener("focus", () => invia("stato"));
+  window.addEventListener("mycinema-volume-nativo", () => invia("stato"));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) invia("stato"); });
   invia("stato");
 }

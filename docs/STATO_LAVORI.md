@@ -17,6 +17,8 @@
 
 - Aggiornamento da sorgente: predispone e valida tutti i file prima delle sostituzioni. Ripristina i file già sostituiti se una scrittura fallisce; conserva le copie se il ripristino non riesce. Prove mirate passate. Il recupero automatico dopo arresto improvviso resta da progettare. [CI digest installer](https://github.com/xeenz99/MyCinema/actions/runs/50171227793) in corso.
 
+- APK del primo commit AndroidX: certificato SHA-256 estratto dal blocco APK uguale a beta.16. Restano verifica crittografica con apksigner e installazione in-place. Corretto lo snapshot del volume dopo i gesti e richiesto un aggiornamento a rilascio del tasto fisico; prova Node verde, nuovo APK da collaudare. [CI staging sorgenti](https://github.com/xeenz99/MyCinema/actions/runs/50171443916) in corso.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

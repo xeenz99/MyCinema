@@ -667,14 +667,17 @@ class GestorePlayer:
                         fine.set()
                         return
                     evento, copia, pausa = coda.popleft()
+                riuscito = True
                 if evento != "fine" or copia.get("avviata"):
                     riuscito = self._riporta(copia, evento, pausa)
                     if riuscito is False and evento in ("inizio", "fine"):
-                        self._riporta(copia, evento, pausa)
+                        riuscito = self._riporta(copia, evento, pausa)
                 if evento == "fine":
                     self._stop_encoding(copia)
                     if copia.get("avviata") and self.alla_fine and not self.stop.is_set():
                         self.alla_fine()
+                    # Il completamento del worker da solo non prova l'invio a Jellyfin.
+                    sessione["fine_inviata"] = riuscito is True
         except Exception:
             logging.debug("Invio progressi del player interrotto", exc_info=True)
             with self.lock:
@@ -730,7 +733,7 @@ class GestorePlayer:
             fine = self._termina(sessione, inizio=primo)
         # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
         if attendi:
-            return fine.wait(self.ATTESA_FINE)
+            return fine.wait(self.ATTESA_FINE) and sessione.get("fine_inviata", False)
         return True
 
     @staticmethod

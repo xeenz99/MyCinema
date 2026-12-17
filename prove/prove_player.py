@@ -20,6 +20,8 @@ class ProvePlayer(unittest.TestCase):
     def setUp(self):
         self.p = GestorePlayer()
         self.p.stop.set()
+        # I singoli casi possono simulare urlopen, il trasporto Jellyfin reale resta escluso.
+        self.enterContext(patch("core.player.urllib.request.urlopen", side_effect=OSError("Rete esclusa nella prova")))
 
     def tearDown(self):
         self.p.chiudi_tutte()
@@ -667,7 +669,8 @@ class ProvePlayer(unittest.TestCase):
         self.assertIn(sid, self.p.sessions)
 
     def test_quarta_sessione_chiude_la_piu_vecchia_e_ferma_conversione(self):
-        with patch.object(self.p, "_stop_encoding") as stop:
+        with (patch.object(self.p, "_stop_encoding") as stop,
+              patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: f(*a))):
             for indice in range(1, 5):
                 sid = str(indice) * 32
                 self.p._registra_sessione(sid, {
@@ -795,7 +798,7 @@ class ProvePlayer(unittest.TestCase):
             server.chiudi()
 
     def test_chiudi_via_post(self):
-        from urllib.request import Request, urlopen
+        from urllib.request import Request
         from core.ui_web import Server
         ricevuti = []
         class PlayerFinto:
@@ -849,6 +852,76 @@ class ProvePlayer(unittest.TestCase):
         self.assertEqual(eventi, [("inizio", 61.5, False), ("progresso", 61.5, False), ("progresso", 90.0, True),
                                   ("fine", 100.0, False)])
         stop.assert_called_once()
+
+    def test_progressi_serializzati_con_ritardo_seek_e_retry_finale(self):
+        sid = "c" * 32
+        self.p.sessions[sid] = {"token": "test", "item": "episodio", "mode": "diretta", "last": time.monotonic()}
+        lavori, eventi = [], []
+        ritenta = False
+
+        def invia(s, evento, pausa=False):
+            nonlocal ritenta
+            eventi.append((evento, s["pos"], pausa))
+            if evento == "inizio":
+                # Mentre è in volo l’inizio arrivano un seek indietro e la chiusura.
+                self.p.ping(sid, "26")
+                self.p.ping(sid, "12", True)
+                self.assertTrue(self.p.chiudi(sid, "13"))
+            if evento == "fine" and not ritenta:
+                ritenta = True
+                return False
+            return True
+
+        with (patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: lavori.append((f, a))),
+              patch.object(GestorePlayer, "_riporta", side_effect=invia),
+              patch.object(GestorePlayer, "_stop_encoding") as stop):
+            self.p.ping(sid, "30")
+            self.assertEqual(len(lavori), 1)
+            f, argomenti = lavori[0]
+            f(*argomenti)
+        self.assertEqual(len(lavori), 1)
+        self.assertEqual(eventi, [("inizio", 30.0, False), ("progresso", 12.0, True),
+                                  ("fine", 13.0, False), ("fine", 13.0, False)])
+        self.assertFalse(self.p._invii)
+        stop.assert_called_once()
+
+    def test_fine_attende_un_worker_di_sessione_gia_rimossa(self):
+        sid = "c" * 32
+        self.p.sessions[sid] = {"token": "test", "item": "episodio", "mode": "diretta", "last": time.monotonic()}
+        lavori = []
+        with (patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: lavori.append((f, a))),
+              patch.object(GestorePlayer, "_riporta", return_value=True) as riporta,
+              patch.object(GestorePlayer, "_stop_encoding")):
+            self.p.ping(sid, "30")
+            self.p.chiudi(sid, "31")
+            fine = next(iter(self.p._invii.values()))[1]
+            f, argomenti = lavori[0]
+            with patch.object(fine, "wait", side_effect=lambda _: f(*argomenti) or True) as attesa:
+                self.p.chiudi_tutte()
+            attesa.assert_called_once()
+            self.assertEqual(riporta.call_args.args[1], "fine")
+            self.assertEqual(riporta.call_args.args[0]["pos"], 31)
+        self.assertFalse(self.p._invii)
+
+    def test_chiusura_impedisce_la_creazione_di_nuove_sessioni(self):
+        from core.ui_web import Server
+
+        self.p.chiudi_tutte()
+        with patch.object(GestorePlayer, "_stop_encoding") as stop, self.assertRaises(ErrorePlayer) as errore:
+            self.p._registra_sessione("a" * 32, {"mode": "conversione"})
+        self.assertEqual(errore.exception.codice, 503)
+        self.assertFalse(self.p.sessions)
+        stop.assert_called_once()
+
+        server = Server.__new__(Server)
+        server._player = self.p
+        server._player_lock = threading.RLock()
+        server.httpd = None
+        server.ferma_telefono = lambda: None
+        self.assertTrue(server.chiudi())
+        with self.assertRaises(ErrorePlayer) as errore:
+            server._gestore_player()
+        self.assertEqual(errore.exception.codice, 503)
 
     def test_riporta_manda_il_corpo_giusto_senza_errori(self):
         sessione = {"token": "T", "item": "item-x", "device": "MyCinema-x", "mode": "diretta", "play": "",

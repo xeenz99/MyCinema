@@ -21,6 +21,12 @@ Da b8d0f00. Il commit 0352337 sospende la sottrazione dello storico se la lista 
 - **Player.** La coda simulata ha eseguito la chiusura prima di due notifiche più vecchie. Il server finto ha ricevuto fine a 13 s, progresso in pausa a 12 s, poi inizio e progresso a 30 s. La prova dimostra l’assenza di un ordinamento tra lavoro già avviato e fine. Non dimostra lo stato del Jellyfin domestico. Il prossimo intervento deve mantenere il seek a ritroso e provare anche scadenza, retry e arresto.
 - **SQLite.** Su due database temporanei con valori diversi per la stessa chiave, un riferimento Archivio già caldo ha restituito il valore del primo dopo il cambio del percorso. Un’operazione che forza la connessione ha poi restituito il valore corretto. Il prossimo intervento deve validare la connessione prima dei rami cache e verificare anche la conservazione delle scritture pendenti e il ripristino nello stesso percorso.
 
+### Pulizia straordinaria dei rami e progresso del player
+
+Eliminati da GitHub 12 rami autorizzati, tutti già antenati di cc82db6 e senza PR aperte o CI attive. Il nome chatgpt/ottimizzazione-provett era già assente. SHA salvati nel registro locale .git/mycinema-recupero-rami-github.json. La cancellazione è stata atomica e condizionata agli SHA verificati.
+
+Ripresa del player: una coda per sessione coordina inizio, ultimo progresso utile e fine. Il seek indietro prevale sul progresso più vecchio, la fine ritenta una volta e la chiusura attende entro un limite condiviso anche le sessioni già rimosse. Il server evita nuovi gestori durante lo spegnimento. In locale 121 prove player, ripresa e ciclo di vita verdi con dati isolati. La correzione non modifica la candidata beta.15 e resta da verificare su GitHub.
+
 ## Approvazione roadmap — 17/12/2026
 
 L'utente ha confermato la nuova roadmap con anticipo delle prove locali (inizio traguardo A, completamento prima della stabile) e del wizard di prima configurazione con QR/PIN (traguardo B dopo sicurezza accessi/WebView, prima della RC). Codex autorizzato a riprendere i blocchi concordati. Nessuna autorizzazione aggiuntiva necessaria per il normale sviluppo. Non anticipare la beta.15, non alterare workflow/gate, non intervenire sulla libreria o sul PC durante la visione. Conservare le regole di rilascio e revisione indipendente prima della stabile.

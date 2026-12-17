@@ -650,6 +650,7 @@ class Server:
         self._pin_lock = threading.RLock()
         self._player_lock = threading.RLock()
         self._player = None
+        self._player_in_chiusura = False
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
@@ -836,6 +837,9 @@ class Server:
     def _gestore_player(self):
         # La creazione è serializzata: due richieste simultanee non avviano due thread cleanup.
         with self._player_lock:
+            if getattr(self, "_player_in_chiusura", False):
+                from core.player import ErrorePlayer
+                raise ErrorePlayer("Il player si sta chiudendo", 503)
             if self._player is None:
                 from core.player import GestorePlayer
                 self._player = GestorePlayer(alla_fine=self.rileggi_continua)
@@ -844,8 +848,10 @@ class Server:
     def avvia(self):
         if not hasattr(self, "_player_lock"):
             self._player_lock = threading.RLock()
-        if not hasattr(self, "_player"):
-            self._player = None
+        with self._player_lock:
+            if not hasattr(self, "_player"):
+                self._player = None
+            self._player_in_chiusura = False
         server = self
 
         class Gestore(BaseHTTPRequestHandler):
@@ -1125,10 +1131,14 @@ class Server:
 
     def chiudi(self):
         """Arresta il server locale e libera la porta usata dalla nuova grafica."""
-        player = getattr(self, "_player", None)
+        if not hasattr(self, "_player_lock"):
+            self._player_lock = threading.RLock()
+        with self._player_lock:
+            self._player_in_chiusura = True
+            player = getattr(self, "_player", None)
+            self._player = None
         if player:
             player.chiudi_tutte()
-            self._player = None
         self.ferma_telefono()
         httpd, self.httpd = self.httpd, None
         if httpd is None:

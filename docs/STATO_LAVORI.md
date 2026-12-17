@@ -1,14 +1,12 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — candidata 1.8.0-beta.17
+## Checkpoint attivo — 1.8.0-beta.17 pubblicata
 
-- Candidata esatta `0abb522` su `hardening/stabilita-1.7.x`. Ultima pubblicata beta.16. [Suite integrale candidata](https://github.com/xeenz99/MyCinema/actions/runs/50174008224) verde 12/12. Gate invariato. Pubblicazione in attesa di autorizzazione.
-- Storico e reset Jellyfin da `4fac2ec`; seek, retry, ripresa, sincronizzazione e refresh del player integrati. In locale passate 34 prove isolate su riconciliazione, reset manuali, ripresa, storico e player. Nessun accesso al server domestico.
-- Completati ponte AndroidX, pagina offline IT/EN, verifica digest installer e staging dei sorgenti. Il mock di rollback Windows ora usa il percorso canonico, [CI fixture verde](https://github.com/xeenz99/MyCinema/actions/runs/50172677464). Le firme v2 di beta.16 e APK `0da646e` sono valide in apksigner e usano lo stesso certificato.
-- Precedente [CI AndroidX](https://github.com/xeenz99/MyCinema/actions/runs/50170964936): APK e interfaccia desktop nativa superati, job schermate fallito sul download di un’icona PWA. Icone verificate localmente tramite gestore statico (HTTP 200, PNG validi). [CI su 0da646e](https://github.com/xeenz99/MyCinema/actions/runs/50171743446): APK e schermate verdi, fallita la fixture Windows prima della correzione.
-- Prossimo passo: attendere autorizzazione alla pubblicazione e al gate per il solo tag beta.17; prima di pubblicare verificare il backup domestico su volume distinto. Nessuna issue aperta al controllo. Collaudi fisici (Attack on Titan, PiP, wake, S02E04/S02E05) pendenti. Nuovi blocchi sospesi. Note e prove reali in [NOVITA.md](../NOVITA.md).
-
-- SHA-256 artefatti su `0abb522`: installer `faf688dad1dfb94ac60c3252fb91d8aa7b8cf08a701adb41cb973c0c18175850`, APK `e5846602e578570fad547a0126e3ed37a9ddc29ee07d22a8fa8b7f030524d7d5`. CI verde anche per aggiornamenti da 1.7.3, 1.7.9, 1.7.14, beta.16, backup e rollback.
+- [Beta.17](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17) pubblicata come pre-release il 17/12/2026 alle 23:56 CET, tag su `dc2739c`, ramo `hardening/stabilita-1.7.x`. Autorizzata la sola beta.17.
+- [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50176471739) 12/12, inclusi Windows, web, backup, rollback e aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.16. [Diagnostica workflow](https://github.com/xeenz99/MyCinema/actions/runs/50176471745) e [gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50177860372) verdi. Nessuna issue aperta al controllo.
+- Backup pre-beta verificato alle 23:47 su volume distinto (C: → F:): 47 file, 30.324.842 byte, tutti gli SHA-256 corrispondenti. Database sorgente in sola lettura. Nessun riavvio, nessuna modifica a storico o libreria.
+- Download pubblici verificati contro gli artefatti di CI. SHA-256 installer `8d6c7e76770f6a94f10af21b19e07a23d588ef14fc89eb1e23e3bc003eae3c32`, APK `9e4cf6dec52d9bcdb687aacaa1698ffbd5f4cc3ad60c13fa8fd45ae37f1855ce`. Firma APK v2 valida con lo stesso certificato di beta.16.
+- Prossimo passo: acquisire il collaudo reale di storico e ripresa di L’attacco dei giganti, seek/retry, sincronizzazione e Android secondo [NOVITA.md](../NOVITA.md#cosa-provare). Nuovi blocchi sospesi secondo la priorità utente. Sol High per eventuali regressioni player/sincronia.
 
 ### Consegne precedenti
 

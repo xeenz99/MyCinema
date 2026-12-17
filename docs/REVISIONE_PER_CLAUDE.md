@@ -1254,3 +1254,5 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 
 - [e0bee6c](https://github.com/xeenz99/MyCinema/commit/e0bee6c) preparazione beta.16, note e sola aggiunta autorizzata alla lista del gate. [12 job verdi](https://github.com/xeenz99/MyCinema/actions/runs/50097682762) e tre workflow aggiuntivi verdi. [Pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50099691625) e [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) con download pubblici verificati.
 - Riesame tecnico Codex eseguito. Al cambio agente rivedere 5431a0b..0196981 (chiusura scheda e test), 4ca6169..add7659 (ripresa per identità) e 4ca6169..c094f10 (verifica profilo). Focus su timeout, profilo/token, scritture concorrenti e titoli di coda; prove su Safari e TV ancora aperte nello stato dei lavori.
+
+- Beta.17 pubblicata sul commit `dc2739c`: il gate ammette il solo nuovo tag autorizzato; controlli invariati. [Suite 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50176471739), [gate](https://github.com/xeenz99/MyCinema/actions/runs/50177860372), backup su altro volume e SHA-256 dei download verificati.

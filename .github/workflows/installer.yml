@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requisiti.txt
       - name: Numero di versione
         id: versione
         shell: pwsh
@@ -198,6 +200,56 @@ jobs:
           if ($err) { throw "errori nel programma compilato" }
       - run: choco install innosetup -y --no-progress
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" "/DVersionInfoVersion=$env:VERSIONE_WINDOWS" installer\MyCinema.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyCinema-Installer
+          path: dist/MyCinema_Setup_*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Diagnostica-Installer
+          path: ${{ runner.temp }}\controllo\
+          if-no-files-found: ignore
+
+
+      - name: Prepara i binari per il collaudo legacy
+        shell: pwsh
+        run: |
+          tar -cf "$env:RUNNER_TEMP\dist-legacy.tar" -C dist MyCinema MyCinemaLauncher
+          if ($LASTEXITCODE -ne 0) { throw "Archivio binari legacy non riuscito" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Binari-Collaudo-Legacy
+          path: ${{ runner.temp }}\dist-legacy.tar
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+
+  legacy:
+    needs: windows
+    name: Aggiornamento dalla 1.7.3 (legacy)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERSIONE: ${{ needs.windows.outputs.candidata }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyCinema-Installer
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: Binari-Collaudo-Legacy
+          path: ${{ runner.temp }}
+      - name: Ripristina i binari compilati dal job Windows
+        shell: pwsh
+        run: |
+          tar -xf "$env:RUNNER_TEMP\dist-legacy.tar" -C dist
+          if ($LASTEXITCODE -ne 0) { throw "Estrazione binari legacy non riuscita" }
+          if (-not (Test-Path dist\MyCinema\MyCinema.exe) -or -not (Test-Path dist\MyCinemaLauncher\MyCinemaLauncher.exe)) { throw "Binari legacy mancanti" }
+      - run: choco install innosetup -y --no-progress
       - name: Aggiornamento da una 1.7.3 già installata (installazione «piatta» → avviatore)
         shell: pwsh
         timeout-minutes: 15
@@ -252,17 +304,6 @@ jobs:
           if ((Test-Path "$dir\MyCinema.exe") -or (Test-Path "$dir\_internal")) { throw "file della 1.7.3 rimasti" }
           "  ok  al secondo aggiornamento la 1.7.3 è stata eliminata; restano $($rimaste -join ' e ')"
           "Aggiornamento da 1.7.3: OK"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MyCinema-Installer
-          path: dist/MyCinema_Setup_*.exe
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Diagnostica-Installer
-          path: ${{ runner.temp }}\controllo\
-          if-no-files-found: ignore
 
   aggiornamento:
     needs: windows

@@ -6,9 +6,7 @@ La pianificazione precedente, con le priorità e gli avanzamenti storici, è con
 
 - [1.8.0-beta.13](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.13) pubblicata dopo il collaudo completo. Consegna del Blocco 24, correzione del controllo aggiornamenti e sfumatura nelle schede su PC e telefono.
 
-## In sviluppo prima della beta.14
-
-- **P1 — Identificazione TMDB e protezione della libreria.** Riconoscimento con titoli esatti e alternativi, anno, tipo e verifica della numerazione. Scelta permanente per ID da PC, con ricerca per titolo, anno o ID. Anteprima di file e cartelle, conferma separata, controllo dei conflitti e registro di recupero. Conservare cronologia, preferiti, episodi mancanti, posizioni Jellyfin e preferenze di pulizia. Richiedere la pubblicazione soltanto dopo le prove mirate e il collaudo integrale.
+- **P1 — Identificazione TMDB e protezione della libreria.** Riconoscimento con titoli esatti e alternativi, anno, tipo e verifica della numerazione. Scelta permanente per ID da PC, con ricerca per titolo, anno o ID. Anteprima di file e cartelle, conferma separata, controllo dei conflitti e registro di recupero. Conservare cronologia, preferiti, episodi mancanti, posizioni Jellyfin e preferenze di pulizia. Prove grafiche IT/EN e [collaudo integrale #1085](https://github.com/xeenz99/MyCinema/actions/runs/49957267318) conclusi. Pubblicazione in attesa di autorizzazione.
 
 ## Prossimo passo
 

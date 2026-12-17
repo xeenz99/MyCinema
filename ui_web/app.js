@@ -1104,12 +1104,40 @@ function messaggioPlayerErrore(testo) {
 async function chiudiSessionePlayer(sid, beacon = false, pos = null) {
   if (!sid) return;
   // con la posizione Jellyfin aggiorna «Riprendi» (TV, telefono) e segna visto a fine episodio
-  const conPos = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) : "";
+  const conPos = Number.isFinite(pos) && pos >= 0 ? "&pos=" + pos.toFixed(1) : "";
   const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid) + conPos);
   if (beacon && navigator.sendBeacon) {
     try { navigator.sendBeacon(url, new Blob([], { type: "application/octet-stream" })); return; } catch (e) { /* fallback */ }
   }
   try { await fetch(url, { method: "POST", keepalive: true }); } catch (e) { /* sessione scade comunque */ }
+}
+// Acquisisce la posizione prima che pause/load/destroy modifichino il video.
+function posizioneFinalePlayer(stato) {
+  const video = stato.video;
+  const attuale = Number(stato.offset) + Number(video.currentTime);
+  if (video.currentSrc && video.readyState >= 1 && Number.isFinite(attuale) && attuale >= 0) return attuale;
+  const salvata = Number(stato.posizione);
+  return Number.isFinite(salvata) && salvata >= 0 ? salvata : null;
+}
+async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
+  if (stato.chiuso || stato.cambioEpisodio || stato.riprovaInCorso || !stato.sid) return;
+  stato.cambioEpisodio = true;
+  const sid = stato.sid, posizione = posizioneFinalePlayer(stato);
+  stato.sid = null;
+  if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
+  try {
+    sgancia();
+    await chiudiSessionePlayer(sid, false, posizione);
+    if (stato.chiuso || PLAYER !== stato) return;
+    stato.posizione = 0;
+    stato.offset = 0;
+    stato.info = null;
+    stato.prossimo = null;
+    stato.dati.st = prossimo.st;
+    stato.dati.ep = prossimo.ep;
+    stato.audio = null; stato.audioEsplicito = false;
+    await avvia(0);
+  } finally { stato.cambioEpisodio = false; }
 }
 async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // il titolo ha stagione ed episodio fin dal primo istante (anche col «Prossimo episodio»), non solo a video avviato
@@ -1232,7 +1260,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("play", () => android("statoRiproduzione", true));
   video.addEventListener("pause", () => android("statoRiproduzione", false));
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
-  video.addEventListener("timeupdate", () => { if (video.currentSrc) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
+  video.addEventListener("timeupdate", () => { if (stato.sid && video.currentSrc && video.readyState >= 1) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
   for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
@@ -1368,7 +1396,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
       titoloPlayer.textContent = stato.nome;
-      stato.posizione = Number(posizione) || Number(info.posizione_secondi) || stato.posizione;
+      stato.posizione = Number(posizione) > 0 ? Number(posizione) : (Number(info.posizione_secondi) || 0);
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
       if (!info.flusso) throw new Error(tr("web.flusso_non_disponibile", "The video stream is unavailable."));
@@ -1400,12 +1428,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         successivo.hidden = false;
         successivo.onclick = async () => {
           nascondiProssimo();
-          sganciaFlusso();
-          await chiudiSessionePlayer(stato.sid, false, stato.posizione);
-          stato.sid = null;
-          dati.st = info.prossimo.st; dati.ep = info.prossimo.ep;
-          stato.audio = null; stato.audioEsplicito = false;
-          await avviaFlusso(0);
+          await passaEpisodioPlayer(stato, info.prossimo, sganciaFlusso, avviaFlusso);
         };
       } else successivo.hidden = true;
       nascondiProssimo();
@@ -1433,7 +1456,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
   };
   const riprova = async () => {
-    if (stato.chiuso || PLAYER !== stato || stato.riprovaInCorso) return;
+    if (stato.chiuso || PLAYER !== stato || stato.riprovaInCorso || stato.cambioEpisodio) return;
     stato.riprovaInCorso = true;
     const sid = stato.sid;
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
@@ -1449,7 +1472,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   $('[data-player-riprova]', root).onclick = riprova;
   audioSelect.addEventListener("change", async () => {
-    if (stato.audio === Number(audioSelect.value)) return;
+    if (stato.cambioEpisodio || stato.audio === Number(audioSelect.value)) return;
     const da = (video.currentSrc && (stato.offset + video.currentTime)) || stato.posizione;
     stato.posizione = da;
     audioSelect.disabled = true;
@@ -1503,8 +1526,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
   function pingaPosizione(uscendo = false) {
     if (!stato.sid || stato.chiuso) return;
-    const pos = Number(stato.posizione);
-    const extra = Number.isFinite(pos) && pos > 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
+    const pos = posizioneFinalePlayer(stato);
+    const extra = Number.isFinite(pos) && pos >= 0 ? "&pos=" + pos.toFixed(1) + "&pausa=" + (video.paused ? "1" : "0") : "";
     const sid = stato.sid;
     fetch(conChiave("/api/video/ping?sid=" + encodeURIComponent(sid) + extra), { method: "POST", keepalive: uscendo === true }).then((risposta) => {
       // Una risposta tardiva non deve interrompere un episodio/sessione già sostituito.
@@ -1945,7 +1968,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   stato.pagehide = (e) => {
     if (!stato.sid) return;
     if (e && e.persisted) { pingaPosizione(true); return; }
-    chiudiSessionePlayer(stato.sid, true, stato.posizione);
+    chiudiSessionePlayer(stato.sid, true, posizioneFinalePlayer(stato));
   };
   // Tornando nell'app: se intanto la sessione è scaduta (timer fermi in sottofondo) o il video si è perso,
   // riparte da solo dal punto in cui eri, invece dello schermo nero a 0:00.
@@ -2111,7 +2134,9 @@ async function chiudiPlayer() {
   setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; vai(); } }, 3500);
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
+  const posizione = posizioneFinalePlayer(stato), sid = stato.sid;
   stato.chiuso = true;
+  stato.sid = null;
   esciSchermoIntero();
   // chiuso con la X: toglie la voce di cronologia aggiunta all'apertura (così Indietro non «salta» una pagina)
   if (stato.voceIndietro) { stato.voceIndietro = false; try { history.back(); } catch (e) { /* niente */ } }
@@ -2128,7 +2153,7 @@ async function chiudiPlayer() {
   document.removeEventListener("keydown", stato.tasti);
   if (stato.hls) stato.hls.destroy();
   stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
-  await chiudiSessionePlayer(stato.sid, false, stato.posizione);
+  await chiudiSessionePlayer(sid, false, posizione);
   stato.root.remove();
   PLAYER = null;
 }

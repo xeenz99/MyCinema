@@ -33,9 +33,42 @@ class ProveRipresaEpisodio(unittest.TestCase):
                          [(33, 140), (32, 830)])
         self.assertEqual([v["episodio"] for v in attivita["prossimi"]], [34])
         dati = Dati(None)
-        with patch.object(dati, "arc", return_value=SimpleNamespace(attivita=attivita)):
-            ripresa = dati._episodio_a_meta({"nome": "Serie di prova"})
+        serie = {"nome": "Serie di prova", "locale": {1: {32: "ep32.mkv", 33: "ep33.mkv"}}}
+        archivio = SimpleNamespace(attivita=attivita, analisi=[serie])
+        with patch.object(dati, "arc", return_value=archivio):
+            ripresa = dati._episodio_a_meta(serie)
         self.assertEqual(ripresa[:2], (1, 33))
+
+    def test_ripresa_con_alias_ambiguo_non_si_trasferisce_a_un_altra_serie(self):
+        originale = {"nome": "Opera originale", "alias": ["Titolo comune"], "locale": {1: {1: "a1.mkv"}}}
+        remake = {"nome": "Opera nuova", "alias": ["Titolo comune"], "locale": {1: {1: "b1.mkv"}}}
+        voce = {"tipo": "episodio", "serie": "Titolo comune", "stagione": 1, "episodio": 1,
+                "percentuale": 38, "percorso": "b1.mkv"}
+        archivio = SimpleNamespace(analisi=[originale, remake], attivita={"continua": [voce]})
+        dati = Dati(None)
+        with patch.object(dati, "arc", return_value=archivio), \
+                patch("core.identificazioni.storico_percorso", return_value=None):
+            self.assertIsNone(dati._episodio_a_meta(originale))
+            self.assertEqual(dati._episodio_a_meta(remake), (1, 1, 38, None))
+            voce.pop("percorso")
+            self.assertIsNone(dati._episodio_a_meta(remake))
+
+    def test_copia_condivisa_non_risolve_l_omonimia(self):
+        analisi = [{"nome": nome, "alias": ["Comune"], "locale": {1: {2: "comune.mkv"}}}
+                   for nome in ("Opera A", "Opera B")]
+        voce = {"tipo": "episodio", "serie": "Comune", "stagione": 1, "episodio": 2, "percorso": "comune.mkv"}
+        with patch("core.identificazioni.storico_percorso", return_value=None):
+            self.assertIsNone(Dati._serie_della_ripresa(Dati._indice_serie_per_ripresa(analisi), voce))
+
+    def test_salta_la_ripresa_piu_recente_quando_l_episodio_non_e_sul_pc(self):
+        serie = {"nome": "Serie di prova", "locale": {1: {3: "ep3.mkv"}}}
+        voci = [dict(tipo="episodio", stagione=1, serie=serie["nome"], episodio=n, percentuale=p)
+                for n, p in ((8, 24), (3, 60))]
+        dati = Dati(None)
+        archivio = SimpleNamespace(attivita={"continua": voci}, analisi=[serie])
+        with patch.object(dati, "arc", return_value=archivio):
+            self.assertEqual(dati._episodio_a_meta(serie), (1, 3, 60, None))
+
 
     def test_data_assente_o_non_valida_non_toglie_la_ripresa(self):
         eventi = [self.episodio(8, "malformata", 10), self.episodio(9, None, 20)]

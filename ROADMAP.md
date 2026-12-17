@@ -4,7 +4,7 @@
 
 ## Candidata beta.15 · decisione separata
 
-La candidata definitiva `bee09f4` riunisce i duplicati TMDB verificati conservando copie e progressi e include tre correzioni del traguardo A approvate per la beta.15. [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) ha 12/12 job verdi, con installer e APK scaricati e verificati. La precedente candidata `144dc8b` resta su [archivio/beta.15-pre-traguardo-a](https://github.com/xeenz99/MyCinema/tree/archivio/beta.15-pre-traguardo-a). Il rilascio previsto per il 18/12 richiede ancora backup pre-beta verificato su volume distinto, collaudo domestico e riscontro in sola lettura di Junior High dopo la visione.
+La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è stata pubblicata il 17/12 sul commit `bee09f4` con anticipo autorizzato. Comprende la riconciliazione dei duplicati TMDB e tre correzioni del traguardo A. [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) ha 12/12 job verdi e i download pubblici coincidono con i pacchetti collaudati. La precedente candidata `144dc8b` resta su [archivio/beta.15-pre-traguardo-a](https://github.com/xeenz99/MyCinema/tree/archivio/beta.15-pre-traguardo-a).
 
 - **Storico Jellyfin, player e cache SQLite:** correzioni integrate nella candidata e suite superata. Le prove PC, telefono e TV sui dispositivi domestici restano da svolgere.
 - **Backup del registro TMDB:** prova di ripristino isolata passata, salvata sul [ramo dedicato](https://github.com/xeenz99/MyCinema/tree/codex/traguardo-a-backup-tmdb) per l’integrazione successiva al rilascio.
@@ -47,4 +47,4 @@ Approvata la sequenza A → B e confermati tutti i requisiti della 1.8.0 stabile
 
 Codex può riprendere i blocchi approvati senza chiedere nuova conferma. Ordine operativo: A — prove isolate e baseline P3 subito, storico Jellyfin/identità, progressi/chiusura player, registro/SQLite; B — accessi/WebView, integrità aggiornamenti/pacchetti, accessibilità e wizard/pairing. Diagnostica player/TV secondo causa; AI Doctor interno facoltativo e non bloccante. Le voci successive alla stabile mantengono le dipendenze e non anticipano automaticamente i rilasci.
 
-La beta.15 resta una decisione tecnica separata: nessuna pubblicazione anticipata, nessuna modifica gate/workflow senza specifica autorizzazione, backup e collaudo domestico dopo lo streaming. Revisione indipendente rinviata al 21/12. Tutte le nuove attività sono allo 0% di implementazione al momento dell'approvazione.
+Il 17/12 l’utente ha autorizzato la pubblicazione anticipata della beta.15 con backup verificato, gate invariato rispetto alla candidata e collaudo funzionale sui dispositivi a cura dell’utente dopo l’installazione. Revisione indipendente rinviata al 21/12.

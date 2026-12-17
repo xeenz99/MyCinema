@@ -2,15 +2,21 @@
 
 | Campo | Stato |
 |---|---|
-| Versione corrente e ultima pubblicata | Candidata definitiva 1.8.0-beta.15 su [bee09f4](https://github.com/xeenz99/MyCinema/commit/bee09f4). Ultima pubblicata [1.8.0-beta.14](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.14). |
+| Versione corrente e ultima pubblicata | [1.8.0-beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15), pubblicata il 17/12/2026 su [bee09f4](https://github.com/xeenz99/MyCinema/commit/bee09f4). |
 | Ramo e ultimo commit applicativo | hardening/stabilita-1.7.x. Storico Jellyfin 0352337, player 5f8db1b, SQLite bc83a89 e prova di ripristino a82c8a2. Precedente candidata 144dc8b preservata su archivio/beta.15-pre-traguardo-a. |
-| Blocco corrente | Tre correzioni integrate e verificate (3/3), gate adeguato alla sola beta.15. Collaudo automatico e verifica dei pacchetti completati. Rilascio previsto venerdì 18/12, dopo le verifiche domestiche. |
+| Blocco corrente | Tre correzioni integrate e verificate (3/3). Pubblicazione e verifica dei download completate. Ripresa del P3 su un ramo separato. |
 | Completato | Una scheda per lo stesso ID TMDB verificato, con unione per stagione/episodio e riferimenti precedenti conservati. Una ripresa su una seconda copia conserva il percorso. Cronologia e lista dei profili non migrate. Le serie riconciliate restano escluse dalla pulizia automatica. Se anni o ID sono incompatibili, le opere restano separate. |
 | Prove | GitHub [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) 12/12 e [diagnostica #82](https://github.com/xeenz99/MyCinema/actions/runs/50043565653) verdi su bee09f4. Verifiche locali mirate, sette scenari sintetici del gate e una prova isolata del backup e ripristino del registro TMDB. |
 | File interessati | core/streaming.py, core/visti.py, core/player.py, core/ui_web.py, core/android.py, core/archivio_db.py e prove collegate. Gate in .github/workflows/pubblica-beta.yml, note in NOVITA.md e CHANGELOG.md. Prova separata in prove/prove_backup.py. |
-| Problemi aperti | Il 18/12 restano il backup domestico verificato su volume distinto, il riscontro in sola lettura dopo la visione e il collaudo domestico previsto. Tag v1.8.0-beta.15 assente. |
-| Prossimo passo esatto | Venerdì, dopo la visione, verificare backup domestico, riscontro Jellyfin e collaudo previsto. Ricontrollare Issue gravi e pacchetti su bee09f4, quindi pubblicare con il gate autorizzato se tutti i requisiti sono soddisfatti. Verificare download e hash pubblici. Per la roadmap, proseguire con le misure P3 in VM e integrare la nuova prova TMDB dopo il rilascio. |
-| Modello consigliato | Sol Medium per la preparazione e il rilascio. Sol High se emerge una regressione sull’identità o sui progressi. |
+| Problemi aperti | Junior High è ancora vuota e vista nel catalogo Jellyfin, con ID distinto. Collaudo funzionale sui dispositivi fisici affidato all’utente dopo l’installazione. |
+| Prossimo passo esatto | Riprendere il P3 sul ramo codex/esecutore-prove-p3. Preparare l’esecutore dei gruppi isolati, provare parità seriale/parallelo e raccogliere le misure in VM. Integrare separatamente la prova del ripristino TMDB. |
+| Modello consigliato | Sol High per isolamento, gestione dei processi e misure P3. |
+
+## Pubblicazione beta.15 · 17/12/2026
+
+L’utente ha autorizzato l’anticipo al 17/12 e affidato a sé il collaudo funzionale su PC, telefono e TV dopo l’installazione. Backup domestico pre-beta verificato su volume distinto alle 12:53, con 47 file e SHA-256 da manifest. Nessuna riproduzione Jellyfin in corso durante i controlli in sola lettura. L’originale, TMDB 1429, ha 47 episodi riscontrati sul disco. Junior High, TMDB 63510, ha zero episodi e risulta vista. Nessuna scansione, modifica ai visti, installazione o modifica alla libreria.
+
+Il [workflow di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50046836073) ha pubblicato v1.8.0-beta.15 come pre-release su bee09f4. Entrambi i download pubblici coincidono per dimensione e SHA-256 con i pacchetti indicati sotto. Nessuna Issue aperta al controllo pre-rilascio.
 
 ## Candidata definitiva beta.15 · preparazione del 17/12/2026
 

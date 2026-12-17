@@ -59,7 +59,16 @@ def _ep(st, ep):
 
 def _nomi_verificati(serie, indice=None):
     from core import identificazioni
-    gruppo = (indice if indice is not None else identificazioni.indice_gruppi_serie()).get(serie)
+    indice = indice if indice is not None else identificazioni.indice_gruppi_serie()
+    gruppo = indice.get(serie)
+    if gruppo is None and serie:
+        chiave = catalogo.chiave(serie)
+        # Il registro dei visti usa chiavi normalizzate; accetta la grafia
+        # alternativa soltanto se individua un unico gruppo verificato.
+        candidati = {tuple(sorted(v["nomi"])): v for n, v in indice.items()
+                     if chiave and catalogo.chiave(n) == chiave}
+        if len(candidati) == 1:
+            gruppo = next(iter(candidati.values()))
     return (gruppo["principale"], gruppo["nomi"]) if gruppo else (serie, (serie,))
 
 

@@ -258,8 +258,6 @@ def salva(dati, *, salva_sessioni_web=False):
         # Uno snapshot del chiamante può precedere una revoca o un nuovo accesso.
         if not salva_sessioni_web:
             registro = corrente.get("web_sessioni")
-            if not corrente:
-                registro = (_carica_da_file(backup) or {}).get("web_sessioni")
             if registro is None:
                 globali.pop("web_sessioni", None)
             else:

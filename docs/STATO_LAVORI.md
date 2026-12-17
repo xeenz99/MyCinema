@@ -18,7 +18,9 @@
 
 - Android: confronta schema, host e porta; soltanto il frame principale può aprire HTTPS/HTTP esterno. Commit `a08c715`, [CI Windows/web/APK](https://github.com/xeenz99/MyCinema/actions/runs/50157096070), [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50157096005) e [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50157095958). Test Java saltato in locale: JDK assente. Il ponte nativo richiede un intervento distinto: prossimo passo implementare il canale AndroidX con origine esatta e frame principale, snapshot asincrono per i getter e gestione della pagina offline; predisporre prova su emulatore per PiP, risveglio e accoppiamento APK/PC di versioni diverse.
 
-- Ritardo player P2: la scheda attende conferma condivisa fino a 20 s; tra gli stadi ci sono fine sessione, Resume, inventario completo dei visti e NextUp. Il codice non dimostra quale pesi nel caso domestico. Prossima misura su fixture: tempi separati di conferma e rendering, senza alterare la posizione salvata.
+- Ritardo player P2: la scheda attende conferma condivisa fino a 20 s; tra gli stadi ci sono fine sessione, Resume, inventario completo dei visti e NextUp. Il codice non dimostra quale pesi nel caso domestico. Fixture in sola memoria: 0 ms senza attesa, 125 ms simulati su inventario o NextUp trasferiti integralmente alla conferma; misura reale e rendering pendenti.
+
+- Salvataggio delle impostazioni con registro assente: conserva l'assenza del registro e non copia sessioni dallo snapshot o dal backup precedente. Regressione isolata passata.
 
 ### Consegne precedenti
 

@@ -135,7 +135,7 @@ def prova_chiavi_e_pannelli_dentro_pagina_impostazioni():
 
 
 def prova_snapshot_impostazioni_non_ripristina_sessioni_revocate():
-    ambiente()
+    percorso = ambiente()
     impostazioni.aggiorna_sessioni_web(lambda _: {"revocata": {"scadenza": 100}})
     snapshot = impostazioni.carica()
     impostazioni.aggiorna_sessioni_web(lambda _: {"nuova": {"scadenza": 200}})
@@ -144,7 +144,11 @@ def prova_snapshot_impostazioni_non_ripristina_sessioni_revocate():
     salvate = impostazioni.carica()
     assert salvate["tema"] == "Chiaro"
     assert salvate["web_sessioni"] == {"nuova": {"scadenza": 200}}
-    return "le preferenze cambiano e il registro delle sessioni rimane aggiornato"
+    with open(percorso, "w", encoding="utf-8") as file:
+        file.write("{}")
+    impostazioni.salva(snapshot)
+    assert "web_sessioni" not in impostazioni.carica()
+    return "le preferenze cambiano senza ripristinare sessioni da uno snapshot o da un backup"
 
 
 def main():

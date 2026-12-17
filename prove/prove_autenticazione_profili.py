@@ -42,6 +42,41 @@ class ProveAutenticazioneProfili(unittest.TestCase):
             return {"Id": "jf-user-1", "Name": "alice"}
         raise AssertionError(f"Richiesta inattesa: {metodo} {percorso}")
 
+    def test_identita_non_viene_attribuita_al_profilo_attivato_durante_la_rete(self):
+        secondo = profili.crea("Secondo", "account-secondo", "utente-secondo")
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+
+        def cambia_profilo(_metodo, _percorso, **_):
+            profili.imposta_attivo(secondo["id"])
+            return {"Id": "account-principale", "Name": "utente-principale"}
+
+        with patch.object(streaming, "_richiesta_vera", side_effect=cambia_profilo):
+            with self.assertRaisesRegex(RuntimeError, "cambiato durante la verifica"):
+                streaming._id_utente("token-principale")
+        per_id = {v["id"]: v for v in profili.elenco()}
+        self.assertIsNone(per_id["principale"]["jellyfin_id"])
+        self.assertEqual(per_id[secondo["id"]]["jellyfin_id"], "account-secondo")
+
+    def test_rifiuta_la_credenziale_cambiata_durante_la_verifica(self):
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+
+        def cambia_credenziale(_metodo, _percorso, **_):
+            impostazioni.imposta("jellyfin_token", "token-nuovo")
+            return {"Id": "account-principale", "Name": "utente-principale"}
+
+        with patch.object(streaming, "_richiesta_vera", side_effect=cambia_credenziale):
+            with self.assertRaisesRegex(RuntimeError, "cambiato durante la verifica"):
+                streaming._id_utente("token-principale")
+        self.assertIsNone(profili.attivo()["jellyfin_id"])
+
+    def test_verifica_legacy_associa_solo_il_profilo_di_origine(self):
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+        with patch.object(streaming, "_richiesta_vera", return_value={"Id": "account-principale"}) as rete:
+            self.assertEqual(streaming._id_utente("token-principale"), "account-principale")
+        self.assertEqual(profili.attivo()["jellyfin_id"], "account-principale")
+        rete.assert_called_once_with("GET", "/Users/Me", token="token-principale", timeout=10,
+                                     server=streaming.INDIRIZZO)
+
     def test_autenticazione_verifica_identita_e_salva_segreti_cifrati(self):
         esito = streaming.autentica_profilo("alice", "password-segreta")
         self.assertEqual(esito["id"], "jf-user-1")

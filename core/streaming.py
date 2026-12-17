@@ -1826,7 +1826,7 @@ def _indice_jellyfin(forza=False, precedente=None):
         return _indice
 
 
-def _id_di(voce):
+def _id_di(voce, chiave_attesa=None):
     """Id in Jellyfin di una voce {"percorso"} o {"serie","stagione","episodio"} o {"titolo","anno"}; None se non c'è."""
     from core import catalogo
     ind = _indice_jellyfin()
@@ -1836,6 +1836,8 @@ def _id_di(voce):
             if time.time() - ind["t"] <= intervallo:
                 break
             ind = _indice_jellyfin(forza=True, precedente=ind)
+        if chiave_attesa is not None and ind.get("chiave") != chiave_attesa:
+            return None
         if voce.get("percorso"):
             trovato = ind["percorsi"].get(os.path.normcase(os.path.abspath(voce["percorso"])))
             if trovato:
@@ -1882,20 +1884,55 @@ def segna_non_visto(item):
     return False
 
 
-def rifletti_visto(voci, visto=True):
-    """Porta su Jellyfin quello che hai segnato (o tolto) a mano in MyCinema, così la TV e il telefono lo vedono
-    uguale. voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}].
-    Restituisce quanti ne ha aggiornati (0 se Jellyfin non c'è: non è un errore)."""
-    if not token_attivo() or not in_esecuzione():
+def contesto_visti():
+    """Cattura server, profilo e credenziale prima di accodare il lavoro sui visti."""
+    with profili.mantieni_attivo():
+        profilo = profili.id_attivo()
+        token = token_attivo()
+        if not token:
+            return None
+        chiave = (INDIRIZZO, profilo, hashlib.sha256(token.encode("utf-8")).digest())
+        return chiave, token
+
+
+def rifletti_visto(voci, visto=True, *, contesto=None):
+    """Porta a Jellyfin le modifiche locali del profilo che le ha richieste."""
+    contesto = contesto if contesto is not None else contesto_visti()
+    if contesto is None:
+        return 0
+    chiave, token = contesto
+    server, profilo, _ = chiave
+
+    def corrente():
+        with profili.mantieni_attivo(profilo) as attivo:
+            return attivo and server == INDIRIZZO and token_attivo() == token
+
+    if not corrente() or not in_esecuzione():
         return 0
     fatti = 0
-    for v in voci:
+    metodo = "POST" if visto else "DELETE"
+    uid = None
+    for voce in voci:
         try:
-            item = _id_di(v)
-            if item and (segna_visto(item) if visto else segna_non_visto(item)):
+            if not corrente():
+                break
+            item = _id_di(voce, chiave_attesa=chiave)
+            if not item or not corrente():
+                continue
+            if uid is None:
+                uid = urllib.parse.quote(_id_utente(token), safe="")
+            item = urllib.parse.quote(item, safe="")
+            for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
+                if not corrente():
+                    return fatti
+                try:
+                    _richiesta_vera(metodo, percorso, token=token, timeout=10, server=server)
+                except RuntimeError:
+                    continue
                 fatti += 1
-        except Exception:
-            logging.exception("visto in Jellyfin")
+                break
+        except Exception as errore:
+            logging.debug("Sincronizzazione del visto in Jellyfin non riuscita (%s)", type(errore).__name__)
     return fatti
 
 

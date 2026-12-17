@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from core import credenziali, impostazioni, profili, streaming
+from core import credenziali, impostazioni, profili, streaming, visti
 
 
 class ProveAutenticazioneProfili(unittest.TestCase):
@@ -76,6 +76,34 @@ class ProveAutenticazioneProfili(unittest.TestCase):
         self.assertEqual(profili.attivo()["jellyfin_id"], "account-principale")
         rete.assert_called_once_with("GET", "/Users/Me", token="token-principale", timeout=10,
                                      server=streaming.INDIRIZZO)
+
+    def test_marcatura_accodata_non_usa_il_profilo_subentrato(self):
+        secondo = profili.crea("Secondo", "account-secondo", "utente-secondo")
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+        voce = {"tipo": "episodio", "serie": "Serie di prova", "stagione": 1, "episodio": 1}
+        with patch("core.visti.threading.Thread") as thread, \
+                patch.object(streaming, "_id_di") as cerca, \
+                patch.object(streaming, "_richiesta_vera") as rete:
+            visti.rifletti([voce], False)
+            thread.return_value.start.assert_called_once()
+            profili.imposta_attivo(secondo["id"])
+            thread.call_args.kwargs["target"]()
+        cerca.assert_not_called()
+        rete.assert_not_called()
+
+    def test_marcatura_invia_una_richiesta_al_solo_account_originale(self):
+        impostazioni.salva({"jellyfin_token": "token-principale"})
+        contesto = streaming.contesto_visti()
+        voce = {"tipo": "episodio", "serie": "Serie di prova", "stagione": 1, "episodio": 1}
+        with patch.object(streaming, "in_esecuzione", return_value=True), \
+                patch.object(streaming, "_id_di", return_value="episodio") as cerca, \
+                patch.object(streaming, "_id_utente", return_value="account") as identita, \
+                patch.object(streaming, "_richiesta_vera") as rete:
+            self.assertEqual(streaming.rifletti_visto([voce], False, contesto=contesto), 1)
+        cerca.assert_called_once_with(voce, chiave_attesa=contesto[0])
+        identita.assert_called_once_with("token-principale")
+        rete.assert_called_once_with("DELETE", "/Users/account/PlayedItems/episodio", token="token-principale",
+                                     timeout=10, server=streaming.INDIRIZZO)
 
     def test_autenticazione_verifica_identita_e_salva_segreti_cifrati(self):
         esito = streaming.autentica_profilo("alice", "password-segreta")

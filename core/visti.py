@@ -120,12 +120,20 @@ def rifletti(voci, visto=True):
     if not voci:
         return
 
+    from core import streaming
+    try:
+        contesto = streaming.contesto_visti()
+    except Exception as errore:
+        logging.warning("Identità Jellyfin non disponibile per i visti (%s)", type(errore).__name__)
+        return
+    if contesto is None:
+        return
+
     def lavora():
         try:
-            from core import streaming
-            streaming.rifletti_visto(voci, visto)
-        except Exception:
-            logging.exception("visti → Jellyfin")
+            streaming.rifletti_visto(voci, visto, contesto=contesto)
+        except Exception as errore:
+            logging.warning("Sincronizzazione visti Jellyfin non riuscita (%s)", type(errore).__name__)
     threading.Thread(target=lavora, daemon=True, name="visti-jellyfin").start()
 
 

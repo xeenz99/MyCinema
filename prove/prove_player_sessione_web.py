@@ -38,6 +38,38 @@ assert.equal(p.cursore.value, "0.35");
         esito = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_riepilogo_serie_aggiorna_solo_comandi_e_barre(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        a = app.index("function pulsanteProssimoSerie")
+        b = app.index("async function paginaSerie", a)
+        script = """
+const assert = require("node:assert/strict");
+const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
+const ICONE = {play: "▶"};
+let richiestaRipresa = 0, rimozioni = 0, inserimenti = 0;
+const box = {querySelector: () => ({remove(){rimozioni++;}}),
+  insertAdjacentHTML(pos, html) { inserimenti++; assert.match(html,/S1E2/); }};
+const riepilogo = {innerHTML:"iniziale"};
+const $ = s => s.endsWith(".azioni") ? box : s.endsWith(".per-stagione") ? riepilogo : null;
+""" + app[a:b] + """
+const prima = {id:"serie", titolo:"Serie", visti:0, prossimo_da_vedere:{st:1,ep:1},
+  stagioni:[{n:1,visti:0,hai:2,episodi:[{},{}]}]};
+const dopo = { ...prima, visti:1, prossimo_da_vedere:{st:1,ep:2},
+  stagioni:[{n:1,visti:1,hai:2,episodi:[{},{}]}]};
+assert(aggiornaComandiSerie(dopo, prima));
+assert.equal(rimozioni, 1);
+assert.equal(inserimenti, 1);
+assert.match(riepilogo.innerHTML,/aria-valuenow="50"/);
+aggiornaComandiSerie(dopo, dopo);
+assert.equal(rimozioni, 1);
+assert.equal(inserimenti, 1);
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_refresh_scheda_solo_dopo_conferma_e_con_contesto_corrente(self):
         node = shutil.which("node")
         if not node:

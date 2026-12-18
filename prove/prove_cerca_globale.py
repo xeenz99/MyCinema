@@ -100,6 +100,41 @@ assert.equal(risultati[0].t.ex, true);
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_risposta_di_ricerca_vecchia_non_sovrascrive_quella_corrente(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parent.parent / "ui_web" / "app.js").read_text(encoding="utf-8")
+        ricerca = js[js.index("function norm("):js.index("async function cercaOnline")]
+        script = """
+const assert = require("node:assert/strict");
+const window = {};
+const tr = (k,f) => f, esc = x => String(x), attendi = x => x, cardTitolo = t => t.titolo;
+const HOME = {anime:[{titolo:"Sakamoto Days",tipo:"anime"},{titolo:"Death Note",tipo:"anime"}]};
+const contenuto = {innerHTML:""};
+const attese = [];
+let pagina = "cerca";
+const rotta = () => ({pagina});
+const homeFresca = () => new Promise(ok => attese.push(ok));
+const setTimeout = () => 1, clearTimeout = () => {};
+""" + ricerca + """
+(async () => {
+  const prima = paginaCerca("Sakamoto");
+  const seconda = paginaCerca("Death Note");
+  attese[1](); await seconda;
+  const risultato = contenuto.innerHTML;
+  assert.match(risultato, /Death Note/);
+  attese[0](); await prima;
+  assert.equal(contenuto.innerHTML, risultato);
+  const terza = paginaCerca("Sakamoto");
+  pagina = "home";
+  attese[2](); await terza;
+  assert.equal(contenuto.innerHTML, risultato);
+})().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_aggiunta_e_rimozione_da_ricerca_tramite_identita(self):
         from core import da_vedere
         voce = {"tipo": "serie", "nome": "Serie di prova", "tmdb_id": 42}

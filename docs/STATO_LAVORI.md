@@ -1,6 +1,15 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.19 pubblicata (18/12/2026)
+## Checkpoint attivo — operazione beta.20, consegna al 10% (18/12/2026)
+
+- Ultima distribuita beta.19, tag 1fd8ce8. Versione beta.20 autorizzata ma NON candidata/pubblicata. Hardening contiene fino a 61e279e; lavoro successivo conservato su `codex/beta20-stabilizzazione`, ultimo codice db2f1f1, commit documentale seguente. Nessun gate modificato.
+- [Quadro 34 attività](../ROADMAP.md#operazione-beta20--34-interventi-approvati-18122026): 2/34 concluse (P1.03 già collaudato, P1.11 GET originale 47 episodi, Junior High 0/visto). 32 parziali o da verificare; nessun azzeramento dello storico reale.
+- Commit 25b12b2, 939c2e4, 399cd88, d317f52, ce2ec43, 7fe7d18, d141e1b, 3792c12, 61e279e, b73dff5, 9b50bd0, db2f1f1: refresh Jellyfin, profili e identità, recupero update, UI/player/calendario/PiP, backup e riavvio. Test locali pertinenti: storico/ripresa/player, sicurezza, versioni, locandine/uscite, profili, backup. Nessuna suite integrale beta.20.
+- [CI 399cd88](https://github.com/xeenz99/MyCinema/actions/runs/50325058040) Windows fallita: revisione temporale identica sul runner, correzione in 61e279e con test clock fermo. [CI 61e279e](https://github.com/xeenz99/MyCinema/actions/runs/50328263980) Windows fallita: fixture errore player priva di querySelector, corretto in db2f1f1 con 39 test locali verdi. [Ciclo vita](https://github.com/xeenz99/MyCinema/actions/runs/50328264087) e [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50328263643) verdi. Altri job della CI in corso al checkpoint. Non aspettare con quota insufficiente.
+- Pendenti: convalidare CI del ramo separato; verificare funzionalità reali per tutti i P1/P2, in particolare Mr. Robot Jellyfin→Home/scheda, rimozione visti, account/dispositivi, seek/retry, PiP indipendente su WebView2 (modulo locale assente), iPhone Safari e Android. Riesame concorrenza archivio TMDB (merge dei metadati senza sovrascrivere modifiche concorrenti); garantire qualità delle nuove prove e mutation test. Nessun nuovo blocco da avviare prima dei pendenti.
+- Prossimo passo esatto: fetch e acquisire `origin/codex/beta20-stabilizzazione`; leggere esiti della CI del ramo e di 61e279e, correggere eventuali regressioni senza indebolire le asserzioni. Poi riesaminare diff e pendenti del quadro, integrare sul ramo hardening solo dopo i controlli; candidata beta.20, collaudo integrale, backup e gate solo quando pronta. Modello Sol High per integrazione e Astra High per dati/sicurezza. Revisione indipendente futura; pubblicazione autorizzata solo dopo gate.
+
+## Checkpoint precedente — beta.19 pubblicata (18/12/2026)
 
 - Ramo hardening/stabilita-1.7.x; [beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19) pubblicata alle 15:11 CET, candidata 1fd8ce8caaba702bf5555358fa0bb05ab43563f3.
 - [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50311023617) 12/12, [gate](https://github.com/xeenz99/MyCinema/actions/runs/50312368275) verde. Windows, UI 390/412, giro, installer, APK, backup/rollback e aggiornamenti superati. Nessuna Issue aperta.

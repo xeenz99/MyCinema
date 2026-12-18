@@ -1133,9 +1133,9 @@ class Server:
                     if u.path not in ("/api/video/ping", "/api/video/chiudi"):
                         return self._manda(404, {"errore": "non trovato"})
                     from core.player import ErrorePlayer
-                    parametri = {"sid", "t", "pos", "pausa"}
+                    parametri = {"sid", "t", "pos", "pausa", "seq"}
                     if u.path == "/api/video/chiudi":
-                        parametri.add("conferma")
+                        parametri.update({"conferma", "attendi"})
                     if set(q) - parametri:
                         return self._manda(400, {"errore": "parametri non validi"})
                     try:
@@ -1145,8 +1145,9 @@ class Server:
                         player = server._gestore_player()
                         sid = (q.get("sid") or [""])[0]
                         pos = (q.get("pos") or [""])[0]
+                        sequenza = (q.get("seq") or [""])[0]
                         if u.path == "/api/video/ping":
-                            ok = player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1")
+                            ok = player.ping(sid, pos, (q.get("pausa") or [""])[0] == "1", sequenza=sequenza)
                             server.rileggi_continua_ogni(60)   # anche a video aperto, gli altri vedono il punto giusto
                             return self._manda(200, {"ok": ok})
                         if q.get("conferma") == ["1"]:
@@ -1154,9 +1155,13 @@ class Server:
                             aggiornata = player.chiudi(
                                 sid, pos, attendi=True,
                                 conferma=lambda sessione: server.rileggi_dopo_chiusura(sessione, scadenza),
+                                sequenza=sequenza,
                             )
                             return self._manda(200, {"ok": bool(aggiornata), "aggiornata": bool(aggiornata)})
-                        chiusa = player.chiudi(sid, pos)
+                        if q.get("attendi") == ["1"]:
+                            terminata = player.chiudi_coda(sid, pos, sequenza)
+                            return self._manda(200, {"ok": bool(terminata), "terminata": bool(terminata)})
+                        chiusa = player.chiudi(sid, pos, sequenza=sequenza)
                         return self._manda(200, {"ok": chiusa})
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})

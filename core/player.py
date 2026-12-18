@@ -91,6 +91,7 @@ class GestorePlayer:
         self.lock = threading.RLock()
         self.sessions = collections.OrderedDict()
         self._invii = {}
+        self._chiusure = {}
         self._in_chiusura = False
         self.stop = threading.Event()
         threading.Thread(target=self._cleanup, daemon=True).start()
@@ -623,6 +624,27 @@ class GestorePlayer:
         return pos if 0 <= pos <= 86400 else None
 
     @staticmethod
+    def _sequenza(valore):
+        if valore in (None, ""):
+            return None
+        if not re.fullmatch(r"[0-9]{1,16}", str(valore)) or not 1 <= int(valore) <= 2**53 - 1:
+            raise ErrorePlayer("Sequenza di avanzamento non valida", 400)
+        return int(valore)
+
+    @staticmethod
+    def _posizione_corrente(sessione, pos, sequenza):
+        """I ping HTTP possono raggiungere il server fuori ordine dopo un seek."""
+        if pos is None:
+            return False
+        ultima = sessione.get("sequenza_posizione")
+        if ultima is not None and (sequenza is None or sequenza <= ultima):
+            return False
+        if sequenza is not None:
+            sessione["sequenza_posizione"] = sequenza
+        sessione["pos"] = pos
+        return True
+
+    @staticmethod
     def _riporta(sessione, evento, pausa=False):
         """Avvisa Jellyfin di inizio, avanzamento e fine della visione (come fanno le sue app):
         così «Riprendi» sulla TV, «Continua a guardare» e il «visto» restano allineati."""
@@ -681,6 +703,7 @@ class GestorePlayer:
                 with self.lock:
                     if not coda:
                         self._invii.pop(chiave)
+                        self._chiusure.pop(sessione.get("sid_chiusura"), None)
                         fine.set()
                         return
                     evento, copia, pausa = coda.popleft()
@@ -709,12 +732,17 @@ class GestorePlayer:
                 sessione["chiusura_confermata"].set()
             with self.lock:
                 self._invii.pop(chiave, None)
+                self._chiusure.pop(sessione.get("sid_chiusura"), None)
                 fine.set()
 
-    def _termina(self, sessione, in_sottofondo=True, inizio=False):
+    def _termina(self, sessione, in_sottofondo=True, inizio=False, sid=None):
         eventi = [("inizio", False), ("fine", False)] if inizio else [("fine", False)]
         with self.lock:
+            if sid is not None:
+                sessione["sid_chiusura"] = sid
             avvia, fine = self._accoda(sessione, eventi)
+            if sid is not None:
+                self._chiusure[sid] = fine
         if avvia:
             if in_sottofondo:
                 self._in_sottofondo(self._invia_eventi, sessione)
@@ -724,16 +752,16 @@ class GestorePlayer:
             fine.wait(self.ATTESA_FINE)
         return fine
 
-    def ping(self, sid, pos=None, pausa=False):
+    def ping(self, sid, pos=None, pausa=False, sequenza=None):
         self._session(sid)
         pos = self._posizione(pos)
+        sequenza = self._sequenza(sequenza)
         avvia = False
         with self.lock:
             sessione = self.sessions.get(sid)
             if sessione is None:
                 raise ErrorePlayer()
-            if pos is not None:
-                sessione["pos"] = pos
+            if self._posizione_corrente(sessione, pos, sequenza):
                 if not pausa:
                     sessione["in_visione"] = time.monotonic()
                 eventi = []
@@ -746,26 +774,39 @@ class GestorePlayer:
             self._in_sottofondo(self._invia_eventi, sessione)
         return True
 
-    def chiudi(self, sid, pos=None, attendi=False, conferma=None):
+    def chiudi(self, sid, pos=None, attendi=False, conferma=None, sequenza=None):
         pos = self._posizione(pos)
+        sequenza = self._sequenza(sequenza)
         with self.lock:
             sessione = self.sessions.pop(sid, None)
             if sessione is None:
                 return False
             primo = False
-            if pos is not None:
-                sessione["pos"] = pos
+            if self._posizione_corrente(sessione, pos, sequenza):
                 primo = not sessione.get("avviata")
                 sessione["avviata"] = True
             if conferma is not None:
                 sessione["conferma_chiusura"] = conferma
                 sessione["chiusura_confermata"] = threading.Event()
-            fine = self._termina(sessione, inizio=primo)
+            fine = self._termina(sessione, inizio=primo, sid=sid)
             fine = sessione.get("chiusura_confermata", fine)
         # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
         if attendi:
             return fine.wait(self.ATTESA_FINE) and sessione.get("fine_inviata", False)
         return True
+
+    def chiudi_coda(self, sid, pos=None, sequenza=None):
+        """Attende che la vecchia sessione non possa più inviare progressi a Jellyfin.
+
+        Una seconda richiesta può attendere anche una sessione già rimossa dal player.
+        Il risultato indica la fine degli invii, non l'esito della conferma su Jellyfin.
+        """
+        sequenza = self._sequenza(sequenza)
+        with self.lock:
+            if sid in self.sessions:
+                self.chiudi(sid, pos, sequenza=sequenza)
+            fine = self._chiusure.get(sid)
+        return fine is None or fine.wait(self.ATTESA_FINE)
 
     @staticmethod
     def _stop_encoding(sessione):
@@ -809,7 +850,7 @@ class GestorePlayer:
                 if ora - sessione.get("last", 0) > self.TTL_SESSIONE
             ]
             for sid in scadute:
-                self._termina(self.sessions.pop(sid))
+                self._termina(self.sessions.pop(sid), sid=sid)
         return len(scadute)
 
     def _cleanup(self):
@@ -820,10 +861,10 @@ class GestorePlayer:
         with self.lock:
             self._in_chiusura = True
             self.stop.set()
-            vecchie = list(self.sessions.values())
+            vecchie = list(self.sessions.items())
             self.sessions.clear()
-            for sessione in vecchie:
-                self._termina(sessione)
+            for sid, sessione in vecchie:
+                self._termina(sessione, sid=sid)
             pendenti = [fine for _, fine in self._invii.values()]
         scadenza = time.monotonic() + self.ATTESA_FINE
         for fine in pendenti:

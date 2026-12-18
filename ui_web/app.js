@@ -575,22 +575,57 @@ function collegaFile(radice = document) {
 }
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
+let richiestaRipresa = 0;
 async function puntoDaRiprendere(cerca, cosa = "", fresca = false) {
+  const richiesta = ++richiestaRipresa;
   const azioni = $(".scheda-info .azioni");
   if (!azioni) return;
   let h;
   try { h = await (fresca ? api("/api/home") : homeFresca()); } catch (e) { return; }
-  if (azioni !== $(".scheda-info .azioni")) return;
+  if (richiesta !== richiestaRipresa || azioni !== $(".scheda-info .azioni")) return;
   const c = ((h && h.continua) || []).find(cerca);
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
-  if (!c || !pct || !azioni || $(".riprendi-punto")) return;
-  azioni.insertAdjacentHTML("afterend", `<div class="riprendi-punto"><span class="barra-vista" role="progressbar" aria-label="Punto in cui ti eri fermato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
-    <span>Sei arrivato qui${cosa ? " in " + esc(cosa) : ""} · ${c.resto ? `mancano ${esc(c.resto)} min` : `${pct}% visto`}</span></div>`);
+  const esistente = $(".riprendi-punto");
+  if (!c || !pct) { esistente?.remove(); return; }
+  const testo = `Sei arrivato qui${cosa ? " in " + cosa : ""} · ${c.resto ? `mancano ${c.resto} min` : `${pct}% visto`}`;
+  if (esistente) {
+    const barra = $(".barra-vista", esistente);
+    barra.setAttribute("aria-valuenow", String(pct));
+    $("i", barra).style.width = pct + "%";
+    $("span:last-child", esistente).textContent = testo;
+  } else azioni.insertAdjacentHTML("afterend", `<div class="riprendi-punto"><span class="barra-vista" role="progressbar" aria-label="Punto in cui ti eri fermato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
+    <span>${esc(testo)}</span></div>`);
 }
 
 // ------------------------------------------------------------------ scheda serie
 let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
 let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, REVISIONE_ROTTA = 0;
+function pulsanteProssimoSerie(s) {
+  const prossimo = s.prossimo_da_vedere;
+  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+}
+function riepilogoStagioniSerie(s) {
+  return `${s.stagioni.map((st) => {
+            const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
+            return `<div class="ps-riga"><b>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress", "Specials progress") : `${tr("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+              <span class="ps-dati">${st.visti >= tot && tot ? tr("web.season_watched", "Watched ✓") : tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${tr("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${tr("web.upcoming", "upcoming")}` : ""}</span></div>`;
+          }).join("")}
+            ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}`;
+}
+function aggiornaComandiSerie(s, precedente) {
+  const box = $(".scheda-info .azioni"), riepilogo = $(".scheda-info .per-stagione");
+  if (!box || !riepilogo) return false;
+  const nuovo = pulsanteProssimoSerie(s);
+  if (!precedente || nuovo !== pulsanteProssimoSerie(precedente)) {
+    box.querySelector(".b-play")?.remove();
+    richiestaRipresa++;
+    $(".riprendi-punto")?.remove();
+    if (nuovo) box.insertAdjacentHTML("afterbegin", nuovo);
+  }
+  const html = riepilogoStagioniSerie(s);
+  if (!precedente || html !== riepilogoStagioniSerie(precedente)) riepilogo.innerHTML = html;
+  return true;
+}
 async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
   const richiesta = ++RICHIESTA_SERIE;
   const corrente = () => valida() && richiesta === RICHIESTA_SERIE && rotta().pagina === "serie" && rotta().arg === id;
@@ -601,11 +636,18 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   if (!corrente()) return;
   if (s.errore) { if (!silenziosa) errorePagina(new Error(s.errore)); return; }
   const y = contenuto.scrollTop;
+  const precedente = SERIE;
   SERIE = s;
   const prossimo = s.prossimo_da_vedere;
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
-  const pct = (s.totale || s.episodi) ? Math.min(100, Math.round(100 * s.visti / (s.totale || s.episodi))) : 0;
+  if (silenziosa && precedente?.id === s.id && $("#stagioni") && $("#episodi")
+      && aggiornaComandiSerie(s, precedente)) {
+    if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)) disegnaStagioni();
+    if (prossimo) puntoDaRiprendere(c => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), true);
+    contenuto.scrollTo({ top: y, behavior: "instant" });
+    return;
+  }
   sfondoApp(s.poster || s.sfondo);
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
@@ -619,17 +661,12 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>
           <div class="azioni">
-            ${prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : ""}
+            ${pulsanteProssimoSerie(s)}
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
-          <div class="per-stagione">${s.stagioni.map((st) => {
-            const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress", "Specials progress") : `${tr("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
-              <span class="ps-dati">${st.visti >= tot && tot ? tr("web.season_watched", "Watched ✓") : tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${tr("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${tr("web.upcoming", "upcoming")}` : ""}</span></div>`;
-          }).join("")}
-            ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}
+          <div class="per-stagione">${riepilogoStagioniSerie(s)}
           </div>
           <div class="dove" id="dove"></div>
         </div>
@@ -758,6 +795,7 @@ async function segnaVisto(stN, eps, visto) {
     }
   };
   aggiornaRiepilogo();
+  aggiornaComandiSerie(serie);
   disegnaStagioni();
   SALVATAGGI_VISTI++;
   try {
@@ -769,7 +807,10 @@ async function segnaVisto(stN, eps, visto) {
   } catch (e) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
-    if (SERIE === serie && rotta().pagina === "serie" && rotta().arg === serie.id) disegnaStagioni();
+    if (SERIE === serie && rotta().pagina === "serie" && rotta().arg === serie.id) {
+      aggiornaComandiSerie(serie);
+      disegnaStagioni();
+    }
     avviso(tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
   } finally {
     SALVATAGGI_VISTI--;

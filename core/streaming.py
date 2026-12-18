@@ -1298,6 +1298,84 @@ def attivita_jellyfin():
             "_contesto_profilo": contesto, "_server_attivita": server, "_utente_attivita": uid}
 
 
+_sync_profili_lock = threading.Lock()
+_sync_profili_ultimo = float("-inf")
+_sync_profili_precedente = None
+SYNC_PROFILI_OGNI_S = 300
+
+
+def _sincronizza_profilo_non_attivo(profilo_id, stop=None):
+    """Importa solo conferme positive per un account registrato, senza cambiare profilo."""
+    from core import visti
+
+    def credenziale():
+        profilo = next((p for p in profili.elenco() if p["id"] == profilo_id), None)
+        if not profilo or not profilo.get("jellyfin_id"):
+            return None
+        archivio = credenziali.carica(profilo_id)
+        if not archivio or archivio.get("jellyfin_id") != profilo["jellyfin_id"]:
+            return None
+        token = archivio.get("token")
+        if not isinstance(token, str) or not token:
+            return None
+        return profilo["jellyfin_id"], token
+
+    with profili.mantieni_attivo():
+        contesto, server = profili.contesto_attivo(), INDIRIZZO
+        dati = credenziale()
+    if not dati or profilo_id == contesto[0]:
+        return 0
+    uid, token = dati
+
+    def valida():
+        with profili.mantieni_attivo():
+            return (not (stop is not None and stop.is_set()) and contesto == profili.contesto_attivo()
+                    and server == INDIRIZZO and credenziale() == dati)
+
+    def richiedi(percorso):
+        if not valida():
+            raise RuntimeError("Contesto del profilo non attivo cambiato")
+        risposta = _richiesta("GET", percorso, token=token, timeout=5, server=server)
+        if not valida():
+            raise RuntimeError("Contesto del profilo non attivo cambiato")
+        return risposta
+
+    identita = richiedi("/Users/Me")
+    if not isinstance(identita, dict) or identita.get("Id") != uid:
+        return 0
+    campi = "Fields=Path&EnableUserData=true&EnableImages=false"
+    inventario = _stati_visione(uid, token, campi, visto=True, richiedi=richiedi)
+    if inventario is None or not valida():
+        return 0
+    return visti.unisci_jellyfin({"visti": inventario, "non_visti": None}, profilo_id=profilo_id, valida=valida)
+
+
+def sincronizza_profili_non_attivi(stop=None):
+    """Un solo profilo a intervalli, senza cambiare utente né avviare transcodifiche."""
+    global _sync_profili_ultimo, _sync_profili_precedente
+    if not _sync_profili_lock.acquire(blocking=False):
+        return 0
+    try:
+        adesso = time.monotonic()
+        if (stop is not None and stop.is_set()) or adesso - _sync_profili_ultimo < SYNC_PROFILI_OGNI_S:
+            return 0
+        _sync_profili_ultimo = adesso
+        with profili.mantieni_attivo():
+            attivo = profili.id_attivo()
+            altri = sorted(p["id"] for p in profili.elenco()
+                           if p["id"] != attivo and p.get("jellyfin_id"))
+        if not altri or not in_esecuzione():
+            return 0
+        scelto = next((p for p in altri if _sync_profili_precedente is None or p > _sync_profili_precedente), altri[0])
+        _sync_profili_precedente = scelto
+        return _sincronizza_profilo_non_attivo(scelto, stop)
+    except (OSError, ValueError, RuntimeError) as errore:
+        logging.debug("Sincronizzazione del profilo non attivo non riuscita (%s)", type(errore).__name__)
+        return 0
+    finally:
+        _sync_profili_lock.release()
+
+
 def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
     """Rilegge lo stato dallo stesso server e account della sessione entro un tempo condiviso."""
     def richiedi(percorso, metodo="GET"):

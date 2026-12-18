@@ -13,21 +13,25 @@ import tempfile
 from core import android, profili
 
 
-def percorso_personale(nome_file):
+def percorso_personale(nome_file, profilo_id=None):
     ammesso = nome_file in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json",
                             "tel_da_confermare.json", "preferenze.json", "raccolta.json", "sincronizza.json"}
     ammesso = ammesso or bool(re.fullmatch(r"sync_[A-Za-z0-9_-]{1,240}\.json", nome_file))
     if not ammesso:
         raise ValueError("File personale non ammesso.")
     radice = android.cartella_dati()
-    profilo = profili.attivo()
-    profilo_id = profilo["id"]
+    if profilo_id is None:
+        profilo = profili.attivo()
+        profilo_id = profilo["id"]
+    else:
+        profilo = next((p for p in profili.elenco() if p["id"] == profilo_id), None)
+        if profilo is None:
+            raise ValueError("Profilo personale non registrato.")
     cartella = os.path.join(radice, "profili", profilo_id)
     destinazione = os.path.join(cartella, nome_file)
 
     # Compatibilità temporanea: soltanto il profilo legacy principale può
     # leggere i vecchi file condivisi. Gli altri profili partono isolati.
-    profilo = profili.attivo()
     if profilo_id == "principale" and not profilo.get("dati_migrati", False):
         legacy = os.path.join(radice, nome_file)
         if os.path.exists(legacy):

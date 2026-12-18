@@ -8,6 +8,8 @@
 - Pendenti reali: Android ancora beta.17, schermo spento/app in background; Home, ripresa E07, Dexter e statistica multiprofilo da verificare sulla beta.18. Nessuna installazione domestica eseguita.
 - Node.js 24 in verifica sul ramo isolato `chatgpt/ci-node24` @ `f169798`, 8 workflow e soli riferimenti Actions modificati (36 sostituzioni). [Prove](https://github.com/xeenz99/MyCinema/actions/runs/50268851599), [installer](https://github.com/xeenz99/MyCinema/actions/runs/50268865799), [APK](https://github.com/xeenz99/MyCinema/actions/runs/50268870329) in corso. Prossimo passo: verificare warning e pacchetti, integrare solo a collaudi verdi, poi sincronizzazione profili non attivi e streaming simultaneo (Astra High).
 
+- Roadmap multiprofilo: primo sincronizzatore dei profili non attivi. GET con credenziali registrate e identità verificata; un account ogni 5 minuti, pausa durante gaming, nessun cambio globale o scrittura Jellyfin. Conferme positive nel registro esplicito, conservazione reset e rifiuto registro corrotto. 121 test isolati verdi. Sottrazioni confermate e contesto per dispositivo ancora da progettare; CI da acquisire. Nessun nuovo rilascio.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

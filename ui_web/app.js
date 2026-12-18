@@ -1349,6 +1349,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const root = document.createElement("section");
   root.id = "player-web";
   root.className = "player-web in-caricamento";
+  if (!TELEFONO || matchMedia("(min-width: 641px) and (pointer: fine)").matches) root.classList.add("player-pc");
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", tr("player.title", "Video player"));
@@ -1464,15 +1465,23 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("durationchange", aggiornaTempo);
   for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
-    if (!stato.chiuso) messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
+    if (!stato.chiuso && stato.sid && video.error) messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
   });
+  let generazioneFlusso = 0, eventiFlusso = null;
   const sganciaFlusso = () => {
+    generazioneFlusso++;
+    eventiFlusso?.abort();
+    eventiFlusso = null;
+    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
     video.pause();
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
     video.removeAttribute("src");
     video.load();
-    if (stato.hls) { stato.hls.destroy(); stato.hls = null; }
   };
+  stato.sganciaFlusso = sganciaFlusso;
+  video.draggable = false;
+  root.addEventListener("dragstart", (e) => e.preventDefault());
+
   // Audio e sottotitoli scelti si ricordano per ogni serie (per lingua e nome: gli indici cambiano da un episodio all'altro)
   const chiaveTracce = dati.serie ? "mycinema-tracce-" + dati.serie : null;
   const leggiTracce = () => { try { return chiaveTracce ? JSON.parse(localStorage.getItem(chiaveTracce) || "null") : null; } catch (e) { return null; } };
@@ -1572,6 +1581,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione) => {
+    const generazione = ++generazioneFlusso;
+    eventiFlusso?.abort();
+    eventiFlusso = new AbortController();
+    const eventi = eventiFlusso;
+    const corrente = () => !stato.chiuso && PLAYER === stato && generazione === generazioneFlusso;
     stato.posizioneInAttesa = posizione;
     $("#player-errore", root).hidden = true;
     root.classList.remove("in-errore");
@@ -1589,7 +1603,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error(tr("player.unexpected_response", "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it."));
         throw new Error(errore || tr("player.open_failed", "Could not open the video. Check Jellyfin and try again."));
       }
-      if (stato.chiuso || PLAYER !== stato) {
+      if (!corrente()) {
         await chiudiSessionePlayer(info.sessione);
         return;
       }
@@ -1608,6 +1622,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         else {
           let Hls;
           try { Hls = await caricaHlsLocale(); } catch (e) { throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support")); }
+          if (!corrente()) return;
           if (!Hls || !Hls.isSupported()) throw new Error(tr("web.video_richiede_conversione", "This video requires transcoding, which this browser does not support"));
           // Carica in anticipo tutto l'episodio che il telefono riesce a tenere in memoria (non solo il minuto
           // successivo): uscendo di casa il video continua con quello già scaricato. Si tiene solo 1,5 minuti
@@ -1622,7 +1637,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
           stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
-            if (datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check your connection to Jellyfin and try again."));
+            if (corrente() && datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check your connection to Jellyfin and try again."));
           });
         }
       } else video.src = info.flusso;
@@ -1638,6 +1653,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.prossimo = info.prossimo && dati.serie ? info.prossimo : null;
       stato.prossimoAnnullato = false;
       video.addEventListener("loadedmetadata", () => {
+        if (!corrente()) return;
         const da = posizioneAvvioPlayer(posizione, info);
         const durataAttesa = Number(info.durata_secondi) || 0;
         // Un flusso convertito può avere la timeline completa (tempi assoluti: si va a «da») oppure partire
@@ -1649,10 +1665,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         if (sottotitoliSelect.value) applicaSottotitoli();
         video.play().catch(() => {});
         aggiornaTempo();
-      }, { once: true });
+      }, { once: true, signal: eventi.signal });
       if (stato.ping) clearInterval(stato.ping);
       stato.ping = setInterval(pingaPosizione, 10000);   // ogni 10 s: gli altri dispositivi riprendono quasi dallo stesso punto
     } catch (errore) {
+      if (!corrente()) return;
       if (stato.sid) await chiudiSessionePlayer(stato.sid, false, posizioneFinalePlayer(stato));
       stato.sid = null;
       messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
@@ -1922,12 +1939,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
   let timerComandi = null, eraNascosto = false;
-  const sovrapposti = () => matchMedia("(max-height: 560px)").matches || PC_PIENO;   // comandi sopra il video
+  const sovrapposti = () => matchMedia("(max-height: 560px), (min-width: 641px) and (pointer: fine)").matches || PC_PIENO;   // comandi sopra il video
   const mostraComandi = () => {
     root.classList.remove("comandi-nascosti");
     clearTimeout(timerComandi);
     timerComandi = setTimeout(() => {
-      if (!video.paused && !stato.chiuso && (sovrapposti() || matchMedia("(pointer: fine)").matches)
+      if (!video.paused && !stato.chiuso && !root.classList.contains("in-errore") && !cercaPosizione()
+          && (sovrapposti() || matchMedia("(pointer: fine)").matches)
           && $(".player-pannello", root).hidden &&
           !root.querySelector(".player-comandi :focus-visible")) root.classList.add("comandi-nascosti");
     }, 3000);
@@ -2353,7 +2371,12 @@ function schermoInteroOrizzontale(el, telefono = false) {
     return;
   }
   try {
-    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : null;
+    if (!el.requestFullscreen) {
+      const video = el.querySelector("video");
+      if (video?.readyState && typeof video.webkitEnterFullscreen === "function") video.webkitEnterFullscreen();
+      return;
+    }
+    const p = el.requestFullscreen({ navigationUI: "hide" });
     if (p && p.then) p.then(() => {
       // sul telefono il player vive solo a schermo intero e in orizzontale: uscendo (Indietro) si chiude
       if (telefono && PLAYER && PLAYER.root === el) { PLAYER.soloSchermoIntero = true; el.classList.add("telefono-pieno"); }
@@ -2395,6 +2418,9 @@ function esciSchermoIntero() {
   if (ANDROID) { android("schermoIntero", false); android("schermoAcceso", false); android("videoInCorso", false); android("luminosita", -1); }
   try { screen.orientation?.unlock?.(); } catch (e) { /* niente */ }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (PLAYER?.video?.webkitDisplayingFullscreen) {
+    try { PLAYER.video.webkitExitFullscreen(); } catch (e) { /* Safari */ }
+  }
 }
 async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
@@ -2426,8 +2452,11 @@ async function chiudiPlayer(aggiornaScheda = true) {
   }
   if (stato.pageshow) window.removeEventListener("pageshow", stato.pageshow);
   document.removeEventListener("keydown", stato.tasti);
-  if (stato.hls) stato.hls.destroy();
-  stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
+  if (stato.sganciaFlusso) stato.sganciaFlusso();
+  else {
+    if (stato.hls) stato.hls.destroy();
+    stato.video.pause(); stato.video.removeAttribute("src"); stato.video.load();
+  }
   stato.root.remove();
   PLAYER = null;
   const aggiornata = await chiudiSessionePlayer(sid, false, posizione, conferma);

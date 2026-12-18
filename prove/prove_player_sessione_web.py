@@ -427,6 +427,7 @@ assert.equal(avvii, 1);
         script = """
 const assert = require("node:assert/strict");
 let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci;
+let generazioneFlusso = 0, eventiFlusso = null;
 const conChiave = x => x, tr = (k, v) => v;
 const messaggioPlayerErrore = m => messaggi.push(m);
 const sganciaFlusso = () => { assert.equal(stato.sid, null); sganci++; };

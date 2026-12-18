@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -33,15 +34,24 @@ UA = {"User-Agent": "MyCinema-updater", "Accept": "application/vnd.github+json"}
 NON_TOCCARE = {"config.json", "mycinema.log"}
 
 
+def _repo_valido(nome):
+    return isinstance(nome, str) and bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", nome)) and all(
+        p not in (".", "..") for p in nome.split("/"))
+
+
 def repo():
     try:
         with open(os.path.join(android.cartella_dati(), "aggiornamenti.json"), encoding="utf-8") as f:
-            return json.load(f).get("repo") or REPO
+            nome = json.load(f).get("repo")
+            return nome if _repo_valido(nome) else REPO
     except Exception:
         return REPO
 
 
 def imposta_repo(nome):
+    nome = nome.strip()
+    if not _repo_valido(nome):
+        raise ValueError("Repository GitHub non valido.")
     with open(os.path.join(android.cartella_dati(), "aggiornamenti.json"), "w", encoding="utf-8") as f:
         json.dump({"repo": nome.strip()}, f)
 
@@ -251,6 +261,30 @@ def novita_versione(versione=VERSIONE, timeout=10):
     return ""
 
 
+def _url_pacchetto_valido(url, versione, installer):
+    """Il download deve appartenere al repository configurato e al tag scelto."""
+    if not isinstance(url, str) or _chiave_versione(versione) is None:
+        return False
+    try:
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https" or u.username or u.password or u.port is not None or u.query or u.fragment:
+            return False
+        parti = urllib.parse.unquote(u.path).strip("/").split("/")
+        if any(not p or p in (".", "..") or "\\" in p for p in parti):
+            return False
+        proprietario, progetto = repo().split("/")
+        if installer:
+            return (u.hostname == "github.com" and len(parti) == 6 and
+                    [p.casefold() for p in parti[:2]] == [proprietario.casefold(), progetto.casefold()] and
+                    parti[2:4] == ["releases", "download"] and parti[4] in (versione, "v" + versione) and
+                    parti[5].lower().endswith(".exe"))
+        return (u.hostname == "api.github.com" and len(parti) == 5 and parti[0] == "repos" and
+                [p.casefold() for p in parti[1:3]] == [proprietario.casefold(), progetto.casefold()] and
+                parti[3] == "zipball" and parti[4] in (versione, "v" + versione))
+    except (ValueError, AttributeError):
+        return False
+
+
 def _scarica(url, avanzamento=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -363,6 +397,8 @@ def installa(info, avanzamento=None, log=print):
         digest = info.get("digest_installer")
         if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise RuntimeError(lingua.t("updates.installer_digest_missing"))
+        if not _url_pacchetto_valido(info["installer"], info["versione"], True):
+            raise RuntimeError(lingua.t("updates.invalid_package_origin"))
         log(f"Scarico MyCinema {info['versione']}…")
         dati = _scarica(info["installer"], avanzamento)
         if "sha256:" + hashlib.sha256(dati).hexdigest() != digest:
@@ -373,6 +409,8 @@ def installa(info, avanzamento=None, log=print):
         return [percorso, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
 
     # versione da sorgente: sostituisco i file del programma
+    if not _url_pacchetto_valido(info.get("codice"), info["versione"], False):
+        raise RuntimeError(lingua.t("updates.invalid_package_origin"))
     log(f"Scarico il codice di MyCinema {info['versione']}…")
     dati = _scarica(info["codice"], avanzamento)
     cartella = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

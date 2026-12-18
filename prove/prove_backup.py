@@ -40,6 +40,29 @@ class ProveBackup(unittest.TestCase):
             with mock.patch.object(backup, "destinazione", return_value=base):
                 self.assertEqual(backup.elenco(), [manuale, beta, automatico])
 
+    def test_fine_backup_aggiorna_solo_il_testo(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parents[1] / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        a = js.index("function testoEsitoBackup")
+        b = js.index("// «Raccolta:", a)
+        script = """
+const assert = require("node:assert/strict");
+const box = {innerHTML:"prima"};
+const $ = () => box, ancoraQui = () => true, tr = (k,f) => f, esc = x => String(x), LINGUA_WEB = "it";
+const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
+""" + js[a:b] + """
+(async () => {
+  await aggiornaEsitoBackup();
+  assert.match(box.innerHTML,/14:34:49/);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_backup_registra_avvio_e_completamento_info(self):
         with mock.patch.object(backup, "_fai", side_effect=lambda **kw: (backup.logging.info("backup: completato (tipo=ordinario, nome=cartella-test, file=1, durata=0.0 s)") or "cartella-test")), \
              mock.patch.object(backup, "_registra_esito"):
@@ -447,7 +470,7 @@ class ProveBackup(unittest.TestCase):
         self.assertFalse(info["beta"])
 
     def test_aggiornamento_beta_si_blocca_se_backup_fallisce(self):
-        info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
+        info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.1/setup.exe"}
         with mock.patch.object(backup, "fai_pre_beta", side_effect=RuntimeError("disco non disponibile")) as fai, \
              mock.patch.object(aggiornamenti, "_scarica") as scarica:
             with self.assertRaisesRegex(RuntimeError, "disco non disponibile"):
@@ -461,7 +484,7 @@ class ProveBackup(unittest.TestCase):
             os.makedirs(backup_beta)
             with open(os.path.join(backup_beta, "manifest-beta.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
-            info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://esempio.invalid/setup.exe"}
+            info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.1/setup.exe"}
             info["digest_installer"] = "sha256:" + __import__("hashlib").sha256(b"installer").hexdigest()
             with mock.patch.object(backup, "fai_pre_beta", return_value=backup_beta) as fai, \
                  mock.patch.object(aggiornamenti, "installato", return_value=True), \

@@ -19,7 +19,8 @@ PLAYER = STORICO | SICUREZZA_WEB
 PROFILI = PLAYER | {"tecnico"}
 ANDROID = STORICO | SICUREZZA_WEB | {"adb", "collection"}
 LIBRERIA = STORICO | {"collection", "web_generi"}
-WEB = PLAYER | GRAFICA | {"web_generi", "tecnico"}
+WEB_SERVER = PLAYER | {"web_generi", "tecnico"}
+WEB_CLIENT = WEB_SERVER | GRAFICA
 MATRICE = {}
 
 
@@ -47,7 +48,8 @@ _registra(PROFILI,
     "prove/prove_sicurezza_telefono_link.py",
     "prove/prove_impostazioni.py", "prove/prove_ciclo_vita.py",
     "core/ciclo_vita.py")
-_registra(WEB, "core/ui_web.py", "core/ui_web_pagine.py", "ui_web/app.js",
+_registra(WEB_SERVER, "core/ui_web.py", "core/ui_web_pagine.py")
+_registra(WEB_CLIENT, "ui_web/app.js",
     "ui_web/pagine.js", "ui_web/index.html", "ui_web/accedi.html")
 _registra(GRAFICA | {"web_generi"}, "ui_web/app.css", "ui_web/tema_jellyfin.css",
     "prove/prove_accessibilita_web.py", "prove/foto_web.py",
@@ -61,7 +63,7 @@ _registra(DATI | {"lifecycle"},
     "prove/prove_backup.py", "prove/prove_ripristino.py",
     "prove/prove_archivio_db.py", "core/backup.py", "core/archivio_db.py",
     "core/migrazione.py", "prove/prove_migrazione.py")
-_registra(LIBRERIA, "core/catalogo.py", "core/media.py", "core/identificazioni.py",
+_registra(LIBRERIA, "core/archivio.py", "core/catalogo.py", "core/media.py", "core/identificazioni.py",
     "core/rinomina_identificazione.py", "core/tmdb.py", "prove/prove_catalogo.py",
     "prove/prove_identificazione_tmdb.py", "prove/prove_arrivo_jellyfin.py",
     "prove/prove_uscite_extra.py", "prove/prove_stati_locandine.py",
@@ -79,6 +81,9 @@ _registra(GRUPPI, "prove/prove_windows.py")
 _registra({"tecnico"}, "prove/prove_rollback.py", "prove/prove_tecnico_beta3.py",
     "core/rollback.py", "core/aggiornamenti.py", "core/recupero_aggiornamento.py",
     "prove/prove_versioni.py", "prove/prove_limite_aggiornamenti.py", "prove/prove_avviso_beta.py")
+_registra({"tecnico", "lifecycle"}, "core/segnale_launcher.py", "core/sfondo.py",
+    "prove/prove_avvio_windows.py", "prove/prove_launcher.py", "prove/prove_aggiorna_ora.py",
+    "prove/prove_istanza_unica.py")
 _registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py",
@@ -88,6 +93,13 @@ _registra(STORICO,
     "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",
     "core/visti_telefono.py", "prove/prove_visti_telefono.py", "core/statistiche.py",
     "prove/prove_statistiche.py", "prove/prove_riposo_minuti.py")
+_registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py", "core/sonno.py",
+    "core/attivita.py", "core/osserva.py", "core/pc_leggero.py", "core/coordinatore.py",
+    "prove/prove_basso_regime.py", "core/sincronia_sub.py", "core/sottotitoli.py",
+    "prove/prove_sottotitoli.py")
+_registra(ANDROID, "core/telefono_scelta.py")
+_registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",
+    "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py")
 _registra(DATI | {"collection", "lifecycle"},
     "prove/prove_raccolta.py", "core/raccolta.py")
 _registra(set(), "prove/prove_sintassi.py", "prove/prove_selettore_sviluppo.py",
@@ -156,7 +168,7 @@ def seleziona(percorsi, *, manuale=False, base_valida=True):
     if full:
         gruppi = set(GRUPPI)
     return {
-        "completa": completa, "full": full, "generic_core": False,
+        "completa": completa, "full": full,
         **{nome: nome in gruppi for nome in sorted(GRUPPI)},
     }
 

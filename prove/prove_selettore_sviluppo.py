@@ -57,7 +57,8 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 self.assert_gruppi(p, ("web_security", "web_tailscale", "lifecycle", "backup", "restore"), GRAFICA)
         self.assert_gruppi(seleziona(["prove/prove_sicurezza_ui_web.py"]), ("web_security",),
                            GRUPPI - {"web_security"})
-        self.assert_gruppi(seleziona(["core/ui_web.py"]), GRAFICA | {"web_security"})
+        for file in ("core/ui_web.py", "core/ui_web_pagine.py"):
+            self.assert_gruppi(seleziona([file]), ("web_security", "web_generi", "lifecycle"), GRAFICA)
 
     def test_database_e_backup_conservano_integrita_e_ripristino(self):
         for file in ("core/archivio_db.py", "core/backup.py", "core/migrazione.py"):
@@ -67,7 +68,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 self.assert_gruppi(p, ("backup", "restore", "sqlite", "settings", "lifecycle"), GRAFICA)
 
     def test_tmdb_e_media_conservano_dati_e_funzioni_web(self):
-        for file in ("core/tmdb.py", "core/media.py", "core/identificazioni.py", "core/catalogo.py"):
+        for file in ("core/archivio.py", "core/tmdb.py", "core/media.py", "core/identificazioni.py", "core/catalogo.py"):
             p = seleziona([file])
             self.assertFalse(p["full"])
             self.assert_gruppi(p, ("backup", "restore", "sqlite", "sync", "cleanup", "web_generi"), GRAFICA)

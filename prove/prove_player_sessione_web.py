@@ -139,10 +139,10 @@ let richieste = 0, fine, opzioni;
 const paginaHome = async opts => { richieste++; opzioni = opts; await new Promise(ok => fine = ok); };
 """ + app[inizio:fine] + """
 (async () => {
-  const prima = aggiornaHomeSilenziosa(true);
+  const prima = aggiornaHomeSilenziosa();
   await aggiornaHomeSilenziosa();
   assert.equal(richieste, 1);
-  assert(opzioni.valida() && opzioni.soloContinua);
+  assert(opzioni.valida() && opzioni.silenziosa);
   REVISIONE_ROTTA++;
   assert(!opzioni.valida());
   fine();
@@ -158,6 +158,104 @@ const paginaHome = async opts => { richieste++; opzioni = opts; await new Promis
             esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
+
+    def test_refresh_parziale_preserva_carosello_focus_e_scroll(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("function aggiornaFilaContinuaHome(")
+        fine = app.index("async function aggiornaHomeSilenziosa", inizio)
+        script = """
+const assert = require("node:assert/strict");
+let firmaContinuaHome = null, scritture = 0, collegamenti = 0, pulizie = 0;
+const eroe = {slide: 3};
+const contenuto = {scrollTop: 240, scrollTo: ({top}) => assert.equal(top, 240)};
+const vecchio = {getAttribute: n => n === "href" ? "#/serie/a" : null, classList: {contains: () => false}};
+const nuovo = {getAttribute: vecchio.getAttribute, focus: o => assert(o.preventScroll)};
+const document = {activeElement: vecchio};
+const scorri = {scrollLeft: 130, scrollTo: ({left}) => assert.equal(left, 130)};
+const radice = {contains: el => el === vecchio, focus(){}, set innerHTML(valore){ scritture++; }};
+const fila = {_scollegaFila: () => pulizie++};
+const $ = (s,r) => s === "#continua-home" ? radice : s === ".scorri" ? scorri : s === ".fila" ? fila : null;
+const $$ = (s,r) => { assert.equal(r,radice); return [nuovo]; };
+const filaContinuaHome = elementi => JSON.stringify(elementi);
+const collegaFile = r => { assert.equal(r,radice); collegamenti++; };
+""" + app[inizio:fine] + """
+assert(aggiornaFilaContinuaHome({continua:[{ep:5}]}));
+assert.equal(scritture,1);
+assert(aggiornaFilaContinuaHome({continua:[{ep:5}]}));
+assert.equal(scritture,1);
+assert(aggiornaFilaContinuaHome({continua:[]}));
+assert(aggiornaFilaContinuaHome({continua:[{ep:6}]}));
+assert.equal(scritture,3);
+assert.equal(collegamenti,3);
+assert.equal(pulizie,3);
+assert.equal(eroe.slide,3);
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
+    def test_refresh_home_dom_reale(self):
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("function aggiornaFilaContinuaHome(")
+        fine = app.index("async function aggiornaHomeSilenziosa", inizio)
+        pagina = """
+<!doctype html><meta charset="utf-8">
+<style>
+#contenuto{height:320px;overflow:auto}.scorri{width:180px;overflow:auto;white-space:nowrap}
+.card{display:inline-block;width:240px;height:80px}.spazio{height:600px}
+</style>
+<div id="contenuto"><div class="spazio"></div><div id="hero" data-slide="3">Eroe</div>
+<div id="continua-home" tabindex="-1"></div><div id="altra">Altra fila</div><div class="spazio"></div></div>
+<pre id="esito">NON ESEGUITO</pre><script>
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const contenuto = $("#contenuto"), hero = $("#hero"), altra = $("#altra");
+let firmaContinuaHome = null, pulizie = 0;
+const filaContinuaHome = elementi => elementi.length ? '<section class="fila"><div class="scorri">' +
+  elementi.map(e => '<a class="card" href="#/serie/'+e.id+'">'+e.ep+'</a>').join("")+'</div></section>' : "";
+const collegaFile = r => { if ($(".fila",r)) $(".fila",r)._scollegaFila = () => pulizie++; };
+""" + app[inizio:fine] + """
+try {
+  const radice = $("#continua-home");
+  const verifica = (cond, msg) => { if (!cond) throw new Error(msg); };
+  aggiornaFilaContinuaHome({continua:[{id:"a",ep:1},{id:"b",ep:2}]});
+  const primo = $('a[href="#/serie/a"]', radice);
+  primo.focus({preventScroll:true});
+  contenuto.scrollTop = 500;
+  $(".scorri",radice).scrollLeft = 100;
+  aggiornaFilaContinuaHome({continua:[{id:"a",ep:3},{id:"b",ep:2}]});
+  verifica($("#hero") === hero && hero.dataset.slide === "3" && $("#altra") === altra, "carosello o altra fila ricostruiti");
+  verifica(contenuto.scrollTop === 500 && $(".scorri",radice).scrollLeft === 100, "scroll perso");
+  verifica(document.activeElement.getAttribute("href") === "#/serie/a", "focus perso");
+  const corrente = $(".fila",radice);
+  aggiornaFilaContinuaHome({continua:[{id:"a",ep:3},{id:"b",ep:2}]});
+  verifica($(".fila",radice) === corrente, "ridisegno inutile");
+  aggiornaFilaContinuaHome({continua:[]});
+  verifica(!$(".fila",radice) && document.activeElement === radice, "transizione vuota");
+  aggiornaFilaContinuaHome({continua:[{id:"a",ep:4}]});
+  verifica($(".fila",radice) && pulizie === 2, "transizione piena o pulizia");
+  $("#esito").textContent = "SUPERATO";
+} catch(e) { $("#esito").textContent = "FALLITO: " + e.message; }
+</script>
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            profilo = Path(cartella) / "profilo"
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu",
+                                        "--no-first-run", f"--user-data-dir={profilo}", "--dump-dom", file.as_uri()],
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-1000:])
 
     def test_pausa_seek_riparte_solo_se_era_in_riproduzione(self):
         node = shutil.which("node")

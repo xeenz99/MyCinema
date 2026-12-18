@@ -26,6 +26,8 @@
 
 - GET domestico 18/12: Resume contiene soltanto Attack on Titan E01 già visto (1288 s); NextUp E07 a zero, Dexter E01 a zero. Il filtro esistente esclude Dexter sui dati reali. Nessuna scrittura a Jellyfin. Scelta condivisa Home/scheda privilegia ripresa non conclusa, poi NextUp, poi ripresa vista residua; progressi originali conservati, 7 prove locali verdi. CI pendente.
 
+- Home aggiornata soltanto nella fila Continua, senza ricostruire carosello o altre righe. Focus e scroll ripristinati; osservatore della riga precedente scollegato. Due prove Node e una prova DOM Edge reale isolate superate (identità nodi, scroll, focus, vuoto/pieno). Rimossa dal quadro temporaneo la voce storico Attack on Titan già confermata dall'utente, conservato il resoconto.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

@@ -337,8 +337,40 @@ function scheletroHome() {
       <span class="scheletro" style="display:block;width:min(560px,46vw);height:60px;border-radius:10px"></span></div></div>
     ${fila(4, true)}${fila(8)}</div>`;
 }
+function filaContinuaHome(elementi) {
+  return fila(tr("web.continua_guardare", "Continua a guardare"), elementi, cardContinua,
+    { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") });
+}
+
 let refreshHomeInCorso = false, firmaContinuaHome = null;
-async function aggiornaHomeSilenziosa(soloContinua = false) {
+function aggiornaFilaContinuaHome(d) {
+  const radice = $("#continua-home");
+  if (!radice) return false;
+  const firma = JSON.stringify(d.continua);
+  if (firma === firmaContinuaHome) return true;
+  const y = contenuto.scrollTop;
+  const x = $(".scorri", radice)?.scrollLeft || 0;
+  const attivo = document.activeElement;
+  const avevaFocus = radice.contains(attivo);
+  const ancora = avevaFocus && attivo.getAttribute("href");
+  const comando = avevaFocus && attivo.getAttribute("data-guarda");
+  const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
+    : attivo.classList.contains("dx") ? ".freccia.dx" : "");
+  $(".fila", radice)?._scollegaFila?.();
+  radice.innerHTML = filaContinuaHome(d.continua);
+  collegaFile(radice);
+  const scorrimento = $(".scorri", radice);
+  if (scorrimento) scorrimento.scrollTo({ left: x, behavior: "instant" });
+  if (avevaFocus) {
+    const nuovo = $$("a[href], button[data-guarda]", radice).find(el =>
+      (ancora && el.getAttribute("href") === ancora) || (comando && el.getAttribute("data-guarda") === comando));
+    (nuovo || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
+  }
+  contenuto.scrollTo({ top: y, behavior: "instant" });
+  firmaContinuaHome = firma;
+  return true;
+}
+async function aggiornaHomeSilenziosa() {
   if (refreshHomeInCorso || document.hidden || PLAYER || rotta().pagina !== "home"
       || $("#modale:not([hidden])")) return;
   const revisione = REVISIONE_ROTTA, generazione = GENERAZIONE_PLAYER;
@@ -347,16 +379,19 @@ async function aggiornaHomeSilenziosa(soloContinua = false) {
   refreshHomeInCorso = true;
   try {
     PAGINA_T = Date.now();
-    await paginaHome({ silenziosa: true, valida, soloContinua });
+    await paginaHome({ silenziosa: true, valida });
   } finally { refreshHomeInCorso = false; }
 }
 
-async function paginaHome({ silenziosa = false, valida = () => true, soloContinua = false } = {}) {
+async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
   let d;
   try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
   if (!valida() || (silenziosa && !d.pronta)) return;
-  if (silenziosa && soloContinua && JSON.stringify(d.continua) === firmaContinuaHome) return;
+  if (silenziosa && aggiornaFilaContinuaHome(d)) {
+    HOME = d; HOME_T = Date.now();
+    return;
+  }
   if (!d.pronta) {
     if (d.errore) {
       contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
@@ -375,6 +410,7 @@ async function paginaHome({ silenziosa = false, valida = () => true, soloContinu
   HOME = d; HOME_T = Date.now();
   firmaContinuaHome = JSON.stringify(d.continua);
   const ev = d.evidenza || [];
+  $$(".fila", contenuto).forEach(f => f._scollegaFila?.());
   contenuto.innerHTML = `<div class="pagina">
     ${ev.length ? `<section class="hero" aria-roledescription="${tr("web.carousel", "carousel")}" aria-label="${tr("web.featured", "Featured")}">
       ${ev.map((t, i) => `<div class="hero-slide${i === 0 ? " attiva" : ""}" id="hero-slide-${i}" role="group" aria-roledescription="slide" aria-label="${tr("web.slide_number", "Slide {index} of {total}").replace("{index}", i + 1).replace("{total}", ev.length)}" aria-labelledby="hero-tab-${i}" data-i="${i}">
@@ -387,7 +423,7 @@ async function paginaHome({ silenziosa = false, valida = () => true, soloContinu
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    ${fila(tr("web.continua_guardare", "Continua a guardare"), d.continua, cardContinua, { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") })}
+    <div id="continua-home" tabindex="-1">${filaContinuaHome(d.continua)}</div>
     ${fila(tr("web.in_uscita", "In uscita"), d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") })}
     ${fila(tr("web.appena_arrivati", "Appena arrivati"), d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") })}
     ${fila(tr("menu.serie_tv", "Serie TV"), d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") })}
@@ -481,9 +517,9 @@ function avviaHero(ev) {
   hero.addEventListener("touchcancel", () => { toccoX = null; riparti(); }, { passive: true });
   riparti();
 }
-function collegaFile() {
+function collegaFile(radice = document) {
   const movimentoRidotto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
-  $$(".fila").forEach((f) => {
+  $$(".fila", radice).forEach((f) => {
     const s = $(".scorri", f);
     if (!s) return;
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
@@ -527,12 +563,14 @@ function collegaFile() {
     if ("ResizeObserver" in window) {
       const osservatore = new ResizeObserver(aggiornaFrecce);
       osservatore.observe(s);
+      f._scollegaFila = () => osservatore.disconnect();
     } else {
       window.addEventListener("resize", aggiornaFrecce, { passive: true });
+      f._scollegaFila = () => window.removeEventListener("resize", aggiornaFrecce);
     }
     aggiornaFrecce();
   });
-  $$(".card[data-sfondo]").forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
+  $$(".card[data-sfondo]", radice).forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
 }
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
@@ -2624,7 +2662,7 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 setInterval(aggiornaStato, 8000);
-setInterval(() => aggiornaHomeSilenziosa(true), 60000);
+setInterval(aggiornaHomeSilenziosa, 60000);
 
 
 // Verifica responsive automatica: attiva esclusivamente con ?misura=1.

@@ -124,3 +124,6 @@ In cima alla roadmap mantenere un quadro temporaneo delle correzioni emerse dai 
 ## Miglioramento continuo delle prove (18/12/2026)
 
 Regola obbligatoria per ChatGPT e Codex: durante ogni sessione di prove valutare anche la qualità delle verifiche, individuando bug applicativi, lacune di copertura, falsi positivi e negativi, intermittenze, inefficienze e scenari mancanti. Classificare per priorità e correggere nel perimetro autorizzato; registrare gli altri interventi nel quadro temporaneo o nei pendenti. Per ogni bug, ove possibile, aggiungere una regressione che fallisca senza la correzione e passi con essa; documentare gli esiti reali. Non indebolire asserzioni, soglie, copertura o gate per ottenere verde; non ripetere verifiche valide senza motivo. Distinguere difetti del prodotto, delle prove e dell'ambiente; conservare evidenze delle intermittenze anche dopo un retry verde. Rispettare le autorizzazioni sui workflow e il collaudo domestico non invasivo.
+
+
+A ogni richiesta «R» o «roadmap», mostra in cima il lavoro effettivamente in corso, il checkpoint esatto, i passaggi completati e residui, gli impedimenti e il prossimo passo. Distingui l’avanzamento dell’attività corrente da quello della roadmap generale; usa percentuali soltanto se verificabili.

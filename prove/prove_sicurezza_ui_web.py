@@ -183,13 +183,22 @@ def prova_origine_e_scadenza_sessione():
     impronta = hashlib.sha256(token.encode()).hexdigest()
     with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
         impronta: {"scadenza": time.time() + 60}}}):
-        assert server._sessione_ok("mc=" + token)
+        with patch("core.profili.id_attivo", return_value="principale"):
+            assert server._sessione_ok("mc=" + token)
+        with patch("core.profili.id_attivo", return_value="altro"):
+            assert not server._sessione_ok("mc=" + token)
     with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
         impronta: {"scadenza": time.time() - 1}}}):
         assert not server._sessione_ok("mc=" + token)
     with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
         impronta: {"creato": "15/12/2026 12:00"}}}):
         assert not server._sessione_ok("mc=" + token)
+    with patch("core.ui_web.impostazioni.carica", return_value={"web_sessioni": {
+        impronta: {"scadenza": time.time() + 60, "profilo": "altro"}}}):
+        with patch("core.profili.id_attivo", return_value="principale"):
+            assert not server._sessione_ok("mc=" + token)
+        with patch("core.profili.id_attivo", return_value="altro"):
+            assert server._sessione_ok("mc=" + token)
     return "POST vincolati all'origine e sessioni con scadenza server-side"
 
 

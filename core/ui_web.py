@@ -799,8 +799,11 @@ class Server:
         impronta = hashlib.sha256(tok.encode()).hexdigest()
         sessioni = impostazioni.carica().get("web_sessioni") or {}
         ora = time.time()
+        from core import profili
+        identificativo = profili.id_attivo()
         return any(secrets.compare_digest(impronta, k) and isinstance(v, dict)
-                   and _numero(v.get("scadenza")) > ora for k, v in sessioni.items())
+                   and _numero(v.get("scadenza")) > ora
+                   and v.get("profilo", "principale") == identificativo for k, v in sessioni.items())
 
     @staticmethod
     def _file_tentativi_pin():
@@ -876,13 +879,15 @@ class Server:
             except OSError:
                 logging.exception("salvataggio stato PIN")
                 return None, "Accesso temporaneamente non disponibile."
+        from core import profili
+        identificativo = profili.id_attivo()
         tok = secrets.token_urlsafe(32)
         def aggiungi_sessione(sessioni):
             sessioni = {k: v for k, v in sessioni.items()
                         if isinstance(v, dict) and _numero(v.get("scadenza")) > ora}
             # Nel file resta solo l'impronta, senza il token di accesso.
             sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {
-                "nome": str(nome or "Telefono")[:300], "modo": modo,
+                "nome": str(nome or "Telefono")[:300], "modo": modo, "profilo": identificativo,
                 "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
                 "scadenza": ora + 30 * 24 * 3600,
             }

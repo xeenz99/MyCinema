@@ -1883,13 +1883,21 @@ def crea_collezioni(saghe, log=print, stop=None):
 
 
 # --------------------------------------------------------------------------- Jellyfin: guarda su un'altra app
+def _sessioni_account(token, uid, secondi):
+    """Jellyfin può elencare sessioni controllabili di altri account, soprattutto con un amministratore."""
+    if not uid:
+        return []
+    righe = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds={secondi}",
+                       token=token, timeout=10) or []
+    return [s for s in righe if isinstance(s, dict) and s.get("Id") and s.get("UserId") == uid]
+
+
 def dispositivi_jellyfin():
     """Le app Jellyfin aperte adesso che si possono comandare (TV, telefoni, browser).
     [{"sessione", "nome", "app", "sta_guardando"}]"""
     tok = _token()
     uid = _id_utente(tok)
-    sessioni = _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=900", token=tok,
-                          timeout=10) or []
+    sessioni = _sessioni_account(tok, uid, 900)
     out = []
     for s in sessioni:
         if not s.get("SupportsRemoteControl") or s.get("Client") == "MyCinema":
@@ -2051,12 +2059,17 @@ def id_elemento(percorso):
 
 def riproduci_su(sessione, percorso):
     """Fa partire il file sull'app Jellyfin scelta (dal punto in cui eri arrivato, se l'avevi iniziato)."""
-    tok = _token()
-    item = id_elemento(percorso)
-    if not item:
-        raise RuntimeError("Jellyfin non conosce ancora questo file: premi «Aggiorna librerie» e riprova tra poco")
-    _richiesta("POST", f"/Sessions/{sessione}/Playing?playCommand=PlayNow&itemIds={item}", token=tok, timeout=15)
-    return item
+    with profili.mantieni_attivo():
+        tok = _token()
+        uid = _id_utente(tok)
+        item = id_elemento(percorso)
+        if not item:
+            raise RuntimeError("Jellyfin non conosce ancora questo file: premi «Aggiorna librerie» e riprova tra poco")
+        if not any(s["Id"] == sessione and s.get("SupportsRemoteControl")
+                   for s in _sessioni_account(tok, uid, 900)):
+            raise RuntimeError("Il dispositivo non appartiene all'account Jellyfin attivo.")
+        _richiesta("POST", f"/Sessions/{sessione}/Playing?playCommand=PlayNow&itemIds={item}", token=tok, timeout=15)
+        return item
 
 
 def in_riproduzione():
@@ -2064,8 +2077,7 @@ def in_riproduzione():
     tok = _token()
     uid = _id_utente(tok)
     out = []
-    for x in _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
-                        timeout=10) or []:
+    for x in _sessioni_account(tok, uid, 300):
         np_ = x.get("NowPlayingItem")
         if not np_ or x.get("Client") == "MyCinema":
             continue
@@ -2080,22 +2092,29 @@ def in_riproduzione():
 def sposta(da, a):
     """Passa quello che si sta guardando dal dispositivo «da» al dispositivo «a», dallo stesso punto.
     da: voce di in_riproduzione(); a: sessione di destinazione."""
-    tok = _token()
-    q = urllib.parse.urlencode({"playCommand": "PlayNow", "itemIds": da["item"],
-                                "startPositionTicks": max(int(da["posizione"]) - 30_000_000, 0)})  # 3 s prima
-    _richiesta("POST", f"/Sessions/{a}/Playing?{q}", token=tok, timeout=15)
-    try:
-        _richiesta("POST", f"/Sessions/{da['sessione']}/Playing/Stop", token=tok, timeout=10)
-    except Exception:
-        pass
+    with profili.mantieni_attivo():
+        tok = _token()
+        uid = _id_utente(tok)
+        sessioni = {s["Id"]: s for s in _sessioni_account(tok, uid, 900)}
+        origine, destinazione = sessioni.get(da["sessione"]), sessioni.get(a)
+        if (not origine or not destinazione or not destinazione.get("SupportsRemoteControl")
+                or (origine.get("NowPlayingItem") or {}).get("Id") != da["item"] or a == da["sessione"]):
+            raise RuntimeError("Il dispositivo o la riproduzione non corrispondono più all'account attivo.")
+        posizione = (origine.get("PlayState") or {}).get("PositionTicks") or 0
+        q = urllib.parse.urlencode({"playCommand": "PlayNow", "itemIds": da["item"],
+                                    "startPositionTicks": max(int(posizione) - 30_000_000, 0)})
+        _richiesta("POST", f"/Sessions/{a}/Playing?{q}", token=tok, timeout=15)
+        try:
+            _richiesta("POST", f"/Sessions/{da['sessione']}/Playing/Stop", token=tok, timeout=10)
+        except Exception:
+            pass
 
 
 # --------------------------------------------------------------------------- «ti sei addormentato?»
 def sessioni_complete():
     tok = _token()
     uid = _id_utente(tok)
-    return _richiesta("GET", f"/Sessions?controllableByUserId={uid}&activeWithinSeconds=300", token=tok,
-                      timeout=10) or []
+    return _sessioni_account(tok, uid, 300)
 
 
 def chiedi_se_sveglio(sessione, titolo):

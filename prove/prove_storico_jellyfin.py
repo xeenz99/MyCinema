@@ -410,6 +410,22 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
                 streaming._sincronizza_profilo_non_attivo(self.b)
         self.assertEqual(file.read_bytes(), b'{"serie":')
 
+    def test_dispositivi_di_altro_account_non_sono_comandabili(self):
+        sessioni = [{"Id": "tv-a", "UserId": "utente-a", "SupportsRemoteControl": True},
+                    {"Id": "tv-b", "UserId": "utente-b", "SupportsRemoteControl": True},
+                    {"Id": "ignoto", "SupportsRemoteControl": True}]
+        with patch.object(streaming, "_token", return_value="token-a"), \
+                patch.object(streaming, "_id_utente", return_value="utente-a"), \
+                patch.object(streaming, "id_elemento", return_value="episodio"), \
+                patch.object(streaming, "_richiesta", return_value=sessioni) as rete:
+            self.assertEqual([d["sessione"] for d in streaming.dispositivi_jellyfin()], ["tv-a"])
+            with self.assertRaisesRegex(RuntimeError, "account"):
+                streaming.riproduci_su("tv-b", "campione.mkv")
+            self.assertTrue(all(c.args[0] == "GET" for c in rete.call_args_list))
+            streaming.riproduci_su("tv-a", "campione.mkv")
+            self.assertEqual(rete.call_args.args[0], "POST")
+            self.assertIn("/Sessions/tv-a/Playing?", rete.call_args.args[1])
+
     def test_scheduler_limita_le_richieste_e_ruota_i_profili(self):
         terzo = streaming.profili.crea("Profilo C", "utente-c", "utente-c")["id"]
         with patch.object(streaming, "_sync_profili_ultimo", float("-inf")), \

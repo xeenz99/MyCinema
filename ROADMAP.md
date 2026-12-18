@@ -5,44 +5,46 @@
 
 ## Operazione beta.20 · 34 interventi approvati (18/12/2026)
 
-Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). Sviluppo autorizzato; pubblicazione richiede autorizzazione specifica quando pronta. Percentuali basate solo sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
+Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). Sviluppo e pubblicazione beta.20 autorizzati, solo dopo tutti i gate obbligatori. Candidata non ancora preparata. Consegna al 10%: ramo separato codex/beta20-stabilizzazione. Percentuali basate solo sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
 
 | Intervento | Descrizione | Fase | Stato iniziale / evidenza |
 |---|---|---|---|
-| P1.01 | Integrità storico Jellyfin e identità | A | Integrata parzialmente; riconciliazione verificata in precedenza, nuove prove sottrazioni. |
-| P1.02 | Progressi e chiusura sessioni player | A | Già integrate correzioni ordine eventi; riesame dipendenze P1.13. |
-| P1.03 | Registro TMDB e isolamento SQLite | A | Integrata; backup e riferimento SQLite già collaudati; riesame dei rischi residui. |
-| P1.04 | Profili non attivi | B | Recupero 7bc76d7 e sottrazioni con inventari validati. |
-| P1.05 | Account Jellyfin per dispositivo | B | Da implementare/verificare. |
-| P1.06 | Streaming simultaneo e isolamento | B | Capacità 3 protetta in beta.19; isolamento profili da verificare. |
-| P1.07 | Accesso remoto e sessioni web | C | Integrata transazione e revoca; riesame dei controlli pertinenti. |
-| P1.08 | WebView Android | C | AndroidX integrato e compilato; verifica fisica pendente. |
-| P1.09 | Integrità aggiornamenti/pacchetti | C | Hash EXE e continuità APK verificati beta.19; provenienza e recupero da completare. |
-| P1.10 | Recupero aggiornamento dopo arresto | C | Da implementare. |
-| P1.11 | Junior High non distruttivo | A | Diagnosi GET in sola lettura pendente. |
-| P1.12 | Episodi indisponibili fino al riavvio | A | Causa da riprodurre. |
-| P1.13 | Seek e Riprova | A/D | Regressioni precedenti integrate; nuovo riscontro pendente. |
-| P1.14 | Ripresa errata e reset | A | Correzioni beta.17–19 integrate; verificare nuove dipendenze. |
-| P1.15 | Progresso Jellyfin → MyCinema | A | Mr. Robot 900 s visibile solo dopo riavvio: lettura lato server non attivata dalla UI, nuova revisione e rilettura 10 s in 25b12b2. |
-| P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Cache sottrazioni 30 min e mancata lettura: invalidazione su perdita di ID positivo in 25b12b2; necessaria conferma non visto esplicita. |
-| P2.01 | Diagnostica player e TV | D | Collaudi fisici pendenti. |
-| P2.02 | Fullscreen Safari iPhone | D | Verifica fisica e correzione pertinente. |
-| P2.03 | Sincronizzazione lingua | E | Da verificare. |
-| P2.04 | Overlay caricamento/Riprova/player | D | Da verificare. |
-| P2.05 | Flash Home e scheda serie | D | Aggiornamenti parziali integrati; verificare effetti della nuova revisione. |
-| P2.06 | Intermittenza UI 390 px | E | CI beta.19 verde; monitorare senza indebolire. |
-| P2.07 | Conteggio episodi futuri | E | Sakamoto Days 22/23, correggere denominatore. |
-| P2.08 | Selezione blu e drag PC | D | Da implementare. |
-| P2.09 | PiP Windows indipendente | D | Da implementare. |
-| P2.10 | Latenza calendario | E | Misurare e ridurre richieste. |
-| P2.11 | Calendario Android/iPhone | E | Da correggere layout condiviso. |
-| P2.12 | Spazio nero Safari | E | Correzione beta.19 insufficiente, collaudo fisico. |
-| P2.13 | Flash fine backup | E | Backup corretto, eliminare ridisegno. |
-| P2.14 | Menu Altro Android tagliato | E | Da correggere. |
-| P2.15 | Filtri e pulsanti mobile | E | Da correggere. |
-| P4.04 | Stato delle tue serie | E | Separare produzione e visione, layout uniforme. |
-| P4.05 | Player PC uniforme | D | Titolo e controlli sovrapposti. |
-| P5.05 | Riavvia MyCinema | E | Riavvio sicuro senza Jellyfin. |
+| P1.01 | Integrità storico Jellyfin e identità | A | Parziale: 25b12b2, b73dff5, 9b50bd0; copia positiva, reset, lettura sicura e marcatura accodata. CI finale da fare. |
+| P1.02 | Progressi e chiusura sessioni player | A | Integrata in precedenza, nuove regressioni player da convalidare sulla base attuale. |
+| P1.03 | Registro TMDB e isolamento SQLite | A | 🟢 Completata: ripristino registro TMDB e isolamento SQLite già collaudati in 73fdcb0 e bc83a89; nessuna regressione specifica segnalata. |
+| P1.04 | Profili non attivi | B | Parziale: 939c2e4, 399cd88 e 9b50bd0; storico non attivi, sottrazioni esplicite, pendenti rinomina protetti. Test locali verdi; CI finale pendente. |
+| P1.05 | Account Jellyfin per dispositivo | B | Parziale: ce2ec43, db2f1f1; UserId verificato, sessioni per account, priorità a sessioni terminate. Collaudo multiprofilo pendente. |
+| P1.06 | Streaming simultaneo e isolamento | B | Parziale: limite sessioni già verde beta.19; nuova protezione per profili e comandi ce2ec43/db2f1f1. Verifica fisica e CI pendenti. |
+| P1.07 | Accesso remoto e sessioni web | C | Parziale: sessioni vincolate al profilo, legacy limitato al principale; prove sicurezza locali verdi. Riesame e CI pendenti. |
+| P1.08 | WebView Android | C | Integrato AndroidX già compilato; verifica APK candidata/emulatore e dispositivo pendente. |
+| P1.09 | Integrità aggiornamenti/pacchetti | C | Parziale: 3792c12; URL vincolato a repository/tag, hash EXE; test locali verdi. Firma APK della candidata da verificare. |
+| P1.10 | Recupero aggiornamento dopo arresto | C | Parziale: d317f52; recupero idempotente dopo arresto simulato, test locale verde. CI da acquisire. |
+| P1.11 | Junior High non distruttivo | A | 🟢 Completata diagnosi GET 18/12: originale TMDB 1429 con 47 episodi, Junior High 63510 con zero episodi e visto. Entità distinte; nessuna modifica. |
+| P1.12 | Episodi indisponibili fino al riavvio | A | Parziale: 7fe7d18; ricerca esatta fallback e nuova lettura libreria su tentativo noto. 67 prove player locali verdi; causa domestica da confermare. |
+| P1.13 | Seek e Riprova | A/D | Parziale: d141e1b; generazione flusso e annullamento listener obsoleti; test Node verdi. Riproduzione e seek reali pendenti. |
+| P1.14 | Ripresa errata e reset | A | Parziale: precedenti correzioni reset + b73dff5; conferme esplicite e alias, test locali verdi. CI pendente. |
+| P1.15 | Progresso Jellyfin → MyCinema | A | Parziale: 25b12b2, 61e279e, 9b50bd0; /api/visione con revisione, lettura ogni 10 s e client 5 s; conflitto del clock sul runner corretto. Riscontro Mr. Robot e CI pendenti. |
+| P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Parziale: 25b12b2, b73dff5; invalidazione dopo perdita ID positivo, sottrazioni provate e marcatura manuale protetta prima della conferma. CI e prova reale pendenti. |
+| P2.01 | Diagnostica player e TV | D | Parziale: diagnostica e protezioni esistenti, nuova verifica TV fisica mancante. |
+| P2.02 | Fullscreen Safari iPhone | D | Parziale: fallback webkitEnterFullscreen, prova fisica iPhone pendente. |
+| P2.03 | Sincronizzazione lingua | E | Integrata sincronizzazione tramite stato e rispetto della riproduzione, test esistenti verdi; verifica interdispositivo pendente. |
+| P2.04 | Overlay caricamento/Riprova/player | D | Parziale: esclusione comandi in errore e callback vecchi; fixture corretta db2f1f1, ripetere CI. |
+| P2.05 | Flash Home e scheda serie | D | Parziale: nuove revisioni silenziose; controllare flash e scroll in CI e su dispositivi. |
+| P2.06 | Intermittenza UI 390 px | E | CI beta.19 390 verde; monitorare nuova suite senza ridurre copertura. |
+| P2.07 | Conteggio episodi futuri | E | Parziale: 61e279e; ultimo episodio trasmesso, conteggi e archivio TMDB, test 22/23 verdi localmente. Riesame concorrenza archivio e CI pendenti. |
+| P2.08 | Selezione blu e drag PC | D | Parziale: d141e1b; user-select e dragstart bloccati, verifica grafica/PC pendente. |
+| P2.09 | PiP Windows indipendente | D | Parziale: 61e279e; PiP video standard e fallback Document PiP senza nuova sessione. WebView2 locale non disponibile (modulo webview assente), verificare supporto reale e implementare fallback host se necessario. |
+| P2.10 | Latenza calendario | E | Parziale: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno, test Node entro 1 s. Misura reale Android pendente. |
+| P2.11 | Calendario Android/iPhone | E | Parziale: 61e279e; griglia modale, locandine e badge, controlli per giorno. Grafica reale e CI pendenti. |
+| P2.12 | Spazio nero Safari | E | Parziale: db2f1f1; visualViewport Safari standalone. iPhone fisico pendente. |
+| P2.13 | Flash fine backup | E | Parziale: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
+| P2.14 | Menu Altro Android tagliato | E | Parziale: 61e279e; foglio Altro con viewport dinamica e offset barra. Android fisico pendente. |
+| P2.15 | Filtri e pulsanti mobile | E | Parziale: 61e279e; dimensioni e wrapping filtri/pulsanti. Verifica 390/412 e reale pendente. |
+| P4.04 | Stato delle tue serie | E | Parziale: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. |
+| P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
+| P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
+
+Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice db2f1f1; collaudo del ramo separato da acquisire.
 
 ## Beta.19 · stabilizzazione pubblicata (18/12/2026)
 

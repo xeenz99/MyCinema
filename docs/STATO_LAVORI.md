@@ -24,6 +24,8 @@
 
 - P1 collaudo 18/12/2026 01:50: utente guarda Attack on Titan E05; Jellyfin TV mostra E05 prima di E01 (E01 con spunta visto), MyCinema scheda propone E01 con 4 min residui e 3/25 visti. Pendente prioritario: verificare ordinamento Resume, deduplicazione e selezione Home/scheda; regressione con due riprese della stessa serie e una già vista. Non alterare storico; nessun intervento domestico durante visione. Causa non confermata.
 
+- GET domestico 18/12: Resume contiene soltanto Attack on Titan E01 già visto (1288 s); NextUp E07 a zero, Dexter E01 a zero. Il filtro esistente esclude Dexter sui dati reali. Nessuna scrittura a Jellyfin. Scelta condivisa Home/scheda privilegia ripresa non conclusa, poi NextUp, poi ripresa vista residua; progressi originali conservati, 7 prove locali verdi. CI pendente.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

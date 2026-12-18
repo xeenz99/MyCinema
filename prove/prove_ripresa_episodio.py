@@ -89,6 +89,26 @@ class ProveRipresaEpisodio(unittest.TestCase):
             self.assertEqual(dati._episodio_a_meta(serie), (1, 3, 60, None))
 
 
+    def test_ripresa_vista_residua_non_prevale_su_visione_o_prossimo(self):
+        serie = {"nome": "Serie di prova", "locale": {1: {1: "ep1", 5: "ep5", 7: "ep7"}}}
+        def voce(ep, visto, posizione):
+            return dict(tipo="episodio", serie=serie["nome"], stagione=1, episodio=ep,
+                        visto=visto, posizione_s=posizione, percentuale=20)
+        residua = voce(1, True, 1288)
+        attiva = voce(5, False, 120)
+        prossimo = voce(7, False, 0)
+        archivio = SimpleNamespace(analisi=[serie], attivita={"continua": [residua, attiva], "prossimi": [prossimo]})
+        dati = Dati(None)
+        with patch.object(dati, "arc", return_value=archivio), \
+                patch("core.visti.voci_continua", side_effect=lambda att: att["continua"] + att["prossimi"]):
+            self.assertEqual(dati._episodio_a_meta(serie)[:2], (1, 5))
+            archivio.attivita["continua"] = [residua]
+            self.assertIsNone(dati._episodio_a_meta(serie))
+            self.assertIs(dati._scelta_ripresa(serie)[0], prossimo)
+            archivio.attivita["prossimi"] = []
+            self.assertIs(dati._scelta_ripresa(serie)[0], residua)
+        self.assertEqual(residua["posizione_s"], 1288)
+
     def test_data_assente_o_non_valida_non_toglie_la_ripresa(self):
         eventi = [self.episodio(8, "malformata", 10), self.episodio(9, None, 20)]
         ordinati = sorted(eventi, key=streaming._ultima_riproduzione, reverse=True)

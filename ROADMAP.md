@@ -8,8 +8,8 @@
 | Priorità | Correzione | Stato e prossimo passo |
 |---|---|---|
 | P1 | Attack on Titan | Collaudo utente positivo: E03 visto, E02 non visto coerente con reset locale; nuovi episodi confermati come visti secondo utente. Preservare storico; eventuale modifica solo su decisione esplicita. |
-| P1 | Attack on Titan: ripresa episodio errato | Collaudo 01:50: Jellyfin TV mostra E05 prima di E01 (quest'ultimo con spunta visto); scheda MyCinema propone E01, 4 min residui. Verificare ordinamento, deduplicazione e selezione condivisa Home/scheda con due Resume della stessa serie. |
-| P1 | Dexter in Continua a guardare | CI verde; riesame e collaudo reale pendenti. |
+| P1 | Attack on Titan: ripresa episodio errato | Collaudo 01:50: Jellyfin TV mostra E05 prima di E01 (quest'ultimo con spunta visto); scheda MyCinema propone E01, 4 min residui. GET conferma E01 visto residuo e NextUp E07; scelta condivisa privilegia ripresa non conclusa o NextUp, conserva riprese residue. 7 regressioni locali verdi; CI e riscontro interfaccia pendenti. |
+| P1 | Dexter in Continua a guardare | CI verde; filtro applicato alla risposta GET reale esclude Dexter. Verifica UI pendente. |
 | P2 | Ritardo Home e flash grafico | CI verde; individuata ricostruzione integrale della Home anche per aggiornamento della sola ripresa. Pendente Codex: aggiornamento parziale e regressione DOM; collaudo reale pendente. |
 | P2 | Intermittenza grafica 390 px | Retry CI 50186238952 verde; misuratore e CSS localizzati. Pendente Codex: riproduzione e diagnostica stile/layout, senza ridurre soglie. |
 | P4 | Pausa durante trascinamento | CI cumulativa verde al retry; collaudo reale pendente. |

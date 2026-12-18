@@ -209,7 +209,9 @@ class Dati:
         continua, gia = [], set()
         att = a.attivita or {}
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
-        for v in visti.voci_continua(att, d):
+        voci = visti.voci_continua(att, d)
+        scelte = self._scelte_ripresa_serie(per_nome_serie, att, voci)
+        for v in voci:
             if v["tipo"] == "episodio":
                 s = self._serie_della_ripresa(per_nome_serie, v)
                 if not s:
@@ -217,9 +219,10 @@ class Dati:
                 # una sola scheda per serie: prima arrivano gli episodi a metà («continua»), poi i «prossimi» di
                 # Jellyfin; se stai guardando E14 non deve comparire anche E15
                 k = ("s", self._id_serie(s))
-                if k in gia:
+                if k in gia or id(s) not in scelte:
                     continue
                 gia.add(k)
+                v, _, _ = scelte[id(s)]
                 b = per_id[self._id_serie(s)]
                 b["in_riproduzione"] = bool(v.get("percentuale"))
                 continua.append({"tipo": "episodio", "serie": b["id"], "titolo": b["titolo"], "st": v["stagione"],
@@ -434,23 +437,45 @@ class Dati:
         ]
         return compatibili[0] if len(compatibili) == 1 else None
 
-    def _episodio_a_meta(self, s):
-        """(stagione, episodio, percentuale, minuti rimasti) della ripresa riproducibile più recente."""
-        a = self.arc()
-        voci = (a.attivita or {}).get("continua") or []
-        if not voci:
-            return None
-        indice = self._indice_serie_per_ripresa(a.analisi or [])
+    def _scelte_ripresa_serie(self, indice, attivita, voci):
+        """Un'unica scelta per Home e scheda, senza cambiare i progressi Jellyfin."""
+        riprese = {id(v) for v in attivita.get("continua") or []}
+        scelte = {}
         for voce in voci:
             if voce.get("tipo") != "episodio":
                 continue
-            try:
-                st, ep = int(voce["stagione"]), int(voce["episodio"])
-                percentuale = float(voce.get("percentuale") or 0)
-            except (KeyError, TypeError, ValueError):
+            serie = self._serie_della_ripresa(indice, voce)
+            if serie is None:
                 continue
-            if ep in s["locale"].get(st, {}) and self._serie_della_ripresa(indice, voce) is s:
-                return st, ep, percentuale, voce.get("minuti_restanti")
+            st, ep = voce.get("stagione"), voce.get("episodio")
+            if type(st) is not int or type(ep) is not int:
+                continue
+            ripresa = id(voce) in riprese
+            disponibile = bool(serie["locale"].get(st, {}).get(ep))
+            # Una ripresa di un episodio già visto può essere residua: prima
+            # la visione in corso non conclusa, poi l'episodio successivo.
+            priorita = 0 if ripresa and not voce.get("visto") else 2 if ripresa else 1
+            peso = (not disponibile, priorita)
+            sid = id(serie)
+            if sid not in scelte or peso < scelte[sid][2]:
+                scelte[sid] = (voce, ripresa, peso)
+        return scelte
+
+    def _scelta_ripresa(self, s):
+        from core import visti
+        a = self.arc()
+        att = a.attivita or {}
+        voci = visti.voci_continua(att) if att.get("prossimi") else att.get("continua") or []
+        indice = self._indice_serie_per_ripresa(a.analisi or [])
+        scelta = self._scelte_ripresa_serie(indice, att, voci).get(id(s))
+        return scelta if scelta and not scelta[2][0] else None
+
+    def _episodio_a_meta(self, s, scelta=None):
+        """(stagione, episodio, percentuale, minuti rimasti) della ripresa selezionata."""
+        scelta = scelta if scelta is not None else self._scelta_ripresa(s)
+        if scelta and scelta[1]:
+            voce = scelta[0]
+            return voce["stagione"], voce["episodio"], float(voce.get("percentuale") or 0), voce.get("minuti_restanti")
         return None
 
     def serie(self, sid):
@@ -495,7 +520,12 @@ class Dati:
                              "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})
         # Un episodio lasciato a metà (in Jellyfin, da qualsiasi dispositivo) vale più del «primo non visto»:
         # «Continua» deve riprendere da lì, anche se MyCinema lo ha già segnato come visto.
-        a_meta = self._episodio_a_meta(s)
+        scelta = self._scelta_ripresa(s)
+        a_meta = self._episodio_a_meta(s, scelta) if scelta else None
+        if scelta and not scelta[1]:
+            voce = scelta[0]
+            e = per_st.get(voce["stagione"], {}).get(voce["episodio"], {})
+            prossimo_da_vedere = {"st": voce["stagione"], "ep": voce["episodio"], "titolo": e.get("name") or ""}
         if a_meta:
             e = per_st.get(a_meta[0], {}).get(a_meta[1], {})
             prossimo_da_vedere = {"st": a_meta[0], "ep": a_meta[1], "titolo": e.get("name") or "", "a_meta": True}

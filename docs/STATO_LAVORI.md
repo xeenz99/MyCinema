@@ -10,6 +10,14 @@
 - P4 `8611178`: pausa durante trascinamento e ripresa soltanto se era in riproduzione, stessa sessione. Due prove Node verdi; [CI cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50186238952) fallita solo web 390 px: `04_film@390`, Correggi identificazione alto 21 px; Windows, web412, schermate e giro verdi. [Lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50186239081) verde; APK/installer saltati. Causa grafica non provata; non ridurre controlli.
 - Subentro ChatGPT: remoto verificato su `a5d4b6a`. Log job `154771725554` conferma `04_film@390`: `button#b-identificazione` 155 × 21 px; presenti anche timeout PowerShell non bloccanti, nesso causale non provato. Richiesto retry del solo job fallito, accettato: [CI 50186238952, tentativo 2](https://github.com/xeenz99/MyCinema/actions/runs/50186238952/attempts/2) in corso, bloccante per la validazione cumulativa di `8611178`. Prossimo V: acquisire esito; se fallisce ancora, diagnosticare CSS e prontezza DOM senza ridurre soglie. Se verde, registrare intermittenza non risolta e proseguire con riesame delle correzioni e collaudo fisico quando possibile. Nessuna modifica applicativa, al gate o al server domestico.
 
+
+### Aggiornamento operativo — 18/12/2026
+
+- Retry CI 50186238952: 7/7 job eseguiti verdi, APK e installer esclusi. Intermittenza 390 px non risolta.
+- Analizzato `prove/foto_web.py`: viewport verificato, controlli dimensionali e mutazione Raccolta conservati. Misuratore JS non ancora localizzato; ricerca disponibile limitata al ramo predefinito.
+- Pendente prioritario Codex: localizzare il misuratore sul checkout hardening, verificare CSS e prontezza DOM/font, riprodurre in ambiente isolato e aggiungere diagnostica/regressione senza ridurre soglie né alterare workflow. Nessuna prova domestica durante visione.
+- Prossimo passo ChatGPT: riesame indipendente delle correzioni già integrate; mantenere i collaudi fisici pendenti. Nessuna nuova beta autorizzata.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

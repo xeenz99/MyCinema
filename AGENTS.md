@@ -2,7 +2,7 @@
 Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision).
 
 ## Execution & Token Economy
-- **Triggers:** On `continua`, `V`, or `v`, execute the next batch (max 2–3 items from `ROADMAP.md`) recorded in `docs/STATO_LAVORI.md`, then update the checkpoint and stop for a clean session reset (or stop earlier on completion, quota limit, blocker, or required user decision).
+- **Triggers:** On `continua`, `V`, or `v`, run `git fetch origin` and sync `AGENTS.md`, `ROADMAP.md`, and `docs/STATO_LAVORI.md` from `origin/hardening/stabilita-1.7.x` (without overwriting uncommitted local work), then execute the next batch (max 2–3 items from `ROADMAP.md`) recorded in `docs/STATO_LAVORI.md`, update the checkpoint, and stop for a clean session reset (or stop earlier on completion, quota limit, blocker, or required user decision).
 - **Output:** Minimal direct answers. Zero prose, zero step-by-step narration, zero repeated summaries.
 - **Efficiency:** Read only files relevant to the current task; reuse valid evidence; batch compatible edits before pushing; never re-run already valid checks.
 - **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.

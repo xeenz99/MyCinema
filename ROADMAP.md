@@ -55,7 +55,7 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 - Prove isolate di limiti, idempotenza, errori, concorrenza e conservazione dati; collaudo TV reale di titolo, stagione/episodio, pulsanti e descrizione senza clipping, storico invariato. Nessuna modifica invasiva durante la visione domestica.
 - Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
 
-### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione)
+### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
 - **Lotto 1 (CI & Storico/Sync):** Verifica CI `db2f1f1` su `codex/beta20-stabilizzazione`, `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`.
 - **Lotto 2 (Dati & Concorrenza `core/`):** `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio).
 - **Lotto 3 (Multiprofilo, Accessi & Update):** `P1.04`, `P1.05`, `P1.06`, `P1.07` + `P1.08`, `P1.09`, `P1.10`.

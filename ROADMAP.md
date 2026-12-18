@@ -2,6 +2,19 @@
 
 **Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
+
+## Correzioni temporanee attive — collaudo beta.17
+
+| Priorità | Correzione | Stato e prossimo passo |
+|---|---|---|
+| P1 | Attack on Titan | Reset locale confermato; preservare lo storico, eventuale modifica solo su decisione esplicita dell'utente. |
+| P1 | Dexter in Continua a guardare | CI verde; riesame e collaudo reale pendenti. |
+| P2 | Ritardo Home e flash grafico | CI verde; misurazione reale e verifica grafica pendenti. |
+| P2 | Intermittenza grafica 390 px | Retry CI 50186238952 verde; causa non provata, non ridurre soglie. |
+| P4 | Pausa durante trascinamento | CI cumulativa verde al retry; collaudo reale pendente. |
+
+Rimuovere le voci dopo risoluzione e collaudo, mantenendo lo storico sottostante. Durante la visione Jellyfin eseguire solo verifiche non invasive; recuperare i collaudi fisici al prossimo avvio di Codex compatibile.
+
 ## Candidata beta.15 · decisione separata
 
 La [beta.15](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.15) è stata pubblicata il 17/12 sul commit `bee09f4` con anticipo autorizzato. Comprende la riconciliazione dei duplicati TMDB e tre correzioni del traguardo A. [#1096](https://github.com/xeenz99/MyCinema/actions/runs/50043565802) ha 12/12 job verdi e i download pubblici coincidono con i pacchetti collaudati. La precedente candidata `144dc8b` resta su [archivio/beta.15-pre-traguardo-a](https://github.com/xeenz99/MyCinema/tree/archivio/beta.15-pre-traguardo-a).

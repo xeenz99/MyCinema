@@ -7,7 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from prove.selettore_sviluppo import GRUPPI, GRAFICA, aggiungi_gruppi, piano_git, percorsi_git, seleziona
+from prove.selettore_sviluppo import (
+    GRUPPI, GRAFICA, aggiungi_gruppi, piano_git, percorsi_git, prove_selezionate, seleziona,
+)
 
 
 class ProveSelettoreSviluppo(unittest.TestCase):
@@ -193,6 +195,65 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                    side_effect=subprocess.CalledProcessError(1, ["git"])):
             self.assert_full(piano_git("a" * 40, "b" * 40)[0], completa=True)
         self.assert_full(piano_git("0" * 40, "b" * 40)[0], completa=True)
+
+    def test_unitari_dipendenze_transitive_e_script_senza_duplicati(self):
+        with tempfile.TemporaryDirectory() as cartella:
+            radice = Path(cartella)
+            unitario = '\nimport unittest\nclass Test(unittest.TestCase): pass\nif __name__ == "__main__": pass\n'
+            script = '\nif __name__ == "__main__": pass\n'
+            file = {
+                "core/streaming.py": "from core import player\n",
+                "core/player.py": "from . import streaming\n",
+                "prove/prove_player.py": "from core.player import gestore" + unitario,
+                "prove/prove_ripresa_episodio.py": "def leggi():\n    from core import player" + unitario,
+                "prove/prove_backup.py": "from core import streaming" + unitario,
+                "prove/prove_sincronia.py": "from core import player" + script,
+                "prove/prove_centro_controllo.py": "from core import streaming" + script,
+                "prove/prove_diagnostica.py": script,
+                "prove/prove_player_sessione_web.py": unitario,
+                "prove/prove_sintassi.py": unitario,
+                "prove/prove_launcher.py": unitario,
+                "prove/prove_accessibilita_web.py": 'CSS = "app.css"' + unitario,
+            }
+            for nome, testo in file.items():
+                percorso = radice / nome
+                percorso.parent.mkdir(parents=True, exist_ok=True)
+                percorso.write_text(testo, encoding="utf-8")
+
+            percorsi = ["core/streaming.py"]
+            piano = seleziona(percorsi)
+            unitari, script_extra = prove_selezionate(percorsi, piano, radice)
+            self.assertCountEqual(unitari, (
+                "prove.prove_player", "prove.prove_ripresa_episodio",
+                "prove.prove_player_sessione_web", "prove.prove_sintassi",
+            ))
+            self.assertCountEqual(script_extra, ("prove.prove_centro_controllo", "prove.prove_diagnostica"))
+            self.assert_gruppi(piano, ("backup", "sync"), GRAFICA)
+
+            grafica = ["ui_web/app.css"]
+            piano = seleziona(grafica)
+            unitari, script_extra = prove_selezionate(grafica, piano, radice)
+            self.assertEqual(unitari, ["prove.prove_accessibilita_web"])
+            self.assertEqual(script_extra, [])
+            self.assert_gruppi(piano, GRAFICA, ("web_security",))
+
+            completo, script_extra = prove_selezionate([], seleziona([], manuale=True), radice)
+            self.assertCountEqual(completo, [f.replace("/", ".").removesuffix(".py")
+                                            for f, t in file.items() if "unittest.TestCase" in t])
+            self.assertEqual(script_extra, [])
+
+    def test_piano_reale_lotto2_senza_grafica_e_con_prove_dati(self):
+        radice = Path(__file__).resolve().parents[1]
+        percorsi = ["core/tmdb.py", "core/streaming.py"]
+        piano = seleziona(percorsi)
+        unitari, script = prove_selezionate(percorsi, piano, radice)
+        self.assertFalse(piano["full"])
+        self.assert_gruppi(piano, ("sync", "backup", "restore", "sqlite", "web_security", "web_generi"), GRAFICA)
+        self.assertTrue({"prove.prove_identificazione_tmdb", "prove.prove_ripresa_episodio",
+                         "prove.prove_storico_jellyfin", "prove.prove_player_sessione_web"} <= set(unitari))
+        self.assertIn("prove.prove_catalogo", script)
+        self.assertNotIn("prove.prove_sicurezza_ui_web", script)  # eseguita dallo step web_security
+        self.assertNotIn("prove.prove_backup", unitari)  # eseguita dallo step backup
 
 
 if __name__ == "__main__":

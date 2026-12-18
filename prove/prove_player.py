@@ -321,6 +321,8 @@ class ProvePlayer(unittest.TestCase):
         chiave = os.path.normcase(os.path.abspath(percorso))
         vecchio = {"t": time.time() - 30, "percorsi": {chiave: "vecchio"}}
         nuovo = {"t": time.time(), "percorsi": {"altro-file": "nuovo"}}
+        self.enterContext(patch.object(streaming, "_rinnovi_404", {}))
+        cerca = self.enterContext(patch.object(streaming, "_cerca_id_percorso", return_value=None))
         with patch.object(streaming, "_token", return_value="token"), \
              patch.object(streaming, "_indice_jellyfin", side_effect=[vecchio, nuovo]) as indice:
             self.assertIsNone(streaming._rinnova_id_percorso(percorso, "vecchio", "token"))
@@ -330,6 +332,70 @@ class ProvePlayer(unittest.TestCase):
              patch.object(streaming, "_indice_jellyfin", return_value=vecchio) as indice:
             self.assertIsNone(streaming._rinnova_id_percorso(percorso, "vecchio", "token"))
             indice.assert_called_once_with()
+        self.assertEqual(cerca.call_count, 2)
+
+    def test_rinnovo_404_indice_fresco_cerca_subito_lo_stesso_file(self):
+        from core import streaming
+        import os
+        percorso = r"C:\Media\S01E03.mkv"
+        chiave = os.path.normcase(os.path.abspath(percorso))
+        vecchio = {"t": time.time(), "percorsi": {chiave: "vecchio"}}
+        nuovo = {"t": time.time(), "percorsi": {chiave: "nuovo"}}
+        with patch.object(streaming, "_token", return_value="token"), \
+             patch.object(streaming, "_rinnovi_404", {}), \
+             patch.object(streaming, "_indice_jellyfin", side_effect=[vecchio, nuovo]) as indice, \
+             patch.object(streaming, "_cerca_id_percorso") as cerca:
+            self.assertEqual(streaming._rinnova_id_percorso(percorso, "vecchio", "token"), "nuovo")
+            indice.assert_called_with(forza=True, precedente=vecchio)
+            cerca.assert_not_called()
+
+    def test_rinnovo_404_ricerca_esatta_aggiorna_solo_il_percorso(self):
+        from core import streaming
+        import os
+        percorso = r"C:\Media\S01E03.mkv"
+        chiave = os.path.normcase(os.path.abspath(percorso))
+        ep = ("serie", 1, 3)
+        snapshot = {"t": time.time(), "chiave": ("server", "profilo", b"token"),
+                    "percorsi": {chiave: "vecchio", "altro-file": "altro"},
+                    "episodi": {ep: "vecchio"}, "film": []}
+        with patch.object(streaming, "_token", return_value="token"), \
+             patch.object(streaming, "_rinnovi_404", {}), \
+             patch.object(streaming, "_indice", snapshot), \
+             patch.object(streaming, "_identita_indice", return_value=(snapshot["chiave"], "token", "utente")), \
+             patch.object(streaming, "_indice_jellyfin", side_effect=lambda **_: streaming._indice), \
+             patch.object(streaming, "_cerca_id_percorso", return_value="nuovo") as cerca:
+            self.assertEqual(streaming._rinnova_id_percorso(percorso, "vecchio", "token"), "nuovo")
+            self.assertEqual(streaming._indice["percorsi"], {chiave: "nuovo", "altro-file": "altro"})
+            self.assertIsNone(streaming._indice["episodi"][ep])
+            self.assertEqual(snapshot["percorsi"][chiave], "vecchio")
+            self.assertEqual(streaming._rinnova_id_percorso(percorso, "vecchio", "token"), "nuovo")
+            cerca.assert_called_once_with(percorso)
+
+    def test_ricerca_percorso_usa_server_originario_e_rifiuta_ambiguita(self):
+        from core import streaming
+        percorso = r"C:\Media\S01E03.mkv"
+        chiave = ("http://127.0.0.1:9", "profilo", b"token")
+        altri = {"Id": "altro", "Path": r"C:\Media\altra\S01E03.mkv"}
+        giusto = {"Id": "nuovo", "Path": percorso}
+        with patch.object(streaming, "_identita_indice", return_value=(chiave, "token", "utente")), \
+             patch.object(streaming, "_id_utente", return_value="utente"), \
+             patch.object(streaming, "_richiesta", side_effect=[{"Items": [altri, giusto]},
+                 {"Items": [giusto, dict(giusto, Id="copia")]}]) as richiesta:
+            self.assertEqual(streaming._cerca_id_percorso(percorso), "nuovo")
+            self.assertIsNone(streaming._cerca_id_percorso(percorso))
+            self.assertTrue(all(c.kwargs["server"] == chiave[0] for c in richiesta.call_args_list))
+
+    def test_indice_non_sceglie_un_id_arbitrario_per_lo_stesso_percorso(self):
+        from core import streaming
+        percorso = r"C:\Media\S01E03.mkv"
+        contesto = ("http://127.0.0.1:9", "profilo", b"token")
+        item = {"Id": "uno", "Type": "Episode", "Path": percorso,
+                "SeriesName": "Serie", "ParentIndexNumber": 1, "IndexNumber": 3}
+        with patch.object(streaming, "_indice", {"t": 0, "percorsi": {}, "episodi": {}, "film": []}), \
+             patch.object(streaming, "_identita_indice", return_value=(contesto, "token", "utente")), \
+             patch.object(streaming, "_id_utente", return_value="utente"), \
+             patch.object(streaming, "_elementi", return_value=[item, dict(item, Id="due")]):
+            self.assertIsNone(streaming._id_di({"percorso": percorso}))
 
     def test_versione_predefinita_jellyfin_prima_nella_risposta(self):
         dati = type("D", (), {"percorso": lambda self, c: r"C:\Media\film.mp4"})()

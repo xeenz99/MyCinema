@@ -1955,6 +1955,7 @@ def dispositivi_jellyfin():
 
 _indice = {"t": 0.0, "percorsi": {}, "episodi": {}, "film": []}
 _indice_lock = threading.RLock()
+_rinnovi_404 = {}
 INDICE_VALIDO_S = 600   # la mappa dei file di Jellyfin vale 10 minuti
 INDICE_MISS_PERCORSO_S = 15   # un file appena arrivato può comparire prima del prossimo rinnovo ordinario
 
@@ -1983,14 +1984,20 @@ def _indice_jellyfin(forza=False, precedente=None):
             return _indice
         from core import catalogo, visti
         uid = _id_utente(tok)
+        if _identita_indice()[0] != chiave:
+            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
         q = "Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path&EnableUserData=false&EnableImages=false&EnableTotalRecordCount=false"
         percorsi, episodi, film = {}, {}, []
-        elementi = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True)
+        elementi = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True,
+                             richiedi=lambda m, p: _richiesta(m, p, token=tok, timeout=20, server=chiave[0]))
         for it in elementi:
             if not isinstance(it, dict) or not isinstance(it.get("Id"), str) or not it["Id"]:
                 raise RuntimeError("Elemento Jellyfin non valido nell'indice.")
             if it.get("Path"):
-                percorsi[os.path.normcase(os.path.abspath(it["Path"]))] = it["Id"]
+                percorso = os.path.normcase(os.path.abspath(it["Path"]))
+                precedente_id = percorsi.setdefault(percorso, it["Id"])
+                if precedente_id != it["Id"]:
+                    percorsi[percorso] = None  # più ID per lo stesso file non sono una corrispondenza univoca
             if it.get("Type") == "Episode":
                 stagione, episodio = _numeri_episodio(it)
                 if stagione is not None and episodio is not None:
@@ -2041,17 +2048,44 @@ def _id_di(voce):
 
 def _rinnova_id_percorso(percorso, precedente, token):
     """Dopo un 404 di PlaybackInfo, cerca solo lo stesso file nel profilo corrente."""
+    global _indice
+    server = INDIRIZZO
+    if _token() != token:
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
     with _indice_lock:
-        if _token() != token:
-            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
         ind = _indice_jellyfin()
+        contesto = ind.get("chiave")
         chiave = os.path.normcase(os.path.abspath(percorso))
         trovato = ind["percorsi"].get(chiave)
-        if trovato == precedente and time.time() - ind["t"] > INDICE_MISS_PERCORSO_S:
-            ind = _indice_jellyfin(forza=True, precedente=ind)
-            trovato = ind["percorsi"].get(chiave)
-        if _token() != token:
-            raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+        if trovato == precedente:
+            # Un 404 conferma che l'ID non è più utilizzabile anche se l'indice
+            # è appena stato letto. Limita solo le riletture successive dello stesso ID.
+            adesso = time.monotonic()
+            for k, scadenza in list(_rinnovi_404.items()):
+                if scadenza <= adesso:
+                    _rinnovi_404.pop(k)
+            rinnovo = (contesto, chiave, precedente)
+            if rinnovo not in _rinnovi_404:
+                ind = _indice_jellyfin(forza=True, precedente=ind)
+                if ind.get("chiave") != contesto:
+                    raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+                _rinnovi_404[rinnovo] = time.monotonic() + INDICE_MISS_PERCORSO_S
+                trovato = ind["percorsi"].get(chiave)
+    if contesto is not None and _identita_indice()[0] != contesto:
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+    if not trovato or trovato == precedente:
+        trovato = _cerca_id_percorso(percorso)
+    if (_token() != token or INDIRIZZO != server
+            or (contesto is not None and _identita_indice()[0] != contesto)):
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
+    with _indice_lock:
+        if trovato and trovato != precedente and _indice is ind and ind["percorsi"].get(chiave) != trovato:
+            # Conserva il nuovo ID verificato per percorso senza riusare l'ID
+            # obsoleto nei lookup per titolo. Gli altri snapshot restano immutati.
+            percorsi = {**ind["percorsi"], chiave: trovato}
+            episodi = {k: None if i == precedente else i for k, i in ind["episodi"].items()}
+            film = [voce for voce in ind["film"] if voce[2] != precedente]
+            _indice = dict(ind, percorsi=percorsi, episodi=episodi, film=film)
         return trovato if trovato and trovato != precedente else None
 
 
@@ -2109,12 +2143,15 @@ def _cerca_id_percorso(percorso):
     """Cerca un file appena indicizzato senza attendere la scadenza dell'indice completo."""
     chiave, tok, _ = _identita_indice()
     uid = _id_utente(tok)
+    if _identita_indice()[0] != chiave:
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
     nome = os.path.splitext(os.path.basename(percorso))[0]
     cerca = urllib.parse.quote(nome[:60])
     candidati = _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
                            f"&SearchTerm={cerca}",
                            f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
-                           f"&SearchTerm={cerca}"], tok, rigoroso=True)
+                           f"&SearchTerm={cerca}"], tok, rigoroso=True,
+                          richiedi=lambda m, p: _richiesta(m, p, token=tok, timeout=20, server=chiave[0]))
     attuale, _, _ = _identita_indice()
     if attuale != chiave:
         raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")

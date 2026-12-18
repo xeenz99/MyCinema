@@ -1280,11 +1280,19 @@ class Server:
         from core import streaming, visti
         app, d = self.app, self.dati
         if percorso == "/api/visto":
+            from core import profili
+            contesto = profili.contesto_attivo()
+
+            def dopo_jellyfin():
+                if contesto == profili.contesto_attivo():
+                    app.after(0, lambda: d.arc().aggiorna_visti(sempre=True)
+                              if contesto == profili.contesto_attivo() else None)
+
             if corpo.get("film"):
                 f = d._trova_film(corpo["film"])
                 if f:
                     visti.segna_film(f[0], bool(corpo.get("visto")), f[1])
-                    visti.rifletti([{"tipo": "film", "titolo": f[0], "anno": f[1]}], bool(corpo.get("visto")))
+                    visti.rifletti([{"tipo": "film", "titolo": f[0], "anno": f[1]}], bool(corpo.get("visto")), poi=dopo_jellyfin)
                     app.after(0, lambda: d.arc().dopo_segna())
                 return {"ok": bool(f)}
             s = d._trova_serie(corpo.get("serie"))
@@ -1295,7 +1303,7 @@ class Server:
                 visti.segna(s["nome"], int(corpo["st"]), int(ep), bool(corpo.get("visto")))
             visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep),
                             "percorso": d.percorso({"serie": corpo["serie"], "st": corpo["st"], "ep": ep})}
-                            for ep in eps], bool(corpo.get("visto")))
+                            for ep in eps], bool(corpo.get("visto")), poi=dopo_jellyfin)
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
         if percorso == "/api/guarda":

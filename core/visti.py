@@ -122,7 +122,7 @@ def nome_serie(voce_jf):
 DA_MANO = ("manuale", "telefono")   # segnati da te: Jellyfin non li toglie
 
 
-def rifletti(voci, visto=True):
+def rifletti(voci, visto=True, poi=None):
     """Dopo un «visto» / «non visto» a mano: lo porta anche su Jellyfin, in sottofondo (non fa aspettare niente).
     voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}]"""
     voci = list(voci)
@@ -132,7 +132,9 @@ def rifletti(voci, visto=True):
     def lavora():
         try:
             from core import streaming
-            streaming.rifletti_visto(voci, visto)
+            aggiornati = streaming.rifletti_visto(voci, visto)
+            if aggiornati and poi is not None:
+                poi()
         except Exception:
             logging.exception("visti → Jellyfin")
     threading.Thread(target=lavora, daemon=True, name="visti-jellyfin").start()
@@ -229,8 +231,7 @@ def voci_continua(attivita, d=None):
     # Una voce Resume senza posizione né percentuale non è una riproduzione
     # interrotta. Jellyfin può restituirla dopo una marcatura o una scansione.
     riprese = [voce for voce in attivita.get("continua") or []
-               if "posizione_s" not in voce or voce.get("posizione_s", 0) > 0
-               or voce.get("percentuale", 0) > 0]
+               if "posizione_s" not in voce or (voce.get("posizione_s") or 0) > 0]
     for voce in attivita.get("prossimi") or []:
         if voce.get("tipo") != "episodio":
             continue
@@ -240,7 +241,8 @@ def voci_continua(attivita, d=None):
         # NextUp può proporre S01E01 anche senza una riproduzione effettiva.
         # Una visione precedente confermata distingue una serie già iniziata.
         gia = episodi_visti(d, nome_serie(voce))
-        if any(st_visto > 0 and (st_visto, ep_visto) < (st, ep) for st_visto, ep_visto in gia):
+        if (st, ep) not in gia and any(st_visto > 0 and (st_visto, ep_visto) < (st, ep)
+                                       for st_visto, ep_visto in gia):
             riprese.append(voce)
     return riprese
 

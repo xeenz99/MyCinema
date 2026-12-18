@@ -64,6 +64,22 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertEqual(streaming.visti_ai_titoli_di_coda(attivita), 0)
             richiesta.assert_not_called()
 
+    def test_rilettura_dopo_marcatura_soltanto_se_jellyfin_conferma(self):
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        poi = Mock()
+        def esegui_thread(target, **kw):
+            return SimpleNamespace(start=target)
+        voce = {"tipo": "episodio", "serie": "Prova", "stagione": 1, "episodio": 1}
+        with patch.object(visti.threading, "Thread", side_effect=esegui_thread), \
+                patch.object(streaming, "rifletti_visto", return_value=0):
+            visti.rifletti([voce], True, poi=poi)
+        poi.assert_not_called()
+        with patch.object(visti.threading, "Thread", side_effect=esegui_thread), \
+                patch.object(streaming, "rifletti_visto", return_value=1):
+            visti.rifletti([voce], True, poi=poi)
+        poi.assert_called_once_with()
+
     def test_archivio_non_pubblica_attivita_di_profilo_cambiato(self):
         from types import SimpleNamespace
         from ui.pagine_media import Archivio

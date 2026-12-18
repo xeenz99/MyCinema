@@ -11,6 +11,11 @@ import os
 import sys
 import threading
 import time
+# Prima degli import dell'app, recupera un aggiornamento sorgente interrotto.
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    from core.recupero_aggiornamento import recupera_sorgenti
+    recupera_sorgenti(os.path.dirname(os.path.abspath(__file__)))
+
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk

@@ -284,6 +284,45 @@ class ProveInstallazione(unittest.TestCase):
             self.assertEqual(configurazione.read_bytes(), b"configurazione locale")
             self.assertEqual((base / "altro.py").read_bytes(), b"nuovo file")
 
+    def test_sorgenti_recupero_dopo_arresto_improvviso(self):
+        import subprocess
+        import sys
+        import tempfile
+        from core import recupero_aggiornamento
+        with tempfile.TemporaryDirectory() as cartella:
+            base = Path(cartella).resolve()
+            (base / "app.py").write_bytes(b"prima")
+            (base / "config.json").write_bytes(b"personale")
+            script = """
+import io, os, sys, zipfile
+from pathlib import Path
+from core import aggiornamenti
+base = Path(sys.argv[1])
+dati = io.BytesIO()
+with zipfile.ZipFile(dati, "w") as archivio:
+    archivio.writestr("release/app.py", b"dopo")
+    archivio.writestr("release/altro.py", b"nuovo")
+    archivio.writestr("release/config.json", b"non scrivere")
+replace = os.replace
+def interrompi(src, dst):
+    replace(src, dst)
+    if Path(dst) == base / "altro.py":
+        os._exit(97)
+os.replace = interrompi
+aggiornamenti._aggiorna_sorgenti(dati.getvalue(), base)
+"""
+            esito = subprocess.run([sys.executable, "-B", "-c", script, str(base)],
+                                   capture_output=True, timeout=30)
+            self.assertEqual(esito.returncode, 97, esito.stderr)
+            self.assertEqual((base / "app.py").read_bytes(), b"dopo")
+            self.assertEqual((base / "altro.py").read_bytes(), b"nuovo")
+            recupero_aggiornamento.recupera_sorgenti(base)
+            recupero_aggiornamento.recupera_sorgenti(base)
+            self.assertEqual((base / "app.py").read_bytes(), b"prima")
+            self.assertFalse((base / "altro.py").exists())
+            self.assertEqual((base / "config.json").read_bytes(), b"personale")
+            self.assertFalse(list(base.glob(".mycinema-aggiornamento-*")))
+
     def test_aggiornamento_automatico_usa_funzioni_esistenti(self):
         # MyCinema.py chiama aggiornamenti.<nome>: ogni nome usato deve esistere nel modulo
         import ast

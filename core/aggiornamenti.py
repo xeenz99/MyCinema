@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from . import android, lingua
+from . import android, lingua, recupero_aggiornamento
 from .versione import REPO, VERSIONE
 
 UA = {"User-Agent": "MyCinema-updater", "Accept": "application/vnd.github+json"}
@@ -271,7 +271,8 @@ def _aggiorna_sorgenti(dati, cartella):
     """Prepara tutti i file prima di applicare le sostituzioni."""
     cartella = Path(cartella).resolve()
     esclusi = {nome.casefold() for nome in NON_TOCCARE}
-    staging = Path(tempfile.mkdtemp(prefix=".mycinema-aggiornamento-", dir=cartella))
+    recupero_aggiornamento.recupera_sorgenti(cartella)
+    staging = Path(tempfile.mkdtemp(prefix=recupero_aggiornamento.PREFISSO, dir=cartella))
     conserva = False
     try:
         with zipfile.ZipFile(io.BytesIO(dati)) as archivio:
@@ -315,25 +316,31 @@ def _aggiorna_sorgenti(dati, cartella):
                     shutil.copy2(dest, copia)
                 destinazioni[chiave] = (dest, nuovo, copia)
 
-        applicati = []
+        voci = []
+        for dest, nuovo, copia in destinazioni.values():
+            if copia is not None:
+                with copia.open("rb+") as file:
+                    os.fsync(file.fileno())
+            voci.append({"percorso": list(dest.relative_to(cartella).parts),
+                         "precedente": recupero_aggiornamento.hash_file(copia) if copia is not None else None,
+                         "nuovo": recupero_aggiornamento.hash_file(nuovo)})
+        recupero_aggiornamento.scrivi_registro(staging, "applicazione", voci)
+        conserva = True
         try:
-            for dest, nuovo, copia in destinazioni.values():
+            for dest, nuovo, _ in destinazioni.values():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(nuovo, dest)
-                applicati.append((dest, copia))
+            recupero_aggiornamento.scrivi_registro(staging, "conclusa", voci)
         except OSError:
-            for dest, copia in reversed(applicati):
-                try:
-                    if copia is None:
-                        dest.unlink()
-                    else:
-                        os.replace(copia, dest)
-                except OSError:
-                    conserva = True
-                    logging.error("Ripristino aggiornamento incompleto. Copie conservate in %s", staging)
-            if conserva:
+            try:
+                recupero_aggiornamento.ripristina_sorgenti(cartella, staging, voci)
+                recupero_aggiornamento.scrivi_registro(staging, "conclusa", voci)
+            except OSError:
+                logging.error("Ripristino aggiornamento incompleto; copie precedenti conservate.")
                 raise RuntimeError("Ripristino incompleto dei file. Le copie precedenti sono nella cartella di aggiornamento.")
+            conserva = False
             raise
+        conserva = False
     finally:
         if not conserva:
             shutil.rmtree(staging, ignore_errors=True)

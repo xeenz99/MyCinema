@@ -69,8 +69,8 @@ let HOME_T = 0;               // quando sono stati letti: elenchi e ricerca li r
 // rileggono se sono vecchie di più di 30 s, restando allo stesso punto della pagina: così «Continua», le barre
 // di avanzamento e l'episodio da riprendere sono gli stessi su PC, telefono e app.
 let PAGINA_T = 0;
-async function homeAggiornataAlRitorno() {
-  if (document.hidden || PLAYER || Date.now() - PAGINA_T < 30000) return;
+async function homeAggiornataAlRitorno(forza = false) {
+  if (document.hidden || PLAYER || (forza !== true && Date.now() - PAGINA_T < 30000)) return;
   if (!/^(home)?$|^(serie|film)\//.test((location.hash || "").replace(/^#\/?/, ""))) return;
   if ($("#modale") && !$("#modale").hidden) return;   // non disturbare una finestra aperta
   const { pagina, arg } = rotta();
@@ -2795,7 +2795,23 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 setInterval(aggiornaStato, 8000);
-setInterval(() => { if (["home", "serie"].includes(rotta().pagina)) homeAggiornataAlRitorno(); }, 15000);
+let ultimaRevisioneVisione = null, richiestaVisione = false;
+async function controllaVisione() {
+  if (document.hidden || PLAYER || richiestaVisione || !["home", "serie"].includes(rotta().pagina)) return;
+  if ($("#modale:not([hidden])") || SALVATAGGI_VISTI) return;
+  richiestaVisione = true;
+  const revisioneRotta = REVISIONE_ROTTA;
+  try {
+    const d = await api("/api/visione");
+    if (revisioneRotta !== REVISIONE_ROTTA || document.hidden || PLAYER) return;
+    if (d.revisione !== ultimaRevisioneVisione) {
+      ultimaRevisioneVisione = d.revisione;
+      await homeAggiornataAlRitorno(true);
+    } else await homeAggiornataAlRitorno();
+  } catch (e) { /* mantiene l'ultima interfaccia disponibile */ }
+  finally { richiestaVisione = false; }
+}
+setInterval(controllaVisione, 5000);
 
 
 // Verifica responsive automatica: attiva esclusivamente con ?misura=1.

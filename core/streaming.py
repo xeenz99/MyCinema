@@ -1287,7 +1287,9 @@ def attivita_jellyfin():
         return None
     non_visti = None
     if visti is not None and da_riagganciare is not None:
-        non_visti = _non_visti(uid, token, campi, (server, profilo, uid), richiedi=lambda p: richiedi("GET", p))
+        non_visti = _non_visti(uid, token, campi, (server, profilo, uid),
+                              richiedi=lambda p: richiedi("GET", p),
+                              positivi={v["id"] for v in visti})
     if non_visti and da_riagganciare:
         non_visti = [v for v in non_visti
                      if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
@@ -1351,14 +1353,23 @@ def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
 
 NON_VISTI_OGNI_S = 1800   # la lista di quello che NON risulta visto si rilegge ogni mezz'ora
 _non_visti_ricordo = {}
+_positivi_ricordo = {}
 _non_visti_lock = threading.Lock()
 
 
-def _non_visti(uid, token, campi, chiave, richiedi=None):
-    """Memorizzo la scadenza per server, profilo MyCinema e utente Jellyfin."""
+def _non_visti(uid, token, campi, chiave, richiedi=None, positivi=None):
+    """Rilegge gli espliciti non visti subito se una conferma positiva scompare.
+
+    Un ID assente dall'inventario positivo non basta a cancellare lo storico:
+    potrebbe appartenere a un file rimosso dal disco. Serve il secondo inventario.
+    """
     adesso = time.monotonic()
     with _non_visti_lock:
-        if _non_visti_ricordo.get(chiave, 0) > adesso:
+        prima = _positivi_ricordo.get(chiave)
+        sottrazione = positivi is not None and prima is not None and bool(prima - positivi)
+        if not sottrazione and _non_visti_ricordo.get(chiave, 0) > adesso:
+            if positivi is not None:
+                _positivi_ricordo[chiave] = positivi
             return None
     opzioni = {"richiedi": richiedi} if richiedi else {}
     risultato = _stati_visione(uid, token, campi, visto=False, **opzioni)

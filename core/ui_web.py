@@ -726,6 +726,7 @@ class Server:
                         # Anche i riepiloghi delle stagioni dipendono dal registro dei visti.
                         from core import media
                         media.applica_visti(a.analisi)
+                        a.revisione_visione = time.monotonic_ns()
             except Exception:
                 logging.debug("rilettura di Continua a guardare", exc_info=True)
         threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()
@@ -766,6 +767,7 @@ class Server:
                 visti.unisci_jellyfin(attivita)
                 media.applica_visti(archivio.analisi)
                 archivio.attivita = attivita
+                archivio.revisione_visione = time.monotonic_ns()
                 return True
         except Exception as errore:
             logging.debug("rilettura confermata del player non riuscita (%s)", type(errore).__name__)
@@ -1215,6 +1217,12 @@ class Server:
                         return self._manda(404, b"", "image/jpeg", "no-store")
                     with open(p, "rb") as fh:
                         return self._manda(200, fh.read(), "image/jpeg", "max-age=604800")
+                if percorso == "/api/visione":
+                    archivio = getattr(server.app, "archivio_media", None)
+                    aggiorna = getattr(archivio, "aggiorna_visti", None)
+                    if aggiorna is not None:
+                        aggiorna(intervallo=10)
+                    return self._manda(200, {"revisione": str(getattr(archivio, "revisione_visione", 0))})
                 if percorso == "/api/home":
                     return self._manda(200, server.dati.home())
                 if percorso == "/api/serie":

@@ -14,6 +14,7 @@ def episodio(id_item, visto):
 class ProveStoricoJellyfin(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(streaming, "_non_visti_ricordo", {}))
+        self.enterContext(patch.object(streaming, "_positivi_ricordo", {}))
         self.enterContext(patch.object(streaming, "token_attivo", return_value="token-di-prova"))
         self.enterContext(patch.object(streaming, "in_esecuzione", return_value=True))
         self.enterContext(patch.object(streaming, "_id_utente", return_value="utente-di-prova"))
@@ -104,6 +105,36 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertEqual(Archivio._leggi_jellyfin(archivio), 0)
             self.assertIs(archivio.attivita, prima)
             unisci.assert_not_called()
+
+    def test_aggiornamento_in_background_senza_riavvio_e_senza_doppie_richieste(self):
+        import threading
+        from types import SimpleNamespace
+        from ui import pagine_media
+        app = SimpleNamespace(_chiusura=threading.Event(), after=lambda *_: None)
+        archivio = pagine_media.Archivio(app)
+        archivio.analisi = []
+        revisione = archivio.revisione_visione
+        lavori = []
+
+        def avvia(app, stop, fn, **kw):
+            lavori.append(fn)
+            return object()
+
+        def leggi():
+            archivio.attivita = {"continua": [{"serie": "Mr. Robot", "posizione_s": 900}]}
+            return 0
+
+        with patch.object(pagine_media.ciclo_vita, "avvia_thread", side_effect=avvia), \
+                patch.object(archivio, "_leggi_jellyfin", side_effect=leggi), \
+                patch.object(pagine_media.media, "applica_visti") as applica, \
+                patch.object(pagine_media, "controlla_pulizia"):
+            self.assertTrue(archivio.aggiorna_visti(intervallo=10))
+            self.assertFalse(archivio.aggiorna_visti(intervallo=10))
+            lavori[0]()
+            self.assertEqual(archivio.attivita["continua"][0]["posizione_s"], 900)
+            self.assertNotEqual(archivio.revisione_visione, revisione)
+            applica.assert_called_once_with(archivio.analisi)
+            self.assertFalse(archivio.aggiorna_visti(intervallo=10))
 
     def test_attivita_obsoleta_non_modifica_storico(self):
         attivita = {"visti": [streaming._voce(episodio("vista", True))],
@@ -198,6 +229,31 @@ class ProveStoricoJellyfin(unittest.TestCase):
                               return_value=streaming._non_visti_ricordo[a]):
                 self.assertEqual(streaming._non_visti("uid-a", "test", "", a), [])
             self.assertEqual(richiesta.call_count, 7)
+
+    def test_sottrazione_esplicita_senza_attendere_scadenza(self):
+        vista = streaming._voce(episodio("vista", True))
+        non_vista = streaming._voce(episodio("vista", False))
+        chiave = ("server", "profilo", "uid")
+        with patch.object(streaming, "_stati_visione", side_effect=[[], None, [non_vista]]) as leggi:
+            self.assertEqual(streaming._non_visti("uid", "token", "", chiave, positivi={vista["id"]}), [])
+            self.assertIsNone(streaming._non_visti("uid", "token", "", chiave, positivi={vista["id"]}))
+            self.assertIsNone(streaming._non_visti("uid", "token", "", chiave, positivi=set()))
+            self.assertEqual(streaming._non_visti("uid", "token", "", chiave, positivi=set()), [non_vista])
+            self.assertEqual(leggi.call_count, 3)
+
+    def test_rimozione_da_jellyfin_non_cancella_episodio_archiviato(self):
+        vista = episodio("vista", True)
+        with patch.object(streaming, "_richiesta", side_effect=[
+                {"Items": [vista], "TotalRecordCount": 1}, {"Items": [], "TotalRecordCount": 0},
+                {"Items": [], "TotalRecordCount": 0}, {"Items": [], "TotalRecordCount": 0}]):
+            streaming.attivita_jellyfin()
+            aggiornata = streaming.attivita_jellyfin()
+        storico = {"serie": {"animediprova": {"nome": "Anime di prova", "episodi": {"1x1": "2026-12-17"}}},
+                   "film": {}, "tolti": {}}
+        with patch.object(visti, "carica", return_value=storico), patch.object(visti, "salva") as salva:
+            self.assertEqual(visti.unisci_jellyfin(aggiornata), 0)
+            salva.assert_not_called()
+        self.assertIn("1x1", storico["serie"]["animediprova"]["episodi"])
 
     def test_fallback_alla_seconda_api_per_una_lista_parziale(self):
         parziale = {"Items": [], "TotalRecordCount": 2}

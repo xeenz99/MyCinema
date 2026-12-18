@@ -71,6 +71,9 @@ class Archivio:
         self.errore = ""       # perché l'ultima lettura non è riuscita ("" se va tutto bene)
         self.iniziata = 0       # quando è partita l'ultima lettura
         self.ultimo_tentativo = 0
+        self.revisione_visione = time.monotonic_ns()
+        self._blocco_aggiorna_visti = threading.Lock()
+        self._ultimo_aggiorna_visti = -float('inf')
 
     def carica(self, forza=False):
         stop = getattr(self.app, "_chiusura", None)
@@ -111,6 +114,7 @@ class Archivio:
                 if stop is not None and stop.is_set():
                     return
                 self.quando = dt.datetime.now()
+                self.revisione_visione = time.monotonic_ns()
                 from core import da_vedere
                 arrivate = da_vedere.arrivati(self.analisi, self.film)
                 if arrivate:
@@ -162,18 +166,32 @@ class Archivio:
             logging.exception("jellyfin visti")
             return 0
 
-    def aggiorna_visti(self, sempre=False):
+    def aggiorna_visti(self, sempre=False, intervallo=0):
         """Solo i visti (veloce, senza ricontrollare online). Avvisa le pagine se è cambiato qualcosa."""
         stop = getattr(self.app, "_chiusura", None)
         if (stop is not None and stop.is_set()) or self.in_corso or self.analisi is None:
             return
 
+        if not self._blocco_aggiorna_visti.acquire(blocking=False):
+            return False
+        if time.monotonic() - self._ultimo_aggiorna_visti < intervallo:
+            self._blocco_aggiorna_visti.release()
+            return False
+        self._ultimo_aggiorna_visti = time.monotonic()
+
         def lavora():
-            if stop is not None and stop.is_set():
-                return
-            from core import attivita as reg
-            with reg.lavoro("Jellyfin: aggiorno i visti"):
-                lavora_davvero()
+            blocco_player = getattr(getattr(self.app, "ui", None), "_rilettura_player_lock", None)
+            preso = blocco_player is None or blocco_player.acquire(blocking=False)
+            try:
+                if not preso or (stop is not None and stop.is_set()):
+                    return
+                from core import attivita as reg
+                with reg.lavoro("Jellyfin: aggiorno i visti"):
+                    lavora_davvero()
+            finally:
+                if preso and blocco_player is not None:
+                    blocco_player.release()
+                self._blocco_aggiorna_visti.release()
 
         def lavora_davvero():
             if stop is not None and stop.is_set():
@@ -190,12 +208,20 @@ class Archivio:
                 return
             if nuovi or sempre or prima != self.attivita:
                 media.applica_visti(self.analisi)
+                self.revisione_visione = time.monotonic_ns()
                 for fn in list(self.ascoltatori):
                     if stop is None or not stop.is_set():
                         self.app.after(0, fn)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
-        ciclo_vita.avvia_thread(self.app, stop, lavora, nome="aggiornamento-visti")
+        try:
+            if ciclo_vita.avvia_thread(self.app, stop, lavora, nome="aggiornamento-visti") is None:
+                self._blocco_aggiorna_visti.release()
+                return False
+        except Exception:
+            self._blocco_aggiorna_visti.release()
+            raise
+        return True
 
     def segna(self, serie, st, ep, visto, tranne=None):
         """Segna a mano un episodio come visto / non visto e aggiorna le pagine (tranne quella che l'ha chiesto,
@@ -208,6 +234,7 @@ class Archivio:
     def dopo_segna(self, tranne=None):
         if self.analisi is not None:
             media.applica_visti(self.analisi)
+            self.revisione_visione = time.monotonic_ns()
         for fn in list(self.ascoltatori):
             if fn != tranne:
                 fn()

@@ -3,9 +3,9 @@
 **Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 
-## Beta.18 · candidata autorizzata
+## Beta.18 · pubblicata, collaudo reale pendente
 
-Perimetro: correzioni beta.17 e prima protezione multiprofilo già collaudate. Collaudo integrale, backup su volume distinto, firma APK, artefatti e gate obbligatori. Aggiornamento Actions Node.js 24 successivo alla pubblicazione.
+[Beta.18](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.18) pubblicata il 18/12/2026 su `034fb85`. [CI 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50267194837), [gate verde](https://github.com/xeenz99/MyCinema/actions/runs/50268345282), backup su volume distinto, firma APK e hash pubblici verificati. Collaudo reale secondo NOVITA.md. Successivo intervento: manutenzione Actions Node.js 24 su ramo isolato.
 
 ## Correzioni temporanee attive — collaudo beta.17
 

@@ -1256,3 +1256,5 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - Riesame tecnico Codex eseguito. Al cambio agente rivedere 5431a0b..0196981 (chiusura scheda e test), 4ca6169..add7659 (ripresa per identità) e 4ca6169..c094f10 (verifica profilo). Focus su timeout, profilo/token, scritture concorrenti e titoli di coda; prove su Safari e TV ancora aperte nello stato dei lavori.
 
 - Beta.17 pubblicata sul commit `dc2739c`: il gate ammette il solo nuovo tag autorizzato; controlli invariati. [Suite 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50176471739), [gate](https://github.com/xeenz99/MyCinema/actions/runs/50177860372), backup su altro volume e SHA-256 dei download verificati.
+
+- Beta.18: commit `034fb85`, gate ammette il solo tag autorizzato; [CI 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50267194837), [gate](https://github.com/xeenz99/MyCinema/actions/runs/50268345282), backup e download verificati.

@@ -15,7 +15,7 @@
 ## Prove automatiche
 
 - In sviluppo sono passate le regressioni su ripresa, reset, isolamento dei profili e statistiche con due account simulati. Verifiche Edge della Home, del seek e delle dimensioni a 390 e 412 px superate. [CI di sviluppo](https://github.com/xeenz99/MyCinema/actions/runs/50264970772)
-- Il gate richiede il collaudo integrale del commit pubblicato, compresi installer e APK, aggiornamenti, backup e rollback.
+- Il commit pubblicato ha superato [12/12 job](https://github.com/xeenz99/MyCinema/actions/runs/50267194837), compresi installer, APK, aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.17, backup e rollback. [Gate verde](https://github.com/xeenz99/MyCinema/actions/runs/50268345282). Firma APK e hash pubblici verificati.
 
 ## COSA PROVARE
 

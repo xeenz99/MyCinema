@@ -127,7 +127,7 @@ def nome_serie(voce_jf):
     return m.group(1) if m else voce_jf.get("serie") or ""
 
 
-DA_MANO = ("manuale", "telefono")   # segnati da te: Jellyfin non li toglie
+DA_MANO = ("manuale", "telefono")   # protetti finché Jellyfin non conferma positivamente
 
 
 def rifletti(voci, visto=True, poi=None):
@@ -136,12 +136,13 @@ def rifletti(voci, visto=True, poi=None):
     voci = list(voci)
     if not voci:
         return
+    contesto = profili.contesto_attivo()
 
     def lavora():
         try:
             from core import streaming
-            aggiornati = streaming.rifletti_visto(voci, visto)
-            if aggiornati and poi is not None:
+            aggiornati = streaming.rifletti_visto(voci, visto, contesto=contesto)
+            if aggiornati and poi is not None and contesto == profili.contesto_attivo():
                 poi()
         except Exception:
             logging.exception("visti → Jellyfin")
@@ -165,14 +166,15 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             nome = nome_serie(v)
-            principale, _ = _nomi_verificati(nome, indice)
+            principale, nomi = _nomi_verificati(nome, indice)
             if (catalogo.chiave(principale), v["stagione"], v["episodio"]) in visti_jellyfin:
                 continue
-            voce = d["serie"].get(catalogo.chiave(nome))
             e = _ep(v["stagione"], v["episodio"])
-            if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
-                del voce["episodi"][e]
-                tolti += 1
+            for chiave in {catalogo.chiave(n) for n in nomi}:
+                voce = d["serie"].get(chiave)
+                if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
+                    del voce["episodi"][e]
+                    tolti += 1
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
             if k not in film_visti and k in d["film"] and d["film"][k].get("data") not in DA_MANO:
@@ -272,6 +274,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
         migrati = _data_reset_legacy(d)
         nuovi = 0
         sbloccati = False
+        confermati = False
         for v in attivita.get("visti", []):
             if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
                 serie = nome_serie(v)
@@ -287,13 +290,21 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                     nuovi += 1
                 elif sbloccato:
                     nuovi += 1
+                for chiave in {catalogo.chiave(n) for n in nomi}:
+                    nota = (d["serie"].get(chiave) or {}).get("episodi", {})
+                    if nota.get(e) in DA_MANO:
+                        nota[e] = v.get("data") or "jellyfin"
+                        confermati = True
             elif v["tipo"] == "film":
                 k = catalogo.chiave(v["titolo"])
                 if k not in d["film"]:
                     d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                     nuovi += 1
+                elif d["film"][k].get("data") in DA_MANO:
+                    d["film"][k]["data"] = v.get("data") or "jellyfin"
+                    confermati = True
         tolti = _tolti_da_jellyfin(d, attivita, indice)
-        if nuovi or tolti or sbloccati or migrati:   # niente scritture sul disco se non è cambiato niente
+        if nuovi or tolti or sbloccati or migrati or confermati:   # niente scritture sul disco se non è cambiato niente
             if profilo_id is None:
                 salva(d)
             elif valida():

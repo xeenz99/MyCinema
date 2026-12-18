@@ -1975,6 +1975,7 @@ def _id_di(voce):
             trovato = ind["percorsi"].get(os.path.normcase(os.path.abspath(voce["percorso"])))
             if trovato:
                 return trovato
+            continue  # un percorso esplicito non autorizza una diversa copia o un titolo omonimo
         if voce.get("tipo") == "episodio" and voce.get("serie") is not None:
             trovato = ind["episodi"].get((catalogo.chiave(voce["serie"]), int(voce["stagione"]), int(voce["episodio"])))
             if trovato:
@@ -2017,18 +2018,22 @@ def segna_non_visto(item):
     return False
 
 
-def rifletti_visto(voci, visto=True):
-    """Porta su Jellyfin quello che hai segnato (o tolto) a mano in MyCinema, così la TV e il telefono lo vedono
-    uguale. voci: [{"tipo": "episodio", "serie", "stagione", "episodio"} | {"tipo": "film", "titolo", "anno"}].
-    Restituisce quanti ne ha aggiornati (0 se Jellyfin non c'è: non è un errore)."""
-    if not token_attivo() or not in_esecuzione():
-        return 0
+def rifletti_visto(voci, visto=True, contesto=None):
+    """Porta le marcature su Jellyfin esclusivamente nell'account originario."""
+    contesto = contesto if contesto is not None else profili.contesto_attivo()
     fatti = 0
     for v in voci:
         try:
-            item = _id_di(v)
-            if item and (segna_visto(item) if visto else segna_non_visto(item)):
-                fatti += 1
+            with profili.mantieni_attivo(contesto[0]) as attivo:
+                if not attivo or profili.contesto_attivo() != contesto:
+                    break
+                if not token_attivo() or not in_esecuzione():
+                    break
+                item = _id_di(v)
+                if not item and v.get("percorso"):
+                    item = _cerca_id_percorso(v["percorso"])
+                if item and (segna_visto(item) if visto else segna_non_visto(item)):
+                    fatti += 1
         except Exception:
             logging.exception("visto in Jellyfin")
     return fatti

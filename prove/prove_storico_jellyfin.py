@@ -231,6 +231,34 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertEqual(streaming._non_visti("uid-a", "test", "", a), [])
             self.assertEqual(richiesta.call_count, 7)
 
+    def test_marcatura_manuale_protetta_finche_non_confermata(self):
+        manuale = {"serie": {"animediprova": {"nome": "Anime di prova", "episodi": {"1x1": "manuale"}}},
+                   "film": {}, "tolti": {}}
+        visto = streaming._voce(episodio("uno", True))
+        non_visto = streaming._voce(episodio("uno", False))
+        with patch.object(visti, "carica", return_value=manuale), patch.object(visti, "salva"):
+            visti.unisci_jellyfin({"visti": [], "non_visti": [non_visto]})
+            self.assertEqual(manuale["serie"]["animediprova"]["episodi"]["1x1"], "manuale")
+            visti.unisci_jellyfin({"visti": [visto], "non_visti": []})
+            self.assertEqual(manuale["serie"]["animediprova"]["episodi"]["1x1"], "jellyfin")
+            visti.unisci_jellyfin({"visti": [], "non_visti": [non_visto]})
+        self.assertNotIn("1x1", manuale["serie"]["animediprova"]["episodi"])
+
+    def test_marcatura_accodata_non_passata_al_profilo_successivo(self):
+        from types import SimpleNamespace
+        contesto = ("A", 10)
+        lavori = []
+        def accoda(target, **kw):
+            return SimpleNamespace(start=lambda: lavori.append(target))
+        with patch.object(visti.threading, "Thread", side_effect=accoda), \
+                patch.object(streaming.profili, "contesto_attivo", side_effect=lambda: contesto), \
+                patch.object(streaming.profili, "id_attivo", side_effect=lambda: contesto[0]), \
+                patch.object(streaming, "segna_visto") as segna:
+            visti.rifletti([{"tipo": "episodio", "serie": "Prova", "stagione": 1, "episodio": 1}])
+            contesto = ("B", 11)
+            lavori[0]()
+            segna.assert_not_called()
+
     def test_sottrazione_esplicita_senza_attendere_scadenza(self):
         vista = streaming._voce(episodio("vista", True))
         non_vista = streaming._voce(episodio("vista", False))

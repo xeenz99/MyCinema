@@ -1025,8 +1025,7 @@ function paginaGenere(genere) {
       const i = Number((b.dataset.cercaLista || "").replace("genere-", ""));
       const t = scoperta[i];
       if (!t || !t.voce) return;
-      const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-      if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_lista", "In list")}</span>`; avviso(tr("web.aggiunto_lista", "{title} added to To Catch Up").replace("{title}", t.titolo)); }
+      await alternaListaTitolo(t, b);
     }));
   })();
 }
@@ -1127,9 +1126,28 @@ async function cercaOnline(testo, revisione = revisioneCerca) {
     ev.preventDefault();
     const t = trova(b.dataset.cercaLista);
     if (!t || !t.voce) return;
-    const r = await api("/api/fai", { azione: "lista_aggiungi", voci: [t.voce] });
-    if (r.ok !== false) { t.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("web.in_list", "In list")}</span>`; avviso(tr("web.added_to_catch_up", "{title} added to “To catch up”").replace("{title}", t.titolo)); }
+    await alternaListaTitolo(t, b);
   }));
+}
+function testoListaTitolo(t) {
+  return t.in_lista ? IC.x + tr("web.removed_from_list_action", "Rimuovi dalla lista")
+    : IC.piu + tr("menu.da_recuperare", "To Catch Up");
+}
+async function alternaListaTitolo(t, b) {
+  if (!t.voce || b.disabled) return;
+  b.disabled = true;
+  try {
+    const r = await api("/api/fai", {
+      azione: t.in_lista ? "lista_togli" : "lista_aggiungi", voci: [t.voce]
+    });
+    if (!r.ok) throw new Error(r.errore || tr("web.action_failed", "Failed"));
+    t.in_lista = !t.in_lista;
+    b.innerHTML = testoListaTitolo(t);
+    b.setAttribute("aria-pressed", String(t.in_lista));
+    avviso((t.in_lista ? tr("web.added_to_catch_up", "{title} added to To Catch Up")
+      : tr("web.removed_from_list", "{title} removed from the list")).replace("{title}", t.titolo));
+  } catch (e) { avviso(e.message, "errore"); }
+  finally { b.disabled = false; }
 }
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
 function cardOnline(t, rif) {
@@ -1144,7 +1162,7 @@ function cardOnline(t, rif) {
   return `<div class="card card-online">${ap(`<div class="imm">${immagine(t.poster, t.titolo)}${voto}
       ${t.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : ""}<span class="sopra"><span class="sopra-dopo">${t.visto ? tr("web.stato_visto_pc", "Watched, no longer on PC") : tr("web.non_ce_lhai", "You don't have it")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
     <div class="titolo">${esc(t.titolo)}</div>`)}<div class="sotto">${esc(sotto)}</div>
-    ${t.visto ? "" : t.in_lista ? `<span class="badge visto">${tr("web.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-cerca-lista="${rif}">${IC.piu || "+"}${tr("menu.da_recuperare", "To Catch Up")}</button>`}</div>`;
+    ${!t.voce ? "" : `<button type="button" class="b b-vetro b-piccolo" aria-pressed="${!!t.in_lista}" data-cerca-lista="${rif}">${testoListaTitolo(t)}</button>`}</div>`;
 }
 
 // ------------------------------------------------------------------ player web locale

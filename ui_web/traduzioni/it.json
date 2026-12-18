@@ -1129,6 +1129,7 @@
   "files.fix_audio_for": "Sistema l'audio di {file}",
   "files.download_subtitles_for": "Scarica i sottotitoli per {file}",
   "activity.since": "da {time}",
+  "web.removed_from_list_action": "Rimuovi dalla lista",
   "web.removed_from_list": "{title} tolto dalla lista",
   "player.minimize_detail": "Riduci il video e continua a usare MyCinema",
   "player.minimize": "Riduci",

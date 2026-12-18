@@ -412,7 +412,7 @@ P.da_recuperare = () => apri(async () => {
   if (!ancoraQui("da_recuperare")) return;
   const d = await pagina("da_recuperare");
   sfondoApp((d.voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), "", tr("menu.scopri", "Scopri"))}
+  contenuto.innerHTML = `<div class="pagina pagina-std pagina-recuperare">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), "", tr("menu.scopri", "Scopri"))}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga${v.tmdb ? " riga-apribile" : ""}" style="padding:14px 16px;align-items:flex-start"${v.tmdb ? ` data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"` : ""}>
       ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="${tr("web.open_title_for", "Open the title {title}").replace("{title}", esc(v.nome))}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
@@ -1638,9 +1638,8 @@ P.titolo = (rif) => apri(async () => {
   };
   const statoSerie = t.stato ? (statiSerie[t.stato] || t.stato) : "";
   const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
-  const nonInLista = `<button type="button" class="b b-vetro" disabled>${TICK}${tr("web.in_catch_up", "In To Catch Up")}</button>`;
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`
-    : (t.in_lista ? nonInLista : `<button type="button" class="b b-primario" id="b-titolo-lista">${IC.piu}${tr("web.to_catch_up", "To catch up")}</button>`);
+    : `<button type="button" class="b b-primario" id="b-titolo-lista" aria-pressed="${!!t.in_lista}">${testoListaTitolo(t)}</button>`;
   const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${t.stagioni.map((s) => {
       // stagione non ancora uscita: niente barra né «1 episodi», solo quando arriva
       const futura = s.data ? s.data > oggiIso : (+s.anno > annoOra);
@@ -1680,11 +1679,7 @@ P.titolo = (rif) => apri(async () => {
     <div id="cast"></div>
   </div>`;
   const b = $("#b-titolo-lista");
-  if (b) b.onclick = async () => {
-    await fai("lista_aggiungi", { voci: [t.voce] });
-    b.outerHTML = nonInLista;
-    avviso(tr("web.aggiunto_lista", "{title} added to “To Catch Up”").replace("{title}", t.titolo));
-  };
+  if (b) b.onclick = () => alternaListaTitolo(t, b);
   extra(film ? "movie" : "tv", t.tmdb);
   mostraCast(film ? "movie" : "tv", t.tmdb);
 });

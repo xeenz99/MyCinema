@@ -2157,7 +2157,9 @@ class Pagine:
 
     def a_lista_togli(self, c):
         from core import da_vedere
-        da_vedere.togli(*(c.get("ids") or []))
+        ids = list(c.get("ids") or [])
+        ids.extend(da_vedere.chiave_voce(v) for v in c.get("voci") or [])
+        da_vedere.togli(*ids)
         return {"ok": True}
 
     # ------------------------------------------------------------------ home: sonno, sposta, pulizia

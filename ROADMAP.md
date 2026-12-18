@@ -7,10 +7,10 @@
 
 | Priorità | Correzione | Stato e prossimo passo |
 |---|---|---|
-| P1 | Attack on Titan: ripresa episodio errato | Collaudo 01:50: Jellyfin TV mostra E05 prima di E01 (quest'ultimo con spunta visto); scheda MyCinema propone E01, 4 min residui. GET conferma E01 visto residuo e NextUp E07; scelta condivisa privilegia ripresa non conclusa o NextUp, conserva riprese residue. 7 regressioni locali verdi; CI e riscontro interfaccia pendenti. |
-| P1 | Dexter in Continua a guardare | CI verde; filtro applicato alla risposta GET reale esclude Dexter. Filtro confermato con dati GET reali; verifica UI della prossima beta pendente. |
-| P2 | Ritardo Home e flash grafico | Aggiornamento parziale della sola fila Continua; preservati carosello, scroll e focus. Regressione DOM Edge locale verde; CI e riscontro sul dispositivo pendenti. |
-| P2 | Intermittenza grafica 390 px | Retry CI verde. Attesa stile/font e stabilità del nodo, diagnostica stile calcolato. 29 pagine, player e mutazione a 390 px verdi in Edge locale; causa intermittente non riprodotta, CI pendente. |
+| P1 | Attack on Titan: ripresa episodio errato | Collaudo 01:50: Jellyfin TV mostra E05 prima di E01 (quest'ultimo con spunta visto); scheda MyCinema propone E01, 4 min residui. GET conferma E01 visto residuo e NextUp E07; scelta condivisa privilegia ripresa non conclusa o NextUp, conserva riprese residue. 7 regressioni locali e CI verdi; riscontro interfaccia aggiornata pendente. |
+| P1 | Dexter in Continua a guardare | CI verde, filtro confermato con dati GET reali; verifica UI della prossima beta pendente. |
+| P2 | Ritardo Home e flash grafico | Aggiornamento parziale della sola fila Continua; preservati carosello, scroll e focus. Regressione DOM Edge locale e CI verdi; riscontro sul dispositivo pendente. |
+| P2 | Intermittenza grafica 390 px | Retry CI verde. Attesa stile/font e stabilità del nodo, diagnostica stile calcolato. 29 pagine, player e mutazione a 390 px verdi in Edge locale; CI verde; causa intermittente non riprodotta, da monitorare. |
 
 Rimuovere le voci dopo risoluzione e collaudo, mantenendo lo storico sottostante. Durante la visione Jellyfin eseguire solo verifiche non invasive; recuperare i collaudi fisici al prossimo avvio di Codex compatibile.
 

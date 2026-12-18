@@ -245,16 +245,31 @@ class ProveSelettoreSviluppo(unittest.TestCase):
 
     def test_piano_reale_lotto2_senza_grafica_e_con_prove_dati(self):
         radice = Path(__file__).resolve().parents[1]
-        percorsi = ["core/tmdb.py", "core/streaming.py"]
+        percorsi = ["core/archivio.py", "core/tmdb.py", "core/ui_web_pagine.py", "core/streaming.py", "core/player.py"]
         piano = seleziona(percorsi)
         unitari, script = prove_selezionate(percorsi, piano, radice)
         self.assertFalse(piano["full"])
         self.assert_gruppi(piano, ("sync", "backup", "restore", "sqlite", "web_security", "web_generi"), GRAFICA)
-        self.assertTrue({"prove.prove_identificazione_tmdb", "prove.prove_ripresa_episodio",
+        self.assertTrue({"prove.prove_archivio", "prove.prove_identificazione_tmdb", "prove.prove_ripresa_episodio",
                          "prove.prove_storico_jellyfin", "prove.prove_player_sessione_web"} <= set(unitari))
         self.assertIn("prove.prove_catalogo", script)
         self.assertNotIn("prove.prove_sicurezza_ui_web", script)  # eseguita dallo step web_security
         self.assertNotIn("prove.prove_backup", unitari)  # eseguita dallo step backup
+
+    def test_candidata_conserva_tutti_gli_unitari_e_i_gruppi(self):
+        radice = Path(__file__).resolve().parents[1]
+        piano = seleziona(["core/versione.py"])
+        self.assert_full(piano, completa=True)
+        unitari, script = prove_selezionate(["core/versione.py"], piano, radice)
+        attesi = []
+        for file in (radice / "prove").glob("prove_*.py"):
+            testo = file.read_text(encoding="utf-8-sig")
+            if "unittest.TestCase" in testo and '__name__ == "__main__"' in testo:
+                attesi.append(f"prove.{file.stem}")
+        self.assertCountEqual(unitari, attesi)
+        self.assertIn("prove.prove_backup", unitari)
+        self.assertIn("prove.prove_unisci_foto_web", unitari)
+        self.assertEqual(script, [])
 
 
 if __name__ == "__main__":

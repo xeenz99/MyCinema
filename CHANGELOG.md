@@ -1,5 +1,15 @@
 # Registro delle modifiche
 
+## 1.8.0-beta.19 · candidata del 18/12/2026
+
+- Stabilizzazione delle riprese Jellyfin, aggiornamento parziale scheda serie, protezione dell'ultima attività valida.
+- Backup: elenco cronologico e aggiornato, dialogo scorrevole e sezione conservata.
+- Ricerca: titoli archiviati, risposte obsolete, ritorno dalla scheda.
+- Da recuperare: rimozione diretta, sincronizzazione dei pulsanti e layout.
+- Calendario, Safari installato e preferenze del player.
+- Il collaudo completo e la pubblicazione restano subordinati al gate integrale.
+
+
 ## [1.8.0-beta.16](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.16) · 17/12/2026
 
 - Pubblicata come pre-release dopo la [suite completa](https://github.com/xeenz99/MyCinema/actions/runs/50097682762) con 12 job verdi. Installer e APK pubblici verificati per dimensione e SHA-256.

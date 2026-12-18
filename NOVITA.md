@@ -1,4 +1,35 @@
-# Novità della versione 1.8.0-beta.18
+# Novità della versione 1.8.0-beta.19
+
+## Correzioni
+
+- Aggiornamento di Continua a guardare e della scheda serie, con barre e prossimo episodio aggiornati senza ricostruire l'intera scheda. Le riprese senza avanzamento vengono escluse.
+- Elenco backup completo, ordinato per data e riletto all'apertura del ripristino. La sezione Backup resta selezionata e l'elenco scorre.
+- Ricerca dei titoli conosciuti, compresi quelli non più sul PC, e protezione dalle risposte asincrone obsolete.
+- Aggiunta e rimozione dalla lista Da recuperare, aggiornamento dei pulsanti e disposizione più leggibile su telefono.
+- Locandine del calendario con dimensioni contenute, adattamento della barra Safari installata.
+- Volume memorizzato sul dispositivo, controlli e cursore del player PC nascosti durante la riproduzione inattiva.
+
+## Prove automatiche
+
+Durante la preparazione sono passate le prove locali pertinenti di backup, ricerca, storico e player. Il collaudo integrale della candidata, con installer e APK, è obbligatorio per la pubblicazione e viene registrato nel checkpoint.
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa la versione su PC e aggiorna l'APK Android; usa lo stesso profilo Jellyfin.
+
+1. **PC** e **TV**, prioritario: apri un episodio di prova, fermalo e controlla Home → Continua a guardare e la relativa scheda. Verifica prossimo episodio, contatore, barra e stagione senza riavvio. Segnala titoli mai avviati e differenze rispetto a Jellyfin.
+2. **PC**, prioritario: Impostazioni → Backup e versioni → Fai ora; apri Ripristina. Verifica il backup appena creato in cima per data e scorri l'elenco. Annulla la finestra senza eseguire un ripristino reale.
+3. **PC** e **Telefono**, prioritario: digita Sakamoto Days e verifica che compaia fra i titoli noti anche se assente dal disco. Apri la scheda, torna indietro, aggiungi e rimuovi un titolo da Da recuperare. Controlla l'aggiornamento sull'altro dispositivo e la leggibilità.
+4. **Telefono**, prioritario: apri Uscite e Da recuperare su Android; su iPhone apri MyCinema installato da Safari. Segnala locandine sovrapposte, testo stretto e spazio nero sotto il menu.
+5. **PC**, prioritario: riproduci un video di prova, regola volume e salto automatico sigla, cambia velocità, attendi 3 secondi senza muovere il mouse. Comandi e cursore si nascondono; riaprendo, il volume e la preferenza sigla restano, la velocità torna 1×.
+
+## Problemi noti
+
+- Il comportamento specifico di Safari installato su iPhone richiede conferma sul dispositivo fisico.
+- Le sincronizzazioni e i tempi di aggiornamento dipendono anche dalle risposte Jellyfin: verificare i casi indicati sopra.
+- Le nuove funzionalità della roadmap sono rimandate al termine della stabilizzazione.
+
+## Novità della versione 1.8.0-beta.18
 
 ## Novità
 

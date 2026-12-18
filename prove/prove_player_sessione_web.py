@@ -574,6 +574,55 @@ assert.equal(classi.has("in-caricamento"), true);
         for selettore in ("player-carica", "player-centro", "player-salta", "player-prossimo", "player-pip-barra"):
             self.assertIn(".player-web.in-errore ." + selettore, css)
 
+    def test_errore_avvio_non_modifica_il_flusso_subentrato(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        avvio = app[app.index("  const avviaFlusso = async (posizione) => {"):
+                    app.index("  const riprova = async () => {")]
+        gestione = avvio[avvio.rindex("    } catch (errore) {") + len("    } catch (errore) {"):
+                         avvio.rindex("    }\n  };")]
+        script = """
+const assert = require("node:assert/strict");
+const stato = {sid: "vecchia", ping: 7};
+let attiva = true, completa, chiuse = [], messaggi = [], timer = [];
+const corrente = () => attiva;
+const clearInterval = id => timer.push(id);
+const posizioneFinalePlayer = () => 42;
+const chiudiSessionePlayer = (sid, beacon, pos) => {
+  chiuse.push([sid, pos]);
+  return new Promise(ok => { completa = ok; });
+};
+const messaggioPlayerErrore = msg => messaggi.push(msg);
+const tr = (k, v) => v;
+const gestisci = async (errore) => {
+""" + gestione + """
+};
+(async () => {
+  const vecchia = gestisci(Error("vecchio errore"));
+  assert.equal(stato.sid, null);
+  assert.deepEqual(timer, [7]);
+  assert.deepEqual(chiuse, [["vecchia", 42]]);
+  attiva = false;
+  stato.sid = "nuova";
+  completa();
+  await vecchia;
+  assert.equal(stato.sid, "nuova");
+  assert.deepEqual(messaggi, []);
+
+  attiva = true;
+  const attuale = gestisci(Error("errore corrente"));
+  completa();
+  await attuale;
+  assert.equal(stato.sid, null);
+  assert.deepEqual(messaggi, ["errore corrente"]);
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True,
+                                    capture_output=True, timeout=30, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

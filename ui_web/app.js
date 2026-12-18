@@ -1670,8 +1670,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.ping = setInterval(pingaPosizione, 10000);   // ogni 10 s: gli altri dispositivi riprendono quasi dallo stesso punto
     } catch (errore) {
       if (!corrente()) return;
-      if (stato.sid) await chiudiSessionePlayer(stato.sid, false, posizioneFinalePlayer(stato));
+      const sid = stato.sid;
       stato.sid = null;
+      if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
+      if (sid) await chiudiSessionePlayer(sid, false, posizioneFinalePlayer(stato));
+      if (!corrente()) return;
       messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
     }
   };

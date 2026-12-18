@@ -2,9 +2,9 @@
 Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision).
 
 ## Execution & Token Economy
-- **Triggers:** On `continua`, `V`, or `v`, run `git fetch origin` and sync `AGENTS.md`, `ROADMAP.md`, and `docs/STATO_LAVORI.md` from `origin/hardening/stabilita-1.7.x` (without overwriting uncommitted local work), then execute the next batch (max 2–3 items from `ROADMAP.md`) recorded in `docs/STATO_LAVORI.md`, update the checkpoint, and stop for a clean session reset (or stop earlier on completion, quota limit, blocker, or required user decision).
+- **Triggers:** On `continua`, `V`, or `v`, fetch origin and check revisions of `AGENTS.md`, `ROADMAP.md`, and `docs/STATO_LAVORI.md`. Reconcile authoritative updates from `origin/hardening/stabilita-1.7.x` without overwriting local work or newer authorized branch checkpoints. Execute the next recorded batch (max 2–3 items), update the batch checkpoint, and stop for a clean session reset (or earlier on completion, quota limit, blocker, or required user decision).
 - **Output:** Minimal direct answers. Zero prose, zero step-by-step narration, zero repeated summaries.
-- **Efficiency:** Read only files relevant to the current task; batch compatible edits before pushing.
+- **Efficiency:** Read only relevant files; reuse valid evidence and batch compatible edits before pushing. Read the active checkpoint, relevant roadmap section and rules once at session start; reuse them throughout the batch. Re-read only changed sections when revisions change, context is lost, or a decision requires clarification. Never skip necessary verification or regression tests.
 - **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.
 - **Large files:** For files >400 lines (e.g., `core/ui_web_pagine.py`, `core/streaming.py`, `ui_web/app.js`), use targeted search (`rg`/`grep`) and read only the slice around the target function, never the whole file.
 
@@ -24,5 +24,5 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 - **AI Doctor (Developer Edition):** Keep strictly excluded from public beta/stable builds (verify at build time). Local-only, optional, deterministic diagnostics first; pause optional Ollama (4B/8B) during gaming/playback/transcoding. Never auto-edit code/config or publish without approval.
 
 ## Checkpoints (`docs/STATO_LAVORI.md`)
-- Update active section at batch completion (every 2–3 items), goal/beta completion, blocker, or quota handoff (no micro-checkpoints per single command). Record: branch, commit, target/published version, active block, completed delta, real test/CI results, blockers, pending reviews/tests queue, and exact next step.
+- Update `ROADMAP.md` and the active checkpoint together once per completed batch (2–3 items), preferably in one documentation commit. No per-item or per-command documentation updates. Exceptions: goal/release completion, blocker, interruption, quota handoff, or required user decision. Record: branch, commit, target/published version, active block, completed delta, real test/CI results, blockers, pending reviews/tests queue, and exact next step.
 - **Quota:** Prepare handoff at ~20% remaining. At <=10%, stop long tasks, commit/push verified work (isolate unverified work on a separate branch), update checkpoint, and stop without waiting for CI.

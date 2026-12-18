@@ -1931,3 +1931,14 @@ html, body { touch-action: pan-x pan-y; }
 .identificazione-spostamenti ins { text-decoration: none; font-weight: 600; }
 
 #identificazione-ricerca[hidden], #identificazione-risultati[hidden] { display: none; }
+
+
+/* Sui PC anche il player in finestra nasconde i controlli senza spostare il video. */
+@media (pointer: fine) {
+  .player-web.comandi-nascosti:not(.mini) :is(.player-comandi, .player-titolo, .player-chiudi, .player-riduci, .player-centro) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .player-web.comandi-nascosti:not(.mini),
+  .player-web.comandi-nascosti:not(.mini) .player-video { cursor: none; }
+}

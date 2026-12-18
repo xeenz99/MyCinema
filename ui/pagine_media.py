@@ -156,6 +156,8 @@ class Archivio:
             with profili.mantieni_attivo():
                 if contesto != profili.contesto_attivo():
                     return 0
+                if attivita is None:
+                    return 0
                 self.attivita = attivita
                 return visti.unisci_jellyfin(attivita)
         except Exception:
@@ -180,7 +182,7 @@ class Archivio:
                 return
             from core import profili
             contesto = profili.contesto_attivo()
-            prima = (self.attivita or {}).get("continua")
+            prima = self.attivita
             nuovi = self._leggi_jellyfin()
             if contesto != profili.contesto_attivo() or (stop is not None and stop.is_set()):
                 return
@@ -188,7 +190,7 @@ class Archivio:
                 cancella_in_automatico(self.app, stop=stop)
             if stop is not None and stop.is_set():
                 return
-            if nuovi or sempre or prima != (self.attivita or {}).get("continua"):
+            if nuovi or sempre or prima != self.attivita:
                 media.applica_visti(self.analisi)
                 for fn in list(self.ascoltatori):
                     if stop is None or not stop.is_set():

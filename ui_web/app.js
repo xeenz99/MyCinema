@@ -387,7 +387,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
   let d;
   try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
-  if (!valida() || (silenziosa && !d.pronta)) return;
+  if (!valida() || rotta().pagina !== "home" || (silenziosa && !d.pronta)) return;
   if (silenziosa && aggiornaFilaContinuaHome(d)) {
     HOME = d; HOME_T = Date.now();
     return;
@@ -1683,7 +1683,21 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     if (durata) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, durata * Number(barra.value) / 1000 - stato.offset));
   });
-  $('[data-azione="volume"]', root).addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
+  const volume = $('[data-azione="volume"]', root);
+  if (!ANDROID) {
+    try {
+      const salvato = localStorage.getItem("mycinema-volume");
+      if (salvato !== null && Number.isFinite(Number(salvato)) && Number(salvato) >= 0 && Number(salvato) <= 1) {
+        video.volume = Number(salvato);
+        volume.value = String(video.volume);
+      }
+    } catch (e) { /* preferenza locale non disponibile */ }
+  }
+  volume.addEventListener("input", (ev) => { video.volume = Number(ev.target.value); });
+  video.addEventListener("volumechange", () => {
+    volume.value = String(video.volume);
+    if (!ANDROID) try { localStorage.setItem("mycinema-volume", String(video.volume)); } catch (e) { /* niente */ }
+  });
   // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
   function pingaPosizione(uscendo = false) {
     if (!stato.sid || stato.chiuso) return;
@@ -1839,8 +1853,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     root.classList.remove("comandi-nascosti");
     clearTimeout(timerComandi);
     timerComandi = setTimeout(() => {
-      if (!video.paused && !stato.chiuso && sovrapposti() && $(".player-pannello", root).hidden &&
-          !root.querySelector(".player-comandi").contains(document.activeElement)) root.classList.add("comandi-nascosti");
+      if (!video.paused && !stato.chiuso && (sovrapposti() || matchMedia("(pointer: fine)").matches)
+          && $(".player-pannello", root).hidden &&
+          !root.querySelector(".player-comandi :focus-visible")) root.classList.add("comandi-nascosti");
     }, 3000);
   };
   root.addEventListener("pointerdown", () => { eraNascosto = root.classList.contains("comandi-nascosti"); mostraComandi(); });
@@ -2319,7 +2334,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id
     && REVISIONE_ROTTA === rottaPrima && GENERAZIONE_PLAYER === playerPrima
     && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
-  const conferma = aggiornaScheda && valida();
+  const conferma = aggiornaScheda && (valida() || rotta().pagina === "home");
   stato.chiuso = true;
   stato.sid = null;
   esciSchermoIntero();
@@ -2344,6 +2359,8 @@ async function chiudiPlayer(aggiornaScheda = true) {
   const aggiornata = await chiudiSessionePlayer(sid, false, posizione, conferma);
   if (aggiornata && !PLAYER && valida()) {
     await paginaSerie(id, { silenziosa: true, valida: () => !PLAYER && valida() });
+  } else if (aggiornata && !PLAYER && rotta().pagina === "home") {
+    await aggiornaHomeSilenziosa();
   }
 }
 
@@ -2704,7 +2721,7 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 setInterval(aggiornaStato, 8000);
-setInterval(aggiornaHomeSilenziosa, 60000);
+setInterval(() => { if (["home", "serie"].includes(rotta().pagina)) homeAggiornataAlRitorno(); }, 15000);
 
 
 // Verifica responsive automatica: attiva esclusivamente con ?misura=1.

@@ -322,6 +322,8 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.cartella = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(streaming, "_non_visti_ricordo", {}))
+        self.enterContext(patch.object(streaming, "_positivi_ricordo", {}))
         self.enterContext(patch("core.android.cartella_dati", return_value=self.cartella))
         self.a = streaming.profili.crea("Profilo A", "utente-a", "utente-a")["id"]
         self.b = streaming.profili.crea("Profilo B", "utente-b", "utente-b")["id"]
@@ -348,17 +350,37 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
             if percorso == "/Users/Me":
                 return {"Id": "utente-b"}
             self.assertIn("/Users/utente-b/Items?", percorso)
+            if "Filters=IsUnplayed" in percorso:
+                return {"Items": [], "TotalRecordCount": 0}
             self.assertIn("IsPlayed=true", percorso)
             return {"Items": [v1, v2], "TotalRecordCount": 2}
 
         with patch.object(streaming, "_richiesta", side_effect=richiesta) as rete:
             self.assertEqual(streaming._sincronizza_profilo_non_attivo(self.b), 1)
-        self.assertEqual(rete.call_count, 2)
+        self.assertEqual(rete.call_count, 3)
         self.assertEqual(streaming.profili.id_attivo(), self.a)
         self.assertEqual(visti.carica(), storico_a)
         d = visti.carica(self.b)
         self.assertEqual(set(d["serie"]["animediprova"]["episodi"]), {"1x1"})
         self.assertEqual(d["tolti"], storico_b["tolti"])
+
+    def test_rimozione_confermata_soltanto_nel_profilo_non_attivo(self):
+        storico = {"serie": {"animediprova": {"nome": "Anime di prova", "episodi": {"1x1": "jellyfin"}}},
+                   "film": {}, "tolti": {}}
+        visti.salva(storico)
+        visti.salva(storico, self.b)
+        def richiesta(metodo, percorso, **kw):
+            self.assertEqual((metodo, kw["token"]), ("GET", "token-b"))
+            if percorso == "/Users/Me":
+                return {"Id": "utente-b"}
+            if "IsPlayed=true" in percorso:
+                return {"Items": [], "TotalRecordCount": 0}
+            self.assertIn("IsUnplayed", percorso)
+            return {"Items": [episodio("uno", False)], "TotalRecordCount": 1}
+        with patch.object(streaming, "_richiesta", side_effect=richiesta):
+            streaming._sincronizza_profilo_non_attivo(self.b)
+        self.assertIn("1x1", visti.carica()["serie"]["animediprova"]["episodi"])
+        self.assertNotIn("1x1", visti.carica(self.b)["serie"]["animediprova"]["episodi"])
 
     def test_account_non_corrispondente_e_cambio_profilo_non_scrivono(self):
         with patch.object(streaming, "_richiesta", return_value={"Id": "altro"}) as rete, \

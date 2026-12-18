@@ -7,7 +7,7 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 - **Efficiency:** Read only files relevant to the current task; reuse valid evidence; batch compatible edits before pushing; never re-run already valid checks.
 - **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.
 - **Large files:** For files >400 lines (e.g., `core/ui_web_pagine.py`, `core/streaming.py`, `ui_web/app.js`), use targeted search (`rg`/`grep`) and read only the slice around the target function, never the whole file.
-- **Batch size:** Complete at most 2–3 roadmap items per session, then update `docs/STATO_LAVORI.md` and stop for a clean session reset.
+- **Batch size:** Complete at most 2–3 roadmap items per session following the batch order in `ROADMAP.md`, then update `docs/STATO_LAVORI.md` and stop for a clean session reset.
 
 ## Git & Security
 - Work on `hardening/stabilita-1.7.x` (and authorized branches). Fetch before push; keep commits small and atomic.

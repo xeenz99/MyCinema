@@ -2,7 +2,7 @@
 
 ## Checkpoint attivo — candidata beta.18 (18/12/2026)
 
-- Autorizzata beta.18. Perimetro applicativo già verificato su `824312e`, versione e note aggiornate, gate limitato al solo tag beta.18. Android beta.17 installata, schermo spento e app in background; verifiche del nuovo pacchetto da svolgere dopo pubblicazione. Procedere con collaudo integrale, backup, firma, pubblicazione e verifica download. Node.js 24 e nuovi interventi rinviati al dopo rilascio.
+- Autorizzata beta.18. Perimetro applicativo già verificato su `824312e`, versione e note aggiornate, gate limitato al solo tag beta.18. Android beta.17 installata, schermo spento e app in background; verifiche del nuovo pacchetto da svolgere dopo pubblicazione. Commit candidato `034fb85`: [CI integrale](https://github.com/xeenz99/MyCinema/actions/runs/50267194837) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50267194851) in corso. Backup pre-beta 18/12 ore 10:32 verificato C:→F:, 47 file e 30.350.159 byte, hash completi. Prossimo passo: firma e hash degli artefatti del commit esatto, tag e verifica release. Node.js 24 e nuovi interventi rinviati al dopo rilascio.
 
 
 

@@ -11,6 +11,7 @@
 | P1 | Dexter in Continua a guardare | CI verde, filtro confermato con dati GET reali; verifica UI della prossima beta pendente. |
 | P2 | Ritardo Home e flash grafico | Aggiornamento parziale della sola fila Continua; preservati carosello, scroll e focus. Regressione DOM Edge locale e CI verdi; riscontro sul dispositivo pendente. |
 | P2 | Intermittenza grafica 390 px | Retry CI verde. Attesa stile/font e stabilità del nodo, diagnostica stile calcolato. 29 pagine, player e mutazione a 390 px verdi in Edge locale; CI verde; causa intermittente non riprodotta, da monitorare. |
+| P3 | Manutenzione CI: Actions con runtime Node.js 20 deprecato | Warning segnalato dall’utente il 18/12/2026 per `actions/checkout@v4`, `actions/download-artifact@v4` e `actions/upload-artifact@v4`. Aggiornamento approvato **da pianificare dopo la beta.18**, non bloccante per la pubblicazione. Verificare versioni ufficiali compatibili con Node.js 24 e runner, aggiornare i soli riferimenti necessari su ramo isolato, verificare suite integrale (inclusi installer/APK, trasferimento artefatti e assenza del warning) prima di integrare. Non modificare ora i workflow né ridurre gate, soglie o copertura. |
 
 Rimuovere le voci dopo risoluzione e collaudo, mantenendo lo storico sottostante. Durante la visione Jellyfin eseguire solo verifiche non invasive; recuperare i collaudi fisici al prossimo avvio di Codex compatibile.
 

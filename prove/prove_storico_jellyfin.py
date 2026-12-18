@@ -77,6 +77,18 @@ class ProveStoricoJellyfin(unittest.TestCase):
             coda.assert_not_called()
             unisci.assert_not_called()
 
+    def test_archivio_conserva_ultima_attivita_durante_errore_di_rete(self):
+        from types import SimpleNamespace
+        from ui.pagine_media import Archivio
+        prima = {"continua": [episodio("vista", True)]}
+        archivio = SimpleNamespace(attivita=prima)
+        with patch.object(streaming.profili, "contesto_attivo", return_value=("A", 1)), \
+                patch.object(streaming, "attivita_jellyfin", return_value=None), \
+                patch.object(visti, "unisci_jellyfin") as unisci:
+            self.assertEqual(Archivio._leggi_jellyfin(archivio), 0)
+            self.assertIs(archivio.attivita, prima)
+            unisci.assert_not_called()
+
     def test_attivita_obsoleta_non_modifica_storico(self):
         attivita = {"visti": [streaming._voce(episodio("vista", True))],
                     "_contesto_profilo": ("profilo-di-prova", 10)}

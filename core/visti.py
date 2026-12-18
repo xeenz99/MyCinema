@@ -234,7 +234,11 @@ def voci_continua(attivita, d=None):
     if d is None:
         d = carica()
     attivita = attivita_profilo(attivita) or {}
-    riprese = list(attivita.get("continua") or [])
+    # Una voce Resume senza posizione né percentuale non è una riproduzione
+    # interrotta. Jellyfin può restituirla dopo una marcatura o una scansione.
+    riprese = [voce for voce in attivita.get("continua") or []
+               if "posizione_s" not in voce or voce.get("posizione_s", 0) > 0
+               or voce.get("percentuale", 0) > 0]
     for voce in attivita.get("prossimi") or []:
         if voce.get("tipo") != "episodio":
             continue

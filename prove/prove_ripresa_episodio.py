@@ -58,6 +58,13 @@ class ProveRipresaEpisodio(unittest.TestCase):
         self.assertEqual(attivita["prossimi"], [mai_iniziata, finale, reset])
         self.assertEqual(d["tolti"], {"serieconreset": ["1x1"]})
 
+    def test_resume_non_iniziato_non_crea_titolo_fantasma(self):
+        fantasma = dict(tipo="episodio", serie="Dexter", stagione=1, episodio=1,
+                        posizione_s=0, percentuale=0)
+        reale = dict(tipo="episodio", serie="Death Note", stagione=1, episodio=1,
+                     posizione_s=30, percentuale=2)
+        self.assertEqual(visti.voci_continua({"continua": [fantasma, reale]}, {}), [reale])
+
     def test_ripresa_con_alias_ambiguo_non_si_trasferisce_a_un_altra_serie(self):
         originale = {"nome": "Opera originale", "alias": ["Titolo comune"], "locale": {1: {1: "a1.mkv"}}}
         remake = {"nome": "Opera nuova", "alias": ["Titolo comune"], "locale": {1: {1: "b1.mkv"}}}

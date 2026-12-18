@@ -465,7 +465,7 @@ class Dati:
         from core import visti
         a = self.arc()
         att = visti.attivita_profilo(a.attivita) or {}
-        voci = visti.voci_continua(att) if att.get("prossimi") else att.get("continua") or []
+        voci = visti.voci_continua(att)
         indice = self._indice_serie_per_ripresa(a.analisi or [])
         scelta = self._scelte_ripresa_serie(indice, att, voci).get(id(s))
         return scelta if scelta and not scelta[2][0] else None

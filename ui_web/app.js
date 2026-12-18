@@ -384,10 +384,11 @@ async function aggiornaHomeSilenziosa() {
 }
 
 async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
+  const rottaIniziale = location.hash;
   if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
   let d;
   try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
-  if (!valida() || rotta().pagina !== "home" || (silenziosa && !d.pronta)) return;
+  if (!valida() || location.hash !== rottaIniziale || (silenziosa && !d.pronta)) return;
   if (silenziosa && aggiornaFilaContinuaHome(d)) {
     HOME = d; HOME_T = Date.now();
     return;

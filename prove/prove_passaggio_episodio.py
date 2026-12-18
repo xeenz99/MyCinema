@@ -19,7 +19,7 @@ class ProvePassaggioEpisodio(unittest.TestCase):
         fine_chiusura = sorgente.index("// ------------------------------------------------------------------ Guarda su", inizio_chiusura)
         script = sorgente[inizio:fine] + sorgente[inizio_chiusura:fine_chiusura] + """
 const assert = require('node:assert/strict');
-let PLAYER, eventi, s, rispondi, rimossa, aggiornate;
+let PLAYER, CHIUSURA_PLAYER, eventi, s, rispondi, rimossa, aggiornate;
 let REVISIONE_ROTTA = 0, REVISIONE_VISTI = 0, GENERAZIONE_PLAYER = 0, SALVATAGGI_VISTI = 0, HOME_T = 0;
 const location = {hash:"#/serie/a"};
 const rotta = () => ({pagina:"serie", arg:"a"});
@@ -32,12 +32,14 @@ async function paginaSerie(id, opzioni) {
   assert(opzioni.silenziosa && opzioni.valida());
   aggiornate++;
 }
-async function chiudiSessionePlayer(sid, beacon, pos, conferma = false) {
+async function chiudiSessionePlayer(sid, beacon, pos, conferma = false, attendi = false, seq) {
   eventi.push([sid, pos]);
   assert.equal(s.sid, null);
   assert.equal(beacon, false);
   if (conferma) await new Promise(resolve => { rispondi = resolve; });
-  return conferma;
+  assert(conferma || attendi);
+  assert(Number.isSafeInteger(seq));
+  return true;
 }
 function prepara() {
   eventi = [];

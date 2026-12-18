@@ -891,11 +891,14 @@ class ProvePlayer(unittest.TestCase):
         from core.ui_web import Server
         ricevuti = []
         class PlayerFinto:
-            def ping(self, sid, pos=None, pausa=False):
-                ricevuti.append(("ping", pos, pausa))
+            def ping(self, sid, pos=None, pausa=False, sequenza=None):
+                ricevuti.append(("ping", pos, pausa, sequenza))
                 return sid == "a" * 32
-            def chiudi(self, sid, pos=None):
-                ricevuti.append(("chiudi", pos))
+            def chiudi(self, sid, pos=None, sequenza=None):
+                ricevuti.append(("chiudi", pos, sequenza))
+                return sid == "a" * 32
+            def chiudi_coda(self, sid, pos=None, sequenza=None):
+                ricevuti.append(("attendi", pos, sequenza))
                 return sid == "a" * 32
             def chiudi_tutte(self):
                 pass
@@ -908,15 +911,17 @@ class ProvePlayer(unittest.TestCase):
         with patch("core.ui_web.impostazioni.carica", return_value={}):
             server.avvia()
         try:
-            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&pos=125.5&pausa=1&t=chiave-locale"
+            ping_url = f"http://127.0.0.1:{server.porta}/api/video/ping?sid={'a' * 32}&pos=125.5&pausa=1&seq=1&t=chiave-locale"
             richiesta_ping = Request(ping_url, data=b"", method="POST")
             with urlopen(richiesta_ping, timeout=5) as risposta:
                 self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
-            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&pos=130&t=chiave-locale"
+            url = f"http://127.0.0.1:{server.porta}/api/video/chiudi?sid={'a' * 32}&pos=130&seq=2&t=chiave-locale"
             richiesta = Request(url, data=b"", method="POST")
             with urlopen(richiesta, timeout=5) as risposta:
                 self.assertEqual(json.loads(risposta.read().decode()), {"ok": True})
-            self.assertEqual(ricevuti, [("ping", "125.5", True), ("chiudi", "130")])
+            with urlopen(Request(url + "&attendi=1", data=b"", method="POST"), timeout=5) as risposta:
+                self.assertEqual(json.load(risposta), {"ok": True, "terminata": True})
+            self.assertEqual(ricevuti, [("ping", "125.5", True, "1"), ("chiudi", "130", "2"), ("attendi", "130", "2")])
         finally:
             server.chiudi()
 
@@ -973,6 +978,48 @@ class ProvePlayer(unittest.TestCase):
                                   ("fine", 13.0, False), ("fine", 13.0, False)])
         self.assertFalse(self.p._invii)
         stop.assert_called_once()
+
+    def test_sequenze_http_fuori_ordine_non_annullano_seek_e_chiusura(self):
+        sid = "c" * 32
+        self.p.sessions[sid] = {"token": "test", "item": "episodio", "mode": "diretta", "last": time.monotonic()}
+        eventi = []
+        with patch.object(GestorePlayer, "_riporta", side_effect=lambda s, e, pausa=False: eventi.append((e, s["pos"])) or True), \
+             patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: f(*a)), \
+             patch.object(GestorePlayer, "_stop_encoding"):
+            self.p.ping(sid, "100", sequenza="1")
+            self.p.ping(sid, "30", sequenza="3")
+            self.p.ping(sid, "125", sequenza="2")
+            self.p.ping(sid, "140", sequenza="3")
+            self.p.ping(sid, "150")
+            self.assertTrue(self.p.ping(sid))  # heartbeat precedente ancora valido
+            with self.assertRaises(ErrorePlayer) as errore:
+                self.p.ping(sid, "90", sequenza="-1")
+            self.assertEqual(errore.exception.codice, 400)
+            self.assertTrue(self.p.chiudi(sid, "125", sequenza="2"))
+        self.assertEqual(eventi, [("inizio", 100.0), ("progresso", 100.0), ("progresso", 30.0), ("fine", 30.0)])
+
+    def test_chiudi_coda_ripetibile_dopo_rimozione_e_timeout(self):
+        sid = "c" * 32
+        self.p.sessions[sid] = {"token": "test", "item": "episodio", "mode": "diretta", "last": time.monotonic()}
+        lavori, eventi = [], []
+        with patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: lavori.append((f, a))), \
+             patch.object(GestorePlayer, "_riporta", side_effect=lambda s, e, pausa=False: eventi.append((e, s["pos"])) or True), \
+             patch.object(GestorePlayer, "_stop_encoding"):
+            self.p.ping(sid, "30", sequenza=1)
+            self.p.chiudi(sid, "31", sequenza=2)
+            fine = self.p._chiusure[sid]
+            with patch.object(fine, "wait", return_value=False):
+                self.assertFalse(self.p.chiudi_coda(sid, "31", sequenza=2))
+            self.assertNotIn(sid, self.p.sessions)
+            self.assertEqual(len(lavori), 1)
+            f, argomenti = lavori[0]
+            with patch.object(fine, "wait", side_effect=lambda _: f(*argomenti) or True):
+                self.assertTrue(self.p.chiudi_coda(sid, "31", sequenza=2))
+            self.assertTrue(self.p.chiudi_coda(sid, "31", sequenza=2))
+            self.assertTrue(self.p.chiudi_coda("d" * 32))  # nessun invio pendente, non una conferma di visione
+            self.assertFalse(self.p.chiudi("d" * 32))
+        self.assertNotIn(sid, self.p._chiusure)
+        self.assertEqual(eventi, [("inizio", 30.0), ("progresso", 30.0), ("fine", 31.0)])
 
     def test_fine_attende_un_worker_di_sessione_gia_rimossa(self):
         sid = "c" * 32
@@ -1181,7 +1228,7 @@ class ProveFineVisione(unittest.TestCase):
                 p._termina(p.sessions.pop("a" * 32), in_sottofondo=False)
                 self.assertEqual(chiamate, [1])
                 self._sessione(p, "b" * 32)   # app lasciata: nessuna chiusura, la sessione scade
-                with patch.object(p, "_termina", wraps=lambda s, in_sottofondo=True: p.__class__._termina(p, s, False)):
+                with patch.object(p, "_termina", wraps=lambda s, in_sottofondo=True, sid=None: p.__class__._termina(p, s, False, sid=sid)):
                     p._scadi(time.monotonic() + p.TTL_SESSIONE + 5)
                 self.assertEqual(chiamate, [1, 1])
         finally:

@@ -799,6 +799,8 @@ class GestorePlayer:
         """Attende che la vecchia sessione non possa più inviare progressi a Jellyfin.
 
         Una seconda richiesta può attendere anche una sessione già rimossa dal player.
+        Un sid assente dalle sessioni e dalle chiusure non ha invii pendenti:
+        la barriera è soddisfatta anche per un sid sconosciuto o già terminato.
         Il risultato indica la fine degli invii, non l'esito della conferma su Jellyfin.
         """
         sequenza = self._sequenza(sequenza)

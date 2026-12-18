@@ -1327,17 +1327,47 @@ function prossimaSequenzaPlayer(stato) {
   return stato.sequenzaPosizione;
 }
 async function chiudiFlussoPlayer(stato, sid = null, posizione = null, conferma = false) {
-  if (sid) stato.chiusuraInAttesa = { sid, posizione, sequenza: prossimaSequenzaPlayer(stato) };
-  const pendente = stato.chiusuraInAttesa;
-  if (!pendente) return { terminata: true, aggiornata: false };
-  if (pendente.promessa) return pendente.promessa;
-  pendente.promessa = (async () => {
-    const aggiornata = conferma && await chiudiSessionePlayer(pendente.sid, false, pendente.posizione, true, false, pendente.sequenza);
-    const terminata = aggiornata || await chiudiSessionePlayer(pendente.sid, false, pendente.posizione, false, true, pendente.sequenza);
-    if (terminata && stato.chiusuraInAttesa === pendente) stato.chiusuraInAttesa = null;
-    return { terminata, aggiornata };
-  })();
-  try { return await pendente.promessa; } finally { pendente.promessa = null; }
+  const coda = stato.chiusureInAttesa ||= [];
+  if (sid && !coda.some(p => p.sid === sid)) {
+    coda.push({ sid, posizione, conferma, sequenza: prossimaSequenzaPlayer(stato) });
+  }
+  if (!coda.length) return { terminata: true, aggiornata: false };
+  if (!stato.promessaChiusura) {
+    const promessa = (async () => {
+      let aggiornata = false;
+      while (coda.length) {
+        const p = coda[0];
+        // Il retry ripete lo stesso snapshot: un numero nuovo renderebbe attuale
+        // una posizione vecchia. La barriera del server attende anche SID rimossi.
+        const confermata = p.conferma && await chiudiSessionePlayer(p.sid, false, p.posizione, true, false, p.sequenza);
+        p.conferma = false;
+        const terminata = confermata || await chiudiSessionePlayer(p.sid, false, p.posizione, false, true, p.sequenza);
+        if (!terminata) return { terminata: false, aggiornata };
+        aggiornata ||= confermata;
+        coda.shift();
+      }
+      return { terminata: true, aggiornata };
+    })().finally(() => {
+      if (stato.promessaChiusura === promessa) stato.promessaChiusura = null;
+    });
+    stato.promessaChiusura = promessa;
+  }
+  const esito = await stato.promessaChiusura;
+  // Un'altra chiusura può essere stata accodata nel microtask di completamento.
+  if (esito.terminata && coda.length) return chiudiFlussoPlayer(stato);
+  return esito;
+}
+async function attendiChiusuraPlayer() {
+  while (CHIUSURA_PLAYER) {
+    const pendente = CHIUSURA_PLAYER;
+    await pendente.promessa;
+    if (pendente.stato.chiusureInAttesa?.length) {
+      const esito = await chiudiFlussoPlayer(pendente.stato);
+      if (!esito.terminata) return false;
+    }
+    if (CHIUSURA_PLAYER === pendente) CHIUSURA_PLAYER = null;
+  }
+  return true;
 }
 function destinazioneSeekPlayer(stato, assoluto) {
   if (!Number.isFinite(assoluto)) return null;
@@ -1360,7 +1390,7 @@ async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
     sgancia();
     const esito = await chiudiFlussoPlayer(stato, sid, posizione);
     if (stato.chiuso || PLAYER !== stato) return;
-    if (!esito.terminata) return messaggioPlayerErrore(tr("player.start_failed", "Could not start the video. Try again."));
+    if (!esito.terminata) return messaggioPlayerErrore(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."));
     stato.posizione = 0;
     stato.riproduzioneIniziata = false;
     stato.offset = 0;
@@ -1380,15 +1410,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   }
   const generazione = ++GENERAZIONE_PLAYER;
   if (PLAYER) await chiudiPlayer(false);
-  if (CHIUSURA_PLAYER) {
-    const pendente = CHIUSURA_PLAYER;
-    await pendente.promessa;
-    if (pendente.stato.chiusuraInAttesa) {
-      const esito = await chiudiFlussoPlayer(pendente.stato);
-      if (!esito.terminata) return avviso(tr("player.start_failed", "Could not start the video. Try again."));
-    }
-    if (CHIUSURA_PLAYER === pendente) CHIUSURA_PLAYER = null;
-  }
+  if (!await attendiChiusuraPlayer()) return avviso(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."), "errore");
   if (generazione !== GENERAZIONE_PLAYER) return;
   const root = document.createElement("section");
   root.id = "player-web";
@@ -1458,20 +1480,27 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const posizione = stato.inSeek && stato.seekInAttesa != null ? stato.seekInAttesa : stato.offset + video.currentTime;
     // finché il video non ha durata né il primo fotogramma: «Caricamento…» invece di 0:00 / 0:00
     const pronto = durata > 0 && video.readyState >= 2;
-    tempo.textContent = pronto ? fmt(posizione) + " / " + fmt(durata) : "Caricamento…";
+    tempo.textContent = Date.now() < (stato.seekBloccatoFino || 0)
+      ? tr("player.seek_wait", "Wait for the video to load, then seek again.")
+      : pronto ? fmt(posizione) + " / " + fmt(durata) : "Caricamento…";
     root.classList.toggle("in-caricamento", !pronto && !root.classList.contains("in-errore"));
     if (!stato.inSeek) barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
     const pipBarra = $(".player-pip-barra i", root);
     if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
     const pipTempo = $(".player-pip-tempo", root);
-    if (pipTempo) pipTempo.textContent = pronto ? fmt(posizione) + " / " + fmt(durata) : "";
+    if (pipTempo) pipTempo.textContent = Date.now() < (stato.seekBloccatoFino || 0) ? tempo.textContent : pronto ? fmt(posizione) + " / " + fmt(durata) : "";
     aggiornaSessioneMedia(durata, posizione);
   };
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
   // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
   const saltaDi = (secondi) => vaiAlSecondo(stato.offset + video.currentTime + secondi);
   const vaiAlSecondo = (assoluto) => {
-    if (!stato.sid || stato.chiuso || stato.riprovaInCorso || stato.cambioEpisodio) return;
+    if (stato.chiuso) return;
+    if (stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) {
+      stato.seekBloccatoFino = Date.now() + 2500;
+      aggiornaTempo();
+      return;
+    }
     const seek = destinazioneSeekPlayer(stato, Number(assoluto));
     if (!seek) return;
     if (stato.inSeek) {
@@ -1746,7 +1775,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       sganciaFlusso();
       const esito = await chiudiFlussoPlayer(stato, sid, finale);
       if (stato.chiuso || PLAYER !== stato) return;
-      if (!esito.terminata) return messaggioPlayerErrore(tr("player.start_failed", "Could not start the video. Try again."));
+      if (!esito.terminata) return messaggioPlayerErrore(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."));
       await avviaFlusso(da, riproduci);
     } finally { stato.riprovaInCorso = false; }
   };

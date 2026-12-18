@@ -626,6 +626,8 @@
   "player.open_failed": "Non sono riuscito ad aprire il video. Controlla Jellyfin e riprova.",
   "player.playback_error": "Errore durante la riproduzione. Verifica la connessione a Jellyfin e riprova.",
   "player.start_failed": "Non sono riuscito ad avviare il video.",
+  "player.closing_previous": "La sessione precedente è ancora in chiusura. Riprova tra poco.",
+  "player.seek_wait": "Attendi il caricamento del video, poi spostati di nuovo.",
   "player.play": "Riproduci",
   "player.next_episode_prefix": "Prossimo episodio: ",
   "player.starts_in": "parte tra {seconds} s",

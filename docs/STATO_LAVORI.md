@@ -22,6 +22,8 @@
 
 - Collaudo utente 18/12/2026, 01:47: screenshot Attack on Titan mostra E03 con spunta verde ed E02 con spunta non attiva, coerente con reset precedente. Utente conferma che gli episodi successivi vengono segnati come visti. Riscontro positivo; nessuna modifica allo storico e nessuna prova invasiva.
 
+- P1 collaudo 18/12/2026 01:50: utente guarda Attack on Titan E05; Jellyfin TV mostra E05 prima di E01 (E01 con spunta visto), MyCinema scheda propone E01 con 4 min residui e 3/25 visti. Pendente prioritario: verificare ordinamento Resume, deduplicazione e selezione Home/scheda; regressione con due riprese della stessa serie e una già vista. Non alterare storico; nessun intervento domestico durante visione. Causa non confermata.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

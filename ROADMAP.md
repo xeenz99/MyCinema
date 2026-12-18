@@ -46,6 +46,15 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 
 Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice db2f1f1; collaudo del ramo separato da acquisire.
 
+### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
+
+⚪ Da iniziare. Segnalazione utente: descrizioni lunghe nel client nativo Jellyfin Samsung nascondono titolo, numero episodio e altri elementi. Workaround MyCinema tramite aggiornamento dei metadati Jellyfin, non correzione del layout del client. Verificare prima API autorizzata e comportamento del refresh.
+
+- Impostazione facoltativa attivabile/disattivabile, limite 200/300/400 caratteri (predefinito 300); elaborazione deterministica senza AI, Ollama o nuove dipendenze. Preferire frasi iniziali complete, fallback su confine di parola se la prima frase supera il limite; lasciare inalterate le descrizioni brevi.
+- Aggiornare automaticamente soltanto descrizioni lunghe nuove o modificate; niente anteprima, conferma per episodio o interfaccia di ripristino. Conservare copia tecnica degli originali per sicurezza; proteggere modifiche concorrenti e non sovrascrivere modifiche più recenti. Usare credenziali autorizzate, preservare altri metadati, storico e file multimediali. Informare che la modifica riguarda tutti i client Jellyfin e che un refresh dei metadati può sovrascriverla.
+- Prove isolate di limiti, idempotenza, errori, concorrenza e conservazione dati; collaudo TV reale di titolo, stagione/episodio, pulsanti e descrizione senza clipping, storico invariato. Nessuna modifica invasiva durante la visione domestica.
+- Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
+
 ## Beta.19 · stabilizzazione pubblicata (18/12/2026)
 
 [Release beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19), tag su 1fd8ce8. [CI integrale](https://github.com/xeenz99/MyCinema/actions/runs/50311023617) 12/12 e [gate](https://github.com/xeenz99/MyCinema/actions/runs/50312368275) verdi. Backup su disco F:, firma APK e hash pubblici verificati.

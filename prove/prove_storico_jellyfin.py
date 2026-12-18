@@ -216,6 +216,25 @@ class ProveStoricoJellyfin(unittest.TestCase):
         self.assertEqual(visti.episodi_visti(d, "Anime di prova"), {(1, 1)})
         self.assertEqual(visti.episodi_visti(d, "Anime distinto"), set())
 
+    def test_indice_non_sceglie_arbitrariamente_copie_o_film_omonimi(self):
+        copie = [dict(episodio("copia-a", True), Path="copia-a.mkv"),
+                 dict(episodio("copia-b", False), Path="copia-b.mkv")]
+        film = [{"Id": item, "Type": "Movie", "Name": "Film di prova", "ProductionYear": anno}
+                for item, anno in (("primo", 2000), ("secondo", 2020), ("terzo", 2020))]
+        chiave = ("server-di-prova", "profilo-di-prova", b"impronta")
+        with patch.object(streaming, "_indice", {"t": 0, "percorsi": {}, "episodi": {}, "film": []}), \
+                patch.object(streaming, "_identita_indice", return_value=(chiave, "token", "utente-di-prova")), \
+                patch.object(streaming, "_elementi", return_value=copie + film), \
+                patch.object(identificazioni, "storico_percorso", return_value=None):
+            voce = {"tipo": "episodio", "serie": "Anime di prova", "stagione": 1, "episodio": 1}
+            self.assertIsNone(streaming._id_di(voce))
+            self.assertEqual(streaming._id_di(dict(voce, percorso="copia-b.mkv")), "copia-b")
+            titolo = {"tipo": "film", "titolo": "Film di prova"}
+            self.assertIsNone(streaming._id_di(titolo))
+            self.assertIsNone(streaming._id_di(dict(titolo, anno=1990)))
+            self.assertIsNone(streaming._id_di(dict(titolo, anno=2020)))
+            self.assertEqual(streaming._id_di(dict(titolo, anno=2000)), "primo")
+
     def test_cache_per_server_profilo_account_e_nessun_blocco_dopo_errore(self):
         a = ("server-a", "profilo-a", "uid-a")
         b = ("server-a", "profilo-b", "uid-a")

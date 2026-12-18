@@ -129,10 +129,7 @@ def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):
             fatti.append(f"{voce['serie']} S{voce['stagione']:02d}E{voce['episodio']:02d}")
         else:   # come un film visto sulla TV: dal PC si cancella dal giorno dopo, non subito
             import datetime as dt
-            d = visti.carica()
-            d["film"][catalogo.chiave(voce["titolo"])] = {"nome": voce["titolo"], "anno": voce.get("anno"),
-                                                          "data": dt.date.today().isoformat()}
-            visti.salva(d)
+            visti.segna_film(voce["titolo"], anno=voce.get("anno"), data=dt.date.today().isoformat())
             fatti.append(voce["titolo"])
         try:   # anche in Jellyfin, così lo vedi visto sulla TV
             from core import streaming

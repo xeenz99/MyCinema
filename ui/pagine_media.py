@@ -948,7 +948,7 @@ class PaginaLibreria(ctk.CTkFrame):
         visto = visti.film_visto(visti.carica(), titolo)
         bottone_c(basso, "✓ Visto (togli)" if visto else "Segna come visto",
                   lambda: (visti.segna_film(titolo, not visto, anno),
-                           visti.rifletti([{"tipo": "film", "titolo": titolo, "anno": anno}], not visto),
+                           visti.rifletti([{"tipo": "film", "titolo": titolo, "anno": anno, "percorso": percorso}], not visto),
                            self.scegli_film(film)), primario=False,
                   width=150, height=28).pack(side="left", padx=8)
         if fi.get("url"):
@@ -1169,17 +1169,16 @@ class PaginaLibreria(ctk.CTkFrame):
         from core import visti
         visto = n in s["stagioni"][st].get("visti", [])
         visti.segna(s["nome"], st, n, not visto)
-        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n}], not visto)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n,
+                        "percorso": s["locale"].get(st, {}).get(n)}], not visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 
     def _segna_tutti(self, s, st, episodi, visto):
         from core import visti
-        d = visti.carica()
-        for n in episodi:
-            visti.segna(s["nome"], st, n, visto, d=d)
-        visti.salva(d)
-        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n} for n in episodi], visto)
+        visti.segna_episodi(s["nome"], st, episodi, visto)
+        visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n,
+                        "percorso": s["locale"].get(st, {}).get(n)} for n in episodi], visto)
         self.arch.dopo_segna(tranne=self.mostra)
         self._aggiorna_stagione(s, st)
 

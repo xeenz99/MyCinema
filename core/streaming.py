@@ -1412,6 +1412,8 @@ def sincronizza_profili_non_attivi(stop=None, priorita=None):
 
 def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
     """Rilegge lo stato dallo stesso server e account della sessione entro un tempo condiviso."""
+    from core import visti as registro_visti
+
     def richiedi(percorso, metodo="GET"):
         restante = scadenza - time.monotonic()
         if restante <= 0:
@@ -1443,12 +1445,15 @@ def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
             if coda and coda > 60 and posizione >= (coda - 15) * 10_000_000:
                 codificato = urllib.parse.quote(item, safe="")
                 for percorso in (f"/Users/{uid}/PlayedItems/{codificato}", f"/UserPlayedItems/{codificato}?userId={uid}"):
-                    if valida is not None and not valida():
-                        return None
-                    try:
-                        richiedi(percorso, "POST")
-                    except RuntimeError:
-                        continue
+                    with profili.mantieni_attivo():
+                        if valida is not None and not valida():
+                            return None
+                        if not registro_visti.ripresa_ammessa(_voce(voce)):
+                            break
+                        try:
+                            richiedi(percorso, "POST")
+                        except RuntimeError:
+                            continue
                     riprese = lista(percorsi_ripresa)
                     break
     visti = _stati_visione(uid, token, campi, visto=True, richiedi=richiedi)
@@ -1976,7 +1981,10 @@ def _indice_jellyfin(forza=False, precedente=None):
                 stagione, episodio = _numeri_episodio(it)
                 if stagione is not None and episodio is not None:
                     nome = visti.nome_serie({"percorso": it.get("Path") or "", "serie": it.get("SeriesName") or ""})
-                    episodi[(catalogo.chiave(nome), int(stagione), int(episodio))] = it["Id"]
+                    chiave_ep = (catalogo.chiave(nome), int(stagione), int(episodio))
+                    precedente_id = episodi.setdefault(chiave_ep, it["Id"])
+                    if precedente_id != it["Id"]:
+                        episodi[chiave_ep] = None  # solo il percorso distingue le copie
             elif it.get("Type") == "Movie":
                 film.append((catalogo.chiave(it.get("Name") or ""), it.get("ProductionYear"), it["Id"]))
         attuale, _, associato = _identita_indice()
@@ -2010,9 +2018,9 @@ def _id_di(voce):
         if voce.get("tipo") == "film":
             k = catalogo.chiave(voce.get("titolo") or "")
             candidati = [(a, i) for c, a, i in ind["film"] if c == k]
-            if len(candidati) > 1 and voce.get("anno"):
-                candidati = [x for x in candidati if x[0] == voce["anno"]] or candidati
-            if len(candidati) == 1 or (candidati and voce.get("anno")):
+            if voce.get("anno"):
+                candidati = [x for x in candidati if x[0] == voce["anno"]]
+            if len(candidati) == 1:
                 return candidati[0][1]
     return None
 
@@ -2045,8 +2053,9 @@ def segna_non_visto(item):
     return False
 
 
-def rifletti_visto(voci, visto=True, contesto=None):
+def rifletti_visto(voci, visto=True, contesto=None, *, verifica_locale=False):
     """Porta le marcature su Jellyfin esclusivamente nell'account originario."""
+    from core import visti as registro_visti
     contesto = contesto if contesto is not None else profili.contesto_attivo()
     fatti = 0
     for v in voci:
@@ -2056,6 +2065,11 @@ def rifletti_visto(voci, visto=True, contesto=None):
                     break
                 if not token_attivo() or not in_esecuzione():
                     break
+                if verifica_locale and v.get("tipo") == "episodio":
+                    d = registro_visti.carica(rigorosa=True)
+                    ep = (int(v["stagione"]), int(v["episodio"]))
+                    if (ep in registro_visti.episodi_visti(d, v["serie"])) != visto:
+                        continue  # una marcatura successiva ha cambiato l'intento
                 item = _id_di(v)
                 if not item and v.get("percorso"):
                     item = _cerca_id_percorso(v["percorso"])
@@ -2307,6 +2321,7 @@ def film_finito(posizione_s, durata_s, coda_s=None):
 def visti_ai_titoli_di_coda(attivita, log=print):
     """Episodi e film lasciati «a metà» ma già arrivati ai titoli di coda: li segno come visti.
     Restituisce quanti ne ha segnati."""
+    from core import visti as registro_visti
     attivita = attivita or {}
     contesto = attivita.get("_contesto_profilo")
     richiedi = None
@@ -2339,7 +2354,12 @@ def visti_ai_titoli_di_coda(attivita, log=print):
             finito = bool(coda and coda > 60 and v["posizione_s"] >= coda - 15)
         if not finito:
             continue
-        segnato = segna_visto(v["id"], uid=uid, richiedi=richiedi) if richiedi else segna_visto(v["id"])
+        with profili.mantieni_attivo():
+            if contesto is not None and contesto != profili.contesto_attivo():
+                break
+            if not registro_visti.ripresa_ammessa(v):
+                continue
+            segnato = segna_visto(v["id"], uid=uid, richiedi=richiedi) if richiedi else segna_visto(v["id"])
         if segnato:
             fatti += 1
             log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}".replace("  ", " "))

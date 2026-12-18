@@ -21,7 +21,7 @@ def _file():
     return percorsi_profili.percorso_personale("visti.json")
 
 
-def carica(profilo_id=None):
+def carica(profilo_id=None, *, rigorosa=False):
     percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
     try:
         with open(percorso, encoding="utf-8") as f:
@@ -29,12 +29,19 @@ def carica(profilo_id=None):
     except FileNotFoundError:
         d = {}
     except (OSError, ValueError):
-        if profilo_id is not None:
+        if rigorosa or profilo_id is not None:
             raise
         d = {}
-    if profilo_id is not None and (not isinstance(d, dict) or any(
-            not isinstance(d.get(k, {}), dict) for k in ("serie", "film", "tolti", "tolti_quando"))):
-        raise ValueError("Registro personale dei visti non valido.")
+    if rigorosa or profilo_id is not None:
+        if (not isinstance(d, dict) or any(not isinstance(d.get(k, {}), dict)
+                for k in ("serie", "film", "tolti", "tolti_quando"))):
+            raise ValueError("Registro personale dei visti non valido.")
+        if (any(not isinstance(v, dict) or not isinstance(v.get("episodi", {}), dict)
+                for v in d.get("serie", {}).values())
+                or any(not isinstance(v, dict) for v in d.get("film", {}).values())
+                or any(not isinstance(v, list) for v in d.get("tolti", {}).values())
+                or any(not isinstance(v, dict) for v in d.get("tolti_quando", {}).values())):
+            raise ValueError("Registro personale dei visti non valido.")
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
@@ -93,7 +100,7 @@ def episodi_visti(d, serie, alias=()):
 def segna(serie, st, ep, visto=True, data="manuale", d=None):
     with profili.mantieni_attivo(), _blocco:
         salva_dopo = d is None
-        d = d or carica()
+        d = carica(rigorosa=True) if d is None else d
         serie, nomi = _nomi_verificati(serie)
         k, e = catalogo.chiave(serie), _ep(st, ep)
         voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
@@ -115,6 +122,15 @@ def segna(serie, st, ep, visto=True, data="manuale", d=None):
         if salva_dopo:
             salva(d)
         return d
+
+
+def segna_episodi(serie, st, episodi, visto=True):
+    """Una sola transazione per la marcatura di un'intera stagione."""
+    with profili.mantieni_attivo(), _blocco:
+        d = carica(rigorosa=True)
+        for ep in episodi:
+            segna(serie, st, ep, visto, d=d)
+        salva(d)
 
 
 def nome_serie(voce_jf):
@@ -141,7 +157,7 @@ def rifletti(voci, visto=True, poi=None):
     def lavora():
         try:
             from core import streaming
-            aggiornati = streaming.rifletti_visto(voci, visto, contesto=contesto)
+            aggiornati = streaming.rifletti_visto(voci, visto, contesto=contesto, verifica_locale=True)
             if aggiornati and poi is not None and contesto == profili.contesto_attivo():
                 poi()
         except Exception:
@@ -207,22 +223,41 @@ def _data_reset_legacy(d):
     return True
 
 
-def _sblocca_rivisto(d, nomi, e, voce):
-    """Un reset datato si supera solo con una visione successiva confermata da Jellyfin.
-    I reset storici sono protetti fino alla prima riconciliazione nella nuova versione."""
+def _verifica_reset(d, nomi, e, voce):
+    """Verifica la data di visione senza modificare il registro dei reset."""
     chiavi = {catalogo.chiave(n) for n in nomi}
-    bloccati = [k for k in chiavi if e in d["tolti"].get(k, [])]
+    bloccati = [k for k in chiavi if e in d.get("tolti", {}).get(k, [])]
     if not bloccati:
-        return True, False
+        return True, bloccati
     visione = _istante(voce.get("ultima_visione"))
     quando = d.get("tolti_quando", {})
     soglie = [_istante(quando.get(k, {}).get(e)) for k in bloccati]
-    if visione is None or any(x is None or visione <= x for x in soglie):
+    return visione is not None and all(x is not None and visione > x for x in soglie), bloccati
+
+
+def _sblocca_rivisto(d, nomi, e, voce):
+    """Un reset datato si supera solo con una visione successiva confermata da Jellyfin."""
+    ammesso, bloccati = _verifica_reset(d, nomi, e, voce)
+    if not ammesso:
         return False, False
+    quando = d.get("tolti_quando", {})
     for k in bloccati:
         d["tolti"][k].remove(e)
         quando.get(k, {}).pop(e, None)
-    return True, True
+    return True, bool(bloccati)
+
+
+def ripresa_ammessa(voce, d=None):
+    """Una ripresa precedente al reset non deve riapparire o diventare un visto."""
+    st, ep = voce.get("stagione"), voce.get("episodio")
+    if voce.get("tipo") != "episodio" or type(st) is not int or type(ep) is not int:
+        return True
+    if d is None:
+        d = carica(rigorosa=True)
+    if not d.get("tolti"):
+        return True
+    _, nomi = _nomi_verificati(nome_serie(voce))
+    return _verifica_reset(d, nomi, _ep(st, ep), voce)[0]
 
 
 def attivita_profilo(attivita):
@@ -241,7 +276,8 @@ def voci_continua(attivita, d=None):
     # Una voce Resume senza posizione né percentuale non è una riproduzione
     # interrotta. Jellyfin può restituirla dopo una marcatura o una scansione.
     riprese = [voce for voce in attivita.get("continua") or []
-               if "posizione_s" not in voce or (voce.get("posizione_s") or 0) > 0]
+               if ("posizione_s" not in voce or (voce.get("posizione_s") or 0) > 0)
+               and ripresa_ammessa(voce, d)]
     for voce in attivita.get("prossimi") or []:
         if voce.get("tipo") != "episodio":
             continue
@@ -270,7 +306,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
             return 0
         from core import identificazioni
         indice = identificazioni.indice_gruppi_serie()
-        d = carica() if profilo_id is None else carica(profilo_id)
+        d = carica(rigorosa=True) if profilo_id is None else carica(profilo_id)
         migrati = _data_reset_legacy(d)
         nuovi = 0
         sbloccati = False
@@ -324,12 +360,12 @@ def film_visto(d, titolo):
     return catalogo.chiave(titolo) in d["film"]
 
 
-def segna_film(titolo, visto=True, anno=None):
+def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
     with profili.mantieni_attivo(), _blocco:
-        d = carica()
+        d = carica(rigorosa=True)
         k = catalogo.chiave(titolo)
         if visto:
-            d["film"][k] = {"nome": titolo, "anno": anno, "data": "manuale"}
+            d["film"][k] = {"nome": titolo, "anno": anno, "data": data}
         else:
             d["film"].pop(k, None)
         salva(d)
@@ -339,7 +375,7 @@ def togli_da_jellyfin(percorso, serie, st, ep):
     """Toglie un episodio dai visti (era stato segnato da Jellyfin per sbaglio, per esempio mentre dormivi).
     A differenza del «togli» a mano, non impedisce di risegnarlo quando lo guarderai davvero."""
     with profili.mantieni_attivo(), _blocco:
-        d = carica()
+        d = carica(rigorosa=True)
         for nome in {nome_serie({"percorso": percorso, "serie": serie}), serie}:
             voce = d["serie"].get(catalogo.chiave(nome))
             if voce:

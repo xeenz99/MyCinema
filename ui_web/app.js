@@ -1022,12 +1022,13 @@ function paginaGenere(genere) {
     }));
     const reset = $("#b-genere-reset");
     if (reset) reset.addEventListener("click", () => { location.hash = "#/genere/" + encodeURIComponent(genere); });
-    $$("#genere-scoperta [data-cerca-lista]").forEach((b) => b.addEventListener("click", async () => {
+    $$("#genere-scoperta [data-cerca-lista]").forEach((b) => {
       const i = Number((b.dataset.cercaLista || "").replace("genere-", ""));
       const t = scoperta[i];
       if (!t || !t.voce) return;
-      await alternaListaTitolo(t, b);
-    }));
+      collegaBottoneLista(t, b);
+      b.addEventListener("click", () => alternaListaTitolo(t, b));
+    });
   })();
 }
 
@@ -1123,13 +1124,41 @@ async function cercaOnline(testo, revisione = revisioneCerca) {
     const [sid, i] = rif.slice(1).split("-");
     return (d.saghe.find((s) => String(s.id) === sid) || { parti: [] }).parti[+i];
   };
-  $$("[data-cerca-lista]", box).forEach((b) => b.addEventListener("click", async (ev) => {
-    ev.preventDefault();
+  $$("[data-cerca-lista]", box).forEach((b) => {
     const t = trova(b.dataset.cercaLista);
     if (!t || !t.voce) return;
-    await alternaListaTitolo(t, b);
-  }));
+    collegaBottoneLista(t, b);
+    b.addEventListener("click", (ev) => { ev.preventDefault(); return alternaListaTitolo(t, b); });
+  });
 }
+const bottoniLista = new WeakMap();
+let revisioneLista = 0;
+function collegaBottoneLista(t, b) {
+  bottoniLista.set(b, t);
+  b.dataset.idLista = t.id_lista || "";
+}
+function statoBottoneLista(t, b, inLista) {
+  t.in_lista = inLista;
+  b.innerHTML = testoListaTitolo(t);
+  b.setAttribute("aria-pressed", String(inLista));
+}
+async function aggiornaBottoniLista() {
+  const bottoni = $$("[data-id-lista]").filter(b => b.dataset.idLista);
+  if (!bottoni.length || document.hidden || bottoni.some(b => b.disabled)) return;
+  const revisione = revisioneLista;
+  try {
+    const d = await api("/api/pagina?nome=da_recuperare");
+    if (revisione !== revisioneLista) return;
+    const ids = new Set((d.voci || []).flatMap(v => v.ids));
+    for (const b of bottoni) {
+      const t = bottoniLista.get(b);
+      if (b.isConnected && t && !!t.in_lista !== ids.has(t.id_lista)) statoBottoneLista(t, b, ids.has(t.id_lista));
+    }
+  } catch (e) { /* conserva l'ultimo stato noto in caso di rete assente */ }
+}
+window.addEventListener("focus", aggiornaBottoniLista);
+document.addEventListener("visibilitychange", aggiornaBottoniLista);
+setInterval(aggiornaBottoniLista, 15000);
 function testoListaTitolo(t) {
   return t.in_lista ? IC.x + tr("web.removed_from_list_action", "Rimuovi dalla lista")
     : IC.piu + tr("menu.da_recuperare", "To Catch Up");
@@ -1137,18 +1166,21 @@ function testoListaTitolo(t) {
 async function alternaListaTitolo(t, b) {
   if (!t.voce || b.disabled) return;
   b.disabled = true;
+  revisioneLista++;
   try {
     const r = await api("/api/fai", {
       azione: t.in_lista ? "lista_togli" : "lista_aggiungi", voci: [t.voce]
     });
     if (!r.ok) throw new Error(r.errore || tr("web.action_failed", "Failed"));
-    t.in_lista = !t.in_lista;
-    b.innerHTML = testoListaTitolo(t);
-    b.setAttribute("aria-pressed", String(t.in_lista));
+    statoBottoneLista(t, b, !t.in_lista);
+    if (t.id_lista) for (const altro of $$("[data-id-lista]")) {
+      const voce = bottoniLista.get(altro);
+      if (altro !== b && voce && voce.id_lista === t.id_lista) statoBottoneLista(voce, altro, t.in_lista);
+    }
     avviso((t.in_lista ? tr("web.added_to_catch_up", "{title} added to To Catch Up")
       : tr("web.removed_from_list", "{title} removed from the list")).replace("{title}", t.titolo));
   } catch (e) { avviso(e.message, "errore"); }
-  finally { b.disabled = false; }
+  finally { revisioneLista++; b.disabled = false; }
 }
 // titolo trovato online: se ce l'hai si apre la sua scheda, altrimenti «+ Da vedere»
 function cardOnline(t, rif) {

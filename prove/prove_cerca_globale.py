@@ -100,6 +100,17 @@ assert.equal(risultati[0].t.ex, true);
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_aggiunta_e_rimozione_da_ricerca_tramite_identita(self):
+        from core import da_vedere
+        voce = {"tipo": "serie", "nome": "Serie di prova", "tmdb_id": 42}
+        self.assertTrue(P.a_lista_aggiungi(self.pag, {"voci": [voce]})["ok"])
+        self.assertTrue(da_vedere.contiene(voce))
+        self.assertEqual(P.p_da_recuperare(self.pag, {})["voci"][0]["ids"],
+                         [da_vedere.chiave_voce(voce)])
+        self.assertTrue(P.a_lista_togli(self.pag, {"voci": [voce]})["ok"])
+        self.assertFalse(da_vedere.contiene(voce))
+        self.assertEqual(P.p_da_recuperare(self.pag, {})["voci"], [])
+
     def test_senza_tmdb(self):
         with patch.object(tmdb, "attivo", return_value=False):
             self.assertEqual(P.p_cerca(self.pag, {"q": ["x"]}), {"tmdb": False})

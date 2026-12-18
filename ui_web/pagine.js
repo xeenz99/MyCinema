@@ -1679,7 +1679,10 @@ P.titolo = (rif) => apri(async () => {
     <div id="cast"></div>
   </div>`;
   const b = $("#b-titolo-lista");
-  if (b) b.onclick = () => alternaListaTitolo(t, b);
+  if (b) {
+    collegaBottoneLista(t, b);
+    b.onclick = () => alternaListaTitolo(t, b);
+  }
   extra(film ? "movie" : "tv", t.tmdb);
   mostraCast(film ? "movie" : "tv", t.tmdb);
 });

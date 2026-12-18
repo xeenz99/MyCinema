@@ -672,6 +672,7 @@ class Pagine:
                 "immagine": d["immagine"], "trama": d["trama"], "url": d["url"], "tmdb_id": tid}
         d["link"] = mio(voce["tipo"], tid, d["titolo"])
         d["voce"] = voce
+        d["id_lista"] = da_vedere.chiave_voce(voce)
         d["in_lista"] = False if d["link"] else da_vedere.contiene(voce)
         d["poster"], d["sfondo"] = _img(d.pop("immagine")), _img(d["sfondo"])
         if tipo == "film":
@@ -807,7 +808,7 @@ class Pagine:
                     scoperta.append({"tipo": x["tipo"], "titolo": voce["nome"], "anno": voce["anno"],
                         "voto": x.get("voto"), "trama": voce["trama"], "generi": x.get("generi") or [],
                         "poster": _img(x.get("immagine")), "link": None, "voce": voce,
-                        "in_lista": da_vedere.contiene(voce), "visto": False})
+                        "in_lista": da_vedere.contiene(voce), "id_lista": da_vedere.chiave_voce(voce), "visto": False})
                 # TMDB può restituire duplicati tra pagine/lingue: conserva una sola scheda per tipo e ID.
                 unici = {}
                 for x in scoperta:
@@ -849,6 +850,7 @@ class Pagine:
             return {"titolo": titolo, "anno": t.get("anno") or "", "voto": t.get("voto"), "poster": _img(t.get("immagine")),
                     "tipo": "anime" if t.get("anime") and tipo != "film" else tipo, "trama": t.get("trama") or "",
                     "link": link, "voce": None if link else voce, "visto": visto(tipo, titolo),
+                    "id_lista": da_vedere.chiave_voce(voce),
                     "in_lista": False if link else da_vedere.contiene(voce)}
 
         persone = []

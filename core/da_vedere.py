@@ -7,8 +7,12 @@ dalla lista e te lo dico.
 import json
 import os
 import time
+import threading
 
 from core import catalogo, profili, percorsi_profili
+
+
+_blocco = threading.RLock()
 
 
 def _file():
@@ -52,26 +56,28 @@ def chiave_voce(v):
 def aggiungi(*voci):
     """voce: {"tipo": "episodio"|"film"|"serie", "nome", "stagione", "episodio", "titolo", "anno", "uscita",
     "immagine", "trama", "url"}. Restituisce quante sono nuove."""
-    lista = elenco()
-    gia = {chiave_voce(v) for v in lista}
-    nuove = 0
-    for v in voci:
-        v = dict(v)
-        v["id"] = chiave_voce(v)
-        if v["id"] in gia:
-            continue
-        v["aggiunto"] = time.strftime("%Y-%m-%d")
-        if isinstance(v.get("uscita"), (tuple, list)) or hasattr(v.get("uscita"), "isoformat"):
-            v["uscita"] = v["uscita"].isoformat() if hasattr(v["uscita"], "isoformat") else None
-        lista.append(v)
-        gia.add(v["id"])
-        nuove += 1
-    _salva(lista)
-    return nuove
+    with profili.mantieni_attivo(), _blocco:
+        lista = elenco()
+        gia = {chiave_voce(v) for v in lista}
+        nuove = 0
+        for v in voci:
+            v = dict(v)
+            v["id"] = chiave_voce(v)
+            if v["id"] in gia:
+                continue
+            v["aggiunto"] = time.strftime("%Y-%m-%d")
+            if isinstance(v.get("uscita"), (tuple, list)) or hasattr(v.get("uscita"), "isoformat"):
+                v["uscita"] = v["uscita"].isoformat() if hasattr(v["uscita"], "isoformat") else None
+            lista.append(v)
+            gia.add(v["id"])
+            nuove += 1
+        _salva(lista)
+        return nuove
 
 
 def togli(*ids):
-    _salva([v for v in elenco() if v["id"] not in ids])
+    with profili.mantieni_attivo(), _blocco:
+        _salva([v for v in elenco() if v["id"] not in ids])
 
 
 def contiene(v):
@@ -80,25 +86,26 @@ def contiene(v):
 
 def arrivati(analisi, film):
     """Toglie dalla lista quello che adesso è nella libreria. Restituisce le voci arrivate."""
-    lista = elenco()
-    if not lista:
-        return []
-    episodi = {}
-    for s in analisi or []:
-        for k in {catalogo.chiave(s["nome"]), catalogo.chiave(s["info"].get("nome") or s["nome"])}:
-            episodi[k] = s["locale"]
-    film_k = {catalogo.chiave(t) for t, _, _ in film or []}
-    restano, arrivate = [], []
-    for v in lista:
-        k = catalogo.chiave(v["nome"])
-        if v["tipo"] == "episodio" and v["episodio"] in episodi.get(k, {}).get(v["stagione"], {}):
-            arrivate.append(v)
-        elif v["tipo"] == "film" and k in film_k:
-            arrivate.append(v)
-        elif v["tipo"] == "serie" and k in episodi:
-            arrivate.append(v)
-        else:
-            restano.append(v)
-    if arrivate:
-        _salva(restano)
-    return arrivate
+    with profili.mantieni_attivo(), _blocco:
+        lista = elenco()
+        if not lista:
+            return []
+        episodi = {}
+        for s in analisi or []:
+            for k in {catalogo.chiave(s["nome"]), catalogo.chiave(s["info"].get("nome") or s["nome"])}:
+                episodi[k] = s["locale"]
+        film_k = {catalogo.chiave(t) for t, _, _ in film or []}
+        restano, arrivate = [], []
+        for v in lista:
+            k = catalogo.chiave(v["nome"])
+            if v["tipo"] == "episodio" and v["episodio"] in episodi.get(k, {}).get(v["stagione"], {}):
+                arrivate.append(v)
+            elif v["tipo"] == "film" and k in film_k:
+                arrivate.append(v)
+            elif v["tipo"] == "serie" and k in episodi:
+                arrivate.append(v)
+            else:
+                restano.append(v)
+        if arrivate:
+            _salva(restano)
+        return arrivate

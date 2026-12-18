@@ -16,7 +16,7 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 
 ## Testing & CI (GitHub Actions Primary)
 - **GitHub Actions** is the default runner (unit, functional, regression, UI, security, mutations, installer, APK).
-- **Local:** Essential syntax checks only, plus non-reproducible hardware/real-device/non-invasive local Jellyfin checks or minimal targeted diagnostics (briefly justify exceptions). Suppress passing stdout (`2>&1 | tail -n 25`).
+- **Local:** Essential syntax checks only, plus non-reproducible hardware/real-device/non-invasive local Jellyfin checks or minimal targeted diagnostics (briefly justify exceptions). Suppress passing stdout without masking exit codes: redirect output to a temp file and print only the last 25 lines on non-zero exit (e.g., PowerShell `cmd *> $env:TEMP\out.log; if ($LASTEXITCODE -ne 0) { Get-Content $env:TEMP\out.log -Tail 25; exit $LASTEXITCODE }` or `set -o pipefail` in bash).
 - **Selection:** Filter tests by modified area/dependencies (history, player, DB, backup, profiles, UI, i18n, Android/installer); keep full Windows unit tests and relevant security/data checks. Use full suite for release candidates, workflow edits, or unclassified files. Never weaken assertions, coverage, or gates. Add regression tests for bug fixes and fix flaky tests.
 - **CI Wait:** Do independent compatible tasks during CI. When idle, use one adaptive terminal wait (first check near expected duration, then every 30–60s). Read summary once; inspect logs only on failure. Resume automatically on green; fix on red.
 

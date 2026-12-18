@@ -743,22 +743,13 @@ class Pagine:
                     titolo["generi"] = [g.get("name") for g in dettaglio.get("genres") or [] if g.get("name")]
                     if titolo["generi"] and titolo.get("titolo"):
                         sezione = "film" if titolo.get("tipo") == "film" else "serie"
-                        aggiornamenti_generi[sezione][catalogo.chiave(titolo["titolo"])] = titolo["generi"]
+                        aggiornamenti_generi[sezione][catalogo.chiave(titolo["titolo"])] = (titolo["tmdb"], titolo["generi"])
                 except Exception:
                     titolo["generi"] = []
             # Conserva i generi appena recuperati anche quando un titolo diventerà «ex».
             if any(aggiornamenti_generi.values()):
                 from core import archivio
-                archivio_locale = archivio.carica()
-                cambiato = False
-                for sezione, voci in aggiornamenti_generi.items():
-                    for chiave, generi_voce in voci.items():
-                        scheda = archivio_locale.get(sezione, {}).get(chiave)
-                        if scheda is not None and scheda.get("generi") != generi_voce:
-                            scheda["generi"] = generi_voce
-                            cambiato = True
-                if cambiato:
-                    archivio.salva(archivio_locale)
+                archivio.aggiorna_generi(aggiornamenti_generi)
 
         # i generi si confrontano e si mostrano in italiano (TMDB/TVmaze ne lasciano alcuni in inglese)
         for titolo in titoli:

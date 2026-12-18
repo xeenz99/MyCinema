@@ -13,7 +13,7 @@ import time
 
 from core import android, catalogo
 
-_blocco = threading.Lock()
+_blocco = threading.RLock()
 _cerca_in_corso = threading.Lock()
 TENTATIVI_PER_GIRO = 40   # ricerche TMDB al massimo per ogni giro in sottofondo
 
@@ -68,32 +68,104 @@ def scheda_film(titolo, anno, fi):
             "identificazione_manuale": bool(fi.get("identificazione_manuale"))}
 
 
-def ricorda(serie, film):
+def ricorda(serie, film, precedente=None):
     """serie/film: {chiave: scheda} di quello che è ora nella libreria. Scrive solo se qualcosa è cambiato."""
-    d = carica()
-    cambiato = False
-    for sezione, nuove in (("serie", serie), ("film", film)):
-        for k, v in nuove.items():
-            vecchia = d[sezione].get(k) or {}
-            # Una nuova associazione sostituisce i metadati del titolo precedente,
-            # anche se il risultato corretto ha meno stagioni o nessuna immagine.
-            if v.get("identificazione_manuale") and v.get("tmdb") and (
-                v["tmdb"] != vecchia.get("tmdb") or not vecchia.get("identificazione_manuale")
-            ):
-                d[sezione][k] = dict(v)
-                cambiato = True
+    with _blocco:
+        d = carica()
+        cambiato = False
+        for sezione, nuove in (("serie", serie), ("film", film)):
+            for k, v in nuove.items():
+                attuale = d[sezione].get(k)
+                if precedente is not None and attuale != precedente.get(sezione, {}).get(k):
+                    continue  # una scheda concorrente verrà riletta al prossimo giro
+                vecchia = attuale or {}
+                # Una nuova associazione sostituisce i metadati del titolo precedente,
+                # anche se il risultato corretto ha meno stagioni o nessuna immagine.
+                if v.get("identificazione_manuale") and v.get("tmdb") and (
+                    v["tmdb"] != vecchia.get("tmdb") or not vecchia.get("identificazione_manuale")
+                ):
+                    unita = dict(v)
+                elif (vecchia.get("identificazione_manuale") and not v.get("identificazione_manuale")
+                      and v.get("tmdb") != vecchia.get("tmdb")):
+                    continue  # una scansione automatica non sostituisce un'associazione manuale
+                else:
+                    unita = dict(vecchia, **v)
+                    if v.get("tmdb") and vecchia.get("tmdb") and v["tmdb"] != vecchia["tmdb"]:
+                        unita = dict(v)  # nessun metadato di un titolo diverso
+                    else:
+                        for campo in ("immagine", "totale", "tmdb", "generi"):
+                            if not v.get(campo) and vecchia.get(campo):
+                                unita[campo] = vecchia[campo]
+                        if sezione == "serie":
+                            # Una scansione locale parziale non rappresenta l'intera serie.
+                            unita["totale"] = max(vecchia.get("totale") or 0, unita.get("totale") or 0)
+                        if vecchia.get("identificazione_manuale"):
+                            unita["identificazione_manuale"] = True
+                if unita != vecchia:
+                    d[sezione][k] = unita
+                    cambiato = True
+                if k in d.get("non_trovati", []):
+                    d["non_trovati"] = [x for x in d["non_trovati"] if x != k]
+                    cambiato = True
+        if cambiato:
+            salva(d)
+
+
+def aggiorna_generi(aggiornamenti):
+    """Completa i generi soltanto per l'identità TMDB ancora associata al titolo."""
+    with _blocco:
+        d = carica()
+        cambiato = False
+        for sezione, voci in aggiornamenti.items():
+            for chiave, (tmdb_id, generi) in voci.items():
+                scheda = d[sezione].get(chiave)
+                if (scheda is not None and tmdb_id and str(scheda.get("tmdb")) == str(tmdb_id)
+                        and not scheda.get("generi")):
+                    scheda["generi"] = generi
+                    cambiato = True
+        if cambiato:
+            salva(d)
+
+
+def _applica_ricerche(risultati):
+    """Applica solo i campi ancora coerenti con lo snapshot precedente alla rete."""
+    with _blocco:
+        d = carica()
+        cambiato = False
+        trovati = 0
+        for sezione, chiave, prima, scheda in risultati:
+            attuale = d[sezione].get(chiave)
+            if scheda is None:
+                if prima is None and attuale is None and chiave not in d["non_trovati"]:
+                    d["non_trovati"].append(chiave)
+                    cambiato = True
                 continue
-            # non perdere copertina o episodi se questa volta TMDB/TVmaze non ha risposto
-            unita = dict(v, **{c: vecchia[c] for c in ("immagine", "totale", "tmdb") if not v.get(c) and vecchia.get(c)})
-            if sezione == "serie":
-                # Dopo una pulizia o una scansione offline le sole puntate rimaste
-                # sul disco non rappresentano più l'intera serie.
-                unita["totale"] = max(vecchia.get("totale") or 0, unita.get("totale") or 0)
-            if unita != vecchia:
-                d[sezione][k] = unita
+            if prima is None:
+                if attuale is not None:
+                    continue
+                unita = dict(scheda)
+            else:
+                if attuale is None or any(attuale.get(c) != prima.get(c)
+                                          for c in ("tmdb", "identificazione_manuale")):
+                    continue
+                unita = dict(attuale)
+                for campo, valore in scheda.items():
+                    if campo == "pubblicati_controllati" and attuale.get("totale") != prima.get("totale"):
+                        continue
+                    if campo in ("immagine", "voto", "trama", "anno") and not valore and attuale.get(campo):
+                        continue
+                    if attuale.get(campo) == prima.get(campo):
+                        unita[campo] = valore
+            if unita != attuale:
+                d[sezione][chiave] = unita
+                trovati += 1
                 cambiato = True
-    if cambiato:
-        salva(d)
+            if chiave in d["non_trovati"]:
+                d["non_trovati"] = [x for x in d["non_trovati"] if x != chiave]
+                cambiato = True
+        if cambiato:
+            salva(d)
+        return trovati
 
 
 def non_piu_sul_pc(dv, presenti_serie, presenti_film):
@@ -132,15 +204,20 @@ def completa_da_tmdb(serie, film, log=logging.info):
     try:
         d = carica()
         saltare = set(d["non_trovati"])
-        mancano = [("serie", x) for x in serie if x["chiave"] not in saltare and (
-            not x["scheda"] or (x["scheda"].get("tmdb") and
-            time.time() - x["scheda"].get("pubblicati_controllati", 0) > 86400))] + \
-                  [("film", x) for x in film if not x["scheda"] and x["chiave"] not in saltare]
-        trovati = 0
-        for sezione, x in mancano[:TENTATIVI_PER_GIRO]:
+        mancano = []
+        for sezione, voci in (("serie", serie), ("film", film)):
+            for x in voci:
+                prima = d[sezione].get(x["chiave"])
+                if x["chiave"] not in saltare and (not prima or (
+                    sezione == "serie" and prima.get("tmdb") and
+                    time.time() - (prima.get("pubblicati_controllati") or 0) > 86400
+                )):
+                    mancano.append((sezione, x, prima))
+        risultati = []
+        for sezione, x, prima in mancano[:TENTATIVI_PER_GIRO]:
             try:
                 if sezione == "serie":
-                    sid = (x.get("scheda") or {}).get("tmdb") or tmdb.cerca_serie(x["nome"])
+                    sid = (prima or {}).get("tmdb") or tmdb.cerca_serie(x["nome"])
                     r = tmdb.chiama(f"/tv/{sid}") if sid else None
                     pubblicati = tmdb.episodi_pubblicati_per_stagione(r) if r else None
                     scheda = {"tipo": "anime" if tmdb._anime(r) else "serie",
@@ -148,8 +225,10 @@ def completa_da_tmdb(serie, film, log=logging.info):
                               "immagine": tmdb.IMG + r["poster_path"] if r.get("poster_path") else None,
                               "voto": round(r.get("vote_average") or 0, 1) or None,
                               "trama": (r.get("overview") or "")[:400],
-                              "totale": sum(pubblicati.values()) if pubblicati is not None else (x.get("scheda") or {}).get("totale", 0),
-                              "pubblicati_controllati": time.time(), "tmdb": sid} if r else None
+                              "totale": sum(pubblicati.values()) if pubblicati is not None else (prima or {}).get("totale", 0),
+                              "tmdb": sid} if r else None
+                    if scheda is not None and pubblicati is not None:
+                        scheda["pubblicati_controllati"] = time.time()
                 else:
                     f = tmdb.cerca_film(x["nome"], x.get("anno"))
                     scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
@@ -157,13 +236,9 @@ def completa_da_tmdb(serie, film, log=logging.info):
             except Exception:
                 logging.exception("archivio: ricerca TMDB di %s", x["nome"])
                 continue
-            if scheda:
-                d[sezione][x["chiave"]] = scheda
-                trovati += 1
-            elif not x.get("scheda"):
-                d["non_trovati"].append(x["chiave"])
+            risultati.append((sezione, x["chiave"], prima, scheda))
+        trovati = _applica_ricerche(risultati) if risultati else 0
         if mancano:
-            salva(d)
             log(f"Titoli non più sul PC: {trovati} schede ritrovate su TMDB")
         return bool(trovati)
     finally:
@@ -187,21 +262,26 @@ def cerca_copertine(voci, log=logging.info):
     try:
         d = carica()
         saltare = set(d["non_trovati"])
-        trovati, fatti = 0, 0
+        risultati, fatti = [], 0
         for sezione, nome in voci:
             k = catalogo.chiave(nome)
             if not k or k in saltare or k in d[sezione] or fatti >= TENTATIVI_PER_GIRO:
                 continue
             fatti += 1
+            saltare.add(k)
             try:
                 if sezione == "serie":
                     sid = tmdb.cerca_serie(nome)
                     r = tmdb.chiama(f"/tv/{sid}") if sid else None
+                    pubblicati = tmdb.episodi_pubblicati_per_stagione(r) if r else None
                     scheda = {"tipo": "anime" if tmdb._anime(r) else "serie", "titolo": r.get("name") or nome,
                               "anno": (r.get("first_air_date") or "")[:4],
                               "immagine": tmdb.IMG + r["poster_path"] if r.get("poster_path") else None,
                               "voto": round(r.get("vote_average") or 0, 1) or None, "trama": "",
-                              "totale": r.get("number_of_episodes") or 0, "tmdb": sid} if r else None
+                              "totale": sum(pubblicati.values()) if pubblicati is not None else 0,
+                              "tmdb": sid} if r else None
+                    if scheda is not None and pubblicati is not None:
+                        scheda["pubblicati_controllati"] = time.time()
                 else:
                     f = tmdb.cerca_film(nome)
                     scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
@@ -209,14 +289,9 @@ def cerca_copertine(voci, log=logging.info):
             except Exception:
                 logging.exception("copertina di %s", nome)
                 continue
-            if scheda and scheda.get("immagine"):
-                d[sezione][k] = scheda
-                trovati += 1
-            else:
-                d["non_trovati"].append(k)
-                saltare.add(k)
+            risultati.append((sezione, k, None, scheda if scheda and scheda.get("immagine") else None))
+        trovati = _applica_ricerche(risultati) if risultati else 0
         if fatti:
-            salva(d)
             log(f"Copertine ritrovate su TMDB: {trovati} di {fatti}")
         return trovati
     finally:

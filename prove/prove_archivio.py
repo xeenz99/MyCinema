@@ -67,6 +67,84 @@ class ProveArchivio(unittest.TestCase):
             archivio.cerca_copertine([("serie", "Boh")], log=lambda *_: None)
             self.assertEqual(cs.call_count, 1)   # non trovata: non la cerca di nuovo
 
+    def test_tmdb_aggiorna_pubblicati_senza_perdere_modifiche_concorrenti(self):
+        from core import tmdb
+        iniziale = {"tipo": "anime", "titolo": "Serie", "tmdb": 7, "totale": 23,
+                    "immagine": "vecchia", "identificazione_manuale": True}
+        archivio.ricorda({"serie": iniziale}, {})
+
+        def risposta(*args, **kw):
+            archivio.aggiorna_generi({"serie": {"serie": (7, ["Animazione"])}})
+            archivio.ricorda({"serie": dict(iniziale, immagine="contemporanea")},
+                            {"film": {"titolo": "Film", "tmdb": 9}})
+            return {"name": "Serie", "poster_path": "/tmdb.jpg", "number_of_episodes": 23,
+                    "last_episode_to_air": {"air_date": "2026-01-01", "season_number": 1, "episode_number": 22},
+                    "seasons": [{"season_number": 1, "episode_count": 23}]}
+
+        con = [{"chiave": "serie", "nome": "Serie", "scheda": iniziale}]
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "chiama", side_effect=risposta):
+            self.assertTrue(archivio.completa_da_tmdb(con, [], log=lambda *_: None))
+        d = archivio.carica()
+        scheda = d["serie"]["serie"]
+        self.assertEqual((scheda["totale"], scheda["immagine"], scheda["generi"]),
+                         (22, "contemporanea", ["Animazione"]))
+        self.assertTrue(scheda["identificazione_manuale"])
+        self.assertGreater(scheda["pubblicati_controllati"], 0)
+        self.assertEqual(d["film"]["film"]["tmdb"], 9)
+
+    def test_tmdb_obsoleto_non_sovrascrive_una_correzione_manuale(self):
+        from core import tmdb
+        iniziale = {"tipo": "serie", "titolo": "Serie", "tmdb": 7, "totale": 23}
+        corretta = dict(iniziale, tmdb=8, totale=10, identificazione_manuale=True)
+        archivio.ricorda({"serie": iniziale}, {})
+
+        def risposta(*args, **kw):
+            archivio.ricorda({"serie": corretta}, {})
+            return {"name": "Serie vecchia", "number_of_episodes": 23}
+
+        con = [{"chiave": "serie", "nome": "Serie", "scheda": iniziale}]
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "chiama", side_effect=risposta):
+            self.assertFalse(archivio.completa_da_tmdb(con, [], log=lambda *_: None))
+        self.assertEqual(archivio.carica()["serie"]["serie"], corretta)
+        archivio.aggiorna_generi({"serie": {"serie": (7, ["Genere vecchio"])}})
+        self.assertNotIn("generi", archivio.carica()["serie"]["serie"])
+        archivio.aggiorna_generi({"serie": {"serie": (8, ["Genere corretto"])}})
+        archivio.aggiorna_generi({"serie": {"serie": (8, ["Genere concorrente"])}})
+        self.assertEqual(archivio.carica()["serie"]["serie"]["generi"], ["Genere corretto"])
+
+    def test_copertina_non_trovata_non_blocca_un_titolo_arrivato_durante_la_ricerca(self):
+        from core import tmdb
+        nuova = {"tipo": "film", "titolo": "Film", "tmdb": 9, "immagine": "nuova"}
+
+        def risposta(*args, **kw):
+            archivio.ricorda({}, {"film": nuova})
+            return None
+
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "cerca_film", side_effect=risposta):
+            self.assertEqual(archivio.cerca_copertine([("film", "Film")], log=lambda *_: None), 0)
+        d = archivio.carica()
+        self.assertEqual(d["film"]["film"], nuova)
+        self.assertNotIn("film", d["non_trovati"])
+
+    def test_ricorda_snapshot_obsoleto_non_perde_le_schede_nuove(self):
+        archivio.ricorda({}, {"film": {"titolo": "Film", "tmdb": 1, "immagine": "vecchia"}})
+        prima = archivio.carica()
+        archivio.ricorda({}, {"film": {"titolo": "Film", "tmdb": 1, "immagine": "nuova"}})
+        archivio.ricorda({}, {"film": prima["film"]["film"], "altro": {"titolo": "Altro", "tmdb": 2}}, precedente=prima)
+        d = archivio.carica()
+        self.assertEqual(d["film"]["film"]["immagine"], "nuova")
+        self.assertEqual(d["film"]["altro"]["tmdb"], 2)
+
+    def test_copertina_serie_conta_solo_episodi_pubblicati(self):
+        from core import tmdb
+        r = {"name": "Serie", "poster_path": "/poster.jpg", "number_of_episodes": 23,
+             "last_episode_to_air": {"air_date": "2026-01-01", "season_number": 1, "episode_number": 22},
+             "seasons": [{"season_number": 1, "episode_count": 23}]}
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "cerca_serie", return_value=7), \
+                patch.object(tmdb, "chiama", return_value=r):
+            self.assertEqual(archivio.cerca_copertine([("serie", "Serie")], log=lambda *_: None), 1)
+        self.assertEqual(archivio.carica()["serie"]["serie"]["totale"], 22)
+
     def test_comprimi_copertine_pesanti(self):
         from PIL import Image
         from core import media

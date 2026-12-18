@@ -333,7 +333,7 @@ class Dati:
                 schede_film[chiave] = scheda
                 if manuale:
                     schede_film.setdefault(catalogo.chiave(scheda["titolo"]), scheda)
-            archivio.ricorda(schede_serie, schede_film)
+            archivio.ricorda(schede_serie, schede_film, precedente=precedente)
             ks, kf = archivio.presenti(a.analisi, a.film)
             kf.update(schede_film)
             serie, film = archivio.non_piu_sul_pc(dv, ks, kf)

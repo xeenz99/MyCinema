@@ -130,6 +130,9 @@ class GestorePlayer:
                 raise ErrorePlayer()
             percorso = dati.percorso({"serie": ident, "st": stagione, "ep": episodio})
             if not isinstance(percorso, str) or not percorso or not os.path.isfile(percorso):
+                aggiorna = getattr(dati, "richiedi_libreria_episodio", None)
+                if aggiorna is not None:
+                    aggiorna(ident)
                 raise ErrorePlayer("Questo episodio non è ancora su Jellyfin: riprova tra poco")
         else:
             raise ErrorePlayer()
@@ -138,6 +141,8 @@ class GestorePlayer:
         try:
             # La ricerca parte esclusivamente dal percorso locale già noto a MyCinema.
             item = streaming._id_di({"percorso": percorso})
+            if not item and tipo != "film":
+                item = streaming._cerca_id_percorso(percorso)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             # Una ricerca fallita non dimostra che il file manchi dalla libreria.
             logging.warning("player: ricerca Jellyfin non raggiungibile (%s)", type(exc).__name__)

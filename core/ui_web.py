@@ -605,6 +605,17 @@ class Dati:
                     "caricamento": bool(a.in_corso)}
         return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva())
 
+    def richiedi_libreria_episodio(self, ident):
+        """Un tentativo su un titolo noto ma non più disponibile richiede una nuova lettura."""
+        if not hasattr(self, "app") or not self._trova_serie(ident):
+            return
+        a = self.arc()
+        adesso = time.monotonic()
+        if a.in_corso or adesso - getattr(self, "_ultima_rilettura_file", -float("inf")) < 30:
+            return
+        self._ultima_rilettura_file = adesso
+        self.app.after(0, a.carica)
+
     def percorso(self, corpo):
         if corpo.get("film"):
             f = self._trova_film(corpo["film"])

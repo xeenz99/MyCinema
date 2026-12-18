@@ -2042,19 +2042,26 @@ def id_elemento(percorso):
             return trovato
     except Exception:
         logging.exception("mappa file Jellyfin")
-    tok = _token()
+    return _cerca_id_percorso(percorso)
+
+
+def _cerca_id_percorso(percorso):
+    """Cerca un file appena indicizzato senza attendere la scadenza dell'indice completo."""
+    chiave, tok, _ = _identita_indice()
     uid = _id_utente(tok)
     nome = os.path.splitext(os.path.basename(percorso))[0]
     cerca = urllib.parse.quote(nome[:60])
     candidati = _elementi([f"/Users/{uid}/Items?Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
                            f"&SearchTerm={cerca}",
                            f"/Items?userId={uid}&Recursive=true&IncludeItemTypes=Episode,Movie&Fields=Path"
-                           f"&SearchTerm={cerca}"], tok)
+                           f"&SearchTerm={cerca}"], tok, rigoroso=True)
+    attuale, _, _ = _identita_indice()
+    if attuale != chiave:
+        raise RuntimeError("Profilo Jellyfin cambiato durante la ricerca.")
     giusto = os.path.normcase(os.path.abspath(percorso))
-    for c in candidati:
-        if os.path.normcase(c.get("Path") or "") == giusto:
-            return c["Id"]
-    return None   # (la mappa dei file, già riletta sopra, è l'unico modo in cui scorro tutta la libreria)
+    ids = {c["Id"] for c in candidati if isinstance(c, dict) and isinstance(c.get("Id"), str)
+           and c.get("Path") and os.path.normcase(os.path.abspath(c["Path"])) == giusto}
+    return next(iter(ids)) if len(ids) == 1 else None
 
 
 def riproduci_su(sessione, percorso):

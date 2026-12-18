@@ -57,7 +57,8 @@ class ProvePlayer(unittest.TestCase):
             self.p._resolve(dati, "film", "id", "", "")
         self.assertEqual(errore.exception.codice, 404)
         presente = type("D", (), {"percorso": lambda *a: r"C:\\Media\\fuori-libreria.mkv"})()
-        with patch("core.player.streaming._id_di", return_value=None):
+        with patch("core.player.streaming._id_di", return_value=None), \
+                patch("core.player.streaming._cerca_id_percorso", return_value=None):
             with self.assertRaises(ErrorePlayer) as errore:
                 self.p._resolve(presente, "film", "id", "", "")
         self.assertEqual(errore.exception.codice, 404)
@@ -118,7 +119,8 @@ class ProvePlayer(unittest.TestCase):
 
         dati = type("D", (), {"percorso": lambda *a: r"C:\Media\S01E03.mkv"})()
         with patch("core.player.os.path.isfile", return_value=True):
-            with patch("core.player.streaming._id_di", return_value=None):
+            with patch("core.player.streaming._id_di", return_value=None), \
+                patch("core.player.streaming._cerca_id_percorso", return_value=None):
                 with self.assertRaises(ErrorePlayer) as errore:
                     self.p._resolve(dati, "episodio", "serie-id", "1", "3")
         self.assertEqual(errore.exception.codice, 404)
@@ -158,6 +160,15 @@ class ProvePlayer(unittest.TestCase):
                 self.assertEqual(self.p._resolve(dati, "episodio", "id", "1", "3"),
                                  (percorso, "item-id"))
                 self.assertEqual(mappa.call_count, 2)
+
+    def test_episodio_appena_indicizzato_disponibile_senza_riavvio(self):
+        percorso = r"C:\Media\S01E03.mkv"
+        dati = SimpleNamespace(percorso=lambda *_: percorso)
+        with patch("core.player.os.path.isfile", return_value=True), \
+                patch("core.player.streaming._id_di", return_value=None), \
+                patch("core.player.streaming._cerca_id_percorso", return_value="nuovo") as cerca:
+            self.assertEqual(self.p._resolve(dati, "episodio", "id", "1", "3"), (percorso, "nuovo"))
+            cerca.assert_called_once_with(percorso)
 
     def test_indice_isolato_per_profilo_token_e_server(self):
         from core import streaming

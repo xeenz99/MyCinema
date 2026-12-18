@@ -6,7 +6,7 @@
 - [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50267194837) 12/12, [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50267194851) e [gate](https://github.com/xeenz99/MyCinema/actions/runs/50268345282) verdi. Verifiche aggiornamento 1.7.3/1.7.9/1.7.14/beta.17, backup, rollback, grafica, Windows e Android superate.
 - Backup pre-beta 10:32 su volume distinto C:→F:, 47 file e 30.350.159 byte, hash completi. Nessuna modifica allo storico. Installer SHA-256 `62b535547ee6eeaf216abdc9a4506c640619d4c1440cca7f26561862111490f4`, APK `164c3fd484b84c6c6bb664dae6b7aa0af3a35f1db86fe7e017fe7210f159516c`; download pubblici coincidenti, firma APK v2 valida e stesso certificato beta.17.
 - Pendenti reali: Android ancora beta.17, schermo spento/app in background; Home, ripresa E07, Dexter e statistica multiprofilo da verificare sulla beta.18. Nessuna installazione domestica eseguita.
-- Prossimo passo: manutenzione Actions Node.js 24 approvata, su ramo isolato; mantenere gate e controlli, poi proseguire sincronizzazione profili non attivi e streaming simultaneo (Astra High).
+- Node.js 24 in verifica sul ramo isolato `chatgpt/ci-node24` @ `f169798`, 8 workflow e soli riferimenti Actions modificati (36 sostituzioni). [Prove](https://github.com/xeenz99/MyCinema/actions/runs/50268851599), [installer](https://github.com/xeenz99/MyCinema/actions/runs/50268865799), [APK](https://github.com/xeenz99/MyCinema/actions/runs/50268870329) in corso. Prossimo passo: verificare warning e pacchetti, integrare solo a collaudi verdi, poi sincronizzazione profili non attivi e streaming simultaneo (Astra High).
 
 ### Consegne precedenti
 

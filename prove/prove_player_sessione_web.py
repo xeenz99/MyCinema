@@ -7,6 +7,37 @@ from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_volume_persistente_e_ripristinato_alla_riapertura(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        a = app.index("  const volume = ")
+        b = app.index("  // ogni 15 s", a)
+        script = """
+const assert = require("node:assert/strict");
+const ANDROID = null;
+const valori = new Map();
+const localStorage = {getItem: k => valori.get(k) ?? null, setItem: (k,v) => valori.set(k,v)};
+function apri() {
+  let eventi = {};
+  const root = {}, cursore = {value:"1", addEventListener: (n,f) => eventi[n]=f};
+  const video = {volume:1, addEventListener: (n,f) => eventi[n]=f};
+  const $ = () => cursore;
+""" + app[a:b] + """
+  return {video, cursore, eventi};
+}
+let p = apri();
+p.eventi.input({target: {value:"0.35"}});
+p.eventi.volumechange();
+assert.equal(p.video.volume, 0.35);
+p = apri();
+assert.equal(p.video.volume, 0.35);
+assert.equal(p.cursore.value, "0.35");
+"""
+        esito = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_refresh_scheda_solo_dopo_conferma_e_con_contesto_corrente(self):
         node = shutil.which("node")
         if not node:
@@ -29,6 +60,7 @@ function chiudiSessionePlayer(...args) {
   return new Promise(resolve => { esito = resolve; });
 }
 async function paginaSerie(id, opzioni) { aggiornamenti.push([id, opzioni]); }
+async function aggiornaHomeSilenziosa() { aggiornamenti.push(["home"]); }
 """ + chiusura + """
 function prepara() {
   PLAYER = {dati: {serie:"a"}, sid:"sid", video:{pause(){}, removeAttribute(){}, load(){}},
@@ -64,6 +96,12 @@ function prepara() {
     esito(true); await attesa;
     assert.equal(aggiornamenti.length, 0);
   }
+  prepara();
+  route = {pagina:"home"};
+  const home = chiudiPlayer();
+  assert.equal(richieste[0][3], true);
+  esito(true); await home;
+  assert.deepEqual(aggiornamenti, [["home"]]);
   prepara();
   const fallita = chiudiPlayer(); esito(false); await fallita;
   assert.equal(aggiornamenti.length, 0);

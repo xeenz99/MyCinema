@@ -74,6 +74,7 @@ class ProveStato(Base):
         for nome, dest in (("Beta pre-release 1.8.0-beta.1 2026-12-14 10.00.00", "1.8.0-beta.1"),
                            ("Beta pre-release 1.8.0-beta.0 2026-12-01 10.00.00", "1.8.0-beta.0")):
             (base / nome / "MyCinema").mkdir(parents=True)
+            (base / nome / "MyCinema" / "visti.json").write_text('{"serie": {}, "film": {}}', encoding="utf-8")
             (base / nome / "manifest-beta.json").write_text(json.dumps(
                 {"tipo": "backup-pre-beta", "versione_corrente": "1.7.8", "versione_destinazione": dest}))
         from core import backup

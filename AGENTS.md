@@ -21,7 +21,7 @@ Usa il modello meno costoso adeguato alla qualità e alla sicurezza richieste.
 | Astra High | Sicurezza, protezione dei dati e problemi critici |
 | Extra High | Casi eccezionali |
 
-Sol Medium è il riferimento. Passa da Luna a Sol Medium se il lavoro autonomo richiede continue sollecitazioni o resta incompleto. Mantieni il modello nel blocco quando adeguato. Se il cambio serve e non puoi farlo, indica all’utente quale selezionare. Leggi solo il contesto pertinente, raggruppa le operazioni e mantieni i documenti sintetici.
+Sol Medium è il riferimento. Passa da Luna a Sol Medium se il lavoro autonomo richiede continue sollecitazioni o resta incompleto. Mantieni il modello nel blocco quando adeguato. Se il cambio serve e non puoi farlo, indica all’utente quale selezionare. Leggi solo i file pertinenti, riusa le evidenze acquisite, raggruppa le operazioni compatibili ed evita analisi, riletture, riscritture e refactoring non necessari. Prosegui con le attività indipendenti in caso di impedimento o CI in corso; conserva qualità, sicurezza e copertura.
 
 ## Git e protezione dei dati
 
@@ -100,7 +100,7 @@ A ogni V consultare il checkpoint e verificare le CI pertinenti. Una CI è blocc
 
 Usare docs/STATO_LAVORI.md come fonte dello stato corrente, aggiornando la sezione attiva senza duplicare lo storico. Conservare commit piccoli e coerenti, verificare remoto e salvare su GitHub senza force-push. Registrare ramo, commit, versione in lavorazione e ultima pubblicata se pertinente, blocco/fase, delta completato, esiti effettivi, CI pertinenti e loro classificazione, impedimenti e prossimo passo esatto; dettagli ulteriori solo se necessari per una ripresa sicura.
 
-- Codex: checkpoint di norma 6–10 righe ai traguardi significativi, fine blocco, impedimento reale, consegna o quota prossima all'esaurimento. Omettere campi non pertinenti; non ricopiare log, diff, roadmap, istruzioni o storico già disponibile. Raggruppare aggiornamenti documentali compatibili; nessun checkpoint per ogni comando o microcorrezione.
+- Codex: checkpoint completo e sintetico soltanto al completamento dell'obiettivo assegnato (per una beta, dopo il collaudo e la pubblicazione), alla consegna prima dell'esaurimento della quota o del contesto, o quando tutti gli interventi disponibili sono bloccati. Mantieni i commit coerenti durante il lavoro, senza checkpoint intermedi per ogni correzione. Omettere campi non pertinenti; non ricopiare log, diff, roadmap, istruzioni o storico già disponibile. Raggruppare aggiornamenti documentali compatibili; nessun checkpoint per ogni comando o microcorrezione.
 - ChatGPT: aggiornare ai passi importanti, con informazioni sufficienti alla ripresa; non duplicare prove e log già tracciati.
 
 ### Quota residua e cambio agente

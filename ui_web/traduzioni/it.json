@@ -609,6 +609,7 @@
   "player.tap_lock_to_unlock": "Tocca il lucchetto per sbloccare",
   "player.off": "Disattivati",
   "player.unavailable_browser": "non disponibili nel browser",
+  "player.session_limit": "Tutte le sessioni di riproduzione sono occupate. Riprova quando se ne libera una.",
   "player.jellyfin_unreachable": "Jellyfin non è raggiungibile. Controlla che il server sia acceso.",
   "player.episode_unavailable": "Questo episodio non è ancora disponibile su Jellyfin.",
   "player.unexpected_response": "Jellyfin ha risposto in un modo inatteso e il video non è partito. Riprova; se succede ancora, segnalalo.",

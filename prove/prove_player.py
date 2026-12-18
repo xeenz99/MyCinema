@@ -669,23 +669,34 @@ class ProvePlayer(unittest.TestCase):
         stop.assert_not_called()
         self.assertIn(sid, self.p.sessions)
 
-    def test_quarta_sessione_chiude_la_piu_vecchia_e_ferma_conversione(self):
-        with (patch.object(self.p, "_stop_encoding") as stop,
-              patch.object(self.p, "_in_sottofondo", side_effect=lambda f, *a: f(*a))):
-            for indice in range(1, 5):
-                sid = str(indice) * 32
-                self.p._registra_sessione(sid, {
-                    "token": "T", "item": "id", "url": "http://127.0.0.1:8096/Videos/id/stream",
-                    "base": "http://127.0.0.1:8096/Videos/id/stream",
-                    "mode": "conversione" if indice == 1 else "diretta",
+    def test_quarta_sessione_non_interrompe_le_tre_riproduzioni_attive(self):
+        def sessione(indice, ultimo):
+            return {"token": "T", "item": "id", "url": "http://127.0.0.1:8096/Videos/id/stream",
+                    "base": "http://127.0.0.1:8096/Videos/id/stream", "mode": "conversione",
                     "device": "dev-" + str(indice), "play": "play-" + str(indice),
-                    "last": float(indice), "resources": {},
-                })
-        self.assertEqual(len(self.p.sessions), 3)
-        self.assertNotIn("1" * 32, self.p.sessions)
-        self.assertEqual(list(self.p.sessions), ["2" * 32, "3" * 32, "4" * 32])
-        stop.assert_called_once()
-        self.assertEqual(stop.call_args.args[0]["device"], "dev-1")
+                    "last": ultimo, "resources": {}}
+        with patch("core.player.time.monotonic", return_value=200.0), \
+                patch.object(self.p, "_stop_encoding") as stop, patch.object(self.p, "_termina") as termina:
+            for i in range(1, 4):
+                self.p._registra_sessione(str(i)*32, sessione(i, 190.0 + i))
+            with self.assertRaises(ErrorePlayer) as errore:
+                self.p._registra_sessione("4"*32, sessione(4, 200.0))
+            self.assertEqual(errore.exception.codice, 503)
+            self.assertEqual(list(self.p.sessions), ["1"*32, "2"*32, "3"*32])
+            termina.assert_not_called()
+            stop.assert_called_once()
+            self.assertEqual(stop.call_args.args[0]["device"], "dev-4")
+
+    def test_sessione_scaduta_lascia_spazio_alla_nuova_senza_chiudere_le_altre(self):
+        with patch("core.player.time.monotonic", return_value=200.0), \
+                patch.object(self.p, "_stop_encoding") as stop, patch.object(self.p, "_termina") as termina:
+            for i, ultimo in ((1, 50.0), (2, 195.0), (3, 199.0)):
+                self.p._registra_sessione(str(i)*32, {"last": ultimo, "device": str(i)})
+            self.p._registra_sessione("4"*32, {"last": 200.0, "device": "4"})
+            self.assertEqual(list(self.p.sessions), ["2"*32, "3"*32, "4"*32])
+            termina.assert_called_once()
+            self.assertEqual(termina.call_args.args[0]["device"], "1")
+            stop.assert_not_called()
 
     def test_mappa_risorse_hls_massimo_5000_e_sfratto_fifo(self):
         sid = "5" * 32

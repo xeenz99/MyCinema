@@ -1480,6 +1480,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       try { info = await risposta.json(); } catch (e) { /* risposta non JSON */ }
       if (!risposta.ok) {
         const errore = info.errore || "";
+        if (risposta.status === 503 && errore === "Limite di riproduzioni contemporanee raggiunto") throw new Error(tr("player.session_limit", "All playback slots are in use. Try again when one is free."));
         if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error(tr("player.jellyfin_unreachable", "Jellyfin is unreachable. Check that the server is running."));
         if (/non è ancora su Jellyfin/i.test(errore)) throw new Error(tr("player.episode_unavailable", "This episode is not available on Jellyfin yet."));
         // i messaggi tecnici del motore non dicono niente a chi guarda

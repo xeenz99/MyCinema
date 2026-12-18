@@ -12,6 +12,8 @@
 
 - Node.js 24: `f169798` ramo isolato, [suite](https://github.com/xeenz99/MyCinema/actions/runs/50268851599) 7/7, [installer](https://github.com/xeenz99/MyCinema/actions/runs/50268865799) 4/4 e [APK](https://github.com/xeenz99/MyCinema/actions/runs/50268870329) 1/1 verdi; zero warning Node 20 nei log, firma APK e versione EXE verificata. Solo versioni runtime modificate. Merge `f1b1cda` su hardening, [CI integrale](https://github.com/xeenz99/MyCinema/actions/runs/50270123789) pendente. Prima sincronizzazione non attivi su `7bc76d7`: lifecycle e audit dati verdi, CI sviluppo [50269488925](https://github.com/xeenz99/MyCinema/actions/runs/50269488925) in corso.
 
+- Streaming simultaneo: il quarto player prima chiudeva la sessione più vecchia, anche attiva. Mantiene limite 3, rifiuta la nuova richiesta e arresta solo il suo eventuale encoding; recupera slot solo da sessioni scadute. Avviso IT/EN. 75 test locali player/web verdi (quarto rifiutato, tre intatti, recupero scaduta). Nessuna riproduzione domestica avviata.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

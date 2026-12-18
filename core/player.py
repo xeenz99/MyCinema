@@ -204,14 +204,19 @@ class GestorePlayer:
 
     def _registra_sessione(self, sid, sessione):
         with self.lock:
-            if not self._in_chiusura:
-                while len(self.sessions) >= self.LIMITE_SESSIONI:
-                    vecchio_sid = min(self.sessions, key=lambda k: self.sessions[k].get("last", 0))
-                    self._termina(self.sessions.pop(vecchio_sid))
-                self.sessions[sid] = sessione
-                return
+            if self._in_chiusura:
+                motivo = "Il player si sta chiudendo"
+            else:
+                if len(self.sessions) >= self.LIMITE_SESSIONI:
+                    self._scadi(time.monotonic())
+                if len(self.sessions) < self.LIMITE_SESSIONI:
+                    self.sessions[sid] = sessione
+                    return
+                motivo = "Limite di riproduzioni contemporanee raggiunto"
+        # Una richiesta rifiutata può avere già ottenuto una transcodifica:
+        # arresta solo quella, senza toccare le sessioni attive degli altri.
         self._stop_encoding(sessione)
-        raise ErrorePlayer("Il player si sta chiudendo", 503)
+        raise ErrorePlayer(motivo, 503)
 
 
     def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):

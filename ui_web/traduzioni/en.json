@@ -609,6 +609,7 @@
   "player.tap_lock_to_unlock": "Tap the lock to unlock",
   "player.off": "Off",
   "player.unavailable_browser": "not available in this browser",
+  "player.session_limit": "All playback slots are in use. Try again when one is free.",
   "player.jellyfin_unreachable": "Jellyfin is unreachable. Check that the server is running.",
   "player.episode_unavailable": "This episode is not available on Jellyfin yet.",
   "player.unexpected_response": "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it.",

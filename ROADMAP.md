@@ -9,8 +9,8 @@
 |---|---|---|
 | P1 | Attack on Titan | Reset locale confermato; preservare lo storico, eventuale modifica solo su decisione esplicita dell'utente. |
 | P1 | Dexter in Continua a guardare | CI verde; riesame e collaudo reale pendenti. |
-| P2 | Ritardo Home e flash grafico | CI verde; misurazione reale e verifica grafica pendenti. |
-| P2 | Intermittenza grafica 390 px | Retry CI 50186238952 verde; causa non provata, non ridurre soglie. |
+| P2 | Ritardo Home e flash grafico | CI verde; individuata ricostruzione integrale della Home anche per aggiornamento della sola ripresa. Pendente Codex: aggiornamento parziale e regressione DOM; collaudo reale pendente. |
+| P2 | Intermittenza grafica 390 px | Retry CI 50186238952 verde; misuratore e CSS localizzati. Pendente Codex: riproduzione e diagnostica stile/layout, senza ridurre soglie. |
 | P4 | Pausa durante trascinamento | CI cumulativa verde al retry; collaudo reale pendente. |
 
 Rimuovere le voci dopo risoluzione e collaudo, mantenendo lo storico sottostante. Durante la visione Jellyfin eseguire solo verifiche non invasive; recuperare i collaudi fisici al prossimo avvio di Codex compatibile.

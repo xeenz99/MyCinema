@@ -2,7 +2,7 @@
 Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision).
 
 ## Execution & Token Economy
-- **Triggers:** On `continua`, `V`, or `v`, execute the next recorded step in `docs/STATO_LAVORI.md` and proceed autonomously across approved roadmap blocks until completion, quota limit, blocker, or required user decision.
+- **Triggers:** On `continua`, `V`, or `v`, execute the next batch (max 2–3 items from `ROADMAP.md`) recorded in `docs/STATO_LAVORI.md`, then update the checkpoint and stop for a clean session reset (or stop earlier on completion, quota limit, blocker, or required user decision).
 - **Output:** Minimal direct answers. Zero prose, zero step-by-step narration, zero repeated summaries.
 - **Efficiency:** Read only files relevant to the current task; reuse valid evidence; batch compatible edits before pushing; never re-run already valid checks.
 - **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.
@@ -25,5 +25,5 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 - **AI Doctor (Developer Edition):** Keep strictly excluded from public beta/stable builds (verify at build time). Local-only, optional, deterministic diagnostics first; pause optional Ollama (4B/8B) during gaming/playback/transcoding. Never auto-edit code/config or publish without approval.
 
 ## Checkpoints (`docs/STATO_LAVORI.md`)
-- Update active section ONLY at goal/beta completion, blocker, or quota handoff (no intermediate checkpoints). Record: branch, commit, target/published version, active block, completed delta, real test/CI results, blockers, pending reviews/tests queue, and exact next step.
+- Update active section at batch completion (every 2–3 items), goal/beta completion, blocker, or quota handoff (no micro-checkpoints per single command). Record: branch, commit, target/published version, active block, completed delta, real test/CI results, blockers, pending reviews/tests queue, and exact next step.
 - **Quota:** Prepare handoff at ~20% remaining. At <=10%, stop long tasks, commit/push verified work (isolate unverified work on a separate branch), update checkpoint, and stop without waiting for CI.

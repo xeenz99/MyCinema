@@ -15,7 +15,7 @@
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.
-- Collaudo utente acquisito in [ROADMAP.md](../ROADMAP.md#collaudo-reale-beta16--17122026), commit 318a50f. Posizioni PC/TV/Android, nuovi visti, reset, conteggio 3/13→4/13→3/13, stagione, Salta intro TV e prossimo episodio PC confermati. Non ripetere senza regressioni.
+- Collaudo utente acquisito in [ROADMAP.md](ROADMAP-fino-a-beta19.md#collaudo-reale-beta16--17122026), commit 318a50f. Posizioni PC/TV/Android, nuovi visti, reset, conteggio 3/13→4/13→3/13, stagione, Salta intro TV e prossimo episodio PC confermati. Non ripetere senza regressioni.
 - P1 aperti: storico Attack on Titan 0/25 vs S01E01/E02 visti Jellyfin, mentre The Walking Dead corretto; seek/retry S02E04 intermittente, Jellyfin nativo funzionante e ripresa conservata. P2: autoplay durante trascinamento, flash/salto scroll, ritardi UI.
 - Storico P1: analizzati media.applica_visti, visti.unisci_jellyfin, reset legacy e streaming._stati_visione. Difetto riproducibile nel modello: sottrazione confrontava nomi grezzi mentre il registro usa chiavi normalizzate; una copia non vista con grafia equivalente poteva cancellare la conferma positiva. Correzione e due regressioni isolate in [03d453e](https://github.com/xeenz99/MyCinema/commit/03d453e429c8aae3956eb02b41a4ebd876326600) su chatgpt/storico-beta17; [CI 50119259771](https://github.com/xeenz99/MyCinema/actions/runs/50119259771) verde 7/7, APK e installer esclusi. Diff riesaminato; prove non eseguite localmente. Non confermata come causa dello storico domestico; reset legacy conservati intenzionalmente.
 - Seconda correzione: alias verificati con grafia equivalente ora risolvono il gruppo soltanto se univoco; una visione nuova può superare il reset del gruppo, una vecchia no. Test su reset e ambiguità in [092dbcf](https://github.com/xeenz99/MyCinema/commit/092dbcfb584293e4ac05f5fbf9214e3a655459e4). [CI 50122173763](https://github.com/xeenz99/MyCinema/actions/runs/50122173763) verde 7/7, APK e installer esclusi. Diff riesaminato, nessuna prova locale.
@@ -27,7 +27,7 @@
 - Timeout lingua: ispezionato test e funzione sincronizzaLingua reale; solo mock e promesse immediate, nessuna rete o timer nel frammento. Causa del timeout non provata. Richiesto rerun dei soli job falliti di CI 50130106185, accettato da GitHub; nessuna modifica o aumento soglia. Confrontare esito e durata con primo tentativo; se si ripete, isolare con diagnostica mirata, senza nascondere errore. Rerun Windows 154579058272 verde, 585 test in 34.458s, tre skip POSIX; lingua ok e tre mutazioni rilevate nuovamente. Timeout non riprodotto, causa ignota.
 - Audit completo approvato dall'utente, salvato in AGENTS.md (ae269a2) e ROADMAP.md (fd30071). Inventario iniziale: 72 prove_*.py + 9 strumenti ausiliari. Baseline CI 50124175876: piano 12s, Windows 282s, Edge schermate 352s, giro 174s, web390 204s, web412 215s, risultati 8s; job paralleli, non sommare come durata reale. Audit delle singole prove e mutazioni ancora da svolgere.
 - Audit mutazioni player: CI [50132648333](https://github.com/xeenz99/MyCinema/actions/runs/50132648333), Windows 154583999644 verde (298s), log conferma tutte e sei le mutazioni rilevate, baseline/ripristino verdi, 586 test in 37.560s, 3 skip POSIX. Grafica desktop e web390/412 verdi, schermate ancora in corso al riscontro; APK/installer esclusi. Inventario A1 aggiunto: reset 6 test/21 righe assert, storico 9/28, riconciliazione 9/73; sincronia usa script autonomo, non unittest. Conteggi non equivalgono a copertura. Esito finale schermate fallito: log 154583999615 WebView2 init failed e verifica si_trascina non superata; due timeout PowerShell, causa comune non provata. Rerun soli job falliti richiesto e accettato, senza modifica soglie.
-- Audit dati: CI 50134404016 verde 7/7, tre mutazioni rilevate, baseline/ripristino verdi, 585 test in 43.001s, 3 skip POSIX. Rerun grafico player 50132648333 verde. Nove mutazioni confermate complessivamente. Inventario parziale e risultati salvati in [AUDIT_PROVE.md](AUDIT_PROVE.md) @ 7df9036.
+- Audit dati: CI 50134404016 verde 7/7, tre mutazioni rilevate, baseline/ripristino verdi, 585 test in 43.001s, 3 skip POSIX. Rerun grafico player 50132648333 verde. Nove mutazioni confermate complessivamente. Inventario parziale e risultati salvati in [AUDIT_PROVE.md](../AUDIT_PROVE.md) @ 7df9036.
 - Audit profili: CI 50137018709 verde 7/7, tre mutazioni rilevate, 585 test in 36.603s, 3 skip POSIX. Totale 12/12 su tre esperimenti.
 - Audit backup: CI 50138513740 verde 7/7, tre mutazioni rilevate, baseline/ripristino verdi, 585 test in 36.746s, 3 skip POSIX. Totale 15/15 su quattro esperimenti. Inventario 28/72, approfondite 14 funzioni sicurezza web, distinzione mock/DOM reale documentata.
 - Audit A1/A3 (base 65fae62): ricognizione statica completata su 72/72 moduli, 9/9 ausiliari e 8/8 workflow; nove unittest eseguiti sia dal discovery sia direttamente nello stesso job Windows. Distinti script autonomi e browser, rilevata lacuna unknownCore (fallback parziale). Dettagli in AUDIT_PROVE.md; nessuna prova nuova eseguita, nessuna modifica applicativa/workflow. Stima operativa 45% (A1 80%, A2 70%, A3 75%, A4/A5 0%); 15/15 mutazioni pregresse. Ultime CI hardening concluse verdi, nessuna nuova CI necessaria per docs.
@@ -49,7 +49,7 @@
 - Su e0bee6c [suite integrale](https://github.com/xeenz99/MyCinema/actions/runs/50097682762) 12/12, [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50097683126), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50097682897) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50097682709) verdi. Verificati backup/rollback e passaggi da 1.7.3, 1.7.9, 1.7.14 e beta.15. Gli SHA-256 pubblici coincidono con i pacchetti: EXE d6a2a0a57acb54721b01aee5155d84c9079078e50ccb9d4721e57fad54c2b7af, APK da7686a97d5c870c467024b8b39b9d5c10e3199c737f6189dc2d12d40853018e.
 - Dopo la beta.16: [5b6797e](https://github.com/xeenz99/MyCinema/commit/5b6797e) su codex/visti-asincroni da c094f10, [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50099720770) con 7 job e 579 unitari. Il lavoro accodato usa l’account originario o si ferma dopo il cambio. Riesame tecnico e futura integrazione da tenere distinti dalla beta.16.
 - Percorsi personali: [863c2ad](https://github.com/xeenz99/MyCinema/commit/863c2ad) su codex/percorsi-profili-coerenti da d49bc35. [CI ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50101315827) verde. La cartella e la compatibilità legacy derivano dallo stesso profilo. Fuori dalla beta.16, accodato al successivo riesame.
-- Prossimo passo: rendere atomiche la creazione e la revoca delle sessioni web. Inizia da Server.accedi e Pagine.a_telefono_togli; verificare anche che un salvataggio concorrente delle preferenze non ripristini una revoca. [Casi di verifica](AUDIT-1.8.0.md#prima-verifica-del-traguardo-b--sessioni-web).
+- Prossimo passo: rendere atomiche la creazione e la revoca delle sessioni web. Inizia da Server.accedi e Pagine.a_telefono_togli; verificare anche che un salvataggio concorrente delle preferenze non ripristini una revoca. [Casi di verifica](../AUDIT-1.8.0.md#prima-verifica-del-traguardo-b--sessioni-web).
 
 ### Consegna Codex → ChatGPT · quota residua 14%
 
@@ -60,7 +60,7 @@
 
 - Scheda/visti: chatgpt/episodi-sincronia, diff 5431a0b..0196981. Ripresa: chatgpt/ripresa-identita, 4ca6169..add7659. Profilo: chatgpt/contesto-profilo-jellyfin, 4ca6169..c094f10. Al cambio agente rivedere identità, timeout, reset concorrenti, titoli di coda e corrispondenza dei percorsi nell’ordine dei riferimenti.
 - Safari iPhone: chatgpt/iphone-fullscreen @ 83e6361, [CI verde](https://github.com/xeenz99/MyCinema/actions/runs/50056114502). Revisione e prova fisica del fullscreen e del ritorno al player. Disservizio di tutti gli episodi e ripresa TV nativa richiedono evidenza dal client. Junior High resta distinta e non modificata.
-- [Audit traguardo A](AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a) come base per le prossime verifiche. Esecutore locale archiviato.
+- [Audit traguardo A](../AUDIT-1.8.0.md#confini-multiprofilo-e-streaming-simultaneo--traguardo-a) come base per le prossime verifiche. Esecutore locale archiviato.
 
 ## Stato storico delle consegne precedenti
 
@@ -103,7 +103,7 @@ In parallelo, sul ramo [codex/traguardo-a-backup-tmdb](https://github.com/xeenz9
 
 ## Avvio traguardo A · storico Jellyfin e baseline P3
 
-Da b8d0f00. Il commit 0352337 sospende la sottrazione dello storico se la lista dei visti non è completa, verifica contatori, tipi e stato delle voci, e isola la cache per server, profilo e account. Se due copie restituiscono stati opposti, la lettura preserva quella vista. Le verifiche P1 locali usano risposte e profili simulati. [Baseline P3](BASELINE-PROVE-LOCALI.md) registra tempi #1091 e requisiti di isolamento per il futuro esecutore. Nessun accesso al server domestico o benchmark pesante durante la visione.
+Da b8d0f00. Il commit 0352337 sospende la sottrazione dello storico se la lista dei visti non è completa, verifica contatori, tipi e stato delle voci, e isola la cache per server, profilo e account. Se due copie restituiscono stati opposti, la lettura preserva quella vista. Le verifiche P1 locali usano risposte e profili simulati. [Baseline P3](../BASELINE-PROVE-LOCALI.md) registra tempi #1091 e requisiti di isolamento per il futuro esecutore. Nessun accesso al server domestico o benchmark pesante durante la visione.
 
 ### Riproduzioni isolate durante il collaudo
 
@@ -128,7 +128,7 @@ L'utente ha confermato la nuova roadmap con anticipo delle prove locali (inizio 
 
 ## Completamento dell’audit UI e distribuzione
 
-Ripreso dal checkpoint 8dfae3f, sul codice applicativo 144dc8b. In locale 30 prove leggere su accessibilità e lingua passate. Confermati #1091 12/12 e i relativi log web/Android. Documentati rischi di WebView, ergonomia del focus, firme dei pacchetti e ripetibilità della build, con piano di benchmark su ambienti isolati. Nessun accesso alla visione o al server domestico. [Rapporto completo](AUDIT-1.8.0.md).
+Ripreso dal checkpoint 8dfae3f, sul codice applicativo 144dc8b. In locale 30 prove leggere su accessibilità e lingua passate. Confermati #1091 12/12 e i relativi log web/Android. Documentati rischi di WebView, ergonomia del focus, firme dei pacchetti e ripetibilità della build, con piano di benchmark su ambienti isolati. Nessun accesso alla visione o al server domestico. [Rapporto completo](../AUDIT-1.8.0.md).
 
 ## Audit player e cache SQLite — 17/12/2026
 
@@ -217,7 +217,7 @@ Ramo [chatgpt/beta15-protezione-registro](https://github.com/xeenz99/MyCinema/tr
 
 ## Avanzamento audit anticipato — 17/12/2026
 
-Decisione utente registrata in [ROADMAP.md](../ROADMAP.md): proseguire oggi, mantenere la beta.15 non pubblicata e collaudarla il 18/12. Eventuali correzioni pertinenti potranno confluire nella stessa beta soltanto dopo nuove verifiche. La diagnosi domestica P1 è differita per non interrompere lo streaming.
+Decisione utente registrata in [ROADMAP.md](../../ROADMAP.md): proseguire oggi, mantenere la beta.15 non pubblicata e collaudarla il 18/12. Eventuali correzioni pertinenti potranno confluire nella stessa beta soltanto dopo nuove verifiche. La diagnosi domestica P1 è differita per non interrompere lo streaming.
 
 - Pacchetti della candidata 986d62c scaricati e verificati indipendentemente: ZIP Android SHA-256 d6531b8e242c41792f48be6aa181df62597841b42a2f777090a70ea5bfd006e3; ZIP installer SHA-256 89875a7a5e46d25c3e12b37f843273230739ba70ac25164488709271ac2c141d. Entrambi coincidono con GitHub e passano il controllo CRC. Contengono rispettivamente MyCinema_Android_1.8.0-beta.15.apk (SHA-256 4fd1e5ade160827a3d1a988e3016f359453a3e54413e7f05d359049f07e0ce11) e MyCinema_Setup_1.8.0-beta.15.exe (SHA-256 7cf352befc9a0b4aa246cbf5f758f33814d87e6028fd4b56e555865f5627f33a). Non eseguiti sul PC domestico. Nessuna Issue aperta rilevata.
 - Audit P1 del registro: gruppi_serie restituiva {} anche quando lo schema era danneggiato. Un JSON valido ma con gruppi non validi poteva far perdere l'esclusione delle cartelle riconciliate dalla lista di pulizia. Non è un danno osservato nella libreria reale. Correzione difensiva su ramo isolato [chatgpt/beta15-protezione-registro](https://github.com/xeenz99/MyCinema/tree/chatgpt/beta15-protezione-registro), commit [04d2e03](https://github.com/xeenz99/MyCinema/commit/04d2e03ced127cbb007ef5a4f1ae5d318af6b8d8): lettura rigorosa per pulizia automatica e residui, blocco delle proposte se registro non valido, avviso nei log, prova di regressione con controllo positivo per registro valido e tre forme di registro danneggiato. Tre soli file modificati. Prove non eseguite localmente da ChatGPT; [#1088](https://github.com/xeenz99/MyCinema/actions/runs/49964521017) in corso. Non integrata nel ramo candidato. Nessuna modifica ai workflow.
@@ -238,7 +238,7 @@ Decisione utente registrata in [ROADMAP.md](../ROADMAP.md): proseguire oggi, man
 - Lettura di core/media.py: riconcilia_serie raggruppa le identità TMDB e conserva le copie dei percorsi, senza operare sui file o sul catalogo Jellyfin. La voce Junior High vuota richiede quindi diagnosi distinta. Accesso diretto al server domestico non disponibile a ChatGPT: acquisire in sola lettura dal PC, tramite interfaccia Jellyfin o assistente locale, ID provider, percorso, presenza di stagioni/episodi e stato visto delle due serie; non salvare modifiche, non avviare scansioni o cancellazioni prima della diagnosi. Non inviare token o credenziali.
 - Prossimo passo: controllare la suite completa e gli artefatti definitivi, quindi completare la diagnosi domestica e verificare backup/rollback. Nessun rilascio o modifica del gate; serve autorizzazione separata. Nessun codice applicativo modificato da ChatGPT in questa ripresa.
 
-[Storico delle prove, delle correzioni e dei tentativi](archivio/STATO-LAVORI-fino-a-beta13.md).
+[Storico delle prove, delle correzioni e dei tentativi](STATO-LAVORI-fino-a-beta13.md).
 
 ## Segnalazioni beta.13 e prossima consegna
 

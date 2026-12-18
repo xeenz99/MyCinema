@@ -2893,7 +2893,8 @@ setInterval(() => { if (["home", "serie"].includes(rotta().pagina)) homeAggiorna
       }
     }
     const selettoriMisurati = [".riga .fine .bp", ".interr", ".filtri button", ".chip-generi button",
-      ".hero-punti button", ".g-titolo", ".g-meta", ".g-etichetta"];
+      ".hero-punti button", ".g-titolo", ".g-meta", ".g-etichetta",
+      ".mini-serie .mini-poster", ".mini-serie .mini-poster img", ".pagina-recuperare .riga .corpo"];
     const misurePixel = {};
     for (const selettore of selettoriMisurati) {
       misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {

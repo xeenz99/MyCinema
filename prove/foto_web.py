@@ -800,6 +800,16 @@ if MISURE:
             if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
             if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")
             if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
+            if nome == "10_uscite":
+                misure = dati["misurePixel"]
+                poster = misure[".mini-serie .mini-poster"]
+                immagini = misure[".mini-serie .mini-poster img"]
+                if not poster or any(x["larghezza"] > 35 or x["altezza"] > 52 for x in poster + immagini):
+                    errori.append("locandine Stato delle tue serie sovradimensionate o assenti")
+            if nome == "09_da_recuperare":
+                corpo = dati["misurePixel"][".pagina-recuperare .riga .corpo"]
+                if not corpo or any(x["larghezza"] < 160 for x in corpo):
+                    errori.append("testo Da recuperare in colonna troppo stretta o assente")
             if nome == "29_genere_dramma":
                 for selettore in (".filtri button", ".chip-generi button"):
                     piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]

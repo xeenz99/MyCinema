@@ -137,8 +137,6 @@ class Archivio:
                         self.app.after(0, self.carica)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
-                from core import streaming
-                streaming.sincronizza_profili_non_attivi(stop=stop)
         ciclo_vita.avvia_thread(self.app, stop, lavora, nome="caricamento-libreria")
 
 
@@ -3654,8 +3652,6 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     logging.exception("ripristino regime Jellyfin")
             finito = bool(stato.get("guardava") - elementi) if stato.get("guardava") else False   # finito un episodio
             stato["guardava"] = elementi
-            if stato["giri"] % 5 == 0 and modo != "gioco" and not stop.is_set():
-                streaming.sincronizza_profili_non_attivi(stop=stop)
             if finito or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)
             if guardando != stato["sveglio"]:

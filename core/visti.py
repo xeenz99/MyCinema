@@ -21,29 +21,21 @@ def _file():
     return percorsi_profili.percorso_personale("visti.json")
 
 
-def carica(profilo_id=None):
-    percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
+def carica():
     try:
-        with open(percorso, encoding="utf-8") as f:
+        with open(_file(), encoding="utf-8") as f:
             d = json.load(f)
-    except FileNotFoundError:
-        d = {}
     except (OSError, ValueError):
-        if profilo_id is not None:
-            raise
         d = {}
-    if profilo_id is not None and (not isinstance(d, dict) or any(
-            not isinstance(d.get(k, {}), dict) for k in ("serie", "film", "tolti", "tolti_quando"))):
-        raise ValueError("Registro personale dei visti non valido.")
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
     return d
 
 
-def salva(d, profilo_id=None):
+def salva(d):
     with profili.mantieni_attivo(), _blocco:
-        percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
+        percorso = _file()
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
         tmp = percorso + ".tmp"
         try:
@@ -253,20 +245,18 @@ def voci_continua(attivita, d=None):
     return riprese
 
 
-def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
+def unisci_jellyfin(attivita):
     """Allinea visti.json a Jellyfin: aggiunge quello che Jellyfin segna come visto e toglie quello che non lo è
     più. Restituisce quanti episodi/film sono nuovi."""
     with profili.mantieni_attivo(), _blocco:
         if not attivita:
-            return 0
-        if profilo_id is not None and (valida is None or not valida()):
             return 0
         contesto = attivita.get("_contesto_profilo")
         if contesto is not None and contesto != profili.contesto_attivo():
             return 0
         from core import identificazioni
         indice = identificazioni.indice_gruppi_serie()
-        d = carica() if profilo_id is None else carica(profilo_id)
+        d = carica()
         migrati = _data_reset_legacy(d)
         nuovi = 0
         sbloccati = False
@@ -292,12 +282,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                     nuovi += 1
         tolti = _tolti_da_jellyfin(d, attivita, indice)
         if nuovi or tolti or sbloccati or migrati:   # niente scritture sul disco se non è cambiato niente
-            if profilo_id is None:
-                salva(d)
-            elif valida():
-                salva(d, profilo_id)
-            else:
-                return 0
+            salva(d)
         return nuovi
 
 

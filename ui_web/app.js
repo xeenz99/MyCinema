@@ -3052,6 +3052,7 @@ if (new URLSearchParams(location.search).get("foto_player") === "1") {
 // Safari dalla schermata Home può riportare una viewport visuale diversa
 // dall'altezza di layout durante rotazione e comparsa della tastiera.
 if (navigator.standalone && window.visualViewport) {
+  document.documentElement.classList.add("ios-standalone");
   const adattaViewport = () => {
     const v = window.visualViewport;
     if (v.scale === 1) document.documentElement.style.setProperty("--viewport-ios", Math.round(v.height) + "px");

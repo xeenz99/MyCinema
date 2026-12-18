@@ -1989,3 +1989,10 @@ html, body { touch-action: pan-x pan-y; }
   .g-voce { max-width: 100%; }
   .filtri button, .chip-generi button { padding: 8px 12px; font-size: 13px; max-width: 100%; }
 }
+
+@media (max-width: 640px) {
+  :root.ios-standalone { --altezza-nav-ios: calc(66px + env(safe-area-inset-bottom, 0px)); height: var(--viewport-ios, 100dvh); }
+  :root.ios-standalone body { height: var(--viewport-ios, 100dvh); }
+  :root.ios-standalone #barra { top: calc(var(--viewport-ios, 100dvh) - var(--altezza-nav-ios)); bottom: auto; height: var(--altezza-nav-ios); }
+  :root.ios-standalone #contenuto { bottom: auto; height: calc(var(--viewport-ios, 100dvh) - var(--altezza-nav-ios)); }
+}

@@ -820,16 +820,30 @@ def aggiorna_librerie(percorsi=None, stop=None):
         t.start()
 
 
-def in_visione():
-    """Gli id di quello che si sta guardando adesso da Jellyfin (anche in pausa)."""
+def fotografia_visione():
+    """Riproduzioni per sessione e account registrato, senza cambiare il profilo attivo.
+
+    None indica che non è stato possibile verificare lo stato: è diverso
+    dall'assenza confermata di riproduzioni.
+    """
     token = token_attivo()
     if not token:
         return set()
     try:
-        sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5) or []
+        sessioni = _richiesta("GET", "/Sessions?activeWithinSeconds=600", token=token, timeout=5)
+        if not isinstance(sessioni, list):
+            return None
+        associati = {p["jellyfin_id"]: p["id"] for p in profili.elenco() if p.get("jellyfin_id")}
+        return {(s.get("Id"), s["NowPlayingItem"].get("Id"), associati.get(s.get("UserId")))
+                for s in sessioni if isinstance(s, dict) and isinstance(s.get("NowPlayingItem"), dict)
+                and s["NowPlayingItem"].get("Id")}
     except Exception:
-        return set()
-    return {s["NowPlayingItem"].get("Id") for s in sessioni if s.get("NowPlayingItem")}
+        return None
+
+
+def in_visione():
+    """Gli ID di quello che si sta guardando adesso, anche in pausa."""
+    return {item for _, item, _ in fotografia_visione() or set()}
 
 
 def sta_guardando():
@@ -1369,14 +1383,14 @@ def _sincronizza_profilo_non_attivo(profilo_id, stop=None):
                                 profilo_id=profilo_id, valida=valida)
 
 
-def sincronizza_profili_non_attivi(stop=None):
+def sincronizza_profili_non_attivi(stop=None, priorita=None):
     """Un solo profilo a intervalli, senza cambiare utente né avviare transcodifiche."""
     global _sync_profili_ultimo, _sync_profili_precedente
     if not _sync_profili_lock.acquire(blocking=False):
         return 0
     try:
         adesso = time.monotonic()
-        if (stop is not None and stop.is_set()) or adesso - _sync_profili_ultimo < SYNC_PROFILI_OGNI_S:
+        if (stop is not None and stop.is_set()) or adesso - _sync_profili_ultimo < (10 if priorita else SYNC_PROFILI_OGNI_S):
             return 0
         _sync_profili_ultimo = adesso
         with profili.mantieni_attivo():
@@ -1385,7 +1399,8 @@ def sincronizza_profili_non_attivi(stop=None):
                            if p["id"] != attivo and p.get("jellyfin_id"))
         if not altri or not in_esecuzione():
             return 0
-        scelto = next((p for p in altri if _sync_profili_precedente is None or p > _sync_profili_precedente), altri[0])
+        scelto = priorita if priorita in altri else next(
+            (p for p in altri if _sync_profili_precedente is None or p > _sync_profili_precedente), altri[0])
         _sync_profili_precedente = scelto
         return _sincronizza_profilo_non_attivo(scelto, stop)
     except (OSError, ValueError, RuntimeError) as errore:

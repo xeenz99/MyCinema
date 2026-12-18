@@ -548,6 +548,7 @@ const root = {classList: {add: x => classi.add(x), remove: x => classi.delete(x)
   contains: x => classi.has(x), toggle: (x, v) => v ? classi.add(x) : classi.delete(x)}};
 const msg = {};
 const box = {hidden: true, closest: () => root, querySelector: () => msg};
+root.querySelector = () => box;
 const $ = () => box;
 let cancellazioni = 0;
 const PLAYER = {root, nascondiProssimo: () => cancellazioni++};

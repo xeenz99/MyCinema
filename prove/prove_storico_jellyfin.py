@@ -456,6 +456,18 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
             self.assertEqual(rete.call_args.args[0], "POST")
             self.assertIn("/Sessions/tv-a/Playing?", rete.call_args.args[1])
 
+    def test_stesso_episodio_su_due_account_restano_due_sessioni(self):
+        sessioni = [{"Id": "tv-a", "UserId": "utente-a", "NowPlayingItem": {"Id": "ep"}},
+                    {"Id": "tv-b", "UserId": "utente-b", "NowPlayingItem": {"Id": "ep"}},
+                    {"Id": "ignoto", "UserId": "altro", "NowPlayingItem": {"Id": "ep"}}]
+        with patch.object(streaming, "token_attivo", return_value="prova"), \
+                patch.object(streaming, "_richiesta", side_effect=[sessioni, sessioni[:1], None]):
+            prima = streaming.fotografia_visione()
+            dopo = streaming.fotografia_visione()
+            self.assertEqual(prima, {("tv-a", "ep", self.a), ("tv-b", "ep", self.b), ("ignoto", "ep", None)})
+            self.assertEqual(prima - dopo, {("tv-b", "ep", self.b), ("ignoto", "ep", None)})
+            self.assertIsNone(streaming.fotografia_visione())
+
     def test_scheduler_limita_le_richieste_e_ruota_i_profili(self):
         terzo = streaming.profili.crea("Profilo C", "utente-c", "utente-c")["id"]
         with patch.object(streaming, "_sync_profili_ultimo", float("-inf")), \

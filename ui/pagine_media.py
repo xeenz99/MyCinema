@@ -3616,11 +3616,12 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     logging.exception("visti dal telefono")
             if stop.is_set():
                 return
-            try:
-                elementi = streaming.in_visione()
-            except Exception:
-                elementi = set()
-            ora_guarda = bool(elementi)
+            fotografia = streaming.fotografia_visione()
+            sessioni_precedenti = stato.get("guardava_sessioni", set())
+            # Una risposta assente non dimostra che le riproduzioni siano finite.
+            sessioni = sessioni_precedenti if fotografia is None else fotografia
+            elementi = {item for _, item, _ in sessioni}
+            ora_guarda = fotografia is None or bool(elementi)
             try:   # anche il player di MyCinema (telefono, app Android, browser) tiene sveglio il PC
                 ui = getattr(app, "ui", None)
                 gp = getattr(ui, "_player", None) if ui else None
@@ -3685,11 +3686,13 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                         logging.info("Jellyfin riportato a piena velocità (era rimasto a basso regime)")
                 except Exception:
                     logging.exception("ripristino regime Jellyfin")
-            finito = bool(stato.get("guardava") - elementi) if stato.get("guardava") else False   # finito un episodio
-            stato["guardava"] = elementi
-            if stato["giri"] % 5 == 0 and modo != "gioco" and not stop.is_set():
-                streaming.sincronizza_profili_non_attivi(stop=stop)
-            if finito or stato["giri"] % 60 == 0:
+            terminate = sessioni_precedenti - sessioni
+            stato["guardava_sessioni"] = sessioni
+            from core import profili
+            altri = sorted({pid for _, _, pid in terminate if pid and pid != profili.id_attivo()})
+            if (altri or stato["giri"] % 5 == 0) and modo != "gioco" and not stop.is_set():
+                streaming.sincronizza_profili_non_attivi(stop=stop, priorita=altri[0] if altri else None)
+            if terminate or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando

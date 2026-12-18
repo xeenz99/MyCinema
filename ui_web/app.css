@@ -1942,3 +1942,15 @@ html, body { touch-action: pan-x pan-y; }
   .player-web.comandi-nascosti:not(.mini),
   .player-web.comandi-nascosti:not(.mini) .player-video { cursor: none; }
 }
+
+
+/* Safari installato: ancorare navigazione e contenuti allo stesso viewport
+   dinamico, riservando una sola volta lo spazio dell'indicatore Home. */
+@supports (-webkit-touch-callout: none) and (height: 100dvh) {
+  @media (display-mode: standalone) and (max-width: 640px) {
+    :root { --altezza-nav-ios: calc(66px + env(safe-area-inset-bottom, 0px)); }
+    html, body { height: 100dvh; background: var(--fondo); }
+    #barra { top: calc(100dvh - var(--altezza-nav-ios)); bottom: auto; height: var(--altezza-nav-ios); }
+    #contenuto { bottom: auto; height: calc(100dvh - var(--altezza-nav-ios)); }
+  }
+}

@@ -3,6 +3,10 @@
 **Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 
+## Beta.18 · candidata autorizzata
+
+Perimetro: correzioni beta.17 e prima protezione multiprofilo già collaudate. Collaudo integrale, backup su volume distinto, firma APK, artefatti e gate obbligatori. Aggiornamento Actions Node.js 24 successivo alla pubblicazione.
+
 ## Correzioni temporanee attive — collaudo beta.17
 
 | Priorità | Correzione | Stato e prossimo passo |

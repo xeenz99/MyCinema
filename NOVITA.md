@@ -1,4 +1,39 @@
-# Novità della versione 1.8.0-beta.17
+# Novità della versione 1.8.0-beta.18
+
+## Novità
+
+- La Home aggiorna soltanto «Continua a guardare», mantenendo carosello, scorrimento e focus.
+- Durante il trascinamento della barra il video si mette in pausa e riparte al rilascio se era già in riproduzione.
+
+## Correzioni
+
+- Home e scheda serie condividono la scelta dell'episodio da riprendere. Una visione in corso ha precedenza su una ripresa residua già vista.
+- Le serie mai iniziate non compaiono in «Continua a guardare» soltanto perché suggerite da Jellyfin.
+- Storico, riprese e statistiche scartano i risultati di un profilo non più attivo. Le statistiche Playback Reporting contano soltanto l'account Jellyfin verificato.
+- Le prove grafiche attendono la disponibilità dello stile e del nodo della pagina prima di misurare.
+
+## Prove automatiche
+
+- In sviluppo sono passate le regressioni su ripresa, reset, isolamento dei profili e statistiche con due account simulati. Verifiche Edge della Home, del seek e delle dimensioni a 390 e 412 px superate. [CI di sviluppo](https://github.com/xeenz99/MyCinema/actions/runs/50264970772)
+- Il gate richiede il collaudo integrale del commit pubblicato, compresi installer e APK, aggiornamenti, backup e rollback.
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa tramite l'avviso di aggiornamento oppure scarica l'[installer Windows](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.18/MyCinema_Setup_1.8.0-beta.18.exe) o l'[APK Android](https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.18/MyCinema_Android_1.8.0-beta.18.apk).
+
+1. **PC**, prioritario. Apri **Home → Continua a guardare**, confronta L'attacco dei giganti con la sua scheda serie e con Jellyfin. Verifica che la visione in corso o il prossimo episodio prevalga su una vecchia ripresa già vista. Segnala un episodio differente o un titolo mai iniziato, come Dexter, che ricompare senza ragione.
+2. **PC**, prioritario. Dalla Home scorri la pagina, cambia slide del carosello, apri un episodio di prova e chiudilo. Torna in primo piano e attendi l'aggiornamento della ripresa. Verifica che non ci siano flash, salti di scroll o riavvio del carosello.
+3. **Telefono**, prioritario. Trascina la barra di un video di prova mentre è in riproduzione. Deve fermarsi durante il trascinamento e ripartire al rilascio. Ripeti con il video già in pausa: deve restare in pausa.
+4. **TV**, prioritario. Con lo stesso account, riprendi un episodio di prova e fermati in un punto riconoscibile. Sul PC o telefono controlla che la ripresa corrisponda dopo l'aggiornamento. Segnala differenze.
+5. **PC**, facoltativo, se hai già più profili configurati. Confronta le statistiche di due profili esistenti, senza aggiungere o modificare account. Le attività di un profilo non devono comparire nelle statistiche dell'altro.
+
+## Problemi noti
+
+I riscontri su dispositivi fisici delle nuove correzioni restano da confermare. Il conteggio degli episodi conserva i reset manuali preesistenti. L'intermittenza delle misure grafiche a 390 px rimane monitorata. La sincronizzazione contemporanea dei profili non attivi è ancora in sviluppo. Segnala versione, dispositivo, lingua, passaggi e risultato effettivo, omettendo dati personali.
+
+---
+
+## Novità della 1.8.0-beta.17
 
 ## Correzioni
 

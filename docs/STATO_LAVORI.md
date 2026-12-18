@@ -1,6 +1,10 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.17 verificata, multiprofilo in sviluppo (18/12/2026)
+## Checkpoint attivo — candidata beta.18 (18/12/2026)
+
+- Autorizzata beta.18. Perimetro applicativo già verificato su `824312e`, versione e note aggiornate, gate limitato al solo tag beta.18. Android beta.17 installata, schermo spento e app in background; verifiche del nuovo pacchetto da svolgere dopo pubblicazione. Procedere con collaudo integrale, backup, firma, pubblicazione e verifica download. Node.js 24 e nuovi interventi rinviati al dopo rilascio.
+
+
 
 - Ramo `hardening/stabilita-1.7.x`, base `bb01af8`, ultimo applicativo `824312e`. Ultima pubblicata [beta.17](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.17); beta.18 autorizzata dall’utente il 18/12/2026 esclusivamente dopo tutti i gate obbligatori verdi.
 - P1 storico: E02 reset locale conservato, nuovi episodi visti confermati dall'utente, voce tolta dal quadro. GET reali confermano E01 visto residuo e NextUp E07 a zero, Dexter E01 solo in NextUp. `1da43d1` scelta condivisa propone E07 sui dati reali, filtro Dexter lo esclude. 7 regressioni locali e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50260624764) verdi. UI installata pendente, storico intatto.

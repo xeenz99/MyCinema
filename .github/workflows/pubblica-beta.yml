@@ -26,7 +26,7 @@ jobs:
               .match(/^VERSIONE = "(\d+\.\d+\.\d+-(?:beta\.\d+|rc\.[1-9]))"\r?$/m)?.[1]
             if (!versione || context.ref !== 'refs/tags/v' + versione)
               throw Error('Il tag non corrisponde alla versione compilata')
-            if (versione.startsWith('1.8.0-') && !['1.8.0-beta.12', '1.8.0-beta.13', '1.8.0-beta.14', '1.8.0-beta.15', '1.8.0-beta.16', '1.8.0-beta.17'].includes(versione)) {
+            if (versione.startsWith('1.8.0-') && !['1.8.0-beta.12', '1.8.0-beta.13', '1.8.0-beta.14', '1.8.0-beta.15', '1.8.0-beta.16', '1.8.0-beta.17', '1.8.0-beta.18'].includes(versione)) {
               if (!/^1\.8\.0-rc\.[1-9]$/.test(versione))
                 throw Error('Dopo la beta.16 usare rc.1 fino a rc.9')
               const registro = fs.readFileSync('docs/REVISIONE_PER_CLAUDE.md', 'utf8')

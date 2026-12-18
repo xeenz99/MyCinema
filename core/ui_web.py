@@ -207,7 +207,7 @@ class Dati:
             film_per_chiave.setdefault(catalogo.chiave(film_breve["titolo"]), film_breve)
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
-        att = a.attivita or {}
+        att = visti.attivita_profilo(a.attivita) or {}
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
         voci = visti.voci_continua(att, d)
         scelte = self._scelte_ripresa_serie(per_nome_serie, att, voci)
@@ -464,7 +464,7 @@ class Dati:
     def _scelta_ripresa(self, s):
         from core import visti
         a = self.arc()
-        att = a.attivita or {}
+        att = visti.attivita_profilo(a.attivita) or {}
         voci = visti.voci_continua(att) if att.get("prossimi") else att.get("continua") or []
         indice = self._indice_serie_per_ripresa(a.analisi or [])
         scelta = self._scelte_ripresa_serie(indice, att, voci).get(id(s))
@@ -612,12 +612,12 @@ class Dati:
         s = self._trova_serie(corpo.get("serie"))
         if not s:
             return None
-        from core import identificazioni, media
+        from core import identificazioni, media, visti
         st, ep = int(corpo.get("st") or 0), int(corpo.get("ep") or 0)
         copie = media.percorsi_episodio(s, st, ep)
         if len(copie) > 1:
             per_percorso = {identificazioni.percorso_canonico(p): p for p in copie}
-            for voce in (getattr(self.arc(), "attivita", None) or {}).get("continua", []):
+            for voce in (visti.attivita_profilo(getattr(self.arc(), "attivita", None)) or {}).get("continua", []):
                 if (voce.get("stagione"), voce.get("episodio")) == (st, ep) and voce.get("percorso"):
                     p = per_percorso.get(identificazioni.percorso_canonico(voce["percorso"]))
                     if p and os.path.isfile(p):
@@ -739,8 +739,11 @@ class Server:
         if not self._rilettura_player_lock.acquire(timeout=max(0, scadenza - time.monotonic())):
             return False
         try:
+            contesto = profili.contesto_attivo()
+
             def corrente():
                 return (not getattr(self, "_player_in_chiusura", False) and time.monotonic() < scadenza
+                        and profili.contesto_attivo() == contesto
                         and streaming.INDIRIZZO == server and streaming.token_attivo() == token)
 
             def stesso_profilo():
@@ -759,6 +762,7 @@ class Server:
                 archivio = getattr(self.app, "archivio_media", None)
                 if getattr(archivio, "analisi", None) is None:
                     return False
+                attivita["_contesto_profilo"] = contesto
                 visti.unisci_jellyfin(attivita)
                 media.applica_visti(archivio.analisi)
                 archivio.attivita = attivita

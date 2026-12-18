@@ -109,6 +109,18 @@ class ProveRipresaEpisodio(unittest.TestCase):
             self.assertIs(dati._scelta_ripresa(serie)[0], residua)
         self.assertEqual(residua["posizione_s"], 1288)
 
+    def test_scheda_e_home_ignorano_attivita_memorizzata_di_altro_profilo(self):
+        serie = {"nome": "Serie di prova", "locale": {1: {1: "ep1"}}}
+        voce = dict(tipo="episodio", serie=serie["nome"], stagione=1, episodio=1, percentuale=20)
+        attivita = {"continua": [voce], "_contesto_profilo": ("A", 1)}
+        archivio = SimpleNamespace(analisi=[serie], attivita=attivita)
+        dati = Dati(None)
+        with patch.object(dati, "arc", return_value=archivio), \
+                patch("core.profili.contesto_attivo", return_value=("B", 2)):
+            self.assertIsNone(dati._episodio_a_meta(serie))
+            self.assertEqual(visti.voci_continua(attivita, {}), [])
+        self.assertEqual(attivita["continua"], [voce])
+
     def test_data_assente_o_non_valida_non_toglie_la_ripresa(self):
         eventi = [self.episodio(8, "malformata", 10), self.episodio(9, None, 20)]
         ordinati = sorted(eventi, key=streaming._ultima_riproduzione, reverse=True)

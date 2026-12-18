@@ -9,6 +9,8 @@
 - Roadmap multiprofilo: `794dafa` revisione attivo e scarto dopo A→B→A, `c1a4ccd` vincolo server/account per attività, ripristino progressi e titoli di coda; 40 e 41 prove locali mirate verdi su fixture. [CI cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50262412315), [lifecycle](https://github.com/xeenz99/MyCinema/actions/runs/50262412301), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50262412413) in corso.
 - Prossimo passo esatto (Astra High): acquisire CI; poi verificare pubblicazione dei risultati UI/statistiche e altre operazioni multiprofilo. File: `core/profili.py`, `core/streaming.py`, `core/visti.py`, `core/ui_web.py`, `ui_web/app.js`, `prove/foto_web.py`. Nuova beta da definire, nessuna pubblicazione senza autorizzazione.
 
+- Multiprofilo successivo: Playback Reporting filtrato sul GUID Jellyfin verificato (prima tutte le query erano senza filtro; [codice plugin](https://github.com/jellyfin/jellyfin-plugin-playbackreporting/blob/master/Jellyfin.Plugin.PlaybackReporting/Api/PlaybackReportingActivityController.cs)). Cache statistiche web, risultati desktop, archivio e riprese da contesto superato scartati. 92 prove locali (statistiche SQLite due utenti, storico, ripresa, player) verdi. Nessuna query sul plugin domestico. [CI precedente c1a4ccd](https://github.com/xeenz99/MyCinema/actions/runs/50262412315) verde, lifecycle e audit dati verdi. CI nuova da acquisire.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

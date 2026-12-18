@@ -1227,12 +1227,20 @@ class Pagine:
 
     # ------------------------------------------------------------------ statistiche
     def p_statistiche(self, q):
+        from core import profili
+        contesto = profili.contesto_attivo()
         r = self.lavori.risultato("statistiche")
+        if r is not None and r.get("_contesto_profilo") != contesto:
+            r = None
         if r is None and not self.lavori.in_corso("statistiche"):
             self._calcola_statistiche(silenzioso=True)
         if r is None:
             return {"pronta": False}
-        return dict(r, pronta=True, cronologia=self._copertine_cronologia(r.get("cronologia") or []))
+        cronologia = self._copertine_cronologia(r.get("cronologia") or [])
+        if profili.contesto_attivo() != contesto:
+            return {"pronta": False}
+        risultato = {k: v for k, v in r.items() if k != "_contesto_profilo"}
+        return dict(risultato, pronta=True, cronologia=cronologia)
 
     def _copertine_cronologia(self, righe):
         """Aggiunge la copertina a ogni riproduzione: serie o film della libreria (o visti e poi cancellati).
@@ -1280,10 +1288,13 @@ class Pagine:
         return out
 
     def _calcola_statistiche(self, silenzioso=False):
-        from core import statistiche, streaming
+        from core import statistiche, streaming, profili
+        contesto = profili.contesto_attivo()
 
         def fn(log):
             log("Calcolo le statistiche")
+            if contesto != profili.contesto_attivo():
+                return None
             try:
                 att = streaming.attivita_jellyfin()
             except Exception:
@@ -1293,6 +1304,8 @@ class Pagine:
                     if "Playback Reporting" in streaming.plugin_installati() else None
             except Exception:
                 rip = None
+            if contesto != profili.contesto_attivo():
+                return None
             d = statistiche.calcola(cartella_media(), att, riproduzione=rip)
             barre = lambda voci, testo: [{"nome": n, "valore": v, "testo": testo(v)} for n, v in voci]   # noqa: E731
             out = {"jellyfin": d["jellyfin"], "ore": statistiche.ore(d["minuti"]) if d["jellyfin"] else None,
@@ -1319,6 +1332,9 @@ class Pagine:
                 m = rip.get("metodi") or {}
                 out["come"] = barre([("letti direttamente", m.get("DirectPlay", 0) + m.get("DirectStream", 0)),
                                      ("convertiti al volo", m.get("Transcode", 0))], lambda n: f"{n} volte")
+            if contesto != profili.contesto_attivo():
+                return None
+            out["_contesto_profilo"] = contesto
             return out
         return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn, silenzioso=silenzioso)
 

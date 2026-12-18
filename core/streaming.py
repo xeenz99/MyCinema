@@ -2407,25 +2407,44 @@ def anime_con_anilist(log=print, stop=None):
     return False
 
 def statistiche_riproduzione():
-    """Dal plugin Playback Reporting: ore per dispositivo e quante volte la TV ha dovuto convertire.
-    {"dispositivi": [(nome, ore)], "metodi": {"DirectPlay": n, "Transcode": n, ...}} o None."""
-    tok = _token()
+    """Statistiche Playback Reporting del solo account Jellyfin verificato."""
+    from uuid import UUID
+
+    with profili.mantieni_attivo():
+        contesto, server = profili.contesto_attivo(), INDIRIZZO
+        tok = token_attivo()
+    if not tok:
+        return None
+
+    def valida():
+        with profili.mantieni_attivo():
+            return (contesto == profili.contesto_attivo() and server == INDIRIZZO
+                    and tok == token_attivo())
 
     def query(sql):
+        if not valida():
+            raise RuntimeError("Contesto statistiche cambiato")
         r = _richiesta("POST", "/user_usage_stats/submit_custom_query",
-                       {"CustomQueryString": sql, "ReplaceUserId": True}, token=tok, timeout=20) or {}
+                       {"CustomQueryString": sql, "ReplaceUserId": False}, token=tok, timeout=20,
+                       server=server) or {}
+        if not valida():
+            raise RuntimeError("Contesto statistiche cambiato")
         return r.get("results") or []
+
     try:
-        disp = query("SELECT DeviceName, SUM(PlayDuration) FROM PlaybackActivity GROUP BY DeviceName "
-                     "ORDER BY 2 DESC LIMIT 8")
-        metodi = query("SELECT PlaybackMethod, COUNT(*) FROM PlaybackActivity GROUP BY PlaybackMethod")
-        totale = query("SELECT SUM(PlayDuration) FROM PlaybackActivity")
-        giorni = query("SELECT date(DateCreated), SUM(PlayDuration) FROM PlaybackActivity "
-                       "WHERE DateCreated >= datetime('now', '-179 days') "
-                       "GROUP BY date(DateCreated) ORDER BY date(DateCreated)")
-        cronologia = query("SELECT DateCreated, ItemName, ItemType, DeviceName, PlayDuration "
-                           "FROM PlaybackActivity ORDER BY DateCreated DESC LIMIT 30")
-    except RuntimeError:
+        # Playback Reporting usa il GUID senza trattini. Il filtro è costruito
+        # soltanto da un ID autenticato e convalidato, mai da una stringa libera.
+        uid = UUID(_id_utente(tok)).hex
+        filtro = f" WHERE UserId = '{uid}' COLLATE NOCASE "
+        disp = query("SELECT DeviceName, SUM(PlayDuration) FROM PlaybackActivity" + filtro +
+                     "GROUP BY DeviceName ORDER BY 2 DESC LIMIT 8")
+        metodi = query("SELECT PlaybackMethod, COUNT(*) FROM PlaybackActivity" + filtro + "GROUP BY PlaybackMethod")
+        totale = query("SELECT SUM(PlayDuration) FROM PlaybackActivity" + filtro)
+        giorni = query("SELECT date(DateCreated), SUM(PlayDuration) FROM PlaybackActivity" + filtro +
+                       "AND DateCreated >= datetime('now', '-179 days') GROUP BY date(DateCreated) ORDER BY date(DateCreated)")
+        cronologia = query("SELECT DateCreated, ItemName, ItemType, DeviceName, PlayDuration FROM PlaybackActivity" +
+                           filtro + "ORDER BY DateCreated DESC LIMIT 30")
+    except (RuntimeError, ValueError, TypeError):
         return None
     return {"dispositivi": [(r[0], round(float(r[1] or 0) / 60)) for r in disp],
             "metodi": {str(r[0]).split(" ")[0]: int(r[1]) for r in metodi},

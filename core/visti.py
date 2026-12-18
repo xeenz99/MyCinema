@@ -213,11 +213,19 @@ def _sblocca_rivisto(d, nomi, e, voce):
     return True, True
 
 
+def attivita_profilo(attivita):
+    """Esclude le risposte memorizzate di un precedente contesto del profilo."""
+    if attivita is None:
+        return None
+    contesto = attivita.get("_contesto_profilo")
+    return attivita if contesto is None or contesto == profili.contesto_attivo() else None
+
+
 def voci_continua(attivita, d=None):
     """Le riprese reali precedono i prossimi episodi di serie già iniziate."""
     if d is None:
         d = carica()
-    attivita = attivita or {}
+    attivita = attivita_profilo(attivita) or {}
     riprese = list(attivita.get("continua") or [])
     for voce in attivita.get("prossimi") or []:
         if voce.get("tipo") != "episodio":

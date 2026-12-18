@@ -64,6 +64,19 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertEqual(streaming.visti_ai_titoli_di_coda(attivita), 0)
             richiesta.assert_not_called()
 
+    def test_archivio_non_pubblica_attivita_di_profilo_cambiato(self):
+        from types import SimpleNamespace
+        from ui.pagine_media import Archivio
+        archivio = SimpleNamespace(attivita={"continua": []})
+        prima = archivio.attivita
+        with patch.object(streaming.profili, "contesto_attivo", side_effect=[("A", 1), ("B", 2)]), \
+                patch.object(streaming, "attivita_jellyfin", return_value={"continua": [episodio("vista", True)]}), \
+                patch.object(streaming, "visti_ai_titoli_di_coda") as coda, patch.object(visti, "unisci_jellyfin") as unisci:
+            self.assertEqual(Archivio._leggi_jellyfin(archivio), 0)
+            self.assertIs(archivio.attivita, prima)
+            coda.assert_not_called()
+            unisci.assert_not_called()
+
     def test_attivita_obsoleta_non_modifica_storico(self):
         attivita = {"visti": [streaming._voce(episodio("vista", True))],
                     "_contesto_profilo": ("profilo-di-prova", 10)}

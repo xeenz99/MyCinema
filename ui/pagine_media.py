@@ -141,14 +141,21 @@ class Archivio:
 
 
     def _leggi_jellyfin(self):
-        """Quello che hai guardato su Jellyfin: lo aggiungo ai visti. Restituisce quanti sono nuovi."""
-        from core import streaming, visti
+        """Quello che hai guardato su Jellyfin: lo aggiungo ai visti del profilo originario."""
+        from core import streaming, visti, profili
+        contesto = profili.contesto_attivo()
         try:
-            self.attivita = streaming.attivita_jellyfin()
-            # arrivato ai titoli di coda (riconosciuti dal plugin)? allora è visto, anche sotto il 90%
-            if self.attivita and streaming.visti_ai_titoli_di_coda(self.attivita, logging.info):
-                self.attivita = streaming.attivita_jellyfin()
-            return visti.unisci_jellyfin(self.attivita)
+            attivita = streaming.attivita_jellyfin()
+            if contesto != profili.contesto_attivo():
+                return 0
+            # Titoli di coda confermati anche sotto il 90% della durata.
+            if attivita and streaming.visti_ai_titoli_di_coda(attivita, logging.info):
+                attivita = streaming.attivita_jellyfin()
+            with profili.mantieni_attivo():
+                if contesto != profili.contesto_attivo():
+                    return 0
+                self.attivita = attivita
+                return visti.unisci_jellyfin(attivita)
         except Exception:
             logging.exception("jellyfin visti")
             return 0
@@ -169,9 +176,11 @@ class Archivio:
         def lavora_davvero():
             if stop is not None and stop.is_set():
                 return
+            from core import profili
+            contesto = profili.contesto_attivo()
             prima = (self.attivita or {}).get("continua")
             nuovi = self._leggi_jellyfin()
-            if stop is not None and stop.is_set():
+            if contesto != profili.contesto_attivo() or (stop is not None and stop.is_set()):
                 return
             if nuovi:
                 cancella_in_automatico(self.app, stop=stop)
@@ -663,7 +672,7 @@ class PaginaLibreria(ctk.CTkFrame):
         self._in_onda()
         self._banner_pulizia()
         from core import visti
-        att = self.arch.attivita or {}
+        att = visti.attivita_profilo(self.arch.attivita) or {}
         voci, visti_k = [], set()
         for v in visti.voci_continua(att):
             k = (v["serie"], v["stagione"], v["episodio"], v["titolo"])
@@ -2333,29 +2342,31 @@ class PaginaStatistiche(ctk.CTkFrame):
     def calcola(self):
         if self.app._chiusura.is_set():
             return
-        from core import statistiche, streaming
+        from core import statistiche, streaming, profili
+        contesto = profili.contesto_attivo()
         svuota(self.area)
         vuoto(self.area, "📊", "Calcolo…", "").grid(row=0, column=0, columnspan=4, pady=60)
 
         def lavora():
-            if self.app._chiusura.is_set():
+            if self.app._chiusura.is_set() or contesto != profili.contesto_attivo():
                 return
             try:
                 att = streaming.attivita_jellyfin()
             except Exception:
                 att = None
-            if self.app._chiusura.is_set():
+            if self.app._chiusura.is_set() or contesto != profili.contesto_attivo():
                 return
             dati = statistiche.calcola(cartella_media(), att)
-            if self.app._chiusura.is_set():
+            if self.app._chiusura.is_set() or contesto != profili.contesto_attivo():
                 return
             try:
                 dati["riproduzione"] = streaming.statistiche_riproduzione() \
                     if "Playback Reporting" in streaming.plugin_installati() else None
             except Exception:
                 dati["riproduzione"] = None
-            if not self.app._chiusura.is_set():
-                _programma_pagina(self, self.app, lambda: self._mostra(dati))
+            if not self.app._chiusura.is_set() and contesto == profili.contesto_attivo():
+                _programma_pagina(self, self.app, lambda: self._mostra(dati)
+                                  if contesto == profili.contesto_attivo() else None)
         ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="calcolo-statistiche")
 
     def _riquadro(self, col, valore, titolo, colore=None):

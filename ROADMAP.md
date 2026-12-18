@@ -20,7 +20,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P1.09 | Integrità aggiornamenti/pacchetti | C | Parziale: 3792c12; URL vincolato a repository/tag, hash EXE; test locali verdi. Firma APK della candidata da verificare. |
 | P1.10 | Recupero aggiornamento dopo arresto | C | Parziale: d317f52; recupero idempotente dopo arresto simulato, test locale verde. CI da acquisire. |
 | P1.11 | Junior High non distruttivo | A | 🟢 Completata diagnosi GET 18/12: originale TMDB 1429 con 47 episodi, Junior High 63510 con zero episodi e visto. Entità distinte; nessuna modifica. |
-| P1.12 | Episodi indisponibili fino al riavvio | A | Parziale: 7fe7d18; ricerca esatta fallback e nuova lettura libreria su tentativo noto. 67 prove player locali verdi; causa domestica da confermare. |
+| P1.12 | Episodi indisponibili fino al riavvio | A | Validata automaticamente: `2834a5a`, rinnovo immediato dopo 404 con limite alle riletture ripetute, ricerca esatta sul server originario, indice senza ID ambigui. CI cumulativa mirata verde; riscontro domestico pendente. |
 | P1.13 | Seek e Riprova | A/D | Parziale: d141e1b; generazione flusso e annullamento listener obsoleti; test Node verdi. Riproduzione e seek reali pendenti. |
 | P1.14 | Ripresa errata e reset | A | Validazione automatica completata: b73dff5, f6229a4; riprese obsolete escluse anche ai titoli di coda, marcature accodate rispettano lo stato locale attuale. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
 | P1.15 | Progresso Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conservazione dell'attività su lettura o salvataggio falliti, revisione recepita soltanto dopo aggiornamento riuscito. CI cumulativa verde; riscontro Mr. Robot pendente. |
@@ -31,7 +31,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P2.04 | Overlay caricamento/Riprova/player | D | Validazione automatica completata: fixture corretta db2f1f1; 129bfc6 isola anche l'errore dopo chiusura asincrona di un flusso sostituito. 12 prove player locali e CI ff13c62 verde. Riscontro fisico pendente. |
 | P2.05 | Flash Home e scheda serie | D | Parziale: nuove revisioni silenziose; controllare flash e scroll in CI e su dispositivi. |
 | P2.06 | Intermittenza UI 390 px | E | CI beta.19 390 verde; monitorare nuova suite senza ridurre copertura. |
-| P2.07 | Conteggio episodi futuri | E | Parziale: 61e279e; ultimo episodio trasmesso, conteggi e archivio TMDB, test 22/23 verdi localmente. Riesame concorrenza archivio e CI pendenti. |
+| P2.07 | Conteggio episodi futuri | E | Validata automaticamente: `9c7f98c`, aggiornamenti TMDB per campi coerenti con lo snapshot, protezione delle correzioni manuali e dei generi concorrenti, conteggio dei soli episodi pubblicati anche nella ricerca copertine. CI cumulativa mirata verde; riscontro reale pendente. |
 | P2.08 | Selezione blu e drag PC | D | Parziale: d141e1b; user-select e dragstart bloccati, verifica grafica/PC pendente. |
 | P2.09 | PiP Windows indipendente | D | Parziale: 61e279e; PiP video standard e fallback Document PiP senza nuova sessione. WebView2 locale non disponibile (modulo webview assente), verificare supporto reale e implementare fallback host se necessario. |
 | P2.10 | Latenza calendario | E | Parziale: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno. ff13c62 stabilizza la prova automatica dopo la CI fallita, mantenendo soglia 1 s e apertura sincrona; CI verde, misura reale Android pendente. |
@@ -44,7 +44,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `d9095f7`; esito cumulativo nel checkpoint attivo.
+Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Lotti 1 e 2 completati tecnicamente. Ultimo codice e prove `2834a5a`; esito cumulativo nel checkpoint attivo.
 
 ### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
 
@@ -57,7 +57,7 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 
 ### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
 - **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `d9095f7` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 6/6 (100%); collaudo fisico pendente.
-- **Lotto 2 (Dati & Concorrenza `core/`):** `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio).
+- **Lotto 2 (Dati & Concorrenza `core/`):** 🟢 `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio); CI cumulativa mirata `2834a5a` verde, avanzamento tecnico 2/2 (100%), riscontri reali pendenti.
 - **Lotto 3 (Multiprofilo, Accessi & Update):** `P1.04`, `P1.05`, `P1.06`, `P1.07` + `P1.08`, `P1.09`, `P1.10`.
 - **Lotto 4 (Player & Desktop Windows):** `P1.02`, `P1.13`, `P2.01`, `P2.05`, `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`.
 - **Lotto 5 (Calendario, Mobile, Safari & Extra):** `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05` (e `P2.16` solo se avanzano tempo e quota).
@@ -67,6 +67,7 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 
 - Intervento autorizzato: `prove.yml` accetta `modalita=sviluppo` e `base` SHA antenato del commit in esame; `gruppi_aggiuntivi` permette soltanto di aggiungere verifiche. Il selettore unisce i gruppi per file e dipendenze transitive, seleziona unitari e script Windows e rimuove le duplicazioni con gli step di integrazione. Sicurezza web, Tailscale/PWA e dati Generi si eseguono separatamente durante lo sviluppo; i test grafici attivano Edge, schermate, 390/412 e le verifiche di interfaccia pertinenti. Per diff ignoti o invalidi rimane il fallback integrale. I workflow di pubblicazione, installer/APK e gli audit dedicati restano invariati; la suite candidata 12/12 è obbligatoria.
 - Convalida reale: [non grafica e sicurezza](https://github.com/xeenz99/MyCinema/actions/runs/50384094856), SHA `55da9b3`, 3/3 job previsti, qualsiasi job grafico saltato; [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50384233769), SHA `3017cd7`, 7/7, schermate/390/412 e Giro verdi, sicurezza web saltata; [regressioni finali](https://github.com/xeenz99/MyCinema/actions/runs/50384759440), SHA `5cb60f4`, 3/3, selezione del Lotto 2, scoperta integrale dei test unitari e tutti i gruppi della candidata verificati. Il gate integrale sarà eseguito sulla candidata prima della pubblicazione. Pendente chiuso.
+- Conferma con codice applicativo reale: [CI cumulativa del Lotto 2](https://github.com/xeenz99/MyCinema/actions/runs/50386931827), SHA `2834a5a`, 3/3. Windows unitari e funzioni pertinenti (sicurezza web, Tailscale/PWA, Generi, rollback, sincronizzazione Jellyfin, ciclo vita, backup, impostazioni, pulizia, Raccolta, SQLite) verdi; web grafico, Giro, ADB, suite generale, APK e installer saltati.
 
 ## Necessario per la 1.8.0 stabile
 

@@ -9,7 +9,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 
 | Intervento | Descrizione | Fase | Stato iniziale / evidenza |
 |---|---|---|---|
-| P1.01 | Integrità storico Jellyfin e identità | A | Parziale: 25b12b2, b73dff5, 9b50bd0; copia positiva, reset, lettura sicura e marcatura accodata. CI finale da fare. |
+| P1.01 | Integrità storico Jellyfin e identità | A | Validazione automatica completata: 25b12b2, b73dff5, 9b50bd0, f6229a4; registro danneggiato preservato, scritture multiple atomiche, identità Jellyfin ambigue rifiutate. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
 | P1.02 | Progressi e chiusura sessioni player | A | Integrata in precedenza, nuove regressioni player da convalidare sulla base attuale. |
 | P1.03 | Registro TMDB e isolamento SQLite | A | 🟢 Completata: ripristino registro TMDB e isolamento SQLite già collaudati in 73fdcb0 e bc83a89; nessuna regressione specifica segnalata. |
 | P1.04 | Profili non attivi | B | Parziale: 939c2e4, 399cd88 e 9b50bd0; storico non attivi, sottrazioni esplicite, pendenti rinomina protetti. Test locali verdi; CI finale pendente. |
@@ -22,7 +22,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P1.11 | Junior High non distruttivo | A | 🟢 Completata diagnosi GET 18/12: originale TMDB 1429 con 47 episodi, Junior High 63510 con zero episodi e visto. Entità distinte; nessuna modifica. |
 | P1.12 | Episodi indisponibili fino al riavvio | A | Parziale: 7fe7d18; ricerca esatta fallback e nuova lettura libreria su tentativo noto. 67 prove player locali verdi; causa domestica da confermare. |
 | P1.13 | Seek e Riprova | A/D | Parziale: d141e1b; generazione flusso e annullamento listener obsoleti; test Node verdi. Riproduzione e seek reali pendenti. |
-| P1.14 | Ripresa errata e reset | A | Parziale: precedenti correzioni reset + b73dff5; conferme esplicite e alias, test locali verdi. CI pendente. |
+| P1.14 | Ripresa errata e reset | A | Validazione automatica completata: b73dff5, f6229a4; riprese obsolete escluse anche ai titoli di coda, marcature accodate rispettano lo stato locale attuale. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
 | P1.15 | Progresso Jellyfin → MyCinema | A | Parziale: 25b12b2, 61e279e, 9b50bd0; /api/visione con revisione, lettura ogni 10 s e client 5 s; conflitto del clock sul runner corretto. Riscontro Mr. Robot e CI pendenti. |
 | P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Parziale: 25b12b2, b73dff5; invalidazione dopo perdita ID positivo, sottrazioni provate e marcatura manuale protetta prima della conferma. CI e prova reale pendenti. |
 | P2.01 | Diagnostica player e TV | D | Parziale: diagnostica e protezioni esistenti, nuova verifica TV fisica mancante. |
@@ -44,7 +44,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `ff13c62`; esito cumulativo nel checkpoint attivo.
+Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `f6229a4`; esito cumulativo nel checkpoint attivo.
 
 ### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
 
@@ -56,7 +56,7 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 - Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
 
 ### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
-- **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `ff13c62` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`; prossimi `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 2/6 (33,3%); collaudo fisico P2.04 pendente.
+- **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `f6229a4` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`; prossimi `P1.15`, `P1.16`. Avanzamento tecnico 4/6 (66,7%); collaudo fisico pendente.
 - **Lotto 2 (Dati & Concorrenza `core/`):** `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio).
 - **Lotto 3 (Multiprofilo, Accessi & Update):** `P1.04`, `P1.05`, `P1.06`, `P1.07` + `P1.08`, `P1.09`, `P1.10`.
 - **Lotto 4 (Player & Desktop Windows):** `P1.02`, `P1.13`, `P2.01`, `P2.05`, `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`.

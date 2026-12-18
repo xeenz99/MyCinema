@@ -1,6 +1,15 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — operazione beta.20, Lotto 1 (18/12/2026)
+## Checkpoint attivo — operazione beta.20, Lotto 1, secondo batch
+
+- Ramo `codex/beta20-stabilizzazione`, codice e prove `f6229a4` pubblicati. Fetch eseguito, nessun pendente locale iniziale, hardening già integrato a `f4dc58e`; ultima distribuita beta.19, beta.20 ancora in sviluppo.
+- P1.01: lettura rigorosa del registro visti nelle scritture, compresa sincronizzazione del profilo attivo; registro illeggibile o strutturalmente non valido preservato. Marcature multiple PC/web e film da telefono aggiornate in un'unica transazione locale; ricerca Jellyfin con percorso noto prioritario, rifiuto di copie indistinguibili e omonimi senza anno/corrispondenza univoca.
+- P1.14: le riprese anteriori, a pari data o incerte rispetto al reset (anche alias e legacy) sono escluse da Home/scheda. Lo stesso limite protegge la marcatura automatica ai titoli di coda, anche dopo chiusura del player. Le marcature episodiche accodate ricontrollano lo stato locale sotto il lock del profilo, evitando di annullare una scelta più recente.
+- Prove isolate locali: 44/44 storico/reset/titoli di coda, poi 2/2 nuove regressioni su identità ambigue e ordine delle marcature. Nessun accesso o modifica allo storico Jellyfin domestico. File: `core/visti.py`, `core/streaming.py`, `core/ui_web.py`, `core/visti_telefono.py`, `ui/pagine_media.py`, `prove/prove_reset_visti.py`, `prove/prove_storico_jellyfin.py`.
+- [CI cumulativa f6229a4](https://github.com/xeenz99/MyCinema/actions/runs/50376059425) conclusa `success` sullo SHA `f6229a45a67f2d59e0b76623b062e9c070e32a5b`, 7/7 job di sviluppo (piano, Windows, web 390/412/schermate, giro, risultati); APK/installer saltati. Attesa secondo regola 4 min/120 s/20 min. Lotto 1: 4/6 voci tecnicamente concluse (66,7%); quadro integrale 2/34 (5,9%) finché mancano verifiche fisiche. Nessuna modifica a workflow/gate.
+- Prossimo batch: P1.15 progresso Jellyfin→Home/scheda (Mr. Robot come riscontro fisico pendente), P1.16 rimozione esplicita dei visti. Riesaminare freschezza della revisione e delle risposte, ordine di applicazione e conferme di sottrazione; usare fixture isolate e conservare reset e storico archiviato. Verifiche multiprofilo al Lotto 3. Modello consigliato Astra High per dati e concorrenza. Nessun intervento dell'utente richiesto in questo batch.
+
+## Checkpoint precedente — primo batch Lotto 1 (18/12/2026)
 
 - Batch corrente: ramo `codex/beta20-stabilizzazione`, sincronizzato con hardening `f4dc58e` (merge documentale `86eb85c`); codice e prove `ff13c62`, pubblicati. Worktree principale sul ramo operativo, precedente worktree temporaneo conservato detached su `6b312a5`. Nessuna modifica applicativa da hardening nel merge.
 - CI di riferimento: [61e279e](https://github.com/xeenz99/MyCinema/actions/runs/50328263980) 6 job verdi, Windows fallito; [6b312a5](https://github.com/xeenz99/MyCinema/actions/runs/50371436392) Windows fallito per sola asserzione temporale del calendario (656 test, 1 fallimento, 3 skip). Avvio manuale necessario perché il filtro push esclude `codex/**`. APK e installer restano al gate finale.

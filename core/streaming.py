@@ -1227,26 +1227,40 @@ def attivita_jellyfin():
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
     from core import identificazioni
-    token = token_attivo()
-    if not token or not in_esecuzione():
+    with profili.mantieni_attivo():
+        contesto, server = profili.contesto_attivo(), INDIRIZZO
+        token = token_attivo()
+
+    def corrente():
+        with profili.mantieni_attivo():
+            return (contesto == profili.contesto_attivo() and server == INDIRIZZO
+                    and token == token_attivo())
+
+    if not token or not in_esecuzione() or not corrente():
         return None
-    profilo, server = profili.id_attivo(), INDIRIZZO
+    profilo = contesto[0]
     uid = _id_utente(token)
-    if not uid:
+    if not uid or not corrente():
         return None
     try:
         da_riagganciare = _ripristina_progressi_rinomina(uid, token)
     except (OSError, ValueError, RuntimeError):
         # Non importare un elenco «non visti» incompleto mentre è pendente un trasferimento.
         da_riagganciare = None
+    if not corrente():
+        return None
     campi = "Fields=Path&EnableUserData=true&EnableImages=false"
     visti = _stati_visione(uid, token, campi, visto=True)
+    if not corrente():
+        return None
     campi_ripresa = campi + "&EnableTotalRecordCount=false"
     try:
         continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi_ripresa}",
                               f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token)
     except RuntimeError:
         continua = []
+    if not corrente():
+        return None
     try:
         prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token)
     except RuntimeError:
@@ -1254,16 +1268,19 @@ def attivita_jellyfin():
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
     # scelgono la prima voce, quindi deve essere la visione più recente.
     continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
+    if not corrente():
+        return None
     non_visti = None
     if visti is not None and da_riagganciare is not None:
         non_visti = _non_visti(uid, token, campi, (server, profilo, uid))
     if non_visti and da_riagganciare:
         non_visti = [v for v in non_visti
                      if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
-    if (server, profilo) != (INDIRIZZO, profili.id_attivo()):
+    if not corrente():
         return None
     return {"visti": visti or [], "continua": [_voce(i) for i in continua],
-            "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti}
+            "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti,
+            "_contesto_profilo": contesto}
 
 
 def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):

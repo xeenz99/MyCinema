@@ -239,6 +239,9 @@ def unisci_jellyfin(attivita):
     with profili.mantieni_attivo(), _blocco:
         if not attivita:
             return 0
+        contesto = attivita.get("_contesto_profilo")
+        if contesto is not None and contesto != profili.contesto_attivo():
+            return 0
         from core import identificazioni
         indice = identificazioni.indice_gruppi_serie()
         d = carica()

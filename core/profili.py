@@ -12,6 +12,7 @@ from datetime import datetime
 from core import android
 
 _BLOCCO = threading.RLock()
+_REVISIONE_ATTIVO = 0
 _ID_VALIDO = re.compile(r"^[a-zA-Z0-9_-]{1,80}$")
 _VERSIONE = 1
 
@@ -81,12 +82,17 @@ def carica():
 
 def salva(dati):
     """Salva il registro in modo atomico, conservando la versione precedente in .bak."""
+    global _REVISIONE_ATTIVO
     dati = copy.deepcopy(dati)
     _valida(dati)
     percorso = _percorso()
     temporaneo = percorso + ".tmp"
     contenuto = json.dumps(dati, ensure_ascii=False, indent=2) + "\n"
     with _BLOCCO:
+        try:
+            precedente = id_attivo()
+        except RuntimeError:
+            precedente = None
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
         if os.path.isfile(percorso):
             shutil.copy2(percorso, percorso + ".bak")
@@ -96,6 +102,8 @@ def salva(dati):
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(temporaneo, percorso)
+            if precedente != dati["attivo"]:
+                _REVISIONE_ATTIVO += 1
         finally:
             try:
                 if os.path.exists(temporaneo):
@@ -136,6 +144,12 @@ def attivo():
     return next(copy.deepcopy(v) for v in dati["profili"] if v["id"] == dati["attivo"])
 
 
+def contesto_attivo():
+    """Identità e revisione locale, inclusi cambi A → B → A."""
+    with _BLOCCO:
+        return id_attivo(), _REVISIONE_ATTIVO
+
+
 @contextmanager
 def mantieni_attivo(profilo_id=None):
     """Serializza una breve operazione locale con il cambio di profilo."""
@@ -144,12 +158,13 @@ def mantieni_attivo(profilo_id=None):
 
 
 def imposta_attivo(profilo_id):
-    dati = carica()
-    if profilo_id not in {v["id"] for v in dati["profili"]}:
-        raise KeyError("Profilo non trovato.")
-    dati["attivo"] = profilo_id
-    salva(dati)
-    return attivo()
+    with _BLOCCO:
+        dati = carica()
+        if profilo_id not in {v["id"] for v in dati["profili"]}:
+            raise KeyError("Profilo non trovato.")
+        dati["attivo"] = profilo_id
+        salva(dati)
+        return attivo()
 
 
 def crea(nome, jellyfin_id, jellyfin_utente):

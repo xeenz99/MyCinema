@@ -39,6 +39,16 @@ class ProveProfili(unittest.TestCase):
         self.assertNotIn("password", testo.lower())
         self.assertNotIn("token", testo.lower())
 
+    def test_contesto_cambia_anche_tornando_al_profilo_iniziale(self):
+        iniziale = profili.contesto_attivo()
+        secondo = profili.crea("Profilo B", "jf-id-b", "utente-b")
+        self.assertEqual(profili.contesto_attivo(), iniziale)
+        profili.imposta_attivo(secondo["id"])
+        profili.imposta_attivo(iniziale[0])
+        finale = profili.contesto_attivo()
+        self.assertEqual(finale[0], iniziale[0])
+        self.assertEqual(finale[1], iniziale[1] + 2)
+
     def test_file_personali_separati_e_legacy_invariato(self):
         import json
         from core import da_vedere, visti

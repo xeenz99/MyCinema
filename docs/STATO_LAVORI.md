@@ -33,6 +33,8 @@
 
 - Lifecycle 50261324469 fallito per asserzione testuale sulla forma precedente del timer responsive. Aggiornata asserzione per verificare CSS/font, nodo stabile e attesa invariata di 650 ms con errore esplicito alla scadenza. Nessuna soglia ridotta.
 
+- Roadmap multiprofilo: acquisizione token e identità sotto lock, revisione del profilo attivo incrementata ad ogni cambio, verifiche fra richieste di attività e rifiuto della riconciliazione se il contesto è obsoleto. Fixture A→B→A e merge tardivo, nessuna rete/dato reale. Prossimo sottopasso: vincolare server/account nelle richieste e nelle scritture automatiche già esistenti (titoli di coda, ripristino progressi) e verificare pubblicazione dei risultati UI.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

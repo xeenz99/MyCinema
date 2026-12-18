@@ -22,6 +22,27 @@ class ProveStoricoJellyfin(unittest.TestCase):
         self.enterContext(patch.object(identificazioni, "indice_gruppi_serie", return_value={}))
         self.enterContext(patch.object(streaming, "_elementi", return_value=[]))
 
+    def test_attivita_scartata_dopo_cambio_a_b_a(self):
+        contesto = ("profilo-di-prova", 10)
+        def inventario(*args, **kwargs):
+            nonlocal contesto
+            contesto = ("profilo-di-prova", 12)
+            return [streaming._voce(episodio("vista", True))]
+        with patch.object(streaming.profili, "contesto_attivo", side_effect=lambda: contesto), \
+                patch.object(streaming, "_stati_visione", side_effect=inventario), \
+                patch.object(streaming, "_elementi") as elementi:
+            self.assertIsNone(streaming.attivita_jellyfin())
+            elementi.assert_not_called()
+
+    def test_attivita_obsoleta_non_modifica_storico(self):
+        attivita = {"visti": [streaming._voce(episodio("vista", True))],
+                    "_contesto_profilo": ("profilo-di-prova", 10)}
+        with patch.object(streaming.profili, "contesto_attivo", return_value=("profilo-di-prova", 12)), \
+                patch.object(visti, "carica") as carica, patch.object(visti, "salva") as salva:
+            self.assertEqual(visti.unisci_jellyfin(attivita), 0)
+            carica.assert_not_called()
+            salva.assert_not_called()
+
     def test_sottrazione_sospesa_su_risposte_incomplete_e_ripresa_dopo_esito_valido(self):
         non_visto = {"Items": [episodio("copia-non-vista", False)], "TotalRecordCount": 1}
         risposte_incomplete = (

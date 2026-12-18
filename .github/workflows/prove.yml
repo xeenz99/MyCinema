@@ -43,7 +43,7 @@ jobs:
       web: ${{ steps.changes.outputs.web }}
       giro: ${{ steps.changes.outputs.giro }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - id: piano
@@ -58,7 +58,7 @@ jobs:
             $completa = [bool]($file -match '^(core/versione\.py|\.github/workflows/|android/|installer/|launcher\.py)')
           }
           "completa=$($completa.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Determina le verifiche necessarie
@@ -87,10 +87,10 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
@@ -180,7 +180,7 @@ jobs:
           if (-not (Test-Path risultati)) { New-Item -ItemType Directory risultati | Out-Null }
           "Commit: ${{ github.sha }}" | Set-Content "risultati\riepilogo.txt" -Encoding utf8
           "Suite completa: ${{ needs.piano.outputs.full }}" | Add-Content "risultati\riepilogo.txt" -Encoding utf8
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && (needs.piano.outputs.full == 'true' || needs.piano.outputs.tecnico == 'true' || needs.piano.outputs.generic_core == 'true' || needs.piano.outputs.sync == 'true' || needs.piano.outputs.adb == 'true' || needs.piano.outputs.lifecycle == 'true' || needs.piano.outputs.backup == 'true' || needs.piano.outputs.restore == 'true' || needs.piano.outputs.settings == 'true' || needs.piano.outputs.cleanup == 'true' || needs.piano.outputs.collection == 'true' || needs.piano.outputs.sqlite == 'true' || needs.piano.outputs.screen == 'true' || needs.piano.outputs.web == 'true' || needs.piano.outputs.giro == 'true')
         with:
           name: risultati-parte-windows
@@ -200,10 +200,10 @@ jobs:
       MYCINEMA_PARTE_WEB: ${{ matrix.parte }}
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
@@ -234,7 +234,7 @@ jobs:
         env:
           MYCINEMA_MISURE_COMPLETE: ${{ needs.piano.outputs.full == 'true' && '1' || '0' }}
         run: python prove/foto_web.py risultati\schermate_web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: risultati-parte-web-${{ matrix.parte }}
@@ -250,10 +250,10 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
@@ -278,7 +278,7 @@ jobs:
           Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
           if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: risultati-parte-giro
@@ -291,8 +291,8 @@ jobs:
     if: always() && needs.piano.result == 'success' && (needs.piano.outputs.full == 'true' || needs.piano.outputs.generic_core == 'true' || needs.piano.outputs.tecnico == 'true' || needs.piano.outputs.sync == 'true' || needs.piano.outputs.adb == 'true' || needs.piano.outputs.lifecycle == 'true' || needs.piano.outputs.backup == 'true' || needs.piano.outputs.restore == 'true' || needs.piano.outputs.settings == 'true' || needs.piano.outputs.cleanup == 'true' || needs.piano.outputs.collection == 'true' || needs.piano.outputs.sqlite == 'true' || needs.piano.outputs.screen == 'true' || needs.piano.outputs.web == 'true' || needs.piano.outputs.giro == 'true')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: risultati-parte-*
           merge-multiple: true
@@ -300,7 +300,7 @@ jobs:
       - name: Verifica e unisci i rapporti web
         if: needs.web.result == 'success'
         run: python prove/unisci_foto_web.py risultati/schermate_web ${{ needs.piano.outputs.full }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: risultati-prove

@@ -11,8 +11,8 @@ jobs:
       partenze: ${{ steps.partenze.outputs.result }}
       candidata: ${{ steps.versione.outputs.candidata }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Numero di versione
@@ -25,7 +25,7 @@ jobs:
           "candidata=$v" >> $env:GITHUB_OUTPUT
       - name: Individua le versioni di partenza pubblicate
         id: partenze
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const elenco = await github.paginate(github.rest.repos.listReleases, {
@@ -252,12 +252,12 @@ jobs:
           if ((Test-Path "$dir\MyCinema.exe") -or (Test-Path "$dir\_internal")) { throw "file della 1.7.3 rimasti" }
           "  ok  al secondo aggiornamento la 1.7.3 è stata eliminata; restano $($rimaste -join ' e ')"
           "Aggiornamento da 1.7.3: OK"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MyCinema-Installer
           path: dist/MyCinema_Setup_*.exe
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: Diagnostica-Installer
@@ -277,7 +277,7 @@ jobs:
       PRECEDENTE: ${{ matrix.partenza }}
       CANDIDATA: ${{ needs.windows.outputs.candidata }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: MyCinema-Installer
           path: pacchetti

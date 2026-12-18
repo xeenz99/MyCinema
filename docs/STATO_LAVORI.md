@@ -14,9 +14,11 @@
 ### Aggiornamento operativo — 18/12/2026
 
 - Retry CI 50186238952: 7/7 job eseguiti verdi, APK e installer esclusi. Intermittenza 390 px non risolta.
-- Analizzato `prove/foto_web.py`: viewport verificato, controlli dimensionali e mutazione Raccolta conservati. Misuratore JS non ancora localizzato; ricerca disponibile limitata al ramo predefinito.
+- Analizzato `prove/foto_web.py`: viewport verificato, controlli dimensionali e mutazione Raccolta conservati. Misuratore JS localizzato direttamente nel ramo hardening.
 - Pendente prioritario Codex: misuratore localizzato in `ui_web/app.js` (verificaResponsive), attesa fissa 650 ms dopo presenza DOM; CSS `ui_web/app.css` contiene `.scheda-info .azioni .b { min-height: 44px; }` in regola mobile. Riprodurre 390 px, acquisire stile calcolato e stato font/layout, distinguere difetto reale da misura prematura; causa non confermata. Nessuna riduzione soglie o modifica workflow. Nessuna prova domestica durante visione.
 - Riesame diff Dexter, Home e seek svolto; Home ricostruisce tutto il DOM anche quando cambia solo Continua a guardare. Pendente Codex: implementare aggiornamento parziale della fila Continua a guardare, preservando carosello, scroll e focus; verificare listener non duplicati, transizioni vuoto/pieno e regressione DOM. Mantenere collaudi fisici pendenti. Nessuna nuova beta autorizzata.
+
+- Audit multiprofilo: `attivita_jellyfin()` acquisisce token prima dello snapshot profilo/server e verifica identità globale alla fine. Verificare con fixture isolate cambio profilo durante acquisizione e richieste, incluso A→B→A; rischio ipotizzato, non riprodotto. Confrontare con `attivita_dopo_player()` che vincola server e token. Prossimo passo: esaminare chiamanti e copertura concorrente.
 
 ### Consegne precedenti
 

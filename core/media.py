@@ -201,12 +201,12 @@ def confronta(stagioni_locali, scheda, oggi=None):
             if data and data > oggi:
                 arrivo.append((e["number"], e.get("name", ""), data))
                 continue
-            if data is None and not hai:
+            if data is None and e["number"] not in hai:
                 continue
             usciti += 1
             if e["number"] not in stagioni_locali.get(st, {}):
                 mancano.append((e["number"], e.get("name", ""), data))
-        out[st] = {"hai": hai, "mancano": mancano, "arrivo": arrivo, "totale": max(usciti, len(hai))}
+        out[st] = {"hai": hai, "mancano": mancano, "arrivo": arrivo, "totale": max(usciti, len(set(hai) - {n for n, _, _ in arrivo}))}
     return out
 
 

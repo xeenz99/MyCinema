@@ -71,7 +71,7 @@ class Archivio:
         self.errore = ""       # perché l'ultima lettura non è riuscita ("" se va tutto bene)
         self.iniziata = 0       # quando è partita l'ultima lettura
         self.ultimo_tentativo = 0
-        self.revisione_visione = time.monotonic_ns()
+        self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
         self._blocco_aggiorna_visti = threading.Lock()
         self._ultimo_aggiorna_visti = -float('inf')
 
@@ -114,7 +114,7 @@ class Archivio:
                 if stop is not None and stop.is_set():
                     return
                 self.quando = dt.datetime.now()
-                self.revisione_visione = time.monotonic_ns()
+                self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
                 from core import da_vedere
                 arrivate = da_vedere.arrivati(self.analisi, self.film)
                 if arrivate:
@@ -210,7 +210,7 @@ class Archivio:
                 return
             if nuovi or sempre or prima != self.attivita:
                 media.applica_visti(self.analisi)
-                self.revisione_visione = time.monotonic_ns()
+                self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
                 for fn in list(self.ascoltatori):
                     if stop is None or not stop.is_set():
                         self.app.after(0, fn)
@@ -236,7 +236,7 @@ class Archivio:
     def dopo_segna(self, tranne=None):
         if self.analisi is not None:
             media.applica_visti(self.analisi)
-            self.revisione_visione = time.monotonic_ns()
+            self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
         for fn in list(self.ascoltatori):
             if fn != tranne:
                 fn()

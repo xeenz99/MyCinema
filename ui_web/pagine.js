@@ -82,7 +82,10 @@ async function fai(azione, dati = {}) {
   }
   if (r.errore && r.errore !== "account") avviso(r.errore, "errore");
   else if (r.testo) avviso(r.testo);
-  if (r.lavoro) seguiLavori();
+  if (r.lavoro) {
+    visti[r.lavoro] = true;
+    seguiLavori();
+  }
   return r;
 }
 function apriModale(titolo, html, larga = false) {
@@ -314,7 +317,9 @@ async function seguiLavori() {
   // un lavoro appena finito: ridisegno la pagina aperta
   for (const l of r.lavori) {
     if (!l.attivo && visti[l.chiave] === true && PAGINA_ATTUALE) {
-      if (rotta().pagina === "impostazioni") P.impostazioni(rotta().arg || "generale");
+      if (rotta().pagina === "impostazioni" && l.chiave === "backup") aggiornaEsitoBackup();
+      else if (rotta().pagina === "uscite" && l.chiave === "uscite_extra") P.uscite(true);
+      else if (rotta().pagina === "impostazioni") P.impostazioni(rotta().arg || "generale");
       else if (location.hash === ROTTA_PAGINA_ATTUALE) PAGINA_ATTUALE();
     }
     visti[l.chiave] = l.attivo;
@@ -468,11 +473,11 @@ async function extraRiga(tipo, id, dove, trailer) {
 
 // ================================================================== Uscite
 // finestra di un giorno: le tue serie, poi pochi consigli (i più adatti a te), con «Altri consigli»
-async function giornoUscite(data, mie, conConsigli) {
+async function giornoUscite(data, mie, conConsigli, giaDisponibili = null) {
   const g = new Date(data + "T12:00");
   const titolo = g.toLocaleDateString(LINGUA_WEB === "en" ? "en-US" : "it-IT", { weekday: "long", day: "numeric", month: "long" });
-  const consigli = [];
-  let pagina = 0, altri = conConsigli;
+  const consigli = giaDisponibili ? [...giaDisponibili] : [];
+  let pagina = giaDisponibili ? 1 : 0, altri = conConsigli;
   const rigaMia = (x) => `<a class="riga" href="#/serie/${encodeURIComponent(x.id)}" data-chiudi>${miniPoster(x.poster, x.serie)}
       <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div></a>`;
   const codice = (x) => x.tipo === "film" ? tr("page.movie_in_cinemas", "Movie in cinemas") : (x.st && x.ep ? sxey(x.st, x.ep) + (x.nuova ? (x.st === 1 ? " · " + tr("page.new_series", "new show") : " · " + tr("page.new_season", "new season")) : "") : "");
@@ -483,9 +488,9 @@ async function giornoUscite(data, mie, conConsigli) {
   const disegna = () => {
     apriModale(titolo.charAt(0).toUpperCase() + titolo.slice(1), `
       <div class="gruppo-titolo">${tr("page.my_series", "Your shows")}</div>
-      <div class="righe">${mie.length ? mie.map(rigaMia).join("") : `<div class="mini-vuoto">${tr("page.no_episodes_for_series", "No episodes from your shows.")}</div>`}</div>
+      <div class="righe righe-uscite-giorno">${mie.length ? mie.map(rigaMia).join("") : `<div class="mini-vuoto">${tr("page.no_episodes_for_series", "No episodes from your shows.")}</div>`}</div>
       ${conConsigli ? `<div class="gruppo-titolo" style="margin-top:18px">${tr("page.releases_suggestions", "Upcoming recommendations")}</div>
-        <div class="righe">${consigli.length ? consigli.map(rigaConsiglio).join("") : `<div class="mini-vuoto">${pagina ? tr("page.nessun_altro_titolo_uscita", "Nessun altro titolo in uscita questo giorno.") : tr("web.cerco", "Cerco…")}</div>`}</div>
+        <div class="righe righe-uscite-giorno">${consigli.length ? consigli.map(rigaConsiglio).join("") : `<div class="mini-vuoto">${pagina ? tr("page.nessun_altro_titolo_uscita", "Nessun altro titolo in uscita questo giorno.") : tr("web.cerco", "Cerco…")}</div>`}</div>
         ${altri && pagina ? `<div class="piede">${bp(IC.aggiorna + tr("page.altri_consigli", "Altri consigli"), 'id="g-altri"')}</div>` : ""}` : ""}`, true);
     $$("[data-g-lista]").forEach((b) => b.onclick = async () => {
       const x = consigli[+b.dataset.gLista];
@@ -506,12 +511,25 @@ async function giornoUscite(data, mie, conConsigli) {
     if (!$("#modale").hidden) disegna();
   };
   disegna();
-  if (conConsigli) await carica();
+  if (conConsigli && !giaDisponibili) await carica();
 }
 function pagina_api(nome, extra) { return pagina(nome, extra); }
-P.uscite = () => apri(async () => {
+let firmaUscite = null;
+let richiestaUscite = 0;
+P.uscite = (silenziosa = false) => apri(async () => {
   if (!ancoraQui("uscite")) return;
+  const richiesta = ++richiestaUscite;
+  clearTimeout(window.timerPagina);
   const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
+  if (!ancoraQui("uscite") || richiesta !== richiestaUscite) return;
+  const firma = JSON.stringify([d, ex]);
+  if (silenziosa && firma === firmaUscite && $(".pagina-uscite")) {
+    if (!d.pronta || (ex.attivo && ex.tmdb && !ex.pronta)) window.timerPagina = setTimeout(() => P.uscite(true), 1000);
+    return;
+  }
+  firmaUscite = firma;
+  const scrollPrima = contenuto.scrollTop;
+  const calendarioPrima = $(".calendario")?.scrollLeft || 0;
   const az = `<label class="opzione interr-testata" title="${tr("page.extra_tooltip", "Also show upcoming shows and movies you don’t have: recommended for you, popular and in cinemas")}">
       <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
       <span class="testo-op">${tr("page.extra_toggle", "Recommended upcoming titles")}</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
@@ -519,7 +537,7 @@ P.uscite = () => apri(async () => {
   if (d.senza_cartella) return paginaSenzaCartella(tr("menu.uscite", "Upcoming"));
   if (!d.pronta) {
     contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), "", "", tr("menu.scopri", "Discover"))}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
-    window.timerPagina = setTimeout(P.uscite, 4000);
+    window.timerPagina = setTimeout(() => P.uscite(true), 1000);
     return;
   }
   // calendario dei prossimi 14 giorni
@@ -542,7 +560,7 @@ P.uscite = () => apri(async () => {
     const link = x.extra ? x.link : `#/serie/${encodeURIComponent(x.id)}`;
     return `<a href="${esc(link)}" class="g-voce${x.extra ? " g-extra" : ""}"
         title="${esc(nome)} · ${esc(meta)}${motivo}" aria-label="${esc(nome)}, ${esc(meta)}${motivo}">
-        <span class="g-poster">${immagine(x.poster, nome)}${etichetta ? `<span class="g-etichetta">${esc(etichetta)}</span>` : ""}</span>
+        <span class="g-poster">${immagine(x.poster, nome)}</span>${etichetta ? `<span class="g-etichetta">${esc(etichetta)}</span>` : ""}
         <span class="g-titolo">${esc(nome)}</span><span class="g-meta">${esc(meta)}</span></a>`;
   };
   // PC: una locandina grande per giorno (7 colonne: due affiancate sarebbero minuscole); telefono: due in fila
@@ -567,9 +585,14 @@ P.uscite = () => apri(async () => {
       <a href="#/serie/${encodeURIComponent(x.id)}" class="u-img">${immagine(x.sfondo || x.poster, x.serie)}<span class="u-quando">${esc(x.quando)}</span></a>
       <div class="u-corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo)}</div>
         <div class="u-az">${x.in_lista ? bp(TICK + tr("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + tr("web.to_catch_up", "To catch up"), `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
-  const mini = (v) => `<div class="mini-fila">${v.map((x) => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}<span>${esc(x.titolo)}</span></a>`).join("")}</div>`;
+  const statiVisione = {non_iniziata: tr("calendar.not_started", "Not started"), in_visione: tr("calendar.in_progress", "In progress"),
+    in_pari: tr("calendar.caught_up", "Caught up"), completata: tr("calendar.completed", "Completed")};
+  const mini = (v) => `<div class="mini-fila">${v.map(x => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}
+    <span class="mini-serie-info"><b>${esc(x.titolo)}</b><small>${esc(x.produzione || "")} · ${esc(statiVisione[x.visione] || "")}</small>
+    <span class="barra-vista" role="progressbar" aria-label="${esc(statiVisione[x.visione] || "")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}"><i style="width:${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}%"></i></span>
+    <small>${x.visti || 0}${x.totale ? "/" + x.totale : ""} ${tr("web.watched_lower", "watched")}</small></span></a>`).join("")}</div>`;
   sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
+  const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
     <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length), "info")}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? `<div class="mini-vuoto">${tr("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>` : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? `<div class="mini-vuoto">${tr("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>` : ""}
@@ -587,13 +610,19 @@ P.uscite = () => apri(async () => {
       : `<section class="riquadro"><div class="r-testa"><h3>${tr("page.released_missing", "Released but not in your library")}</h3>${etic(tr("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${tr("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
     <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.length), "info")}</div>
       ${arrivo || `<div class="mini-vuoto">${tr("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
-    ${d.in_corso.length || d.attesa.length || d.concluse.length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>
-      ${d.in_corso.length ? `<div class="gruppo-titolo">${tr("page.airing_unannounced", "Ongoing, new episodes not announced yet")}</div>${mini(d.in_corso)}` : ""}
-      ${d.attesa.length ? `<div class="gruppo-titolo">${tr("page.awaiting_renewal", "Awaiting renewal")}</div>${mini(d.attesa)}` : ""}
-      ${d.concluse.length ? `<div class="gruppo-titolo">${tr("page.ended", "Ended")}</div>${mini(d.concluse)}` : ""}</section>` : ""}
+    ${(d.serie_stato || []).length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>${mini(d.serie_stato)}</section>` : ""}
   </div>`;
+  const attuale = $(".pagina-uscite");
+  if (silenziosa && attuale) {
+    const nuovo = document.createElement("template");
+    nuovo.innerHTML = html;
+    attuale.innerHTML = nuovo.content.firstElementChild.innerHTML;
+    contenuto.scrollTo({top: scrollPrima, behavior: "instant"});
+    $(".calendario")?.scrollTo({left: calendarioPrima, behavior: "instant"});
+  } else contenuto.innerHTML = html;
   $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
-  const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra), ex.attivo && ex.tmdb);
+  const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra),
+    ex.attivo && ex.tmdb, ex.pronta ? (perGiorno[data] || []).filter(x => x.extra) : null);
   $$("[data-apri-giorno]").forEach((b) => {
     b.addEventListener("click", () => apriGiorno(b.dataset.apriGiorno));
   });
@@ -603,8 +632,8 @@ P.uscite = () => apri(async () => {
     x.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("page.in_lista", "In list")}</span>`;
     avviso(tr("web.aggiunto_lista", "{title} added to “To Catch Up”").replace("{title}", x.titolo));
   });
-  if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(P.uscite, 5000);
-  $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso(tr("web.refresh_library_releases", "Refreshing the library and releases")); HOME = null; setTimeout(P.uscite, 1500); };
+  if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(() => P.uscite(true), 1000);
+  $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso(tr("web.refresh_library_releases", "Refreshing the library and releases")); HOME = null; P.uscite(true); };
   $$("[data-rec]").forEach((b) => b.onclick = async () => {
     const x = d.recenti[+b.dataset.rec];
     await fai("lista_aggiungi", { voci: [x.voce] });
@@ -911,6 +940,17 @@ async function accountSottotitoli(d, poi) {
 
 // ================================================================== Cosa sta facendo
 // ultimo tentativo di backup (riuscito, parziale, fallito, interrotto) con l'errore, se c'è
+function testoEsitoBackup(d) {
+  return `${tr("settings.last_successful", "Last successful")}: ${esc(d.backup_ultimo)}${esitoBackup(d)}`;
+}
+async function aggiornaEsitoBackup() {
+  const box = $("#bk-esito");
+  if (!box) return;
+  try {
+    const d = await pagina("impostazioni");
+    if (box === $("#bk-esito") && ancoraQui("impostazioni")) box.innerHTML = testoEsitoBackup(d);
+  } catch (e) { /* conserva l'ultimo esito visualizzato */ }
+}
 function esitoBackup(d) {
   if (!d.backup_tentativo || !d.backup_esito) return "";
   const nomi = { riuscito: tr("activity.backup_succeeded", "riuscito"),
@@ -1285,7 +1325,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
-    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br>${tr("settings.last_successful", "Last successful")}: ${esc(d.backup_ultimo)}${esitoBackup(d)}`)
+    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const aggiornamenti = sez(tr("settings.aggiornamenti","Aggiornamenti"),
     voce(tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
@@ -1295,7 +1335,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     voce(tr("settings.cartella_dati","Cartella dei dati di MyCinema"), `<span class="mono">${esc(d.cartella_dati)}</span><br>${tr("settings.cartella_dati_desc","Impostazioni, visti, lista, registro, ADB e cache delle locandine.")}`, bp(IC.cartella + tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
     + voce(tr("settings.github","Progetto su GitHub"), tr("settings.github_desc","Codice, novità e segnalazioni."), bp(IC.github + tr("settings.apri_pagina","Apri pagina"), `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
   const htmlSezioni = [
-    sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}`),
+    sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
     sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${nuovi}${visione}${jellyfinTema}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">${tr("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
@@ -1404,6 +1444,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
+  const riavvia = $("#b-riavvia-mycinema");
+  if (riavvia) riavvia.onclick = async () => {
+    if (!(await conferma(tr("settings.restart_app_confirm", "Restart MyCinema now?")))) return;
+    riavvia.disabled = true;
+    const r = await fai("riavvia_mycinema");
+    if (!r.ok) riavvia.disabled = false;
+  };
   $("#b-bk-cart").onclick = async () => { const r=await fai("backup_cartella"); if(r.ok){avviso(tr("settings.salvato","Salvato"));P.impostazioni("backup");} };
   $("#b-bk-ripr").onclick = async () => {
     try {

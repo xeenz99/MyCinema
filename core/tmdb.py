@@ -4,6 +4,7 @@ Serve una chiave personale gratuita (themoviedb.org › Impostazioni › API). S
 (solo inglese, solo serie). Le risposte restano in una cache sul PC per qualche ora.
 """
 
+import datetime as dt
 import json
 import os
 import re
@@ -19,6 +20,35 @@ API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
 DURATA = 12 * 3600
 LINGUA = "it-IT"
+
+
+def episodi_pubblicati_per_stagione(scheda, oggi=None):
+    """Conta gli episodi pubblicati usando l'ultimo effettivamente trasmesso.
+
+    Il numero complessivo TMDB può includere episodi futuri. Se l'ultimo
+    episodio trasmesso manca, non inventiamo un denominatore.
+    """
+    oggi = (oggi or dt.date.today()).isoformat()
+    ultimo = scheda.get("last_episode_to_air") or {}
+    data = ultimo.get("air_date") or ""
+    if not data or data > oggi:
+        return None
+    stagione, episodio = ultimo.get("season_number"), ultimo.get("episode_number")
+    if type(stagione) is not int or stagione < 1 or type(episodio) is not int or episodio < 1:
+        return None
+    risultato = {}
+    for s in scheda.get("seasons") or []:
+        n, totale = s.get("season_number"), s.get("episode_count")
+        if type(n) is not int or n < 1 or type(totale) is not int or totale < 0:
+            continue
+        if n < stagione:
+            risultato[n] = totale
+        elif n == stagione:
+            risultato[n] = min(totale, episodio) if totale else episodio
+        else:
+            risultato[n] = 0
+    risultato.setdefault(stagione, episodio)
+    return risultato
 
 
 def lingua_tmdb():

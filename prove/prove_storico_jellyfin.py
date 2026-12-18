@@ -127,7 +127,8 @@ class ProveStoricoJellyfin(unittest.TestCase):
         with patch.object(pagine_media.ciclo_vita, "avvia_thread", side_effect=avvia), \
                 patch.object(archivio, "_leggi_jellyfin", side_effect=leggi), \
                 patch.object(pagine_media.media, "applica_visti") as applica, \
-                patch.object(pagine_media, "controlla_pulizia"):
+                patch.object(pagine_media, "controlla_pulizia"), \
+                patch.object(pagine_media.time, "monotonic_ns", return_value=revisione):
             self.assertTrue(archivio.aggiorna_visti(intervallo=10))
             self.assertFalse(archivio.aggiorna_visti(intervallo=10))
             lavori[0]()

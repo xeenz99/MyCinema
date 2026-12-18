@@ -781,7 +781,7 @@ body { font-size: 15.5px; }
 .g-poster { position: relative; display: block; width: 100%; aspect-ratio: 2/3; border-radius: 7px; overflow: hidden; background: var(--fondo-2); box-shadow: 0 8px 20px -10px #000; }
 .g-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .g-poster .segnaposto { font-size: 12px; padding: 6px; }
-.g-etichetta { position: absolute; left: 6px; top: 6px; padding: 3px 7px; border-radius: 999px; background: rgba(255, 122, 61, .95); color: #17110e; font-size: 11px; line-height: 1.2; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.g-etichetta { align-self: flex-start; max-width: 100%; padding: 3px 7px; border-radius: 999px; background: rgba(255, 122, 61, .95); color: #17110e; font-size: 11px; line-height: 1.2; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
 .g-titolo { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.3em; font-size: 12.5px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
 .g-meta { display: block; overflow: hidden; color: var(--tenue); font-size: 11.5px; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
 .g-altri { grid-column: 1 / -1; justify-self: stretch; min-height: 32px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .06); font-size: 13px; color: var(--testo); font-weight: 800; cursor: pointer; }
@@ -1949,9 +1949,9 @@ html, body { touch-action: pan-x pan-y; }
 @supports (-webkit-touch-callout: none) and (height: 100dvh) {
   @media (display-mode: standalone) and (max-width: 640px) {
     :root { --altezza-nav-ios: calc(66px + env(safe-area-inset-bottom, 0px)); }
-    html, body { height: 100dvh; background: var(--fondo); }
-    #barra { top: calc(100dvh - var(--altezza-nav-ios)); bottom: auto; height: var(--altezza-nav-ios); }
-    #contenuto { bottom: auto; height: calc(100dvh - var(--altezza-nav-ios)); }
+    html, body { height: var(--viewport-ios, 100dvh); background: var(--fondo); }
+    #barra { top: calc(var(--viewport-ios, 100dvh) - var(--altezza-nav-ios)); bottom: auto; height: var(--altezza-nav-ios); }
+    #contenuto { bottom: auto; height: calc(var(--viewport-ios, 100dvh) - var(--altezza-nav-ios)); }
   }
 }
 
@@ -1959,3 +1959,33 @@ html, body { touch-action: pan-x pan-y; }
 .player-web.player-pc, .player-web.player-pc * { -webkit-user-select: none; user-select: none; }
 .player-web.player-pc .player-video { -webkit-user-drag: none; }
 .player-web.in-errore .player-comandi { visibility: hidden; pointer-events: none; }
+
+/* Stato produttivo e progressi personali in una scheda uniforme. */
+.pagina-uscite .mini-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.pagina-uscite .mini-serie { align-items: flex-start; padding: 10px; }
+.mini-serie-info { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.mini-serie-info b { font-size: 13px; overflow-wrap: anywhere; }
+.mini-serie-info small { font-size: 12px; color: var(--tenue); overflow-wrap: anywhere; }
+.mini-serie-info .barra-vista { width: 100%; }
+@media (max-width: 640px) {
+  .righe-uscite-giorno .riga { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
+  .righe-uscite-giorno .fine { grid-column: 2; justify-content: flex-start; }
+  .righe-uscite-giorno .corpo { min-width: 0; overflow-wrap: anywhere; }
+  .righe-uscite-giorno .fine .bp { width: auto; }
+}
+
+.player-web.pip-finestra[hidden] { display: none; }
+@media (max-width: 640px) {
+  .foglio-corpo {
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 82px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 8px 16px 16px; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
+  }
+  .foglio-griglia :is(a, .foglio-voce) { min-width: 0; overflow-wrap: anywhere; }
+  .g-testa { background: rgba(255,255,255,.07); border-radius: 9px; }
+  .giorno { min-height: 0; }
+  .calendario { align-items: flex-start; }
+  .g-etichetta { position: static; align-self: flex-start; max-width: 100%; padding: 2px 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .g-voce { max-width: 100%; }
+  .filtri button, .chip-generi button { padding: 8px 12px; font-size: 13px; max-width: 100%; }
+}

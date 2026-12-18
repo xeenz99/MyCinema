@@ -33,6 +33,37 @@ def chiama_base(percorso, *a, **k):
 
 
 class ProveUsciteExtra(unittest.TestCase):
+    def test_calendario_dati_gia_disponibili_non_attendono_la_rete(self):
+        import shutil
+        import subprocess
+        from pathlib import Path
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parents[1] / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        a = js.index("async function giornoUscite(")
+        b = js.index("let firmaUscite", a)
+        script = """
+const assert = require("node:assert/strict");
+const LINGUA_WEB = "it", tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
+const IC = {piu:"+",aggiorna:"+"}, miniPoster = () => "", bp = () => "<button></button>";
+const $ = () => null, $$ = () => [];
+let chiamate = 0, html = "";
+const pagina = async () => { chiamate++; throw Error("rete non necessaria"); };
+function apriModale(t, h) { html = h; }
+""" + js[a:b] + """
+(async () => {
+  const inizio = performance.now();
+  await giornoUscite("2026-12-18", [], true, [{titolo:"Titolo locale", link:"#/titolo/serie-42", tipo:"serie"}]);
+  assert.match(html,/Titolo locale/);
+  assert.equal(chiamate,0);
+  assert(performance.now()-inizio < 1000);
+  console.log("Dati locali visualizzati in", Math.round(performance.now()-inizio), "ms");
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_calcolo(self):
         # ripristinata (era stata tolta riscrivendo il file): finestra di 30 giorni, soglia di popolarità,
         # titoli che hai esclusi, ordine per data

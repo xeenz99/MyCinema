@@ -34,6 +34,29 @@ class ProveProfiliWeb(unittest.TestCase):
         pag._riavvia_dopo = lambda prepara, descr: P._riavvia_dopo(pag, prepara, descr)
         return pag, passi
 
+    def test_riavvio_sicuro_blocca_riproduzione_e_richieste_duplicate(self):
+        pag = P.__new__(P)
+        passi = []
+        pag.app = SimpleNamespace(guardando=True, ui=None, after=lambda ms, f: passi.append(f),
+                                  prima_di_aggiornare=lambda: True, stato=lambda *_: None)
+        pag.lavori = ui_web_pagine.Lavori()
+        with patch.object(streaming, "sta_guardando", return_value=False), \
+                patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+            self.assertFalse(pag.a_riavvia_mycinema({})["ok"])
+            self.assertEqual(passi, [])
+            pag.app.guardando = False
+            self.assertTrue(pag.a_riavvia_mycinema({})["ok"])
+            self.assertFalse(pag.a_riavvia_mycinema({})["ok"])
+            self.assertEqual(len(passi), 1)
+            pag.app.guardando = True
+            passi.pop()()
+            riapri.assert_not_called()
+            self.assertFalse(pag._riavvio_richiesto)
+            pag.app.guardando = False
+            self.assertTrue(pag.a_riavvia_mycinema({})["ok"])
+            passi.pop()()
+            riapri.assert_called_once()
+
     def test_cambio_profilo_dopo_aver_fermato_i_lavori(self):
         pag, passi = self.pagine()
         with patch.object(streaming, "verifica_profilo"), patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:

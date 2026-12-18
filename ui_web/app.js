@@ -1279,7 +1279,7 @@ function caricaHlsLocale() {
   return HLS_SCRIPT;
 }
 function messaggioPlayerErrore(testo) {
-  const box = $("#player-errore");
+  const box = PLAYER?.root?.querySelector("#player-errore") || $("#player-errore");
   if (!box) return;
   const root = box.closest(".player-web");
   if (root) {
@@ -2120,18 +2120,68 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // --- Riquadro sopra le altre app (Picture-in-Picture): Chrome/Android/PC con l'API standard, iPhone con Safari ---
   const pipStandard = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
   const pipSafari = typeof video.webkitSupportsPresentationMode === "function" && video.webkitSupportsPresentationMode("picture-in-picture");
-  $('[data-azione="pip"]', root).hidden = !(pipStandard || pipSafari || android("pipDisponibile"));
-  const inPip = () => document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  const pipFinestra = root.classList.contains("player-pc") && !!window.documentPictureInPicture?.requestWindow;
+  $('[data-azione="pip"]', root).hidden = !(pipStandard || pipSafari || pipFinestra || android("pipDisponibile"));
+  let finestraPip = null;
+  const inPip = () => !!finestraPip || document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
   stato.inPip = inPip;
+  const apriPipFinestra = async () => {
+    const finestra = await window.documentPictureInPicture.requestWindow({width: 480, height: 320});
+    if (stato.chiuso || PLAYER !== stato) { finestra.close(); return; }
+    const palco = video.parentElement, prima = video.nextSibling;
+    finestraPip = finestra;
+    const doc = finestra.document;
+    doc.title = stato.nome;
+    const stile = doc.createElement("style");
+    stile.textContent = "body{margin:0;background:#050508;color:white;display:flex;flex-direction:column;height:100dvh;font:14px system-ui}video{width:100%;height:100%;min-height:0;object-fit:contain;flex:1;background:#000}.comandi{display:flex;gap:6px;justify-content:center;padding:6px}button{background:#24242b;color:white;border:1px solid #555;border-radius:8px;min-height:34px;cursor:pointer}";
+    doc.head.appendChild(stile);
+    const comandi = doc.createElement("div");
+    comandi.className = "comandi";
+    const comando = (titolo, icona, fn) => {
+      const b = doc.createElement("button");
+      b.textContent = icona;
+      b.setAttribute("aria-label", titolo);
+      b.addEventListener("click", fn);
+      comandi.appendChild(b);
+      return b;
+    };
+    comando(tr("player.back_10", "Back 10 seconds"), "−10", () => saltaDi(-10));
+    const pausa = comando(tr("player.pause", "Pause"), "⏯", () => {
+      if (video.paused) video.play().catch(() => {}); else video.pause();
+    });
+    comando(tr("player.forward_10", "Forward 10 seconds"), "+10", () => saltaDi(10));
+    comando(tr("player.pip", "Picture in Picture") + " ↩", "↩", () => finestra.close());
+    const aggiorna = () => pausa.setAttribute("aria-label", video.paused ? tr("web.guarda", "Play") : tr("player.pause", "Pause"));
+    video.addEventListener("play", aggiorna);
+    video.addEventListener("pause", aggiorna);
+    finestra.addEventListener("pagehide", () => {
+      finestraPip = null;
+      video.removeEventListener("play", aggiorna);
+      video.removeEventListener("pause", aggiorna);
+      if (!stato.chiuso && PLAYER === stato) {
+        palco.insertBefore(video, prima);
+        root.hidden = false;
+        root.classList.remove("pip-finestra");
+        root.dispatchEvent(new PointerEvent("pointermove", {pointerType: "mouse"}));
+      }
+    }, {once: true});
+    doc.body.append(video, comandi);
+    root.hidden = true;
+    root.classList.add("pip-finestra");
+    aggiorna();
+  };
+  stato.chiudiPipFinestra = () => finestraPip?.close();
   const attivaPip = async () => {
     if (ANDROID) { android("pip"); return; }
     try {
       if (inPip()) {
-        if (document.exitPictureInPicture && document.pictureInPictureElement) await document.exitPictureInPicture();
+        if (finestraPip) finestraPip.close();
+        else if (document.exitPictureInPicture && document.pictureInPictureElement) await document.exitPictureInPicture();
         else if (pipSafari) video.webkitSetPresentationMode("inline");
         return;
       }
       if (pipStandard) await video.requestPictureInPicture();
+      else if (pipFinestra) await apriPipFinestra();
       else if (pipSafari) video.webkitSetPresentationMode("picture-in-picture");
     } catch (e) { mostraIndicatore("volume", 0, tr("player.pip_unavailable", "Picture-in-Picture unavailable")); }
   };
@@ -2446,6 +2496,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   if (stato.visibilita) document.removeEventListener("visibilitychange", stato.visibilita);
   if (stato.lasciaSpegnere) stato.lasciaSpegnere();
   if (stato.pipAndroid) window.removeEventListener("mycinema-pip", stato.pipAndroid);
+  stato.chiudiPipFinestra?.();
   if ("mediaSession" in navigator) {
     for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto", "nexttrack", "skipad"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
     try { navigator.mediaSession.metadata = null; } catch (e) { /* niente */ }
@@ -2996,3 +3047,16 @@ if (new URLSearchParams(location.search).get("foto_player") === "1") {
 
 // iPhone/iPad: Safari ignora user-scalable=no, il pizzico si ferma qui
 ["gesturestart", "gesturechange"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+
+
+// Safari dalla schermata Home può riportare una viewport visuale diversa
+// dall'altezza di layout durante rotazione e comparsa della tastiera.
+if (navigator.standalone && window.visualViewport) {
+  const adattaViewport = () => {
+    const v = window.visualViewport;
+    if (v.scale === 1) document.documentElement.style.setProperty("--viewport-ios", Math.round(v.height) + "px");
+  };
+  window.visualViewport.addEventListener("resize", adattaViewport);
+  window.addEventListener("orientationchange", adattaViewport);
+  adattaViewport();
+}

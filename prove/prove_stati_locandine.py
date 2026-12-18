@@ -38,6 +38,33 @@ class ProveLocandine(unittest.TestCase):
         self.assertEqual(breve["disponibili_da_vedere"], 1)
 
 
+    def test_sakamoto_ventidue_pubblicati_uno_annunciato(self):
+        from core import tmdb
+        oggi = datetime.date(2026, 12, 18)
+        scheda = {"number_of_episodes": 23, "last_episode_to_air":
+                  {"air_date": "2026-12-17", "season_number": 1, "episode_number": 22},
+                  "seasons": [{"season_number": 1, "episode_count": 23}]}
+        self.assertEqual(tmdb.episodi_pubblicati_per_stagione(scheda, oggi), {1: 22})
+        scheda.pop("last_episode_to_air")
+        self.assertIsNone(tmdb.episodi_pubblicati_per_stagione(scheda, oggi))
+
+    def test_stato_personale_separato_dalla_produzione(self):
+        from core.ui_web_pagine import Pagine
+        dati = Dati(None)
+        pag = SimpleNamespace(dati=dati)
+        serie = {"nome": "Sakamoto Days", "trovata": True, "info": {"stato": "In corso"},
+                 "locale": {1: {}}, "stagioni": {1: {"totale": 22, "visti": list(range(1, 23)),
+                 "arrivo": [(23, "Annunciato", None)], "mancano": []}}}
+        voce = Pagine._serie_mini(pag, serie)
+        self.assertEqual((voce["visione"], voce["visti"], voce["totale"]), ("in_pari", 22, 22))
+        serie["info"]["stato"] = "Conclusa"
+        serie["stagioni"][1]["visti"].pop()
+        self.assertEqual(Pagine._serie_mini(pag, serie)["visione"], "in_visione")
+        serie["stagioni"][1]["visti"].append(22)
+        self.assertEqual(Pagine._serie_mini(pag, serie)["visione"], "completata")
+        serie["stagioni"][1]["visti"].clear()
+        self.assertEqual(Pagine._serie_mini(pag, serie)["visione"], "non_iniziata")
+
     def test_sakamoto_days_storico_dopo_la_rimozione(self):
         chiave = catalogo.chiave("Sakamoto Days")
         scheda = {"nome": "Sakamoto Days", "tipo": "anime", "totale": 22}

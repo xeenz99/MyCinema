@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import threading
+import time
 
 from core import android, catalogo
 
@@ -131,20 +132,24 @@ def completa_da_tmdb(serie, film, log=logging.info):
     try:
         d = carica()
         saltare = set(d["non_trovati"])
-        mancano = [("serie", x) for x in serie if not x["scheda"] and x["chiave"] not in saltare] + \
+        mancano = [("serie", x) for x in serie if x["chiave"] not in saltare and (
+            not x["scheda"] or (x["scheda"].get("tmdb") and
+            time.time() - x["scheda"].get("pubblicati_controllati", 0) > 86400))] + \
                   [("film", x) for x in film if not x["scheda"] and x["chiave"] not in saltare]
         trovati = 0
         for sezione, x in mancano[:TENTATIVI_PER_GIRO]:
             try:
                 if sezione == "serie":
-                    sid = tmdb.cerca_serie(x["nome"])
+                    sid = (x.get("scheda") or {}).get("tmdb") or tmdb.cerca_serie(x["nome"])
                     r = tmdb.chiama(f"/tv/{sid}") if sid else None
+                    pubblicati = tmdb.episodi_pubblicati_per_stagione(r) if r else None
                     scheda = {"tipo": "anime" if tmdb._anime(r) else "serie",
                               "titolo": r.get("name") or x["nome"], "anno": (r.get("first_air_date") or "")[:4],
                               "immagine": tmdb.IMG + r["poster_path"] if r.get("poster_path") else None,
                               "voto": round(r.get("vote_average") or 0, 1) or None,
                               "trama": (r.get("overview") or "")[:400],
-                              "totale": r.get("number_of_episodes") or 0, "tmdb": sid} if r else None
+                              "totale": sum(pubblicati.values()) if pubblicati is not None else (x.get("scheda") or {}).get("totale", 0),
+                              "pubblicati_controllati": time.time(), "tmdb": sid} if r else None
                 else:
                     f = tmdb.cerca_film(x["nome"], x.get("anno"))
                     scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
@@ -155,7 +160,7 @@ def completa_da_tmdb(serie, film, log=logging.info):
             if scheda:
                 d[sezione][x["chiave"]] = scheda
                 trovati += 1
-            else:
+            elif not x.get("scheda"):
                 d["non_trovati"].append(x["chiave"])
         if mancano:
             salva(d)

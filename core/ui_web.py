@@ -125,10 +125,10 @@ class Dati:
             guardati = set(dati.get("visti") or [])
             futuri = {e[0] for e in dati.get("arrivo") or []}
             assenti = {e[0] for e in dati.get("mancano") or []} - presenti - guardati - futuri
-            pronti = presenti - guardati
+            pronti = presenti - guardati - futuri
             if pronti and da_vedere is None:
                 da_vedere = {"st": st, "ep": min(pronti)}
-            n = max(dati.get("totale") or 0, len(presenti | guardati | assenti))
+            n = max(dati.get("totale") or 0, len((presenti - futuri) | guardati | assenti))
             if n:
                 per_stagione.append({"n": st, "totale": n, "visti": len(guardati), "hai": len(presenti)})
             totale += n
@@ -340,7 +340,10 @@ class Dati:
         except Exception:
             logging.exception("titoli non più sul PC")
             return {"serie": [], "anime": [], "film": []}
-        if any(not x["scheda"] for x in serie + film) and time.time() - self._archivio_quando > 600:
+        da_aggiornare = any(not x["scheda"] for x in serie + film) or any(
+            x["scheda"] and x["scheda"].get("tmdb") and
+            time.time() - x["scheda"].get("pubblicati_controllati", 0) > 86400 for x in serie)
+        if da_aggiornare and time.time() - self._archivio_quando > 600:
             self._archivio_quando = time.time()
             threading.Thread(target=archivio.completa_da_tmdb, args=(serie, film), daemon=True).start()
         out = {"serie": [], "anime": [], "film": []}
@@ -512,12 +515,12 @@ class Dati:
                 voce = {"n": n, "titolo": e.get("name") or "", "data": _fmt_data(data),
                         "durata": e.get("runtime"), "immagine": _img(e.get("still")), "hai": hai, "visto": visto,
                         "data_iso": _data(data),
-                        "arrivo": bool(data and data > oggi), "trama": (e.get("overview") or "")[:300]}
+                        "arrivo": bool((data and data > oggi) or (data is None and not hai and not visto)), "trama": (e.get("overview") or "")[:300]}
                 eps.append(voce)
-                if st != 0 and hai and not visto and prossimo_da_vedere is None:
+                if st != 0 and hai and not visto and not voce["arrivo"] and prossimo_da_vedere is None:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
             stagioni.append({"n": st, "episodi": eps, "hai": sum(1 for x in eps if x["hai"]),
-                             "visti": sum(1 for x in eps if x["visto"]), "totale": len(eps)})
+                             "visti": sum(1 for x in eps if x["visto"]), "totale": sum(1 for x in eps if not x["arrivo"] or x["visto"])})
         # Un episodio lasciato a metà (in Jellyfin, da qualsiasi dispositivo) vale più del «primo non visto»:
         # «Continua» deve riprendere da lì, anche se MyCinema lo ha già segnato come visto.
         scelta = self._scelta_ripresa(s)
@@ -737,7 +740,7 @@ class Server:
                         # Anche i riepiloghi delle stagioni dipendono dal registro dei visti.
                         from core import media
                         media.applica_visti(a.analisi)
-                        a.revisione_visione = time.monotonic_ns()
+                        a.revisione_visione = max(getattr(a, 'revisione_visione', 0) + 1, time.monotonic_ns())
             except Exception:
                 logging.debug("rilettura di Continua a guardare", exc_info=True)
         threading.Thread(target=lavora, daemon=True, name="continua-dopo-player").start()
@@ -778,7 +781,7 @@ class Server:
                 visti.unisci_jellyfin(attivita)
                 media.applica_visti(archivio.analisi)
                 archivio.attivita = attivita
-                archivio.revisione_visione = time.monotonic_ns()
+                archivio.revisione_visione = max(getattr(archivio, 'revisione_visione', 0) + 1, time.monotonic_ns())
                 return True
         except Exception as errore:
             logging.debug("rilettura confermata del player non riuscita (%s)", type(errore).__name__)

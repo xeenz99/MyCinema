@@ -649,12 +649,15 @@ class Pagine:
                          durata=r.get("runtime"), saga={"id": saga["id"], "nome": saga.get("name", "")} if saga else None)
             else:
                 reti = r.get("networks") or []
+                pubblicati = tmdb.episodi_pubblicati_per_stagione(r)
                 d.update(tipo="anime" if tmdb._anime(r) else "serie", titolo=r.get("name") or r.get("original_name") or "",
                          originale=r.get("original_name") or "", anno=(r.get("first_air_date") or "")[:4],
                          rete=reti[0]["name"] if reti else "", stato=tmdb.STATI.get(r.get("status"), r.get("status") or ""),
-                         episodi_totali=r.get("number_of_episodes") or 0,
+                         episodi_totali=sum(pubblicati.values()) if pubblicati is not None else 0,
                          stagioni=[{"n": x["season_number"], "nome": x.get("name") or f"Stagione {x['season_number']}",
-                                    "episodi": x.get("episode_count") or 0, "anno": (x.get("air_date") or "")[:4],
+                                    "episodi": pubblicati.get(x["season_number"], 0) if pubblicati is not None else 0,
+                                    "annunciati": max(0, (x.get("episode_count") or 0) - pubblicati.get(x["season_number"], 0)) if pubblicati is not None else None,
+                                    "anno": (x.get("air_date") or "")[:4],
                                     "data": (x.get("air_date") or "")[:10]}
                                    for x in r.get("seasons") or [] if x.get("season_number")])
             return d
@@ -695,9 +698,11 @@ class Pagine:
             for k in ep:
                 st = k.split("x")[0]
                 per_st[st] = per_st.get(st, 0) + 1
+            d["stagioni"] = [dict(x, visti=per_st.get(str(x["n"]), 0)) for x in d["stagioni"]]
             for x in d["stagioni"]:
-                x["visti"] = min(per_st.get(str(x["n"]), 0), x["episodi"] or 99999)
+                x["episodi"] = max(x["episodi"], x["visti"])
             d["visti"] = sum(x["visti"] for x in d["stagioni"])
+            d["episodi_totali"] = max(d["episodi_totali"], d["visti"])
         return d
 
     def p_genere(self, q):
@@ -977,7 +982,8 @@ class Pagine:
                 "concluse": [self._serie_mini(s) for s in a.analisi
                              if (s.get("info") or {}).get("stato") == "Conclusa"],
                 "in_corso": [self._serie_mini(s) for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "In corso" and not (s.get("info") or {}).get("prossimo")]}
+                             if (s.get("info") or {}).get("stato") == "In corso"],
+                "serie_stato": [self._serie_mini(s) for s in a.analisi]}
 
     # ------------------------------------------------------------------ uscite: anche quello che non hai
     def p_uscite_extra(self, q):
@@ -1177,10 +1183,19 @@ class Pagine:
             voce.pop("_priorita_lingua", None)
         return {"quando": time.time(), "voci": voci, "testo": f"Uscite: {len(voci)} titoli che non hai"}
 
-    @staticmethod
-    def _serie_mini(s):
+    def _serie_mini(self, s):
         i = s.get("info") or {}
-        return {"titolo": i.get("nome") or s["nome"], "id": catalogo.chiave(s["nome"]), "poster": _img(i.get("immagine"))}
+        breve = self.dati._serie_breve(s)
+        visti, totale = breve["visti"], breve["totale"]
+        produzione = i.get("stato") or ""
+        if not visti:
+            visione = "non_iniziata"
+        elif s.get("trovata") and totale and visti >= totale:
+            visione = "completata" if produzione == "Conclusa" else "in_pari"
+        else:
+            visione = "in_visione"
+        return {"titolo": breve["titolo"], "id": breve["id"], "poster": breve["poster"],
+                "produzione": produzione, "visione": visione, "visti": visti, "totale": totale}
 
     # ------------------------------------------------------------------ consigliati
     def p_consigliati(self, q):
@@ -3175,14 +3190,42 @@ class Pagine:
         return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
 
     # ------------------------------------------------------------------ profili
-    def _riavvia_dopo(self, prepara, descrizione):
+    def _riavvio_compatibile(self):
+        from core import streaming
+        ui = getattr(self.app, "ui", None)
+        player = getattr(ui, "_player", None)
+        return (not getattr(self.app, "guardando", False) and
+                not (player and player.in_uso()) and not streaming.sta_guardando() and
+                not any(l["attivo"] for l in self.lavori.elenco()))
+
+    def a_riavvia_mycinema(self, c):
+        from core import lingua
+        errore = lingua.t("settings.restart_busy")
+        with self.lavori._blocco:
+            if getattr(self, "_riavvio_richiesto", False) or not self._riavvio_compatibile():
+                return {"ok": False, "errore": errore}
+            self._riavvio_richiesto = True
+        def annullato():
+            self._riavvio_richiesto = False
+            self.app.stato(errore)
+        self._riavvia_dopo(lambda: None, "riavvio MyCinema",
+                           consenti=self._riavvio_compatibile, annullato=annullato)
+        return {"ok": True, "testo": lingua.t("settings.restart_requested")}
+
+    def _riavvia_dopo(self, prepara, descrizione, consenti=None, annullato=None):
         """Ferma i lavori, esegue prepara() e riapre MyCinema (dall'avviatore se c'è). Se prepara() fallisce,
         riapre comunque: nessun dato è stato cambiato a metà (le funzioni dei profili sono reversibili)."""
         from core import aggiornamenti, sfondo
 
         def esegui():
+            if consenti is not None and not consenti():
+                if annullato:
+                    annullato()
+                return
             if self.app.prima_di_aggiornare() is False:
                 logging.error("%s annullato: i lavori non si sono fermati in sicurezza.", descrizione)
+                if annullato:
+                    annullato()
                 return
             try:
                 prepara()

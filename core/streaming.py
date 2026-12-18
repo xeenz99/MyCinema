@@ -235,7 +235,9 @@ _ricordo = {}   # risposte di GET /Sessions per pochi secondi: più controlli ne
 RICORDO_S = 4
 
 
-def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30):
+def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30, *, server=None):
+    if server is not None:
+        return _richiesta_vera(metodo, percorso, corpo, token, timeout, server=server)
     if metodo == "GET" and percorso.startswith("/Sessions"):
         chiave = (percorso, token)
         v = _ricordo.get(chiave)
@@ -1020,14 +1022,14 @@ def _id_utente(token):
     return uid
 
 
-def _elementi(percorsi, token, stop=None, rigoroso=False):
+def _elementi(percorsi, token, stop=None, rigoroso=False, richiedi=None):
     """Prova gli indirizzi nell'ordine (cambiano tra le versioni di Jellyfin) e restituisce gli elementi."""
     errore = None
     for p in percorsi:
         if stop is not None and stop.is_set():
             return []
         try:
-            r = _richiesta("GET", p, token=token, timeout=20)
+            r = richiedi("GET", p) if richiedi else _richiesta("GET", p, token=token, timeout=20)
             if stop is not None and stop.is_set():
                 return []
         except RuntimeError as exc:
@@ -1101,15 +1103,17 @@ def _ultima_riproduzione(item):
 _CAMPI_VISIONE = ("PlaybackPositionTicks", "Played", "PlayCount", "LastPlayedDate")
 
 
-def _elementi_per_rinomina(uid, tok):
+def _elementi_per_rinomina(uid, tok, richiedi=None):
     from core import identificazioni
     q = "IncludeItemTypes=Episode,Movie&Recursive=true&Fields=Path&EnableUserData=true&EnableImages=false"
-    voci = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True)
+    opzioni = {"richiedi": richiedi} if richiedi else {}
+    voci = _elementi([f"/Users/{uid}/Items?{q}", f"/Items?userId={uid}&{q}"], tok, rigoroso=True, **opzioni)
     return {identificazioni.percorso_canonico(v["Path"]): v for v in voci if v.get("Path") and v.get("Id")}
 
 
-def _server_rinomina(tok):
-    info = _richiesta("GET", "/System/Info/Public", token=tok, timeout=10)
+def _server_rinomina(tok, richiedi=None):
+    info = (richiedi("GET", "/System/Info/Public", timeout=10) if richiedi else
+            _richiesta("GET", "/System/Info/Public", token=tok, timeout=10))
     if not isinstance(info, dict) or not info.get("Id"):
         raise RuntimeError("Server Jellyfin non identificabile")
     return info["Id"]
@@ -1155,15 +1159,15 @@ def salva_progressi_rinomina(mappa):
     return salvati
 
 
-def _ripristina_progressi_rinomina(uid, tok):
+def _ripristina_progressi_rinomina(uid, tok, richiedi=None):
     """Riaggancia i progressi quando Jellyfin indicizza il nuovo percorso."""
     from core import identificazioni
     attesi = [v for v in identificazioni.progressi_da_ripristinare() if v["utente"] == uid]
     if not attesi:
         return set()
-    server = _server_rinomina(tok)
+    server = _server_rinomina(tok, richiedi) if richiedi else _server_rinomina(tok)
     attesi = [v for v in attesi if v["server"] == server]
-    indice = _elementi_per_rinomina(uid, tok) if attesi else {}
+    indice = (_elementi_per_rinomina(uid, tok, richiedi) if richiedi else _elementi_per_rinomina(uid, tok)) if attesi else {}
     in_attesa = set()
     for voce in attesi:
         nuovo = identificazioni.percorso_canonico(voce["destinazione"])
@@ -1177,7 +1181,10 @@ def _ripristina_progressi_rinomina(uid, tok):
         uguale = all(corrente.get(k) == v or not (corrente.get(k) or v) for k, v in d.items())
         recente = _ultima_riproduzione(it) > _ultima_riproduzione({"UserData": d})
         if not (uguale or recente):
-            _dati_utente(it["Id"], d, tok, uid)
+            if richiedi:
+                _dati_utente(it["Id"], d, tok, uid, richiedi=richiedi)
+            else:
+                _dati_utente(it["Id"], d, tok, uid)
             # Ritenta al prossimo giro se il server non ha ancora confermato i progressi.
             in_attesa.add(nuovo)
         else:
@@ -1236,6 +1243,14 @@ def attivita_jellyfin():
             return (contesto == profili.contesto_attivo() and server == INDIRIZZO
                     and token == token_attivo())
 
+    def richiedi(metodo, percorso, corpo=None, timeout=20):
+        if not corrente():
+            raise RuntimeError("Contesto Jellyfin cambiato")
+        risposta = _richiesta(metodo, percorso, corpo, token=token, timeout=timeout, server=server)
+        if not corrente():
+            raise RuntimeError("Contesto Jellyfin cambiato")
+        return risposta
+
     if not token or not in_esecuzione() or not corrente():
         return None
     profilo = contesto[0]
@@ -1243,26 +1258,26 @@ def attivita_jellyfin():
     if not uid or not corrente():
         return None
     try:
-        da_riagganciare = _ripristina_progressi_rinomina(uid, token)
+        da_riagganciare = _ripristina_progressi_rinomina(uid, token, richiedi=richiedi)
     except (OSError, ValueError, RuntimeError):
         # Non importare un elenco «non visti» incompleto mentre è pendente un trasferimento.
         da_riagganciare = None
     if not corrente():
         return None
     campi = "Fields=Path&EnableUserData=true&EnableImages=false"
-    visti = _stati_visione(uid, token, campi, visto=True)
+    visti = _stati_visione(uid, token, campi, visto=True, richiedi=lambda p: richiedi("GET", p))
     if not corrente():
         return None
     campi_ripresa = campi + "&EnableTotalRecordCount=false"
     try:
         continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi_ripresa}",
-                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token)
+                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token, richiedi=richiedi)
     except RuntimeError:
         continua = []
     if not corrente():
         return None
     try:
-        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token)
+        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token, richiedi=richiedi)
     except RuntimeError:
         prossimi = []
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
@@ -1272,7 +1287,7 @@ def attivita_jellyfin():
         return None
     non_visti = None
     if visti is not None and da_riagganciare is not None:
-        non_visti = _non_visti(uid, token, campi, (server, profilo, uid))
+        non_visti = _non_visti(uid, token, campi, (server, profilo, uid), richiedi=lambda p: richiedi("GET", p))
     if non_visti and da_riagganciare:
         non_visti = [v for v in non_visti
                      if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
@@ -1280,7 +1295,7 @@ def attivita_jellyfin():
         return None
     return {"visti": visti or [], "continua": [_voce(i) for i in continua],
             "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti,
-            "_contesto_profilo": contesto}
+            "_contesto_profilo": contesto, "_server_attivita": server, "_utente_attivita": uid}
 
 
 def attivita_dopo_player(server, uid, token, scadenza, item=None, valida=None):
@@ -1339,13 +1354,14 @@ _non_visti_ricordo = {}
 _non_visti_lock = threading.Lock()
 
 
-def _non_visti(uid, token, campi, chiave):
+def _non_visti(uid, token, campi, chiave, richiedi=None):
     """Memorizzo la scadenza per server, profilo MyCinema e utente Jellyfin."""
     adesso = time.monotonic()
     with _non_visti_lock:
         if _non_visti_ricordo.get(chiave, 0) > adesso:
             return None
-    risultato = _stati_visione(uid, token, campi, visto=False)
+    opzioni = {"richiedi": richiedi} if richiedi else {}
+    risultato = _stati_visione(uid, token, campi, visto=False, **opzioni)
     if risultato is not None:
         adesso = time.monotonic()
         with _non_visti_lock:
@@ -2019,11 +2035,12 @@ def pausa_sonno(sessione):
     _richiesta("POST", f"/Sessions/{sessione}/Playing/Pause", token=tok, timeout=10)
 
 
-def _dati_utente(item, dati, tok, uid):
+def _dati_utente(item, dati, tok, uid, richiedi=None):
     for metodo, percorso in (("POST", f"/UserItems/{item}/UserData?userId={uid}"),
                              ("POST", f"/Users/{uid}/Items/{item}/UserData")):
         try:
-            return _richiesta(metodo, percorso, dati, token=tok, timeout=10)
+            return (richiedi(metodo, percorso, dati, timeout=10) if richiedi else
+                    _richiesta(metodo, percorso, dati, token=tok, timeout=10))
         except RuntimeError:
             continue
     raise RuntimeError("Jellyfin non accetta la modifica del punto di visione")
@@ -2100,12 +2117,19 @@ def inizio_titoli_coda(item, richiedi=None):
     return inizio
 
 
-def segna_visto(item):
-    tok = _token()
-    uid = _id_utente(tok)
+def segna_visto(item, *, uid=None, richiedi=None):
+    if richiedi is None:
+        tok = _token()
+        uid = _id_utente(tok)
+
+        def richiedi(metodo, percorso, timeout=10):
+            return _richiesta(metodo, percorso, token=tok, timeout=timeout)
+
+    if not uid:
+        return False
     for percorso in (f"/Users/{uid}/PlayedItems/{item}", f"/UserPlayedItems/{item}?userId={uid}"):
         try:
-            _richiesta("POST", percorso, token=tok, timeout=10)
+            richiedi("POST", percorso, timeout=10)
             return True
         except RuntimeError:
             continue
@@ -2131,16 +2155,40 @@ def film_finito(posizione_s, durata_s, coda_s=None):
 def visti_ai_titoli_di_coda(attivita, log=print):
     """Episodi e film lasciati «a metà» ma già arrivati ai titoli di coda: li segno come visti.
     Restituisce quanti ne ha segnati."""
+    attivita = attivita or {}
+    contesto = attivita.get("_contesto_profilo")
+    richiedi = None
+    uid = attivita.get("_utente_attivita")
+    if contesto is not None:
+        server = attivita.get("_server_attivita")
+        with profili.mantieni_attivo():
+            if (contesto != profili.contesto_attivo() or server != INDIRIZZO
+                    or not uid or profili.attivo().get("jellyfin_id") != uid):
+                return 0
+            token = token_attivo()
+        if not token:
+            return 0
+
+        def richiedi(metodo, percorso, timeout=10):
+            with profili.mantieni_attivo():
+                if contesto != profili.contesto_attivo() or server != INDIRIZZO or token != token_attivo():
+                    raise RuntimeError("Contesto Jellyfin cambiato")
+            return _richiesta(metodo, percorso, token=token, timeout=timeout, server=server)
+
     fatti = 0
-    for v in (attivita or {}).get("continua", []):
+    for v in attivita.get("continua", []):
         if not v.get("id") or not v.get("posizione_s"):
             continue
-        coda = inizio_titoli_coda(v["id"])
+        coda = (inizio_titoli_coda(v["id"], richiedi=lambda p: richiedi("GET", p)) if richiedi
+                else inizio_titoli_coda(v["id"]))
         if v.get("tipo") == "film":
             finito = film_finito(v["posizione_s"], v.get("durata_s"), coda)
         else:
             finito = bool(coda and coda > 60 and v["posizione_s"] >= coda - 15)
-        if finito and segna_visto(v["id"]):
+        if not finito:
+            continue
+        segnato = segna_visto(v["id"], uid=uid, richiedi=richiedi) if richiedi else segna_visto(v["id"])
+        if segnato:
             fatti += 1
             log(f"visto ai titoli di coda: {v.get('serie') or ''} {v.get('titolo')}".replace("  ", " "))
     return fatti

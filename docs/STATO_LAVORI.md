@@ -35,6 +35,8 @@
 
 - Roadmap multiprofilo: acquisizione token e identità sotto lock, revisione del profilo attivo incrementata ad ogni cambio, verifiche fra richieste di attività e rifiuto della riconciliazione se il contesto è obsoleto. Fixture A→B→A e merge tardivo, nessuna rete/dato reale. Prossimo sottopasso: vincolare server/account nelle richieste e nelle scritture automatiche già esistenti (titoli di coda, ripristino progressi) e verificare pubblicazione dei risultati UI.
 
+- Multiprofilo: richieste attività e ripristino progressi vincolati al server/token fotografati; titoli di coda usano profilo/utente/server della lettura e si fermano se il contesto cambia. 41 test mirati verdi (storico, ripresa, identificazione, titoli di coda). Nessun test su database reali. Resta verifica dei consumatori UI/statistiche e cambio profilo durante altre operazioni.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

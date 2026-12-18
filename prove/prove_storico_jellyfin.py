@@ -34,6 +34,36 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertIsNone(streaming.attivita_jellyfin())
             elementi.assert_not_called()
 
+    def test_richiesta_attivita_non_usa_server_subentrato(self):
+        originale = "http://127.0.0.1:9"
+        altro = "http://127.0.0.1:10"
+        def risposta(metodo, percorso, corpo=None, **opzioni):
+            self.assertEqual(opzioni["server"], originale)
+            streaming.INDIRIZZO = altro
+            return {"Items": [], "TotalRecordCount": 0}
+        with patch.object(streaming, "INDIRIZZO", originale), \
+                patch.object(streaming, "_richiesta", side_effect=risposta) as richiesta, \
+                patch.object(streaming, "_elementi") as elementi:
+            self.assertIsNone(streaming.attivita_jellyfin())
+            richiesta.assert_called_once()
+            elementi.assert_not_called()
+
+    def test_titoli_coda_non_scrivono_dopo_cambio_profilo(self):
+        contesto = ("profilo-di-prova", 10)
+        attivita = {"continua": [{"id": "episodio", "tipo": "episodio", "posizione_s": 200}],
+                    "_contesto_profilo": contesto, "_server_attivita": streaming.INDIRIZZO,
+                    "_utente_attivita": "utente-di-prova"}
+        def coda(item, richiedi):
+            nonlocal contesto
+            contesto = ("profilo-di-prova", 12)
+            return 200
+        with patch.object(streaming.profili, "contesto_attivo", side_effect=lambda: contesto), \
+                patch.object(streaming.profili, "attivo", return_value={"jellyfin_id": "utente-di-prova"}), \
+                patch.object(streaming, "inizio_titoli_coda", side_effect=coda), \
+                patch.object(streaming, "_richiesta") as richiesta:
+            self.assertEqual(streaming.visti_ai_titoli_di_coda(attivita), 0)
+            richiesta.assert_not_called()
+
     def test_attivita_obsoleta_non_modifica_storico(self):
         attivita = {"visti": [streaming._voce(episodio("vista", True))],
                     "_contesto_profilo": ("profilo-di-prova", 10)}

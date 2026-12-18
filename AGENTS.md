@@ -4,10 +4,9 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 ## Execution & Token Economy
 - **Triggers:** On `continua`, `V`, or `v`, run `git fetch origin` and sync `AGENTS.md`, `ROADMAP.md`, and `docs/STATO_LAVORI.md` from `origin/hardening/stabilita-1.7.x` (without overwriting uncommitted local work), then execute the next batch (max 2–3 items from `ROADMAP.md`) recorded in `docs/STATO_LAVORI.md`, update the checkpoint, and stop for a clean session reset (or stop earlier on completion, quota limit, blocker, or required user decision).
 - **Output:** Minimal direct answers. Zero prose, zero step-by-step narration, zero repeated summaries.
-- **Efficiency:** Read only files relevant to the current task; reuse valid evidence; batch compatible edits before pushing; never re-run already valid checks.
+- **Efficiency:** Read only files relevant to the current task; batch compatible edits before pushing.
 - **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.
 - **Large files:** For files >400 lines (e.g., `core/ui_web_pagine.py`, `core/streaming.py`, `ui_web/app.js`), use targeted search (`rg`/`grep`) and read only the slice around the target function, never the whole file.
-- **Batch size:** Complete at most 2–3 roadmap items per session following the batch order in `ROADMAP.md`, then update `docs/STATO_LAVORI.md` and stop for a clean session reset.
 
 ## Git & Security
 - Work on `hardening/stabilita-1.7.x` (and authorized branches). Fetch before push; keep commits small and atomic.
@@ -17,11 +16,11 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 ## Testing & CI (GitHub Actions Primary)
 - **GitHub Actions** is the default runner (unit, functional, regression, UI, security, mutations, installer, APK).
 - **Local:** Essential syntax checks only, plus non-reproducible hardware/real-device/non-invasive local Jellyfin checks or minimal targeted diagnostics (briefly justify exceptions). Suppress passing stdout without masking exit codes: redirect output to a temp file and print only the last 25 lines on non-zero exit (e.g., PowerShell `cmd *> $env:TEMP\out.log; if ($LASTEXITCODE -ne 0) { Get-Content $env:TEMP\out.log -Tail 25; exit $LASTEXITCODE }` or `set -o pipefail` in bash).
-- **Selection:** Filter tests by modified area/dependencies (history, player, DB, backup, profiles, UI, i18n, Android/installer); keep full Windows unit tests and relevant security/data checks. Use full suite for release candidates, workflow edits, or unclassified files. Never weaken assertions, coverage, or gates. Add regression tests for bug fixes and fix flaky tests.
+- **Selection:** During development, run only tests relevant to changed areas and dependencies, including Windows unit and security/data checks. Skip graphical, responsive, screenshot and Edge tests for unrelated changes. Reuse valid results; run relevant cumulative tests at each lot's end. Record unsupported CI selection as pending. Never weaken assertions, coverage, or gates. Add regression tests for bug fixes and fix flaky tests.
 - **CI Wait:** Continue independent compatible tasks during CI. When idle, use a single terminal command: first check 4 minutes after starting the run, then every 120 seconds, with a maximum wait of 20 minutes. Return only the final outcome (or timeout with the run still pending); inspect logs only on failure. Resume automatically on green; fix on red.
 
 ## Releases & AI Doctor
-- **Beta:** Update version/changelog, pass full candidate suite (Windows installer, Android APK, migrations, backup/rollback from 1.7.3/1.7.9/latest), verify pre-beta backup on separate volume, check critical Issues, publish pre-release, verify downloads, include structured manual test steps («Cosa provare») in release notes. Stable releases require independent review + explicit user approval.
+- **Beta:** Update version/changelog, pass the mandatory unchanged 12/12 candidate suite (Windows installer, Android APK, migrations, backup/rollback from 1.7.3/1.7.9/latest), verify pre-beta backup on separate volume, check critical Issues, publish pre-release, verify downloads, include structured manual test steps ("Cosa provare") in release notes. Stable releases require independent review + explicit user approval.
 - **AI Doctor (Developer Edition):** Keep strictly excluded from public beta/stable builds (verify at build time). Local-only, optional, deterministic diagnostics first; pause optional Ollama (4B/8B) during gaming/playback/transcoding. Never auto-edit code/config or publish without approval.
 
 ## Checkpoints (`docs/STATO_LAVORI.md`)

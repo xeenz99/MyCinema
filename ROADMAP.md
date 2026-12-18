@@ -23,8 +23,8 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P1.12 | Episodi indisponibili fino al riavvio | A | Parziale: 7fe7d18; ricerca esatta fallback e nuova lettura libreria su tentativo noto. 67 prove player locali verdi; causa domestica da confermare. |
 | P1.13 | Seek e Riprova | A/D | Parziale: d141e1b; generazione flusso e annullamento listener obsoleti; test Node verdi. Riproduzione e seek reali pendenti. |
 | P1.14 | Ripresa errata e reset | A | Validazione automatica completata: b73dff5, f6229a4; riprese obsolete escluse anche ai titoli di coda, marcature accodate rispettano lo stato locale attuale. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
-| P1.15 | Progresso Jellyfin → MyCinema | A | Parziale: 25b12b2, 61e279e, 9b50bd0; /api/visione con revisione, lettura ogni 10 s e client 5 s; conflitto del clock sul runner corretto. Riscontro Mr. Robot e CI pendenti. |
-| P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Parziale: 25b12b2, b73dff5; invalidazione dopo perdita ID positivo, sottrazioni provate e marcatura manuale protetta prima della conferma. CI e prova reale pendenti. |
+| P1.15 | Progresso Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conservazione dell'attività su lettura o salvataggio falliti, revisione recepita soltanto dopo aggiornamento riuscito. CI cumulativa verde; riscontro Mr. Robot pendente. |
+| P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conferma esplicita della rimozione rilevata subito dopo la prima lettura e cache invalidata se il registro non viene aggiornato. CI cumulativa verde; prova reale pendente. |
 | P2.01 | Diagnostica player e TV | D | Parziale: diagnostica e protezioni esistenti, nuova verifica TV fisica mancante. |
 | P2.02 | Fullscreen Safari iPhone | D | Parziale: fallback webkitEnterFullscreen, prova fisica iPhone pendente. |
 | P2.03 | Sincronizzazione lingua | E | Integrata sincronizzazione tramite stato e rispetto della riproduzione, test esistenti verdi; verifica interdispositivo pendente. |
@@ -44,7 +44,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `f6229a4`; esito cumulativo nel checkpoint attivo.
+Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `d9095f7`; esito cumulativo nel checkpoint attivo.
 
 ### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
 
@@ -56,12 +56,17 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 - Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
 
 ### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
-- **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `f6229a4` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`; prossimi `P1.15`, `P1.16`. Avanzamento tecnico 4/6 (66,7%); collaudo fisico pendente.
+- **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `d9095f7` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 6/6 (100%); collaudo fisico pendente.
 - **Lotto 2 (Dati & Concorrenza `core/`):** `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio).
 - **Lotto 3 (Multiprofilo, Accessi & Update):** `P1.04`, `P1.05`, `P1.06`, `P1.07` + `P1.08`, `P1.09`, `P1.10`.
 - **Lotto 4 (Player & Desktop Windows):** `P1.02`, `P1.13`, `P2.01`, `P2.05`, `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`.
 - **Lotto 5 (Calendario, Mobile, Safari & Extra):** `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05` (e `P2.16` solo se avanzano tempo e quota).
 - **Lotto 6 (Merge & Gate `beta.20`):** Merge su `hardening/stabilita-1.7.x`, backup C:→F:, suite integrale 12/12, pubblicazione pre-release e note «Cosa provare».
+
+### Pendente CI — selezione delle prove di sviluppo (richiesta 18/12/2026)
+
+- `prove.yml` seleziona per percorsi sui push tramite `prove/selettore_sviluppo.py`, ma `workflow_dispatch` non accetta base/intervallo o gruppi e forza `full=true`; inoltre `codex/**` non è un ramo che attiva il push. Windows esegue sempre tutti i test unitari. Il gruppo `web` avvia Edge/schermate/390 (anche 412 in modalità full) insieme ai controlli funzionali e di sicurezza; `core/streaming.py` e diversi componenti condivisi sono classificati in tutti i gruppi, mentre `ui_web/app.js` e `ui/pagine_media.py` non sono classificati.
+- Modifica necessaria, da autorizzare prima di intervenire sui workflow: selezione manuale di sviluppo basata su diff verificato (anche cumulativo del lotto), gruppi unitari/integrazione mirati per dipendenze, separazione del gruppo web funzionale/sicurezza da grafica, responsive, schermate ed Edge. Conservare il fallback prudente per diff incerto e la suite candidata obbligatoria 12/12 invariata, con prove del selettore e senza riduzione di copertura. Riutilizzare gli esiti validi; nessun avvio grafico per modifiche estranee.
 
 ## Necessario per la 1.8.0 stabile
 

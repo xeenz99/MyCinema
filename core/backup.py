@@ -545,8 +545,24 @@ def elenco():
     base = destinazione()
     if not base or not os.path.isdir(base):
         return []
-    return sorted((d for d in os.listdir(base) if not d.startswith("Sicurezza ripristino ") and "(in corso" not in d
-                   and os.path.isdir(os.path.join(base, d, "MyCinema"))), reverse=True)
+    def data(nome):
+        stampa = re.search(r"\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}", nome)
+        if stampa:
+            return stampa.group()
+        return dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(base, nome))).strftime("%Y-%m-%d %H.%M.%S")
+
+    completi = []
+    for nome in os.listdir(base):
+        if nome.startswith("Sicurezza ripristino ") or "(in corso" in nome:
+            continue
+        cartella = os.path.join(base, nome, "MyCinema")
+        if not os.path.isdir(cartella):
+            continue
+        if not any(not f.lower().endswith(SALTA_FILE)
+                   for _, _, files in os.walk(cartella, followlinks=False) for f in files):
+            continue
+        completi.append(nome)
+    return sorted(completi, key=lambda nome: (data(nome), nome), reverse=True)
 
 
 def _verifica_cartella_ripristino(cartella):

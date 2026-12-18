@@ -312,7 +312,10 @@ async function seguiLavori() {
   $$("[data-lavoro]", box).forEach((el) => { if (!presenti.has(el.dataset.lavoro)) el.remove(); });
   // un lavoro appena finito: ridisegno la pagina aperta
   for (const l of r.lavori) {
-    if (!l.attivo && visti[l.chiave] === true && PAGINA_ATTUALE) PAGINA_ATTUALE();
+    if (!l.attivo && visti[l.chiave] === true && PAGINA_ATTUALE) {
+      if (rotta().pagina === "impostazioni") P.impostazioni(rotta().arg || "generale");
+      else PAGINA_ATTUALE();
+    }
     visti[l.chiave] = l.attivo;
   }
   timerLavori = setTimeout(seguiLavori, attivi.length ? 1200 : (r.lavori.length ? 4000 : 15000));
@@ -1400,7 +1403,12 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   $("#b-bk-cart").onclick = async () => { const r=await fai("backup_cartella"); if(r.ok){avviso(tr("settings.salvato","Salvato"));P.impostazioni("backup");} };
-  $("#b-bk-ripr").onclick = () => ripristina(d.backup_elenco,d.profili);
+  $("#b-bk-ripr").onclick = async () => {
+    try {
+      const aggiornato = await pagina("impostazioni");
+      if (ancoraQui("impostazioni")) ripristina(aggiornato.backup_elenco, aggiornato.profili);
+    } catch (e) { avviso(e.message, "errore"); }
+  };
   collegaProfili(d.profili);
   if ($("#b-ritorno")) $("#b-ritorno").onclick=()=>finestraRitorno(d.ritorno);
   $("#b-agg").onclick = async () => {
@@ -1467,7 +1475,7 @@ function finestraRitorno(r) {
 function ripristina(elenco, profili) {
   if (!elenco.length) return avviso(tr("backup.none_found", "No backups found in the selected folder"), "errore");
   apriModale(tr("backup.restore_title", "Restore from backup"), `<p class="nota">${tr("backup.restore_description", "Restores MyCinema settings, watched status and data as they were on the selected date. MyCinema then closes; reopen it. Each backup contains a README for Jellyfin.")}</p>
-    <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`);
+    <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`, true);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
     chiudiModale();

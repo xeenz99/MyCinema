@@ -26,6 +26,20 @@ def setUpModule():
 
 
 class ProveBackup(unittest.TestCase):
+    def test_elenco_cronologico_manuale_beta_e_incompleti(self):
+        with tempfile.TemporaryDirectory() as base:
+            manuale = "2026-12-18 14.34.49"
+            beta = "Beta pre-release 1.8.0-beta.18 2026-12-18 10.32.00"
+            automatico = "2026-12-18 08.00.00"
+            for nome in (manuale, beta, automatico, "2026-12-18 15.00.00 (in corso 1)",
+                         "Sicurezza ripristino 2026-12-18 15.00.00"):
+                cartella = Path(base, nome, "MyCinema")
+                cartella.mkdir(parents=True)
+                (cartella / "dati.json").write_text("{}", encoding="utf-8")
+            Path(base, "2026-12-18 16.00.00", "MyCinema").mkdir(parents=True)
+            with mock.patch.object(backup, "destinazione", return_value=base):
+                self.assertEqual(backup.elenco(), [manuale, beta, automatico])
+
     def test_backup_registra_avvio_e_completamento_info(self):
         with mock.patch.object(backup, "_fai", side_effect=lambda **kw: (backup.logging.info("backup: completato (tipo=ordinario, nome=cartella-test, file=1, durata=0.0 s)") or "cartella-test")), \
              mock.patch.object(backup, "_registra_esito"):

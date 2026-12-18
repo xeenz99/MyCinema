@@ -1,6 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.18 pubblicata (18/12/2026)
+## Checkpoint attivo — stabilizzazione beta.19 (18/12/2026)
+
+- Ramo hardening/stabilita-1.7.x, base 52ba645; beta.18 pubblicata su 034fb85. Segnalazioni nuove registrate in ROADMAP.md, nuovi blocchi sospesi.
+- Node24 integrato, CI integrale 50270123789 e controlli associati verdi. CI 50270404730 su 52ba645: Windows, mobile 390/412 e giro verdi, schermate fallite (trascinamento finestra desktop), installer/APK esclusi; verificare causa prima del gate.
+- Backup: elenco cronologico e completo, esclusione vuoti/in corso, aggiornamento all'apertura, sezione preservata e modale scorrevole. Test unitario locale passato; integrazione e grafica ancora da verificare (core/backup.py, core/ui_web_pagine.py, ui_web/pagine.js, prove/prove_backup.py).
+- Prossimo passo: correggere ricerca asincrona e contenuti archiviati, poi Da recuperare, responsive, player e sincronizzazione Jellyfin. Verifiche isolate, nessun intervento sullo storico reale. Candidata e suite integrale non avviate. Sol Medium. Avanzamento: 1/6 aree con prima correzione, zero aree con collaudo completo.
+
+## Checkpoint precedente — beta.18 pubblicata (18/12/2026)
 
 - [Beta.18](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.18) pubblicata come pre-release il 18/12/2026 alle 10:40 CET, tag su `034fb85`. Autorizzata esclusivamente questa beta.
 - [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50267194837) 12/12, [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50267194851) e [gate](https://github.com/xeenz99/MyCinema/actions/runs/50268345282) verdi. Verifiche aggiornamento 1.7.3/1.7.9/1.7.14/beta.17, backup, rollback, grafica, Windows e Android superate.

@@ -1063,12 +1063,22 @@ function cerca(tutti, q) {
   }
   return risultati.sort((a, b) => b.punti - a.punti || a.t.titolo.localeCompare(b.t.titolo));
 }
-let CERCA_ULTIMA = "";
+let CERCA_ULTIMA = "", revisioneCerca = 0;
+function titoliCercabili(home) {
+  return ["serie", "anime", "film"].flatMap(tipo => [
+    ...(home[tipo] || []), ...(home.ex?.[tipo] || [])
+  ]);
+}
 async function paginaCerca(q) {
-  try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
+  const revisione = ++revisioneCerca;
   const testo = (q || "").trim();
   CERCA_ULTIMA = testo;
-  const tutti = [...(HOME.serie || []), ...(HOME.anime || []), ...(HOME.film || [])];
+  clearTimeout(window.tCercaOnline);
+  try { await homeFresca(); } catch (e) {
+    if (!HOME && revisione === revisioneCerca && rotta().pagina === "cerca") return errorePagina(e);
+  }
+  if (!HOME || revisione !== revisioneCerca || rotta().pagina !== "cerca") return;
+  const tutti = titoliCercabili(HOME);
   const ris = testo ? cerca(tutti, testo) : tutti.map((t) => ({ t, perche: "" }));
   contenuto.innerHTML = `<div class="pagina pagina-elenco">
     <h1>${testo ? tr("web.risultati", "Results") : tr("web.tutta_libreria", "All library")}</h1>
@@ -1080,13 +1090,13 @@ async function paginaCerca(q) {
   </div>`;
   if (testo.length < 2) return;
   clearTimeout(window.tCercaOnline);
-  window.tCercaOnline = setTimeout(() => cercaOnline(testo), 350);
+  window.tCercaOnline = setTimeout(() => cercaOnline(testo, revisione), 350);
 }
-async function cercaOnline(testo) {
+async function cercaOnline(testo, revisione = revisioneCerca) {
   let d;
   try { d = await api(`/api/pagina?nome=cerca&q=${encodeURIComponent(testo)}`); } catch (e) { d = { errore: e.message }; }
   const box = $("#cerca-online");
-  if (!box || testo !== CERCA_ULTIMA) return;          // nel frattempo hai scritto altro
+  if (!box || testo !== CERCA_ULTIMA || revisione !== revisioneCerca || rotta().pagina !== "cerca") return;          // nel frattempo hai scritto altro
   if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">${tr("web.tmdb_key_needed", "To search for actors, franchises and titles you do not own, add a TMDB key in Settings.")}</p>`; return; }
   const parti = [];
   // attori e registi: chi è e quali dei suoi titoli hai
@@ -2411,8 +2421,18 @@ async function vai({ ridisegna = false } = {}) {
     window.selezionaSezioneImpostazioni(arg || "generale", false);
     return;
   }
-  if ((pagina === "film" || pagina === "serie") && precedente.startsWith("#/elenco/")) {
+  const dettaglio = ["film", "serie", "titolo", "persona"].includes(pagina);
+  if (dettaglio && !/^#\/(film|serie|titolo|persona)\//.test(precedente)) {
     ritornoDettaglio = precedente;
+  }
+  if (pagina !== "cerca") {
+    clearTimeout(tCerca);
+    clearTimeout(window.tCercaOnline);
+    revisioneCerca++;
+    if (!(dettaglio && (precedente === "#/cerca" || ritornoDettaglio === "#/cerca"))) {
+      $("#cerca-input").value = "";
+      CERCA_ULTIMA = "";
+    }
   }
   ultimaRotta = location.hash || "#/home";
   // Le schede di dettaglio mantengono evidenziata la relativa sezione del menu.
@@ -2476,7 +2496,10 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#m
 let tCerca = null;
 $("#cerca-input").addEventListener("input", (ev) => {
   clearTimeout(tCerca);
-  tCerca = setTimeout(() => { if (rotta().pagina !== "cerca") location.hash = "#/cerca"; else paginaCerca(ev.target.value); }, 160);
+  revisioneCerca++;
+  clearTimeout(window.tCercaOnline);
+  if (rotta().pagina !== "cerca") location.hash = "#/cerca";
+  else tCerca = setTimeout(() => paginaCerca(ev.target.value), 160);
 });
 // ------------------------------------------------------------------ barra del titolo integrata (solo nella finestra)
 const ICONA_RIPRISTINA = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 8V6.5A1.5 1.5 0 0 1 9.5 5H17.5A1.5 1.5 0 0 1 19 6.5V14.5A1.5 1.5 0 0 1 17.5 16H16"/></svg>';

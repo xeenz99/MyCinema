@@ -30,6 +30,7 @@ const IC = {
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 window.PAGINE_EXTRA = {};
 const P = window.PAGINE_EXTRA;
+let ROTTA_PAGINA_ATTUALE = "";
 let PAGINA_ATTUALE = null;    // funzione che ridisegna la pagina aperta (dopo un lavoro finito)
 
 // ================================================================== utilità comuni
@@ -314,7 +315,7 @@ async function seguiLavori() {
   for (const l of r.lavori) {
     if (!l.attivo && visti[l.chiave] === true && PAGINA_ATTUALE) {
       if (rotta().pagina === "impostazioni") P.impostazioni(rotta().arg || "generale");
-      else PAGINA_ATTUALE();
+      else if (location.hash === ROTTA_PAGINA_ATTUALE) PAGINA_ATTUALE();
     }
     visti[l.chiave] = l.attivo;
   }
@@ -322,6 +323,7 @@ async function seguiLavori() {
 }
 window.seguiLavori = seguiLavori;
 function apri(fn) {   // registra il ridisegno della pagina e la disegna
+  ROTTA_PAGINA_ATTUALE = location.hash;
   PAGINA_ATTUALE = fn;
   return fn();
 }

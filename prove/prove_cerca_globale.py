@@ -1,5 +1,7 @@
 """Ricerca globale: attori e saghe divisi tra quello che hai e quello che manca."""
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -78,6 +80,25 @@ class ProveCercaGlobale(unittest.TestCase):
         d = self.cerca({"persone": [], "saghe": [], "titoli": [film(315635, "Spider-Man: Homecoming"),
                                                                 film(9, "Spider-Man: Un nuovo universo")]})
         self.assertEqual([t["titolo"] for t in d["titoli"]], ["Spider-Man: Un nuovo universo"])
+
+    def test_ricerca_anche_contenuti_archiviati(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parent.parent / "ui_web" / "app.js").read_text(encoding="utf-8")
+        ricerca = js[js.index("function norm("):js.index("async function paginaCerca")]
+        script = ricerca + """
+const assert = require("node:assert/strict");
+const home = {anime: [], serie: [], film: [], ex: {anime: [
+  {titolo: "Sakamoto Days", tipo: "anime", ex: true, visti: 22, totale: 22}
+]}};
+const risultati = cerca(titoliCercabili(home), "Sakamoto Days");
+assert.equal(risultati.length, 1);
+assert.equal(risultati[0].t.visti, 22);
+assert.equal(risultati[0].t.ex, true);
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
     def test_senza_tmdb(self):
         with patch.object(tmdb, "attivo", return_value=False):

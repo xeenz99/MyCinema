@@ -82,11 +82,10 @@ async function homeAggiornataAlRitorno(forza = false) {
     const revisioneVisti = REVISIONE_VISTI, generazione = GENERAZIONE_PLAYER;
     if (SALVATAGGI_VISTI) return;
     PAGINA_T = Date.now();
-    await paginaSerie(arg, { silenziosa: true, valida: () =>
+    return paginaSerie(arg, { silenziosa: true, valida: () =>
       !document.hidden && !PLAYER && !$("#modale:not([hidden])")
       && REVISIONE_ROTTA === revisioneRotta && REVISIONE_VISTI === revisioneVisti
       && GENERAZIONE_PLAYER === generazione && !SALVATAGGI_VISTI });
-    return;
   }
   await vai();
   if (REVISIONE_ROTTA === revisioneRotta && !PLAYER) contenuto.scrollTo({ top: y, behavior: "instant" });
@@ -379,7 +378,7 @@ async function aggiornaHomeSilenziosa() {
   refreshHomeInCorso = true;
   try {
     PAGINA_T = Date.now();
-    await paginaHome({ silenziosa: true, valida });
+    return await paginaHome({ silenziosa: true, valida });
   } finally { refreshHomeInCorso = false; }
 }
 
@@ -391,7 +390,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   if (!valida() || location.hash !== rottaIniziale || (silenziosa && !d.pronta)) return;
   if (silenziosa && aggiornaFilaContinuaHome(d)) {
     HOME = d; HOME_T = Date.now();
-    return;
+    return true;
   }
   if (!d.pronta) {
     if (d.errore) {
@@ -436,6 +435,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   collegaFile();
   if (window.avvisiHome) avvisiHome();
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
+  return true;
 }
 function avviaHero(ev) {
   let i = 0, toccoX = null;
@@ -646,7 +646,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
     if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)) disegnaStagioni();
     if (prossimo) puntoDaRiprendere(c => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), true);
     contenuto.scrollTo({ top: y, behavior: "instant" });
-    return;
+    return true;
   }
   sfondoApp(s.poster || s.sfondo);
   contenuto.innerHTML = `<div class="pagina">
@@ -685,6 +685,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
+  return true;
 }
 function disegnaStagioni() {
   const s = SERIE;
@@ -2888,8 +2889,7 @@ async function controllaVisione() {
     const d = await api("/api/visione");
     if (revisioneRotta !== REVISIONE_ROTTA || document.hidden || PLAYER) return;
     if (d.revisione !== ultimaRevisioneVisione) {
-      ultimaRevisioneVisione = d.revisione;
-      await homeAggiornataAlRitorno(true);
+      if (await homeAggiornataAlRitorno(true)) ultimaRevisioneVisione = d.revisione;
     } else await homeAggiornataAlRitorno();
   } catch (e) { /* mantiene l'ultima interfaccia disponibile */ }
   finally { richiestaVisione = false; }

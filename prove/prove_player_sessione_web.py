@@ -193,6 +193,39 @@ async function paginaSerie(id, opzioni) {
                                    capture_output=True, text=True, timeout=15)
         self.assertEqual(esito.returncode, 0, esito.stderr)
 
+    def test_revisione_visione_consumata_solo_dopo_refresh_riuscito(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        inizio = app.index("let ultimaRevisioneVisione")
+        fine = app.index("setInterval(controllaVisione,", inizio)
+        script = """
+const assert = require("node:assert/strict");
+const document = {hidden:false}, $ = () => null;
+const rotta = () => ({pagina:"serie"});
+let PLAYER = null, REVISIONE_ROTTA = 0, SALVATAGGI_VISTI = 0;
+const api = async () => ({revisione:"123"});
+let riuscito = false, tentativi = [];
+async function homeAggiornataAlRitorno(forza) { tentativi.push(forza); return riuscito; }
+""" + app[inizio:fine] + """
+(async () => {
+  await controllaVisione();
+  assert.equal(ultimaRevisioneVisione, null);
+  riuscito = true;
+  await controllaVisione();
+  assert.equal(ultimaRevisioneVisione, "123");
+  await controllaVisione();
+  assert.deepEqual(tentativi, [true, true, undefined]);
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_refresh_home_non_concorrente_e_scarta_rotta_obsoleta(self):
         node = shutil.which("node")
         if not node:

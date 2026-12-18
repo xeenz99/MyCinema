@@ -150,21 +150,27 @@ class Archivio:
         """Quello che hai guardato su Jellyfin: lo aggiungo ai visti del profilo originario."""
         from core import streaming, visti, profili
         contesto = profili.contesto_attivo()
+        attivita = None
         try:
             attivita = streaming.attivita_jellyfin(solo_lettura=True) if solo_lettura else streaming.attivita_jellyfin()
             if contesto != profili.contesto_attivo():
+                streaming.riprova_non_visti(attivita)
                 return 0
             # Titoli di coda confermati anche sotto il 90% della durata.
             if not solo_lettura and attivita and streaming.visti_ai_titoli_di_coda(attivita, logging.info):
+                streaming.riprova_non_visti(attivita)
                 attivita = streaming.attivita_jellyfin()
             with profili.mantieni_attivo():
                 if contesto != profili.contesto_attivo():
+                    streaming.riprova_non_visti(attivita)
                     return 0
                 if attivita is None:
                     return 0
+                nuovi = visti.unisci_jellyfin(attivita)
                 self.attivita = attivita
-                return visti.unisci_jellyfin(attivita)
+                return nuovi
         except Exception:
+            streaming.riprova_non_visti(attivita)
             logging.exception("jellyfin visti")
             return 0
 

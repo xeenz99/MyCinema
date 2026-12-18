@@ -1289,18 +1289,20 @@ def attivita_jellyfin(solo_lettura=False):
     campi_ripresa = campi + "&EnableTotalRecordCount=false"
     try:
         continua = _elementi([f"/Users/{uid}/Items/Resume?MediaTypes=Video&Limit=12&{campi_ripresa}",
-                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token, richiedi=richiedi)
+                              f"/UserItems/Resume?userId={uid}&MediaTypes=Video&Limit=12&{campi_ripresa}"], token, rigoroso=True, richiedi=richiedi)
     except RuntimeError:
-        continua = []
+        return None
     if not corrente():
         return None
     try:
-        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token, richiedi=richiedi)
+        prossimi = _elementi([f"/Shows/NextUp?userId={uid}&Limit=12&{campi_ripresa}"], token, rigoroso=True, richiedi=richiedi)
     except RuntimeError:
-        prossimi = []
+        return None
     # Resume può contenere due episodi parziali della stessa serie. Home e scheda
     # scelgono la prima voce, quindi deve essere la visione più recente.
     continua = sorted(continua, key=_ultima_riproduzione, reverse=True)
+    continua = [_voce(i) for i in continua]
+    prossimi = [_voce(i) for i in prossimi]
     if not corrente():
         return None
     non_visti = None
@@ -1313,8 +1315,8 @@ def attivita_jellyfin(solo_lettura=False):
                      if identificazioni.percorso_canonico(v.get("percorso") or "") not in da_riagganciare]
     if not corrente():
         return None
-    return {"visti": visti or [], "continua": [_voce(i) for i in continua],
-            "prossimi": [_voce(i) for i in prossimi], "non_visti": non_visti,
+    return {"visti": visti or [], "continua": continua,
+            "prossimi": prossimi, "non_visti": non_visti,
             "_contesto_profilo": contesto, "_server_attivita": server, "_utente_attivita": uid}
 
 
@@ -1495,7 +1497,19 @@ def _non_visti(uid, token, campi, chiave, richiedi=None, positivi=None):
                 if scadenza <= adesso:
                     _non_visti_ricordo.pop(k)
             _non_visti_ricordo[chiave] = adesso + NON_VISTI_OGNI_S
+            if positivi is not None:
+                _positivi_ricordo[chiave] = positivi
     return risultato
+
+
+def riprova_non_visti(attivita):
+    """Una lista non applicata al registro deve poter essere riletta subito."""
+    if attivita and attivita.get("non_visti") is not None:
+        contesto = attivita.get("_contesto_profilo")
+        if contesto is not None:
+            chiave = (attivita.get("_server_attivita"), contesto[0], attivita.get("_utente_attivita"))
+            with _non_visti_lock:
+                _non_visti_ricordo.pop(chiave, None)
 
 
 # --------------------------------------------------------------------------- Jellyfin: scheda video NVIDIA

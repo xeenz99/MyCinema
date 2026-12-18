@@ -106,6 +106,33 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertIs(archivio.attivita, prima)
             unisci.assert_not_called()
 
+    def test_riprese_incomplete_non_diventano_una_lista_vuota(self):
+        for risposte in ([RuntimeError("Resume non disponibile")],
+                         [[], RuntimeError("NextUp non disponibile")]):
+            with self.subTest(risposte=risposte), \
+                    patch.object(streaming, "_stati_visione", return_value=[]), \
+                    patch.object(streaming, "_elementi", side_effect=risposte) as elementi, \
+                    patch.object(streaming, "_non_visti") as non_visti:
+                self.assertIsNone(streaming.attivita_jellyfin())
+                self.assertTrue(all(c.kwargs["rigoroso"] for c in elementi.call_args_list))
+                non_visti.assert_not_called()
+
+    def test_archivio_non_pubblica_attivita_se_il_registro_non_si_salva(self):
+        from types import SimpleNamespace
+        from ui.pagine_media import Archivio
+        prima = {"continua": [episodio("vista", True)]}
+        archivio = SimpleNamespace(attivita=prima)
+        chiave = ("server", "A", "uid")
+        streaming._non_visti_ricordo[chiave] = 1000
+        attivita = {"continua": [], "non_visti": [], "_contesto_profilo": ("A", 1),
+                    "_server_attivita": "server", "_utente_attivita": "uid"}
+        with patch.object(streaming, "attivita_jellyfin", return_value=attivita), \
+                patch.object(visti, "unisci_jellyfin", side_effect=OSError("registro indisponibile")), \
+                patch.object(streaming.profili, "contesto_attivo", return_value=("A", 1)):
+            self.assertEqual(Archivio._leggi_jellyfin(archivio, solo_lettura=True), 0)
+            self.assertIs(archivio.attivita, prima)
+            self.assertNotIn(chiave, streaming._non_visti_ricordo)
+
     def test_aggiornamento_in_background_senza_riavvio_e_senza_doppie_richieste(self):
         import threading
         from types import SimpleNamespace
@@ -285,9 +312,9 @@ class ProveStoricoJellyfin(unittest.TestCase):
         chiave = ("server", "profilo", "uid")
         with patch.object(streaming, "_stati_visione", side_effect=[[], None, [non_vista]]) as leggi:
             self.assertEqual(streaming._non_visti("uid", "token", "", chiave, positivi={vista["id"]}), [])
-            self.assertIsNone(streaming._non_visti("uid", "token", "", chiave, positivi={vista["id"]}))
             self.assertIsNone(streaming._non_visti("uid", "token", "", chiave, positivi=set()))
             self.assertEqual(streaming._non_visti("uid", "token", "", chiave, positivi=set()), [non_vista])
+            self.assertIsNone(streaming._non_visti("uid", "token", "", chiave, positivi=set()))
             self.assertEqual(leggi.call_count, 3)
 
     def test_rimozione_da_jellyfin_non_cancella_episodio_archiviato(self):

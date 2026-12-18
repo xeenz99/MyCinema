@@ -2750,7 +2750,10 @@ setInterval(aggiornaHomeSilenziosa, 60000);
       const altezzaMinima = ambito !== document.body ? 40 : 32;
       if (controllo && (zona.width + 0.5 < 40 || zona.height + 0.5 < altezzaMinima))
         controlliPiccoli.push({ elemento: descrivi(el), larghezza: Math.round(zona.width), altezza: Math.round(zona.height),
-          testo: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40) });
+          testo: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40),
+          stile: { display: st.display, minHeight: st.minHeight, height: st.height, fontSize: st.fontSize,
+            flexShrink: st.flexShrink, transform: st.transform },
+          genitore: el.parentElement?.className });
       if (conTesto && !el.closest(".sr, .g-etichetta, .badge, .g-legenda-tag")) {
         const px = parseFloat(st.fontSize);
         if (Number.isFinite(px) && px < 12) testiPiccoli.push({ elemento: descrivi(el), px, testo: (el.textContent || "").trim().slice(0, 48) });
@@ -2768,18 +2771,37 @@ setInterval(aggiornaHomeSilenziosa, 60000);
     }
     const report = { viewport: { larghezza, altezza: document.documentElement.clientHeight },
       overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
-      elementiFuori, controlliPiccoli, testiPiccoli, misurePixel };
+      elementiFuori, controlliPiccoli, testiPiccoli, misurePixel,
+      diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,
+        font: document.fonts?.status, css: Boolean(document.querySelector('link[href="/app.css"]')?.sheet),
+        statoDocumento: document.readyState } };
     let pre = document.getElementById("misura");
     if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }
     pre.textContent = JSON.stringify(report);
   };
   window.addEventListener("DOMContentLoaded", () => {
     const player = parametri.get("foto_player") === "1";
+    const scadenza = Date.now() + 15000;
+    const nodoPronto = () => player ? document.querySelector(".player-web") :
+      !contenuto.querySelector(".scheletro-hero, :scope > .attesa") && contenuto.firstElementChild;
+    const stilePronto = () => Boolean(document.querySelector('link[href="/app.css"]')?.sheet)
+      && (!document.fonts || document.fonts.status === "loaded");
     function misuraQuandoPronta() {
-      const pronta = player ? document.querySelector(".player-web") :
-        contenuto.firstElementChild && !contenuto.querySelector(".scheletro-hero, :scope > .attesa");
-      if (pronta) setTimeout(misura, 650); // lascia terminare l'animazione di ingresso
-      else setTimeout(misuraQuandoPronta, 100);
+      const nodo = nodoPronto();
+      if (Date.now() >= scadenza) {
+        const pre = document.createElement("pre");
+        pre.id = "misura"; pre.hidden = true;
+        pre.textContent = JSON.stringify({ errore: "Pagina o stile non pronti per la misurazione",
+          dom: Boolean(nodo), css: Boolean(document.querySelector('link[href="/app.css"]')?.sheet),
+          font: document.fonts?.status });
+        document.body.appendChild(pre);
+      } else if (nodo && stilePronto()) {
+        // Mantiene l'attesa dell'animazione e ricontrolla il nodo dopo il layout.
+        setTimeout(() => {
+          if (nodo === nodoPronto() && stilePronto()) misura();
+          else misuraQuandoPronta();
+        }, 650);
+      } else setTimeout(misuraQuandoPronta, 100);
     }
     misuraQuandoPronta();
   }, { once: true });

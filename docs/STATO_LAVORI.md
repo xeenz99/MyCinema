@@ -28,6 +28,9 @@
 
 - Home aggiornata soltanto nella fila Continua, senza ricostruire carosello o altre righe. Focus e scroll ripristinati; osservatore della riga precedente scollegato. Due prove Node e una prova DOM Edge reale isolate superate (identità nodi, scroll, focus, vuoto/pieno). Rimossa dal quadro temporaneo la voce storico Attack on Titan già confermata dall'utente, conservato il resoconto.
 
+- Recupero pendenti: scelta P1 applicata a dati reali GET e presenza file in sola lettura propone E07, senza alterare E01. Pausa seek P4 verificata in Edge con video WebM sintetico: passa pausa, rilascio e annullamento quando già in pausa. Voce P4 rimossa dal quadro, storico conservato. Android/TV restano i collaudi utente già confermati.
+- 390 px: attende CSS/font e medesimo nodo dopo animazione, aggiunge stile calcolato in caso di controllo piccolo. Edge locale: 29 pagine, player e mutazione Raccolta verdi; 27 pagine telefono verificate. Intermittenza non riprodotta; soglie e workflow invariati. CI da acquisire.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

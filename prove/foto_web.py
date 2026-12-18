@@ -804,7 +804,9 @@ if MISURE:
                 for selettore in (".filtri button", ".chip-generi button"):
                     piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]
                     if piccoli: errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
-            if errori: raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori))
+            if errori:
+                raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori) +
+                                 f" | diagnostica: {dati.get('diagnostica')}")
             print("responsive", chiave, "OK")
 
 if MISURE_390:

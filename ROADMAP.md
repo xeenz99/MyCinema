@@ -8,10 +8,9 @@
 | Priorità | Correzione | Stato e prossimo passo |
 |---|---|---|
 | P1 | Attack on Titan: ripresa episodio errato | Collaudo 01:50: Jellyfin TV mostra E05 prima di E01 (quest'ultimo con spunta visto); scheda MyCinema propone E01, 4 min residui. GET conferma E01 visto residuo e NextUp E07; scelta condivisa privilegia ripresa non conclusa o NextUp, conserva riprese residue. 7 regressioni locali verdi; CI e riscontro interfaccia pendenti. |
-| P1 | Dexter in Continua a guardare | CI verde; filtro applicato alla risposta GET reale esclude Dexter. Verifica UI pendente. |
+| P1 | Dexter in Continua a guardare | CI verde; filtro applicato alla risposta GET reale esclude Dexter. Filtro confermato con dati GET reali; verifica UI della prossima beta pendente. |
 | P2 | Ritardo Home e flash grafico | Aggiornamento parziale della sola fila Continua; preservati carosello, scroll e focus. Regressione DOM Edge locale verde; CI e riscontro sul dispositivo pendenti. |
-| P2 | Intermittenza grafica 390 px | Retry CI 50186238952 verde; misuratore e CSS localizzati. Pendente Codex: riproduzione e diagnostica stile/layout, senza ridurre soglie. |
-| P4 | Pausa durante trascinamento | CI cumulativa verde al retry; collaudo reale pendente. |
+| P2 | Intermittenza grafica 390 px | Retry CI verde. Attesa stile/font e stabilità del nodo, diagnostica stile calcolato. 29 pagine, player e mutazione a 390 px verdi in Edge locale; causa intermittente non riprodotta, CI pendente. |
 
 Rimuovere le voci dopo risoluzione e collaudo, mantenendo lo storico sottostante. Durante la visione Jellyfin eseguire solo verifiche non invasive; recuperare i collaudi fisici al prossimo avvio di Codex compatibile.
 
@@ -44,6 +43,8 @@ Jellyfin domestico in sola lettura ha restituito S01E01 a 304 s in Resume e S01E
 | P2 | Death Note appare in Continua a guardare con ritardo | Corretto il timer Home che aggiornava solo la cache. Refresh non concorrente e silenzioso. Prove Node e [CI](https://github.com/xeenz99/MyCinema/actions/runs/50186129727) verdi; ritardo effettivo ancora da misurare. |
 | P2 | Flash grafico ancora presente dopo chiusura e ritorno in primo piano | Home aggiornata senza azzerare lo scroll, con risposte obsolete scartate. Verifica grafica pendente. Correzione del salto scroll già confermata. |
 | P4 | Mettere in pausa temporaneamente il video durante il trascinamento della barra | Implementata pausa con ripresa soltanto se era attiva e stessa sessione. Prove pointercancel e autoplay verdi in locale. [CI cumulativa](https://github.com/xeenz99/MyCinema/actions/runs/50186238952) fallita solo a 390 px per Correggi identificazione alto 21 px. Ripetere solo il job fallito; nessun controllo indebolito. |
+
+**Esito collaudo isolato 18/12:** pausa seek verificata con video WebM sintetico reale in Edge (pausa durante pressione, ripresa al rilascio, nessuna ripresa se già in pausa); CI precedente verde al retry. Voce rimossa dal quadro temporaneo. Colloquio con Jellyfin esclusivamente GET: la scelta aggiornata propone S01E07 con i file disponibili, preservando E01.
 
 ## Necessario per la 1.8.0 stabile
 

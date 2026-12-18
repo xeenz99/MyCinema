@@ -1,4 +1,4 @@
-"""Casi conservativi del prototipo; non sostituiscono la CI end-to-end."""
+"""Regressioni di selezione CI, copertura e fallback per le candidate."""
 import subprocess
 import sys
 import tempfile
@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from prove.selettore_sviluppo import GRUPPI, piano_git, percorsi_git, seleziona
+from prove.selettore_sviluppo import GRUPPI, GRAFICA, aggiungi_gruppi, piano_git, percorsi_git, seleziona
 
 
 class ProveSelettoreSviluppo(unittest.TestCase):
@@ -32,28 +32,43 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                                        "restore", "settings", "sqlite"),
                                    ("screen", "web", "giro", "adb"))
 
-    def test_player_anche_browser_e_storico(self):
+    def test_player_funzionale_e_storico_senza_edge(self):
         for file in ("prove/prove_player.py", "prove/prove_player_sessione_web.py",
                      "prove/prove_passaggio_episodio.py"):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
-                self.assert_gruppi(p, ("web", "giro", "sync", "lifecycle", "cleanup",
-                                       "backup", "restore", "sqlite"))
+                self.assert_gruppi(p, ("web_security", "sync", "lifecycle", "cleanup",
+                                       "backup", "restore", "sqlite"), GRAFICA)
 
-    def test_player_applicativo_conserva_integrazione_completa(self):
-        self.assert_full(seleziona(["core/player.py"]))
+    def test_player_applicativo_conserva_integrazione_pertinente(self):
+        for file in ("core/player.py", "core/streaming.py"):
+            p = seleziona([file])
+            self.assertFalse(p["full"])
+            self.assert_gruppi(p, ("web_security", "sync", "lifecycle", "cleanup", "sqlite"), GRAFICA)
 
-    def test_accessi_e_profili_full_per_dipendenze_condivise(self):
-        for file in ("core/credenziali.py", "core/profili.py", "core/ui_web.py",
-                     "core/percorsi_profili.py", "prove/prove_sicurezza_ui_web.py"):
+    def test_accessi_e_profili_conservano_sicurezza_senza_grafica(self):
+        for file in ("core/credenziali.py", "core/profili.py", "core/percorsi_profili.py"):
             with self.subTest(file=file):
-                self.assert_full(seleziona([file]))
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, ("web_security", "web_tailscale", "lifecycle", "backup", "restore"), GRAFICA)
+        self.assert_gruppi(seleziona(["prove/prove_sicurezza_ui_web.py"]), ("web_security",),
+                           GRUPPI - {"web_security"})
+        self.assert_gruppi(seleziona(["core/ui_web.py"]), GRAFICA | {"web_security"})
 
-    def test_database_e_backup_applicativi_full(self):
+    def test_database_e_backup_conservano_integrita_e_ripristino(self):
         for file in ("core/archivio_db.py", "core/backup.py", "core/migrazione.py"):
             with self.subTest(file=file):
-                self.assert_full(seleziona([file]))
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, ("backup", "restore", "sqlite", "settings", "lifecycle"), GRAFICA)
+
+    def test_tmdb_e_media_conservano_dati_e_funzioni_web(self):
+        for file in ("core/tmdb.py", "core/media.py", "core/identificazioni.py", "core/catalogo.py"):
+            p = seleziona([file])
+            self.assertFalse(p["full"])
+            self.assert_gruppi(p, ("backup", "restore", "sqlite", "sync", "cleanup", "web_generi"), GRAFICA)
 
     def test_modifica_sola_prova_backup_mirata(self):
         for file in ("prove/prove_backup.py", "prove/prove_ripristino.py",
@@ -68,10 +83,13 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         for file in ("ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css",
                      "ui_web/traduzioni/en.json", "core/lingua.py", "ui/finestra.py"):
             with self.subTest(file=file):
-                self.assert_full(seleziona([file]))
+                p = seleziona([file])
+                self.assertFalse(p["full"])
+                self.assert_gruppi(p, GRAFICA)
+        self.assert_gruppi(seleziona(["ui_web/app.css"]), GRAFICA, ("web_security", "web_tailscale"))
 
     def test_android_e_installer(self):
-        self.assert_full(seleziona(["core/android.py"]))
+        self.assert_gruppi(seleziona(["core/android.py"]), ("adb", "collection", "restore", "web_security"), GRAFICA)
         self.assert_full(seleziona(["android/app/build.gradle"]), completa=True)
         self.assert_full(seleziona(["installer/MyCinema.iss"]), completa=True)
 
@@ -97,6 +115,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assert_full(seleziona(["core/visti.py"], manuale=True), completa=True)
         self.assert_full(seleziona(["core/visti.py"], base_valida=False), completa=True)
         self.assert_full(seleziona([]), completa=True)
+
+    def test_gruppi_manuali_solo_aggiuntivi(self):
+        iniziale = seleziona(["core/visti.py"])
+        p = aggiungi_gruppi(iniziale, "web_security,web_security")
+        self.assert_gruppi(p, ("web_security", "sync", "restore"), GRAFICA)
+        self.assertEqual(p, aggiungi_gruppi(p, ""))
+        self.assert_gruppi(aggiungi_gruppi(p, "web"), ("web", "screen", "web_security"))
+        with self.assertRaises(ValueError):
+            aggiungi_gruppi(p, "-sync")
+        self.assert_full(aggiungi_gruppi(seleziona([], manuale=True), "web_security"), completa=True)
 
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
@@ -146,6 +174,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             p, file = piano_git(base, misto, cwd=root)
             self.assertFalse(p["full"])
             self.assert_gruppi(p, ("sync", "collection", "cleanup"))
+            self.assert_full(piano_git(misto, base, cwd=root)[0], completa=True)
             scrivi("prove/prove_nuovo.py", "ignoto")
             ignoto = commit()
             self.assert_full(piano_git(base, ignoto, cwd=root)[0])

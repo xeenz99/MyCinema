@@ -1,23 +1,25 @@
-"""Selettore conservativo di sviluppo, sperimentale sul ramo di audit.
-
-Le verifiche unitarie Windows restano sempre attive. I gruppi indicano gli
-step aggiuntivi del workflow prove.yml, non singoli test da escludere.
-I componenti condivisi o sconosciuti richiedono il collaudo completo.
-"""
+"""Piano CI per diff verificati, con fallback integrale e gate candidata invariato."""
+import ast
+import json
 import os
 import re
 import subprocess
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 GRUPPI = frozenset({
     "tecnico", "sync", "adb", "lifecycle", "backup", "restore",
     "settings", "cleanup", "collection", "sqlite", "screen", "web", "giro",
+    "web_security", "web_tailscale", "web_generi",
 })
 DATI = frozenset({"backup", "restore", "settings", "sqlite"})
 STORICO = DATI | {"sync", "lifecycle", "cleanup"}
-PLAYER = STORICO | {"web", "giro"}
-PROFILI = GRUPPI  # sessioni, credenziali e dati sono dipendenze condivise
-ANDROID = GRUPPI  # mantiene tutti i controlli funzionali e grafici
+SICUREZZA_WEB = frozenset({"web_security", "web_tailscale"})
+GRAFICA = frozenset({"screen", "web", "giro"})
+PLAYER = STORICO | SICUREZZA_WEB
+PROFILI = PLAYER | {"tecnico"}
+ANDROID = STORICO | SICUREZZA_WEB | {"adb", "collection"}
+LIBRERIA = STORICO | {"collection", "web_generi"}
+WEB = PLAYER | GRAFICA | {"web_generi", "tecnico"}
 MATRICE = {}
 
 
@@ -35,40 +37,75 @@ _registra(PLAYER,
     "prove/prove_player.py", "prove/prove_player_sessione_web.py",
     "prove/prove_passaggio_episodio.py", "prove/prove_ripresa_episodio.py",
     "prove/prove_titoli_coda.py")
-_registra(GRUPPI, "core/player.py")  # integrazione e responsive 412 completi
+_registra(PLAYER, "core/player.py", "core/streaming.py")
 _registra(PROFILI,
     "core/credenziali.py", "core/profili.py", "core/percorsi_profili.py",
-    "core/impostazioni.py", "core/streaming.py", "core/ui_web.py",
-    "core/ui_web_pagine.py", "prove/prove_autenticazione_profili.py",
+    "core/impostazioni.py", "prove/prove_autenticazione_profili.py",
     "prove/prove_credenziali.py", "prove/prove_profili.py",
     "prove/prove_percorsi_profili.py", "prove/prove_profili_web.py",
     "prove/prove_ui_profili.py", "prove/prove_impostazioni_profili.py",
-    "prove/prove_sicurezza_ui_web.py", "prove/prove_sicurezza_telefono_link.py",
+    "prove/prove_sicurezza_telefono_link.py",
     "prove/prove_impostazioni.py", "prove/prove_ciclo_vita.py",
-    "core/ciclo_vita.py", "MyCinema.py")
+    "core/ciclo_vita.py")
+_registra(WEB, "core/ui_web.py", "core/ui_web_pagine.py", "ui_web/app.js",
+    "ui_web/pagine.js", "ui_web/index.html", "ui_web/accedi.html")
+_registra(GRAFICA | {"web_generi"}, "ui_web/app.css", "ui_web/tema_jellyfin.css",
+    "prove/prove_accessibilita_web.py", "prove/foto_web.py",
+    "prove/unisci_foto_web.py", "prove/prove_unisci_foto_web.py")
+_registra(GRAFICA, "prove/schermo.py", "ui/finestra.py", "ui/tema.py",
+    "core/cornice_web.py", "prove/prove_cornice_web.py", "prove/prove_schermo_intero_pc.py")
+_registra(LIBRERIA | GRAFICA, "ui/pagine_media.py")
+_registra(PROFILI | GRAFICA, "ui/impostazioni.py", "MyCinema.py")
+_registra(ANDROID | GRAFICA, "ui/sincronizza_ui.py")
 _registra(DATI | {"lifecycle"},
     "prove/prove_backup.py", "prove/prove_ripristino.py",
-    "prove/prove_archivio_db.py")
-_registra(GRUPPI,
-    "core/backup.py", "core/archivio_db.py", "core/migrazione.py",
-    "core/catalogo.py", "core/media.py", "core/identificazioni.py",
-    "core/rinomina_identificazione.py", "core/tailscale.py",
-    "core/lingua.py", "prove/prove_tailscale.py",
-    "prove/prove_generi.py", "prove/prove_windows.py",
-    "prove/prove_sincronia.py", "prove/prove_rollback.py",
-    "prove/prove_tecnico_beta3.py", "prove/prove_sintassi.py",
-    "prove/prove_accessibilita_web.py", "prove/foto_web.py", "prove/schermo.py",
+    "prove/prove_archivio_db.py", "core/backup.py", "core/archivio_db.py",
+    "core/migrazione.py", "prove/prove_migrazione.py")
+_registra(LIBRERIA, "core/catalogo.py", "core/media.py", "core/identificazioni.py",
+    "core/rinomina_identificazione.py", "core/tmdb.py", "prove/prove_catalogo.py",
+    "prove/prove_identificazione_tmdb.py", "prove/prove_arrivo_jellyfin.py",
+    "prove/prove_uscite_extra.py", "prove/prove_stati_locandine.py",
+    "prove/prove_archivio.py", "prove/prove_cronologia_copertine.py",
+    "prove/prove_persona.py", "prove/prove_consigli.py", "prove/prove_cerca_globale.py")
+_registra(SICUREZZA_WEB, "core/tailscale.py", "core/fuori_casa.py", "ui_web/sw.js",
+    "ui_web/manifest.json", "prove/prove_tailscale.py")
+_registra({"web_security"}, "prove/prove_sicurezza_ui_web.py")
+_registra({"web_generi"}, "core/generi.py", "prove/prove_generi.py", "prove/prove_generi_italiano.py")
+_registra(GRAFICA | {"web_generi"}, "core/lingua.py",
     "prove/controlla_traduzioni.py", "prove/prove_cataloghi_it_en.py",
-    "prove/prove_lingua_client_web.py", "prove/prove_vendor.py")
+    "prove/prove_lingua_client_web.py", "ui_web/traduzioni/it.json", "ui_web/traduzioni/en.json")
+_registra(GRAFICA | SICUREZZA_WEB, "prove/prove_vendor.py")
+_registra(GRUPPI, "prove/prove_windows.py")
+_registra({"tecnico"}, "prove/prove_rollback.py", "prove/prove_tecnico_beta3.py",
+    "core/rollback.py", "core/aggiornamenti.py", "core/recupero_aggiornamento.py",
+    "prove/prove_versioni.py", "prove/prove_limite_aggiornamenti.py", "prove/prove_avviso_beta.py")
+_registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py",
     "prove/prove_ripresa_android.py")
 _registra(STORICO,
     "prove/prove_pulizia_visti.py", "prove/prove_residui_serie.py",
-    "prove/prove_pulizia_rimandata.py")
+    "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",
+    "core/visti_telefono.py", "prove/prove_visti_telefono.py", "core/statistiche.py",
+    "prove/prove_statistiche.py", "prove/prove_riposo_minuti.py")
 _registra(DATI | {"collection", "lifecycle"},
-    "prove/prove_raccolta.py")
-_registra(GRUPPI, "core/raccolta.py", "core/pulizia_visti.py")
+    "prove/prove_raccolta.py", "core/raccolta.py")
+_registra(set(), "prove/prove_sintassi.py", "prove/prove_selettore_sviluppo.py",
+    "core/diagnostica.py", "prove/prove_diagnostica.py", "core/monitor_risorse.py",
+    "prove/prove_monitor_risorse.py", "core/analisi_spazio.py", "prove/prove_analisi_spazio.py",
+    "prove/prove_centro_controllo.py")
+
+# Script eseguiti dai gruppi di integrazione: in sviluppo non ripetere gli stessi unittest.
+SCRIPT_GRUPPI = {
+    "tecnico": {"prove_rollback", "prove_tecnico_beta3"},
+    "adb": {"prove_android"},
+    "lifecycle": {"prove_ciclo_vita", "prove_ui_profili", "prove_profili", "prove_percorsi_profili"},
+    "backup": {"prove_backup"}, "restore": {"prove_ripristino"},
+    "settings": {"prove_impostazioni"}, "cleanup": {"prove_pulizia_visti"},
+    "collection": {"prove_raccolta"}, "sqlite": {"prove_archivio_db"},
+    "sync": {"prove_sincronia"}, "web_security": {"prove_sicurezza_ui_web"},
+    "web_tailscale": {"prove_tailscale"}, "web_generi": {"prove_generi"},
+}
 
 
 def _percorso_valido(percorso):
@@ -133,6 +170,8 @@ def percorsi_git(base, head, *, cwd=None):
     if not all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "")
                and x != "0" * 40 for x in (base, head)):
         raise ValueError("Commit non valido")
+    subprocess.run(["git", "merge-base", "--is-ancestor", base, head],
+                   cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
     esito = subprocess.run(
         ["git", "diff", "--no-renames", "--name-only", "-z", base, head, "--"],
         cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -156,6 +195,88 @@ def piano_git(base, head, *, completa=False, cwd=None):
     return seleziona(percorsi), percorsi
 
 
+def aggiungi_gruppi(piano, richiesti):
+    gruppi = {g.strip() for g in richiesti.split(",") if g.strip()}
+    if gruppi - GRUPPI:
+        raise ValueError("Gruppi CI sconosciuti")
+    if gruppi & {"web", "giro"}:
+        gruppi.add("screen")
+    elif "screen" in gruppi:
+        gruppi.add("web")
+    return {**piano, **dict.fromkeys(gruppi, True)}
+
+
+def _modulo(percorso):
+    return percorso.removesuffix(".py").replace("/", ".").removesuffix(".__init__")
+
+
+def _dipendenze_python(testo, modulo):
+    """Import diretti, anche locali alle funzioni, e riferimenti qualificati dei mock."""
+    dipendenze = set()
+    if modulo not in {"prove.selettore_sviluppo", "prove.prove_selettore_sviluppo"}:
+        dipendenze.update(re.findall(r"\b(?:core|ui|prove)\.[a-zA-Z_]\w*", testo))
+        dipendenze.update(m.replace("/", ".") for m in
+                          re.findall(r"\b(?:core|ui|prove)/[a-zA-Z_]\w*(?=\.py\b)", testo))
+    for nodo in ast.walk(ast.parse(testo)):
+        if isinstance(nodo, ast.Import):
+            dipendenze.update(n.name for n in nodo.names)
+        elif isinstance(nodo, ast.ImportFrom):
+            padre = nodo.module or ""
+            if nodo.level:
+                parti = modulo.split(".")[:-nodo.level]
+                padre = ".".join(parti + ([padre] if padre else []))
+            dipendenze.add(padre)
+            dipendenze.update(f"{padre}.{n.name}" for n in nodo.names)
+    return dipendenze
+
+
+def prove_selezionate(percorsi, piano, radice):
+    """Seleziona gli unittest per dipendenza transitiva e riferimenti agli asset.
+
+    La suite completa mantiene la stessa scoperta automatica. In sviluppo gli
+    script già eseguiti da uno step di integrazione sono contati una sola volta.
+    """
+    radice = Path(radice)
+    sorgenti = [*radice.glob("core/*.py"), *radice.glob("ui/*.py"),
+                *radice.glob("prove/*.py"), *radice.glob("*.py")]
+    testi = {_modulo(f.relative_to(radice).as_posix()): f.read_text(encoding="utf-8-sig")
+             for f in sorgenti}
+    unitari = {m for m, t in testi.items() if m.startswith("prove.prove_")
+               and "unittest.TestCase" in t and '__name__ == "__main__"' in t}
+    if piano["full"]:
+        return sorted(unitari), []
+    cambiati = {p for p in percorsi if not _documentazione(p)}
+    if not cambiati:
+        return [], []
+    coinvolti = {_modulo(p) for p in cambiati if p.endswith(".py")}
+    dipendenze = {m: _dipendenze_python(t, m) for m, t in testi.items()}
+    # L'insieme cresce anche attraverso import indiretti: un test di Dati può
+    # dipendere dal player, dall'archivio o dalle credenziali senza importarli.
+    while True:
+        nuovi = {m for m, deps in dipendenze.items() if deps & coinvolti} - coinvolti
+        if not nuovi:
+            break
+        coinvolti.update(nuovi)
+    eseguibili = {m for m, t in testi.items() if m.startswith("prove.prove_")
+                  and '__name__ == "__main__"' in t} | {"prove.controlla_traduzioni"}
+    selezionati = eseguibili & coinvolti
+    asset = {PurePosixPath(p).name for p in cambiati if not p.endswith(".py")}
+    selezionati.update(m for m in eseguibili if m in testi and m != "prove.prove_selettore_sviluppo"
+                        and any(a in testi[m] for a in asset))
+    if any(p.startswith("ui_web/traduzioni/") for p in cambiati):
+        selezionati.update({"prove.prove_cataloghi_it_en", "prove.prove_lingua_client_web"} & unitari)
+    if cambiati & {"core/player.py", "core/streaming.py", "core/ui_web.py"}:
+        selezionati.update({"prove.prove_player_sessione_web", "prove.prove_passaggio_episodio"} & unitari)
+    if any(p.endswith(".py") for p in cambiati):
+        selezionati.update({"prove.prove_sintassi"} & unitari)
+    if piano["web_security"]:
+        selezionati.add("prove.prove_diagnostica")
+    gia_eseguiti = {f"prove.{m}" for gruppo, moduli in SCRIPT_GRUPPI.items()
+                    if piano[gruppo] for m in moduli}
+    selezionati -= gia_eseguiti | {"prove.prove_windows"}
+    return sorted(selezionati & unitari), sorted(selezionati - unitari)
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -164,15 +285,20 @@ def main():
         os.environ.get("BASE"), os.environ.get("GITHUB_SHA"),
         completa=completa == "true",
     )
-    # Il flag candidata originale è prodotto dallo step piano; non viene
-    # sovrascritto da questa funzione. Un diff incerto impone almeno full.
+    piano = aggiungi_gruppi(piano, os.environ.get("GRUPPI_AGGIUNTIVI", ""))
+    unitari, script = prove_selezionate(percorsi, piano, Path(__file__).resolve().parents[1])
+    esegui = bool(unitari or script or any(piano[g] for g in GRUPPI))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as uscita:
         for nome, valore in piano.items():
-            if nome != "completa":
-                uscita.write(f"{nome}={str(valore).lower()}\n")
+            uscita.write(f"{nome}={str(valore).lower()}\n")
+        uscita.write(f"unitari={json.dumps(unitari)}\n")
+        uscita.write(f"script={json.dumps(script)}\n")
+        uscita.write(f"esegui={str(esegui).lower()}\n")
     print(f"Suite completa: {piano['full']}")
     print(f"File modificati: {percorsi!r}")
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
+    print("Unittest:", ", ".join(unitari))
+    print("Script:", ", ".join(script))
     return 0
 
 

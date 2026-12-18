@@ -127,3 +127,6 @@ Regola obbligatoria per ChatGPT e Codex: durante ogni sessione di prove valutare
 
 
 A ogni richiesta «R» o «roadmap», mostra in cima il lavoro effettivamente in corso, il checkpoint esatto, i passaggi completati e residui, gli impedimenti e il prossimo passo. Distingui l’avanzamento dell’attività corrente da quello della roadmap generale; usa percentuali soltanto se verificabili.
+
+
+Quando ChatGPT incontra un impedimento tecnico non superabile con gli strumenti disponibili, registra subito in STATO_LAVORI.md il pendente prioritario per il prossimo avvio di Codex, con evidenze e prossimo passo, e prosegue nello stesso turno con attività compatibili senza attendere un altro V. Prima di fornire i comandi di avvio Codex, chiedere se è in corso una visione domestica e dare priorità ai pendenti compatibili.

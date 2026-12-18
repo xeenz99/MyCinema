@@ -120,7 +120,8 @@ class ProveStoricoJellyfin(unittest.TestCase):
             lavori.append(fn)
             return object()
 
-        def leggi():
+        def leggi(solo_lettura=False):
+            self.assertTrue(solo_lettura)
             archivio.attivita = {"continua": [{"serie": "Mr. Robot", "posizione_s": 900}]}
             return 0
 

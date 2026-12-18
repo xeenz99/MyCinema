@@ -1230,7 +1230,7 @@ def _stati_visione(uid, token, campi, visto, richiedi=None):
     return None
 
 
-def attivita_jellyfin():
+def attivita_jellyfin(solo_lettura=False):
     """Quello che hai guardato con Jellyfin (TV, telefono, browser).
     Restituisce {"visti": [...], "continua": [...], "prossimi": [...]} oppure None se Jellyfin non c'è."""
     from core import identificazioni
@@ -1258,7 +1258,11 @@ def attivita_jellyfin():
     if not uid or not corrente():
         return None
     try:
-        da_riagganciare = _ripristina_progressi_rinomina(uid, token, richiedi=richiedi)
+        if solo_lettura:
+            da_riagganciare = {identificazioni.percorso_canonico(v["destinazione"])
+                               for v in identificazioni.progressi_da_ripristinare() if v["utente"] == uid}
+        else:
+            da_riagganciare = _ripristina_progressi_rinomina(uid, token, richiedi=richiedi)
     except (OSError, ValueError, RuntimeError):
         # Non importare un elenco «non visti» incompleto mentre è pendente un trasferimento.
         da_riagganciare = None
@@ -1308,7 +1312,7 @@ SYNC_PROFILI_OGNI_S = 300
 
 def _sincronizza_profilo_non_attivo(profilo_id, stop=None):
     """Riconcilia lo storico di un account registrato, senza cambiare profilo."""
-    from core import visti
+    from core import identificazioni, visti
 
     def credenziale():
         profilo = next((p for p in profili.elenco() if p["id"] == profilo_id), None)
@@ -1349,8 +1353,16 @@ def _sincronizza_profilo_non_attivo(profilo_id, stop=None):
     inventario = _stati_visione(uid, token, campi, visto=True, richiedi=richiedi)
     if inventario is None or not valida():
         return 0
-    non_visti = _non_visti(uid, token, campi, (server, profilo_id, uid),
-                           richiedi=richiedi, positivi={v["id"] for v in inventario})
+    non_visti = None
+    try:
+        pendenti = {identificazioni.percorso_canonico(v["destinazione"])
+                    for v in identificazioni.progressi_da_ripristinare() if v["utente"] == uid}
+        non_visti = _non_visti(uid, token, campi, (server, profilo_id, uid),
+                               richiedi=richiedi, positivi={v["id"] for v in inventario})
+        if non_visti and pendenti:
+            non_visti = [v for v in non_visti if identificazioni.percorso_canonico(v.get("percorso") or "") not in pendenti]
+    except (OSError, ValueError, RuntimeError):
+        pass  # importazione positiva sicura; sottrazioni sospese
     if not valida():
         return 0
     return visti.unisci_jellyfin({"visti": inventario, "non_visti": non_visti},

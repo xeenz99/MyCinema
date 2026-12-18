@@ -146,16 +146,16 @@ class Archivio:
         ciclo_vita.avvia_thread(self.app, stop, lavora, nome="caricamento-libreria")
 
 
-    def _leggi_jellyfin(self):
+    def _leggi_jellyfin(self, solo_lettura=False):
         """Quello che hai guardato su Jellyfin: lo aggiungo ai visti del profilo originario."""
         from core import streaming, visti, profili
         contesto = profili.contesto_attivo()
         try:
-            attivita = streaming.attivita_jellyfin()
+            attivita = streaming.attivita_jellyfin(solo_lettura=True) if solo_lettura else streaming.attivita_jellyfin()
             if contesto != profili.contesto_attivo():
                 return 0
             # Titoli di coda confermati anche sotto il 90% della durata.
-            if attivita and streaming.visti_ai_titoli_di_coda(attivita, logging.info):
+            if not solo_lettura and attivita and streaming.visti_ai_titoli_di_coda(attivita, logging.info):
                 attivita = streaming.attivita_jellyfin()
             with profili.mantieni_attivo():
                 if contesto != profili.contesto_attivo():
@@ -187,9 +187,12 @@ class Archivio:
             try:
                 if not preso or (stop is not None and stop.is_set()):
                     return
-                from core import attivita as reg
-                with reg.lavoro("Jellyfin: aggiorno i visti"):
+                if intervallo:
                     lavora_davvero()
+                else:
+                    from core import attivita as reg
+                    with reg.lavoro("Jellyfin: aggiorno i visti"):
+                        lavora_davvero()
             finally:
                 if preso and blocco_player is not None:
                     blocco_player.release()
@@ -201,11 +204,14 @@ class Archivio:
             from core import profili
             contesto = profili.contesto_attivo()
             prima = self.attivita
-            nuovi = self._leggi_jellyfin()
+            nuovi = self._leggi_jellyfin(solo_lettura=True) if intervallo else self._leggi_jellyfin()
             if contesto != profili.contesto_attivo() or (stop is not None and stop.is_set()):
                 return
             if nuovi:
-                cancella_in_automatico(self.app, stop=stop)
+                if intervallo:
+                    self.app._pulizia_in_attesa = True
+                else:
+                    cancella_in_automatico(self.app, stop=stop)
             if stop is not None and stop.is_set():
                 return
             if nuovi or sempre or prima != self.attivita:
@@ -214,7 +220,7 @@ class Archivio:
                 for fn in list(self.ascoltatori):
                     if stop is None or not stop.is_set():
                         self.app.after(0, fn)
-            if stop is None or not stop.is_set():
+            if not intervallo and (stop is None or not stop.is_set()):
                 controlla_pulizia(self.app)
         try:
             if ciclo_vita.avvia_thread(self.app, stop, lavora, nome="aggiornamento-visti") is None:

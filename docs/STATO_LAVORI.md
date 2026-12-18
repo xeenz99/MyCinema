@@ -15,8 +15,8 @@
 
 - Retry CI 50186238952: 7/7 job eseguiti verdi, APK e installer esclusi. Intermittenza 390 px non risolta.
 - Analizzato `prove/foto_web.py`: viewport verificato, controlli dimensionali e mutazione Raccolta conservati. Misuratore JS non ancora localizzato; ricerca disponibile limitata al ramo predefinito.
-- Pendente prioritario Codex: localizzare il misuratore sul checkout hardening, verificare CSS e prontezza DOM/font, riprodurre in ambiente isolato e aggiungere diagnostica/regressione senza ridurre soglie né alterare workflow. Nessuna prova domestica durante visione.
-- Prossimo passo ChatGPT: riesame indipendente delle correzioni già integrate; mantenere i collaudi fisici pendenti. Nessuna nuova beta autorizzata.
+- Pendente prioritario Codex: misuratore localizzato in `ui_web/app.js` (verificaResponsive), attesa fissa 650 ms dopo presenza DOM; CSS `ui_web/app.css` contiene `.scheda-info .azioni .b { min-height: 44px; }` in regola mobile. Riprodurre 390 px, acquisire stile calcolato e stato font/layout, distinguere difetto reale da misura prematura; causa non confermata. Nessuna riduzione soglie o modifica workflow. Nessuna prova domestica durante visione.
+- Riesame diff Dexter, Home e seek svolto; Home ricostruisce tutto il DOM anche quando cambia solo Continua a guardare. Prossimo passo: verificare aggiornamento parziale preservando carosello e scroll; mantenere collaudi fisici pendenti. Nessuna nuova beta autorizzata.
 
 ### Consegne precedenti
 

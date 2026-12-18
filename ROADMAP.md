@@ -28,13 +28,13 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P2.01 | Diagnostica player e TV | D | Parziale: diagnostica e protezioni esistenti, nuova verifica TV fisica mancante. |
 | P2.02 | Fullscreen Safari iPhone | D | Parziale: fallback webkitEnterFullscreen, prova fisica iPhone pendente. |
 | P2.03 | Sincronizzazione lingua | E | Integrata sincronizzazione tramite stato e rispetto della riproduzione, test esistenti verdi; verifica interdispositivo pendente. |
-| P2.04 | Overlay caricamento/Riprova/player | D | Parziale: esclusione comandi in errore e callback vecchi; fixture corretta db2f1f1, ripetere CI. |
+| P2.04 | Overlay caricamento/Riprova/player | D | Validazione automatica completata: fixture corretta db2f1f1; 129bfc6 isola anche l'errore dopo chiusura asincrona di un flusso sostituito. 12 prove player locali e CI ff13c62 verde. Riscontro fisico pendente. |
 | P2.05 | Flash Home e scheda serie | D | Parziale: nuove revisioni silenziose; controllare flash e scroll in CI e su dispositivi. |
 | P2.06 | Intermittenza UI 390 px | E | CI beta.19 390 verde; monitorare nuova suite senza ridurre copertura. |
 | P2.07 | Conteggio episodi futuri | E | Parziale: 61e279e; ultimo episodio trasmesso, conteggi e archivio TMDB, test 22/23 verdi localmente. Riesame concorrenza archivio e CI pendenti. |
 | P2.08 | Selezione blu e drag PC | D | Parziale: d141e1b; user-select e dragstart bloccati, verifica grafica/PC pendente. |
 | P2.09 | PiP Windows indipendente | D | Parziale: 61e279e; PiP video standard e fallback Document PiP senza nuova sessione. WebView2 locale non disponibile (modulo webview assente), verificare supporto reale e implementare fallback host se necessario. |
-| P2.10 | Latenza calendario | E | Parziale: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno, test Node entro 1 s. Misura reale Android pendente. |
+| P2.10 | Latenza calendario | E | Parziale: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno. ff13c62 stabilizza la prova automatica dopo la CI fallita, mantenendo soglia 1 s e apertura sincrona; CI verde, misura reale Android pendente. |
 | P2.11 | Calendario Android/iPhone | E | Parziale: 61e279e; griglia modale, locandine e badge, controlli per giorno. Grafica reale e CI pendenti. |
 | P2.12 | Spazio nero Safari | E | Parziale: db2f1f1; visualViewport Safari standalone. iPhone fisico pendente. |
 | P2.13 | Flash fine backup | E | Parziale: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
@@ -44,7 +44,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice db2f1f1; collaudo del ramo separato da acquisire.
+Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/16 P1, 15/15 P2 e 3/3 miglioramenti restano da completare o convalidare. Numerose modifiche già implementate e passate localmente. Ultimo codice e prove `ff13c62`; esito cumulativo nel checkpoint attivo.
 
 ### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
 
@@ -56,7 +56,7 @@ Avanzamento conservativo: 2/34 (5,9%) conclusi e verificati (P1.03, P1.11); 14/1
 - Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
 
 ### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
-- **Lotto 1 (CI & Storico/Sync):** Verifica CI `db2f1f1` su `codex/beta20-stabilizzazione`, `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`.
+- **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `ff13c62` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`; prossimi `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 2/6 (33,3%); collaudo fisico P2.04 pendente.
 - **Lotto 2 (Dati & Concorrenza `core/`):** `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio).
 - **Lotto 3 (Multiprofilo, Accessi & Update):** `P1.04`, `P1.05`, `P1.06`, `P1.07` + `P1.08`, `P1.09`, `P1.10`.
 - **Lotto 4 (Player & Desktop Windows):** `P1.02`, `P1.13`, `P2.01`, `P2.05`, `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`.

@@ -1,6 +1,15 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — operazione beta.20, consegna al 10% (18/12/2026)
+## Checkpoint attivo — operazione beta.20, Lotto 1 (18/12/2026)
+
+- Batch corrente: ramo `codex/beta20-stabilizzazione`, sincronizzato con hardening `f4dc58e` (merge documentale `86eb85c`); codice e prove `ff13c62`, pubblicati. Worktree principale sul ramo operativo, precedente worktree temporaneo conservato detached su `6b312a5`. Nessuna modifica applicativa da hardening nel merge.
+- CI di riferimento: [61e279e](https://github.com/xeenz99/MyCinema/actions/runs/50328263980) 6 job verdi, Windows fallito; [6b312a5](https://github.com/xeenz99/MyCinema/actions/runs/50371436392) Windows fallito per sola asserzione temporale del calendario (656 test, 1 fallimento, 3 skip). Avvio manuale necessario perché il filtro push esclude `codex/**`. APK e installer restano al gate finale.
+- P2.04: `129bfc6` impedisce all'errore di avvio di un flusso sostituito di sovrascrivere la sessione e l'overlay del nuovo flusso. Test di regressione aggiunto; 12/12 `prove_player_sessione_web` verdi in locale, `node --check ui_web/app.js` verde. [CI intermedia](https://github.com/xeenz99/MyCinema/actions/runs/50372651351).
+- Anomalia CI calendario (P2.10): `ff13c62` riproduce nella fixture il pre-riscaldamento della localizzazione già presente nella pagina, verifica la comparsa sincrona prima di ogni promessa, zero richieste e conserva il limite di 1 s e la diagnostica della durata. Test mirato 1/1 verde in locale. Misura reale Android ancora pendente.
+- [CI cumulativa ff13c62](https://github.com/xeenz99/MyCinema/actions/runs/50373074155) conclusa `success` sullo SHA esatto `ff13c62d0eb1190c15397da39248b5e32c511eb7`: 7/7 job previsti verdi (piano, Windows, web 390/412/schermate, giro, risultati), APK e installer saltati. Lotto 1: 2/6 voci di lavoro tecnico completate (33,3%, CI e P2.04 automatica); riscontro fisico P2.04 pendente. Quadro conservativo 34: 2/34 verificate integralmente (5,9%). Prossimo batch: P1.01 integrità storico/identità e P1.14 ripresa/reset, poi P1.15/P1.16. Riesaminare protezioni su copie, alias, dati incompleti, reset e marcature concorrenti; riusare evidenza CI, aggiungere regressioni soltanto per difetti riprodotti. Modello consigliato Astra High per integrità dati.
+- Regola utente per l'attesa CI aggiornata in `AGENTS.md`: primo controllo dopo 4 min, successivi 120 s, massimo 20 min, unico comando e solo esito finale, log soltanto in caso di fallimento; proseguire con attività indipendenti disponibili.
+
+## Consegna iniziale operazione beta.20 (18/12/2026)
 
 - Ultima distribuita beta.19, tag 1fd8ce8. Versione beta.20 autorizzata ma NON candidata/pubblicata. Hardening contiene fino a 61e279e; lavoro successivo conservato su `codex/beta20-stabilizzazione`, ultimo codice db2f1f1, commit documentale seguente. Nessun gate modificato.
 - [Quadro 34 attività](../ROADMAP.md#operazione-beta20--34-interventi-approvati-18122026): 2/34 concluse (P1.03 già collaudato, P1.11 GET originale 47 episodi, Junior High 0/visto). 32 parziali o da verificare; nessun azzeramento dello storico reale.

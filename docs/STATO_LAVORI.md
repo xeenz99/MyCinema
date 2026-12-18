@@ -20,6 +20,8 @@
 
 - Audit multiprofilo: `attivita_jellyfin()` acquisisce token prima dello snapshot profilo/server e verifica identità globale alla fine. Verificare con fixture isolate cambio profilo durante acquisizione e richieste, incluso A→B→A; rischio ipotizzato, non riprodotto. Confrontare con `attivita_dopo_player()` che vincola server e token. Prossimo passo: esaminare chiamanti e copertura concorrente.
 
+- Collaudo utente 18/12/2026, 01:47: screenshot Attack on Titan mostra E03 con spunta verde ed E02 con spunta non attiva, coerente con reset precedente. Utente conferma che gli episodi successivi vengono segnati come visti. Riscontro positivo; nessuna modifica allo storico e nessuna prova invasiva.
+
 ### Consegne precedenti
 
 - Subentro da 86f69e6, ultima pubblicata beta.16 su e0bee6c; consegna Codex pulita, CI 50099720770 e 50101315827 verdi. Conservare separati i rami visti asincroni e percorsi personali.

@@ -11,7 +11,7 @@
 
 ## Prove automatiche
 
-Durante la preparazione sono passate le prove locali pertinenti di backup, ricerca, storico e player. Il collaudo integrale della candidata, con installer e APK, è obbligatorio per la pubblicazione e viene registrato nel checkpoint.
+[Collaudo integrale](https://github.com/xeenz99/MyCinema/actions/runs/50311023617) superato (12/12 job), incluse grafica PC e mobile a 390/412 px, migrazioni, backup, rollback, installer e APK. Le prove locali mirate di backup, ricerca, storico e player sono passate; cinque mutazioni isolate sono state rilevate. [Gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50312368275) verde, hash dei pacchetti pubblici coincidenti con gli artefatti collaudati.
 
 ## COSA PROVARE
 

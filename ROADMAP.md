@@ -3,20 +3,20 @@
 **Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 
-## Beta.19 · stabilizzazione prioritaria (collaudo beta.18)
+## Beta.19 · stabilizzazione pubblicata (18/12/2026)
 
-Sospesi i nuovi blocchi fino al rilascio. Conservare tutte le attività della roadmap approvata.
+[Release beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19), tag su 1fd8ce8. [CI integrale](https://github.com/xeenz99/MyCinema/actions/runs/50311023617) 12/12 e [gate](https://github.com/xeenz99/MyCinema/actions/runs/50312368275) verdi. Backup su disco F:, firma APK e hash pubblici verificati.
 
 | Priorità | Segnalazione | Stato |
 |---|---|---|
-| P1 | Jellyfin: Continua a guardare, titoli fantasma, aggiornamento scheda e prossimo episodio | Da riprodurre in isolamento, preservare scroll, stagione e storico reale. |
-| P1 | Backup manuale 18/12 ore 14:34:49 invisibile nel ripristino, ordinamento, aggiornamento, scroll e sezione | Corretto ordinamento cronologico, limite 30 rimosso, elenco aggiornato all'apertura e dialogo scorrevole. Prova unità locale verde; UI e integrità da verificare. |
-| P2 | Ricerca: prima digitazione, flash, ritorno, ripetizione, Sakamoto Days archiviato | In coda. |
-| P2 | Da recuperare: aggiunta/rimozione e sincronizzazione, layout Android | In coda. |
-| P4 | Calendario locandine sovrapposte, spazio Safari iPhone | In coda. |
-| P2 | Player PC: scomparsa controlli/cursore, volume e salto intro, velocità normale | In coda. |
+| P1 | Jellyfin: Continua a guardare, titoli fantasma, scheda, prossimo episodio | Correzioni 5d6ded0, f850564, cd61283, a313d95; aggiornamento parziale e rilettura dopo conferma, prove automatiche verdi. Collaudo reale pendente. |
+| P1 | Backup manuale invisibile e finestra di ripristino | 86ebcab, 25c5d39. Elenco cronologico e aggiornato, modale scorrevole, sezione preservata. 51 prove locali e CI verdi; backup reale delle 14:34:49 presente e riconosciuto in sola lettura (28 file MyCinema, 18 Jellyfin). Collaudo UI reale pendente. |
+| P2 | Ricerca iniziale, flash, ritorno, titoli archiviati | 43e53cb, 1fd8ce8. Regressioni su Sakamoto Days e risposte obsolete verdi; riscontro utente pendente. |
+| P2 | Da recuperare: aggiunta/rimozione e layout | 651e7f4, da41500 e 7ba6556. Pulsanti sincronizzati, operazioni serializzate, misura 390/412 px verde; collaudo su dispositivi pendente. |
+| P4 | Calendario e barra Safari installata | 651e7f4, 8ec33ad, 7ba6556. Misure delle locandine verdi; comportamento WebKit su iPhone fisico da confermare. |
+| P2 | Player PC comandi/cursore, volume, sigla e velocità | 5d6ded0, 25c5d39: volume e chiusura confermata verificati in Node/CI; preferenze e controlli da confermare in riproduzione fisica. |
 
-Gate integrale, regressioni efficaci, installer/APK e backup verificato su volume separato prima della pubblicazione. Nessuna modifica allo storico reale.
+Cinque mutazioni locali rilevate (ordinamento backup, ricerca titoli archiviati, rimozione lista, titoli fantasma e volume). Node.js 24 integrato e collaudato. Il sincronizzatore dei profili non attivi (7bc76d7) è stato rimandato con 4ea1e66: lavoro conservato nella cronologia, da riprendere dopo stabilizzazione. Nessuno storico reale modificato durante le prove.
 
 ## Beta.18 · pubblicata, collaudo reale pendente
 

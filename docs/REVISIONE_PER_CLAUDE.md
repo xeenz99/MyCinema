@@ -1258,3 +1258,10 @@ La voce dell’ultimo commit è identificata dall’oggetto e dai file perché G
 - Beta.17 pubblicata sul commit `dc2739c`: il gate ammette il solo nuovo tag autorizzato; controlli invariati. [Suite 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50176471739), [gate](https://github.com/xeenz99/MyCinema/actions/runs/50177860372), backup su altro volume e SHA-256 dei download verificati.
 
 - Beta.18: commit `034fb85`, gate ammette il solo tag autorizzato; [CI 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50267194837), [gate](https://github.com/xeenz99/MyCinema/actions/runs/50268345282), backup e download verificati.
+
+
+### Beta.19 — 18/12/2026
+
+- Candidata 1fd8ce8, CI integrale 50311023617 e gate 50312368275 verdi; backup su volume distinto, firma APK e download verificati.
+- Stabilizzazione: 86ebcab, 43e53cb, 651e7f4, 5d6ded0, f850564, 8ec33ad, da41500, cd61283, 25c5d39, 7ba6556, 4ea1e66, 51e9586, a313d95, 1fd8ce8. Gate: unica aggiunta beta.19 in 51e9586. Regole quota: 25c5d39.
+- Esiti, limitazioni e prossimi passi in ROADMAP.md e STATO_LAVORI.md. Revisione indipendente futura; collaudo fisico Safari ancora da confermare.

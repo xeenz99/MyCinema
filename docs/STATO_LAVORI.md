@@ -1,11 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — stabilizzazione beta.19 (18/12/2026)
+## Checkpoint attivo — beta.19 pubblicata (18/12/2026)
 
-- Ramo hardening/stabilita-1.7.x, base 52ba645; beta.18 pubblicata su 034fb85. Segnalazioni nuove registrate in ROADMAP.md, nuovi blocchi sospesi.
-- Node24 integrato, CI integrale 50270123789 e controlli associati verdi. CI 50270404730 su 52ba645: Windows, mobile 390/412 e giro verdi, schermate fallite (trascinamento finestra desktop), installer/APK esclusi; verificare causa prima del gate.
-- Backup: elenco cronologico e completo, esclusione vuoti/in corso, aggiornamento all'apertura, sezione preservata e modale scorrevole. Test unitario locale passato; integrazione e grafica ancora da verificare (core/backup.py, core/ui_web_pagine.py, ui_web/pagine.js, prove/prove_backup.py).
-- Prossimo passo: correggere ricerca asincrona e contenuti archiviati, poi Da recuperare, responsive, player e sincronizzazione Jellyfin. Verifiche isolate, nessun intervento sullo storico reale. Candidata e suite integrale non avviate. Sol Medium. Avanzamento: 1/6 aree con prima correzione, zero aree con collaudo completo.
+- Ramo hardening/stabilita-1.7.x; [beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19) pubblicata alle 15:11 CET, candidata 1fd8ce8caaba702bf5555358fa0bb05ab43563f3.
+- [CI esatta](https://github.com/xeenz99/MyCinema/actions/runs/50311023617) 12/12, [gate](https://github.com/xeenz99/MyCinema/actions/runs/50312368275) verde. Windows, UI 390/412, giro, installer, APK, backup/rollback e aggiornamenti superati. Nessuna Issue aperta.
+- Backup pre-beta 15:00 su C:→F:, 47 file, 36.249.624 byte, SHA-256 completo. Backup manuale 14:34:49 presente (28+18 file), riconosciuto in sola lettura. Nessuna modifica allo storico reale.
+- Hash pubblici coincidenti: EXE 0dc72936857109b41a57a8a2625e27b75c461f31ed300e0d83ca529b878a12cf, APK 98dd0591be52d413f928718d18019aa3f2dbcf180c3d71399736bd170ae25f22. Firma APK v2 valida, certificato identico beta.18.
+- Sei gruppi di correzioni registrati in [ROADMAP.md](../ROADMAP.md#beta19--stabilizzazione-pubblicata-18122026). Prove locali mirate e cinque mutazioni rilevate. Fallimento nella CI intermedia 50309219016: fixture rollback vuoto, corretto in 25c5d39 aggiungendo dati di prova; CI finale verde.
+- Prossimo passo esatto: acquisire collaudo reale secondo [NOVITA.md](../NOVITA.md), in particolare riprese e marcature, ripristino, ricerca, layout mobile/Safari, player. Se emergono regressioni dare precedenza ai P1; altrimenti riprendere roadmap approvata, sincronizzatore profili non attivi rinviato con 4ea1e66, base conservata 7bc76d7. Nessuna nuova beta autorizzata. Sol Medium; Astra High per dati e sicurezza. Regolamento aggiornato in 25c5d39.
 
 ## Checkpoint precedente — beta.18 pubblicata (18/12/2026)
 

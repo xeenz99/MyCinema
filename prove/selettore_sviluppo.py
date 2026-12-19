@@ -709,6 +709,7 @@ def dipendenze_moduli_git(base, head, percorsi):
             rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati, parse=parse)
             tempo_residuo()
             rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati, simboli=rapporto["symbols"], parse=parse)
+            tempo_residuo()
         finally:
             parse.cache_clear()
         return rapporto

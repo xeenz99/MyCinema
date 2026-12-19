@@ -12,3 +12,6 @@ AGENTS.md remains mandatory and takes precedence.
 
 ## Codex handoff
 - At Codex startup, roadmap batches and lot transitions, tell the user which /model to select: Sol Medium routine, Sol High security/data/critical work, per AGENTS-CODEX.md. After high-consumption blocks, advise /new after checkpoint and return to Medium when appropriate. Never claim to switch Codex remotely.
+
+## Checkpoints
+- At batch end or interruption, update the relevant roadmap and docs/STATO_LAVORI.md on the authorized branch per AGENTS.md; record verified evidence, pending work and exact next action. Confirm actual commit links; disclose failed saves.

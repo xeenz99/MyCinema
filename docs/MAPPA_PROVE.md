@@ -26,3 +26,5 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 - Local tests only per AGENTS.md; inspect module entry point before execution. No physical-test substitution or live-library operations.
 ## Maintenance
 Update affected rows when tests change; verify against current branch selector and workflow. This index is non-exhaustive, not proof of coverage or a replacement for dynamic selection. Do not copy the full selector matrix here. New tests must be discovered/classified according to existing rules; no workflow changes without approval.
+
+A7: opt-in `python prove/audit_mutazioni_selettore.py` (commit 9de2b43) adapts the historical isolated-copy harness from 5a74ef7, d6b74ec, dd04a33 and 41e871e. Two targeted mutations: missing Git NUL terminator and ignored UTF-8 errors. Requires clean baseline, assertion failure on mutant and clean restored baseline; original bytes unchanged. Not executed yet; no mutation detection claimed. No workflow/gate changes. Next: run opt-in audit and investigate survivors. Progress 6/8 technical, 6/12 overall.

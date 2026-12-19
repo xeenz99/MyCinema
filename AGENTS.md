@@ -2,6 +2,7 @@
 ## Resume/context
 - V/v/continua: fetch origin; check AGENTS.md, ROADMAP.md, docs/STATO_LAVORI.md revisions. Reconcile hardening/stabilita-1.7.x without overwriting pending work or newer authorized checkpoints. Read active checkpoint, roadmap index and relevant lot details only; history on demand. Reuse context/evidence; reread changed sections or after context loss. Files >400 lines: rg/grep and relevant slices.
 - Next batch (max 2–3 items), checkpoint, stop/reset; earlier on quota, blocker, decision or completion. Concise Italian replies; no narration/repetition. Operational AI docs in concise technical English; preserve original UI labels, identifiers and historical records. Codex: Sol only, Medium routine, High security/data/critical changes; announce switches. Other agents: available model suited to risk.
+- For code discovery, consult MAPPA_PROGETTO.md relevant rows only; verify current paths/callers. Update affected rows when architecture changes.
 ## Git/safety
 - Only hardening/stabilita-1.7.x or authorized branches; fetch before push, atomic commits. No force-push, history rewrite, branch/tag/release deletion, workflow/gate edits without approval, secret/PII/media exposure. Revert published commits.
 - Commits/non-forced pushes authorized; beta prerelease after gates unless suspended/prohibited. Stable: independent review + approval. No MyCinema/Jellyfin install/update/close/restart without consent; no invasive real-library tests or playback interference.

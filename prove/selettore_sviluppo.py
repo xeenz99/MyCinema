@@ -494,6 +494,15 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                         imports = {nome: set(valori) for nome, valori in globali.items()}
                         for nome, valori in raccogli_import(ast.walk(nodo)).items():
                             imports.setdefault(nome, set()).update(valori)
+                        # Binding collisions are evidence of uncertainty, not exclusions.
+                        parametri = {n.arg for n in ast.walk(nodo.args) if isinstance(n, ast.arg)}
+                        assegnati = {n.id for n in ast.walk(nodo)
+                                     if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))}
+                        if (parametri | assegnati) & imports.keys() or any(len(v) > 1 for v in imports.values()):
+                            ambigui.add(modulo)
+                        if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                               and n.func.id in parametri for n in ast.walk(nodo)):
+                            ambigui.add(modulo)
                         refs = grafo.setdefault(f"{modulo}.{nodo.name}", set())
                         for n in ast.walk(nodo):
                             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):

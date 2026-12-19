@@ -49,16 +49,28 @@ assert.equal(p.cursore.value, "0.35");
 const assert = require("node:assert/strict");
 const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
 const ICONE = {play: "▶"};
+const document = {activeElement: null};
 let richiestaRipresa = 0, rimozioni = 0, inserimenti = 0;
 const box = {querySelector: () => ({remove(){rimozioni++;}}),
   insertAdjacentHTML(pos, html) { inserimenti++; assert.match(html,/S1E2/); }};
 const riepilogo = {innerHTML:"iniziale"};
 const $ = s => s.endsWith(".azioni") ? box : s.endsWith(".per-stagione") ? riepilogo : null;
+let ripresa;
+const mostraPuntoDaRiprendere = (e,cosa) => ripresa = [e,cosa];
 """ + app[a:b] + """
 const prima = {id:"serie", titolo:"Serie", visti:0, prossimo_da_vedere:{st:1,ep:1},
   stagioni:[{n:1,visti:0,hai:2,episodi:[{},{}]}]};
 const dopo = { ...prima, visti:1, prossimo_da_vedere:{st:1,ep:2},
   stagioni:[{n:1,visti:1,hai:2,episodi:[{},{}]}]};
+assert.match(pulsanteProssimoSerie(prima), /Start/);
+assert.match(pulsanteProssimoSerie({...prima, prossimo_da_vedere:{st:1,ep:1,a_meta:true}}), /Resume/);
+assert.match(pulsanteProssimoSerie(dopo), /Continue/);
+assert.match(pulsanteProssimoSerie({...dopo, prossimo_da_vedere:{st:1,ep:2,a_meta:true}}), /Resume/);
+const parziale = {n:1,pct:7,resto:20};
+mostraRipresaSerie({...prima, prossimo_da_vedere:{st:1,ep:1,a_meta:true}, stagioni:[{n:1,episodi:[parziale]}]});
+assert.deepEqual(ripresa,[parziale,"S1E1"]);
+mostraRipresaSerie(prima);
+assert.equal(ripresa[0],undefined);
 assert(aggiornaComandiSerie(dopo, prima));
 assert.equal(rimozioni, 1);
 assert.equal(inserimenti, 1);
@@ -76,7 +88,7 @@ assert.equal(inserimenti, 1);
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         inizio = app.index("async function paginaSerie(")
-        fine = app.index("function disegnaStagioni()", inizio)
+        fine = app.index("function disegnaStagioni(", inizio)
         script = """
 const assert = require("node:assert/strict");
 let RICHIESTA_SERIE = 3, richieste = 0, ridisegni = 0, focus = 0, pronta = false;
@@ -95,8 +107,8 @@ let STAGIONE = {id:"s",n:1};
 const risposta = {...SERIE, prossimo_da_vedere:{st:1,ep:2}};
 const api = async () => {richieste++; return risposta;};
 const aggiornaComandiSerie = () => true;
-const disegnaStagioni = () => ridisegni++;
-const puntoDaRiprendere = () => {}, sxey = () => "S1E2";
+const disegnaStagioni = silenziosa => {assert(silenziosa); ridisegni++;};
+const mostraRipresaSerie = () => {}, sxey = () => "S1E2";
 """ + app[inizio:fine] + """
 (async () => {
   await paginaSerie("s", {silenziosa:true});
@@ -438,6 +450,71 @@ try {
                                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-1000:])
 
+    def test_refresh_episodi_e_spazio_comandi_player_pc_dom_reale(self):
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        web = Path(__file__).resolve().parents[1] / "ui_web"
+        app = (web / "app.js").read_text(encoding="utf-8")
+        episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
+        pagina = f'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="{(web / "app.css").as_uri()}">' + """
+<div id="episodi" class="episodi"></div><pre id="esito">NON ESEGUITO</pre>
+<script>
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const tr = (k,f) => f, esc = x => String(x), conChiave = x => x, tinta = () => "black", ICONE = {};
+const SERIE = {id:"s", titolo:"Serie", stagioni:[{n:1,episodi:[
+  {n:1, titolo:"Primo", hai:true, pct:10, immagine:"data:image/gif;base64,R0lGODdhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},
+  {n:2,titolo:"Secondo",hai:true,pct:0}]}],
+  prossimo_da_vedere:{st:1,ep:1,a_meta:true}};
+const STAGIONE = {id:"s",n:1};
+let aperta = null;
+const schedaEpisodio = (s,e) => aperta = e;
+""" + episodi + """
+window.addEventListener("load", () => { try {
+  const verifica = (cond,msg) => {if (!cond) throw new Error(msg);};
+  disegnaEpisodi();
+  const secondo = $('[data-n="2"]'), immagine = $('[data-n="1"] img');
+  verifica(getComputedStyle(secondo).animationName !== "none", "animazione apertura assente");
+  SERIE.stagioni[0].episodi[0].pct = 44;
+  disegnaEpisodi(true);
+  verifica($('[data-n="2"]') === secondo, "episodio invariato ricostruito");
+  verifica($('[data-n="1"] img') === immagine, "immagine ricaricata");
+  verifica(getComputedStyle($('[data-n="1"]')).animationName === "none", "animazione riavviata nel refresh");
+  verifica($('[data-n="1"] .ep-avanz').getAttribute("aria-valuenow") === "44", "progresso obsoleto");
+  secondo.click();
+  verifica(aperta === SERIE.stagioni[0].episodi[1], "comando scheda obsoleto");
+  const root = document.createElement("section"), stato = {};
+  root.className = "player-web player-pc";
+  root.innerHTML = `<div class="player-palco"><video class="player-video"></video>
+    <button class="player-salta">Salta sigla</button><div class="player-prossimo">Prossimo episodio</div></div>
+    <div class="player-comandi"><button>Play</button><input type="range" data-azione="barra"></div>`;
+  document.body.append(root);
+""" + misure + """
+  const verificaSpazio = () => {
+    const top = comandi.getBoundingClientRect().top;
+    for (const el of $$(".player-salta,.player-prossimo",root))
+      verifica(el.getBoundingClientRect().bottom + 9 <= top, "sovrapposizione con i comandi: " + el.className);
+  };
+  verificaSpazio();
+  comandi.style.paddingBottom = "120px";
+  misuraComandi();
+  verificaSpazio();
+  stato.osservatoreComandi?.disconnect();
+  $("#esito").textContent = "SUPERATO";
+} catch(e) { $("#esito").textContent = "FALLITO: " + e.message; }});
+</script>"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--window-size=1280,900", f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                        "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-3000:])
+
     def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):
         node = shutil.which("node")
         if not node:
@@ -453,7 +530,7 @@ const linkTitolo = () => "#/titolo/film-42", tinta = () => "", ICONE = {};
 const SERIE = {id:"serie-prova", tipo:"anime", titolo:"Serie di prova", ex:true,
   visti:1, totale:1, stagioni:[{n:1,episodi:[{n:1, titolo:"Primo", trama:"Descrizione",
     immagine:"/img?prova", visto:true, hai:false, arrivo:false}]}]};
-const STAGIONE = {id:SERIE.id,n:1}, box = {setAttribute(){}};
+const STAGIONE = {id:SERIE.id,n:1}, box = {setAttribute(){}, classList:{toggle(){}}, dataset:{}};
 const $ = () => box, $$ = () => [];
 """ + card + episodi + r"""
 assert.match(cardEx({...SERIE,id:"ex-serie-prova"}), /href="#\/serie\/serie-prova"/);

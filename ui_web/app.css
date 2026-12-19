@@ -674,6 +674,7 @@ body.cornice.ingrandita #bordo-alto { display: none; }
 .scorri > :nth-child(5), .griglia > :nth-child(5), .episodi > :nth-child(5), .griglia-consigli > :nth-child(5) { animation-delay: .16s; }
 .scorri > :nth-child(6), .griglia > :nth-child(6), .episodi > :nth-child(6), .griglia-consigli > :nth-child(6) { animation-delay: .2s; }
 .scorri > :nth-child(n+7), .griglia > :nth-child(n+7), .episodi > :nth-child(n+7), .griglia-consigli > :nth-child(n+7) { animation-delay: .24s; }
+.episodi.senza-animazione > .ep { animation: none; }
 @keyframes entra-card { from { opacity: 0; transform: translateY(18px) scale(.98); } }
 /* vetrina: il puntino attivo si riempie mentre passa il tempo */
 .hero-punti button { position: relative; overflow: hidden; }
@@ -1863,6 +1864,11 @@ body.pc-pieno .player-web:not(.mini) .player-palco, .player-web.player-pc:not(.m
 body.pc-pieno .player-web:not(.mini) .player-video, .player-web.player-pc:not(.mini) .player-video { width: 100%; height: 100%; max-height: none; }
 body.pc-pieno .player-web:not(.mini) .player-comandi, .player-web.player-pc:not(.mini) .player-comandi { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; margin: 0;
   padding: 30px 24px 16px; background: linear-gradient(transparent, rgba(0,0,0,.88) 45%); }
+@media (min-height: 561px) {
+  :is(body.pc-pieno .player-web, .player-web.player-pc):not(.mini) :is(.player-salta, .player-prossimo) {
+    bottom: calc(var(--altezza-comandi, 112px) + 10px);
+  }
+}
 body.pc-pieno .player-web .player-comandi, body.pc-pieno .player-web .player-titolo, body.pc-pieno .player-web .player-chiudi,
 body.pc-pieno .player-web .player-riduci { transition: opacity .25s; }
 body.pc-pieno .player-web.comandi-nascosti .player-comandi, body.pc-pieno .player-web.comandi-nascosti .player-titolo,

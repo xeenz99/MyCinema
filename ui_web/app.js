@@ -593,7 +593,11 @@ async function puntoDaRiprendere(cerca, cosa = "", fresca = false) {
   let h;
   try { h = await (fresca ? api("/api/home") : homeFresca()); } catch (e) { return; }
   if (richiesta !== richiestaRipresa || azioni !== $(".scheda-info .azioni")) return;
-  const c = ((h && h.continua) || []).find(cerca);
+  mostraPuntoDaRiprendere(((h && h.continua) || []).find(cerca), cosa);
+}
+function mostraPuntoDaRiprendere(c, cosa = "") {
+  const azioni = $(".scheda-info .azioni");
+  if (!azioni) return;
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
   const esistente = $(".riprendi-punto");
   if (!c || !pct) { esistente?.remove(); return; }
@@ -612,7 +616,12 @@ let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
 let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, REVISIONE_ROTTA = 0;
 function pulsanteProssimoSerie(s) {
   const prossimo = s.prossimo_da_vedere;
-  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${prossimo.a_meta ? tr("web.resume", "Resume") : s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+}
+function mostraRipresaSerie(s) {
+  const p = s.prossimo_da_vedere;
+  const episodio = p?.a_meta && s.stagioni.find(st => st.n === p.st)?.episodi.find(e => e.n === p.ep);
+  mostraPuntoDaRiprendere(episodio, p ? sxey(p.st, p.ep) : "");
 }
 function riepilogoStagioniSerie(s) {
   return `${s.stagioni.map((st) => {
@@ -627,10 +636,13 @@ function aggiornaComandiSerie(s, precedente) {
   if (!box || !riepilogo) return false;
   const nuovo = pulsanteProssimoSerie(s);
   if (!precedente || nuovo !== pulsanteProssimoSerie(precedente)) {
-    box.querySelector(".b-play")?.remove();
+    const pulsante = box.querySelector(".b-play");
+    const avevaFocus = pulsante && pulsante === document.activeElement;
+    pulsante?.remove();
     richiestaRipresa++;
     $(".riprendi-punto")?.remove();
     if (nuovo) box.insertAdjacentHTML("afterbegin", nuovo);
+    if (avevaFocus) box.querySelector(".b-play")?.focus({ preventScroll: true });
   }
   const html = riepilogoStagioniSerie(s);
   if (!precedente || html !== riepilogoStagioniSerie(precedente)) riepilogo.innerHTML = html;
@@ -662,7 +674,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
       const episodio = attivo?.closest("#episodi [data-n]");
       const attributo = episodio && ["data-apri-pc", "data-guarda", "data-visto"].find(a => attivo.hasAttribute(a));
       const idComando = attivo?.closest("#stagioni") && attivo.id;
-      disegnaStagioni();
+      disegnaStagioni(true);
       let focus = null;
       if (stagione) focus = $(`#stagioni [data-st="${stagione.dataset.st}"]`);
       else if (episodio) {
@@ -671,7 +683,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
       } else if (idComando) focus = document.getElementById(idComando);
       if (focus && !focus.hidden) focus.focus({ preventScroll: true });
     }
-    if (prossimo) puntoDaRiprendere(c => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), true);
+    mostraRipresaSerie(s);
     contenuto.scrollTo({ top: y, behavior: "instant" });
     return true;
   }
@@ -709,13 +721,13 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
   disegnaStagioni();
-  if (prossimo) puntoDaRiprendere((c) => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), silenziosa);
+  mostraRipresaSerie(s);
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
   return true;
 }
-function disegnaStagioni() {
+function disegnaStagioni(silenziosa = false) {
   const s = SERIE;
   $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${tr("web.season_button_aria", "{season}, {watched} of {total} episodes watched").replace("{season}", st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`).replace("{watched}", st.visti).replace("{total}", st.totale)}">
       ${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} ${tr("web.watched_lower", "watched")} · ${st.hai} ${tr("web.on_pc", "on PC")}</span></button>`).join("")
@@ -744,15 +756,15 @@ function disegnaStagioni() {
       avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
     };
   }
-  disegnaEpisodi();
+  disegnaEpisodi(silenziosa);
 }
-function disegnaEpisodi() {
+function disegnaEpisodi(silenziosa = false) {
   const s = SERIE;
   const st = s.stagioni.find((x) => x.n === STAGIONE.n);
   if (!st) { $("#episodi").innerHTML = ""; return; }
   const pr = s.prossimo_da_vedere;
   $("#episodi").setAttribute("aria-label", `${tr("web.stagione", "Season")} ${st.n} · ${tr("web.episodi", "episodes")}`);
-  $("#episodi").innerHTML = st.episodi.length ? st.episodi.map((e) => {
+  const html = st.episodi.length ? st.episodi.map((e) => {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${s.ex && e.visto ? tr("web.visto", "Watched") : tr("web.non_sul_pc", "Not on your PC")}</span>`
@@ -775,19 +787,41 @@ function disegnaEpisodi() {
       </div>
     </article>`;
   }).join("") : `<div class="vuoto" role="status"><h2>${tr("web.nessun_episodio", "No episodes available")}</h2>${tr("web.nessun_episodio_stagione", "There are no episodes recorded for this season.")}</div>`;
-  $$("#episodi .ep").forEach((el) => el.addEventListener("click", (ev) => {
+  const elenco = $("#episodi");
+  elenco.classList.toggle("senza-animazione", silenziosa);
+  if (silenziosa && elenco.dataset.stagione === String(st.n) && st.episodi.length) {
+    // Conserva le schede e le immagini già visualizzate quando cambiano altri episodi.
+    const modello = document.createElement("template");
+    modello.innerHTML = html;
+    const esistenti = new Map($$(".ep[data-n]", elenco).map(el => [el.dataset.n, el]));
+    [...modello.content.children].forEach((nuovo, i) => {
+      const vecchio = esistenti.get(nuovo.dataset.n);
+      const ep = vecchio?.isEqualNode(nuovo) ? vecchio : nuovo;
+      if (vecchio && ep !== vecchio) {
+        const immaginePrima = $(".foto img", vecchio), immagineDopo = $(".foto img", ep);
+        if (immaginePrima && immagineDopo && immaginePrima.isEqualNode(immagineDopo)) immagineDopo.replaceWith(immaginePrima);
+        vecchio.replaceWith(ep);
+      }
+      if (elenco.children[i] !== ep) elenco.insertBefore(ep, elenco.children[i] || null);
+      esistenti.delete(nuovo.dataset.n);
+    });
+    esistenti.forEach(el => el.remove());
+    $(".vuoto", elenco)?.remove();
+  } else elenco.innerHTML = html;
+  elenco.dataset.stagione = String(st.n);
+  $$("#episodi .ep").forEach((el) => el.onclick = (ev) => {
     if (ev.target.closest("button")) return;
     schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n));
-  }));
-  $$("#episodi .ep").forEach((el) => el.addEventListener("keydown", (ev) => {
+  });
+  $$("#episodi .ep").forEach((el) => el.onkeydown = (ev) => {
     if ((ev.key === "Enter" || ev.key === " ") && ev.target === el) { ev.preventDefault(); schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n)); }
-  }));
-  $$("#episodi [data-visto]").forEach((b) => b.addEventListener("click", (ev) => {
+  });
+  $$("#episodi [data-visto]").forEach((b) => b.onclick = (ev) => {
     ev.stopPropagation();
     const n = +b.dataset.visto;
     const e = st.episodi.find((x) => x.n === n);
     segnaVisto(st.n, [n], !e.visto);
-  }));
+  });
 }
 function schedaEpisodio(st, e) {
   if (!e) return;
@@ -1521,6 +1555,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const sottotitoliSelect = $('[data-player-sottotitoli]', root);
   const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, audioEsplicito: false, chiuso: false, pagehide: null };
   PLAYER = stato;
+  const comandi = $(".player-comandi", root);
+  const misuraComandi = () => root.style.setProperty("--altezza-comandi", `${comandi.getBoundingClientRect().height}px`);
+  misuraComandi();
+  if ("ResizeObserver" in window) {
+    stato.osservatoreComandi = new ResizeObserver(misuraComandi);
+    stato.osservatoreComandi.observe(comandi);
+  }
   const fmt = (n) => { if (!Number.isFinite(n)) return "0:00"; const s = Math.max(0, Math.floor(n)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const aggiornaTempo = () => {
     const durata = Number(stato.info?.durata_secondi) || (Number.isFinite(video.duration) ? video.duration : 0);
@@ -2657,6 +2698,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   if (stato.lasciaSpegnere) stato.lasciaSpegnere();
   if (stato.pipAndroid) window.removeEventListener("mycinema-pip", stato.pipAndroid);
   stato.chiudiPipFinestra?.();
+  stato.osservatoreComandi?.disconnect();
   if ("mediaSession" in navigator) {
     for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto", "nexttrack", "skipad"]) { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* niente */ } }
     try { navigator.mediaSession.metadata = null; } catch (e) { /* niente */ }

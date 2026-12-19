@@ -404,6 +404,28 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertIn("symbols", esito)
         self.assertIn("methods", esito)
 
+    def test_git_shadow_budget_condiviso(self):
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import dipendenze_moduli_git
+        with patch("prove.selettore_sviluppo.time.monotonic",
+                   side_effect=[0, 0, 45, 60]), patch(
+                       "prove.selettore_sviluppo.subprocess.run",
+                       side_effect=[SimpleNamespace(stdout=b""),
+                                    SimpleNamespace(stdout=b"")]) as run:
+            esito = dipendenze_moduli_git("a" * 40, "b" * 40, ["core/a.py"])
+        self.assertEqual(esito["category"], "fallback")
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list],
+                         [30, 15])
+
+    def test_git_shadow_timeout_subprocess(self):
+        from prove.selettore_sviluppo import dipendenze_moduli_git
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired(["git"], 30)) as run:
+            esito = dipendenze_moduli_git("a" * 40, "b" * 40, ["core/a.py"])
+        self.assertEqual(esito, {"category": "fallback", "affected": [], "tests": []})
+        self.assertEqual(run.call_count, 1)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

@@ -335,6 +335,19 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertEqual(metodi_classi_shadow(prima, dopo, {"core.a"},
                                                   simboli=simboli), atteso)
 
+    def test_git_batch_shadow_risposta_incompleta(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import dipendenze_moduli_git
+        for dati in (b"missing\n", b"abc blob 99\nx\n", b"abc blob 1\nx\nextra"):
+            with self.subTest(dati=dati), patch(
+                    "prove.selettore_sviluppo.subprocess.run",
+                    side_effect=[SimpleNamespace(stdout=b"core/a.py\x00"),
+                                 SimpleNamespace(stdout=dati)]) as run:
+                esito = dipendenze_moduli_git("a" * 40, "b" * 40, ["core/a.py"])
+                self.assertEqual(esito["category"], "fallback")
+                self.assertEqual(run.call_count, 2)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

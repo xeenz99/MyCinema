@@ -885,6 +885,17 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assert_full(piano_git("a" * 40, "b" * 40)[0], completa=True)
         self.assert_full(piano_git("0" * 40, "b" * 40)[0], completa=True)
 
+    def test_diff_git_output_corrotto_impone_suite_completa(self):
+        for output in (b"core/player.py", b"core/player.py\x00\xff\x00"):
+            with self.subTest(output=output):
+                with patch("prove.selettore_sviluppo.subprocess.run", side_effect=[
+                    subprocess.CompletedProcess([], 0, stdout=b"", stderr=b""),
+                    subprocess.CompletedProcess([], 0, stdout=output, stderr=b""),
+                ]):
+                    piano, percorsi = piano_git("a" * 40, "b" * 40)
+                self.assert_full(piano, completa=True)
+                self.assertEqual(percorsi, [])
+
     def test_unitari_dipendenze_transitive_e_script_senza_duplicati(self):
         with tempfile.TemporaryDirectory() as cartella:
             radice = Path(cartella)

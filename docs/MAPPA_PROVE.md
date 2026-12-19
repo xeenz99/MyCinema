@@ -1,0 +1,28 @@
+# MyCinema — test map
+Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRIPT_GRUPPI, prove_selezionate) and .github/workflows/prove.yml. Verified against hardening selector, not a new test plan. All names below are registered there or workflow entry points; prefix test modules with prove/ and suffix .py.
+| Area | Key test modules (prove_ prefix omitted) |
+|---|---|
+| Player/proxy/seek | player, player_sessione_web, passaggio_episodio, ripresa_episodio, titoli_coda |
+| Jellyfin/watch state | sincronia, storico_jellyfin, reset_visti, riconciliazione_serie, arrivo_jellyfin |
+| PC fullscreen/window | cornice_web, schermo_intero_pc; screen/web/giro groups |
+| Web UI/responsive | accessibilita_web, vendor; foto_web.py (screenshots + 390/412), unisci_foto_web.py, prove_unisci_foto_web.py |
+| Web access/security | sicurezza_ui_web, sicurezza_telefono_link, tailscale, nome_dispositivo, amministratore, diagnostica |
+| Profiles/data isolation | autenticazione_profili, credenziali, profili, percorsi_profili, profili_web, ui_profili, impostazioni_profili |
+| Raccolta/transfer | raccolta, catalogo, identificazione_tmdb, arrivo_jellyfin, basso_regime |
+| Library/metadata/search | archivio, catalogo, identificazione_tmdb, stati_locandine, cronologia_copertine, persona, consigli, cerca_globale |
+| Calendar/genres | uscite_extra, generi, generi_italiano |
+| Language | controlla_traduzioni.py (no prove_ prefix), cataloghi_it_en, lingua_client_web |
+| Android/USB copy | android, ripresa_android, visti_telefono; native APK gate separately |
+| Backup/restore/data | backup, ripristino, archivio_db, migrazione, impostazioni |
+| Cleanup/history | pulizia_visti, residui_serie, pulizia_rimandata, statistiche, riposo_minuti |
+| Lifecycle/startup | ciclo_vita, avvio_windows, launcher, istanza_unica, aggiorna_ora |
+| Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |
+| Diagnostics/resources | diagnostica, monitor_risorse, analisi_spazio, centro_controllo |
+| CI selection | selettore_sviluppo, sintassi, windows |
+## Execution
+- Development: `gh workflow run prove.yml --ref <branch> -f modalita=sviluppo -f base=<ancestor-SHA>`. Use lot-start SHA for cumulative checks; inspect piano output and individual jobs. Selector includes transitive imports, mock references, asset references and integration groups; deduplicates scripts. Extra groups additive only.
+- Visual changes: screen/web/giro as selected; foto_web.py supports MYCINEMA_PARTE_WEB=tutto/schermate/390/412. Isolated fake library; no live data. Read failing page/phase and diagnostics, not all screenshots/logs.
+- Invalid diff => complete fallback; unknown path => full development plan. Candidate paths (version, launcher, workflows, android, installer) trigger complete mode. Full release gate unchanged; installer/APK on hardening in complete mode.
+- Local tests only per AGENTS.md; inspect module entry point before execution. No physical-test substitution or live-library operations.
+## Maintenance
+Update affected rows when tests change; verify against current branch selector and workflow. This index is non-exhaustive, not proof of coverage or a replacement for dynamic selection. Do not copy the full selector matrix here. New tests must be discovered/classified according to existing rules; no workflow changes without approval.

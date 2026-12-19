@@ -3,9 +3,9 @@
 **Stato: APPROVATA dall’utente il 17/12/2026, con anticipo di installazione guidata; collaudo principalmente su GitHub Actions e ottimizzazione dell'esecutore locale archiviata per decisione utente.** Basata sull’[audit della candidata beta.15](docs/AUDIT-1.8.0.md). Il traguardo A è in corso. La [roadmap precedente](docs/archivio/ROADMAP-prima-audit-1.8.0.md) resta nello storico. Per riprendere, consultare lo [stato dei lavori](docs/STATO_LAVORI.md).
 
 
-## Operazione beta.20 · 34 interventi originali, 27 nel perimetro beta.20 (18/12/2026)
+## Operazione beta.20 · 34 interventi originali, 13 nel perimetro beta.20 (19/12/2026)
 
-Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). Sviluppo e pubblicazione beta.20 autorizzati, solo dopo tutti i gate obbligatori. Candidata non ancora preparata. Consegna al 10%: ramo separato codex/beta20-stabilizzazione. Percentuali basate solo sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
+Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). Sviluppo e pubblicazione beta.20 autorizzati, solo dopo tutti i gate obbligatori. Candidata in preparazione. Consegna al 10%: ramo separato codex/beta20-stabilizzazione. Percentuali basate solo sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
 
 | Intervento | Descrizione | Fase | Stato iniziale / evidenza |
 |---|---|---|---|
@@ -25,45 +25,47 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P1.14 | Ripresa errata e reset | A | Validazione automatica completata: b73dff5, f6229a4; riprese obsolete escluse anche ai titoli di coda, marcature accodate rispettano lo stato locale attuale. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
 | P1.15 | Progresso Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conservazione dell'attività su lettura o salvataggio falliti, revisione recepita soltanto dopo aggiornamento riuscito. CI cumulativa verde; riscontro Mr. Robot pendente. |
 | P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conferma esplicita della rimozione rilevata subito dopo la prima lettura e cache invalidata se il registro non viene aggiornato. CI cumulativa verde; prova reale pendente. |
-| P2.01 | Diagnostica player e TV | D | Parziale: diagnostica e protezioni esistenti, nuova verifica TV fisica mancante. |
-| P2.02 | Fullscreen Safari iPhone | D | Parziale: fallback webkitEnterFullscreen, prova fisica iPhone pendente. |
-| P2.03 | Sincronizzazione lingua | E | Integrata sincronizzazione tramite stato e rispetto della riproduzione, test esistenti verdi; verifica interdispositivo pendente. |
+| P2.01 | Diagnostica player e TV | D | Validata automaticamente: `e4cfcc7`, segmenti Jellyfin malformati esclusi senza interrompere il player, diagnostica di disponibilità e conteggio; CI 7/7 verde. Confronto TV nativa e riscontro fisico pendenti. |
+| P2.02 | Fullscreen Safari iPhone | D | Rinviata alla beta.21, incompleta: fallback webkitEnterFullscreen, prova fisica iPhone pendente. |
+| P2.03 | Sincronizzazione lingua | E | Rinviata alla beta.21, incompleta: integrata sincronizzazione tramite stato e rispetto della riproduzione, test esistenti verdi; verifica interdispositivo pendente. |
 | P2.04 | Overlay caricamento/Riprova/player | D | Validazione automatica completata: fixture corretta db2f1f1; 129bfc6 isola anche l'errore dopo chiusura asincrona di un flusso sostituito. 12 prove player locali e CI ff13c62 verde. Riscontro fisico pendente. |
-| P2.05 | Flash Home e scheda serie | D | Parziale: nuove revisioni silenziose; controllare flash e scroll in CI e su dispositivi. |
-| P2.06 | Intermittenza UI 390 px | E | CI beta.19 390 verde; monitorare nuova suite senza ridurre copertura. |
+| P2.05 | Flash Home e scheda serie | D | Validata automaticamente: `e4cfcc7`, refresh silenzioso senza sostituire l'apertura della scheda, aggiornamento del prossimo episodio anche a stagioni invariate, focus e scroll conservati; CI 7/7 verde, incluse Home e grafica. Collaudi fisici pendenti. |
+| P2.06 | Intermittenza UI 390 px | E | Rinviata alla beta.21, incompleta: CI beta.19 390 verde; monitorare nuova suite senza ridurre copertura. |
 | P2.07 | Conteggio episodi futuri | E | Validata automaticamente: `9c7f98c`, aggiornamenti TMDB per campi coerenti con lo snapshot, protezione delle correzioni manuali e dei generi concorrenti, conteggio dei soli episodi pubblicati anche nella ricerca copertine. CI cumulativa mirata verde; riscontro reale pendente. |
-| P2.08 | Selezione blu e drag PC | D | Parziale: d141e1b; user-select e dragstart bloccati, verifica grafica/PC pendente. |
-| P2.09 | PiP Windows indipendente | D | Parziale: 61e279e; PiP video standard e fallback Document PiP senza nuova sessione. WebView2 locale non disponibile (modulo webview assente), verificare supporto reale e implementare fallback host se necessario. |
-| P2.10 | Latenza calendario | E | Parziale: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno. ff13c62 stabilizza la prova automatica dopo la CI fallita, mantenendo soglia 1 s e apertura sincrona; CI verde, misura reale Android pendente. |
-| P2.11 | Calendario Android/iPhone | E | Parziale: 61e279e; griglia modale, locandine e badge, controlli per giorno. Grafica reale e CI pendenti. |
-| P2.12 | Spazio nero Safari | E | Parziale: db2f1f1; visualViewport Safari standalone. iPhone fisico pendente. |
-| P2.13 | Flash fine backup | E | Parziale: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
-| P2.14 | Menu Altro Android tagliato | E | Parziale: 61e279e; foglio Altro con viewport dinamica e offset barra. Android fisico pendente. |
-| P2.15 | Filtri e pulsanti mobile | E | Parziale: 61e279e; dimensioni e wrapping filtri/pulsanti. Verifica 390/412 e reale pendente. |
-| P4.04 | Stato delle tue serie | E | Parziale: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. |
-| P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
-| P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
+| P2.08 | Selezione blu e drag PC | D | Rinviata alla beta.21, incompleta: d141e1b; user-select e dragstart bloccati, verifica grafica/PC pendente. |
+| P2.09 | PiP Windows indipendente | D | Rinviata alla beta.21, incompleta: 61e279e; PiP video standard e fallback Document PiP senza nuova sessione. WebView2 locale non disponibile (modulo webview assente), verificare supporto reale e implementare fallback host se necessario. |
+| P2.10 | Latenza calendario | E | Rinviata alla beta.21, incompleta: 61e279e; dati locali preinseriti, polling 1 s e firma anti-ridisegno. ff13c62 stabilizza la prova automatica dopo la CI fallita, mantenendo soglia 1 s e apertura sincrona; CI verde, misura reale Android pendente. |
+| P2.11 | Calendario Android/iPhone | E | Rinviata alla beta.21, incompleta: 61e279e; griglia modale, locandine e badge, controlli per giorno. Grafica reale e CI pendenti. |
+| P2.12 | Spazio nero Safari | E | Rinviata alla beta.21, incompleta: db2f1f1; visualViewport Safari standalone. iPhone fisico pendente. |
+| P2.13 | Flash fine backup | E | Rinviata alla beta.21, incompleta: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
+| P2.14 | Menu Altro Android tagliato | E | Rinviata alla beta.21, incompleta: 61e279e; foglio Altro con viewport dinamica e offset barra. Android fisico pendente. |
+| P2.15 | Filtri e pulsanti mobile | E | Rinviata alla beta.21, incompleta: 61e279e; dimensioni e wrapping filtri/pulsanti. Verifica 390/412 e reale pendente. |
+| P4.04 | Stato delle tue serie | E | Rinviata alla beta.21, incompleta: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. |
+| P4.05 | Player PC uniforme | D | Rinviata alla beta.21, incompleta: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
+| P5.05 | Riavvia MyCinema | E | Rinviata alla beta.21, incompleta: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo beta.20: 2/27 (7,4%) conclusi e verificati (P1.03, P1.11); 25/27 ancora da completare o convalidare. Quadro originale: 2/34 (5,9%) conclusi, 7/34 (20,6%) rinviati e incompleti, 25/34 pendenti nel perimetro beta.20. Attività con almeno validazione automatica: 11/27 (40,7%) beta.20 e 11/34 (32,4%) quadro originale. Lotti 1 e 2 completati tecnicamente; Lotto 4 2/7 tecnicamente convalidati. Ultimo codice verificato `51942e6`, WIP integrato dopo CI verde.
+Avanzamento conservativo beta.20: 2/13 (15,4%) conclusi e verificati (P1.03, P1.11), 11/13 con validazione automatica e riscontri fisici pendenti. Quadro originale: 2/34 (5,9%) conclusi, 21/34 (61,8%) rinviati e incompleti, 11/34 (32,4%) pendenti fisici nel perimetro beta.20. Attività con almeno validazione automatica nel perimetro: 13/13 (100%), pari a 13/34 (38,2%) del quadro originale. Lotti 1 e 2 completati tecnicamente; Lotto 4 4/7 tecnicamente convalidati. Ultimo codice verificato `e4cfcc7`, [CI cumulativa del secondo batch](https://github.com/xeenz99/MyCinema/actions/runs/50416631897) verde 7/7.
 
 **Decisione utente 18/12/2026:** intero Lotto 3 rinviato alla beta.21. Codice già integrato e prove conservati; nessuna attività rinviata conteggiata come conclusa. Ogni vulnerabilità o problema critico che impedisca una pubblicazione sicura resta bloccante per la beta.20, anche se riguarda il Lotto 3. Gate integrale 12/12 invariato.
 
+**Decisione utente 19/12/2026:** dopo P2.01 e P2.05, rinvio alla beta.21 di P2.08, P2.09, P4.05, intero Lotto 5 e P2.16 aggiuntivo; Lotto 3 confermato rinviato. Conservare codice, prove e storico. Passare direttamente al Lotto 6, con backup separato, suite integrale 12/12, sicurezza e pubblicazione pre-release. Criticità confermate bloccanti. Installazione sul PC affidata all'utente.
+
 ### P2.16 — Descrizioni episodi Jellyfin leggibili su TV (intervento aggiuntivo)
 
-⚪ Da iniziare. Segnalazione utente: descrizioni lunghe nel client nativo Jellyfin Samsung nascondono titolo, numero episodio e altri elementi. Workaround MyCinema tramite aggiornamento dei metadati Jellyfin, non correzione del layout del client. Verificare prima API autorizzata e comportamento del refresh.
+⚪ Rinviato alla beta.21, da iniziare. Segnalazione utente: descrizioni lunghe nel client nativo Jellyfin Samsung nascondono titolo, numero episodio e altri elementi. Workaround MyCinema tramite aggiornamento dei metadati Jellyfin, non correzione del layout del client. Verificare prima API autorizzata e comportamento del refresh.
 
 - Impostazione facoltativa attivabile/disattivabile, limite 200/300/400 caratteri (predefinito 300); elaborazione deterministica senza AI, Ollama o nuove dipendenze. Preferire frasi iniziali complete, fallback su confine di parola se la prima frase supera il limite; lasciare inalterate le descrizioni brevi.
 - Aggiornare automaticamente soltanto descrizioni lunghe nuove o modificate; niente anteprima, conferma per episodio o interfaccia di ripristino. Conservare copia tecnica degli originali per sicurezza; proteggere modifiche concorrenti e non sovrascrivere modifiche più recenti. Usare credenziali autorizzate, preservare altri metadati, storico e file multimediali. Informare che la modifica riguarda tutti i client Jellyfin e che un refresh dei metadati può sovrascriverla.
 - Prove isolate di limiti, idempotenza, errori, concorrenza e conservazione dati; collaudo TV reale di titolo, stagione/episodio, pulsanti e descrizione senza clipping, storico invariato. Nessuna modifica invasiva durante la visione domestica.
-- Autorizzato soltanto dopo i 34 interventi originali, prima del gate beta.20 se rimangono tempo e quota sufficienti per implementazione, prove e rilascio; altrimenti rinviare alla beta.21. Non alterare il denominatore dei 34 interventi né ritardare il rilascio per questo extra. Gate invariato.
+- Pianificato per beta.21 per decisione utente del 19/12; intervento aggiuntivo fuori dal denominatore dei 34 interventi originali. Gate invariato.
 
 ### Ordine di esecuzione a lotti per Codex (max 2–3 voci per sessione; i lotti più grandi vanno suddivisi in più sessioni)
 - **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `d9095f7` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 6/6 (100%); collaudo fisico pendente.
 - **Lotto 2 (Dati & Concorrenza `core/`):** 🟢 `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio); CI cumulativa mirata `2834a5a` verde, avanzamento tecnico 2/2 (100%), riscontri reali pendenti.
 - **Lotto 3 (Multiprofilo, Accessi & Update):** rinviato integralmente alla beta.21 per decisione utente: `P1.04`, `P1.05`, `P1.06`, `P1.07`, `P1.08`, `P1.09`, `P1.10`. 0/7 completati; modifiche e prove esistenti conservate.
-- **Lotto 4 (Player & Desktop Windows):** `P1.02` e `P1.13` validati automaticamente in `51942e6`, 2/7 (28,6%) tecnici; prossimo batch `P2.01`, `P2.05`, poi `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`. Collaudi fisici pendenti.
-- **Lotto 5 (Calendario, Mobile, Safari & Extra):** `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05` (e `P2.16` solo se avanzano tempo e quota).
-- **Lotto 6 (Merge & Gate `beta.20`):** Merge su `hardening/stabilita-1.7.x`, backup C:→F:, suite integrale 12/12, pubblicazione pre-release e note «Cosa provare».
+- **Lotto 4 (Player & Desktop Windows):** `P1.02` e `P1.13` validati automaticamente in `51942e6`, `P2.01` e `P2.05` in `e4cfcc7`, 4/7 (57,1%) tecnici. `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05` rinviati alla beta.21 e incompleti. Collaudi fisici pendenti.
+- **Lotto 5 (Calendario, Mobile, Safari & Extra):** rinviato integralmente alla beta.21: `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05`, più l'aggiuntivo `P2.16`. Modifiche e prove conservate.
+- **Lotto 6 (Merge & Gate `beta.20`):** in corso. Merge su `hardening/stabilita-1.7.x`, backup C:→F:, suite integrale 12/12, pubblicazione pre-release e note «Cosa provare».
 
 ### Selezione delle prove di sviluppo — 🟢 completata (18/12/2026)
 

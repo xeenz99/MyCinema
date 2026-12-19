@@ -1,4 +1,31 @@
-# Novità della versione 1.8.0-beta.19
+# Novità della versione 1.8.0-beta.20
+
+## Correzioni
+
+- Storico e riprese Jellyfin protetti contro risposte incomplete, copie ambigue, rimozioni dei visti e reset recenti.
+- Concorrenza delle modifiche TMDB migliorata; il conteggio considera gli episodi già pubblicati. Recupero degli episodi indisponibili dopo un 404 senza riavviare MyCinema.
+- Avanzamento player ordinato, chiusura ripetibile e seek assoluto anche prima dell'offset HLS. Pausa preservata; messaggio temporaneo quando il seek non è disponibile.
+- Segmenti Jellyfin non validi esclusi in sicurezza. Home e scheda serie aggiornano la ripresa e il prossimo episodio mantenendo scorrimento e focus.
+
+## Prove automatiche
+
+Le CI di sviluppo dei lotti inclusi sono verdi, comprese le [regressioni player e scheda serie](https://github.com/xeenz99/MyCinema/actions/runs/50416631897). La pubblicazione richiede la suite candidata integrale 12/12 e la verifica dei pacchetti Windows e Android.
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa la versione su PC e aggiorna l'APK Android quando puoi; usa un episodio di prova e lo stesso account Jellyfin.
+
+1. **PC** e **TV**, prioritario. Avvia un episodio, fermati in un punto riconoscibile e controlla che Home, scheda e Jellyfin mostrino la ripresa corretta. Ripeti dopo un cambio episodio e dopo aver marcato un episodio come non visto.
+2. **PC**, prioritario. Scorri Home e scheda serie, metti a fuoco un comando e attendi un aggiornamento. Controlla che il prossimo episodio, il focus e la posizione di scorrimento siano coerenti, senza lampeggi della pagina.
+3. **Telefono** e **PC**, prioritario. Trascina la posizione avanti e indietro durante riproduzione e pausa, chiudi e riapri, poi prova Riprova dopo un'interruzione. Verifica che la posizione e lo stato di pausa siano conservati e che gli overlay di errore e caricamento siano distinti.
+4. **TV**, prioritario. Confronta Salta sigla e Prossimo episodio per lo stesso titolo sul client nativo Jellyfin e sul player MyCinema. Indica se i comandi compaiono, specificando modello e versione del client.
+5. **PC** e **Telefono**. Verifica che il conteggio di una serie con episodio futuro escluda quello non ancora pubblicato e che gli episodi presenti si aprano senza dover riavviare.
+
+## Problemi noti
+
+Il collaudo fisico dei nuovi interventi resta pendente. Le attività di multiprofilo, accessi e aggiornamenti, PiP Windows, calendario e Safari/mobile, e la descrizione episodi nella TV nativa sono rinviate alla beta.21. Segnala passaggi e risultati senza dati personali.
+
+## Novità della versione 1.8.0-beta.19
 
 ## Correzioni
 

@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.20](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.20) · 19/12/2026
+
+- Protezione dello storico Jellyfin e delle marcature manuali da risposte obsolete, identità ambigue, reset e inventari incompleti.
+- Aggiornamento concorrente dei metadati TMDB e conteggio degli episodi pubblicati; recupero degli ID Jellyfin dopo un 404.
+- Ordinamento dell'avanzamento e chiusura ripetibile del player; seek assoluto con ripristino dello stato di pausa e recupero dopo errori.
+- Diagnostica dei segmenti Jellyfin e aggiornamento silenzioso di Home e scheda serie, con conservazione di scorrimento e focus.
+- Le verifiche specifiche di multiprofilo, PiP PC, calendario e mobile rinviate restano pianificate per beta.21.
+
 ## [1.8.0-beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19) · 18/12/2026
 
 - Stabilizzazione delle riprese Jellyfin, aggiornamento parziale scheda serie, protezione dell'ultima attività valida.

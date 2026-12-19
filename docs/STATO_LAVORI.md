@@ -1,6 +1,16 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.20, Lotto 4 primo batch convalidato (19/12/2026)
+## Checkpoint attivo — beta.20, Lotto 6 autorizzato (19/12/2026)
+
+- Ramo operativo `codex/beta20-stabilizzazione`, codice verificato `e4cfcc7df3f70d197c4bb9d38f00b05060cfdc24`; ultima distribuita beta.19, candidata beta.20 in preparazione.
+- P2.01: risposta segmenti Jellyfin non valida o contenente voci malformate gestita senza interrompere il player; log senza identificativi o token, disponibilità e numero di segmenti utilizzabili. Confronto con client TV nativo pendente.
+- P2.05: refresh in background non sostituisce un'apertura scheda in corso; aggiornamento del prossimo episodio anche con stagioni invariate, focus sui controlli e scroll conservati. Regressioni su segmenti e refresh scheda aggiunte, Home già coperta dalle prove DOM.
+- Sintassi Python/JS e `git diff --check` verdi. [CI cumulativa P2.01/P2.05](https://github.com/xeenz99/MyCinema/actions/runs/50416631897) su `e4cfcc7`, base `51942e6`, 7/7 verde al primo tentativo (Windows, grafica 390/412/Edge, Giro, risultati); APK/installer riservati alla candidata. Nessuna criticità nuova confermata.
+- Decisione utente 19/12: Lotto 3 resta rinviato; rinviati alla beta.21 anche P2.08, P2.09, P4.05, intero Lotto 5 e P2.16 aggiuntivo. Codice, prove e storico conservati. Perimetro beta.20 13/13 con almeno validazione automatica (100%), di cui 2/13 integralmente verificati (15,4%); quadro originale 13/34 (38,2%) con almeno validazione automatica, 2/34 (5,9%) integralmente verificati, 21/34 (61,8%) rinviati incompleti. Lotto 4 4/7 tecnici. Collaudi fisici pendenti.
+- Backup pre-beta.20 alle 01:25:11 CET, C:→F:, 47 file, 36.291.218 byte, integrità JSON/SQLite e verifica SHA-256 completate mediante la procedura `per_pubblicazione`. Nessuna installazione automatica sul PC.
+- Prossimo passo immediato: Lotto 6, preparare versione e note; utente autorizza espressamente la sola aggiunta beta.20 all'elenco ammesso del gate di pubblicazione. Integrare sul ramo hardening, CI integrale 12/12 sullo SHA esatto e tutti i controlli di sicurezza; verificare Issue critiche, assenza AI Doctor nei build, tag e gate di pubblicazione, corrispondenza download e firma APK. Eventuali criticità confermate bloccanti. Gitar facoltativo, revisione indipendente prima della stabile.
+
+## Checkpoint precedente — beta.20, Lotto 4 primo batch convalidato (19/12/2026)
 
 - Ramo `codex/beta20-stabilizzazione`, checkpoint `ed135bd` acquisito senza sovrascrivere modifiche; WIP `d144a62` recuperato e integrato tramite fast-forward dopo validazione. Ultimo codice `51942e61edb099d6dae9c95b04564cce7056d6bc`. Ultima distribuita beta.19; beta.20 in sviluppo, Lotto 3 rinviato integralmente alla beta.21, gate integrale 12/12 invariato.
 - P1.02: sequenze monotone dei ping HTTP e delle posizioni di chiusura (compatibilità con i client precedenti), coda terminale ripetibile anche dopo rimozione di sessione, attesa degli invii prima di retry/cambio audio/episodio e riapertura, distinti esiti di attesa e conferma Jellyfin. Sequenza riusata solo per il medesimo snapshot idempotente; richieste di conferma successive accorpate, coda e promessa non sovrascritte. Beacon rifiutato recuperato via POST.

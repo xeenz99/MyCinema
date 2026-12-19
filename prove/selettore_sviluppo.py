@@ -430,7 +430,7 @@ def dipendenze_moduli_shadow(prima, dopo, modificati):
             "unresolved": ["dynamic", "symbol-binding", "external"]}
 
 
-def riferimenti_simboli_shadow(prima, dopo, modificati):
+def riferimenti_simboli_shadow(prima, dopo, modificati, *, parse=ast.parse):
     """Static import/reference evidence; never a coverage exclusion."""
     grafo = {}
     semi = set()
@@ -450,7 +450,7 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                         for n in rapporto[k])
         for snapshot in (prima, dopo):
             for modulo, testo in snapshot.items():
-                albero = ast.parse(testo)
+                albero = parse(testo)
                 for n in ast.walk(albero):
                     if (isinstance(n, (ast.Global, ast.Nonlocal, ast.Lambda))
                             or isinstance(n, ast.ImportFrom) and any(x.name == '*' for x in n.names)
@@ -554,12 +554,12 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
         return {"category": "fallback", "affected": []}
 
 
-def metodi_classi_shadow(prima, dopo, modificati, *, simboli=None):
+def metodi_classi_shadow(prima, dopo, modificati, *, simboli=None, parse=ast.parse):
     """Qualified direct method evidence; inheritance/dispatch remain unresolved."""
     def estrai(snapshot):
         metodi, grafo, ambigui, strutture, basi = {}, {}, set(), {}, {}
         for modulo, testo in snapshot.items():
-            albero = ast.parse(testo)
+            albero = parse(testo)
             for cls in albero.body:
                 if not isinstance(cls, ast.ClassDef):
                     continue
@@ -694,8 +694,14 @@ def dipendenze_moduli_git(base, head, percorsi):
                     raise ValueError("unexpected batch data")
             snapshots.append(snapshot)
         rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
-        rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati)
-        rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati, simboli=rapporto["symbols"])
+        # Cache only within this report; bound retained trees and source strings.
+        from functools import lru_cache
+        parse = lru_cache(maxsize=256)(ast.parse)
+        try:
+            rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati, parse=parse)
+            rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati, simboli=rapporto["symbols"], parse=parse)
+        finally:
+            parse.cache_clear()
         return rapporto
     except (ValueError, OSError, subprocess.SubprocessError):
         return {"category": "fallback", "affected": [], "tests": []}

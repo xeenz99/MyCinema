@@ -588,6 +588,40 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             processo.wait.assert_called_once_with(timeout=5)
         self.assertEqual(esito, {"category": "fallback", "error_type": "ProcessTreeCleanupFailed"})
 
+    def test_web_shadow_git_reale_revisioni_immutabili(self):
+        from prove.selettore_sviluppo import confronto_web_git
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                return subprocess.check_output(["git", "-C", tmp, *args], stderr=subprocess.STDOUT).decode().strip()
+            git("init")
+            git("config", "user.email", "test@example.invalid")
+            git("config", "user.name", "Test")
+            (root / "ui_web").mkdir()
+            js = root / "ui_web" / "app.js"
+            css = root / "ui_web" / "app.css"
+            js.write_text("function api() {\n return 1;\n}\n", encoding="utf-8")
+            css.write_text(".bp { color: red; }\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            js.write_text("function api() {\n return 2;\n}\n", encoding="utf-8")
+            css.write_text(".bp { color: blue; }\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "head")
+            head = git("rev-parse", "HEAD")
+            js.write_text("function unrelated() {}\n", encoding="utf-8")
+            run_real = subprocess.run
+            def run_in_repo(*args, **kwargs):
+                return run_real(*args, cwd=tmp, **kwargs)
+            with patch("prove.selettore_sviluppo.subprocess.run", side_effect=run_in_repo):
+                report = confronto_web_git(base, head, ["ui_web/app.js", "ui_web/app.css", "ui_web/pagine.js"])
+            self.assertEqual(report["ui_web/app.js"]["shared_candidates"], ["api"])
+            self.assertEqual(report["ui_web/app.css"]["anchors"], [".bp"])
+            self.assertEqual(report["ui_web/pagine.js"]["category"], "fallback")
+            for evidence in report.values():
+                self.assertEqual(evidence["excluded_groups"], [])
+
     def test_web_shadow_ancore_e_fallback(self):
         from prove.selettore_sviluppo import confronto_web_shadow
         casi = [

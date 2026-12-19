@@ -132,6 +132,11 @@ class ProveSelettoreSviluppo(unittest.TestCase):
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))
+        for file in ("MAPPA_PROGETTO.md", "ROADMAP-DETTAGLI-19-12-2026.md"):
+            self.assertEqual(seleziona(["core/visti.py", file]),
+                             seleziona(["core/visti.py"]))
+            self.assertFalse(seleziona([file])["full"])
+        self.assertTrue(seleziona(["unknown.md"])["full"])
         p = seleziona(["docs/AUDIT_PROVE.md", "ROADMAP.md"])
         self.assertFalse(p["full"])
         self.assert_gruppi(p, (), GRUPPI)

@@ -129,7 +129,8 @@ def _percorso_valido(percorso):
 
 
 def _documentazione(percorso):
-    return (percorso in {"AGENTS.md", "ROADMAP.md", "README.md", "NOVITA.md"}
+    return (percorso in {"AGENTS.md", "ROADMAP.md", "README.md", "NOVITA.md",
+                                 "MAPPA_PROGETTO.md", "ROADMAP-DETTAGLI-19-12-2026.md"}
             or percorso.startswith("docs/") and percorso.endswith(".md"))
 
 

@@ -688,6 +688,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(confronto_web_shadow("ui_web/index.html", "", "")["category"], "fallback")
         self.assertEqual(confronto_web_shadow("ui_web/app.css", "x", "x")["category"], "unchanged")
 
+    def test_ast_shadow_budget_finale(self):
+        from prove.selettore_sviluppo import confronto_ast_git
+        with patch("prove.selettore_sviluppo.time.monotonic", side_effect=[0, 0, 0, 31, 31]), \
+             patch("prove.selettore_sviluppo.subprocess.run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=b"def f(): pass")
+            esito = confronto_ast_git("a" * 40, "b" * 40, ["core/a.py", "core/b.py"])
+            self.assertEqual(esito["core/a.py"]["category"], "fallback")
+            self.assertEqual(esito["core/b.py"]["category"], "fallback")
+            self.assertEqual(run.call_count, 2)
+
     def test_web_shadow_git_snapshot_e_fallback(self):
         from prove.selettore_sviluppo import confronto_web_git
         base, head = "a" * 40, "b" * 40

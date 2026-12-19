@@ -334,6 +334,33 @@ def confronto_componenti(percorsi, piano):
             "excluded_groups": [], "mode": "shadow-only"}
 
 
+def confronto_web_shadow(percorso, prima, dopo):
+    """Textual anchor evidence only; never infer exclusive page ownership."""
+    if percorso not in {"ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css"}:
+        return {"category": "fallback", "anchors": [], "excluded_groups": []}
+    if not isinstance(prima, str) or not isinstance(dopo, str):
+        return {"category": "fallback", "anchors": [], "excluded_groups": []}
+    if len(prima) + len(dopo) > 600000:
+        return {"category": "fallback", "anchors": [], "excluded_groups": []}
+    pattern = (r"^\\s*([.#][\\w-]+)" if percorso.endswith(".css")
+               else r"^(?:async )?function\\s+(\\w+)\\s*\\(|^P\\.(\\w+)\\s*=")
+    ancore = set()
+    for testo in (prima, dopo):
+        # Changed-line evidence, not a parser: multiline syntax and shared
+        # callers remain unresolved. Never assign a line to a preceding anchor.
+        altro = dopo if testo is prima else prima
+        presenti = set(altro.splitlines())
+        for linea in testo.splitlines():
+            if linea in presenti:
+                continue
+            match = re.match(pattern, linea)
+            if match:
+                ancore.update(g for g in match.groups() if g)
+    return {"category": "broad" if prima != dopo else "unchanged",
+            "anchors": sorted(ancore), "excluded_groups": [],
+            "unresolved": ["shared", "dynamic", "multiline", "ownership"]}
+
+
 def confronto_ast(prima, dopo):
     """Report top-level Python function changes; never narrow the CI plan."""
     def separa(testo):

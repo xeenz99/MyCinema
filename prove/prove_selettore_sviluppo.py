@@ -517,6 +517,20 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                    return_value=SimpleNamespace(stdout=b'[]')):
             self.assertEqual(modulo_shadow_limitato(*args)["category"], "fallback")
 
+    def test_shadow_worker_interruzione_reale(self):
+        import sys
+        from prove.selettore_sviluppo import modulo_shadow_limitato
+        run_reale = subprocess.run
+        def processo_lento(cmd, **kwargs):
+            self.assertEqual(kwargs["timeout"], 60)
+            kwargs["timeout"] = 0.5
+            return run_reale([sys.executable, "-c", "import time; time.sleep(30)"],
+                             **kwargs)
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   side_effect=processo_lento):
+            esito = modulo_shadow_limitato("a" * 40, "b" * 40, ["core/a.py"])
+        self.assertEqual(esito, {"category": "fallback", "error_type": "TimeoutExpired"})
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

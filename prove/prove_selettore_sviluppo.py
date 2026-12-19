@@ -244,6 +244,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
         self.assertEqual(esito["ambiguous_modules"], ["core.b", "core.c", "core.d"])
 
+    def test_simboli_shadow_pacchetti_export(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core": "from .a import f",
+                 "core.a": "def f(): return 1",
+                 "core.b": "from core.a import f\n__all__ = ['f']",
+                 "core.c": "from core.a import f\ndef usa(): return f()"}
+        dopo = dict(prima, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["ambiguous_modules"], ["core", "core.b"])
+
     def test_simboli_shadow_ambiguita(self):
         from prove.selettore_sviluppo import riferimenti_simboli_shadow
         prima = {"core.a": "def f(): return 1",

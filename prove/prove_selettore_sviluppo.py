@@ -777,6 +777,21 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertTrue({"core.b", "core.c", "core.d"} <= set(esito["ambiguous_modules"]))
         self.assertTrue({"dynamic", "star-import", "reexport"} <= set(esito["unresolved"]))
 
+    def test_web_shadow_scarto_risultato_tardivo(self):
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import confronto_web_git
+        percorso = "ui_web/app.js"
+        with patch("prove.selettore_sviluppo.time.monotonic",
+                   side_effect=[0, 1, 2, 3, 31]), patch(
+                       "prove.selettore_sviluppo.subprocess.run",
+                       return_value=SimpleNamespace(stdout=b"function f() {}")), patch(
+                       "prove.selettore_sviluppo.confronto_web_shadow",
+                       return_value={"category": "anchors", "anchors": ["f"]}) as analisi:
+            esito = confronto_web_git("a" * 40, "b" * 40, [percorso])
+        analisi.assert_called_once()
+        self.assertEqual(esito[percorso],
+                         {"category": "fallback", "anchors": [], "excluded_groups": []})
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

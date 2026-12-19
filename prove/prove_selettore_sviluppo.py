@@ -348,6 +348,21 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 self.assertEqual(esito["category"], "fallback")
                 self.assertEqual(run.call_count, 2)
 
+    def test_shadow_collisioni_import_modulo(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        for binding in ("f = other", "del f", "from core.b import f"):
+            with self.subTest(binding=binding):
+                snapshot = {"core.a": "def f(): return 1",
+                            "core.c": "from core.a import f\n" + binding + "\ndef g(): return f()"}
+                esito = riferimenti_simboli_shadow(snapshot, snapshot, {"core.a"})
+                self.assertIn("core.c", esito["ambiguous_modules"])
+        snapshot = {"core.a": "def f(): return 1",
+                    "core.c": "from core.a import f\ndef g(): return f()"}
+        dopo = dict(snapshot, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(snapshot, dopo, {"core.a"})
+        self.assertNotIn("core.c", esito["ambiguous_modules"])
+        self.assertIn("core.c.g", esito["affected"])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

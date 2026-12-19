@@ -233,6 +233,14 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["broad_modules"], ["core.a"])
         self.assertIn("core.c.other", esito["affected"])
 
+    def test_simboli_shadow_import_locale_isolato(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core.a": "def f(): return 1",
+                 "core.b": "def usa():\n from core.a import f as x\n return x()\ndef altro(x): return x()"}
+        dopo = dict(prima, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["affected"], ["core.a.f", "core.b.usa"])
+
     def test_metodi_shadow_omonimi_e_chiamanti(self):
         from prove.selettore_sviluppo import metodi_classi_shadow
         prima = {"core.a": "class A:\n def f(self): return 1\n def g(self): return self.f()\nclass B:\n def f(self): return 2\nclass C(A): pass"}

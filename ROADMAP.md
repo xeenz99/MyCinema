@@ -11,16 +11,29 @@ Sicurezza generale, autenticazione, integrità dei pacchetti, isolamento dei dat
 
 | Versione | Lotto | Interventi ricollocati e riscontri da conservare |
 |---|---|---|
-| **beta.21** | Correzioni collaudo beta.20 | BUG-20.01–08. Correzioni circoscritte, nessuna nuova funzionalità o intervento multiprofilo. Regressioni P1.02/P1.13, P2.04/P2.05 e riscontri positivi elencati sotto. |
-| beta.22 | Player e desktop | P2.08 selezione/drag PC, P2.09 PiP Windows e fallback WebView2, P4.05 player PC uniforme; completare i riscontri P1.02, P1.13, P2.04 su player PC. |
-| beta.23 | Mobile e sincronizzazione | P2.02 fullscreen iPhone, P2.03 lingua, P2.06 UI 390 px, P2.12 Safari, P2.14 menu Android, P2.15 filtri, P1.08 WebView e P1.07 accesso remoto/sessioni web nei requisiti di sicurezza generale. Accessibilità mobile e sincronizzazione utente singolo. |
-| beta.24 | Home 2.0 | Progetto grafico Home 2.0 approvato, sviluppo in questa beta. Conservare Continua a guardare, prossimo episodio, scorrimento, focus, accessibilità e regressioni P2.05. |
-| beta.25 | Calendario e gestione serie | P2.10 latenza calendario, P2.11 calendario mobile, P4.04 stato delle serie; mantenere P2.07 conteggio episodi pubblicati e integrità del registro TMDB. |
-| beta.26 | Backup, riavvio, aggiornamenti e TV | P2.13 flash fine backup, P5.05 riavvio, P1.09 integrità pacchetti, P1.10 recupero aggiornamento, P2.01 diagnostica TV e P2.16 descrizioni TV. Conservare migrazioni, rollback e procedure backup. |
-| beta.27 | Stabilizzazione utente singolo | Riscontri rimanenti P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07; accessibilità dei percorsi essenziali e configurazione guidata/abbinamento dopo protezioni accesso remoto. Verifica cumulativa dei requisiti dell'utente singolo e della protezione dei dati. |
-| beta.28 | Multiprofilo | P1.04–06 e requisiti P1.07 specifici del profilo/dispositivo: profili non attivi, identità account, sessioni isolate, utilizzo simultaneo, revoca, backup e ripristino separati; mantenere le protezioni generali già esistenti. |
-| beta.29 | Stabilizzazione generale | Riesame e collaudo cumulativo dei rischi e requisiti residui della 1.8.0, inclusi multiprofilo, prestazioni, accessibilità, sicurezza e aggiornamenti. |
+| **beta.21 — pubblicata** | Correzioni collaudo beta.20 | BUG-20.01–08. Correzioni circoscritte, nessuna nuova funzionalità o intervento multiprofilo. Regressioni P1.02/P1.13, P2.04/P2.05 e riscontri positivi elencati sotto. |
+| beta.22 | Player, desktop, mobile e sincronizzazione | P2.08 selezione/drag PC, P2.09 PiP Windows e fallback WebView2, P4.05 player PC uniforme; completare i riscontri P1.02, P1.13, P2.04 su player PC. P2.02 fullscreen iPhone, P2.03 lingua, P2.06 UI 390 px, P2.12 Safari, P2.14 menu Android, P2.15 filtri, P1.08 WebView e P1.07 accesso remoto/sessioni web nei requisiti di sicurezza generale. Accessibilità mobile e sincronizzazione utente singolo. |
+| beta.23 | Home 2.0 | Progetto grafico Home 2.0 approvato, sviluppo in questa beta. Conservare Continua a guardare, prossimo episodio, scorrimento, focus, accessibilità e regressioni P2.05. |
+| beta.24 | Calendario e gestione serie | P2.10 latenza calendario, P2.11 calendario mobile, P4.04 stato delle serie; mantenere P2.07 conteggio episodi pubblicati e integrità del registro TMDB. |
+| beta.25 | Backup, riavvio, aggiornamenti e TV | P2.13 flash fine backup, P5.05 riavvio, P1.09 integrità pacchetti, P1.10 recupero aggiornamento, P2.01 diagnostica TV e P2.16 descrizioni TV. Conservare migrazioni, rollback e procedure backup. |
+| beta.26 | Stabilizzazione utente singolo | Riscontri rimanenti P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07; accessibilità dei percorsi essenziali e configurazione guidata/abbinamento dopo protezioni accesso remoto. Verifica cumulativa dei requisiti dell'utente singolo e della protezione dei dati. |
+| beta.27 | Multiprofilo | P1.04–06 e requisiti P1.07 specifici del profilo/dispositivo: profili non attivi, identità account, sessioni isolate, utilizzo simultaneo, revoca, backup e ripristino separati; mantenere le protezioni generali già esistenti. |
+| beta.28 | Stabilizzazione generale | Riesame e collaudo cumulativo dei rischi e requisiti residui della 1.8.0, inclusi multiprofilo, prestazioni, accessibilità, sicurezza e aggiornamenti. |
 | 1.8.0 stabile | Revisione finale | Revisione indipendente, periodo di prova, gate completi e approvazione esplicita dell'utente. |
+
+### Organizzazione beta.22 unificata — approvata il 19/12/2026
+
+Le precedenti beta.22 e beta.23 confluiscono nella beta.22; le successive scalano di una versione (Home 2.0 beta.23, calendario beta.24, backup/TV beta.25, utente singolo beta.26, multiprofilo beta.27, stabilizzazione beta.28). Nessun requisito eliminato. Prima di ogni intervento verificare codice, prove esistenti e riscontri fisici: distinguere già risolto, solo collaudo e correzione necessaria; non ripetere prove inutilmente né considerare conclusi i riscontri non verificati.
+
+| Sessione | Perimetro | Modello Codex |
+|---|---|---|
+| 1 | P2.08, P2.09, P4.05 e riscontri player PC | Sol Medium; Sol High per PiP complesso |
+| 2 | P2.02, P2.12, P2.03: iPhone, Safari, lingua | Sol Medium |
+| 3 | P2.06, P2.14, P2.15: grafica, menu, filtri mobile | Sol Medium |
+| 4 | P1.08 e P1.07 generale: WebView, accesso remoto e sessioni | Sol High |
+| Finale | Backup, gate integrale 12/12, sicurezza, pacchetti e pubblicazione | Sol High |
+
+Le prove precedenti sono evidenze da riesaminare, non sostituiscono il gate della candidata. Il collaudo fisico beta.21 e la verifica dei pacchetti distribuiti restano pendenti. Nessuna installazione o riavvio automatici. Non iniziare lo sviluppo senza indicazione dell'utente.
 
 ### Collaudo beta.20 — 10/10 prove eseguite (7 superate, 2 parziali, 1 fallita)
 
@@ -39,7 +52,7 @@ Riscontri positivi confermati dall'utente: sincronizzazione della posizione, mar
 
 ### Sessioni beta.21
 
-- **Sessione 1:** completata tecnicamente: recupero pendenti e documentazione, BUG-20.01 e BUG-20.07. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50475485665) su `a602f1b`, dalla base `50cdd5c`. Corretta anche la condizione di disponibilità CSS nel misuratore responsive dopo i due fallimenti [390/412 della prima CI](https://github.com/xeenz99/MyCinema/actions/runs/50474704263), con soglie e mutazioni preservate. Riscontri fisici pendenti; intervento funzionale P2.06 resta assegnato alla beta.23.
+- **Sessione 1:** completata tecnicamente: recupero pendenti e documentazione, BUG-20.01 e BUG-20.07. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50475485665) su `a602f1b`, dalla base `50cdd5c`. Corretta anche la condizione di disponibilità CSS nel misuratore responsive dopo i due fallimenti [390/412 della prima CI](https://github.com/xeenz99/MyCinema/actions/runs/50474704263), con soglie e mutazioni preservate. Riscontri fisici pendenti; intervento funzionale P2.06 resta assegnato alla beta.22 (ex beta.23).
 - **Sessione 2:** completata tecnicamente: BUG-20.08, BUG-20.06, BUG-20.05. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50478741783), SHA `1d76b64`, base `a602f1b`. Cinque segnalazioni su otto con correzione convalidata automaticamente, collaudi reali pendenti.
 - **Sessione 3:** completata tecnicamente: BUG-20.04, BUG-20.02, BUG-20.03. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50483369179), SHA `a6928dc`, base `1d76b64`. Stabilizzate la nuova regressione DOM e la prova di trascinamento reale Edge, mantenendo le condizioni di successo. Otto segnalazioni su otto con correzione convalidata automaticamente; collaudi reali pendenti.
 - **Sessione 4 (pubblicazione completata):** [beta.21 pubblicata](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.21) sul commit `61e932e2871136231874b20bb185f7bb6e3518ac`. Backup verificato, [suite integrale 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50484823758), [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50484823649), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50484823711), [ciclo di vita Jellyfin](https://github.com/xeenz99/MyCinema/actions/runs/50484823723), [gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50485926065): tutti verdi. APK e installer generati; collaudi fisici e riscontro indipendente firme/hash e download pendenti. Non ripetere la pubblicazione.

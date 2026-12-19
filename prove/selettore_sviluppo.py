@@ -563,6 +563,20 @@ def metodi_classi_shadow(prima, dopo, modificati):
                     tuple(ast.dump(n, include_attributes=False) for n in cls.body
                           if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))))
                 basi[prefisso] = {f"{modulo}.{n.id}" for n in cls.bases if isinstance(n, ast.Name)}
+                # Resolve direct absolute imported bases without guessing instance types.
+                for imp in albero.body:
+                    if isinstance(imp, ast.ImportFrom) and not imp.level and imp.module:
+                        for nome in imp.names:
+                            if any(isinstance(base, ast.Name) and base.id == (nome.asname or nome.name)
+                                   for base in cls.bases):
+                                basi[prefisso].add(f"{imp.module}.{nome.name}")
+                    elif isinstance(imp, ast.Import):
+                        for nome in imp.names:
+                            for base in cls.bases:
+                                if (isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name)
+                                        and base.value.id == (nome.asname or nome.name)):
+                                    basi[prefisso].add(f"{nome.name}.{base.attr}")
+
                 if cls.bases or cls.keywords or cls.decorator_list:
                     ambigui.add(prefisso)
                 for nodo in cls.body:

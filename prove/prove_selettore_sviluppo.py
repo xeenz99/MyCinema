@@ -243,6 +243,15 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertIn("core.a.C", esito["ambiguous_classes"])
         self.assertEqual(metodi_classi_shadow(prima, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
 
+    def test_metodi_shadow_struttura_ereditarieta_chiamante(self):
+        from prove.selettore_sviluppo import metodi_classi_shadow
+        prima = {"core.a": "class A:\n x = 1\n def f(self): return self.x\nclass B(A):\n def g(self): return 2\ndef caller(): return A.f(None)"}
+        dopo = {"core.a": prima["core.a"].replace("x = 1", "x = 3")}
+        esito = metodi_classi_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["structural_classes"], ["core.a.A"])
+        self.assertEqual(esito["affected"], ["core.a.A.f", "core.a.B.g"])
+        self.assertIn("core.a.caller", esito["external_callers"])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

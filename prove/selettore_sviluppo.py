@@ -503,12 +503,18 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
 def metodi_classi_shadow(prima, dopo, modificati):
     """Qualified direct method evidence; inheritance/dispatch remain unresolved."""
     def estrai(snapshot):
-        metodi, grafo, ambigui = {}, {}, set()
+        metodi, grafo, ambigui, strutture, basi = {}, {}, set(), {}, {}
         for modulo, testo in snapshot.items():
-            for cls in ast.parse(testo).body:
+            albero = ast.parse(testo)
+            for cls in albero.body:
                 if not isinstance(cls, ast.ClassDef):
                     continue
                 prefisso = f"{modulo}.{cls.name}"
+                strutture[prefisso] = (
+                    tuple(ast.dump(n, include_attributes=False) for n in cls.bases + cls.keywords + cls.decorator_list),
+                    tuple(ast.dump(n, include_attributes=False) for n in cls.body
+                          if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))))
+                basi[prefisso] = {f"{modulo}.{n.id}" for n in cls.bases if isinstance(n, ast.Name)}
                 if cls.bases or cls.keywords or cls.decorator_list:
                     ambigui.add(prefisso)
                 for nodo in cls.body:
@@ -525,16 +531,33 @@ def metodi_classi_shadow(prima, dopo, modificati):
                                 refs.add(f"{prefisso}.{n.attr}")
                         elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
                             refs.add(f"{modulo}.{n.id}")
-        return metodi, grafo, ambigui
+            for nodo in albero.body:
+                if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    refs = grafo.setdefault(f"{modulo}.{nodo.name}", set())
+                    for n in ast.walk(nodo):
+                        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+                            refs.add(f"{modulo}.{n.value.id}.{n.attr}")
+        return metodi, grafo, ambigui, strutture, basi
     try:
-        a, ga, aa = estrai(prima)
-        b, gb, ab = estrai(dopo)
+        a, ga, aa, sa, ba = estrai(prima)
+        b, gb, ab, sb, bb = estrai(dopo)
         semi = {k for k in a.keys() | b.keys()
                 if any(k.startswith(m + ".") for m in modificati) and a.get(k) != b.get(k)}
+        strutturali = {k for k in sa.keys() | sb.keys() if sa.get(k) != sb.get(k)}
+        classi = strutturali | {k.rsplit(".", 1)[0] for k in semi}
+        while True:
+            nuove = {k for k in ba.keys() | bb.keys()
+                     if (ba.get(k, set()) | bb.get(k, set())) & classi} - classi
+            if not nuove:
+                break
+            classi.update(nuove)
+        semi_strutturali = {k for k in a.keys() | b.keys()
+                            if k.rsplit(".", 1)[0] in strutturali or
+                            k.rsplit(".", 1)[0] in classi & (aa | ab)}
         funzioni = riferimenti_simboli_shadow(prima, dopo, modificati)
         if funzioni["category"] == "fallback":
             return {"category": "fallback", "affected": []}
-        coinvolti = semi | set(funzioni["affected"])
+        coinvolti = semi | semi_strutturali | set(funzioni["affected"])
         while True:
             nuovi = {k for k in ga.keys() | gb.keys()
                      if (ga.get(k, set()) | gb.get(k, set())) & coinvolti} - coinvolti
@@ -544,8 +567,11 @@ def metodi_classi_shadow(prima, dopo, modificati):
         return {"category": "method-reference-evidence", "changed": sorted(semi),
                 "affected": sorted(coinvolti & (a.keys() | b.keys())),
                 "ambiguous_classes": sorted(aa | ab),
-                "unresolved": ["inheritance", "instance-binding", "dynamic", "class-global",
-                               "nested-class", "external-method-caller"]}
+                "structural_classes": sorted(strutturali),
+                "affected_classes": sorted(classi),
+                "external_callers": sorted(coinvolti - (a.keys() | b.keys())),
+                "unresolved": ["cross-module-inheritance", "instance-binding", "dynamic",
+                               "nested-class", "imported-method-caller", "scope"]}
     except (SyntaxError, ValueError, TypeError):
         return {"category": "fallback", "affected": []}
 

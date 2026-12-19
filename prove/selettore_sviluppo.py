@@ -449,26 +449,39 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
         for snapshot in (prima, dopo):
             for modulo, testo in snapshot.items():
                 albero = ast.parse(testo)
-                imports = {}
-                for nodo in ast.walk(albero):
-                    if isinstance(nodo, ast.ImportFrom):
-                        padre = nodo.module or ""
-                        if nodo.level:
-                            # Package __init__ paths are normalized by _modulo;
-                            # their relative bindings remain ambiguous.
-                            parti = modulo.split(".")[:-nodo.level]
-                            padre = ".".join(parti + ([padre] if padre else []))
-                        for nome in nodo.names:
-                            if nome.name != "*" and padre:
-                                imports.setdefault(nome.asname or nome.name, set()).add(
-                                    f"{padre}.{nome.name}")
-                    elif isinstance(nodo, ast.Import):
-                        for nome in nodo.names:
-                            radice = nome.name.split(".")[0]
-                            imports.setdefault(nome.asname or radice, set()).add(
-                                nome.name if nome.asname else radice)
+                def raccogli_import(nodi):
+                    imports = {}
+                    for nodo in nodi:
+                        if isinstance(nodo, ast.ImportFrom):
+                            padre = nodo.module or ""
+                            if nodo.level:
+                                # Package __init__ paths are normalized by _modulo;
+                                # their relative bindings remain ambiguous.
+                                parti = modulo.split(".")[:-nodo.level]
+                                padre = ".".join(parti + ([padre] if padre else []))
+                            for nome in nodo.names:
+                                if nome.name != "*" and padre:
+                                    imports.setdefault(nome.asname or nome.name, set()).add(
+                                        f"{padre}.{nome.name}")
+                        elif isinstance(nodo, ast.Import):
+                            for nome in nodo.names:
+                                radice = nome.name.split(".")[0]
+                                imports.setdefault(nome.asname or radice, set()).add(
+                                    nome.name if nome.asname else radice)
+                    return imports
+
+                def ambito_modulo(nodo):
+                    yield nodo
+                    if not isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                        for figlio in ast.iter_child_nodes(nodo):
+                            yield from ambito_modulo(figlio)
+
+                globali = raccogli_import(ambito_modulo(albero))
                 for nodo in albero.body:
                     if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        imports = {nome: set(valori) for nome, valori in globali.items()}
+                        for nome, valori in raccogli_import(ast.walk(nodo)).items():
+                            imports.setdefault(nome, set()).update(valori)
                         refs = grafo.setdefault(f"{modulo}.{nodo.name}", set())
                         for n in ast.walk(nodo):
                             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):

@@ -342,8 +342,8 @@ def confronto_web_shadow(percorso, prima, dopo):
         return {"category": "fallback", "anchors": [], "excluded_groups": []}
     if len(prima) + len(dopo) > 600000:
         return {"category": "fallback", "anchors": [], "excluded_groups": []}
-    pattern = (r"^\\s*([.#][\\w-]+)" if percorso.endswith(".css")
-               else r"^(?:async )?function\\s+(\\w+)\\s*\\(|^P\\.(\\w+)\\s*=")
+    pattern = (r"^\s*([.#][\w-]+)" if percorso.endswith(".css")
+               else r"^(?:async )?function\s+(\w+)\s*\(|^P\.(\w+)\s*=")
     ancore = set()
     for testo in (prima, dopo):
         # Changed-line evidence, not a parser: multiline syntax and shared

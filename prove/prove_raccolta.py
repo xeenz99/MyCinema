@@ -1,4 +1,4 @@
-"""Prove mirate: l'arresto della Raccolta non deve perdere o cancellare l'originale."""
+"""Prove mirate della Raccolta: stabilità dei file, rilevamento indipendente e arresto sicuro."""
 import os
 import sys
 import tempfile
@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
-from core import raccolta  # noqa: E402
+from core import osserva, raccolta  # noqa: E402
 
 
 def _voce(sorgente, destinazione):
@@ -78,8 +78,68 @@ def prova_stop_durante_copia_preserva_originale_e_parziale():
         assert not os.path.exists(parziale)
 
 
+def prova_file_completo_rilevato_durante_altro_download():
+    with tempfile.TemporaryDirectory() as d:
+        sorg = os.path.join(d, "download")
+        dest = os.path.join(d, "libreria")
+        os.makedirs(sorg)
+        primo = os.path.join(sorg, "episodio1.mkv")
+        secondo = os.path.join(sorg, "episodio2.mkv")
+        parziale = os.path.join(sorg, "episodio3.mkv.!qb")
+        inizio = int(time.time()) - 1000
+        for p in (primo, secondo, parziale):
+            with open(p, "wb") as f:
+                f.write(b"dati di prova")
+            os.utime(p, (inizio, inizio))
+        rilevati = []
+        oss = osserva.Osservatore(lambda: [sorg], lambda: None)
+        oss.prossimo_completo = inizio + 7200
+        with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg, "modo": "sposta"}]):
+            for secondi in range(0, 181, 20):
+                ora = inizio + secondi
+                # Il secondo download continua a generare notifiche e a scrivere.
+                with open(secondo, "ab") as f:
+                    f.write(b"x")
+                os.utime(secondo, (ora, ora))
+                oss._cambiato(ora)
+                if oss._da_fare(ora):
+                    nuovi = raccolta.nuovi(dest, {"fatti": {}, "ignorati": []}, adesso=ora)
+                    rilevati.append((secondi, sorted(nuovi.get(sorg, {}))))
+        assert rilevati == [(180, ["episodio1.mkv"])], rilevati
+
+        # Un nuovo gruppo di notifiche non deve rinviare la verifica già pianificata.
+        oss._cambiato(inizio + 190)
+        assert oss._da_fare(inizio + 250)
+        assert oss.ricontrolla_alle == inizio + 180 + osserva.DI_NUOVO_S
+
+
+def prova_ricontrollo_stabilita_prima_del_trasferimento():
+    with tempfile.TemporaryDirectory() as d:
+        adesso = int(time.time())
+        voci = []
+        for nome in ("pronto.mkv", "ripreso.mkv", "dimensione_modificata.mkv"):
+            sorgente = os.path.join(d, nome)
+            with open(sorgente, "wb") as f:
+                f.write(b"video")
+            os.utime(sorgente, (adesso - 600, adesso - 600))
+            voci.append(_voce(sorgente, os.path.join(d, "dest", nome)))
+        # Simula scrittura ripresa dopo il riconoscimento e modifica della dimensione.
+        os.utime(voci[1]["sorgente"], (adesso, adesso))
+        with open(voci[2]["sorgente"], "ab") as f:
+            f.write(b"nuovi dati")
+        os.utime(voci[2]["sorgente"], (adesso - 600, adesso - 600))
+        with patch.object(raccolta, "stato", return_value={"fatti": {}, "da_controllare": {}, "storico": []}), \
+                patch.object(raccolta, "salva_stato"), \
+                patch.object(raccolta, "trasferisci", return_value=False) as trasferisci:
+            raccolta.esegui(voci, log=lambda _: None, adesso=adesso)
+        trasferisci.assert_called_once()
+        assert trasferisci.call_args.args[0] == voci[0]
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
     prova_stop_durante_copia_preserva_originale_e_parziale()
-    print("3 prove arresto sicuro Raccolta superate")
+    prova_file_completo_rilevato_durante_altro_download()
+    prova_ricontrollo_stabilita_prima_del_trasferimento()
+    print("5 prove Raccolta superate")

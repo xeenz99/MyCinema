@@ -3,9 +3,9 @@
 Su Windows usa gli avvisi del sistema (FindFirstChangeNotification): finché non succede niente il thread dorme e
 non tocca il disco. Altrove (per le prove) guarda ogni tanto l'elenco dei file.
 
-Quando arriva un avviso aspetta un po' di calma (un download in corso cambia il file di continuo), poi chiama
-«quando_cambia». Lo richiama anche qualche minuto dopo (un file appena finito deve restare fermo prima di essere
-spostato) e comunque una volta ogni «completo_s», per sicurezza.
+Quando arriva un avviso aspetta un po' di calma, ma controlla anche durante scritture continue per rilevare gli
+altri file già completati. Richiama «quando_cambia» anche qualche minuto dopo (un file appena finito deve restare
+fermo prima di essere spostato) e comunque una volta ogni «completo_s», per sicurezza.
 """
 import logging
 import os
@@ -14,7 +14,7 @@ import threading
 import time
 
 CALMA_S = 60            # dopo l'ultimo cambiamento aspetto un minuto di calma
-MAX_ATTESA_S = 10 * 60  # ...ma se un download non si ferma mai, controllo comunque ogni 10 minuti
+MAX_ATTESA_S = 3 * 60   # anche mentre altri download scrivono, controllo i file già fermi da 3 minuti
 DI_NUOVO_S = 4 * 60     # e ricontrollo 4 minuti dopo (i file devono essere fermi da 3 minuti per essere spostati)
 
 
@@ -53,7 +53,10 @@ class Osservatore(threading.Thread):
         if self.primo_evento is not None and (ora - self.ultimo_evento >= CALMA_S
                                               or ora - self.primo_evento >= MAX_ATTESA_S):
             self.primo_evento = self.ultimo_evento = None
-            self.ricontrolla_alle = ora + DI_NUOVO_S
+            prossimo = ora + DI_NUOVO_S
+            if self.ricontrolla_alle is not None and self.ricontrolla_alle > ora:
+                prossimo = min(prossimo, self.ricontrolla_alle)
+            self.ricontrolla_alle = prossimo
             return True
         if self.ricontrolla_alle and ora >= self.ricontrolla_alle:
             self.ricontrolla_alle = None

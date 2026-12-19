@@ -415,13 +415,22 @@ def _pulisci_cartelle(sorg):
             pass
 
 
-def esegui(voci, log=print, avanzamento=None, stop=None):
+def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None):
     """Trasferisce le voci sicure. In chiusura completa solo ciò che è già sicuro."""
     s = stato()
     riuscite = []
     for i, v in enumerate(voci, 1):
         if _interrotto(stop):
             break
+        # Il riconoscimento o un trasferimento precedente possono essere durati a lungo:
+        # prima di ogni trasferimento ricontrolla il singolo file, anche se già classificato.
+        try:
+            pronto = _pronto(v["sorgente"], adesso) and os.path.getsize(v["sorgente"]) == v["dimensione"]
+        except OSError:
+            pronto = False
+        if not pronto:
+            log("  file non più stabile, lo ricontrollo al prossimo giro")
+            continue
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
         lav = attivita.inizia(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
                               f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)")
@@ -449,7 +458,7 @@ def esegui(voci, log=print, avanzamento=None, stop=None):
     return riuscite
 
 
-_in_corso = threading.Lock()   # un giro alla volta: un film grande può metterci più dei 10 minuti tra due giri
+_in_corso = threading.Lock()   # un giro alla volta: un trasferimento può durare più dell'intervallo tra due controlli
 
 
 def in_corso():
@@ -481,7 +490,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
     # tolgo dai «da controllare» quelli che non esistono più
     s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
     salva_stato(s)
-    riusciti = esegui(pronti, log, avanzamento, stop=stop) if pronti else []
+    riusciti = esegui(pronti, log, avanzamento, stop=stop, adesso=adesso) if pronti else []
     if riusciti:
         log(f"Raccolti {len(riusciti)} file in {destinazione}.")
     return riusciti, list(stato()["da_controllare"].values())

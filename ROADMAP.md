@@ -10,7 +10,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | Intervento | Descrizione | Fase | Stato iniziale / evidenza |
 |---|---|---|---|
 | P1.01 | Integrità storico Jellyfin e identità | A | Validazione automatica completata: 25b12b2, b73dff5, 9b50bd0, f6229a4; registro danneggiato preservato, scritture multiple atomiche, identità Jellyfin ambigue rifiutate. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
-| P1.02 | Progressi e chiusura sessioni player | A | Integrata in precedenza, nuove regressioni player da convalidare sulla base attuale. |
+| P1.02 | Progressi e chiusura sessioni player | A | Validata automaticamente: `51942e6`, sequenze HTTP monotone, chiusura idempotente e attesa terminale anche dopo rimozione sessione, conferme accodate e transizioni protette. CI cumulativa verde; prove fisiche pendenti. |
 | P1.03 | Registro TMDB e isolamento SQLite | A | 🟢 Completata: ripristino registro TMDB e isolamento SQLite già collaudati in 73fdcb0 e bc83a89; nessuna regressione specifica segnalata. |
 | P1.04 | Profili non attivi | B | Rinviata alla beta.21, incompleta: 939c2e4, 399cd88 e 9b50bd0; storico non attivi, sottrazioni esplicite, pendenti rinomina protetti. Test locali verdi; CI finale pendente. |
 | P1.05 | Account Jellyfin per dispositivo | B | Rinviata alla beta.21, incompleta: ce2ec43, db2f1f1; UserId verificato, sessioni per account, priorità a sessioni terminate. Collaudo multiprofilo pendente. |
@@ -21,7 +21,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P1.10 | Recupero aggiornamento dopo arresto | C | Rinviata alla beta.21, incompleta: d317f52; recupero idempotente dopo arresto simulato, test locale verde. CI da acquisire. |
 | P1.11 | Junior High non distruttivo | A | 🟢 Completata diagnosi GET 18/12: originale TMDB 1429 con 47 episodi, Junior High 63510 con zero episodi e visto. Entità distinte; nessuna modifica. |
 | P1.12 | Episodi indisponibili fino al riavvio | A | Validata automaticamente: `2834a5a`, rinnovo immediato dopo 404 con limite alle riletture ripetute, ricerca esatta sul server originario, indice senza ID ambigui. CI cumulativa mirata verde; riscontro domestico pendente. |
-| P1.13 | Seek e Riprova | A/D | Parziale: d141e1b; generazione flusso e annullamento listener obsoleti; test Node verdi. Riproduzione e seek reali pendenti. |
+| P1.13 | Seek e Riprova | A/D | Validata automaticamente: `51942e6`, seek assoluto anche prima dell'offset HLS, pausa preservata, ripresa dopo chiusura pendente e feedback temporaneo quando il seek non è disponibile. CI cumulativa verde; riproduzione e seek reali pendenti. |
 | P1.14 | Ripresa errata e reset | A | Validazione automatica completata: b73dff5, f6229a4; riprese obsolete escluse anche ai titoli di coda, marcature accodate rispettano lo stato locale attuale. Regressioni locali e CI f6229a4 verdi; riscontro fisico pendente. |
 | P1.15 | Progresso Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conservazione dell'attività su lettura o salvataggio falliti, revisione recepita soltanto dopo aggiornamento riuscito. CI cumulativa verde; riscontro Mr. Robot pendente. |
 | P1.16 | Rimozione dei visti Jellyfin → MyCinema | A | Validata automaticamente: `d9095f7`, conferma esplicita della rimozione rilevata subito dopo la prima lettura e cache invalidata se il registro non viene aggiornato. CI cumulativa verde; prova reale pendente. |
@@ -44,7 +44,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P4.05 | Player PC uniforme | D | Parziale: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Parziale: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 
-Avanzamento conservativo beta.20: 2/27 (7,4%) conclusi e verificati (P1.03, P1.11); 25/27 ancora da completare o convalidare. Quadro originale: 2/34 (5,9%) conclusi, 7/34 (20,6%) rinviati e incompleti, 25/34 pendenti nel perimetro beta.20. Attività con almeno validazione automatica: 9/27 (33,3%) beta.20 e 9/34 (26,5%) quadro originale. Lotti 1 e 2 completati tecnicamente; Lotto 4 in corso senza validazione del nuovo lavoro. Ultimo codice verificato `2834a5a`; modifiche incomplete conservate su `codex/beta20-lotto4-wip` (`d144a62`).
+Avanzamento conservativo beta.20: 2/27 (7,4%) conclusi e verificati (P1.03, P1.11); 25/27 ancora da completare o convalidare. Quadro originale: 2/34 (5,9%) conclusi, 7/34 (20,6%) rinviati e incompleti, 25/34 pendenti nel perimetro beta.20. Attività con almeno validazione automatica: 11/27 (40,7%) beta.20 e 11/34 (32,4%) quadro originale. Lotti 1 e 2 completati tecnicamente; Lotto 4 2/7 tecnicamente convalidati. Ultimo codice verificato `51942e6`, WIP integrato dopo CI verde.
 
 **Decisione utente 18/12/2026:** intero Lotto 3 rinviato alla beta.21. Codice già integrato e prove conservati; nessuna attività rinviata conteggiata come conclusa. Ogni vulnerabilità o problema critico che impedisca una pubblicazione sicura resta bloccante per la beta.20, anche se riguarda il Lotto 3. Gate integrale 12/12 invariato.
 
@@ -61,7 +61,7 @@ Avanzamento conservativo beta.20: 2/27 (7,4%) conclusi e verificati (P1.03, P1.1
 - **Lotto 1 (CI & Storico/Sync):** 🟢 CI di sviluppo cumulativa `d9095f7` su `codex/beta20-stabilizzazione` e validazione automatica `P2.04`, `P1.01`, `P1.14`, `P1.15`, `P1.16`. Avanzamento tecnico 6/6 (100%); collaudo fisico pendente.
 - **Lotto 2 (Dati & Concorrenza `core/`):** 🟢 `P2.07` (concorrenza archivio TMDB), `P1.12` (episodi indisponibili fino a riavvio); CI cumulativa mirata `2834a5a` verde, avanzamento tecnico 2/2 (100%), riscontri reali pendenti.
 - **Lotto 3 (Multiprofilo, Accessi & Update):** rinviato integralmente alla beta.21 per decisione utente: `P1.04`, `P1.05`, `P1.06`, `P1.07`, `P1.08`, `P1.09`, `P1.10`. 0/7 completati; modifiche e prove esistenti conservate.
-- **Lotto 4 (Player & Desktop Windows):** WIP non verificato per `P1.02`, `P1.13` in `d144a62`; poi `P2.01`, `P2.05`, `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`.
+- **Lotto 4 (Player & Desktop Windows):** `P1.02` e `P1.13` validati automaticamente in `51942e6`, 2/7 (28,6%) tecnici; prossimo batch `P2.01`, `P2.05`, poi `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05`. Collaudi fisici pendenti.
 - **Lotto 5 (Calendario, Mobile, Safari & Extra):** `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05` (e `P2.16` solo se avanzano tempo e quota).
 - **Lotto 6 (Merge & Gate `beta.20`):** Merge su `hardening/stabilita-1.7.x`, backup C:→F:, suite integrale 12/12, pubblicazione pre-release e note «Cosa provare».
 

@@ -717,6 +717,24 @@ def dipendenze_moduli_git(base, head, percorsi):
         return {"category": "fallback", "affected": [], "tests": []}
 
 
+def modulo_shadow_limitato(base, head, percorsi):
+    """Run optional module analysis in a killable child, not in the CI planner."""
+    import sys
+    richiesta = json.dumps([base, head, percorsi], ensure_ascii=True)
+    try:
+        esito = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "--module-shadow-worker"],
+            input=richiesta.encode("utf-8"), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=True, timeout=60,
+        )
+        rapporto = json.loads(esito.stdout.decode("utf-8"))
+        if not isinstance(rapporto, dict):
+            raise ValueError("invalid shadow worker report")
+        return rapporto
+    except (ValueError, OSError, subprocess.SubprocessError) as errore:
+        return {"category": "fallback", "error_type": type(errore).__name__}
+
+
 def diagnostica_shadow(nome, funzione, *args):
     """Optional evidence must not invalidate an already computed test plan."""
     inizio = time.monotonic()
@@ -752,11 +770,16 @@ def main():
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
     diagnostica_shadow("Component shadow", confronto_componenti, percorsi, piano)
     diagnostica_shadow("AST shadow", confronto_ast_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
-    diagnostica_shadow("Module shadow", dipendenze_moduli_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
+    diagnostica_shadow("Module shadow", modulo_shadow_limitato, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--module-shadow-worker"]:
+        richiesta = json.load(sys.stdin)
+        print(json.dumps(dipendenze_moduli_git(*richiesta), ensure_ascii=True))
+        raise SystemExit(0)
     raise SystemExit(main())

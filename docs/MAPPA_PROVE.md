@@ -18,7 +18,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Lifecycle/startup | ciclo_vita, avvio_windows, launcher, istanza_unica, aggiorna_ora |
 | Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |
 | Diagnostics/resources | diagnostica, monitor_risorse, analisi_spazio, centro_controllo |
-| CI selection | selettore_sviluppo, sintassi, windows |
+| CI selection | selettore_sviluppo, sintassi, windows; shadow conditional imports and binding ambiguity regressions (prove_selettore_sviluppo.py) |
 ## Execution
 - Development: `gh workflow run prove.yml --ref <branch> -f modalita=sviluppo -f base=<ancestor-SHA>`. Use lot-start SHA for cumulative checks; inspect piano output and individual jobs. Selector includes transitive imports, mock references, asset references and integration groups; deduplicates scripts. Extra groups additive only.
 - Visual changes: screen/web/giro as selected; foto_web.py supports MYCINEMA_PARTE_WEB=tutto/schermate/390/412. Isolated fake library; no live data. Read failing page/phase and diagnostics, not all screenshots/logs.

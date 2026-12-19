@@ -775,7 +775,7 @@ const chiudiSessionePlayer = (sid, beacon, pos, conferma, attendi, seq) => {
   avvii.push(posizione); stato.sid = "nuova"; stato.riproduzioneIniziata = false;
 };
 let richieste;
-const fetch = url => { assert.match(url, /[?&]pos=105\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
+const fetch = url => { assert.match(url, /[?&]pos=105\\.0(?:&|$)/); return new Promise(ok => richieste.push(ok)); };
 const reset = () => {
   stato = { sid: "vecchia", posizione: 100, offset: 20, chiuso: false, riproduzioneIniziata: true };
   PLAYER = stato;

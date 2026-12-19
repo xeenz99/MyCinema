@@ -363,6 +363,26 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertNotIn("core.c", esito["ambiguous_modules"])
         self.assertIn("core.c.g", esito["affected"])
 
+    def test_shadow_import_condizionali_e_binding_non_name(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {
+            "core.a": "def f(): return 1",
+            "core.b": "if cond:\n from core.a import f\ndef usa(): return f()",
+            "core.c": "def usa():\n if cond:\n  from core.a import f\n return f()",
+            "core.d": "from core.a import f\ndef f(): return 0\ndef usa(): return f()",
+            "core.e": "from core.a import f\nclass f: pass\ndef usa(): return f()",
+            "core.f": "from core.a import f\ndef usa():\n try: pass\n except Exception as f: pass\n return f()",
+            "core.g": "from core.a import f\ndef usa(v):\n match v:\n  case f: pass\n return f()",
+            "core.h": "from core.a import f\ndef usa(v):\n match v:\n  case {'x': _, **f}: pass\n return f()",
+            "core.i": "from core.a import f\ndef usa(): return f()",
+        }
+        dopo = dict(prima, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["category"], "explicit-symbol-evidence")
+        self.assertEqual(esito["ambiguous_modules"],
+                         ["core.b", "core.c", "core.d", "core.e", "core.f", "core.g", "core.h"])
+        self.assertIn("core.i.usa", esito["affected"])
+
     def test_shadow_cache_ast_preserva_evidenze(self):
         import ast
         from functools import lru_cache

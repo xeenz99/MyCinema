@@ -579,11 +579,27 @@ def riferimenti_simboli_shadow(prima, dopo, modificati, *, parse=ast.parse):
                         for figlio in ast.iter_child_nodes(nodo):
                             yield from ambito_modulo(figlio)
 
+                def nomi_legati(nodi):
+                    # Some binding targets are strings in the AST, rather than Name(Store).
+                    nomi = set()
+                    for n in nodi:
+                        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+                            nomi.add(n.id)
+                        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
+                                            ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+                            if n.name:
+                                nomi.add(n.name)
+                        elif isinstance(n, ast.MatchMapping) and n.rest:
+                            nomi.add(n.rest)
+                    return nomi
+
                 globali = raccogli_import(ambito_modulo(albero))
                 # Module-level rebinding and conditional imports invalidate exact binding claims.
-                assegnati_modulo = {n.id for n in ambito_modulo(albero)
-                                    if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))}
-                if assegnati_modulo & globali.keys() or any(len(v) > 1 for v in globali.values()):
+                assegnati_modulo = nomi_legati(ambito_modulo(albero))
+                import_condizionali = any(isinstance(n, (ast.Import, ast.ImportFrom))
+                                          and n not in albero.body for n in ambito_modulo(albero))
+                if (assegnati_modulo & globali.keys() or import_condizionali
+                        or any(len(v) > 1 for v in globali.values())):
                     ambigui.add(modulo)
                 # Package paths lose their __init__ suffix in _modulo.
                 if any(m.startswith(modulo + ".") for m in snapshot):
@@ -605,9 +621,11 @@ def riferimenti_simboli_shadow(prima, dopo, modificati, *, parse=ast.parse):
                             imports.setdefault(nome, set()).update(valori)
                         # Binding collisions are evidence of uncertainty, not exclusions.
                         parametri = {n.arg for n in ast.walk(nodo.args) if isinstance(n, ast.arg)}
-                        assegnati = {n.id for n in ast.walk(nodo)
-                                     if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))}
-                        if (parametri | assegnati) & imports.keys() or any(len(v) > 1 for v in imports.values()):
+                        assegnati = nomi_legati(n for stmt in nodo.body for n in ast.walk(stmt))
+                        import_condizionali = any(isinstance(n, (ast.Import, ast.ImportFrom))
+                                                  and n not in nodo.body for n in ast.walk(nodo))
+                        if ((parametri | assegnati) & imports.keys() or import_condizionali
+                                or any(len(v) > 1 for v in imports.values())):
                             ambigui.add(modulo)
                         if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
                                and n.func.id in parametri for n in ast.walk(nodo)):

@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.21](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.21) · 19/12/2026
+
+- Seek con anteprima durante il trascinamento e riapertura controllata HLS fuori buffer; conservazione della pausa.
+- Comando Riprendi coerente con l'avanzamento, Salta sigla e Prossimo episodio sopra i controlli PC, aggiornamento della scheda serie senza animazioni ripetute.
+- Metadati degli episodi anche senza file locali, schede delle serie archiviate consultabili con lo storico e gli episodi pubblicati.
+- Rilevamento indipendente dei file completati e aggiornamento di Appena arrivati senza cambio pagina.
+- Otto segnalazioni del collaudo beta.20 convalidate automaticamente. Candidata sottoposta al gate integrale; collaudi fisici pendenti.
+
 ## [1.8.0-beta.20](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.20) · 19/12/2026
 
 - Protezione dello storico Jellyfin e delle marcature manuali da risposte obsolete, identità ambigue, reset e inventari incompleti.

@@ -1,4 +1,34 @@
-# Novità della versione 1.8.0-beta.20
+# Novità della versione 1.8.0-beta.21
+
+## Correzioni
+
+- Durante il trascinamento della barra il player mostra l'anteprima della posizione e applica il seek al rilascio, anche fuori dal buffer HLS, mantenendo la pausa.
+- Il pulsante della serie mostra Riprendi quando esiste un avanzamento; Salta sigla e Prossimo episodio si posizionano sopra i controlli del PC.
+- La scheda serie si aggiorna senza riavviare l'animazione degli episodi, conservando stagione, scorrimento e focus.
+- Le schede delle serie archiviate conservano la lista degli episodi e lo storico. Le immagini e le descrizioni vengono recuperate anche per gli episodi senza file locale, se disponibili nelle fonti.
+- I file già stabili vengono rilevati anche mentre altri download continuano; Appena arrivati si aggiorna nella Home aperta.
+
+## Prove automatiche
+
+Tutte le otto correzioni del collaudo beta.20 sono state convalidate nelle [CI di sviluppo](https://github.com/xeenz99/MyCinema/actions/runs/50483369179). La pubblicazione richiede inoltre i 12 job della candidata, i controlli di sicurezza, installer e APK, migrazioni, backup e rollback.
+
+## COSA PROVARE
+
+Prima fai un backup da MyCinema. Installa la versione su PC e aggiorna l'APK Android quando puoi; usa episodi di prova e lo stesso account Jellyfin.
+
+1. **PC** e **Telefono**. Durante riproduzione e pausa, trascina la barra più volte avanti e indietro, compresi punti lontani. Verifica che il player raggiunga la posizione scelta, conservi la pausa e recuperi la posizione con Riprova in caso di interruzione.
+2. **PC**, **Telefono** e **TV**. Inizia il primo episodio di una serie, fermati a metà e riapri la scheda: verifica Riprendi, avanzamento e sincronizzazione Jellyfin. Prova anche un episodio successivo e la marcatura visto/non visto.
+3. **PC**. Durante sigla e titoli di coda muovi il mouse per mostrare i controlli. Verifica che Salta sigla e Prossimo episodio siano visibili e utilizzabili sopra la barra, anche ridimensionando la finestra.
+4. **PC** e **Telefono**. Lascia aperta la scheda serie con una stagione selezionata e scorri verso gli episodi. Attendi un aggiornamento della visione: controlla l'assenza di flash, il mantenimento della stagione e della posizione di scorrimento.
+5. **PC** e **Telefono**. Apri Death Note e verifica immagini e descrizioni degli episodi senza file locale; apri Sakamoto Days archiviata e verifica elenco, marcature e conteggio dei soli episodi pubblicati.
+6. **PC** e **Telefono**. Durante due download indipendenti verifica che il primo episodio completo venga prelevato senza attendere il secondo e che DAN DA DAN compaia in Appena arrivati con la Home aperta, senza cambio pagina o riavvio.
+7. **TV**. Verifica che un episodio già iniziato riprenda nel punto corretto e che le marcature Jellyfin restino coerenti anche dopo la visione. Indica il dispositivo e la versione del client se un comando manca.
+
+## Problemi noti
+
+Il collaudo fisico delle otto correzioni resta da eseguire. Le immagini o le descrizioni assenti nelle fonti possono ancora mancare. Il client TV nativo Jellyfin gestisce autonomamente i suoi comandi. Gli interventi desktop, mobile, Home 2.0 e multiprofilo sono previsti nelle successive beta secondo la roadmap.
+
+## Novità della versione 1.8.0-beta.20
 
 ## Correzioni
 

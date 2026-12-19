@@ -1,6 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.21, sessione 3 conclusa tecnicamente (19/12/2026)
+## Checkpoint attivo — beta.21, sessione 4 avviata (19/12/2026)
+
+- Ramo operativo `codex/beta21-stabilizzazione`, checkpoint di partenza `fdf69cc`, codice/prove sessione 3 `a6928dc` con [CI 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50483369179). Hardening base `50cdd5c`; ultima distribuita beta.20. Otto correzioni convalidate automaticamente, collaudi fisici pendenti.
+- Utente autorizza esclusivamente sessione 4 e pubblicazione beta.21, senza Gitar o altre revisioni facoltative. Autorizzata esplicitamente la sola aggiunta dell'identificativo beta.21 all'elenco ammesso del workflow di pubblicazione; controlli obbligatori invariati. Versione, changelog e note «Cosa provare» predisposti.
+- Backup pre-beta.21 verificato il 19/12/2026 alle 12:59:33 CET tramite `per_pubblicazione`, C:→F:, 47 file, 37.966.968 byte, JSON/SQLite e inventario SHA-256 verificati, senza aggiornare le preferenze o ruotare i backup. Zero Issue aperte al controllo iniziale; beta.21 non pubblicata.
+- Prossimo passo esatto: integrare la candidata sul ramo `hardening/stabilita-1.7.x` con push non forzato; registrare SHA e run integrale push 12/12 e audit obbligatori. Verifica input e artefatti (assenza AI Doctor, firma APK, installer), Issues prima del tag, gate di pubblicazione e riscontro download. Nessuna installazione o riavvio, nessun intervento beta.22.
+
+## Checkpoint precedente — beta.21, sessione 3 conclusa tecnicamente (19/12/2026)
 
 - Ramo `codex/beta21-stabilizzazione`, base del lotto `1d76b645766d99f8b6f490bf172cef99fc67eb02`, ultimo codice e prove convalidati `a6928dc50a1ede1b5a63715f7a44f84bc499d210`, pubblicati sul ramo. Fetch eseguito; hardening a `50cdd5c`, conservato checkpoint più recente. Ultima distribuita beta.20, target beta.21, versionamento e gate candidata alla sessione 4.
 - BUG-20.04: il refresh ricreava gli episodi facendo ripartire l'animazione di ingresso. Ora l'animazione è esclusa nel refresh silenzioso, le schede invariate e le immagini degli episodi già visualizzati sono riutilizzate, posizione/stagione/focus conservati. Barra della ripresa aggiornata insieme alla scheda dai dati server senza seconda richiesta Home.

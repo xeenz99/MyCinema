@@ -1,7 +1,7 @@
 # MyCinema — agent rules
 ## Agent-specific instructions
-- ChatGPT must read [AGENTS-CHATGPT.md](AGENTS-CHATGPT.md) at session start and on V/v/continua. Its interface and continuation rules apply only to ChatGPT; all shared rules below remain mandatory. Other agents need not load it.
 - Codex must read [AGENTS-CODEX.md](AGENTS-CODEX.md) at session start and on V/v/continua; its model rules apply only to Codex.
+- Claude must read its dedicated instructions (CLAUDE.md) when present; do not assume the file exists.
 ## Resume/context
 - V/v/continua: fetch origin; check AGENTS.md, ROADMAP.md, docs/STATO_LAVORI.md revisions. Reconcile hardening/stabilita-1.7.x without overwriting pending work or newer authorized checkpoints. Read active checkpoint, roadmap index and relevant lot details only; history on demand. Reuse context/evidence; reread changed sections or after context loss. Files >400 lines: rg/grep and relevant slices.
 - Next batch (max 2–3 items), checkpoint, stop/reset; earlier on quota, blocker, decision or completion. Concise Italian replies; no narration/repetition. Operational AI docs in concise technical English; preserve original UI labels, identifiers and historical records. Agents other than Codex: available model suited to risk.

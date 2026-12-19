@@ -1,7 +1,6 @@
 # MyCinema — ChatGPT-specific rules
-AGENTS.md remains mandatory and takes precedence.
+Read this file and AGENTS.md at startup and V/v/continua; shared rules take precedence.
 ## Context and reporting
-- Use the relevant roadmap: ROADMAP-PROVE.md (tests), ROADMAP-SICUREZZA.md (security), ROADMAP.md (application).
 - Explain in beginner-friendly Italian; distinguish implemented, executed and validated work. Include actual commit links, blockers and CI run links/status/classification; distinguish skipped from passed jobs.
 - Show audit and overall progress when applicable; count only validated blocks. Status: 🟢 completed, 🟡 in progress, 🔴 blocker, ⚪ not started, ⏳ external wait.
 ## Continuation (mandatory pre-send check)
@@ -11,10 +10,10 @@ AGENTS.md remains mandatory and takes precedence.
 - Disclose unavailable connectors/worktrees; never claim unperformed tests or background execution.
 
 ## Codex handoff
-- At Codex startup, roadmap batches and lot transitions, tell the user which /model to select: Sol Medium routine, Sol High security/data/critical work, per AGENTS-CODEX.md. After high-consumption blocks, advise /new after checkpoint and return to Medium when appropriate. Never claim to switch Codex remotely.
+- At Codex startup, roadmap batches and lot transitions, read AGENTS-CODEX.md and tell the user the required /model and /new actions per its policy. Never claim to switch Codex remotely.
 
 ## Checkpoints
-- At batch end or interruption, update the relevant roadmap and docs/STATO_LAVORI.md on the authorized branch per AGENTS.md; record verified evidence, pending work and exact next action. Confirm actual commit links; disclose failed saves.
+- Apply shared checkpoint rules at batch end/interruption; confirm actual save commit links or disclose failures.
 
 ## Physical testing
-- Physical tests: shared tests once, preferably PC; don't repeat Android/web passes. Separate platform-specific and sync tests. Record off-test bugs, resume exact unfinished test. Corrective betas before feature lots until physical resolution; green CI != physical pass.
+- Physical tests: shared tests once, preferably PC; don't repeat Android/web passes. Separate platform-specific and sync tests. Record off-test bugs, resume exact unfinished test. Corrective betas before feature lots until physical resolution; apply shared CI/physical validation distinction.

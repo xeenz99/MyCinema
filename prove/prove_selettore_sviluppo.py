@@ -426,6 +426,54 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito, {"category": "fallback", "affected": [], "tests": []})
         self.assertEqual(run.call_count, 1)
 
+    def test_shadow_git_reale_e_cache_operativa(self):
+        import ast
+        from prove.selettore_sviluppo import (
+            dipendenze_moduli_git, dipendenze_moduli_shadow,
+            riferimenti_simboli_shadow, metodi_classi_shadow,
+        )
+        prima = {"core.a": "class A:\n def f(self): return 'è'\n",
+                 "core.b": "def g(): return 0\n"}
+        dopo = dict(prima, **{"core.a": "class A:\n def f(self): return 'à'\n"})
+        with tempfile.TemporaryDirectory() as cartella:
+            root = Path(cartella)
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Prova", "-c",
+                     "user.email=prova@example.invalid", *args],
+                    cwd=root, stderr=subprocess.PIPE, timeout=30,
+                ).decode("utf-8").strip()
+            def commit(snapshot):
+                for modulo, sorgente in snapshot.items():
+                    file = root / (modulo.replace(".", "/") + ".py")
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(sorgente, encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-m", "fixture")
+                return git("rev-parse", "HEAD")
+            git("init", "-q")
+            base, head = commit(prima), commit(dopo)
+            run_reale = subprocess.run
+            def run_locale(*args, **kwargs):
+                return run_reale(*args, cwd=root, **kwargs)
+            with patch("prove.selettore_sviluppo.subprocess.run",
+                       side_effect=run_locale) as run, patch(
+                           "prove.selettore_sviluppo.ast.parse",
+                           wraps=ast.parse) as parse:
+                esito = dipendenze_moduli_git(base, head, ["core/a.py"])
+                self.assertEqual(run.call_count, 4)
+                for sorgente in set(prima.values()) | set(dopo.values()):
+                    chiamate = [c for c in parse.call_args_list
+                                if c.args and c.args[0] == sorgente]
+                    self.assertTrue(chiamate)
+            atteso = dipendenze_moduli_shadow(prima, dopo, {"core.a"})
+            self.assertNotEqual(esito["category"], "fallback")
+            self.assertEqual({k: esito[k] for k in atteso}, atteso)
+            simboli = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+            self.assertEqual(esito["symbols"], simboli)
+            self.assertEqual(esito["methods"], metodi_classi_shadow(
+                prima, dopo, {"core.a"}, simboli=simboli))
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

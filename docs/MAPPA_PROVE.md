@@ -5,7 +5,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Player/proxy/seek | player, player_sessione_web, passaggio_episodio, ripresa_episodio, titoli_coda |
 | Jellyfin/watch state | sincronia, storico_jellyfin, reset_visti, riconciliazione_serie, arrivo_jellyfin |
 | PC fullscreen/window | cornice_web, schermo_intero_pc; screen/web/giro groups |
-| Web UI/responsive | accessibilita_web, vendor; foto_web.py (screenshots + 390/412), unisci_foto_web.py (genre control presence/height), prove_unisci_foto_web.py (390/412 negative regressions) |
+| Web UI/responsive | accessibilita_web (executable readiness/iframe regressions), vendor; foto_web.py (screenshots + 390/412), unisci_foto_web.py (genre control presence/height), prove_unisci_foto_web.py (390/412 negative regressions) |
 | Web access/security | sicurezza_ui_web, sicurezza_telefono_link, tailscale, nome_dispositivo, amministratore, diagnostica |
 | Profiles/data isolation | autenticazione_profili, credenziali, profili, percorsi_profili, profili_web, ui_profili, impostazioni_profili |
 | Raccolta/transfer | raccolta, catalogo, identificazione_tmdb, arrivo_jellyfin, basso_regime |

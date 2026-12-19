@@ -90,8 +90,10 @@ async function homeAggiornataAlRitorno(forza = false) {
   await vai();
   if (REVISIONE_ROTTA === revisioneRotta && !PLAYER) contenuto.scrollTo({ top: y, behavior: "instant" });
 }
-window.addEventListener("focus", homeAggiornataAlRitorno);
-document.addEventListener("visibilitychange", homeAggiornataAlRitorno);
+if (!contenitoreMisuraMobile()) {
+  window.addEventListener("focus", homeAggiornataAlRitorno);
+  document.addEventListener("visibilitychange", homeAggiornataAlRitorno);
+}
 // Prima un elenco usava la HOME letta all'apertura: un film cancellato dalla pulizia restava lì finché non
 // si tornava alla home. Ora si rilegge se è vecchia (la risposta del server è in cache, costa poco).
 async function homeFresca() {
@@ -1263,9 +1265,11 @@ async function aggiornaBottoniLista() {
     }
   } catch (e) { /* conserva l'ultimo stato noto in caso di rete assente */ }
 }
-window.addEventListener("focus", aggiornaBottoniLista);
-document.addEventListener("visibilitychange", aggiornaBottoniLista);
-setInterval(aggiornaBottoniLista, 15000);
+if (!contenitoreMisuraMobile()) {
+  window.addEventListener("focus", aggiornaBottoniLista);
+  document.addEventListener("visibilitychange", aggiornaBottoniLista);
+  setInterval(aggiornaBottoniLista, 15000);
+}
 function testoListaTitolo(t) {
   return t.in_lista ? IC.x + tr("web.removed_from_list_action", "Rimuovi dalla lista")
     : IC.piu + tr("menu.da_recuperare", "To Catch Up");
@@ -2869,7 +2873,7 @@ async function vai({ ridisegna = false } = {}) {
     titolo.focus({ preventScroll: true });
   }
 }
-window.addEventListener("hashchange", vai);
+if (!contenitoreMisuraMobile()) window.addEventListener("hashchange", vai);
 contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));
 document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-guarda]");
@@ -2953,7 +2957,14 @@ function verificaGeneriBrowser() {
   document.body.appendChild(pre);
 }
 
-window.addEventListener("DOMContentLoaded", async () => { await caricaLinguaWeb(); verificaGeneriBrowser(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia(); });
+// The outer measurement document is only an iframe host; do not load a second app/fixture.
+function contenitoreMisuraMobile(parametri = new URLSearchParams(location.search)) {
+  return parametri.get("misura") === "1" && Boolean(parseInt(parametri.get("larghezza") || "0", 10)) && window === window.top;
+}
+window.addEventListener("DOMContentLoaded", async () => {
+  if (contenitoreMisuraMobile()) return;
+  await caricaLinguaWeb(); verificaGeneriBrowser(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia();
+});
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
 async function preparaSveglia(tentativo = 0) {
@@ -3079,7 +3090,7 @@ function segnaAltro() {
   altro.classList.toggle("attiva", fuori);
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
-setInterval(aggiornaStato, 8000);
+if (!contenitoreMisuraMobile()) setInterval(aggiornaStato, 8000);
 let ultimaRevisioneVisione = null, richiestaVisione = false;
 async function controllaVisione() {
   if (document.hidden || PLAYER || richiestaVisione || !["home", "serie"].includes(rotta().pagina)) return;
@@ -3095,7 +3106,7 @@ async function controllaVisione() {
   } catch (e) { /* mantiene l'ultima interfaccia disponibile */ }
   finally { richiestaVisione = false; }
 }
-setInterval(controllaVisione, 5000);
+if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
 
 
 // Verifica responsive automatica: attiva esclusivamente con ?misura=1.
@@ -3105,7 +3116,7 @@ setInterval(controllaVisione, 5000);
   // Chrome/Edge senza finestra non scendono sotto 500 px di larghezza: per misurare a 412 o 390 px la pagina
   // si carica in un riquadro largo esattamente così (viewport e media query veri) e qui si copia il risultato.
   const larghezzaRichiesta = parseInt(parametri.get("larghezza") || "0", 10);
-  if (larghezzaRichiesta && window === window.top) {
+  if (contenitoreMisuraMobile(parametri)) {
     const altezzaRichiesta = parseInt(parametri.get("altezza") || "800", 10);
     window.addEventListener("DOMContentLoaded", () => {
       const interno = new URL(location.href);
@@ -3114,7 +3125,7 @@ setInterval(controllaVisione, 5000);
       riquadro.style.cssText = `position:fixed;left:0;top:0;border:0;z-index:2147483647;width:${larghezzaRichiesta}px;height:${altezzaRichiesta}px;background:#000`;
       riquadro.src = interno.href;
       document.body.appendChild(riquadro);
-      const scadenza = Date.now() + 17000;
+      const inizio = Date.now(), scadenza = inizio + 17000;
       const copia = () => {
         let dentro = null;
         try { dentro = riquadro.contentDocument && riquadro.contentDocument.getElementById("misura"); } catch (e) { /* stessa origine */ }
@@ -3140,7 +3151,7 @@ setInterval(controllaVisione, 5000);
                 risultatoPresente: Boolean(dentro)
               };
             } catch (e) { /* iframe non accessibile */ }
-            pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta", diagnostica });
+            pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta", diagnostica: { ...diagnostica, trascorsiMs: Date.now() - inizio } });
             document.body.appendChild(pre);
           }
           return;
@@ -3239,7 +3250,7 @@ setInterval(controllaVisione, 5000);
   };
   window.addEventListener("DOMContentLoaded", () => {
     const player = parametri.get("foto_player") === "1";
-    const scadenza = Date.now() + 15000;
+    const inizio = Date.now(), scadenza = inizio + 15000;
     const nodoPronto = () => player ? document.querySelector(".player-web") :
       !contenuto.querySelector(".scheletro-hero, :scope > .attesa") && contenuto.firstElementChild;
     const stilePronto = () => statoCss().cssApplicato
@@ -3253,12 +3264,14 @@ setInterval(controllaVisione, 5000);
         pre.id = "misura"; pre.hidden = true;
         document.documentElement.dataset.misuraFase = "scadenza";
         pre.textContent = JSON.stringify({ errore: "Pagina o stile non pronti per la misurazione",
-          dom: Boolean(nodo), ...statoCss(),
-          font: document.fonts?.status });
+          dom: Boolean(nodo), ...statoCss(), font: document.fonts?.status,
+          diagnostica: { dom: Boolean(nodo), ...statoCss(), font: document.fonts?.status,
+            statoDocumento: document.readyState, trascorsiMs: Date.now() - inizio } });
         document.body.appendChild(pre);
       } else if (nodo && stilePronto()) {
         // Mantiene l'attesa dell'animazione e ricontrolla il nodo dopo il layout.
         setTimeout(() => {
+          if (Date.now() >= scadenza) return misuraQuandoPronta();
           if (nodo === nodoPronto() && stilePronto()) {
             document.documentElement.dataset.misuraFase = "misurazione";
             misura();
@@ -3272,7 +3285,7 @@ setInterval(controllaVisione, 5000);
   }, { once: true });
 })();
 
-if (new URLSearchParams(location.search).get("foto_player") === "1") {
+if (!contenitoreMisuraMobile() && new URLSearchParams(location.search).get("foto_player") === "1") {
   const mostraPlayerAnteprima = () => setTimeout(() => {
     if (!PLAYER) apriPlayer({ film: "anteprima" }, "Player di anteprima · Film", 0, true);
   }, 900);

@@ -556,6 +556,20 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(set(esito["affected"]),
                          {"core.a.f", "core.b.ponte", "core.c.finale", "core.c.ciclo"})
 
+    def test_shadow_riferimenti_indiretti_ambigui(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {
+            "core.a": "def f():\n    return 1\n",
+            "core.b": "from core.a import f\n__all__ = ['f']\n",
+            "core.c": "from core.b import *\ndef ponte():\n    return f()\n",
+            "core.d": "import core.a as a\ndef dinamica():\n    return getattr(a, 'f')()\n",
+        }
+        dopo = dict(prima, **{"core.a": "def f():\n    return 2\n"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["category"], "explicit-symbol-evidence")
+        self.assertTrue({"core.b", "core.c", "core.d"} <= set(esito["ambiguous_modules"]))
+        self.assertTrue({"dynamic", "star-import", "reexport"} <= set(esito["unresolved"]))
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

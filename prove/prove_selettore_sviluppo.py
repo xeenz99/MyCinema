@@ -179,6 +179,20 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(confronto_ast("class A: pass", "class A: x = 1")["category"], "broad")
         self.assertEqual(confronto_ast_git(None, None, ["core/visti.py"])["core/visti.py"]["category"], "fallback")
 
+    def test_dipendenze_funzioni_transitive_e_vecchi_chiamanti(self):
+        from prove.selettore_sviluppo import confronto_ast, dipendenze_funzioni
+        prima = "def a(): return 1\ndef b(): return a()\ndef c(): return b()\ndef d(): return 0\n"
+        dopo = prima.replace("return 1", "return 2")
+        rapporto = confronto_ast(prima, dopo)
+        self.assertEqual(dipendenze_funzioni(prima, dopo, rapporto)["affected"],
+                         ["a", "b", "c"])
+        dopo = prima.replace("def a(): return 1\n", "")
+        self.assertEqual(dipendenze_funzioni(prima, dopo, confronto_ast(prima, dopo))["affected"],
+                         ["a", "b", "c"])
+        self.assertEqual(dipendenze_funzioni(prima, "def broken(", confronto_ast(prima, "def broken("))["category"],
+                         "fallback")
+        self.assertEqual(dipendenze_funzioni(prima, prima, confronto_ast(prima, prima))["affected"], [])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

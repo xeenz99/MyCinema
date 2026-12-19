@@ -361,6 +361,32 @@ def confronto_ast(prima, dopo):
             "changed": cambiate, "added": aggiunte, "removed": rimosse}
 
 
+def dipendenze_funzioni(prima, dopo, rapporto):
+    """Conservative local name references, including old and new callers.
+    Diagnostic evidence only: dynamic and cross-module calls are unresolved.
+    """
+    if rapporto["category"] == "fallback":
+        return {"category": "fallback", "affected": []}
+    try:
+        grafi = {}
+        for testo in (prima, dopo):
+            for nodo in ast.parse(testo).body:
+                if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    riferimenti = {n.id for n in ast.walk(nodo)
+                                   if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+                    grafi.setdefault(nodo.name, set()).update(riferimenti)
+        coinvolte = set(rapporto["changed"] + rapporto["added"] + rapporto["removed"])
+        while True:
+            nuove = {nome for nome, refs in grafi.items() if refs & coinvolte} - coinvolte
+            if not nuove:
+                break
+            coinvolte.update(nuove)
+        return {"category": "local-name-evidence", "affected": sorted(coinvolte),
+                "unresolved": ["dynamic", "cross-module", "attribute"]}
+    except (SyntaxError, ValueError, TypeError):
+        return {"category": "fallback", "affected": []}
+
+
 def confronto_ast_git(base, head, percorsi):
     """Read immutable Git snapshots; missing or invalid input stays broad."""
     risultati = {}
@@ -374,7 +400,9 @@ def confronto_ast_git(base, head, percorsi):
             testi = [subprocess.run(["git", "show", f"{rev}:{percorso}"],
                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        timeout=15).stdout.decode("utf-8-sig") for rev in (base, head)]
-            risultati[percorso] = confronto_ast(*testi)
+            rapporto = confronto_ast(*testi)
+            rapporto["dependencies"] = dipendenze_funzioni(*testi, rapporto)
+            risultati[percorso] = rapporto
         except (ValueError, OSError, subprocess.SubprocessError):
             risultati[percorso] = {"category": "fallback", "changed": [],
                                    "added": [], "removed": []}

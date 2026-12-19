@@ -654,6 +654,7 @@ def dipendenze_moduli_git(base, head, percorsi):
                                  check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  timeout=30).stdout.decode("utf-8")
             snapshot = {}
+            richieste = []
             for p in raw.split("\x00"):
                 parti = PurePosixPath(p).parts
                 if not _percorso_valido(p) or not p.endswith(".py"):
@@ -661,11 +662,31 @@ def dipendenze_moduli_git(base, head, percorsi):
                 if not (len(parti) == 1 or (len(parti) == 2 and parti[0] in {"core", "ui", "prove"})):
                     continue
                 modulo = _modulo(p)
-                if modulo in snapshot:
-                    raise ValueError("ambiguous module")
-                snapshot[modulo] = subprocess.run(["git", "show", f"{rev}:{p}"],
+                if modulo in snapshot or "\n" in p or "\r" in p:
+                    raise ValueError("ambiguous module or path")
+                snapshot[modulo] = None
+                richieste.append((modulo, f"{rev}:{p}"))
+            if richieste:
+                dati = subprocess.run(
+                    ["git", "cat-file", "--batch"],
+                    input="".join(ref + "\n" for _, ref in richieste).encode("utf-8"),
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    timeout=15).stdout.decode("utf-8-sig")
+                    timeout=30).stdout
+                pos = 0
+                for modulo, _ in richieste:
+                    fine = dati.index(b"\n", pos)
+                    header = dati[pos:fine].split()
+                    if len(header) != 3 or header[1] != b"blob":
+                        raise ValueError("invalid batch object")
+                    size = int(header[2])
+                    start = fine + 1
+                    end = start + size
+                    if size < 0 or dati[end:end + 1] != b"\n":
+                        raise ValueError("invalid batch size")
+                    snapshot[modulo] = dati[start:end].decode("utf-8-sig")
+                    pos = end + 1
+                if pos != len(dati):
+                    raise ValueError("unexpected batch data")
             snapshots.append(snapshot)
         rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
         rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati)

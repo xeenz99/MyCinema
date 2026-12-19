@@ -10,7 +10,7 @@ Read this file and AGENTS.md at startup and V/v/continua; shared rules take prec
 - Disclose unavailable connectors/worktrees; never claim unperformed tests or background execution.
 
 ## Codex handoff
-- At Codex startup, roadmap batches and lot transitions, read AGENTS-CODEX.md and tell the user the required /model and /new actions per its policy. Never claim to switch Codex remotely.
+- At Codex startup, roadmap batches and lot transitions, read the Codex section of AGENTS-DEV.md and tell the user the required /model and /new actions per its policy. Never claim to switch Codex remotely.
 
 ## Checkpoints
 - Apply shared checkpoint rules at batch end/interruption; confirm actual save commit links or disclose failures.

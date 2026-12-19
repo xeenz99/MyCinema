@@ -70,6 +70,52 @@ assert.equal(inserimenti, 1);
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_refresh_scheda_conserva_focus_e_aggiorna_prossimo(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("async function paginaSerie(")
+        fine = app.index("function disegnaStagioni()", inizio)
+        script = """
+const assert = require("node:assert/strict");
+let RICHIESTA_SERIE = 3, richieste = 0, ridisegni = 0, focus = 0, pronta = false;
+const contenuto = {scrollTop: 290, scrollTo: p => assert.equal(p.top, 290),
+  set innerHTML(v) { throw Error("Scheda ricostruita"); }};
+const episodio = {dataset: {n: 2}};
+const pulsante = {closest: s => s.startsWith("#episodi") ? episodio : null,
+  hasAttribute: a => a === "data-visto"};
+const document = {activeElement: pulsante};
+const nuovo = {focus: p => {assert(p.preventScroll); focus++;}};
+const scheda = {querySelector: s => {assert.equal(s,"[data-visto]"); return nuovo;}};
+const $ = s => s === '#episodi [data-n="2"]' ? scheda : pronta ? {} : null;
+const rotta = () => ({pagina:"serie", arg:"s"});
+let SERIE = {id:"s", stagioni:[{n:1,episodi:[{n:1},{n:2}]}], prossimo_da_vedere:{st:1,ep:1}};
+let STAGIONE = {id:"s",n:1};
+const risposta = {...SERIE, prossimo_da_vedere:{st:1,ep:2}};
+const api = async () => {richieste++; return risposta;};
+const aggiornaComandiSerie = () => true;
+const disegnaStagioni = () => ridisegni++;
+const puntoDaRiprendere = () => {}, sxey = () => "S1E2";
+""" + app[inizio:fine] + """
+(async () => {
+  await paginaSerie("s", {silenziosa:true});
+  assert.equal(RICHIESTA_SERIE, 3);
+  assert.equal(richieste, 0);
+  pronta = true;
+  assert(await paginaSerie("s", {silenziosa:true}));
+  assert.equal(STAGIONE.n, 1);
+  assert.equal(ridisegni, 1);
+  assert.equal(focus, 1);
+  assert(await paginaSerie("s", {silenziosa:true}));
+  assert.equal(ridisegni, 1);
+  assert.equal(focus, 1);
+})().catch(err => {console.error(err); process.exitCode = 1;});
+"""
+        esito = subprocess.run([node, "-"], input=script, capture_output=True, text=True,
+                               encoding="utf-8", timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_refresh_scheda_solo_dopo_conferma_e_con_contesto_corrente(self):
         node = shutil.which("node")
         if not node:

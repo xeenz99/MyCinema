@@ -195,17 +195,25 @@ class GestorePlayer:
             r = self._json("GET", _url(
                 f"/MediaSegments/{urllib.parse.quote(item)}"
                 "?includeSegmentTypes=Intro&includeSegmentTypes=Recap&includeSegmentTypes=Outro"), token) or {}
-        except Exception:   # plugin assente, Jellyfin vecchio o errore: il player funziona lo stesso
+        except Exception as exc:   # plugin assente, Jellyfin vecchio o errore: il player funziona lo stesso
+            logging.info("player: segmenti Jellyfin non disponibili (%s)", type(exc).__name__)
+            return []
+        voci = r.get("Items", []) if isinstance(r, dict) else None
+        if not isinstance(voci, list):
+            logging.warning("player: risposta segmenti Jellyfin non valida")
             return []
         out = []
-        for voce in (r.get("Items") if isinstance(r, dict) else None) or []:
+        for voce in voci:
+            if not isinstance(voce, dict):
+                continue
             tipo = {"intro": "sigla", "recap": "riassunto", "outro": "coda"}.get(str(voce.get("Type") or "").lower())
             try:
                 inizio, fine = int(voce.get("StartTicks")) / 1e7, int(voce.get("EndTicks")) / 1e7
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
             if tipo and 0 <= inizio < fine and fine - inizio >= 2:
                 out.append({"tipo": tipo, "inizio": round(inizio, 2), "fine": round(fine, 2)})
+        logging.info("player: segmenti Jellyfin utilizzabili: %d su %d", len(out), len(voci))
         return sorted(out, key=lambda x: x["inizio"])[:10]
 
     def _registra_sessione(self, sid, sessione):

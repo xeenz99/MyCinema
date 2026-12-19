@@ -627,6 +627,8 @@ function aggiornaComandiSerie(s, precedente) {
   return true;
 }
 async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
+  // Un refresh in background non deve sostituire la richiesta di apertura della scheda.
+  if (silenziosa && (!SERIE || !$("#stagioni") || !$("#episodi"))) return;
   const richiesta = ++RICHIESTA_SERIE;
   const corrente = () => valida() && richiesta === RICHIESTA_SERIE && rotta().pagina === "serie" && rotta().arg === id;
   if (!silenziosa) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.apro_scheda", "Opening title…")}</div></div>`;
@@ -643,7 +645,22 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
   if (silenziosa && precedente?.id === s.id && $("#stagioni") && $("#episodi")
       && aggiornaComandiSerie(s, precedente)) {
-    if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)) disegnaStagioni();
+    if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)
+        || JSON.stringify(precedente.prossimo_da_vedere) !== JSON.stringify(prossimo)) {
+      const attivo = document.activeElement;
+      const stagione = attivo?.closest("#stagioni [data-st]");
+      const episodio = attivo?.closest("#episodi [data-n]");
+      const attributo = episodio && ["data-apri-pc", "data-guarda", "data-visto"].find(a => attivo.hasAttribute(a));
+      const idComando = attivo?.closest("#stagioni") && attivo.id;
+      disegnaStagioni();
+      let focus = null;
+      if (stagione) focus = $(`#stagioni [data-st="${stagione.dataset.st}"]`);
+      else if (episodio) {
+        const scheda = $(`#episodi [data-n="${episodio.dataset.n}"]`);
+        focus = (attributo && scheda?.querySelector(`[${attributo}]`)) || scheda;
+      } else if (idComando) focus = document.getElementById(idComando);
+      if (focus && !focus.hidden) focus.focus({ preventScroll: true });
+    }
     if (prossimo) puntoDaRiprendere(c => c.tipo === "episodio" && c.serie === s.id && c.st === prossimo.st && c.ep === prossimo.ep, sxey(prossimo.st, prossimo.ep), true);
     contenuto.scrollTo({ top: y, behavior: "instant" });
     return true;

@@ -507,6 +507,7 @@ class ProvePlayer(unittest.TestCase):
         def finto(metodo, url, token, body=None, device=None):
             self.assertIn("/MediaSegments/item-x?", url)
             return {"Items": [
+                None, "voce non valida", {"Type": "Intro", "StartTicks": "errore", "EndTicks": 900000000},
                 {"Id": "SEG-PRIVATO", "ItemId": "item-x", "Type": "Outro", "StartTicks": 24000000000, "EndTicks": 25500000000},
                 {"Id": "SEG-PRIVATO", "Type": "Intro", "StartTicks": 600000000, "EndTicks": 1500000000},
                 {"Type": "Recap", "StartTicks": 0, "EndTicks": 450000000},
@@ -521,6 +522,9 @@ class ProvePlayer(unittest.TestCase):
         self.assertNotIn("SEG-PRIVATO", repr(seg))
         with patch.object(self.p, "_json", side_effect=ErrorePlayer("x", 404)):
             self.assertEqual(self.p._segmenti("item-x", "TOKEN"), [])
+        for risposta in ({"Items": 17}, {"Items": {"Type": "Intro"}}, ["voce"]):
+            with self.subTest(risposta=risposta), patch.object(self.p, "_json", return_value=risposta):
+                self.assertEqual(self.p._segmenti("item-x", "TOKEN"), [])
 
     def test_id_jellyfin_arbitrario_rifiutato(self):
         with self.assertRaises(ErrorePlayer):

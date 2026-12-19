@@ -501,32 +501,35 @@ class ProveSelettoreSviluppo(unittest.TestCase):
 
     def test_shadow_worker_timeout_e_risposta(self):
         import json
-        from types import SimpleNamespace
         from prove.selettore_sviluppo import modulo_shadow_limitato
         args = ("a" * 40, "b" * 40, ["core/a.py"])
-        with patch("prove.selettore_sviluppo.subprocess.run",
-                   side_effect=subprocess.TimeoutExpired(["worker"], 60)) as run:
-            self.assertEqual(modulo_shadow_limitato(*args),
-                             {"category": "fallback", "error_type": "TimeoutExpired"})
-        self.assertEqual(run.call_args.kwargs["timeout"], 60)
-        self.assertEqual(json.loads(run.call_args.kwargs["input"]), list(args))
-        with patch("prove.selettore_sviluppo.subprocess.run",
-                   return_value=SimpleNamespace(stdout=b'{"category":"shadow"}')):
+        with patch("prove.selettore_sviluppo.subprocess.Popen") as popen:
+            processo = popen.return_value.__enter__.return_value
+            processo.returncode = 0
+            processo.communicate.return_value = (b'{"category":"shadow"}', b"")
             self.assertEqual(modulo_shadow_limitato(*args), {"category": "shadow"})
-        with patch("prove.selettore_sviluppo.subprocess.run",
-                   return_value=SimpleNamespace(stdout=b'[]')):
+            self.assertEqual(processo.communicate.call_args.kwargs["timeout"], 60)
+            self.assertEqual(json.loads(processo.communicate.call_args.args[0]), list(args))
+            processo.communicate.return_value = (b'[]', b"")
             self.assertEqual(modulo_shadow_limitato(*args)["category"], "fallback")
 
     def test_shadow_worker_interruzione_reale(self):
         import sys
         from prove.selettore_sviluppo import modulo_shadow_limitato
-        run_reale = subprocess.run
+        popen_reale = subprocess.Popen
         def processo_lento(cmd, **kwargs):
-            self.assertEqual(kwargs["timeout"], 60)
-            kwargs["timeout"] = 0.5
-            return run_reale([sys.executable, "-c", "import time; time.sleep(30)"],
-                             **kwargs)
-        with patch("prove.selettore_sviluppo.subprocess.run",
+            if "--module-shadow-worker" not in cmd:
+                return popen_reale(cmd, **kwargs)
+            processo = popen_reale([sys.executable, "-c", "import time; time.sleep(30)"],
+                                   **kwargs)
+            comunica = processo.communicate
+            def comunica_breve(*args, **kw):
+                self.assertEqual(kw["timeout"], 60)
+                kw["timeout"] = 0.5
+                return comunica(*args, **kw)
+            processo.communicate = comunica_breve
+            return processo
+        with patch("prove.selettore_sviluppo.subprocess.Popen",
                    side_effect=processo_lento):
             esito = modulo_shadow_limitato("a" * 40, "b" * 40, ["core/a.py"])
         self.assertEqual(esito, {"category": "fallback", "error_type": "TimeoutExpired"})

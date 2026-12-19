@@ -231,7 +231,7 @@ function prepara() {
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
         inizio = app.index("async function homeAggiornataAlRitorno(")
-        fine = app.index('window.addEventListener("focus", homeAggiornataAlRitorno)', inizio)
+        fine = app.index("\nif (!contenitoreMisuraMobile()) {", inizio)
         script = """
 const assert = require("node:assert/strict");
 const location = {hash:"#/serie/a"}, document = {hidden:false};
@@ -274,7 +274,7 @@ async function paginaSerie(id, opzioni) {
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
         inizio = app.index("let ultimaRevisioneVisione")
-        fine = app.index("setInterval(controllaVisione,", inizio)
+        fine = app.index("\nif (!contenitoreMisuraMobile()) setInterval(controllaVisione,", inizio)
         script = """
 const assert = require("node:assert/strict");
 const document = {hidden:false}, $ = () => null;

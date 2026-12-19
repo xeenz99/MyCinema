@@ -549,7 +549,7 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
         return {"category": "fallback", "affected": []}
 
 
-def metodi_classi_shadow(prima, dopo, modificati):
+def metodi_classi_shadow(prima, dopo, modificati, *, simboli=None):
     """Qualified direct method evidence; inheritance/dispatch remain unresolved."""
     def estrai(snapshot):
         metodi, grafo, ambigui, strutture, basi = {}, {}, set(), {}, {}
@@ -617,7 +617,7 @@ def metodi_classi_shadow(prima, dopo, modificati):
         semi_strutturali = {k for k in a.keys() | b.keys()
                             if k.rsplit(".", 1)[0] in strutturali or
                             k.rsplit(".", 1)[0] in classi & (aa | ab)}
-        funzioni = riferimenti_simboli_shadow(prima, dopo, modificati)
+        funzioni = simboli if simboli is not None else riferimenti_simboli_shadow(prima, dopo, modificati)
         if funzioni["category"] == "fallback":
             return {"category": "fallback", "affected": []}
         coinvolti = semi | semi_strutturali | set(funzioni["affected"])
@@ -690,7 +690,7 @@ def dipendenze_moduli_git(base, head, percorsi):
             snapshots.append(snapshot)
         rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
         rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati)
-        rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati)
+        rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati, simboli=rapporto["symbols"])
         return rapporto
     except (ValueError, OSError, subprocess.SubprocessError):
         return {"category": "fallback", "affected": [], "tests": []}

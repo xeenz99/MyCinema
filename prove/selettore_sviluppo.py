@@ -741,7 +741,9 @@ def modulo_shadow_limitato(base, head, percorsi):
                         os.killpg(processo.pid, signal.SIGKILL)
                 except (OSError, subprocess.SubprocessError):
                     processo.kill()
-                finally:
+                    processo.wait(timeout=5)
+                    return {"category": "fallback", "error_type": "ProcessTreeCleanupFailed"}
+                else:
                     processo.kill()
                     processo.wait(timeout=5)
                 raise

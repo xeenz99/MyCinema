@@ -920,10 +920,12 @@ def prova_finestra():
         # prodotto: i comandi e il ponte nativo restano quelli originali.
         nonce = secrets.token_urlsafe(18)
         pronta = threading.Event()
+        puntatore_trascinabile = threading.Event()
         lock_sonda = threading.Lock()
         traccia_sonda = {}
         stadi_sonda = {"pagina_servita", "script_avviato", "api_presente", "cornice_dom",
-                       "controlli_visibili", "ponte_integrato", "ponte_risponde", "pronta", "scadenza"}
+                       "controlli_visibili", "ponte_integrato", "ponte_risponde", "pronta", "scadenza",
+                       "puntatore_trascinabile"}
 
         def registra_sonda(stadio):
             with lock_sonda:
@@ -941,6 +943,11 @@ def prova_finestra():
     inviati.add(stadio);
     fetch(PERCORSO_SONDA + "&stadio=" + stadio, {cache: "no-store"}).catch(() => inviati.delete(stadio));
   }
+  document.addEventListener("pointermove", ev => {
+    const testata = document.querySelector("#testata");
+    if (ev.target === testata || ev.target instanceof Element && ev.target.closest("#stato"))
+      fetch(PERCORSO_SONDA + "&stadio=puntatore_trascinabile", {cache: "no-store"}).catch(() => {});
+  });
   segnala("script_avviato");
   while (performance.now() < limite) {
     const api = window.pywebview && window.pywebview.api;
@@ -983,6 +990,8 @@ def prova_finestra():
                 registra_sonda(stadi[0])
                 if stadi[0] == "pronta":
                     pronta.set()
+                elif stadi[0] == "puntatore_trascinabile":
+                    puntatore_trascinabile.set()
                 return self._manda(200, {"ok": True})
             if u.path in ("/", "/index.html") and q.get("prova_finestra") == [nonce]:
                 with open(os.path.join(ui_web.cartella_web(), "index.html"), "rb") as f:
@@ -1071,6 +1080,15 @@ def prova_finestra():
                 risultato["motivo"] = "DOM o ponte WebView2 non pronti entro 20 secondi"
                 return risultato
             fase("webview_pronta")
+            # Il ripristino della geometria di WebView2 può avvenire durante l'avvio,
+            # dopo il primo SetWindowPos. Disponi la finestra quando il ponte risponde.
+            if not u.SetWindowPos(h, None, 0, 0, 1100, 720, 0x0004):
+                risultato["motivo"] = "SetWindowPos dopo inizializzazione WebView2 non riuscito"
+                return risultato
+            if not attendi(lambda: (r := rett()) and abs(r[0]) <= 2 and abs(r[1]) <= 2
+                          and abs(r[2] - r[0] - 1100) <= 2 and abs(r[3] - r[1] - 720) <= 2, timeout=8):
+                risultato["motivo"] = "geometria non stabilizzata dopo inizializzazione WebView2"
+                return risultato
             posizione = rett()
             area = client()
             risultato["finestra"], risultato["area_app"] = posizione, area
@@ -1079,8 +1097,8 @@ def prova_finestra():
 
             fase("trascinamento")
             # Trascinamento reale dalla fascia libera della barra, attendendo il movimento effettivo.
-            x, y = area[0] + min(640, area[2] - 100), area[1] + 20
-            u.SetCursorPos(x, y)
+            # Il punto fisso precedente poteva cadere nel campo di ricerca. Attendi
+            # un vero evento del puntatore sulla superficie trascinabile prima del clic.
             if not attendi(lambda: u.GetForegroundWindow() == h, timeout=4):
                 risultato["motivo_trascinamento"] = "focus perso prima del trascinamento"
                 return risultato
@@ -1088,6 +1106,17 @@ def prova_finestra():
             # poi il clic; il trascinamento parte quando la pagina chiama CorniceSenzaBarra.trascina, quindi il
             # pulsante resta premuto un po' prima di muovere. Sono i tempi della versione che passava: senza
             # queste pause il clic arriva prima del movimento e la finestra non si sposta mai.
+            for dx, dy in ((640, 8), (640, 12), (800, 24), (480, 8)):
+                x, y = area[0] + min(dx, area[2] - 100), area[1] + dy
+                u.SetCursorPos(x, y + 100)
+                puntatore_trascinabile.clear()
+                u.SetCursorPos(x, y)
+                if attendi(puntatore_trascinabile.is_set, timeout=1.5):
+                    break
+            else:
+                risultato["motivo_trascinamento"] = "puntatore non ricevuto dalla zona trascinabile"
+                return risultato
+            risultato["punto_trascinamento"] = [x, y]
             time.sleep(.2)
             u.SetCursorPos(x, y)
             time.sleep(.3)
@@ -1190,7 +1219,8 @@ def prova_finestra():
             risultato["durata_s"] = round(time.monotonic() - inizio, 3)
             print("Finestra desktop: " + json.dumps({k: risultato.get(k) for k in (
                 "tentativo", "fase", "tempi_s", "traccia_sonda_s", "segnali_runtime", "codice_uscita",
-                "uscita_forzata", "profilo_rimosso", "durata_s", *richiesti)}, ensure_ascii=False), flush=True)
+                "uscita_forzata", "profilo_rimosso", "durata_s", "motivo", "motivo_trascinamento",
+                "finestra", "area_app", "punto_trascinamento", "dopo_trascinamento", *richiesti)}, ensure_ascii=False), flush=True)
 
     primo = tentativo(1)
     if all(primo.get(nome) for nome in richiesti):

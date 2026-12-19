@@ -406,7 +406,12 @@ def confronto_web_git(base, head, percorsi):
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     timeout=min(10, residuo)).stdout
                 testi.append(dati.decode("utf-8-sig"))
-            risultati[percorso] = confronto_web_shadow(percorso, *testi)
+            if time.monotonic() >= deadline:
+                raise TimeoutError("web shadow budget exhausted")
+            rapporto = confronto_web_shadow(percorso, *testi)
+            if time.monotonic() >= deadline:
+                raise TimeoutError("web shadow budget exhausted")
+            risultati[percorso] = rapporto
         except (ValueError, OSError, subprocess.SubprocessError):
             risultati[percorso] = {"category": "fallback", "anchors": [], "excluded_groups": []}
     return risultati

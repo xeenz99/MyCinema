@@ -145,6 +145,24 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(motivi_selezione(percorsi, extra)["adb"],
                          ["additional-group-or-dependency"])
 
+    def test_confronto_componenti_solo_diagnostica(self):
+        from prove.selettore_sviluppo import confronto_componenti
+        percorsi = ["ui_web/app.js", "core/visti.py", "docs/AUDIT_PROVE.md"]
+        piano = seleziona(percorsi)
+        prima = piano.copy()
+        rapporto = confronto_componenti(percorsi, piano)
+        self.assertEqual(piano, prima)
+        self.assertEqual(rapporto["mode"], "shadow-only")
+        self.assertEqual(rapporto["excluded_groups"], [])
+        self.assertEqual(rapporto["paths"]["ui_web/app.js"]["category"], "shared")
+        self.assertEqual(rapporto["paths"]["core/visti.py"]["category"], "registered")
+        self.assertNotIn("docs/AUDIT_PROVE.md", rapporto["paths"])
+        self.assertEqual(set(rapporto["active_groups"]), {g for g in GRUPPI if piano[g]})
+        for percorso in ("unknown.py", "core/versione.py"):
+            rapporto = confronto_componenti([percorso], seleziona([percorso]))
+            self.assertEqual(rapporto["paths"][percorso]["category"], "fallback")
+            self.assertEqual(set(rapporto["active_groups"]), GRUPPI)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

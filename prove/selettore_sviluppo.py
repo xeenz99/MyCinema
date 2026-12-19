@@ -308,6 +308,31 @@ def motivi_selezione(percorsi, piano):
     return motivi
 
 
+def confronto_componenti(percorsi, piano):
+    """Shadow report only: classify paths by existing functional matrix.
+    No proposed exclusion is authoritative; shared and unknown paths stay broad.
+    """
+    componenti = {}
+    for percorso in percorsi:
+        if not _percorso_valido(percorso):
+            continue
+        if _documentazione(percorso):
+            continue
+        gruppi = MATRICE.get(percorso)
+        categoria = ("fallback" if gruppi is None or _candidata(percorso)
+                     else "shared" if percorso in {
+                         "ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css",
+                         "ui_web/index.html", "ui_web/accedi.html"
+                     } else "registered")
+        componenti[percorso] = {
+            "category": categoria,
+            "groups": sorted(GRUPPI if categoria == "fallback" else gruppi),
+        }
+    return {"paths": componenti,
+            "active_groups": sorted(g for g in GRUPPI if piano[g]),
+            "excluded_groups": [], "mode": "shadow-only"}
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -329,6 +354,7 @@ def main():
     print(f"File modificati: {percorsi!r}")
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
+    print("Component shadow:", json.dumps(confronto_componenti(percorsi, piano), ensure_ascii=True, sort_keys=True))
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0

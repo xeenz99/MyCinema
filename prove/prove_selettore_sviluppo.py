@@ -534,6 +534,45 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             esito = modulo_shadow_limitato("a" * 40, "b" * 40, ["core/a.py"])
         self.assertEqual(esito, {"category": "fallback", "error_type": "TimeoutExpired"})
 
+    def test_shadow_worker_termina_anche_figlio(self):
+        import sys
+        import tempfile
+        import time
+        from pathlib import Path
+        from prove.selettore_sviluppo import modulo_shadow_limitato
+        popen_reale = subprocess.Popen
+        with tempfile.TemporaryDirectory() as cartella:
+            pronto = Path(cartella) / "ready"
+            sopravvissuto = Path(cartella) / "survived"
+            figlio = ("import pathlib,sys,time; "
+                      "pathlib.Path(sys.argv[1]).touch(); time.sleep(4); "
+                      "pathlib.Path(sys.argv[2]).touch()")
+            padre = ("import subprocess,sys,time; "
+                     "subprocess.Popen([sys.executable,'-c',sys.argv[1],*sys.argv[2:]]); "
+                     "time.sleep(30)")
+            def processo_lento(cmd, **kwargs):
+                if "--module-shadow-worker" not in cmd:
+                    return popen_reale(cmd, **kwargs)
+                processo = popen_reale([sys.executable, "-c", padre, figlio,
+                                        str(pronto), str(sopravvissuto)], **kwargs)
+                comunica = processo.communicate
+                def comunica_breve(*args, **kw):
+                    self.assertEqual(kw["timeout"], 60)
+                    limite = time.monotonic() + 3
+                    while not pronto.exists() and time.monotonic() < limite:
+                        time.sleep(0.02)
+                    kw["timeout"] = 0.2
+                    return comunica(*args, **kw)
+                processo.communicate = comunica_breve
+                return processo
+            with patch("prove.selettore_sviluppo.subprocess.Popen",
+                       side_effect=processo_lento):
+                esito = modulo_shadow_limitato("a" * 40, "b" * 40, ["core/a.py"])
+            self.assertEqual(esito, {"category": "fallback", "error_type": "TimeoutExpired"})
+            self.assertTrue(pronto.exists(), "child did not start")
+            time.sleep(4.2)
+            self.assertFalse(sopravvissuto.exists(), "child survived worker timeout")
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

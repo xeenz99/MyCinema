@@ -16,6 +16,8 @@ METHOD = PREFIX + "test_diff_git_output_corrotto_impone_suite_completa"
 EXTRA = (
     ("unknown_file_ignored", "            full = True\n    full = full or", "            full = False\n    full = full or", PREFIX + "test_ignoto_anche_misto"),
     ("candidate_not_complete", "if _candidata(percorso):\n            full = completa = True", "if _candidata(percorso):\n            full = True", PREFIX + "test_candidata_e_infrastruttura"),
+    ("transitive_dependencies_lost", "        coinvolti.update(nuovi)\n    eseguibili", "        coinvolti.update(nuovi)\n        break\n    eseguibili", PREFIX + "test_unitari_dipendenze_transitive_e_script_senza_duplicati"),
+    ("web_asset_reference_ignored", "and any(a in testi[m] for a in asset))", "and False)", PREFIX + "test_unitari_dipendenze_transitive_e_script_senza_duplicati"),
 )
 
 

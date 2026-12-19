@@ -9,3 +9,6 @@ AGENTS.md remains mandatory and takes precedence.
 - Waiting required: verify current local time; estimate next useful check from comparable CI durations and elapsed time. Button “Continua alle HH:MM” (24-hour, no seconds); identify estimate, never duration-only. If clock unavailable, disclose; never invent time.
 - Before sending, verify next action, applicable progress, CI evidence and required button time. Minimize clicks and idle waits.
 - Disclose unavailable connectors/worktrees; never claim unperformed tests or background execution.
+
+## Codex handoff
+- At Codex startup, roadmap batches and lot transitions, tell the user which /model to select: Sol Medium routine, Sol High security/data/critical work, per AGENTS-CODEX.md. After high-consumption blocks, advise /new after checkpoint and return to Medium when appropriate. Never claim to switch Codex remotely.

@@ -460,7 +460,8 @@ try {
         app = (web / "app.js").read_text(encoding="utf-8")
         episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
         misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
-        pagina = f'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="{(web / "app.css").as_uri()}">' + """
+        css = (web / "app.css").read_text(encoding="utf-8")
+        pagina = f'<!doctype html><meta charset="utf-8"><style>{css}</style>' + """
 <div id="episodi" class="episodi"></div><pre id="esito">NON ESEGUITO</pre>
 <script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
@@ -476,6 +477,10 @@ const schedaEpisodio = (s,e) => aperta = e;
 """ + episodi + """
 window.addEventListener("load", () => { try {
   const verifica = (cond,msg) => {if (!cond) throw new Error(msg);};
+  // La prova del flash riproduce l'impostazione di movimento normale anche sui runner
+  // Windows che disattivano le animazioni tramite le preferenze di sistema.
+  for (const regola of document.styleSheets[0].cssRules)
+    if (regola.media?.mediaText === "(prefers-reduced-motion: reduce)") regola.media.mediaText = "not all";
   disegnaEpisodi();
   const secondo = $('[data-n="2"]'), immagine = $('[data-n="1"] img');
   verifica(getComputedStyle(secondo).animationName !== "none", "animazione apertura assente");

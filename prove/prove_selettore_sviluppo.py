@@ -233,6 +233,17 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["broad_modules"], ["core.a"])
         self.assertIn("core.c.other", esito["affected"])
 
+    def test_simboli_shadow_ridefinizioni_callback(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core.a": "def f(): return 1",
+                 "core.b": "from core.a import f\ndef usa(f): return f()",
+                 "core.c": "def usa(callback): return callback()",
+                 "core.d": "from core.a import f\ndef usa():\n f = None\n return f",
+                 "core.e": "from core.a import f\ndef usa(): return f()"}
+        dopo = dict(prima, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["ambiguous_modules"], ["core.b", "core.c", "core.d"])
+
     def test_simboli_shadow_ambiguita(self):
         from prove.selettore_sviluppo import riferimenti_simboli_shadow
         prima = {"core.a": "def f(): return 1",

@@ -233,6 +233,17 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["broad_modules"], ["core.a"])
         self.assertIn("core.c.other", esito["affected"])
 
+    def test_simboli_shadow_ambiguita(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core.a": "def f(): return 1",
+                 "core.b": "def outer():\n def inner(): return 1\n return inner()",
+                 "core.c": "def usa(obj): return getattr(obj, 'f')",
+                 "core.d": "from core.a import *",
+                 "core.e": "def semplice(): return 1"}
+        dopo = dict(prima, **{"core.a": "def f(): return 2"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["ambiguous_modules"], ["core.b", "core.c", "core.d"])
+
     def test_simboli_shadow_import_locale_isolato(self):
         from prove.selettore_sviluppo import riferimenti_simboli_shadow
         prima = {"core.a": "def f(): return 1",

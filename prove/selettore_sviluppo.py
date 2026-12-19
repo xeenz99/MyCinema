@@ -492,6 +492,10 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                 # Package paths lose their __init__ suffix in _modulo.
                 if any(m.startswith(modulo + ".") for m in snapshot):
                     ambigui.add(modulo)
+                # Import-only public modules may expose implicit reexports.
+                if globali and not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                                       for n in albero.body):
+                    ambigui.add(modulo)
                 # Public module-level imports may be reexports.
                 if any(not nome.startswith("_") for nome in globali):
                     if any(isinstance(n, ast.Name) and n.id == "__all__"

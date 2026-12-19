@@ -356,8 +356,36 @@ def confronto_web_shadow(percorso, prima, dopo):
             match = re.match(pattern, linea)
             if match:
                 ancore.update(g for g in match.groups() if g)
+    # Positional evidence is deliberately separate from direct anchors.
+    # A preceding declaration may be unrelated (comments, globals, templates).
+    # Common prefix/suffix bounds avoid quadratic diff cost on large assets.
+    a, b = prima.splitlines(), dopo.splitlines()
+    prefisso = 0
+    while prefisso < min(len(a), len(b)) and a[prefisso] == b[prefisso]:
+        prefisso += 1
+    coda = 0
+    while coda < min(len(a), len(b)) - prefisso and a[-1-coda] == b[-1-coda]:
+        coda += 1
+    vicine = set()
+    if prima != dopo:
+        for righe in (a, b):
+            fine = len(righe) - coda
+            for indice in range(min(prefisso, len(righe)-1), -1, -1):
+                match = re.match(pattern, righe[indice])
+                if match:
+                    vicine.update(g for g in match.groups() if g)
+                    break
+            for linea in righe[prefisso:fine]:
+                match = re.match(pattern, linea)
+                if match:
+                    vicine.update(g for g in match.groups() if g)
+    condivise = sorted((ancore | vicine) & {
+        "api", "esc", "t", "caricaLinguaWeb", "pagina", "testa", "bp",
+        "interr", "segmenti", "apriModale", ".bp", ".etic", ".logo",
+    })
     return {"category": "broad" if prima != dopo else "unchanged",
-            "anchors": sorted(ancore), "excluded_groups": [],
+            "anchors": sorted(ancore), "nearby_anchors": sorted(vicine),
+            "shared_candidates": condivise, "excluded_groups": [],
             "unresolved": ["shared", "dynamic", "multiline", "ownership"]}
 
 

@@ -536,6 +536,26 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),
                          {"category": "no-python-change", "affected": [], "tests": []})
 
+    def test_shadow_riferimenti_indiretti_catena_e_ciclo(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {
+            "core.a": "def f():\n    return 1\n",
+            "core.b": "from core.a import f as origine\ndef ponte():\n    return origine()\n",
+            "core.c": "from core.b import ponte\ndef finale():\n    return ponte()\ndef ciclo():\n    return finale()\n",
+            "core.d": "def estranea():\n    return 0\n",
+        }
+        dopo = dict(prima, **{"core.a": "def f():\n    return 2\n"})
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["category"], "explicit-symbol-evidence")
+        self.assertEqual(set(esito["affected"]),
+                         {"core.a.f", "core.b.ponte", "core.c.finale", "core.c.ciclo"})
+        # A cycle must terminate without losing reachable callers.
+        prima["core.c"] += "\ndef finale():\n    return ponte() + ciclo()\n"
+        dopo["core.c"] = prima["core.c"]
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(set(esito["affected"]),
+                         {"core.a.f", "core.b.ponte", "core.c.finale", "core.c.ciclo"})
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

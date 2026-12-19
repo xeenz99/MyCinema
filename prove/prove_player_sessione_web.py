@@ -480,9 +480,11 @@ assert.equal(avvii, 1);
 const assert = require("node:assert/strict");
 const video = {currentTime: 50, duration: 200, readyState: 4, paused: false};
 const stato = {sid: "vecchia", video, offset: 100, info: {modalita: "conversione", durata_secondi: 300}};
-let riavvii = [], feedback = 0;
+let riavvii = [], feedback = 0, scadenza, timerAnnullati = [];
 const riavviaFlusso = (pos, play) => riavvii.push([pos, play]);
 const aggiornaTempo = () => feedback++;
+const setTimeout = (fn, ms) => { assert(ms > 2500); scadenza = fn; return 7; };
+const clearTimeout = id => timerAnnullati.push(id);
 """ + calcola + comandi + """
 vaiAlSecondo(170);
 assert.equal(video.currentTime, 70);
@@ -509,6 +511,10 @@ stato.riprovaInCorso = false; stato.cambioEpisodio = true;
 vaiAlSecondo(50);
 assert.equal(riavvii.length, 2);
 assert.equal(feedback, 2);
+assert.equal(timerAnnullati.at(-1), 7);
+stato.seekBloccatoFino = 0;
+scadenza();
+assert.equal(feedback, 3);
 """
         risultato = subprocess.run([node, "-"], input=script, text=True,
                                     capture_output=True, timeout=15, encoding="utf-8")
@@ -556,14 +562,14 @@ const fetch = async (url, opts) => { chiamate.push([url, opts]); return {ok: tru
                     app.index('    $("#player-errore", root).hidden = true;', app.index("  const avviaFlusso = async (posizione, riproduci = true) => {"))]
         script = """
 const assert = require("node:assert/strict");
-let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci, sequenze;
+let stato, PLAYER, video, document, chiuse, avvii, messaggi, attese, sganci, sequenze, conferme;
 let generazioneFlusso = 0, eventiFlusso = null;
 const conChiave = x => x, tr = (k, v) => v;
 const messaggioPlayerErrore = m => messaggi.push(m);
 const sganciaFlusso = () => { assert.equal(stato.sid, null); sganci++; };
 const chiudiSessionePlayer = (sid, beacon, pos, conferma, attendi, seq) => {
   chiuse.push([sid, pos]);
-  assert(attendi); sequenze.push(seq);
+  assert(attendi || conferma); sequenze.push(seq); conferme.push(conferma);
   return new Promise(ok => attese.push(ok));
 };
 """ + avvio + """
@@ -577,7 +583,7 @@ const reset = () => {
   video = { currentSrc: "flusso", currentTime: 85, paused: true, readyState: 1 };
   stato.video = video;
   document = { hidden: false };
-  chiuse = []; avvii = []; messaggi = []; attese = []; sganci = 0; richieste = []; sequenze = [];
+  chiuse = []; avvii = []; messaggi = []; attese = []; sganci = 0; richieste = []; sequenze = []; conferme = [];
 };
 """ + posizione + riprova + ping + """
 (async () => {
@@ -645,18 +651,21 @@ const reset = () => {
   reset();
   const prima = chiudiFlussoPlayer(stato, "a", 10);
   const seconda = chiudiFlussoPlayer(stato, "b", 20);
+  const conferma = chiudiFlussoPlayer(stato, "b", 99, true);
   assert.deepEqual(chiuse, [["a", 10]]);
   attese.shift()(false);
   assert.equal((await prima).terminata, false);
   assert.equal((await seconda).terminata, false);
+  assert.equal((await conferma).terminata, false);
   assert.equal(stato.chiusureInAttesa.length, 2);
   const ripetuta = chiudiFlussoPlayer(stato);
   attese.shift()(true);
   await Promise.resolve();
   assert.deepEqual(chiuse, [["a", 10], ["a", 10], ["b", 20]]);
   assert.deepEqual(sequenze, [1, 1, 2]);
+  assert.deepEqual(conferme, [false, false, true]);
   attese.shift()(true);
-  assert.equal((await ripetuta).terminata, true);
+  assert.deepEqual(await ripetuta, {terminata:true, aggiornata:true});
   assert.equal(stato.chiusureInAttesa.length, 0);
 
   reset();

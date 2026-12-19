@@ -1328,7 +1328,10 @@ function prossimaSequenzaPlayer(stato) {
 }
 async function chiudiFlussoPlayer(stato, sid = null, posizione = null, conferma = false) {
   const coda = stato.chiusureInAttesa ||= [];
-  if (sid && !coda.some(p => p.sid === sid)) {
+  const esistente = sid && coda.find(p => p.sid === sid);
+  if (esistente) {
+    esistente.conferma ||= conferma;
+  } else if (sid) {
     coda.push({ sid, posizione, conferma, sequenza: prossimaSequenzaPlayer(stato) });
   }
   if (!coda.length) return { terminata: true, aggiornata: false };
@@ -1339,8 +1342,9 @@ async function chiudiFlussoPlayer(stato, sid = null, posizione = null, conferma 
         const p = coda[0];
         // Il retry ripete lo stesso snapshot: un numero nuovo renderebbe attuale
         // una posizione vecchia. La barriera del server attende anche SID rimossi.
-        const confermata = p.conferma && await chiudiSessionePlayer(p.sid, false, p.posizione, true, false, p.sequenza);
+        const richiediConferma = p.conferma;
         p.conferma = false;
+        const confermata = richiediConferma && await chiudiSessionePlayer(p.sid, false, p.posizione, true, false, p.sequenza);
         const terminata = confermata || await chiudiSessionePlayer(p.sid, false, p.posizione, false, true, p.sequenza);
         if (!terminata) return { terminata: false, aggiornata };
         aggiornata ||= confermata;
@@ -1499,6 +1503,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) {
       stato.seekBloccatoFino = Date.now() + 2500;
       aggiornaTempo();
+      clearTimeout(stato.timerSeekBloccato);
+      stato.timerSeekBloccato = setTimeout(() => { if (!stato.chiuso) aggiornaTempo(); }, 2600);
       return;
     }
     const seek = destinazioneSeekPlayer(stato, Number(assoluto));
@@ -1852,6 +1858,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     sessioneSeek = null;
     stato.inSeek = false;
     stato.seekInAttesa = null;
+    clearTimeout(stato.timerSeekBloccato);
     eventiSeek.abort();
   };
   barra.addEventListener("pointerdown", (ev) => {

@@ -490,6 +490,11 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                             yield from ambito_modulo(figlio)
 
                 globali = raccogli_import(ambito_modulo(albero))
+                # Module-level rebinding and conditional imports invalidate exact binding claims.
+                assegnati_modulo = {n.id for n in ambito_modulo(albero)
+                                    if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))}
+                if assegnati_modulo & globali.keys() or any(len(v) > 1 for v in globali.values()):
+                    ambigui.add(modulo)
                 # Package paths lose their __init__ suffix in _modulo.
                 if any(m.startswith(modulo + ".") for m in snapshot):
                     ambigui.add(modulo)

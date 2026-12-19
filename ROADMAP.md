@@ -12,7 +12,7 @@ Sicurezza generale, autenticazione, integrità dei pacchetti, isolamento dei dat
 | Versione | Lotto | Interventi ricollocati e riscontri da conservare |
 |---|---|---|
 | **beta.21 — pubblicata** | Correzioni collaudo beta.20 | BUG-20.01–08. Correzioni circoscritte, nessuna nuova funzionalità o intervento multiprofilo. Regressioni P1.02/P1.13, P2.04/P2.05 e riscontri positivi elencati sotto. |
-| beta.22 | Correzioni collaudo beta.21 | BUG-21.01, BUG-21.02/P2.15 (filtri e pulsanti mobile), BUG-21.03 (badge Nuovo), BUG-21.04 (schede Da recuperare) e ulteriori anomalie confermate nel collaudo completo; nessuna nuova funzionalità. |
+| beta.22 | Correzioni collaudo beta.21 | BUG-21.01, BUG-21.02/P2.15 (filtri e pulsanti mobile), BUG-21.03 (badge Nuovo), BUG-21.04 (schede Da recuperare), BUG-21.05 (locandine Consigliati) e ulteriori anomalie confermate nel collaudo completo; nessuna nuova funzionalità. |
 | beta.23 | Player, desktop, mobile e sincronizzazione | P2.08 selezione/drag PC, P2.09 PiP Windows e fallback WebView2, P4.05 player PC uniforme; completare i riscontri P1.02, P1.13, P2.04 su player PC. P2.02 fullscreen iPhone, P2.03 lingua, P2.06 UI 390 px, P2.12 Safari, P2.14 menu Android, P1.08 WebView e P1.07 accesso remoto/sessioni web nei requisiti di sicurezza generale. Accessibilità mobile e sincronizzazione utente singolo. |
 | beta.24 | Home 2.0 | Progetto grafico Home 2.0 approvato, sviluppo in questa beta. Conservare Continua a guardare, prossimo episodio, scorrimento, focus, accessibilità e regressioni P2.05. |
 | beta.25 | Calendario e gestione serie | P2.10 latenza calendario, P2.11 calendario mobile, P4.04 stato delle serie; mantenere P2.07 conteggio episodi pubblicati e integrità del registro TMDB. |
@@ -33,6 +33,8 @@ Prima di riprendere i lotti funzionali, risolvere le anomalie riscontrate nel co
 **BUG-21.03 — Allineamento badge Nuovo (beta.22):** Samsung S24 APK beta.21, Home / Appena arrivati: badge Nuovo disallineato rispetto alla disposizione dei badge sulle locandine. Uniformare ancoraggio, margini e allineamento rispetto al voto, indipendentemente da titolo e copertina; evitare sovrapposizioni e verificare a 390/412 px. Integrare nella sessione grafica BUG-21.02/P2.15, senza duplicare il lavoro in Home 2.0 (beta.24), che dovrà conservare la correzione. La barra di ricerca è corretta e non va modificata per questa segnalazione.
 
 **BUG-21.04 — Schede Da recuperare troppo ingombranti (beta.22):** Samsung S24 APK beta.21, Altro / Da recuperare, esempio Tulsa King: trama estesa e piattaforme su righe separate occupano quasi tutta la viewport. Riorganizzare in schede compatte con copertina, titolo e stato, trama 2–3 righe espandibile, piattaforme compatte espandibili e azioni Trailer/Togli compatte ma accessibili. Conservare tutte le informazioni e funzioni, verificare 390/412 px e collaudo reale. Accorpare alla sessione grafica P2.15/BUG-21.02/03, senza duplicare eventuali interventi successivi.
+
+**BUG-21.05 — Locandine Consigliati per te (beta.22):** Samsung S24 APK beta.21, esempi The Walking Dead: World Beyond e Fear the Walking Dead: locandine troppo alte e strette, con ritaglio laterale. Mantenere la struttura delle schede approvata dall'utente; preservare proporzioni poster 2:3, allineamento superiore, evitare stretch e ritagli eccessivi. Verificare 390/412 px, titoli e trame di lunghezze diverse. Accorpare alla sessione grafica P2.15/BUG-21.02–04.
 
 ### Organizzazione lotto unificato — beta.23 provvisoria — approvata il 19/12/2026
 

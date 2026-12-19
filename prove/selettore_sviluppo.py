@@ -653,11 +653,17 @@ def dipendenze_moduli_git(base, head, percorsi):
     try:
         if not all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "") for x in (base, head)):
             raise ValueError("invalid revision")
+        deadline = time.monotonic() + 60
+        def tempo_residuo():
+            residuo = deadline - time.monotonic()
+            if residuo <= 0:
+                raise TimeoutError("shadow Git budget exhausted")
+            return min(30, residuo)
         snapshots = []
         for rev in (base, head):
             raw = subprocess.run(["git", "ls-tree", "-r", "--name-only", "-z", rev],
                                  check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                 timeout=30).stdout.decode("utf-8")
+                                 timeout=tempo_residuo()).stdout.decode("utf-8")
             snapshot = {}
             richieste = []
             for p in raw.split("\x00"):
@@ -676,7 +682,7 @@ def dipendenze_moduli_git(base, head, percorsi):
                     ["git", "cat-file", "--batch"],
                     input="".join(ref + "\n" for _, ref in richieste).encode("utf-8"),
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    timeout=30).stdout
+                    timeout=tempo_residuo()).stdout
                 pos = 0
                 for modulo, _ in richieste:
                     fine = dati.index(b"\n", pos)
@@ -693,12 +699,15 @@ def dipendenze_moduli_git(base, head, percorsi):
                 if pos != len(dati):
                     raise ValueError("unexpected batch data")
             snapshots.append(snapshot)
+        tempo_residuo()
         rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
         # Cache only within this report; bound retained trees and source strings.
         from functools import lru_cache
         parse = lru_cache(maxsize=256)(ast.parse)
         try:
+            tempo_residuo()
             rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati, parse=parse)
+            tempo_residuo()
             rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati, simboli=rapporto["symbols"], parse=parse)
         finally:
             parse.cache_clear()

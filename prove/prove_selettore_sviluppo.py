@@ -427,7 +427,6 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
 
     def test_shadow_git_reale_e_cache_operativa(self):
-        import ast
         from prove.selettore_sviluppo import (
             dipendenze_moduli_git, dipendenze_moduli_shadow,
             riferimenti_simboli_shadow, metodi_classi_shadow,
@@ -456,16 +455,25 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             run_reale = subprocess.run
             def run_locale(*args, **kwargs):
                 return run_reale(*args, cwd=root, **kwargs)
+            cache = []
+            def metodi_misurati(*args, **kwargs):
+                parse = kwargs["parse"]
+                prima_cache = parse.cache_info()
+                risultato = metodi_classi_shadow(*args, **kwargs)
+                cache.append((parse, prima_cache, parse.cache_info()))
+                return risultato
             with patch("prove.selettore_sviluppo.subprocess.run",
                        side_effect=run_locale) as run, patch(
-                           "prove.selettore_sviluppo.ast.parse",
-                           wraps=ast.parse) as parse:
+                           "prove.selettore_sviluppo.metodi_classi_shadow",
+                           side_effect=metodi_misurati):
                 esito = dipendenze_moduli_git(base, head, ["core/a.py"])
                 self.assertEqual(run.call_count, 4)
-                for sorgente in set(prima.values()) | set(dopo.values()):
-                    chiamate = [c for c in parse.call_args_list
-                                if c.args and c.args[0] == sorgente]
-                    self.assertTrue(chiamate)
+            self.assertEqual(len(cache), 1)
+            parse, prima_cache, dopo_cache = cache[0]
+            self.assertEqual(prima_cache.misses, 3)
+            self.assertEqual(dopo_cache.misses, prima_cache.misses)
+            self.assertGreater(dopo_cache.hits, prima_cache.hits)
+            self.assertEqual(parse.cache_info().currsize, 0)
             atteso = dipendenze_moduli_shadow(prima, dopo, {"core.a"})
             self.assertNotEqual(esito["category"], "fallback")
             self.assertEqual({k: esito[k] for k in atteso}, atteso)

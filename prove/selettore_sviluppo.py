@@ -430,28 +430,43 @@ def dipendenze_moduli_shadow(prima, dopo, modificati):
 
 
 def riferimenti_simboli_shadow(prima, dopo, modificati):
-    """Explicit absolute from-import evidence, not a resolved call graph."""
+    """Static import/reference evidence; never a coverage exclusion."""
     grafo = {}
     semi = set()
+    ampi = set()
     try:
         for modulo in modificati:
             if modulo not in prima or modulo not in dopo:
+                ampi.add(modulo)
                 continue
             rapporto = confronto_ast(prima[modulo], dopo[modulo])
             if rapporto["category"] == "fallback":
                 return {"category": "fallback", "affected": []}
+            if rapporto["category"] == "broad":
+                ampi.add(modulo)
             semi.update(f"{modulo}.{n}" for k in ("changed", "added", "removed")
                         for n in rapporto[k])
         for snapshot in (prima, dopo):
             for modulo, testo in snapshot.items():
                 albero = ast.parse(testo)
                 imports = {}
-                for nodo in albero.body:
-                    if isinstance(nodo, ast.ImportFrom) and not nodo.level and nodo.module:
+                for nodo in ast.walk(albero):
+                    if isinstance(nodo, ast.ImportFrom):
+                        padre = nodo.module or ""
+                        if nodo.level:
+                            # Package __init__ paths are normalized by _modulo;
+                            # their relative bindings remain ambiguous.
+                            parti = modulo.split(".")[:-nodo.level]
+                            padre = ".".join(parti + ([padre] if padre else []))
                         for nome in nodo.names:
-                            if nome.name != "*":
+                            if nome.name != "*" and padre:
                                 imports.setdefault(nome.asname or nome.name, set()).add(
-                                    f"{nodo.module}.{nome.name}")
+                                    f"{padre}.{nome.name}")
+                    elif isinstance(nodo, ast.Import):
+                        for nome in nodo.names:
+                            radice = nome.name.split(".")[0]
+                            imports.setdefault(nome.asname or radice, set()).add(
+                                nome.name if nome.asname else radice)
                 for nodo in albero.body:
                     if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         refs = grafo.setdefault(f"{modulo}.{nodo.name}", set())
@@ -459,15 +474,28 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
                                 refs.update(imports.get(n.id, ()))
                                 refs.add(f"{modulo}.{n.id}")
+                            elif isinstance(n, ast.Attribute):
+                                parti = []
+                                radice = n
+                                while isinstance(radice, ast.Attribute):
+                                    parti.append(radice.attr)
+                                    radice = radice.value
+                                if isinstance(radice, ast.Name):
+                                    refs.update(p + "." + ".".join(reversed(parti))
+                                                for p in imports.get(radice.id, ()))
         coinvolti = set(semi)
         while True:
-            nuovi = {n for n, refs in grafo.items() if refs & coinvolti} - coinvolti
+            nuovi = {n for n, refs in grafo.items()
+                     if refs & coinvolti or any(
+                         ref == m or ref.startswith(m + ".")
+                         for ref in refs for m in ampi)} - coinvolti
             if not nuovi:
                 break
             coinvolti.update(nuovi)
         return {"category": "explicit-symbol-evidence", "affected": sorted(coinvolti),
-                "unresolved": ["relative-import", "attribute", "dynamic", "scope",
-                               "class-method", "module-global", "missing-snapshot"]}
+                "broad_modules": sorted(ampi),
+                "unresolved": ["dynamic", "scope", "class-method", "package-init",
+                               "module-global", "star-import", "reexport"]}
     except (SyntaxError, ValueError, TypeError):
         return {"category": "fallback", "affected": []}
 

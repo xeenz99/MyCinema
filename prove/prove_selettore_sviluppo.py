@@ -217,6 +217,22 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                          ["core.a.f", "core.b.b", "core.c.d"])
         self.assertEqual(riferimenti_simboli_shadow(prima, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
 
+    def test_simboli_shadow_relativi_e_qualificati(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core.a": "def f(): return 1\ndef g(): return 2",
+                 "core.b": "from .a import f as x\ndef b(): return x()",
+                 "core.c": "import core.a as a\ndef c(): return a.f()\ndef other(): return a.g()",
+                 "core.d": "import core.a\ndef d(): return core.a.f()",
+                 "core.e": "from . import a\ndef e(): return a.f()"}
+        dopo = dict(prima, **{"core.a": prima["core.a"].replace("return 1", "return 3")})
+        self.assertEqual(riferimenti_simboli_shadow(prima, dopo, {"core.a"})["affected"],
+                         ["core.a.f", "core.b.b", "core.c.c", "core.d.d", "core.e.e"])
+        dopo = dict(prima)
+        del dopo["core.a"]
+        esito = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["broad_modules"], ["core.a"])
+        self.assertIn("core.c.other", esito["affected"])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

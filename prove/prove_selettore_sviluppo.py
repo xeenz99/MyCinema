@@ -193,6 +193,17 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                          "fallback")
         self.assertEqual(dipendenze_funzioni(prima, prima, confronto_ast(prima, prima))["affected"], [])
 
+    def test_dipendenze_moduli_shadow_vecchie_e_transitive(self):
+        from prove.selettore_sviluppo import dipendenze_moduli_shadow, dipendenze_moduli_git
+        prima = {"core.a": "def f(): pass", "core.b": "from .a import f as g",
+                 "prove.prove_b": "import core.b", "core.c": "import os"}
+        dopo = dict(prima, **{"core.b": "import os"})
+        esito = dipendenze_moduli_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["affected"], ["core.a", "core.b", "prove.prove_b"])
+        self.assertEqual(esito["tests"], ["prove.prove_b"])
+        self.assertEqual(dipendenze_moduli_shadow({}, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
+        self.assertEqual(dipendenze_moduli_git(None, None, ["core/a.py"])["category"], "fallback")
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

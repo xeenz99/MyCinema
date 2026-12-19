@@ -409,6 +409,59 @@ def confronto_ast_git(base, head, percorsi):
     return risultati
 
 
+def dipendenze_moduli_shadow(prima, dopo, modificati):
+    """Union of old/new module references; evidence, not a coverage filter."""
+    grafi = {}
+    try:
+        for snapshot in (prima, dopo):
+            for modulo, testo in snapshot.items():
+                grafi.setdefault(modulo, set()).update(_dipendenze_python(testo, modulo))
+    except (SyntaxError, ValueError, TypeError):
+        return {"category": "fallback", "affected": [], "tests": []}
+    coinvolti = set(modificati)
+    while True:
+        nuovi = {m for m, deps in grafi.items() if deps & coinvolti} - coinvolti
+        if not nuovi:
+            break
+        coinvolti.update(nuovi)
+    return {"category": "module-reference-evidence", "affected": sorted(coinvolti),
+            "tests": sorted(m for m in coinvolti if m.startswith("prove.prove_")),
+            "unresolved": ["dynamic", "symbol-binding", "external"]}
+
+
+def dipendenze_moduli_git(base, head, percorsi):
+    """Inspect both immutable trees, using the existing selector's source scope."""
+    modificati = {_modulo(p) for p in percorsi
+                  if _percorso_valido(p) and p.endswith(".py")}
+    if not modificati:
+        return {"category": "no-python-change", "affected": [], "tests": []}
+    try:
+        if not all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "") for x in (base, head)):
+            raise ValueError("invalid revision")
+        snapshots = []
+        for rev in (base, head):
+            raw = subprocess.run(["git", "ls-tree", "-r", "--name-only", "-z", rev],
+                                 check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 timeout=30).stdout.decode("utf-8")
+            snapshot = {}
+            for p in raw.split("\x00"):
+                parti = PurePosixPath(p).parts
+                if not _percorso_valido(p) or not p.endswith(".py"):
+                    continue
+                if not (len(parti) == 1 or (len(parti) == 2 and parti[0] in {"core", "ui", "prove"})):
+                    continue
+                modulo = _modulo(p)
+                if modulo in snapshot:
+                    raise ValueError("ambiguous module")
+                snapshot[modulo] = subprocess.run(["git", "show", f"{rev}:{p}"],
+                    check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    timeout=15).stdout.decode("utf-8-sig")
+            snapshots.append(snapshot)
+        return dipendenze_moduli_shadow(*snapshots, modificati)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return {"category": "fallback", "affected": [], "tests": []}
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -432,6 +485,7 @@ def main():
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
     print("Component shadow:", json.dumps(confronto_componenti(percorsi, piano), ensure_ascii=True, sort_keys=True))
     print("AST shadow:", json.dumps(confronto_ast_git(os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi), ensure_ascii=True, sort_keys=True))
+    print("Module shadow:", json.dumps(dipendenze_moduli_git(os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi), ensure_ascii=True, sort_keys=True))
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0

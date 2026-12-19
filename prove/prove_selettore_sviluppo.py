@@ -233,6 +233,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["broad_modules"], ["core.a"])
         self.assertIn("core.c.other", esito["affected"])
 
+    def test_metodi_shadow_omonimi_e_chiamanti(self):
+        from prove.selettore_sviluppo import metodi_classi_shadow
+        prima = {"core.a": "class A:\n def f(self): return 1\n def g(self): return self.f()\nclass B:\n def f(self): return 2\nclass C(A): pass"}
+        dopo = {"core.a": prima["core.a"].replace("return 1", "return 3")}
+        esito = metodi_classi_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["changed"], ["core.a.A.f"])
+        self.assertEqual(esito["affected"], ["core.a.A.f", "core.a.A.g"])
+        self.assertIn("core.a.C", esito["ambiguous_classes"])
+        self.assertEqual(metodi_classi_shadow(prima, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

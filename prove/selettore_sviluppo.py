@@ -500,6 +500,56 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
         return {"category": "fallback", "affected": []}
 
 
+def metodi_classi_shadow(prima, dopo, modificati):
+    """Qualified direct method evidence; inheritance/dispatch remain unresolved."""
+    def estrai(snapshot):
+        metodi, grafo, ambigui = {}, {}, set()
+        for modulo, testo in snapshot.items():
+            for cls in ast.parse(testo).body:
+                if not isinstance(cls, ast.ClassDef):
+                    continue
+                prefisso = f"{modulo}.{cls.name}"
+                if cls.bases or cls.keywords or cls.decorator_list:
+                    ambigui.add(prefisso)
+                for nodo in cls.body:
+                    if not isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        continue
+                    chiave = f"{prefisso}.{nodo.name}"
+                    if chiave in metodi:
+                        ambigui.add(prefisso)
+                    metodi[chiave] = ast.dump(nodo, include_attributes=False)
+                    refs = grafo.setdefault(chiave, set())
+                    for n in ast.walk(nodo):
+                        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+                            if n.value.id in {"self", "cls", cls.name}:
+                                refs.add(f"{prefisso}.{n.attr}")
+                        elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+                            refs.add(f"{modulo}.{n.id}")
+        return metodi, grafo, ambigui
+    try:
+        a, ga, aa = estrai(prima)
+        b, gb, ab = estrai(dopo)
+        semi = {k for k in a.keys() | b.keys()
+                if any(k.startswith(m + ".") for m in modificati) and a.get(k) != b.get(k)}
+        funzioni = riferimenti_simboli_shadow(prima, dopo, modificati)
+        if funzioni["category"] == "fallback":
+            return {"category": "fallback", "affected": []}
+        coinvolti = semi | set(funzioni["affected"])
+        while True:
+            nuovi = {k for k in ga.keys() | gb.keys()
+                     if (ga.get(k, set()) | gb.get(k, set())) & coinvolti} - coinvolti
+            if not nuovi:
+                break
+            coinvolti.update(nuovi)
+        return {"category": "method-reference-evidence", "changed": sorted(semi),
+                "affected": sorted(coinvolti & (a.keys() | b.keys())),
+                "ambiguous_classes": sorted(aa | ab),
+                "unresolved": ["inheritance", "instance-binding", "dynamic", "class-global",
+                               "nested-class", "external-method-caller"]}
+    except (SyntaxError, ValueError, TypeError):
+        return {"category": "fallback", "affected": []}
+
+
 def dipendenze_moduli_git(base, head, percorsi):
     """Inspect both immutable trees, using the existing selector's source scope."""
     modificati = {_modulo(p) for p in percorsi
@@ -530,6 +580,7 @@ def dipendenze_moduli_git(base, head, percorsi):
             snapshots.append(snapshot)
         rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
         rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati)
+        rapporto["methods"] = metodi_classi_shadow(*snapshots, modificati)
         return rapporto
     except (ValueError, OSError, subprocess.SubprocessError):
         return {"category": "fallback", "affected": [], "tests": []}

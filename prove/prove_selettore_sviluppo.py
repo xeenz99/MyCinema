@@ -363,6 +363,24 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertNotIn("core.c", esito["ambiguous_modules"])
         self.assertIn("core.c.g", esito["affected"])
 
+    def test_shadow_cache_ast_preserva_evidenze(self):
+        import ast
+        from functools import lru_cache
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow, metodi_classi_shadow
+        prima = {"core.a": "class A:\n def f(self): return 1",
+                 "core.b": "def g(): return 0"}
+        dopo = dict(prima, **{"core.a": "class A:\n def f(self): return 2"})
+        modificati = {"core.a"}
+        parse = lru_cache(maxsize=256)(ast.parse)
+        simboli = riferimenti_simboli_shadow(prima, dopo, modificati, parse=parse)
+        metodi = metodi_classi_shadow(prima, dopo, modificati, simboli=simboli, parse=parse)
+        self.assertEqual(simboli, riferimenti_simboli_shadow(prima, dopo, modificati))
+        self.assertEqual(metodi, metodi_classi_shadow(prima, dopo, modificati))
+        self.assertEqual(parse.cache_info().misses, 3)
+        self.assertEqual(parse.cache_info().hits, 5)
+        parse.cache_clear()
+        self.assertEqual(parse.cache_info().currsize, 0)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

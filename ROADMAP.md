@@ -12,8 +12,8 @@ Sicurezza generale, autenticazione, integrità dei pacchetti, isolamento dei dat
 | Versione | Lotto | Interventi ricollocati e riscontri da conservare |
 |---|---|---|
 | **beta.21 — pubblicata** | Correzioni collaudo beta.20 | BUG-20.01–08. Correzioni circoscritte, nessuna nuova funzionalità o intervento multiprofilo. Regressioni P1.02/P1.13, P2.04/P2.05 e riscontri positivi elencati sotto. |
-| beta.22 | Correzioni collaudo beta.21 | BUG-21.01 e ulteriori anomalie confermate nel collaudo completo; nessuna nuova funzionalità. |
-| beta.23 | Player, desktop, mobile e sincronizzazione | P2.08 selezione/drag PC, P2.09 PiP Windows e fallback WebView2, P4.05 player PC uniforme; completare i riscontri P1.02, P1.13, P2.04 su player PC. P2.02 fullscreen iPhone, P2.03 lingua, P2.06 UI 390 px, P2.12 Safari, P2.14 menu Android, P2.15 filtri, P1.08 WebView e P1.07 accesso remoto/sessioni web nei requisiti di sicurezza generale. Accessibilità mobile e sincronizzazione utente singolo. |
+| beta.22 | Correzioni collaudo beta.21 | BUG-21.01, BUG-21.02/P2.15 (filtri e pulsanti mobile) e ulteriori anomalie confermate nel collaudo completo; nessuna nuova funzionalità. |
+| beta.23 | Player, desktop, mobile e sincronizzazione | P2.08 selezione/drag PC, P2.09 PiP Windows e fallback WebView2, P4.05 player PC uniforme; completare i riscontri P1.02, P1.13, P2.04 su player PC. P2.02 fullscreen iPhone, P2.03 lingua, P2.06 UI 390 px, P2.12 Safari, P2.14 menu Android, P1.08 WebView e P1.07 accesso remoto/sessioni web nei requisiti di sicurezza generale. Accessibilità mobile e sincronizzazione utente singolo. |
 | beta.24 | Home 2.0 | Progetto grafico Home 2.0 approvato, sviluppo in questa beta. Conservare Continua a guardare, prossimo episodio, scorrimento, focus, accessibilità e regressioni P2.05. |
 | beta.25 | Calendario e gestione serie | P2.10 latenza calendario, P2.11 calendario mobile, P4.04 stato delle serie; mantenere P2.07 conteggio episodi pubblicati e integrità del registro TMDB. |
 | beta.26 | Backup, riavvio, aggiornamenti e TV | P2.13 flash fine backup, P5.05 riavvio, P1.09 integrità pacchetti, P1.10 recupero aggiornamento, P2.01 diagnostica TV e P2.16 descrizioni TV. Conservare migrazioni, rollback e procedure backup. |
@@ -28,7 +28,7 @@ Prima di riprendere i lotti funzionali, risolvere le anomalie riscontrate nel co
 
 **Beta.22 — collaudo beta.21 in corso:** BUG-21.01 (priorità alta), Samsung S24 APK, Mr. Robot S01E01: trascinamento durante Play può bloccare il fotogramma con player apparentemente in riproduzione o generare errore di sessione; Riprova inefficace in un tentativo dopo riavvio app. Uscita/rientro nel player ha recuperato nel primo tentativo; Pausa → Play ha recuperato un successivo blocco senza errore. Trascinamento in pausa superato nel tentativo effettuato. Causa non confermata. Prova Android 3 (ripresa posizione) pendente.
 
-**BUG-21.02 — Posizionamento Indietro nella scheda mobile (beta.22):** Samsung S24 APK beta.21, scheda Mr. Robot: pulsante Indietro ingombrante sotto la locandina. Spostarlo in alto a sinistra sopra la locandina, con ingombro ridotto e area touch accessibile; evitare sovrapposizioni con ricerca e contenuti. Verificare layout 390/412 px e navigazione reale. Correlato a P2.15 (filtri e pulsanti mobile), che non specifica questo difetto: anticipare solo questa correzione, senza duplicare il lotto generale beta.23.
+**BUG-21.02 — Posizionamento Indietro nella scheda mobile (beta.22):** Samsung S24 APK beta.21, scheda Mr. Robot: pulsante Indietro ingombrante sotto la locandina. Spostarlo in alto a sinistra sopra la locandina, con ingombro ridotto e area touch accessibile; evitare sovrapposizioni con ricerca e contenuti. Verificare layout 390/412 px e navigazione reale. Unificato con l'intera P2.15 (filtri e pulsanti mobile): completare anche dimensioni e wrapping dei filtri e pulsanti, con verifica 390/412 px e collaudo reale. Tutta la P2.15 è anticipata alla beta.22 e rimossa dalla beta.23; nessuna duplicazione.
 
 ### Organizzazione lotto unificato — beta.23 provvisoria — approvata il 19/12/2026
 
@@ -38,7 +38,7 @@ Il lotto unificato player/desktop/mobile/sincronizzazione slitta alla beta.23 pr
 |---|---|---|
 | 1 | P2.08, P2.09, P4.05 e riscontri player PC | Sol Medium; Sol High per PiP complesso |
 | 2 | P2.02, P2.12, P2.03: iPhone, Safari, lingua | Sol Medium |
-| 3 | P2.06, P2.14, P2.15: grafica, menu, filtri mobile | Sol Medium |
+| 3 | P2.06, P2.14: grafica e menu mobile | Sol Medium |
 | 4 | P1.08 e P1.07 generale: WebView, accesso remoto e sessioni | Sol High |
 | Finale | Backup, gate integrale 12/12, sicurezza, pacchetti e pubblicazione | Sol High |
 
@@ -104,7 +104,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P2.12 | Spazio nero Safari | E | Rinviata alla beta.21, incompleta: db2f1f1; visualViewport Safari standalone. iPhone fisico pendente. |
 | P2.13 | Flash fine backup | E | Rinviata alla beta.21, incompleta: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
 | P2.14 | Menu Altro Android tagliato | E | Rinviata alla beta.21, incompleta: 61e279e; foglio Altro con viewport dinamica e offset barra. Android fisico pendente. |
-| P2.15 | Filtri e pulsanti mobile | E | Rinviata alla beta.21, incompleta: 61e279e; dimensioni e wrapping filtri/pulsanti. Verifica 390/412 e reale pendente. |
+| P2.15 | Filtri e pulsanti mobile | E | Incompleta: 61e279e; dimensioni e wrapping filtri/pulsanti. Unificata con BUG-21.02 e assegnata integralmente alla beta.22. Verifica 390/412 e reale pendente. |
 | P4.04 | Stato delle tue serie | E | Rinviata alla beta.21, incompleta: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. |
 | P4.05 | Player PC uniforme | D | Rinviata alla beta.21, incompleta: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Rinviata alla beta.21, incompleta: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |

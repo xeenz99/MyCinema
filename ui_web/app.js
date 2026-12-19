@@ -3129,7 +3129,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       const copia = () => {
         let dentro = null;
         try { dentro = riquadro.contentDocument && riquadro.contentDocument.getElementById("misura"); } catch (e) { /* stessa origine */ }
-        if (!dentro || !dentro.textContent) {
+        if (Date.now() >= scadenza || !dentro || !dentro.textContent) {
           if (Date.now() < scadenza) setTimeout(copia, 250);
           else {
             const pre = document.createElement("pre");

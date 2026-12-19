@@ -293,6 +293,16 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["affected"], ["core.a.A.f", "core.a.B.g"])
         self.assertIn("core.a.caller", esito["external_callers"])
 
+    def test_metodi_shadow_ereditarieta_importata(self):
+        from prove.selettore_sviluppo import metodi_classi_shadow
+        prima = {"core.a": "class A:\n def f(self): return 1",
+                 "core.b": "from core.a import A as Base\nclass B(Base):\n def g(self): return 2",
+                 "core.c": "import core.a as src\nclass C(src.A):\n def h(self): return 3"}
+        dopo = dict(prima, **{"core.a": prima["core.a"].replace("return 1", "return 4")})
+        esito = metodi_classi_shadow(prima, dopo, {"core.a"})
+        self.assertEqual(esito["affected"], ["core.a.A.f", "core.b.B.g", "core.c.C.h"])
+        self.assertIn("instance-binding", esito["unresolved"])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

@@ -15,3 +15,6 @@ AGENTS.md remains mandatory and takes precedence.
 
 ## Checkpoints
 - At batch end or interruption, update the relevant roadmap and docs/STATO_LAVORI.md on the authorized branch per AGENTS.md; record verified evidence, pending work and exact next action. Confirm actual commit links; disclose failed saves.
+
+## Physical testing
+- Physical tests: shared tests once, preferably PC; don't repeat Android/web passes. Separate platform-specific and sync tests. Record off-test bugs, resume exact unfinished test. Corrective betas before feature lots until physical resolution; green CI != physical pass.

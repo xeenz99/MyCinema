@@ -163,6 +163,22 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertEqual(rapporto["paths"][percorso]["category"], "fallback")
             self.assertEqual(set(rapporto["active_groups"]), GRUPPI)
 
+    def test_confronto_ast_funzioni_e_fallback(self):
+        from prove.selettore_sviluppo import confronto_ast, confronto_ast_git
+        prima = "import os\ndef a(): return 1\ndef b(): return 2\n"
+        dopo = prima.replace("return 1", "return 3")
+        self.assertEqual(confronto_ast(prima, dopo),
+                         {"category": "functions", "changed": ["a"],
+                          "added": [], "removed": []})
+        self.assertEqual(confronto_ast(prima, prima + "# comment\n")["changed"], [])
+        self.assertEqual(confronto_ast(prima, dopo.replace("import os", "import sys"))["category"], "broad")
+        self.assertEqual(confronto_ast(prima, "def a(): return 1")["removed"], ["b"])
+        self.assertEqual(confronto_ast(prima, prima + "def c(): pass\n")["added"], ["c"])
+        self.assertEqual(confronto_ast(prima, "def broken(")["category"], "fallback")
+        self.assertEqual(confronto_ast(prima, prima + "def a(): pass\n")["category"], "fallback")
+        self.assertEqual(confronto_ast("class A: pass", "class A: x = 1")["category"], "broad")
+        self.assertEqual(confronto_ast_git(None, None, ["core/visti.py"])["core/visti.py"]["category"], "fallback")
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

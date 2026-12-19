@@ -333,6 +333,54 @@ def confronto_componenti(percorsi, piano):
             "excluded_groups": [], "mode": "shadow-only"}
 
 
+def confronto_ast(prima, dopo):
+    """Report top-level Python function changes; never narrow the CI plan."""
+    def separa(testo):
+        albero = ast.parse(testo)
+        funzioni = {}
+        resto = []
+        for nodo in albero.body:
+            if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if nodo.name in funzioni:
+                    raise ValueError("duplicate function")
+                funzioni[nodo.name] = ast.dump(nodo, include_attributes=False)
+            else:
+                resto.append(ast.dump(nodo, include_attributes=False))
+        return funzioni, resto
+
+    try:
+        a, globale_a = separa(prima)
+        b, globale_b = separa(dopo)
+    except (SyntaxError, ValueError, TypeError):
+        return {"category": "fallback", "changed": [], "added": [], "removed": []}
+    aggiunte = sorted(b.keys() - a.keys())
+    rimosse = sorted(a.keys() - b.keys())
+    cambiate = sorted(n for n in a.keys() & b.keys() if a[n] != b[n])
+    globale = globale_a != globale_b or list(a) != list(b)
+    return {"category": "broad" if globale else "functions",
+            "changed": cambiate, "added": aggiunte, "removed": rimosse}
+
+
+def confronto_ast_git(base, head, percorsi):
+    """Read immutable Git snapshots; missing or invalid input stays broad."""
+    risultati = {}
+    validi = all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "") for x in (base, head))
+    for percorso in percorsi:
+        if not _percorso_valido(percorso) or not percorso.endswith(".py"):
+            continue
+        try:
+            if not validi:
+                raise ValueError("invalid revision")
+            testi = [subprocess.run(["git", "show", f"{rev}:{percorso}"],
+                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=15).stdout.decode("utf-8-sig") for rev in (base, head)]
+            risultati[percorso] = confronto_ast(*testi)
+        except (ValueError, OSError, subprocess.SubprocessError):
+            risultati[percorso] = {"category": "fallback", "changed": [],
+                                   "added": [], "removed": []}
+    return risultati
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -355,6 +403,7 @@ def main():
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
     print("Component shadow:", json.dumps(confronto_componenti(percorsi, piano), ensure_ascii=True, sort_keys=True))
+    print("AST shadow:", json.dumps(confronto_ast_git(os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi), ensure_ascii=True, sort_keys=True))
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0

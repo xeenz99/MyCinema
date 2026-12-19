@@ -606,6 +606,28 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(confronto_web_shadow("ui_web/index.html", "", "")["category"], "fallback")
         self.assertEqual(confronto_web_shadow("ui_web/app.css", "x", "x")["category"], "unchanged")
 
+    def test_web_shadow_git_snapshot_e_fallback(self):
+        from prove.selettore_sviluppo import confronto_web_git
+        base, head = "a" * 40, "b" * 40
+        percorso = "ui_web/pagine.js"
+        with patch("prove.selettore_sviluppo.subprocess.run") as run:
+            run.side_effect = [
+                subprocess.CompletedProcess([], 0, stdout=b"P.uscite = () => 1;"),
+                subprocess.CompletedProcess([], 0, stdout=b"P.uscite = () => 2;"),
+            ]
+            esito = confronto_web_git(base, head, [percorso, "core/player.py"])
+            self.assertEqual(esito[percorso]["anchors"], ["uscite"])
+            self.assertEqual(esito[percorso]["excluded_groups"], [])
+            self.assertEqual(set(esito), {percorso})
+            self.assertEqual([c.args[0] for c in run.call_args_list],
+                             [["git", "show", f"{base}:{percorso}"],
+                              ["git", "show", f"{head}:{percorso}"]])
+            run.reset_mock()
+            self.assertEqual(confronto_web_git("bad", head, [percorso])[percorso]["category"], "fallback")
+            run.assert_not_called()
+            run.side_effect = subprocess.TimeoutExpired(["git"], 10)
+            self.assertEqual(confronto_web_git(base, head, [percorso])[percorso]["category"], "fallback")
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

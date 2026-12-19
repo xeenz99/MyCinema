@@ -15,3 +15,5 @@
 - A5 continuation: 4021463 integrates immutable web snapshots into optional diagnostics after mandatory output, shared 30s Git budget and 10s per read; 91ab280 tests revisions, unrelated path exclusion from diagnostics, invalid SHA and timeout fallback. CI pending, not polled immediately. Next: improve internal-edit evidence and verify all A5 CI at planned check. No mandatory selection changes.
 
 - A5: b4dd322 adds bounded prefix/suffix positional evidence and known shared candidates, explicitly not ownership; ba2eced adds internal JS/CSS and ambiguous global-edit regressions. All A5 CI pending verification. Next: verify A5 CI, review false positives and real Git integration before closure. No exclusions.
+
+- Roadmap split approved: be62d8f test roadmap, e309900 security S1–S10 after A12, 04dd398 main roadmap links only. Read relevant roadmap only. A5 CI 50542684383 success; 50542694966, 50542730318, 50542740270, 50542878398, 50542887639 failure (blocking development). Next: inspect failed job logs, fix and validate A5. No merge or release.

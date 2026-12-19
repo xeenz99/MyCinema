@@ -13,3 +13,5 @@
 - A5 initial: 0bec53b adds conservative changed-line JS/CSS anchor evidence; 2668bf5 adds regression cases. CI not yet checked; no integration into main diagnostic path yet. Textual anchors cannot resolve body-only edits, shared ownership or dynamic references. Next: integrate bounded immutable Git snapshot reads, improve evidence for internal edits, verify regressions after planned wait. No exclusions or workflow changes.
 
 - A5 continuation: 4021463 integrates immutable web snapshots into optional diagnostics after mandatory output, shared 30s Git budget and 10s per read; 91ab280 tests revisions, unrelated path exclusion from diagnostics, invalid SHA and timeout fallback. CI pending, not polled immediately. Next: improve internal-edit evidence and verify all A5 CI at planned check. No mandatory selection changes.
+
+- A5: b4dd322 adds bounded prefix/suffix positional evidence and known shared candidates, explicitly not ownership; ba2eced adds internal JS/CSS and ambiguous global-edit regressions. All A5 CI pending verification. Next: verify A5 CI, review false positives and real Git integration before closure. No exclusions.

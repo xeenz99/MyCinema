@@ -628,6 +628,24 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             run.side_effect = subprocess.TimeoutExpired(["git"], 10)
             self.assertEqual(confronto_web_git(base, head, [percorso])[percorso]["category"], "fallback")
 
+    def test_web_shadow_modifiche_interne_e_condivise(self):
+        from prove.selettore_sviluppo import confronto_web_shadow
+        for percorso, prima, dopo, ancora in [
+            ("ui_web/app.js", "function api() {\n  return 1;\n}", "function api() {\n  return 2;\n}", "api"),
+            ("ui_web/app.css", ".bp {\n color: red;\n}", ".bp {\n color: blue;\n}", ".bp"),
+        ]:
+            with self.subTest(percorso=percorso):
+                esito = confronto_web_shadow(percorso, prima, dopo)
+                self.assertEqual(esito["anchors"], [])
+                self.assertIn(ancora, esito["nearby_anchors"])
+                self.assertIn(ancora, esito["shared_candidates"])
+                self.assertEqual(esito["category"], "broad")
+                self.assertEqual(esito["excluded_groups"], [])
+        esito = confronto_web_shadow("ui_web/app.js", "function player() {}\nlet x = 1;", "function player() {}\nlet x = 2;")
+        self.assertIn("player", esito["nearby_anchors"])
+        self.assertEqual(esito["category"], "broad")
+        self.assertEqual(esito["excluded_groups"], [])
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

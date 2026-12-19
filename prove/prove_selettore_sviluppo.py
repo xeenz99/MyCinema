@@ -588,6 +588,24 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             processo.wait.assert_called_once_with(timeout=5)
         self.assertEqual(esito, {"category": "fallback", "error_type": "ProcessTreeCleanupFailed"})
 
+    def test_web_shadow_ancore_e_fallback(self):
+        from prove.selettore_sviluppo import confronto_web_shadow
+        casi = [
+            ("ui_web/pagine.js", "P.uscite = async () => 1;", "P.uscite = async () => 2;", ["uscite"]),
+            ("ui_web/app.js", "function player() { return 1; }", "function player() { return 2; }", ["player"]),
+            ("ui_web/app.css", ".hero { color: red; }", ".hero { color: blue; }", [".hero"]),
+            ("ui_web/app.js", "function player() {\n  return 1;\n}", "function player() {\n  return 2;\n}", []),
+        ]
+        for percorso, prima, dopo, ancore in casi:
+            with self.subTest(percorso=percorso, ancore=ancore):
+                esito = confronto_web_shadow(percorso, prima, dopo)
+                self.assertEqual(esito["category"], "broad")
+                self.assertEqual(esito["anchors"], ancore)
+                self.assertEqual(esito["excluded_groups"], [])
+        self.assertEqual(confronto_web_shadow("ui_web/app.js", None, "")["category"], "fallback")
+        self.assertEqual(confronto_web_shadow("ui_web/index.html", "", "")["category"], "fallback")
+        self.assertEqual(confronto_web_shadow("ui_web/app.css", "x", "x")["category"], "unchanged")
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

@@ -482,6 +482,23 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertEqual(esito["methods"], metodi_classi_shadow(
                 prima, dopo, {"core.a"}, simboli=simboli))
 
+    def test_shadow_scarta_ultima_fase_fuori_budget(self):
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import dipendenze_moduli_git
+        with patch("prove.selettore_sviluppo.time.monotonic",
+                   side_effect=[0, 0, 0, 0, 0, 0, 61]), patch(
+                       "prove.selettore_sviluppo.subprocess.run",
+                       return_value=SimpleNamespace(stdout=b"")), patch(
+                           "prove.selettore_sviluppo.dipendenze_moduli_shadow",
+                           return_value={"category": "shadow"}), patch(
+                               "prove.selettore_sviluppo.riferimenti_simboli_shadow",
+                               return_value={}), patch(
+                                   "prove.selettore_sviluppo.metodi_classi_shadow",
+                                   return_value={}) as metodi:
+            esito = dipendenze_moduli_git("a" * 40, "b" * 40, ["core/a.py"])
+        metodi.assert_called_once()
+        self.assertEqual(esito, {"category": "fallback", "affected": [], "tests": []})
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

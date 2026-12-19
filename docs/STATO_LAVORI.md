@@ -1,6 +1,15 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.20, Lotto 6 autorizzato (19/12/2026)
+## Checkpoint attivo — beta.20 pubblicata, Lotto 6 concluso (19/12/2026)
+
+- Ramo `hardening/stabilita-1.7.x`, candidata/tag `868146dd624c9e6261a6d97a2d067efd82a5272d`; [beta.20](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.20) pubblicata come pre-release alle 01:39 CET. Aggiornata solo la voce beta.20 nell'elenco ammesso del gate, su approvazione utente; controlli obbligatori invariati. Ramo operativo precedente conservato a `868146d`.
+- [CI candidata integrale](https://github.com/xeenz99/MyCinema/actions/runs/50418337584) 12/12 verde al primo tentativo. Windows, Giro, grafica 390/412/Edge, APK, installer, aggiornamenti da 1.7.3, 1.7.9, 1.7.14 e beta.19, backup e rollback superati. [Audit affidabilità dati](https://github.com/xeenz99/MyCinema/actions/runs/50418337661), [ciclo di vita](https://github.com/xeenz99/MyCinema/actions/runs/50418337617) e [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50418337588) verdi. [Gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50419513954) verde, zero Issue aperte al controllo finale.
+- Backup pre-beta 01:25:11 CET, C:→F:, 47 file, 36.291.218 byte, hash SHA-256, JSON e SQLite verificati. Nessuna installazione automatica né modifica allo storico reale.
+- Verificati gli input di build della candidata (nessun AI Doctor/Ollama nel codice e negli asset pubblicabili), versione installer `1.8.0-beta.20`, firma APK v2 e digest contenuto validi, certificato identico beta.19, CRC e assenza AI Doctor nell'APK. Download pubblici identici agli artefatti CI: EXE `e28522a10005f2fabfe95a3a87e9b402b85bf3334a44bb10b52591fbd232b45d` (65.820.331 byte); APK `c8e53a3141bcac6fadcfd55f62bdabbdd65d7d5bf0b070f4a3f5376711e7a1df` (409.209 byte).
+- Perimetro beta.20 13/13 con almeno convalida automatica (100%), 2/13 integralmente verificati (15,4%). Quadro originale 13/34 (38,2%) automatici, 2/34 (5,9%) integrali, 21/34 (61,8%) rinviati incompleti; P2.16 extra rinviato. Lotti 3 e 5 e rimanenti P2.08/P2.09/P4.05 alla beta.21; codice e prove conservati. Lotto 6 concluso. Nessuna criticità nuova confermata, nessuna CI in corso. Gitar facoltativo, revisione indipendente prima della stabile.
+- Prossimo passo: acquisire il collaudo reale beta.20 secondo [NOVITA.md](../NOVITA.md), in particolare storico/riprese, seek/chiusura e TV nativa, focus/scroll Home/scheda. Poi riprendere i lotti rinviati per beta.21 secondo nuova pianificazione autorizzata; priorità alle eventuali criticità. L'installazione spetta all'utente.
+
+## Checkpoint precedente — beta.20, Lotto 6 autorizzato (19/12/2026)
 
 - Ramo operativo `codex/beta20-stabilizzazione`, codice verificato `e4cfcc7df3f70d197c4bb9d38f00b05060cfdc24`; ultima distribuita beta.19, candidata beta.20 in preparazione.
 - P2.01: risposta segmenti Jellyfin non valida o contenente voci malformate gestita senza interrompere il player; log senza identificativi o token, disponibilità e numero di segmenti utilizzabili. Confronto con client TV nativo pendente.

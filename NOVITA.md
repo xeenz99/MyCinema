@@ -9,7 +9,7 @@
 
 ## Prove automatiche
 
-Le CI di sviluppo dei lotti inclusi sono verdi, comprese le [regressioni player e scheda serie](https://github.com/xeenz99/MyCinema/actions/runs/50416631897). La pubblicazione richiede la suite candidata integrale 12/12 e la verifica dei pacchetti Windows e Android.
+Le CI di sviluppo dei lotti inclusi sono verdi, comprese le [regressioni player e scheda serie](https://github.com/xeenz99/MyCinema/actions/runs/50416631897). [Suite integrale 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50418337584) e [gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50419513954) superati. Installer Windows, APK Android, migrazioni da 1.7.3, 1.7.9, 1.7.14 e beta.19, backup, rollback e audit superati. Download verificati SHA-256 e firma APK v2 con certificato identico alla beta.19.
 
 ## COSA PROVARE
 

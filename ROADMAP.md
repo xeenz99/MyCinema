@@ -5,7 +5,7 @@
 
 ## Operazione beta.20 · 34 interventi originali, 13 nel perimetro beta.20 (19/12/2026)
 
-Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). Sviluppo e pubblicazione beta.20 autorizzati, solo dopo tutti i gate obbligatori. Candidata in preparazione. Consegna al 10%: ramo separato codex/beta20-stabilizzazione. Percentuali basate solo sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
+Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (player), E (UI/calendario/backup), F (validazione integrale). [Beta.20 pubblicata](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.20) il 19/12/2026 dopo tutti i gate obbligatori. Percentuali basate sulle attività completate e verificate; il quadro conserva i pendenti fisici. Le altre priorità della roadmap restano pianificate.
 
 | Intervento | Descrizione | Fase | Stato iniziale / evidenza |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Avanzamento conservativo beta.20: 2/13 (15,4%) conclusi e verificati (P1.03, P1.
 - **Lotto 3 (Multiprofilo, Accessi & Update):** rinviato integralmente alla beta.21 per decisione utente: `P1.04`, `P1.05`, `P1.06`, `P1.07`, `P1.08`, `P1.09`, `P1.10`. 0/7 completati; modifiche e prove esistenti conservate.
 - **Lotto 4 (Player & Desktop Windows):** `P1.02` e `P1.13` validati automaticamente in `51942e6`, `P2.01` e `P2.05` in `e4cfcc7`, 4/7 (57,1%) tecnici. `P2.08`, `P2.09` (PiP WebView2 fallback), `P4.05` rinviati alla beta.21 e incompleti. Collaudi fisici pendenti.
 - **Lotto 5 (Calendario, Mobile, Safari & Extra):** rinviato integralmente alla beta.21: `P2.02`, `P2.03`, `P2.06`, `P2.10`–`P2.15`, `P4.04`, `P5.05`, più l'aggiuntivo `P2.16`. Modifiche e prove conservate.
-- **Lotto 6 (Merge & Gate `beta.20`):** in corso. Merge su `hardening/stabilita-1.7.x`, backup C:→F:, suite integrale 12/12, pubblicazione pre-release e note «Cosa provare».
+- **Lotto 6 (Merge & Gate `beta.20`):** 🟢 completato. Merge sulla candidata `868146d`, backup verificato C:→F:, [suite integrale 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50418337584), audit, [gate](https://github.com/xeenz99/MyCinema/actions/runs/50419513954), pre-release pubblicata e download verificati. Note «Cosa provare» disponibili; collaudi reali pendenti.
 
 ### Selezione delle prove di sviluppo — 🟢 completata (18/12/2026)
 

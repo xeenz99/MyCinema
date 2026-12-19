@@ -7,6 +7,7 @@
 - Ordinamento dell'avanzamento e chiusura ripetibile del player; seek assoluto con ripristino dello stato di pausa e recupero dopo errori.
 - Diagnostica dei segmenti Jellyfin e aggiornamento silenzioso di Home e scheda serie, con conservazione di scorrimento e focus.
 - Le verifiche specifiche di multiprofilo, PiP PC, calendario e mobile rinviate restano pianificate per beta.21.
+- Pubblicata come pre-release alle 01:39 CET sul commit `868146d`: [suite integrale 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50418337584), audit e [gate](https://github.com/xeenz99/MyCinema/actions/runs/50419513954) verdi; backup separato verificato, firma APK e hash dei download confermati.
 
 ## [1.8.0-beta.19](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.19) · 18/12/2026
 

@@ -3124,7 +3124,23 @@ setInterval(controllaVisione, 5000);
             const pre = document.createElement("pre");
             pre.id = "misura";
             pre.hidden = true;
-            pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta" });
+            // Solo stati strutturali: non salvare URL, token o contenuti.
+            let diagnostica = { iframeAccessibile: false };
+            try {
+              const doc = riquadro.contentDocument;
+              if (doc) diagnostica = {
+                iframeAccessibile: true, statoDocumento: doc.readyState,
+                fase: doc.documentElement?.dataset.misuraFase || "non avviata",
+                font: doc.fonts?.status,
+                larghezza: doc.documentElement?.clientWidth,
+                contenuto: Boolean(doc.querySelector("#contenuto > *")),
+                attesa: Boolean(doc.querySelector("#contenuto > .attesa, #contenuto .scheletro-hero")),
+                filtriGenere: doc.querySelectorAll(".pagina-genere .filtri button").length,
+                chipGenere: doc.querySelectorAll(".pagina-genere .chip-generi button").length,
+                risultatoPresente: Boolean(dentro)
+              };
+            } catch (e) { /* iframe non accessibile */ }
+            pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta", diagnostica });
             document.body.appendChild(pre);
           }
           return;
@@ -3230,9 +3246,12 @@ setInterval(controllaVisione, 5000);
       && (!document.fonts || document.fonts.status === "loaded");
     function misuraQuandoPronta() {
       const nodo = nodoPronto();
+      document.documentElement.dataset.misuraFase = !nodo ? "attesa DOM" :
+        !stilePronto() ? "attesa CSS/font" : "attesa stabilizzazione";
       if (Date.now() >= scadenza) {
         const pre = document.createElement("pre");
         pre.id = "misura"; pre.hidden = true;
+        document.documentElement.dataset.misuraFase = "scadenza";
         pre.textContent = JSON.stringify({ errore: "Pagina o stile non pronti per la misurazione",
           dom: Boolean(nodo), ...statoCss(),
           font: document.fonts?.status });
@@ -3240,7 +3259,11 @@ setInterval(controllaVisione, 5000);
       } else if (nodo && stilePronto()) {
         // Mantiene l'attesa dell'animazione e ricontrolla il nodo dopo il layout.
         setTimeout(() => {
-          if (nodo === nodoPronto() && stilePronto()) misura();
+          if (nodo === nodoPronto() && stilePronto()) {
+            document.documentElement.dataset.misuraFase = "misurazione";
+            misura();
+            document.documentElement.dataset.misuraFase = "completata";
+          }
           else misuraQuandoPronta();
         }, 650);
       } else setTimeout(misuraQuandoPronta, 100);

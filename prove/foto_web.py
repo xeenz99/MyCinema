@@ -46,6 +46,7 @@ def verifica_screenshot(percorso, nome):
         raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
 
 from core import impostazioni, media, ui_web, visti  # noqa: E402
+from prove.unisci_foto_web import errori_controlli_genere  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
 cart = tempfile.mkdtemp()
@@ -781,17 +782,20 @@ if MISURE:
             sep = "&" if "?" in base_query else "?"
             # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
             url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
-            cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-                   "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size=800,{altezza}",
-                   "--virtual-time-budget=20000", "--dump-dom", url]
-            r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            with tempfile.TemporaryDirectory(prefix="mycinema-misura-") as profilo:
+                cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+                       "--hide-scrollbars", f"--user-data-dir={profilo}", f"--window-size=800,{altezza}",
+                       "--virtual-time-budget=20000", "--dump-dom", url]
+                r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
             match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
             if not match:
                 raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
             dati = json.loads(html.unescape(match.group(1)))
             chiave = f"{nome}@{larghezza}"
             if dati.get("errore"):
-                raise SystemExit(f"{chiave}: {dati['errore']}")
+                diagnostica = dati.get("diagnostica", {k: dati.get(k) for k in
+                                       ("dom", "css", "cssRegole", "cssApplicato", "font")})
+                raise SystemExit(f"{chiave}: {dati['errore']} | diagnostica: {diagnostica}")
             if dati["viewport"]["larghezza"] != larghezza:   # la prova deve misurare davvero la larghezza del telefono
                 raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
             esiti["responsive_mobile"][chiave] = dati
@@ -811,9 +815,7 @@ if MISURE:
                 if not corpo or any(x["larghezza"] < 160 for x in corpo):
                     errori.append("testo Da recuperare in colonna troppo stretta o assente")
             if nome == "29_genere_dramma":
-                for selettore in (".filtri button", ".chip-generi button"):
-                    piccoli = [x for x in dati.get("misurePixel", {}).get(selettore, []) if x["altezza"] < 40]
-                    if piccoli: errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
+                errori.extend(errori_controlli_genere(dati))
             if errori:
                 raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori) +
                                  f" | diagnostica: {dati.get('diagnostica')}")

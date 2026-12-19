@@ -4,6 +4,20 @@ import sys
 from pathlib import Path
 
 
+def errori_controlli_genere(dati):
+    """I filtri e i chip sono presenti nella libreria finta e devono essere misurati."""
+    errori = []
+    for selettore in (".filtri button", ".chip-generi button"):
+        misure = dati.get("misurePixel", {}).get(selettore, [])
+        if not misure:
+            errori.append(f"controlli genere assenti o non misurabili ({selettore})")
+        else:
+            piccoli = [x for x in misure if x["altezza"] < 40]
+            if piccoli:
+                errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
+    return errori
+
+
 def unisci(cartella, completa):
     cartella = Path(cartella)
     def leggi(parte):
@@ -41,6 +55,10 @@ def unisci(cartella, completa):
         for chiave, valore in gruppo.items():
             if valore.get("errore") or valore["viewport"]["larghezza"] != larghezza:
                 raise ValueError(f"Misura non valida: {chiave}")
+            if chiave == f"29_genere_dramma@{larghezza}":
+                errori = errori_controlli_genere(valore)
+                if errori:
+                    raise ValueError(f"{chiave}: " + "; ".join(errori))
         misure.update(gruppo)
     foto["responsive_mobile"] = misure
     (cartella / "risposte.json").write_text(json.dumps(foto, ensure_ascii=False, indent=1), encoding="utf-8")

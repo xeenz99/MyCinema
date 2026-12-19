@@ -13,6 +13,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         temporanea = self.enterContext(tempfile.TemporaryDirectory())
         self.cartella = Path(temporanea)
         self.nomi_mobile = [f"{n:02d}_pagina" for n in range(1, 30)]
+        self.nomi_mobile[-1] = "29_genere_dramma"
         nomi = self.nomi_mobile + [f"extra_{n}" for n in range(12)]
         for nome in nomi + ["player_a", "player_b"]:
             (self.cartella / f"{nome}.png").write_bytes(b"fixture")
@@ -31,11 +32,14 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         self.scrivi("412", self.misure(412))
 
     def misure(self, larghezza):
+        misure = {f"{nome}@{larghezza}": {"viewport": {"larghezza": larghezza}}
+                  for nome in self.nomi_mobile}
+        misure[f"29_genere_dramma@{larghezza}"]["misurePixel"] = {
+            ".filtri button": [{"altezza": 40}], ".chip-generi button": [{"altezza": 40}]}
         return {
             "responsive_player_390": True,
             "responsive_mutazione_raccolta": "rilevata",
-            "responsive_mobile": {f"{nome}@{larghezza}": {"viewport": {"larghezza": larghezza}}
-                                  for nome in self.nomi_mobile},
+            "responsive_mobile": misure,
         }
 
     def scrivi(self, parte, dati):
@@ -59,6 +63,18 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         self.scrivi("412", dati)
         with self.assertRaisesRegex(ValueError, "Misure responsive incomplete"):
             unisci(self.cartella, completa=True)
+
+    def test_controlli_genere_assenti_o_piccoli_bloccano_rapporto(self):
+        for larghezza in (390, 412):
+            for selettore in (".filtri button", ".chip-generi button"):
+                for misure, errore in (([], "assenti"), ([{"altezza": 39.9}], "sotto 40px")):
+                    with self.subTest(larghezza=larghezza, selettore=selettore, misure=misure):
+                        dati = self.misure(larghezza)
+                        dati["responsive_mobile"][f"29_genere_dramma@{larghezza}"]["misurePixel"][selettore] = misure
+                        self.scrivi(str(larghezza), dati)
+                        with self.assertRaisesRegex(ValueError, errore):
+                            unisci(self.cartella, completa=True)
+                        self.scrivi(str(larghezza), self.misure(larghezza))
 
 
 if __name__ == "__main__":

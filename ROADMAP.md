@@ -32,16 +32,16 @@ Riscontri positivi confermati dall'utente: sincronizzazione della posizione, mar
 | BUG-20.02 | Pulsante Inizia anziché Riprendi in presenza di avanzamento. | Sessione 3. |
 | BUG-20.03 | Salta sigla e Prossimo episodio si sovrappongono ai controlli del player PC. | Sessione 3. |
 | BUG-20.04 | Flash durante l'aggiornamento della scheda serie, con posizione e stagione selezionata conservate. | Sessione 3. |
-| BUG-20.05 | Copertine e descrizioni mancanti negli episodi di Death Note non più presenti sul PC. | Sessione 2. |
-| BUG-20.06 | Lista episodi scomparsa nella scheda di Sakamoto Days dopo il completamento. | Sessione 2. |
+| BUG-20.05 | Copertine e descrizioni mancanti negli episodi di Death Note non più presenti sul PC. | Correzione `1d76b64` convalidata automaticamente: metadati degli episodi indipendenti dai file, uso dello snapshot della serie, immagini e trame TVmaze, integrazione dei campi TMDB mancanti dalla stessa stagione in inglese. Retest Death Note pendente. |
+| BUG-20.06 | Lista episodi scomparsa nella scheda di Sakamoto Days dopo il completamento. | Correzione `1d76b64` convalidata automaticamente: scheda episodi consultabile anche dopo la rimozione dell'ultimo file, storico conservato anche con catalogo indisponibile, azioni dipendenti dalla libreria disabilitate per i titoli archiviati. Retest Sakamoto Days pendente. |
 | BUG-20.07 | Possibile ritardo nel prelievo automatico: primo episodio DAN DA DAN trasferito solo al completamento del secondo download. Verificare la causa prima di intervenire; ogni file completo va rilevato autonomamente, evitando quelli ancora in scrittura. | Correzione `79fd188` convalidata automaticamente. Ritardo fino a 600 s riprodotto con notifiche continue in simulazione; limite 180 s durante altre scritture, ricontrollo già pianificato prioritario e nuova verifica di stabilità/dimensione prima di ogni trasferimento. Verifica fisica e causa precisa del caso domestico pendenti. |
-| BUG-20.08 | DAN DA DAN compare in Appena arrivati solo dopo cambio pagina e ritorno alla Home. | Sessione 2. |
+| BUG-20.08 | DAN DA DAN compare in Appena arrivati solo dopo cambio pagina e ritorno alla Home. | Correzione `1d76b64` convalidata automaticamente: refresh delle file di Home effettivamente cambiate, anche da vuote a popolate, con carosello, focus e scroll conservati. Retest DAN DA DAN pendente. |
 
 ### Sessioni beta.21
 
 - **Sessione 1:** completata tecnicamente: recupero pendenti e documentazione, BUG-20.01 e BUG-20.07. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50475485665) su `a602f1b`, dalla base `50cdd5c`. Corretta anche la condizione di disponibilità CSS nel misuratore responsive dopo i due fallimenti [390/412 della prima CI](https://github.com/xeenz99/MyCinema/actions/runs/50474704263), con soglie e mutazioni preservate. Riscontri fisici pendenti; intervento funzionale P2.06 resta assegnato alla beta.23.
-- **Sessione 2 (prossimo lotto):** BUG-20.08, BUG-20.06, BUG-20.05.
-- **Sessione 3:** BUG-20.04, BUG-20.02, BUG-20.03.
+- **Sessione 2:** completata tecnicamente: BUG-20.08, BUG-20.06, BUG-20.05. [CI cumulativa 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50478741783), SHA `1d76b64`, base `a602f1b`. Cinque segnalazioni su otto con correzione convalidata automaticamente, collaudi reali pendenti.
+- **Sessione 3 (prossimo lotto):** BUG-20.04, BUG-20.02, BUG-20.03.
 - **Sessione 4:** revisione, suite integrale 12/12, backup, controlli sicurezza e pubblicazione pre-release con «Cosa provare».
 
 Regole operative: esclusivamente Sol Medium ordinario e Sol High per interventi critici; prove mirate durante lo sviluppo; nessuna installazione, chiusura, riavvio o aggiornamento sul PC di MyCinema o Jellyfin senza autorizzazione esplicita. Nessuna prova invasiva sulla libreria reale o interferenza con riproduzioni in corso. Rispetto quota e checkpoint al termine di ogni sessione.

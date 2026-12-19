@@ -18,6 +18,9 @@ EXTRA = (
     ("candidate_not_complete", "if _candidata(percorso):\n            full = completa = True", "if _candidata(percorso):\n            full = True", PREFIX + "test_candidata_e_infrastruttura"),
     ("transitive_dependencies_lost", "        coinvolti.update(nuovi)\n    eseguibili", "        coinvolti.update(nuovi)\n        break\n    eseguibili", PREFIX + "test_unitari_dipendenze_transitive_e_script_senza_duplicati"),
     ("web_asset_reference_ignored", "and any(a in testi[m] for a in asset))", "and False)", PREFIX + "test_unitari_dipendenze_transitive_e_script_senza_duplicati"),
+    ("ast_function_body_ignored", "funzioni[nodo.name] = ast.dump(nodo, include_attributes=False)", "funzioni[nodo.name] = nodo.name", PREFIX + "test_confronto_ast_funzioni_e_fallback"),
+    ("web_shared_anchor_lost", '"shared_candidates": condivise, "excluded_groups": [],', '"shared_candidates": [], "excluded_groups": [],', PREFIX + "test_web_shadow_modifiche_interne_e_condivise"),
+    ("web_shadow_excludes_groups", '"shared_candidates": condivise, "excluded_groups": [],', '"shared_candidates": condivise, "excluded_groups": ["web"],', PREFIX + "test_web_shadow_modifiche_interne_e_condivise"),
 )
 
 

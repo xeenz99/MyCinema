@@ -573,6 +573,21 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             time.sleep(4.2)
             self.assertFalse(sopravvissuto.exists(), "child survived worker timeout")
 
+    def test_shadow_worker_segnala_errore_pulizia(self):
+        import os
+        from prove.selettore_sviluppo import modulo_shadow_limitato
+        with patch("prove.selettore_sviluppo.subprocess.Popen") as popen:
+            processo = popen.return_value.__enter__.return_value
+            processo.pid = 12345
+            processo.communicate.side_effect = subprocess.TimeoutExpired(["worker"], 60)
+            target = ("prove.selettore_sviluppo.subprocess.run" if os.name == "nt"
+                      else "prove.selettore_sviluppo.os.killpg")
+            with patch(target, side_effect=OSError("cleanup failed")):
+                esito = modulo_shadow_limitato("a" * 40, "b" * 40, ["core/a.py"])
+            processo.kill.assert_called_once()
+            processo.wait.assert_called_once_with(timeout=5)
+        self.assertEqual(esito, {"category": "fallback", "error_type": "ProcessTreeCleanupFailed"})
+
     def test_shadow_worker_reale_senza_modifiche_python(self):
         from prove.selettore_sviluppo import modulo_shadow_limitato
         self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),

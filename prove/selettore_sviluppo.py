@@ -722,12 +722,33 @@ def modulo_shadow_limitato(base, head, percorsi):
     import sys
     richiesta = json.dumps([base, head, percorsi], ensure_ascii=True)
     try:
-        esito = subprocess.run(
+        opzioni = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+        with subprocess.Popen(
             [sys.executable, str(Path(__file__).resolve()), "--module-shadow-worker"],
-            input=richiesta.encode("utf-8"), stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, check=True, timeout=60,
-        )
-        rapporto = json.loads(esito.stdout.decode("utf-8"))
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            **opzioni,
+        ) as processo:
+            try:
+                stdout, _ = processo.communicate(richiesta.encode("utf-8"), timeout=60)
+            except subprocess.TimeoutExpired:
+                try:
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/PID", str(processo.pid), "/T", "/F"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       timeout=5, check=True)
+                    else:
+                        import signal
+                        os.killpg(processo.pid, signal.SIGKILL)
+                except (OSError, subprocess.SubprocessError):
+                    processo.kill()
+                finally:
+                    processo.kill()
+                    processo.wait(timeout=5)
+                raise
+            if processo.returncode:
+                raise subprocess.CalledProcessError(processo.returncode, processo.args)
+
+        rapporto = json.loads(stdout.decode("utf-8"))
         if not isinstance(rapporto, dict):
             raise ValueError("invalid shadow worker report")
         return rapporto

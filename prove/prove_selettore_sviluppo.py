@@ -204,6 +204,19 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(dipendenze_moduli_shadow({}, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
         self.assertEqual(dipendenze_moduli_git(None, None, ["core/a.py"])["category"], "fallback")
 
+    def test_simboli_shadow_import_esplicito_transitivo(self):
+        from prove.selettore_sviluppo import riferimenti_simboli_shadow
+        prima = {"core.a": "def f(): return 1\ndef g(): return 2",
+                 "core.b": "from core.a import f as x, g\ndef b(): return x()\ndef c(): return g()",
+                 "core.c": "from core.b import b\ndef d(): return b()"}
+        dopo = dict(prima, **{"core.a": prima["core.a"].replace("return 1", "return 3")})
+        self.assertEqual(riferimenti_simboli_shadow(prima, dopo, {"core.a"})["affected"],
+                         ["core.a.f", "core.b.b", "core.c.d"])
+        dopo["core.b"] = "def b(): pass"
+        self.assertEqual(riferimenti_simboli_shadow(prima, dopo, {"core.a"})["affected"],
+                         ["core.a.f", "core.b.b", "core.c.d"])
+        self.assertEqual(riferimenti_simboli_shadow(prima, {"core.a": "def broken("}, {"core.a"})["category"], "fallback")
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

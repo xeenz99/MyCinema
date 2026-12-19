@@ -429,6 +429,49 @@ def dipendenze_moduli_shadow(prima, dopo, modificati):
             "unresolved": ["dynamic", "symbol-binding", "external"]}
 
 
+def riferimenti_simboli_shadow(prima, dopo, modificati):
+    """Explicit absolute from-import evidence, not a resolved call graph."""
+    grafo = {}
+    semi = set()
+    try:
+        for modulo in modificati:
+            if modulo not in prima or modulo not in dopo:
+                continue
+            rapporto = confronto_ast(prima[modulo], dopo[modulo])
+            if rapporto["category"] == "fallback":
+                return {"category": "fallback", "affected": []}
+            semi.update(f"{modulo}.{n}" for k in ("changed", "added", "removed")
+                        for n in rapporto[k])
+        for snapshot in (prima, dopo):
+            for modulo, testo in snapshot.items():
+                albero = ast.parse(testo)
+                imports = {}
+                for nodo in albero.body:
+                    if isinstance(nodo, ast.ImportFrom) and not nodo.level and nodo.module:
+                        for nome in nodo.names:
+                            if nome.name != "*":
+                                imports.setdefault(nome.asname or nome.name, set()).add(
+                                    f"{nodo.module}.{nome.name}")
+                for nodo in albero.body:
+                    if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        refs = grafo.setdefault(f"{modulo}.{nodo.name}", set())
+                        for n in ast.walk(nodo):
+                            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+                                refs.update(imports.get(n.id, ()))
+                                refs.add(f"{modulo}.{n.id}")
+        coinvolti = set(semi)
+        while True:
+            nuovi = {n for n, refs in grafo.items() if refs & coinvolti} - coinvolti
+            if not nuovi:
+                break
+            coinvolti.update(nuovi)
+        return {"category": "explicit-symbol-evidence", "affected": sorted(coinvolti),
+                "unresolved": ["relative-import", "attribute", "dynamic", "scope",
+                               "class-method", "module-global", "missing-snapshot"]}
+    except (SyntaxError, ValueError, TypeError):
+        return {"category": "fallback", "affected": []}
+
+
 def dipendenze_moduli_git(base, head, percorsi):
     """Inspect both immutable trees, using the existing selector's source scope."""
     modificati = {_modulo(p) for p in percorsi
@@ -457,7 +500,9 @@ def dipendenze_moduli_git(base, head, percorsi):
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     timeout=15).stdout.decode("utf-8-sig")
             snapshots.append(snapshot)
-        return dipendenze_moduli_shadow(*snapshots, modificati)
+        rapporto = dipendenze_moduli_shadow(*snapshots, modificati)
+        rapporto["symbols"] = riferimenti_simboli_shadow(*snapshots, modificati)
+        return rapporto
     except (ValueError, OSError, subprocess.SubprocessError):
         return {"category": "fallback", "affected": [], "tests": []}
 

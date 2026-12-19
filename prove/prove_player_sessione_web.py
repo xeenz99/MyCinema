@@ -430,18 +430,25 @@ try {
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         inizio = app.index("  const eventiSeek =")
         fine = app.index("  barra.addEventListener(\"input\"", inizio)
+        calcola = app[app.index("function destinazioneSeekPlayer("):app.index("async function passaEpisodioPlayer(")]
+        comandi = app[app.index("  const saltaDi ="):app.index("  let ultimoStatoMedia =")]
         script = """
 const assert = require("node:assert/strict");
 const eventi = {}, finestra = {};
 const barra = {addEventListener: (n,f) => eventi[n] = f};
 const window = {addEventListener: (n,f) => finestra[n] = f};
-const stato = {sid:"a"};
-let riprese = 0, pause = 0, ping = 0, riavvii = [];
+const stato = {sid:"a", offset:100, info:{modalita:"conversione",durata_secondi:300}};
+let riprese = 0, pause = 0, ping = 0, riavvii = [], spostamenti = [], posizione = 50;
 const pingaPosizione = () => { ping++; };
 const riavviaFlusso = (pos, play) => riavvii.push([pos, play]);
-const video = {paused:false, ended:false, pause(){ this.paused = true; pause++; },
+const aggiornaTempo = () => {};
+const video = {paused:false, ended:false, readyState:4, duration:200,
+  buffered:{length:1,start:()=>0,end:()=>80},
+  get currentTime(){ return posizione; }, set currentTime(t){ posizione=t; spostamenti.push(t); },
+  pause(){ this.paused = true; pause++; },
   play(){ this.paused = false; riprese++; return Promise.resolve(); }};
-""" + app[inizio:fine] + """
+stato.video = video;
+""" + calcola + comandi + app[inizio:fine] + """
 const giu = id => eventi.pointerdown({button:0,pointerId:id});
 const su = id => finestra.pointerup({pointerId:id});
 giu(1); giu(2);
@@ -460,11 +467,23 @@ assert.equal(riprese, 2);
 giu(5); stato.sid = "b"; su(5);
 assert.equal(riprese, 2);
 video.paused = false;
-giu(6); stato.seekInAttesa = 50; su(6);
-assert.deepEqual(riavvii, [[50, true]]);
-assert.equal(riprese, 2);
-giu(7); stato.seekInAttesa = 10; su(7);
-assert.deepEqual(riavvii, [[50, true], [10, false]]);
+giu(6); vaiAlSecondo(120); vaiAlSecondo(245); vaiAlSecondo(160);
+assert.deepEqual(spostamenti, []);
+assert.deepEqual(riavvii, []);
+su(6);
+assert.deepEqual(spostamenti, [60]);
+assert.equal(riprese, 3);
+giu(7); vaiAlSecondo(145); vaiAlSecondo(250); su(7);
+assert.deepEqual(riavvii, [[250, true]]);
+assert.deepEqual(spostamenti, [60]);
+assert.equal(riprese, 3);
+giu(8); vaiAlSecondo(10); su(8);
+assert.deepEqual(riavvii, [[250, true], [10, false]]);
+stato.info.modalita = "diretta"; stato.offset = 0;
+giu(9); vaiAlSecondo(15); vaiAlSecondo(120); su(9);
+assert.deepEqual(spostamenti, [60,120]);
+assert.equal(video.paused, true);
+assert.equal(riprese, 3);
 """
         with tempfile.TemporaryDirectory() as cartella:
             file = Path(cartella) / "prova.cjs"
@@ -545,12 +564,12 @@ vaiAlSecondo(20); vaiAlSecondo(10);
 assert.equal(stato.seekInAttesa, 10);
 assert.equal(riavvii.length, 2);
 vaiAlSecondo(140);
-assert.equal(stato.seekInAttesa, null);
-assert.equal(video.currentTime, 40);
+assert.equal(stato.seekInAttesa, 140);
+assert.equal(video.currentTime, 70);
 stato.inSeek = false;
 stato.riprovaInCorso = true;
 vaiAlSecondo(200);
-assert.equal(video.currentTime, 40);
+assert.equal(video.currentTime, 70);
 assert.equal(feedback, 1);
 assert(stato.seekBloccatoFino > Date.now());
 stato.riprovaInCorso = false; stato.cambioEpisodio = true;

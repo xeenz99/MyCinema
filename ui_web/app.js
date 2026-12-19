@@ -1390,13 +1390,25 @@ async function attendiChiusuraPlayer() {
   }
   return true;
 }
-function destinazioneSeekPlayer(stato, assoluto) {
+function destinazioneSeekPlayer(stato, assoluto, verificaBuffer = false) {
   if (!Number.isFinite(assoluto)) return null;
   const video = stato.video, offset = stato.offset || 0;
   const durata = Number(stato.info?.durata_secondi) || (Number.isFinite(video.duration) ? offset + video.duration : Infinity);
   const posizione = Math.max(0, Math.min(durata, assoluto));
   const relativo = posizione - offset;
-  const riavvia = stato.info?.modalita === "conversione" && (relativo < 0 || (Number.isFinite(video.duration) && relativo > video.duration));
+  let riavvia = stato.info?.modalita === "conversione" && (relativo < 0 || (Number.isFinite(video.duration) && relativo > video.duration));
+  if (!riavvia && verificaBuffer && stato.info?.modalita === "conversione" && relativo !== video.duration && video.buffered) {
+    // Fuori dai segmenti già caricati chiediamo un nuovo flusso a Jellyfin dal punto assoluto.
+    // Un vecchio URL HLS può non avere più disponibili i segmenti richiesti dal seek.
+    const buffer = video.buffered;
+    riavvia = true;
+    for (let i = 0; i < buffer.length; i++) {
+      if (relativo >= buffer.start(i) && relativo < buffer.end(i)) {
+        riavvia = false;
+        break;
+      }
+    }
+  }
   return { posizione, relativo: Math.max(0, Math.min(video.duration || Infinity, relativo)), riavvia };
 }
 async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
@@ -1515,7 +1527,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
   // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
   const saltaDi = (secondi) => vaiAlSecondo(stato.offset + video.currentTime + secondi);
-  const vaiAlSecondo = (assoluto) => {
+  const vaiAlSecondo = (assoluto, riproduci = !video.paused, verificaBuffer = false) => {
     if (stato.chiuso) return;
     if (stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) {
       stato.seekBloccatoFino = Date.now() + 2500;
@@ -1524,14 +1536,19 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.timerSeekBloccato = setTimeout(() => { if (!stato.chiuso) aggiornaTempo(); }, 2600);
       return;
     }
-    const seek = destinazioneSeekPlayer(stato, Number(assoluto));
+    const seek = destinazioneSeekPlayer(stato, Number(assoluto), verificaBuffer);
     if (!seek) return;
     if (stato.inSeek) {
-      stato.seekInAttesa = seek.riavvia ? seek.posizione : null;
-      if (seek.riavvia) return;
+      // Durante il trascinamento aggiorna solo l'anteprima, senza aprire richieste di segmenti intermedi.
+      stato.seekInAttesa = seek.posizione;
+      return;
     }
-    if (seek.riavvia) riavviaFlusso(seek.posizione, !video.paused);
-    else video.currentTime = seek.relativo;
+    if (seek.riavvia) {
+      riavviaFlusso(seek.posizione, riproduci);
+      return true;
+    }
+    video.currentTime = seek.relativo;
+    return false;
   };
   let ultimoStatoMedia = 0;
   function aggiornaSessioneMedia(durata, posizione) {
@@ -1863,10 +1880,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     stato.inSeek = false;
     stato.seekInAttesa = null;
     if (!sid || stato.sid !== sid || stato.chiuso || stato.riprovaInCorso || stato.cambioEpisodio) return;
-    if (destinazione != null) {
-      riavviaFlusso(destinazione, riprendi);
-      return;
-    }
+    if (destinazione != null && vaiAlSecondo(destinazione, riprendi, true)) return;
     if (!video.seeking) pingaPosizione();
     if (riprendi && !video.ended) video.play().catch(() => {});
   };

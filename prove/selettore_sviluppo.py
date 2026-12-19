@@ -489,6 +489,15 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
                             yield from ambito_modulo(figlio)
 
                 globali = raccogli_import(ambito_modulo(albero))
+                # Package paths lose their __init__ suffix in _modulo.
+                if any(m.startswith(modulo + ".") for m in snapshot):
+                    ambigui.add(modulo)
+                # Public module-level imports may be reexports.
+                if any(not nome.startswith("_") for nome in globali):
+                    if any(isinstance(n, ast.Name) and n.id == "__all__"
+                           for n in ast.walk(albero)):
+                        ambigui.add(modulo)
+
                 for nodo in albero.body:
                     if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         imports = {nome: set(valori) for nome, valori in globali.items()}

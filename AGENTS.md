@@ -5,13 +5,13 @@ Resume from `docs/STATO_LAVORI.md` (read history only if required for a decision
 - **Triggers:** On `continua`, `V`, or `v`, fetch origin and check revisions of `AGENTS.md`, `ROADMAP.md`, and `docs/STATO_LAVORI.md`. Reconcile authoritative updates from `origin/hardening/stabilita-1.7.x` without overwriting local work or newer authorized branch checkpoints. Execute the next recorded batch (max 2–3 items), update the batch checkpoint, and stop for a clean session reset (or earlier on completion, quota limit, blocker, or required user decision).
 - **Output:** Minimal direct answers. Zero prose, zero step-by-step narration, zero repeated summaries.
 - **Efficiency:** Read only relevant files; reuse valid evidence and batch compatible edits before pushing. Read the active checkpoint, relevant roadmap section and rules once at session start; reuse them throughout the batch. Re-read only changed sections when revisions change, context is lost, or a decision requires clarification. Never skip necessary verification or regression tests.
-- **Models:** Use the cheapest adequate model (`Sol Medium` default; `Luna Low/Medium` for trivial edits/docs; `Sol High`/`Astra High` for complex bugs, audits, or security). Notify user if a model switch is needed.
+- **Models:** Use only Sol models. Use `Sol Medium` for routine work and `Sol High` for critical changes, including confirmed security or data-integrity issues. Notify user if a model switch is needed.
 - **Large files:** For files >400 lines (e.g., `core/ui_web_pagine.py`, `core/streaming.py`, `ui_web/app.js`), use targeted search (`rg`/`grep`) and read only the slice around the target function, never the whole file.
 
 ## Git & Security
 - Work on `hardening/stabilita-1.7.x` (and authorized branches). Fetch before push; keep commits small and atomic.
 - **Forbidden:** force-push, history rewrite, deleting branches/tags/releases, editing CI workflows/release gates without explicit approval, exposing secrets/PII/user media. Use `git revert` to undo pushed commits.
-- **Pre-approved:** Commits, non-forced pushes on authorized branches, and pre-release beta uploads once all mandatory gates pass (do not ask confirmation; report links after upload). Never install on user PC during active Jellyfin playback.
+- **Pre-approved:** Commits, non-forced pushes on authorized branches, and pre-release beta uploads once all mandatory gates pass (do not ask confirmation; report links after upload). Installing, closing, restarting or updating MyCinema or Jellyfin on the user's PC requires explicit user authorization. No invasive tests on the real library; do not interfere with ongoing playback.
 
 ## Testing & CI (GitHub Actions Primary)
 - **GitHub Actions** is the default runner (unit, functional, regression, UI, security, mutations, installer, APK).

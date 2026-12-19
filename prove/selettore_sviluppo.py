@@ -469,6 +469,12 @@ def dipendenze_funzioni(prima, dopo, rapporto):
 def confronto_ast_git(base, head, percorsi):
     """Read immutable Git snapshots; missing or invalid input stays broad."""
     risultati = {}
+    deadline = time.monotonic() + 30
+    def residuo():
+        restante = deadline - time.monotonic()
+        if restante <= 0:
+            raise TimeoutError("AST shadow budget exhausted")
+        return min(15, restante)
     validi = all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "") for x in (base, head))
     for percorso in percorsi:
         if not _percorso_valido(percorso) or not percorso.endswith(".py"):
@@ -478,9 +484,10 @@ def confronto_ast_git(base, head, percorsi):
                 raise ValueError("invalid revision")
             testi = [subprocess.run(["git", "show", f"{rev}:{percorso}"],
                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       timeout=15).stdout.decode("utf-8-sig") for rev in (base, head)]
+                       timeout=residuo()).stdout.decode("utf-8-sig") for rev in (base, head)]
             rapporto = confronto_ast(*testi)
             rapporto["dependencies"] = dipendenze_funzioni(*testi, rapporto)
+            residuo()
             risultati[percorso] = rapporto
         except (ValueError, OSError, subprocess.SubprocessError):
             risultati[percorso] = {"category": "fallback", "changed": [],

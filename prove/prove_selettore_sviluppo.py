@@ -129,6 +129,22 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             aggiungi_gruppi(p, "-sync")
         self.assert_full(aggiungi_gruppi(seleziona([], manuale=True), "web_security"), completa=True)
 
+    def test_motivi_selezione_non_modificano_piano(self):
+        from prove.selettore_sviluppo import motivi_selezione
+        percorsi = ["core/visti.py", "docs/AUDIT_PROVE.md"]
+        piano = seleziona(percorsi)
+        prima = piano.copy()
+        motivi = motivi_selezione(percorsi, piano)
+        self.assertEqual(piano, prima)
+        self.assertEqual(set(motivi), {g for g in GRUPPI if piano[g]})
+        self.assertEqual(motivi["sync"], ["core/visti.py"])
+        completo = motivi_selezione(["unknown.py"], seleziona(["unknown.py"]))
+        self.assertEqual(set(completo), GRUPPI)
+        self.assertTrue(all("full-plan" in cause for cause in completo.values()))
+        extra = aggiungi_gruppi(piano, "adb")
+        self.assertEqual(motivi_selezione(percorsi, extra)["adb"],
+                         ["additional-group-or-dependency"])
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

@@ -290,6 +290,24 @@ def prove_selezionate(percorsi, piano, radice):
     return sorted(selezionati & unitari), sorted(selezionati - unitari)
 
 
+def motivi_selezione(percorsi, piano):
+    """Diagnostica deterministica; non modifica il piano né i suoi output."""
+    motivi = {g: [] for g in sorted(GRUPPI) if piano[g]}
+    for percorso in percorsi:
+        if not _percorso_valido(percorso) or _documentazione(percorso):
+            continue
+        for gruppo in sorted(MATRICE.get(percorso, ())):
+            if gruppo in motivi:
+                motivi[gruppo].append(percorso)
+    for gruppo, cause in motivi.items():
+        if piano["full"]:
+            cause.append("full-plan")
+        elif not cause:
+            cause.append("additional-group-or-dependency")
+        motivi[gruppo] = sorted(set(cause))
+    return motivi
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -310,6 +328,7 @@ def main():
     print(f"Suite completa: {piano['full']}")
     print(f"File modificati: {percorsi!r}")
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
+    print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0

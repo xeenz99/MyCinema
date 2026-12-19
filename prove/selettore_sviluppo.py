@@ -361,6 +361,29 @@ def confronto_web_shadow(percorso, prima, dopo):
             "unresolved": ["shared", "dynamic", "multiline", "ownership"]}
 
 
+def confronto_web_git(base, head, percorsi):
+    """Bounded immutable snapshot reads for optional web evidence."""
+    risultati = {}
+    deadline = time.monotonic() + 30
+    for percorso in sorted(set(percorsi) & {"ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css"}):
+        try:
+            if not all(re.fullmatch(r"[0-9a-fA-F]{40}", x or "") for x in (base, head)):
+                raise ValueError("invalid revision")
+            testi = []
+            for rev in (base, head):
+                residuo = deadline - time.monotonic()
+                if residuo <= 0:
+                    raise TimeoutError("web shadow budget exhausted")
+                dati = subprocess.run(["git", "show", f"{rev}:{percorso}"],
+                    check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    timeout=min(10, residuo)).stdout
+                testi.append(dati.decode("utf-8-sig"))
+            risultati[percorso] = confronto_web_shadow(percorso, *testi)
+        except (ValueError, OSError, subprocess.SubprocessError):
+            risultati[percorso] = {"category": "fallback", "anchors": [], "excluded_groups": []}
+    return risultati
+
+
 def confronto_ast(prima, dopo):
     """Report top-level Python function changes; never narrow the CI plan."""
     def separa(testo):
@@ -819,6 +842,7 @@ def main():
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
     diagnostica_shadow("Component shadow", confronto_componenti, percorsi, piano)
+    diagnostica_shadow("Web shadow", confronto_web_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
     diagnostica_shadow("AST shadow", confronto_ast_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
     diagnostica_shadow("Module shadow", modulo_shadow_limitato, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
     print("Unittest:", ", ".join(unitari))

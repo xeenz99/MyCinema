@@ -224,7 +224,7 @@ def cerca_serie(nome, anno=None):
     return esatti[0] if len(esatti) == 1 else None
 
 
-def scheda_serie(nome, id_tmdb=None):
+def scheda_serie(nome, id_tmdb=None, completa_episodi=False):
     """Serie e stagioni nel formato usato dall’analisi della libreria."""
     datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
     sid = id_tmdb if id_tmdb is not None else (
@@ -239,8 +239,33 @@ def scheda_serie(nome, id_tmdb=None):
         n = st.get("season_number")
         if not n:   # stagione 0 = speciali
             continue
-        s = chiama(f"/tv/{sid}/season/{n}") or {}
-        for e in s.get("episodes", []):
+        percorso = f"/tv/{sid}/season/{n}"
+        s = chiama(percorso) or {}
+        voci = s.get("episodes") or []
+        # Le traduzioni italiane possono omettere la trama o il fotogramma
+        # anche quando l'episodio è già pubblicato. Recupera i campi disponibili
+        # dalla stessa stagione TMDB, indipendentemente dai file sul PC.
+        oggi = dt.date.today().isoformat()
+        if completa_episodi and lingua_tmdb() != "en-US" and (not voci or any(
+                (e.get("air_date") or "") <= oggi and (not e.get("overview") or not e.get("still_path"))
+                for e in voci)):
+            try:
+                inglese = chiama(percorso, language="en-US") or {}
+            except RuntimeError:
+                inglese = {}
+            alternative = {e.get("episode_number"): e for e in inglese.get("episodes") or []}
+            if not voci:
+                voci = list(alternative.values())
+            else:
+                complete = []
+                for e in voci:
+                    altra = alternative.get(e.get("episode_number")) or {}
+                    if e.get("id") and altra.get("id") and e["id"] != altra["id"]:
+                        altra = {}
+                    complete.append(dict(e, overview=e.get("overview") or altra.get("overview"),
+                                         still_path=e.get("still_path") or altra.get("still_path")))
+                voci = complete
+        for e in voci:
             titolo = e.get("name") or ""
             episodi.append({"season": n, "number": e.get("episode_number"), "airdate": e.get("air_date"),
                             "name": "" if RE_TITOLO_SEGNAPOSTO.match(titolo) else titolo, "type": "regular",

@@ -252,13 +252,13 @@ function cardTitolo(t, opz = {}) {
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
     ${disponibilitaTitolo(t)}${mancanti}</a>`;
 }
-// titolo visto e poi cancellato dal PC: resta nella sua sezione, senza scheda né «Guarda»
+// I titoli visti restano consultabili anche dopo la rimozione dei file.
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   const sotto = t.tipo === "film" ? [t.anno, tr("web.visto", "Visto")].filter(Boolean).join(" · ")
     : (t.totale ? tr("web.watched_episodes_total", "{watched} di {total} episodi visti").replace("{watched}", t.visti).replace("{total}", t.totale) : tr("web.episodes_watched_count", "{count} episodi visti").replace("{count}", t.visti));
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
-  const vai = linkTitolo(t.tipo, t.tmdb);
+  const vai = t.tipo === "film" ? linkTitolo(t.tipo, t.tmdb) : `#/serie/${encodeURIComponent(t.id.replace(/^ex-/, ""))}`;
   return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="${tr("web.non_piu_pc", "Non è più sul PC")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${voto}${avanz}
       <span class="sopra"><span class="sopra-dopo">${tr("web.non_piu_pc", "Non più sul PC")}</span>${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}</span></div>
@@ -341,12 +341,19 @@ function filaContinuaHome(elementi) {
     { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") });
 }
 
-let refreshHomeInCorso = false, firmaContinuaHome = null;
-function aggiornaFilaContinuaHome(d) {
-  const radice = $("#continua-home");
-  if (!radice) return false;
-  const firma = JSON.stringify(d.continua);
-  if (firma === firmaContinuaHome) return true;
+const FILE_HOME = {
+  continua: filaContinuaHome,
+  uscita: elementi => fila(tr("web.in_uscita", "In uscita"), elementi, t => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") }),
+  nuovi: elementi => fila(tr("web.appena_arrivati", "Appena arrivati"), elementi, t => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") }),
+  serie: elementi => fila(tr("menu.serie_tv", "Serie TV"), elementi, t => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") }),
+  anime: elementi => fila(tr("menu.anime", "Anime"), elementi, t => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") }),
+  film: elementi => fila(tr("menu.film", "Film"), elementi, t => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })
+};
+let refreshHomeInCorso = false;
+const firmeFileHome = new Map();
+function aggiornaFilaHome(radice, chiave, elementi) {
+  const firma = JSON.stringify(elementi);
+  if (firma === firmeFileHome.get(chiave)) return;
   const y = contenuto.scrollTop;
   const x = $(".scorri", radice)?.scrollLeft || 0;
   const attivo = document.activeElement;
@@ -356,7 +363,7 @@ function aggiornaFilaContinuaHome(d) {
   const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
     : attivo.classList.contains("dx") ? ".freccia.dx" : "");
   $(".fila", radice)?._scollegaFila?.();
-  radice.innerHTML = filaContinuaHome(d.continua);
+  radice.innerHTML = FILE_HOME[chiave](elementi);
   collegaFile(radice);
   const scorrimento = $(".scorri", radice);
   if (scorrimento) scorrimento.scrollTo({ left: x, behavior: "instant" });
@@ -366,7 +373,15 @@ function aggiornaFilaContinuaHome(d) {
     (nuovo || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
   }
   contenuto.scrollTo({ top: y, behavior: "instant" });
-  firmaContinuaHome = firma;
+  firmeFileHome.set(chiave, firma);
+}
+function aggiornaFileHome(d) {
+  const chiavi = Object.keys(FILE_HOME);
+  const radici = chiavi.map(chiave => $(`#${chiave}-home`));
+  const vuoto = $("#vuoto-home");
+  if (!vuoto || radici.some(radice => !radice)) return false;
+  chiavi.forEach((chiave, i) => aggiornaFilaHome(radici[i], chiave, d[chiave]));
+  vuoto.hidden = !!(d.serie.length || d.anime.length || d.film.length);
   return true;
 }
 async function aggiornaHomeSilenziosa() {
@@ -388,7 +403,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   let d;
   try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
   if (!valida() || location.hash !== rottaIniziale || (silenziosa && !d.pronta)) return;
-  if (silenziosa && aggiornaFilaContinuaHome(d)) {
+  if (silenziosa && aggiornaFileHome(d)) {
     HOME = d; HOME_T = Date.now();
     return true;
   }
@@ -408,7 +423,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   const y = contenuto.scrollTop;
   if (silenziosa) clearInterval(timerHero);
   HOME = d; HOME_T = Date.now();
-  firmaContinuaHome = JSON.stringify(d.continua);
+  for (const chiave of Object.keys(FILE_HOME)) firmeFileHome.set(chiave, JSON.stringify(d[chiave]));
   const ev = d.evidenza || [];
   $$(".fila", contenuto).forEach(f => f._scollegaFila?.());
   contenuto.innerHTML = `<div class="pagina">
@@ -423,13 +438,8 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    <div id="continua-home" tabindex="-1">${filaContinuaHome(d.continua)}</div>
-    ${fila(tr("web.in_uscita", "In uscita"), d.uscita, (t) => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") })}
-    ${fila(tr("web.appena_arrivati", "Appena arrivati"), d.nuovi, (t) => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") })}
-    ${fila(tr("menu.serie_tv", "Serie TV"), d.serie, (t) => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") })}
-    ${fila(tr("menu.anime", "Anime"), d.anime, (t) => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") })}
-    ${fila(tr("menu.film", "Film"), d.film, (t) => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })}
-    ${!d.serie.length && !d.film.length ? `<div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div>` : ""}
+    ${Object.entries(FILE_HOME).map(([chiave, disegna]) => `<div id="${chiave}-home" tabindex="-1">${disegna(d[chiave])}</div>`).join("")}
+    <div id="vuoto-home" ${d.serie.length || d.anime.length || d.film.length ? "hidden" : ""}><div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div></div>
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
@@ -643,7 +653,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   const prossimo = s.prossimo_da_vedere;
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
-  if (silenziosa && precedente?.id === s.id && $("#stagioni") && $("#episodi")
+  if (silenziosa && precedente?.id === s.id && !!precedente.ex === !!s.ex && $("#stagioni") && $("#episodi")
       && aggiornaComandiSerie(s, precedente)) {
     if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)
         || JSON.stringify(precedente.prossimo_da_vedere) !== JSON.stringify(prossimo)) {
@@ -673,13 +683,14 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
           <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
-          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}</div>
+          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}${s.ex ? " · " + tr("web.non_piu_pc", "Non più sul PC") : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>
           <div class="azioni">
             ${pulsanteProssimoSerie(s)}
-            ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
+            ${!TELEFONO && !s.ex ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
+            ${s.ex && s.tmdb ? `<a class="b b-vetro" href="${linkTitolo(s.tipo, s.tmdb)}">${ICONE.info}${tr("web.tmdb_sheet", "TMDB page")}</a>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
@@ -712,17 +723,20 @@ function disegnaStagioni() {
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? tr("web.mark_season_unwatched", "Mark season as unwatched") : tr("web.mark_season_watched", "Mark season as watched"); })()}</button>`;
   $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
-  $("#b-stagione-vista").addEventListener("click", () => {
+  const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
+  const bv = $("#b-stagione-vista");
+  bv.hidden = s.ex || !stCorr;
+  bv.addEventListener("click", () => {
     const st = s.stagioni.find((x) => x.n === STAGIONE.n);
+    if (!st || s.ex) return;
     const episodi = st.episodi.filter((e) => !e.arrivo);
     const tutti = episodi.map((e) => e.n);
     const giaTutti = episodi.length > 0 && episodi.every((e) => e.visto);
     segnaVisto(STAGIONE.n, tutti, !giaTutti);
   });
-  const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
   const mancanti = stCorr ? stCorr.episodi.filter((e) => !e.hai && !e.visto && !e.arrivo) : [];
   const bl = $("#b-lista");
-  if (mancanti.length) {
+  if (!s.ex && mancanti.length) {
     bl.hidden = false;
     bl.textContent = tr("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
     bl.onclick = async () => {
@@ -741,7 +755,7 @@ function disegnaEpisodi() {
   $("#episodi").innerHTML = st.episodi.length ? st.episodi.map((e) => {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
-    const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${tr("web.non_sul_pc", "Not on your PC")}</span>`
+    const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${s.ex && e.visto ? tr("web.visto", "Watched") : tr("web.non_sul_pc", "Not on your PC")}</span>`
       : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${pr.a_meta ? tr("web.resume_episode", "Resume") : tr("web.prossimo", "Next")}</span>` : ""));
     const pct = tr("web.progress_percent", "Watched {percent}%").replace("{percent}", e.pct);
     const resto = e.resto ? ", " + tr("web.remaining_minutes", "{count} minutes left").replace("{count}", e.resto) : "";
@@ -752,7 +766,7 @@ function disegnaEpisodi() {
       <div class="strumenti">
         ${e.hai ? `<button type="button" class="tondo" aria-label="${tr("web.open_episode_pc_aria", "Open episode {number} on PC").replace("{number}", e.n)}" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
         <button type="button" class="tondo" aria-label="${tr("web.watch_episode_aria", "Watch episode {number}").replace("{number}", e.n)}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
-        ${!e.arrivo ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
+        ${!e.arrivo && !s.ex ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
         <div class="t">${esc(e.titolo || tr("web.episode_number", "Episode {number}").replace("{number}", e.n))}</div>
@@ -778,7 +792,7 @@ function disegnaEpisodi() {
 function schedaEpisodio(st, e) {
   if (!e) return;
   const s = SERIE, dati = { serie: s.id, st: st.n, ep: e.n };
-  const stato = e.arrivo ? tr("web.in_arrivo", "Upcoming") : (!e.hai ? tr("web.non_sul_pc", "Not on your PC") : (e.visto ? tr("web.visto", "Watched") : tr("web.da_vedere", "To watch")));
+  const stato = e.arrivo ? tr("web.in_arrivo", "Upcoming") : (e.visto && (s.ex || e.hai) ? tr("web.visto", "Watched") : (!e.hai ? tr("web.non_sul_pc", "Not on your PC") : tr("web.da_vedere", "To watch")));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
     <div class="meta" style="margin:14px 0 6px"><span>${esc(s.titolo)}</span><span>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}, ${tr("web.episode_number", "Episode {number}").replace("{number}", e.n)}</span>
@@ -786,7 +800,7 @@ function schedaEpisodio(st, e) {
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
-      ${!e.arrivo ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
+      ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
       ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");

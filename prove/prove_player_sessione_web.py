@@ -330,11 +330,12 @@ const paginaHome = async opts => { richieste++; opzioni = opts; await new Promis
         if not node:
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
-        inizio = app.index("function aggiornaFilaContinuaHome(")
+        inizio = app.index("function aggiornaFilaHome(")
         fine = app.index("async function aggiornaHomeSilenziosa", inizio)
         script = """
 const assert = require("node:assert/strict");
-let firmaContinuaHome = null, scritture = 0, collegamenti = 0, pulizie = 0;
+const firmeFileHome = new Map();
+let scritture = 0, collegamenti = 0, pulizie = 0;
 const eroe = {slide: 3};
 const contenuto = {scrollTop: 240, scrollTo: ({top}) => assert.equal(top, 240)};
 const vecchio = {getAttribute: n => n === "href" ? "#/serie/a" : null, classList: {contains: () => false}};
@@ -345,15 +346,15 @@ const radice = {contains: el => el === vecchio, focus(){}, set innerHTML(valore)
 const fila = {_scollegaFila: () => pulizie++};
 const $ = (s,r) => s === "#continua-home" ? radice : s === ".scorri" ? scorri : s === ".fila" ? fila : null;
 const $$ = (s,r) => { assert.equal(r,radice); return [nuovo]; };
-const filaContinuaHome = elementi => JSON.stringify(elementi);
+const FILE_HOME = {continua: elementi => JSON.stringify(elementi)};
 const collegaFile = r => { assert.equal(r,radice); collegamenti++; };
 """ + app[inizio:fine] + """
-assert(aggiornaFilaContinuaHome({continua:[{ep:5}]}));
+aggiornaFilaHome(radice, "continua", [{ep:5}]);
 assert.equal(scritture,1);
-assert(aggiornaFilaContinuaHome({continua:[{ep:5}]}));
+aggiornaFilaHome(radice, "continua", [{ep:5}]);
 assert.equal(scritture,1);
-assert(aggiornaFilaContinuaHome({continua:[]}));
-assert(aggiornaFilaContinuaHome({continua:[{ep:6}]}));
+aggiornaFilaHome(radice, "continua", []);
+aggiornaFilaHome(radice, "continua", [{ep:6}]);
 assert.equal(scritture,3);
 assert.equal(collegamenti,3);
 assert.equal(pulizie,3);
@@ -373,7 +374,7 @@ assert.equal(eroe.slide,3);
         if not browser:
             self.skipTest("Browser Chromium non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
-        inizio = app.index("function aggiornaFilaContinuaHome(")
+        inizio = app.index("function filaContinuaHome(")
         fine = app.index("async function aggiornaHomeSilenziosa", inizio)
         pagina = """
 <!doctype html><meta charset="utf-8">
@@ -382,34 +383,48 @@ assert.equal(eroe.slide,3);
 .card{display:inline-block;width:240px;height:80px}.spazio{height:600px}
 </style>
 <div id="contenuto"><div class="spazio"></div><div id="hero" data-slide="3">Eroe</div>
-<div id="continua-home" tabindex="-1"></div><div id="altra">Altra fila</div><div class="spazio"></div></div>
+<div id="continua-home" tabindex="-1"></div><div id="nuovi-home" tabindex="-1"></div>
+<div id="uscita-home"></div><div id="serie-home"></div><div id="anime-home"></div><div id="film-home"></div>
+<div id="vuoto-home"></div><div id="altra">Altra fila</div><div class="spazio"></div></div>
 <pre id="esito">NON ESEGUITO</pre><script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto"), hero = $("#hero"), altra = $("#altra");
-let firmaContinuaHome = null, pulizie = 0;
-const filaContinuaHome = elementi => elementi.length ? '<section class="fila"><div class="scorri">' +
-  elementi.map(e => '<a class="card" href="#/serie/'+e.id+'">'+e.ep+'</a>').join("")+'</div></section>' : "";
+let pulizie = 0;
+const tr = (k, fallback) => fallback;
+const cardTitolo = e => '<a class="card" href="#/serie/'+e.id+'">'+e.ep+'</a>';
+const cardContinua = cardTitolo;
+const fila = (titolo, elementi, card) => elementi.length ? '<section class="fila"><h2>' + titolo +
+  '</h2><div class="scorri">' + elementi.map(card).join("")+'</div></section>' : "";
 const collegaFile = r => { if ($(".fila",r)) $(".fila",r)._scollegaFila = () => pulizie++; };
 """ + app[inizio:fine] + """
 try {
   const radice = $("#continua-home");
   const verifica = (cond, msg) => { if (!cond) throw new Error(msg); };
-  aggiornaFilaContinuaHome({continua:[{id:"a",ep:1},{id:"b",ep:2}]});
+  const aggiorna = (continua, nuovi = []) => verifica(aggiornaFileHome({
+    continua, nuovi, uscita:[], serie:[], anime:nuovi, film:[]
+  }), "refresh fallito");
+  aggiorna([{id:"a",ep:1},{id:"b",ep:2}]);
   const primo = $('a[href="#/serie/a"]', radice);
   primo.focus({preventScroll:true});
   contenuto.scrollTop = 500;
   $(".scorri",radice).scrollLeft = 100;
-  aggiornaFilaContinuaHome({continua:[{id:"a",ep:3},{id:"b",ep:2}]});
+  aggiorna([{id:"a",ep:3},{id:"b",ep:2}]);
   verifica($("#hero") === hero && hero.dataset.slide === "3" && $("#altra") === altra, "carosello o altra fila ricostruiti");
   verifica(contenuto.scrollTop === 500 && $(".scorri",radice).scrollLeft === 100, "scroll perso");
   verifica(document.activeElement.getAttribute("href") === "#/serie/a", "focus perso");
   const corrente = $(".fila",radice);
-  aggiornaFilaContinuaHome({continua:[{id:"a",ep:3},{id:"b",ep:2}]});
+  aggiorna([{id:"a",ep:3},{id:"b",ep:2}], [{id:"nuova",ep:1}]);
   verifica($(".fila",radice) === corrente, "ridisegno inutile");
-  aggiornaFilaContinuaHome({continua:[]});
+  verifica($('#nuovi-home a[href="#/serie/nuova"]') && $("#vuoto-home").hidden, "nuovo arrivo non mostrato");
+  verifica($("#nuovi-home h2").textContent === "Appena arrivati", "fila nuovi errata");
+  verifica(document.activeElement.getAttribute("href") === "#/serie/a" && contenuto.scrollTop === 500,
+    "il nuovo arrivo ha spostato focus o scroll");
+  const arrivati = $("#nuovi-home .fila");
+  aggiorna([], [{id:"nuova",ep:1}]);
   verifica(!$(".fila",radice) && document.activeElement === radice, "transizione vuota");
-  aggiornaFilaContinuaHome({continua:[{id:"a",ep:4}]});
+  aggiorna([{id:"a",ep:4}], [{id:"nuova",ep:1}]);
   verifica($(".fila",radice) && pulizie === 2, "transizione piena o pulizia");
+  verifica($("#nuovi-home .fila") === arrivati, "nuove card ricostruite inutilmente");
   $("#esito").textContent = "SUPERATO";
 } catch(e) { $("#esito").textContent = "FALLITO: " + e.message; }
 </script>
@@ -422,6 +437,42 @@ try {
                                         "--no-first-run", f"--user-data-dir={profilo}", "--dump-dom", file.as_uri()],
                                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-1000:])
+
+    def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        card = app[app.index("function cardEx("):app.index("function statoStagioneBreve(")]
+        episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        script = r"""
+const assert = require("node:assert/strict");
+const tr = (k, fallback) => fallback, esc = s => String(s), conChiave = s => s;
+const immagine = () => "", statoVisione = () => "", disponibilitaTitolo = () => "";
+const linkTitolo = () => "#/titolo/film-42", tinta = () => "", ICONE = {};
+const SERIE = {id:"serie-prova", tipo:"anime", titolo:"Serie di prova", ex:true,
+  visti:1, totale:1, stagioni:[{n:1,episodi:[{n:1, titolo:"Primo", trama:"Descrizione",
+    immagine:"/img?prova", visto:true, hai:false, arrivo:false}]}]};
+const STAGIONE = {id:SERIE.id,n:1}, box = {setAttribute(){}};
+const $ = () => box, $$ = () => [];
+""" + card + episodi + r"""
+assert.match(cardEx({...SERIE,id:"ex-serie-prova"}), /href="#\/serie\/serie-prova"/);
+disegnaEpisodi();
+assert.match(box.innerHTML, /Descrizione/);
+assert.match(box.innerHTML, /src="\/img\?prova"/);
+assert.match(box.innerHTML, /Watched/);
+assert.doesNotMatch(box.innerHTML, /data-(?:guarda|apri-pc|visto)=/);
+SERIE.ex = false;
+disegnaEpisodi();
+assert.match(box.innerHTML, /data-visto="1"/);
+assert.doesNotMatch(box.innerHTML, /data-(?:guarda|apri-pc)=/);
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.cjs"
+            file.write_text(script, encoding="utf-8")
+            esito = subprocess.run([node, str(file)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
 
     def test_pausa_seek_riparte_solo_se_era_in_riproduzione(self):
         node = shutil.which("node")

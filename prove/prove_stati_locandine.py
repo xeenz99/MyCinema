@@ -92,6 +92,88 @@ class ProveLocandine(unittest.TestCase):
         breve = Dati(None)._serie_breve(serie)
         self.assertEqual((breve["visti"], breve["totale"], breve["disponibili_da_vedere"]), (2, 3, 1))
 
+    def test_scheda_serie_completata_consultabile_dopo_rimozione_ultimo_file(self):
+        from core import identificazioni, tmdb, visti
+        nome = "Serie anime di prova"
+        chiave = catalogo.chiave(nome)
+        storico = {"serie": {chiave: {"nome": nome, "episodi": {f"1x{i}": "m" for i in range(1, 23)}}}}
+        archivio_titolo = {"serie": {chiave: {"titolo": nome, "tmdb": 42, "tipo": "anime", "totale": 22}}, "film": {}}
+        online = {"id": 42, "name": nome, "stato_it": "In corso", "anime": True, "_embedded": {
+            "episodes": [{"season": 1, "number": n, "airdate": "2026-01-01", "name": f"Episodio {n}",
+                          "overview": "Descrizione di prova", "still": "https://image.tmdb.org/t/p/w500/prova.jpg"}
+                         for n in range(1, 23)] + [{"season": 1, "number": 23, "airdate": "2999-01-01"}]}}
+        app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=[]))
+        with (patch.object(archivio, "carica", return_value=archivio_titolo),
+              patch.object(identificazioni, "gruppi_serie", return_value={}),
+              patch.object(identificazioni, "indice_gruppi_serie", return_value={}),
+              patch.object(visti, "carica", return_value=storico),
+              patch.object(tmdb, "scheda_serie", return_value=online) as lookup):
+            dati = Dati(app)
+            risultato = dati.serie(chiave)
+            self.assertTrue(risultato["ex"])
+            self.assertEqual(risultato["id"], chiave)
+            self.assertEqual((risultato["visti"], risultato["totale"]), (22, 22))
+            st = risultato["stagioni"][0]
+            self.assertEqual((st["visti"], st["totale"], st["hai"]), (22, 22, 0))
+            self.assertEqual(len(st["episodi"]), 23)
+            self.assertTrue(st["episodi"][-1]["arrivo"])
+            self.assertTrue(all(e["visto"] and e["immagine"] and e["trama"] for e in st["episodi"][:-1]))
+            self.assertIsNone(risultato["prossimo_da_vedere"])
+            self.assertIsNone(dati.percorso({"serie": chiave, "st": 1, "ep": 1}))
+            lookup.assert_called_once_with(nome, id_tmdb=42, completa_episodi=True)
+
+            lookup.return_value = None
+            offline = Dati(app).serie(chiave)
+            self.assertEqual([e["n"] for e in offline["stagioni"][0]["episodi"]], list(range(1, 23)))
+            self.assertTrue(all(e["visto"] and not e["hai"] for e in offline["stagioni"][0]["episodi"]))
+            self.assertEqual(len(storico["serie"][chiave]["episodi"]), 22)
+
+    def test_episodio_assente_conserva_trama_e_fotogramma_tvmaze(self):
+        from core import identificazioni, visti
+        nome = "Serie di prova"
+        chiave = catalogo.chiave(nome)
+        online = {"name": nome, "_embedded": {"episodes": [
+            {"season": 1, "number": 1, "airdate": "2026-01-01", "name": "Primo",
+             "summary": "<p>Trama di prova.</p>", "image": {"original": "https://static.tvmaze.com/prova.jpg"}},
+            {"season": 1, "number": 2, "airdate": "2026-01-01", "name": "Secondo"}]}}
+        serie = media.descrivi_serie(nome, {1: {2: "campione"}}, online)
+        storico = {"serie": {chiave: {"nome": nome, "episodi": {"1x1": "m", "2x3": "m"}}}}
+        app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[serie], film=[], attivita=None))
+        with (patch.object(identificazioni, "indice_gruppi_serie", return_value={}),
+              patch.object(visti, "carica", return_value=storico),
+              patch.object(visti, "voci_continua", return_value=[]),
+              patch.object(media, "scheda_serie") as lookup):
+            media.applica_visti([serie], storico)
+            risultato = Dati(app).serie(chiave)
+            lookup.assert_not_called()
+        ep = risultato["stagioni"][0]["episodi"][0]
+        self.assertEqual((ep["visto"], ep["hai"], ep["trama"]), (True, False, "Trama di prova."))
+        self.assertIn("static.tvmaze.com", ep["immagine"])
+        self.assertEqual([(st["n"], [e["n"] for e in st["episodi"]]) for st in risultato["stagioni"]],
+                         [(1, [1, 2]), (2, [3])])
+        self.assertEqual(risultato["prossimo_da_vedere"]["ep"], 2)
+
+    def test_tmdb_completa_solo_i_metadati_episodio_mancanti(self):
+        from core import tmdb
+        serie = {"id": 42, "seasons": [{"season_number": 1}]}
+        stagione = {"episodes": [
+            {"id": 11, "episode_number": 1, "air_date": "2026-01-01", "overview": "", "still_path": None},
+            {"id": 12, "episode_number": 2, "air_date": "2026-01-01", "overview": "Italiano", "still_path": "/it.jpg"},
+            {"id": 13, "episode_number": 3, "air_date": "2026-01-01"}]}
+        inglese = {"episodes": [
+            {"id": 11, "episode_number": 1, "overview": "Fallback", "still_path": "/en.jpg"},
+            {"id": 12, "episode_number": 2, "overview": "Non sostituire", "still_path": "/alt.jpg"},
+            {"id": 99, "episode_number": 3, "overview": "Altro episodio", "still_path": "/alt.jpg"}]}
+        with (patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),
+              patch.object(tmdb, "chiama", side_effect=[serie, stagione, inglese]) as richiesta):
+            scheda = tmdb.scheda_serie("Serie", id_tmdb=42, completa_episodi=True)
+            richiesta.assert_called_with("/tv/42/season/1", language="en-US")
+        e1, e2, e3 = scheda["_embedded"]["episodes"]
+        self.assertEqual((e1["overview"], e1["still"]), ("Fallback", tmdb.SFONDO + "/en.jpg"))
+        self.assertEqual((e2["overview"], e2["still"]), ("Italiano", tmdb.SFONDO + "/it.jpg"))
+        self.assertEqual((e3["overview"], e3["still"]), ("", None))
+        self.assertEqual(stagione["episodes"][0]["overview"], "")
+
     def test_storico_senza_totale_non_implica_completamento(self):
         senza_file = SimpleNamespace(analisi=[], film=[])
         storico = {"serie": {"titolo": {"nome": "Titolo", "episodi": {"1x1": "m"}}}}

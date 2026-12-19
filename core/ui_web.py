@@ -481,27 +481,81 @@ class Dati:
             return voce["stagione"], voce["episodio"], float(voce.get("percentuale") or 0), voce.get("minuti_restanti")
         return None
 
+    def _serie_archiviata(self, sid, dv):
+        """Scheda consultabile anche dopo la rimozione dell'ultimo file."""
+        from core import archivio, media, tmdb
+        a = self.arc()
+        presenti, film = archivio.presenti(a.analisi, a.film)
+        serie, _ = archivio.non_piu_sul_pc(dv, presenti, film)
+        voce = next((x for x in serie if x["chiave"] == sid), None)
+        if not voce:
+            return None
+        storico = voce["scheda"] or {}
+        nome = voce["nome"]
+        try:
+            sc = (self._cache(f"episodi:{storico['tmdb']}:{tmdb.lingua_tmdb()}", 600,
+                              lambda: tmdb.scheda_serie(nome, id_tmdb=storico["tmdb"], completa_episodi=True)) if storico.get("tmdb")
+                  else media.scheda_serie(nome, media._carica_cache()))
+        except Exception:
+            sc = None
+        s = media.descrivi_serie(nome, {}, sc, storico.get("tipo") == "anime")
+        if not sc:
+            s["info"] = {"nome": storico.get("titolo") or nome, "anno": storico.get("anno"),
+                         "immagine": storico.get("immagine"), "trama": storico.get("trama"),
+                         "voto": storico.get("voto"), "generi": storico.get("generi"),
+                         "id": storico.get("tmdb"), "fonte": "tmdb" if storico.get("tmdb") else None}
+        media.applica_visti([s], dv)
+        return s, storico.get("totale") or 0
+
     def serie(self, sid):
-        from core import media, visti
+        from core import media, tmdb, visti
         s = self._trova_serie(sid)
+        archiviata = s is None
+        totale_archiviato = 0
         if not s:
-            return {"errore": lingua.t("server.serie_non_trovata")}
+            archivio = self._serie_archiviata(sid, visti.carica())
+            if not archivio:
+                return {"errore": lingua.t("server.serie_non_trovata")}
+            s, totale_archiviato = archivio
         if not hasattr(self, "_aggiunti_serie"):
             self._aggiunti_serie = {}
-        if id(s) not in self._aggiunti_serie:
+        if not archiviata and id(s) not in self._aggiunti_serie:
             self._aggiunti_serie[id(s)] = self._calcola_aggiunto_serie(s)
         b = self._serie_breve(s)
+        if archiviata:
+            b.update(id=sid, ex=True, aggiunto=0, totale=max(b["totale"], totale_archiviato))
         try:
-            sc = (s.get("_scheda") if s.get("componenti") else
-                  media.scheda_serie(s["nome"], media._carica_cache())) or {}
+            sc = (s.get("_scheda") or (None if archiviata or s.get("componenti") else
+                                      media.scheda_serie(s["nome"], media._carica_cache()))) or {}
         except Exception:
             sc = {}
+        completa = None
+        info = s.get("info") or {}
+        if not archiviata and info.get("fonte") == "tmdb" and info.get("id"):
+            try:
+                # Mantieni lo snapshot della libreria se la rilettura non riesce.
+                completa = self._cache(f"episodi:{info['id']}:{tmdb.lingua_tmdb()}", 600,
+                                       lambda: tmdb.scheda_serie(s["nome"], id_tmdb=info["id"],
+                                                                 completa_episodi=True))
+            except Exception:
+                pass
         per_st = {}
-        for e in ((sc.get("_embedded") or {}).get("episodes") or []):
-            if e.get("number") is not None and e.get("type", "regular") == "regular":
-                per_st.setdefault(e["season"], {})[e["number"]] = e
+        for scheda in (sc, completa or {}):
+            for e in ((scheda.get("_embedded") or {}).get("episodes") or []):
+                if e.get("number") is not None and e.get("type", "regular") == "regular":
+                    stagione = per_st.setdefault(e["season"], {})
+                    stagione[e["number"]] = dict(stagione.get(e["number"], {}),
+                                                  **{k: v for k, v in e.items() if v is not None and v != ""})
         gia = visti.episodi_visti(visti.carica(), s["nome"],
                                   (*s.get("alias", []), (s.get("info") or {}).get("nome")))
+        # La cronologia resta consultabile anche con il catalogo online indisponibile
+        # o incompleto. Mantieni i numeri realmente registrati, senza inventare episodi.
+        for st, dati in (s.get("stagioni") or {}).items():
+            for n, titolo, data in (*dati.get("mancano", []), *dati.get("visti_senza_file", []),
+                                   *dati.get("arrivo", [])):
+                per_st.setdefault(st, {}).setdefault(n, {"name": titolo, "airdate": _data(data)})
+        for st, n in gia:
+            per_st.setdefault(st, {}).setdefault(n, {})
         oggi = dt.date.today()
         stagioni = []
         prossimo_da_vedere = None
@@ -513,9 +567,11 @@ class Dati:
                 hai = n in s["locale"].get(st, {})
                 visto = (st, n) in gia
                 voce = {"n": n, "titolo": e.get("name") or "", "data": _fmt_data(data),
-                        "durata": e.get("runtime"), "immagine": _img(e.get("still")), "hai": hai, "visto": visto,
+                        "durata": e.get("runtime"), "immagine": _img(e.get("still") or (e.get("image") or {}).get("original")
+                                                                    or (e.get("image") or {}).get("medium")), "hai": hai, "visto": visto,
                         "data_iso": _data(data),
-                        "arrivo": bool((data and data > oggi) or (data is None and not hai and not visto)), "trama": (e.get("overview") or "")[:300]}
+                        "arrivo": bool((data and data > oggi) or (data is None and not hai and not visto)),
+                        "trama": (e.get("overview") or media._testo(e.get("summary")))[:300]}
                 eps.append(voce)
                 if st != 0 and hai and not visto and not voce["arrivo"] and prossimo_da_vedere is None:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}
@@ -523,7 +579,7 @@ class Dati:
                              "visti": sum(1 for x in eps if x["visto"]), "totale": sum(1 for x in eps if not x["arrivo"] or x["visto"])})
         # Un episodio lasciato a metà (in Jellyfin, da qualsiasi dispositivo) vale più del «primo non visto»:
         # «Continua» deve riprendere da lì, anche se MyCinema lo ha già segnato come visto.
-        scelta = self._scelta_ripresa(s)
+        scelta = self._scelta_ripresa(s) if not archiviata else None
         a_meta = self._episodio_a_meta(s, scelta) if scelta else None
         if scelta and not scelta[1]:
             voce = scelta[0]

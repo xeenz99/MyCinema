@@ -1,6 +1,13 @@
 # Stato dei lavori · 17/12/2026
 
-## Checkpoint attivo — beta.21, sessione 4 avviata (19/12/2026)
+## Checkpoint attivo — beta.21 pubblicata (19/12/2026)
+
+- Sessione 4: pubblicazione completata come pre-release [v1.8.0-beta.21](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.21), candidata e tag sul commit `61e932e2871136231874b20bb185f7bb6e3518ac`. Codex ha esaurito la quota; l'utente ha inviato il tag via PowerShell. Non ripetere il rilascio.
+- Tutti i controlli obbligatori conclusi con successo: [suite integrale 12/12](https://github.com/xeenz99/MyCinema/actions/runs/50484823758), [diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50484823649), [audit dati](https://github.com/xeenz99/MyCinema/actions/runs/50484823711), [ciclo di vita Jellyfin](https://github.com/xeenz99/MyCinema/actions/runs/50484823723), [gate di pubblicazione](https://github.com/xeenz99/MyCinema/actions/runs/50485926065). Gate bloccanti superati; APK e installer generati, artefatti presenti nella CI. Il workflow di pubblicazione ha verificato le Issue bloccanti e la presenza dei pacchetti. Verifica indipendente delle firme/hash dei pacchetti distribuiti e riscontro download non ancora documentati; non dichiararli eseguiti.
+- Backup pre-beta.21 verificato come registrato nel checkpoint precedente. Otto bug su otto convalidati automaticamente; collaudi fisici tutti pendenti. Nessuna installazione o riavvio effettuati da ChatGPT.
+- Prossimo passo: fetch e riconciliazione dei pendenti locali senza sovrascrivere nulla; verificare pacchetti distribuiti e collaudare beta.21 con l'utente, una prova per volta. Non ripetere gate o tag già conclusi. Prima del prossimo lotto riconciliare il piano beta.22/23 unificato approvato dall'utente, preservando tutti i requisiti e le prove pregresse; configurare autorizzazioni Codex solo dopo verifica delle impostazioni e consenso. Nessun avvio beta.22 senza indicazione dell'utente.
+
+## Checkpoint precedente — beta.21, sessione 4 avviata (19/12/2026)
 
 - Ramo operativo `codex/beta21-stabilizzazione`, checkpoint di partenza `fdf69cc`, codice/prove sessione 3 `a6928dc` con [CI 7/7](https://github.com/xeenz99/MyCinema/actions/runs/50483369179). Hardening base `50cdd5c`; ultima distribuita beta.20. Otto correzioni convalidate automaticamente, collaudi fisici pendenti.
 - Utente autorizza esclusivamente sessione 4 e pubblicazione beta.21, senza Gitar o altre revisioni facoltative. Autorizzata esplicitamente la sola aggiunta dell'identificativo beta.21 all'elenco ammesso del workflow di pubblicazione; controlli obbligatori invariati. Versione, changelog e note «Cosa provare» predisposti.

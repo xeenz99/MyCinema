@@ -303,6 +303,26 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(esito["affected"], ["core.a.A.f", "core.b.B.g", "core.c.C.h"])
         self.assertIn("instance-binding", esito["unresolved"])
 
+    def test_diagnostica_shadow_isola_errori_e_misura(self):
+        import io
+        from contextlib import redirect_stdout
+        from prove.selettore_sviluppo import diagnostica_shadow
+
+        def guasto():
+            raise RuntimeError("private diagnostic detail")
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            diagnostica_shadow("Broken shadow", guasto)
+            diagnostica_shadow("Next shadow", lambda: {"category": "ok"})
+        testo = output.getvalue()
+        self.assertIn('"category": "fallback"', testo)
+        self.assertIn('"error_type": "RuntimeError"', testo)
+        self.assertNotIn("private diagnostic detail", testo)
+        self.assertIn('Next shadow: {"category": "ok"}', testo)
+        self.assertRegex(testo, r"Broken shadow elapsed_ms: \d+\.\d")
+        self.assertRegex(testo, r"Next shadow elapsed_ms: \d+\.\d")
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

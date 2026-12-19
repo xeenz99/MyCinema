@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path, PurePosixPath
 
 GRUPPI = frozenset({
@@ -674,6 +675,18 @@ def dipendenze_moduli_git(base, head, percorsi):
         return {"category": "fallback", "affected": [], "tests": []}
 
 
+def diagnostica_shadow(nome, funzione, *args):
+    """Optional evidence must not invalidate an already computed test plan."""
+    inizio = time.monotonic()
+    try:
+        payload = json.dumps(funzione(*args), ensure_ascii=True, sort_keys=True)
+    except Exception as errore:
+        # Report type only: exception messages may contain paths or source data.
+        payload = json.dumps({"category": "fallback", "error_type": type(errore).__name__})
+    print(f"{nome}: {payload}")
+    print(f"{nome} elapsed_ms: {(time.monotonic() - inizio) * 1000:.1f}")
+
+
 def main():
     completa = os.environ.get("COMPLETA")
     if completa not in ("true", "false"):
@@ -695,9 +708,9 @@ def main():
     print(f"File modificati: {percorsi!r}")
     print("Gruppi:", ", ".join(nome for nome in sorted(GRUPPI) if piano[nome]))
     print("Motivi gruppi:", json.dumps(motivi_selezione(percorsi, piano), ensure_ascii=True, sort_keys=True))
-    print("Component shadow:", json.dumps(confronto_componenti(percorsi, piano), ensure_ascii=True, sort_keys=True))
-    print("AST shadow:", json.dumps(confronto_ast_git(os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi), ensure_ascii=True, sort_keys=True))
-    print("Module shadow:", json.dumps(dipendenze_moduli_git(os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi), ensure_ascii=True, sort_keys=True))
+    diagnostica_shadow("Component shadow", confronto_componenti, percorsi, piano)
+    diagnostica_shadow("AST shadow", confronto_ast_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
+    diagnostica_shadow("Module shadow", dipendenze_moduli_git, os.environ.get("BASE"), os.environ.get("GITHUB_SHA"), percorsi)
     print("Unittest:", ", ".join(unitari))
     print("Script:", ", ".join(script))
     return 0

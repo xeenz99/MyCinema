@@ -323,6 +323,18 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertRegex(testo, r"Broken shadow elapsed_ms: \d+\.\d")
         self.assertRegex(testo, r"Next shadow elapsed_ms: \d+\.\d")
 
+    def test_metodi_shadow_riusa_simboli(self):
+        from unittest.mock import patch
+        from prove.selettore_sviluppo import metodi_classi_shadow, riferimenti_simboli_shadow
+        prima = {"core.a": "class A:\n def f(self): return 1"}
+        dopo = {"core.a": "class A:\n def f(self): return 2"}
+        simboli = riferimenti_simboli_shadow(prima, dopo, {"core.a"})
+        atteso = metodi_classi_shadow(prima, dopo, {"core.a"})
+        with patch("prove.selettore_sviluppo.riferimenti_simboli_shadow",
+                   side_effect=AssertionError("duplicate analysis")):
+            self.assertEqual(metodi_classi_shadow(prima, dopo, {"core.a"},
+                                                  simboli=simboli), atteso)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

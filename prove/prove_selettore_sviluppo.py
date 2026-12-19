@@ -381,6 +381,29 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         parse.cache_clear()
         self.assertEqual(parse.cache_info().currsize, 0)
 
+    def test_git_batch_shadow_due_revisioni(self):
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import dipendenze_moduli_git, dipendenze_moduli_shadow
+        prima = {"core.a": "def f():\n    return 'è'\n", "core.b": ""}
+        dopo = dict(prima, **{"core.a": "def f():\n    return 'à'\n"})
+        def batch(snapshot):
+            blobs = [s.encode("utf-8") for s in snapshot.values()]
+            return b"".join(b"a" * 40 + b" blob " + str(len(b)).encode() + b"\n" + b + b"\n"
+                            for b in blobs)
+        tree = b"core/a.py\x00core/b.py\x00"
+        with patch("prove.selettore_sviluppo.subprocess.run", side_effect=[
+                SimpleNamespace(stdout=tree), SimpleNamespace(stdout=batch(prima)),
+                SimpleNamespace(stdout=tree), SimpleNamespace(stdout=batch(dopo))]) as run:
+            esito = dipendenze_moduli_git("a" * 40, "b" * 40, ["core/a.py"])
+        atteso = dipendenze_moduli_shadow(prima, dopo, {"core.a"})
+        self.assertNotEqual(esito["category"], "fallback")
+        self.assertEqual({k: esito[k] for k in atteso}, atteso)
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(run.call_args_list[1].args[0], ["git", "cat-file", "--batch"])
+        self.assertEqual(run.call_args_list[3].args[0], ["git", "cat-file", "--batch"])
+        self.assertIn("symbols", esito)
+        self.assertIn("methods", esito)
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

@@ -304,6 +304,13 @@ interno = {textContent: JSON.stringify({viewport: {larghezza: 412}})};
 ora = 250;
 prossimo();
 assert.equal(risultato.viewport.larghezza, 412);
+ora = 0; risultato = undefined; interno = undefined;
+avvia();
+interno = {textContent: JSON.stringify({viewport: {larghezza: 412}})};
+ora = 17001;
+prossimo();
+assert.equal(risultato.errore, "Misurazione mobile non pronta");
+assert.equal(risultato.diagnostica.trascorsiMs, 17001);
 """
         risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
                                     capture_output=True, timeout=15)

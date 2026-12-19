@@ -1,5 +1,7 @@
 """Controlli di regressione per accessibilità e layout delle schede serie."""
 from pathlib import Path
+import shutil
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,6 +200,32 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn(".g-titolo, .g-meta", CSS)
         self.assertIn(".g-etichetta { font-size: 11px; }", CSS)
 
+    def test_misurazione_attende_css_effettivamente_applicato(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        stato_css = JS[JS.index("  const statoCss = () => {"):JS.index("  const misura = () => {")]
+        script = """
+const assert = require("node:assert/strict");
+let sheet = null, fondo = "";
+const document = { documentElement: {}, querySelector: () => ({ sheet }) };
+const getComputedStyle = () => ({ getPropertyValue: () => fondo });
+""" + stato_css + """
+assert.equal(statoCss().cssApplicato, false);
+sheet = { cssRules: [], disabled: false };
+assert.equal(statoCss().cssApplicato, false);
+sheet.cssRules.push({});
+assert.equal(statoCss().css, true);
+assert.equal(statoCss().cssApplicato, false);
+fondo = "#07070b";
+assert.equal(statoCss().cssApplicato, true);
+sheet.disabled = true;
+assert.equal(statoCss().cssApplicato, false);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
+                                    capture_output=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_misurazione_responsive_attiva_solo_con_parametro_e_mutazione(self):
         self.assertIn('parametri.get("misura") !== "1"', JS)
         self.assertIn('mutazione === "raccolta"', JS)
@@ -209,6 +237,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('riquadro.style.cssText', JS)
         self.assertIn('else if (nodo && stilePronto())', JS)
         self.assertIn('if (nodo === nodoPronto() && stilePronto()) misura()', JS)
+        self.assertIn('const stilePronto = () => statoCss().cssApplicato', JS)
         self.assertIn('document.fonts.status === "loaded"', JS)
         self.assertIn('}, 650)', JS)
         self.assertIn('Pagina o stile non pronti per la misurazione', JS)

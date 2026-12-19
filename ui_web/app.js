@@ -3108,6 +3108,14 @@ setInterval(controllaVisione, 5000);
     const classi = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(" ").filter(Boolean).slice(0, 3).join(".") : "";
     return (el.tagName.toLowerCase() + id + classi).slice(0, 140);
   };
+  const statoCss = () => {
+    const foglio = document.querySelector('link[href="/app.css"]')?.sheet;
+    const regole = foglio?.cssRules?.length || 0;
+    // L'oggetto sheet può esistere prima che le regole abbiano effetto nel riquadro di misura.
+    const applicato = Boolean(regole && !foglio.disabled &&
+      getComputedStyle(document.documentElement).getPropertyValue("--fondo").trim());
+    return { css: Boolean(foglio), cssRegole: regole, cssApplicato: applicato };
+  };
   const misura = () => {
     const larghezza = document.documentElement.clientWidth, elementiFuori = [], controlliPiccoli = [], testiPiccoli = [];
     const ambito = document.querySelector(".player-web") || document.body;
@@ -3151,7 +3159,7 @@ setInterval(controllaVisione, 5000);
       overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
       elementiFuori, controlliPiccoli, testiPiccoli, misurePixel,
       diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,
-        font: document.fonts?.status, css: Boolean(document.querySelector('link[href="/app.css"]')?.sheet),
+        font: document.fonts?.status, ...statoCss(),
         statoDocumento: document.readyState } };
     let pre = document.getElementById("misura");
     if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }
@@ -3162,7 +3170,7 @@ setInterval(controllaVisione, 5000);
     const scadenza = Date.now() + 15000;
     const nodoPronto = () => player ? document.querySelector(".player-web") :
       !contenuto.querySelector(".scheletro-hero, :scope > .attesa") && contenuto.firstElementChild;
-    const stilePronto = () => Boolean(document.querySelector('link[href="/app.css"]')?.sheet)
+    const stilePronto = () => statoCss().cssApplicato
       && (!document.fonts || document.fonts.status === "loaded");
     function misuraQuandoPronta() {
       const nodo = nodoPronto();
@@ -3170,7 +3178,7 @@ setInterval(controllaVisione, 5000);
         const pre = document.createElement("pre");
         pre.id = "misura"; pre.hidden = true;
         pre.textContent = JSON.stringify({ errore: "Pagina o stile non pronti per la misurazione",
-          dom: Boolean(nodo), css: Boolean(document.querySelector('link[href="/app.css"]')?.sheet),
+          dom: Boolean(nodo), ...statoCss(),
           font: document.fonts?.status });
         document.body.appendChild(pre);
       } else if (nodo && stilePronto()) {

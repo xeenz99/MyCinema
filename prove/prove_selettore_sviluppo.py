@@ -499,6 +499,29 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         metodi.assert_called_once()
         self.assertEqual(esito, {"category": "fallback", "affected": [], "tests": []})
 
+    def test_shadow_worker_timeout_e_risposta(self):
+        import json
+        from types import SimpleNamespace
+        from prove.selettore_sviluppo import modulo_shadow_limitato
+        args = ("a" * 40, "b" * 40, ["core/a.py"])
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired(["worker"], 60)) as run:
+            self.assertEqual(modulo_shadow_limitato(*args),
+                             {"category": "fallback", "error_type": "TimeoutExpired"})
+        self.assertEqual(run.call_args.kwargs["timeout"], 60)
+        self.assertEqual(json.loads(run.call_args.kwargs["input"]), list(args))
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   return_value=SimpleNamespace(stdout=b'{"category":"shadow"}')):
+            self.assertEqual(modulo_shadow_limitato(*args), {"category": "shadow"})
+        with patch("prove.selettore_sviluppo.subprocess.run",
+                   return_value=SimpleNamespace(stdout=b'[]')):
+            self.assertEqual(modulo_shadow_limitato(*args)["category"], "fallback")
+
+    def test_shadow_worker_reale_senza_modifiche_python(self):
+        from prove.selettore_sviluppo import modulo_shadow_limitato
+        self.assertEqual(modulo_shadow_limitato("a" * 40, "b" * 40, ["README.md"]),
+                         {"category": "no-python-change", "affected": [], "tests": []})
+
     def test_documentazione_non_allarga_diff(self):
         self.assertEqual(seleziona(["core/visti.py", "docs/AUDIT_PROVE.md"]),
                          seleziona(["core/visti.py"]))

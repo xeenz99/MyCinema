@@ -17,3 +17,5 @@
 - A5: b4dd322 adds bounded prefix/suffix positional evidence and known shared candidates, explicitly not ownership; ba2eced adds internal JS/CSS and ambiguous global-edit regressions. All A5 CI pending verification. Next: verify A5 CI, review false positives and real Git integration before closure. No exclusions.
 
 - Roadmap split approved: be62d8f test roadmap, e309900 security S1–S10 after A12, 04dd398 main roadmap links only. Read relevant roadmap only. A5 CI 50542684383 success; 50542694966, 50542730318, 50542740270, 50542878398, 50542887639 failure (blocking development). Next: inspect failed job logs, fix and validate A5. No merge or release.
+
+- A5 failure diagnosis: CI 50542887639 windows failed, piano/risultati passed, four jobs skipped. Logs show invalid JS regex (unterminated subpattern) and CSS anchor misses due to doubled escapes. 8db46d1 corrects regex literals without changing tests or gates. Validation pending; check after planned wait. Next: verify correction and review remaining A5 evidence.

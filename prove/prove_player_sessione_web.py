@@ -465,6 +465,7 @@ try {
 <script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
 const tr = (k,f) => f, esc = x => String(x), conChiave = x => x, tinta = () => "black", ICONE = {};
+const sxey = (s,e) => "S"+s+"E"+e;
 const SERIE = {id:"s", titolo:"Serie", stagioni:[{n:1,episodi:[
   {n:1, titolo:"Primo", hai:true, pct:10, immagine:"data:image/gif;base64,R0lGODdhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},
   {n:2,titolo:"Secondo",hai:true,pct:0}]}],

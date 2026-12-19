@@ -434,6 +434,7 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
     grafo = {}
     semi = set()
     ampi = set()
+    ambigui = set()
     try:
         for modulo in modificati:
             if modulo not in prima or modulo not in dopo:
@@ -449,6 +450,17 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
         for snapshot in (prima, dopo):
             for modulo, testo in snapshot.items():
                 albero = ast.parse(testo)
+                for n in ast.walk(albero):
+                    if (isinstance(n, (ast.Global, ast.Nonlocal, ast.Lambda))
+                            or isinstance(n, ast.ImportFrom) and any(x.name == '*' for x in n.names)
+                            or isinstance(n, ast.Call) and (
+                                isinstance(n.func, ast.Name) and n.func.id in {'getattr', 'setattr', 'eval', 'exec', '__import__'}
+                                or isinstance(n.func, ast.Attribute) and n.func.attr == 'import_module')):
+                        ambigui.add(modulo)
+                for funzione in (n for n in albero.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))):
+                    if any(n is not funzione and isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                           for n in ast.walk(funzione)):
+                        ambigui.add(modulo)
                 def raccogli_import(nodi):
                     imports = {}
                     for nodo in nodi:
@@ -507,6 +519,7 @@ def riferimenti_simboli_shadow(prima, dopo, modificati):
             coinvolti.update(nuovi)
         return {"category": "explicit-symbol-evidence", "affected": sorted(coinvolti),
                 "broad_modules": sorted(ampi),
+                "ambiguous_modules": sorted(ambigui),
                 "unresolved": ["dynamic", "scope", "class-method", "package-init",
                                "module-global", "star-import", "reexport"]}
     except (SyntaxError, ValueError, TypeError):

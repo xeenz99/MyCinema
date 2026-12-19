@@ -28,6 +28,8 @@ Prima di riprendere i lotti funzionali, risolvere le anomalie riscontrate nel co
 
 **Beta.22 — collaudo beta.21 in corso:** BUG-21.01 (priorità alta), Samsung S24 APK, Mr. Robot S01E01: trascinamento durante Play può bloccare il fotogramma con player apparentemente in riproduzione o generare errore di sessione; Riprova inefficace in un tentativo dopo riavvio app. Uscita/rientro nel player ha recuperato nel primo tentativo; Pausa → Play ha recuperato un successivo blocco senza errore. Trascinamento in pausa superato nel tentativo effettuato. Causa non confermata. Prova Android 3 (ripresa posizione) pendente.
 
+**BUG-21.02 — Posizionamento Indietro nella scheda mobile (beta.22):** Samsung S24 APK beta.21, scheda Mr. Robot: pulsante Indietro ingombrante sotto la locandina. Spostarlo in alto a sinistra sopra la locandina, con ingombro ridotto e area touch accessibile; evitare sovrapposizioni con ricerca e contenuti. Verificare layout 390/412 px e navigazione reale. Correlato a P2.15 (filtri e pulsanti mobile), che non specifica questo difetto: anticipare solo questa correzione, senza duplicare il lotto generale beta.23.
+
 ### Organizzazione lotto unificato — beta.23 provvisoria — approvata il 19/12/2026
 
 Il lotto unificato player/desktop/mobile/sincronizzazione slitta alla beta.23 provvisoria; Home 2.0 beta.24, calendario beta.25, backup/TV beta.26, utente singolo beta.27, multiprofilo beta.28, stabilizzazione beta.29. La numerazione slitta ulteriormente se il collaudo richiede altre beta correttive. Nessun requisito eliminato. Prima di ogni intervento verificare codice, prove esistenti e riscontri fisici: distinguere già risolto, solo collaudo e correzione necessaria; non ripetere prove inutilmente né considerare conclusi i riscontri non verificati.

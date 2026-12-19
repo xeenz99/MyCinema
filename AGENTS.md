@@ -13,6 +13,7 @@
 - Only hardening/stabilita-1.7.x or authorized branches; fetch before push, atomic commits. No force-push, history rewrite, branch/tag/release deletion, workflow/gate edits without approval, secret/PII/media exposure. Revert published commits.
 - Commits/non-forced pushes authorized; beta prerelease after gates unless suspended/prohibited. Stable: independent review + approval. No MyCinema/Jellyfin install/update/close/restart without consent; no invasive real-library tests or playback interference.
 ## Tests/CI
+- Green CI does not establish a physical/manual test pass; report automated and real-device validation separately.
 - Consult docs/MAPPA_PROVE.md relevant rows for test discovery; selector/workflow remain authoritative. Maintain affected rows when tests change.
 - GitHub Actions primary (unit, functional, regression, UI, security, mutation, installer, APK). Development: relevant tests/dependencies only; UI/Edge/responsive/screenshots for visual changes. `gh workflow run prove.yml --ref <branch> -f modalita=sviluppo -f base=<ancestor-SHA>`; lot-start base for cumulative validation; gruppi_aggiuntivi additive only; invalid/unclassified diff => full plan.
 - Local: essential syntax, non-reproducible hardware/device, non-invasive Jellyfin or targeted diagnostics (justify). Preserve exit codes; temp output, last 25 lines on failure plus relevant diagnostics. Never weaken thresholds, coverage, assertions or gates.

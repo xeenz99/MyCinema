@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import secrets
+import stat
 import threading
 import time
 
@@ -370,9 +371,26 @@ def _pubblica_senza_sovrascrivere(da, a):
     return True
 
 
+def _impronta_temporaneo(percorso):
+    """Only reuse private regular partial files, never links or reparse points."""
+    st = os.lstat(percorso)
+    if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1
+            or getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise OSError("unsafe partial file")
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _temporaneo_immutato(percorso, impronta):
+    try:
+        return _impronta_temporaneo(percorso) == impronta
+    except OSError:
+        return False
+
+
 def _temporaneo_interrotto(percorso):
     """Marca il temporaneo come abbandonato: il prossimo avvio può riprenderlo subito."""
     try:
+        _impronta_temporaneo(percorso)
         vecchio = time.time() - 121
         os.utime(percorso, (vecchio, vecchio))
     except OSError:
@@ -438,18 +456,28 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         return False
     tmp = a + ".dd_parziale"
     try:
-        eta = time.time() - os.path.getmtime(tmp)
-        if eta < 120:
-            log(f"  copia già in corso, la lascio finire: {voce['rel']}")
-            return False
-        pronto = os.path.getsize(tmp) == voce["dimensione"] and _file_identici(da, tmp, stop, ritmo)
+        parziale = _impronta_temporaneo(tmp)
+    except FileNotFoundError:
+        parziale = None
     except OSError:
-        pronto = False
+        log(f"  temporaneo non sicuro, conservato: {voce['rel']}")
+        return False
+    if parziale is not None and time.time() - parziale[3] / 1e9 < 120:
+        log(f"  copia già in corso, la lascio finire: {voce['rel']}")
+        return False
+    pronto = (parziale is not None and parziale[2] == voce["dimensione"]
+              and _file_identici(da, tmp, stop, ritmo)
+              and _temporaneo_immutato(tmp, parziale))
     if _interrotto(stop):
         return False
     if not pronto:   # riutilizza un temporaneo completo solo se i byte corrispondono
         try:
-            with open(da, "rb") as fi, open(tmp, "wb") as fo:
+            if parziale is not None:
+                if not _temporaneo_immutato(tmp, parziale):
+                    return False
+                os.unlink(tmp)
+            # Exclusive creation: a late collision must not truncate an existing file.
+            with open(da, "rb") as fi, open(tmp, "xb") as fo:
                 fatti = 0
                 interrotto = False
                 while True:
@@ -478,22 +506,20 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
                 raise OSError("copia incompleta")
         except OSError as exc:
             log(f"  saltato ({getattr(exc, 'strerror', None) or exc}): {voce['rel']}")
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+            # Keep partials for recovery; never remove a late collision.
             return False
         try:
+            _impronta_temporaneo(tmp)
             shutil.copystat(da, tmp)
         except OSError:
             pass
     if _interrotto(stop):
         return _temporaneo_interrotto(tmp)
     try:
-        verificata = _impronta(tmp)
+        verificata = _impronta_temporaneo(tmp)
     except OSError:
         return False
-    if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _immutato(tmp, verificata):
+    if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
         log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
         return _temporaneo_interrotto(tmp)
     if prepara:
@@ -501,7 +527,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
-        if _interrotto(stop) or not _immutato(da, originale) or not _immutato(tmp, verificata):
+        if _interrotto(stop) or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
             return _temporaneo_interrotto(tmp)
         try:
             if not _pubblica_senza_sovrascrivere(tmp, a):

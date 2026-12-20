@@ -573,6 +573,60 @@ def prova_alias_non_elimina_file():
         assert os.path.samefile(da, a)
 
 
+def prova_temporaneo_collegato_non_sovrascrive_file():
+    # Hard links work on Windows without symlink privileges.
+    # An old partial can point to a different file of the same size.
+    for tipo in ("hardlink", "symlink") if os.name != "nt" else ("hardlink",):
+        with tempfile.TemporaryDirectory() as d:
+            da = os.path.join(d, "source.mkv")
+            a = os.path.join(d, "dest", "episode.mkv")
+            vittima = os.path.join(d, "existing.mkv")
+            os.makedirs(os.path.dirname(a))
+            tmp = a + ".dd_parziale"
+            with open(da, "wb") as f:
+                f.write(b"AAAA")
+            with open(vittima, "wb") as f:
+                f.write(b"BBBB")
+            os.utime(vittima, (time.time() - 300,) * 2)
+            if tipo == "hardlink":
+                os.link(vittima, tmp)
+            else:
+                os.symlink(vittima, tmp)
+            with patch.object(raccolta, "_stesso_disco", return_value=False):
+                assert not raccolta.trasferisci(_voce(da, a), log=lambda _: None)
+            assert os.path.samefile(vittima, tmp)
+            with open(vittima, "rb") as f:
+                assert f.read() == b"BBBB"
+            with open(da, "rb") as f:
+                assert f.read() == b"AAAA"
+            assert not os.path.lexists(a)
+
+
+def prova_temporaneo_comparso_durante_apertura():
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "source.mkv")
+        a = os.path.join(d, "dest", "episode.mkv")
+        tmp = a + ".dd_parziale"
+        with open(da, "wb") as f:
+            f.write(b"AAAA")
+        open_reale = open
+
+        def collisione(percorso, modo="r", *args, **kwargs):
+            if percorso == tmp and modo in ("wb", "xb"):
+                with open_reale(tmp, "xb") as f:
+                    f.write(b"BBBB")
+            return open_reale(percorso, modo, *args, **kwargs)
+
+        with patch.object(raccolta, "_stesso_disco", return_value=False), \
+                patch("builtins.open", side_effect=collisione):
+            assert not raccolta.trasferisci(_voce(da, a), log=lambda _: None)
+        with open(tmp, "rb") as f:
+            assert f.read() == b"BBBB"
+        with open(da, "rb") as f:
+            assert f.read() == b"AAAA"
+        assert not os.path.lexists(a)
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -591,4 +645,6 @@ if __name__ == "__main__":
     prova_recupero_dopo_pubblicazione()
     prova_recupero_non_riconosce_destinazione_diversa()
     prova_alias_non_elimina_file()
-    print("17 prove Raccolta superate")
+    prova_temporaneo_collegato_non_sovrascrive_file()
+    prova_temporaneo_comparso_durante_apertura()
+    print("19 prove Raccolta superate")

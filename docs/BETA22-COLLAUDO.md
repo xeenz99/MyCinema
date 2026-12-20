@@ -16,7 +16,7 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - [ ] Android S24: navigazione/filtri con rete lenta e recupero; ripetere per intermittenza.
 - [ ] Android S24: PiP Play/Pause, rimozione notifica all'uscita.
 - [ ] Web/mobile: filtri e controlli specifici, layout orizzontale; verificare sincronizzazione con PC senza ripetere prove condivise.
-- [ ] Windows Raccolta: usare copie di prova, verificare collisioni senza perdita, trasferimento interrotto e recupero, acquisizione indipendente durante download.
+- [ ] Windows Raccolta: usare copie di prova, verificare collisioni senza perdita (anche file temporanei collegati o comparsi durante la copia), trasferimento interrotto e recupero, acquisizione indipendente durante download.
 - [ ] Windows Raccolta: verificare carico NVMe/HDD e impatto playback solo con consenso; nessuna interferenza Jellyfin.
 - [ ] Raccolta: Solo Leveling e DAN DA DAN, alias/stagioni, titoli ufficiali e sottotitoli secondo preferenze; numerazione ambigua resta in revisione.
 - [ ] Home: aggiornamento per singola acquisizione confermata, anche prima della fine della coda.

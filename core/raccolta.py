@@ -398,14 +398,16 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
-def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None):
+def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
     if _interrotto(stop):
         return False
     try:
-        originale = _impronta(da)
+        originale = _impronta(da) if identita_attesa is None else _impronta_temporaneo(da)
     except OSError:
+        return False
+    if identita_attesa is not None and originale != identita_attesa:
         return False
     if originale[2] != voce["dimensione"] or os.path.normcase(os.path.abspath(da)) == os.path.normcase(os.path.abspath(a)):
         return False
@@ -785,6 +787,8 @@ def annulla(operazione, stop=None):
                 raise OSError("File diversi o modificati: annullamento non eseguito")
             if _interrotto(stop):
                 raise InterruptedError("Annullamento interrotto")
+            if not _temporaneo_immutato(da, prima) or not _temporaneo_immutato(a, altra):
+                raise OSError("File cambiati prima della cancellazione")
             os.remove(da)
         elif operazione["modo"] == "sposta":
             prima = _impronta_temporaneo(da)
@@ -794,7 +798,7 @@ def annulla(operazione, stop=None):
                 raise OSError("Destinazione del ripristino già presente")
             voce = {"sorgente": da, "destinazione": a, "modo": "sposta",
                     "dimensione": prima[2], "rel": os.path.basename(da)}
-            if not _temporaneo_immutato(da, prima) or not trasferisci(voce, stop=stop):
+            if not _temporaneo_immutato(da, prima) or not trasferisci(voce, stop=stop, identita_attesa=prima):
                 raise OSError("Ripristino non completato")
         else:
             raise OSError("Modalità di annullamento sconosciuta")

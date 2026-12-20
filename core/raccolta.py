@@ -201,8 +201,10 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
     s = s or stato()
     modi = {c["percorso"]: c.get("modo", "sposta") for c in cartelle()}
     pronti, dubbi = [], []
+    verified = getattr(getattr(app, "archivio_media", None), "analisi", None) or ()
     for sorg, file in nuovi(destinazione, s, adesso).items():
-        voci = {v["rel"]: v for v in media.verifica_nomi(sorg, list(file))}
+        voci = {v["rel"]: v for v in media.verifica_nomi(sorg, list(file), stop=stop,
+                                                       serie_verificate=verified)}
         for rel, (dim, p) in file.items():
             v = voci.get(rel)
             base = {"sorgente": p, "rel": rel, "cartella": sorg, "modo": modi.get(sorg, "sposta"), "dimensione": dim}
@@ -660,7 +662,12 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
         return [], list(stato()["da_controllare"].values())
     riusciti = _recupera_acquisizioni(log, dopo)
     s = stato()
-    pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
+    try:
+        pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
+    except InterruptedError:
+        if _interrotto(stop):
+            return riusciti, list(s["da_controllare"].values())
+        raise
     if _interrotto(stop):
         return riusciti, list(s["da_controllare"].values())
     with _blocco:

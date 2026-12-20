@@ -19,6 +19,7 @@ from core import android, impostazioni
 API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
 DURATA = 12 * 3600
+DURATA_VERIFICA = 3600  # Refresh missing metadata at most hourly, not on every observer tick.
 LINGUA = "it-IT"
 
 
@@ -224,7 +225,54 @@ def cerca_serie(nome, anno=None):
     return esatti[0] if len(esatti) == 1 else None
 
 
-def scheda_serie(nome, id_tmdb=None, completa_episodi=False):
+def _verification_data(path, **params):
+    try:
+        return chiama(path, durata=DURATA_VERIFICA, **params)
+    except RuntimeError:
+        # Keep verified metadata if optional recovery fails; do not switch identities.
+        return None
+
+
+def _season_episodes(payload, season):
+    """Accept supplemental metadata only for the same provider season identity."""
+    if not payload or payload.get("season_number") != season["season_number"]:
+        return []
+    if season.get("id") and payload.get("id") != season["id"]:
+        return []
+    episodes = {}
+    for e in payload.get("episodes") or []:
+        number, eid = e.get("episode_number"), e.get("id")
+        if (type(number) is not int or number < 1 or type(eid) is not int or eid < 1
+                or e.get("season_number", season["season_number"]) != season["season_number"]):
+            continue
+        if number in episodes and episodes[number]["id"] != eid:
+            return []
+        episodes[number] = e
+    return list(episodes.values())
+
+
+def _complete_requested_episodes(path, season, episodes, requested):
+    """Refresh only missing requested episodes; never infer equivalent season numbering."""
+    def contains(items):
+        return requested.issubset({e.get("episode_number") for e in items})
+
+    if contains(episodes):
+        return episodes
+    fresh = _season_episodes(_verification_data(path), season)
+    if fresh:
+        episodes = fresh
+    if contains(episodes) or lingua_tmdb() == "en-US":
+        return episodes
+    alternative = _season_episodes(_verification_data(path, language="en-US"), season)
+    by_number = {e.get("episode_number"): e for e in episodes}
+    # Reject the entire alternative if overlapping numbers identify different episodes.
+    if any(e["episode_number"] in by_number and by_number[e["episode_number"]].get("id") != e["id"]
+           for e in alternative):
+        return episodes
+    return episodes + [e for e in alternative if e["episode_number"] not in by_number]
+
+
+def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None):
     """Serie e stagioni nel formato usato dall’analisi della libreria."""
     datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
     sid = id_tmdb if id_tmdb is not None else (
@@ -232,16 +280,35 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False):
     if not sid:
         return None
     d = chiama(f"/tv/{sid}")
-    if not d or (id_tmdb is not None and d.get("id") != sid):
+    if not d or ((id_tmdb is not None or episodi_richiesti) and d.get("id") != sid):
         return None
+    requested = episodi_richiesti or {}
+    if requested and not set(requested).issubset({st.get("season_number") for st in d.get("seasons") or []}):
+        fresh = _verification_data(f"/tv/{sid}")
+        if fresh and fresh.get("id") == sid:
+            d = fresh
+    seasons = d.get("seasons") or []
+    if (requested and lingua_tmdb() != "en-US"
+            and not set(requested).issubset({st.get("season_number") for st in seasons})):
+        alternative = _verification_data(f"/tv/{sid}", language="en-US") or {}
+        if alternative.get("id") == sid:
+            by_number = {st.get("season_number"): st for st in seasons}
+            candidates = alternative.get("seasons") or []
+            if not any(st.get("season_number") in by_number
+                       and by_number[st["season_number"]].get("id") != st.get("id") for st in candidates):
+                seasons = seasons + [st for st in candidates if st.get("season_number") in requested
+                                     and st["season_number"] not in by_number and type(st.get("id")) is int
+                                     and st["id"] > 0]
     episodi = []
-    for st in d.get("seasons", []):
+    for st in seasons:
         n = st.get("season_number")
         if not n:   # stagione 0 = speciali
             continue
         percorso = f"/tv/{sid}/season/{n}"
         s = chiama(percorso) or {}
-        voci = s.get("episodes") or []
+        voci = _season_episodes(s, st) if n in requested else s.get("episodes") or []
+        if n in requested:
+            voci = _complete_requested_episodes(percorso, st, voci, requested[n])
         # Le traduzioni italiane possono omettere la trama o il fotogramma
         # anche quando l'episodio è già pubblicato. Recupera i campi disponibili
         # dalla stessa stagione TMDB, indipendentemente dai file sul PC.
@@ -275,6 +342,7 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False):
     reti = d.get("networks") or []
     return {
         "id": sid, "name": d.get("name") or nome, "akas": [{"name": d.get("original_name", "")}],
+        "stagioni_dichiarate": [st["season_number"] for st in seasons if st.get("season_number")],
         "status": d.get("status"), "stato_it": STATI.get(d.get("status"), d.get("status", "")),
         "genres": [g["name"] for g in d.get("genres", [])], "rating": {"average": round(d.get("vote_average") or 0, 1)
                                                                        or None},

@@ -33,6 +33,136 @@ class ProveIdentificazione(unittest.TestCase):
         with patch.object(tmdb, "chiama", return_value={"results": [spin_off, originale]}):
             self.assertEqual([v["id"] for v in tmdb.risultati_identificazione("tv", "Attack on Titan")], [72, 71])
 
+    def test_collection_reuses_verified_alias_and_library_identity(self):
+        identificazioni.ricorda_gruppi_serie(
+            {"101": {"principale": "Solo Leveling", "nomi": ["Solo Leveling", "Ore dake Level Up na Ken"]}}, {})
+        files = ["Ore dake Level Up na Ken S01E01.mkv", "Ore dake Level Up na Ken S01E02.mkv",
+                 "Dan Da Dan S02E01.mkv"]
+        archive = [{"nome": "DAN DA DAN", "info": {"fonte": "tmdb", "id": 202, "nome": "DAN DA DAN"}}]
+
+        def lookup(name, id_tmdb=None, episodi_richiesti=None):
+            self.assertIn(id_tmdb, (101, 202))
+            episodes = [{"season": 1 if id_tmdb == 101 else 2, "number": i} for i in (1, 2)]
+            self.assertEqual(episodi_richiesti, {1: {1, 2}} if id_tmdb == 101 else {2: {1}})
+            return {"id": id_tmdb, "name": name, "anime": True, "_embedded": {"episodes": episodes}}
+
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(tmdb, "scheda_serie", side_effect=lookup) as provider,
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}),
+              patch.object(media, "_salva_cache"), patch.object(media, "italiano", return_value=False)):
+            result = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
+        self.assertEqual(provider.call_count, 2)
+        self.assertEqual(len(result), 3)
+        self.assertTrue(all(v["stato"] == media.SICURO for v in result))
+
+    def test_collection_conflicting_alias_stays_manual(self):
+        identificazioni.ricorda_gruppi_serie(
+            {"101": {"principale": "Shared Alias", "nomi": ["Shared Alias", "Title A"]}}, {})
+        archive = [{"nome": "Shared Alias", "info": {"fonte": "tmdb", "id": 202}}]
+        files = ["Shared Alias S01E01.mkv"]
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie") as provider,
+              patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}),
+              patch.object(media, "_salva_cache"), patch.object(media, "italiano", return_value=False)):
+            [record] = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
+            self.assertEqual(record["stato"], media.CONTROLLARE)
+            self.assertIn("più identificazioni", record["motivo"])
+            provider.assert_not_called()
+            identificazioni.salva("serie", "Shared Alias", 303)
+            provider.return_value = {"id": 303, "name": "Shared Alias", "_embedded": {"episodes": [
+                {"season": 1, "number": 1}]}}
+            [record] = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
+            self.assertEqual(record["stato"], media.SICURO)
+            provider.assert_called_once_with("Shared Alias", id_tmdb=303, episodi_richiesti={1: {1}})
+
+    def test_collection_recovers_requested_season_and_missing_episode(self):
+        season1 = {"id": 10, "season_number": 1}
+        season2 = {"id": 20, "season_number": 2}
+        e1 = {"id": 201, "episode_number": 1, "season_number": 2, "name": "One"}
+        e2 = {"id": 202, "episode_number": 2, "season_number": 2, "name": "Two"}
+        detail = {"id": 100, "name": "Example", "seasons": [season1]}
+        calls = []
+
+        def api(path, **params):
+            calls.append((path, params))
+            if path == "/tv/100":
+                return dict(detail, seasons=[season1, season2]) if "durata" in params else detail
+            if path.endswith("/season/1"):
+                return dict(season1, episodes=[{"id": 111, "episode_number": 1, "season_number": 1}])
+            if path.endswith("/season/2"):
+                return dict(season2, episodes=[e1, e2] if params.get("language") == "en-US" else [e1])
+            raise AssertionError(path)
+
+        with (patch.object(tmdb, "chiama", side_effect=api),
+              patch.object(tmdb, "lingua_tmdb", return_value="it-IT")):
+            result = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={2: {1, 2}})
+        self.assertEqual(media._episodi_online(result), {1: {1}, 2: {1, 2}})
+        self.assertEqual(calls.count(("/tv/100/season/1", {})), 1)
+        self.assertIn(("/tv/100", {"durata": tmdb.DURATA_VERIFICA}), calls)
+        self.assertIn(("/tv/100/season/2", {"language": "en-US", "durata": tmdb.DURATA_VERIFICA}), calls)
+
+    def test_collection_recovers_only_same_series_alternative_season(self):
+        season1 = {"id": 10, "season_number": 1}
+        season2 = {"id": 20, "season_number": 2}
+        detail = {"id": 100, "name": "Example", "seasons": [season1]}
+        for alternative in (
+            dict(detail, seasons=[season1, season2]),
+            dict(detail, id=999, seasons=[season1, season2]),
+            dict(detail, seasons=[dict(season1, id=99), season2]),
+        ):
+            def api(path, **params):
+                if path == "/tv/100":
+                    return alternative if params.get("language") == "en-US" else detail
+                season = season1 if path.endswith("/season/1") else season2
+                return dict(season, episodes=[{"id": season["id"] + 1, "episode_number": 1,
+                                               "season_number": season["season_number"]}])
+            with (patch.object(tmdb, "chiama", side_effect=api),
+                  patch.object(tmdb, "lingua_tmdb", return_value="it-IT")):
+                sc = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={2: {1}})
+            expected = [1, 2] if alternative["id"] == 100 and alternative["seasons"][0] == season1 else [1]
+            self.assertEqual(sc["stagioni_dichiarate"], expected)
+            self.assertEqual(sorted(media._episodi_online(sc)), expected)
+
+    def test_collection_never_guesses_episode_number_or_accepts_conflicting_provider_data(self):
+        season = {"id": 10, "season_number": 1}
+        e1 = {"id": 101, "episode_number": 1, "season_number": 1}
+        e2 = {"id": 102, "episode_number": 2, "season_number": 1}
+        detail = {"id": 100, "name": "Dan Da Dan", "seasons": [season]}
+        for alternative in (
+            {"id": 11, "season_number": 1, "episodes": [e1, e2]},  # wrong season ID
+            dict(season, episodes=[dict(e1, id=999), e2]),  # conflicting overlap
+            dict(season, episodes=[e1, dict(e2, season_number=2)]),  # wrong episode season
+        ):
+            def api(path, **params):
+                if path == "/tv/100":
+                    return detail
+                if path.endswith("/season/1"):
+                    return alternative if params.get("language") == "en-US" else dict(season, episodes=[e1])
+                raise AssertionError(path)
+            with (patch.object(tmdb, "chiama", side_effect=api),
+                  patch.object(tmdb, "lingua_tmdb", return_value="it-IT")):
+                result = tmdb.scheda_serie("Dan Da Dan", id_tmdb=100, episodi_richiesti={1: {2}, 2: {1}})
+            self.assertEqual(media._episodi_online(result), {1: {1}})
+            self.assertEqual(result["stagioni_dichiarate"], [1])
+        # A provider using one season with 24 episodes must not silently map S02E01 to S01E13.
+        sc = {"id": 100, "name": "Dan Da Dan", "stagioni_dichiarate": [1], "_embedded": {
+            "episodes": [{"season": 1, "number": i} for i in range(1, 25)]}}
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value=sc),
+              patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}),
+              patch.object(media, "_salva_cache"), patch.object(media, "italiano", return_value=False)):
+            [record] = media.verifica_nomi(str(self.radice), ["Dan Da Dan S02E01.mkv"], serie_verificate=[])
+        self.assertEqual(record["stato"], media.CONTROLLARE)
+        self.assertEqual(record["stagione"], 2)
+        self.assertIn("numerazione", record["motivo"])
+
+
     def test_serie_anime_corregge_metadati_preservando_file_e_storico(self):
         storia = self.radice / "visti.json"
         storia.write_bytes(b'{"campione":"da conservare"}')

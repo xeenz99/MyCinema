@@ -681,7 +681,28 @@ def _episodi_online(scheda):
     return out
 
 
-def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
+def _verified_series_index(series):
+    """Reuse exact aliases of verified TMDB identities; conflicting IDs stay ambiguous."""
+    index = {}
+
+    def add(name, sid):
+        key = tmdb._nome_identificazione(name)
+        if key and type(sid) is int and sid > 0:
+            index.setdefault(key, set()).add(sid)
+
+    for sid, group in identificazioni.gruppi_serie().items():
+        for name in group["nomi"]:
+            add(name, int(sid))
+    for item in series:
+        info = item.get("info") or {}
+        if info.get("fonte") != "tmdb" or item.get("riconciliazione_incerta"):
+            continue
+        for name in (item.get("nome"), info.get("nome"), *item.get("alias", [])):
+            add(name, info.get("id"))
+    return index
+
+
+def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, serie_verificate=None):
     """Per ogni file riconosciuto: nome nuovo e quanto è sicuro.
 
     «sicuro» solo se la serie esiste online e quella stagione e quell'episodio esistono davvero
@@ -694,6 +715,17 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
     mappa = catalogo.nuovi_nomi_cartella(cartella, percorsi, titoli, online=False)
     cache = _carica_cache()
     schede, fissate = {}, set()
+    # Collection only: reuse the read-only library snapshot and check missing metadata once per series.
+    collect = serie_verificate is not None
+    identities = _verified_series_index(serie_verificate) if collect else {}
+    requested = {}
+    if collect:
+        for path in mappa.values():
+            match = RE_EPISODIO_NUOVO.match(path)
+            if match:
+                first, last = int(match.group(5)), int(match.group(6) or match.group(5))
+                requested.setdefault(match.group(2), {}).setdefault(int(match.group(4)), set()).update(
+                    range(first, last + 1))
     voci = []
     for rel in sorted(percorsi):
         _controlla_stop(stop)
@@ -717,13 +749,18 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
                     manuale = identificazioni.leggi("serie", alias) if alias else None
                 if manuale:
                     fissate.add(serie)
-                if manuale or tmdb.attivo():
+                known = identities.get(tmdb._nome_identificazione(serie), set())
+                sid = manuale["id"] if manuale else next(iter(known)) if len(known) == 1 else None
+                if collect and not manuale and len(known) > 1:
+                    # Do not let another provider silently resolve a conflicting saved identity.
+                    schede[serie] = None
+                elif sid or tmdb.attivo():
                     try:
-                        schede[serie] = tmdb.scheda_serie(serie, id_tmdb=manuale["id"] if manuale else None)
+                        kwargs = {"episodi_richiesti": requested.get(serie, {})} if collect else {}
+                        schede[serie] = tmdb.scheda_serie(serie, id_tmdb=sid, **kwargs)
                     except RuntimeError:
-                        # Se TMDB è inaccessibile, TVmaze deve a sua volta trovare un solo titolo esatto.
-                        # Una scelta manuale e un esito TMDB ambiguo non attivano la ricerca di riserva.
-                        ufficiale = None if manuale else catalogo.nome_ufficiale(serie)
+                        # An identified series must not fall back to another provider.
+                        ufficiale = None if sid else catalogo.nome_ufficiale(serie)
                         schede[serie] = _scheda_tvmaze(ufficiale, cache, forza, stop) if ufficiale else None
                 else:
                     ufficiale = catalogo.nome_ufficiale(serie)
@@ -732,14 +769,24 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None):
             sc = schede[serie]
             ep_online = _episodi_online(sc)
             if sc is None:
-                voce.update(stato=CONTROLLARE, motivo="serie non trovata online: controlla il nome")
+                conflict = collect and serie not in fissate and len(identities.get(tmdb._nome_identificazione(serie), set())) > 1
+                voce.update(stato=CONTROLLARE, motivo="più identificazioni per lo stesso titolo: controlla la serie"
+                            if conflict else "serie non trovata online: controlla il nome")
             elif a.get("anime") and sc.get("stato_it") is not None and not sc.get("anime") and serie not in fissate:
                 voce.update(stato=CONTROLLARE, motivo="il risultato TMDB non è un anime")
             elif st not in ep_online:
-                voce.update(stato=CONTROLLARE, motivo=f"online la serie non ha la stagione {st}")
+                if collect:
+                    motivo = (f"dati online della stagione {st} incompleti: controlla gli episodi"
+                              if st in sc.get("stagioni_dichiarate", []) else
+                              f"numerazione della stagione {st} non confermata online: controlla la serie")
+                else:
+                    motivo = f"online la serie non ha la stagione {st}"
+                voce.update(stato=CONTROLLARE, motivo=motivo)
             elif any(n not in ep_online[st] for n in range(primo, ultimo + 1)):
-                voce.update(stato=CONTROLLARE, motivo=f"la stagione {st} online ha {len(ep_online[st])} episodi: "
-                                                      f"E{ultimo:02d} non esiste")
+                missing = next(n for n in range(primo, ultimo + 1) if n not in ep_online[st])
+                motivo = (f"episodio E{missing:02d} non verificato nella stagione {st}: controlla la numerazione"
+                          if collect else f"la stagione {st} online ha {len(ep_online[st])} episodi: E{ultimo:02d} non esiste")
+                voce.update(stato=CONTROLLARE, motivo=motivo)
             if sc is not None and voce["stato"] == SICURO:   # durata ufficiale (per controllare il file)
                 for e in (sc.get("_embedded") or {}).get("episodes") or []:
                     if e.get("season") == st and e.get("number") == primo and e.get("runtime"):

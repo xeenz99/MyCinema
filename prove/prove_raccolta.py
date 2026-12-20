@@ -749,6 +749,31 @@ def prova_coordinatore_attivita_lunga():
         attivita.finisci(i)
 
 
+def prova_progressi_jellyfin():
+    from core import streaming
+    progressi = []
+    episodi = [{"Id": "1", "SeriesId": "s"}, {"Id": "2", "SeriesId": "s"}]
+    with patch.object(streaming, "_token", return_value="test"), \
+            patch.object(streaming, "plugin_installati", return_value={streaming.NOME_PLUGIN_SIGLA: {}}), \
+            patch.object(streaming, "_id_utente", return_value="test"), \
+            patch.object(streaming, "_richiesta", side_effect=[{"Items": episodi}, [], OSError("test")]):
+        assert streaming.correggi_sigle(avanzamento=progressi.append) == 0
+    assert progressi == ["Controllati 1/2 episodi", "Controllati 2/2 episodi"]
+
+
+def prova_progressi_telefono_coordinatore():
+    from core import attivita, coordinatore
+    with patch.object(time, "monotonic", return_value=100):
+        i = attivita.inizia("Telefono: test")
+        attivita.dettaglio(i, "1", 0.1)
+    try:
+        with patch.object(time, "monotonic", return_value=101 + coordinatore.BLOCCATO_DOPO_S):
+            attivita.dettaglio(i, "1", 0.101)
+            assert "Telefono: test" in coordinatore.lavori_pesanti()
+    finally:
+        attivita.finisci(i)
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -774,4 +799,6 @@ if __name__ == "__main__":
     prova_annulla_identita_storica()
     prova_trasferimento_identita_attesa()
     prova_coordinatore_attivita_lunga()
-    print("24 prove Raccolta superate")
+    prova_progressi_jellyfin()
+    prova_progressi_telefono_coordinatore()
+    print("26 prove Raccolta superate")

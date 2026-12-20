@@ -88,6 +88,33 @@ class ProveNuovoTentativoChiusura(unittest.TestCase):
 
 
 class ProveCicloVita(unittest.TestCase):
+    def test_annulla_ui_worker_error_and_shutdown(self):
+        for errore, chiudi in ((None, False), (OSError("collision"), False),
+                               (None, True)):
+            pagina = mock.Mock()
+            pagina.app = AppFinto()
+            pagina.app.stato = mock.Mock()
+            pagina.lavorando = False
+            pagina.winfo_exists.return_value = True
+            with (mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as avvia,
+                  mock.patch.object(raccolta, "annulla", side_effect=errore) as annulla,
+                  mock.patch.object(pagine_media.messagebox, "showerror") as dialogo,
+                  mock.patch.object(pagine_media, "archivio")):
+                op = {"nuovo": "episode.mkv"}
+                pagine_media.PaginaRaccolta._annulla(pagina, op)
+                annulla.assert_not_called()
+                pagine_media.PaginaRaccolta._annulla(pagina, op)
+                avvia.assert_called_once()
+                avvia.call_args.args[2]()
+                annulla.assert_called_once_with(op, stop=pagina.app._chiusura)
+                callback = pagina.after.call_args.args[1]
+                if chiudi:
+                    pagina.app._chiusura.set()
+                callback()
+                self.assertEqual(dialogo.call_count, int(errore is not None and not chiudi))
+                self.assertEqual(pagina.app.stato.call_count, int(errore is None and not chiudi))
+                self.assertEqual(pagina.mostra.call_count, int(not chiudi))
+
     def test_notifica_non_invia_se_app_chiusa(self):
         stop = threading.Event()
         stop.set()

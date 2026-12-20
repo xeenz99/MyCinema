@@ -32,15 +32,18 @@ def lavori_pesanti():
     import logging
     import time
     ora = time.time()
+    monotono = time.monotonic()
     out = []
     for v in attivita.adesso()[0]:
         if not v["testo"].startswith(PESANTI):
             continue
-        if ora - v.get("inizio", ora) > BLOCCATO_DOPO_S:
+        inattivo = (monotono - v["ultimo_progresso"] if "ultimo_progresso" in v
+                    else ora - v.get("inizio", ora))
+        if inattivo > BLOCCATO_DOPO_S:
             if (v["testo"], v["inizio"]) not in _segnalati:
                 _segnalati.add((v["testo"], v["inizio"]))
-                logging.warning("«%s» è in corso da %d min: probabilmente bloccato, non fermo più gli altri lavori",
-                                v["testo"], (ora - v["inizio"]) // 60)
+                logging.warning("«%s» non segnala progressi da %d min: probabilmente bloccato, non fermo più gli altri lavori",
+                                v["testo"], inattivo // 60)
             continue
         out.append(v["testo"])
     return out

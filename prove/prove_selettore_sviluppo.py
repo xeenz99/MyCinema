@@ -656,6 +656,75 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertTrue(all(not report["excluded_groups"] for report in web.values()))
             self.assertEqual(piano_git(base, head, cwd=root), (piano, percorsi))
 
+    def test_a8_confronto_revisioni_singole_e_miste(self):
+        from prove.selettore_sviluppo import (
+            confronto_ast_git, confronto_web_git, dipendenze_moduli_git,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Prova", "-c",
+                     "user.email=prova@example.invalid", *args],
+                    cwd=root, stderr=subprocess.PIPE, timeout=30,
+                ).decode("utf-8").strip()
+            def write(path, content):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(content, encoding="utf-8")
+            git("init", "-q")
+            write("core/player.py", "def play():\n return 1\n")
+            write("prove/prove_player.py", "from core.player import play\n")
+            write("ui_web/app.js", "function api() { return 1; }\n")
+            write("ui_web/app.css", ".bp { color: red; }\n")
+            git("add", "-A")
+            git("commit", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            write("core/player.py", "def play():\n return 2\n")
+            write("ui_web/app.js", "function api() { return 2; }\n")
+            write("ui_web/app.css", ".bp { color: blue; }\n")
+            git("add", "-A")
+            git("commit", "-m", "head")
+            head = git("rev-parse", "HEAD")
+            for paths in (["core/player.py"], ["ui_web/app.js"], ["ui_web/app.css"]):
+                with self.subTest(paths=paths):
+                    git("checkout", "--detach", base)
+                    git("checkout", head, "--", *paths)
+                    git("commit", "-m", "single")
+                    single = git("rev-parse", "HEAD")
+                    plan, changed = piano_git(base, single, cwd=root)
+                    self.assertEqual(changed, paths)
+                    self.assertEqual(plan, seleziona(paths))
+                    run_real = subprocess.run
+                    with patch("prove.selettore_sviluppo.subprocess.run",
+                               side_effect=lambda *a, **kw: run_real(*a, cwd=root, **kw)):
+                        if paths[0].endswith(".py"):
+                            self.assertEqual(confronto_ast_git(base, single, changed)[paths[0]]["changed"], ["play"])
+                            self.assertIn("prove.prove_player", dipendenze_moduli_git(base, single, changed)["tests"])
+                        else:
+                            report = confronto_web_git(base, single, changed)[paths[0]]
+                            self.assertIn("api" if paths[0].endswith(".js") else ".bp", report["shared_candidates"])
+                            self.assertEqual(report["excluded_groups"], [])
+                    self.assertEqual(piano_git(base, single, cwd=root), (plan, changed))
+            git("checkout", "--detach", head)
+            write("core/player.py", "def unrelated():\n return 3\n")
+            piano, percorsi = piano_git(base, head, cwd=root)
+            self.assertEqual(set(percorsi), {"core/player.py", "ui_web/app.js", "ui_web/app.css"})
+            self.assertEqual(piano, seleziona(percorsi))
+            run_real = subprocess.run
+            def run_local(*args, **kwargs):
+                return run_real(*args, cwd=root, **kwargs)
+            with patch("prove.selettore_sviluppo.subprocess.run", side_effect=run_local):
+                ast_report = confronto_ast_git(base, head, percorsi)
+                modules = dipendenze_moduli_git(base, head, percorsi)
+                web = confronto_web_git(base, head, percorsi)
+            self.assertEqual(ast_report["core/player.py"]["changed"], ["play"])
+            self.assertIn("prove.prove_player", modules["tests"])
+            self.assertIn("api", web["ui_web/app.js"]["shared_candidates"])
+            self.assertIn(".bp", web["ui_web/app.css"]["shared_candidates"])
+            self.assertTrue(all(not report["excluded_groups"] for report in web.values()))
+            self.assertEqual(piano_git(base, head, cwd=root), (piano, percorsi))
+
     def test_web_shadow_git_reale_revisioni_immutabili(self):
         from prove.selettore_sviluppo import confronto_web_git
         with tempfile.TemporaryDirectory() as tmp:

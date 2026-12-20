@@ -164,6 +164,85 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertEqual(media._episodi_online(result), {1: {1}})
         self.assertEqual(result["_embedded"]["episodes"][0]["name"], "One")
 
+    def test_verified_alternative_tv_order_keeps_canonical_collection_paths(self):
+        season = {"id": 10, "season_number": 1, "episode_count": 24}
+        episodes = [{"id": 1000 + n, "season_number": 1, "episode_number": n,
+                     "name": f"Official title {n}", "runtime": 24} for n in range(1, 25)]
+        groups = [{"order": i, "episodes": [dict(e, order=j, show_id=100)
+                   for j, e in enumerate(episodes[i * 12:(i + 1) * 12])]} for i in range(2)]
+
+        def api(path, **params):
+            if path == "/tv/100":
+                return {"id": 100, "name": "Example", "seasons": [season]}
+            if path == "/tv/100/season/1":
+                return dict(season, episodes=episodes)
+            if path == "/tv/100/episode_groups":
+                return {"results": [{"id": "tv-order", "type": 7}]}
+            if path == "/tv/episode_group/tv-order":
+                return {"id": "tv-order", "type": 7, "groups": groups}
+            raise AssertionError(path)
+
+        archive = [{"nome": "Example", "info": {"fonte": "tmdb", "id": 100}}]
+        files = ["Example S02E01.mkv", "Example S02E01.ita.srt"]
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(tmdb, "chiama", side_effect=api),
+              patch.object(tmdb, "lingua_tmdb", return_value="en-US"),
+              patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache"),
+              patch.object(media, "italiano", return_value=True)):
+            sc = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={2: {1}})
+            self.assertEqual(sc["numerazione_alternativa"], {"2x1": [1, 13]})
+            self.assertEqual(media._episodi_online(sc), {1: set(range(1, 25))})
+            records = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
+            self.assertTrue(all(v["stato"] == media.SICURO for v in records))
+            self.assertTrue(all((v["stagione"], v["episodio"]) == (1, 13) for v in records))
+            self.assertTrue(all("Stagione 01/Example - S01E13 - Official title 13" in v["nuovo"]
+                                for v in records))
+            self.assertTrue(next(v for v in records if v["sottotitolo"])["nuovo"].endswith(".ita.srt"))
+            with patch.object(media, "italiano", return_value=False):
+                [record] = media.verifica_nomi(str(self.radice), ["Example S02E01.mkv"],
+                                               serie_verificate=archive)
+                self.assertEqual(record["stato"], media.SICURO)
+                self.assertIn("Stagione 01/Example - S01E13", record["nuovo"])
+            for evidence in ({"locale": {2: {1: "existing.mkv"}}},
+                             {"stagioni": {2: {"visti": [1]}}}, {"visti_archiviati": 1}):
+                with self.subTest(evidence=evidence):
+                    [record] = media.verifica_nomi(str(self.radice), [files[0]],
+                                                   serie_verificate=[dict(archive[0], **evidence)])
+                    self.assertEqual(record["stato"], media.CONTROLLARE)
+                    self.assertEqual((record["stagione"], record["episodio"]), (2, 1))
+
+    def test_alternate_order_rejects_duplicate_wrong_series_and_competing_ids(self):
+        canonical = {(1, n): 100 + n for n in range(1, 5)}
+        episodes = [{"id": 100 + n, "season_number": 1, "episode_number": n, "show_id": 100}
+                    for n in range(1, 5)]
+        def detail(gid, order):
+            return {"id": gid, "type": 7, "groups": [
+                {"order": i, "episodes": [dict(episodes[n], order=j) for j, n in enumerate(pair)]}
+                for i, pair in enumerate(order)]}
+
+        good = detail("first", [(0, 1), (2, 3)])
+        wrong_series = detail("first", [(0, 1), (2, 3)])
+        wrong_series["groups"][1]["episodes"][0]["show_id"] = 999
+        duplicate = detail("first", [(0, 1), (1, 3)])
+        conflict = detail("second", [(0, 1), (3, 2)])
+        for candidate in (good, wrong_series, duplicate):
+            with self.subTest(candidate=candidate):
+                def api(path, **params):
+                    if path == "/tv/100/episode_groups":
+                        return {"results": [{"id": "first", "type": 7}]}
+                    return candidate
+                with patch.object(tmdb, "_verification_data", side_effect=api):
+                    result = tmdb._verified_alternate_order(100, canonical, {2: {1}})
+                self.assertEqual(result, {"2x1": [1, 3]} if candidate is good else {})
+
+        def competing(path, **params):
+            if path == "/tv/100/episode_groups":
+                return {"results": [{"id": "first", "type": 7}, {"id": "second", "type": 7}]}
+            return good if path.endswith("/first") else conflict
+        with patch.object(tmdb, "_verification_data", side_effect=competing):
+            self.assertEqual(tmdb._verified_alternate_order(100, canonical, {2: {1}}), {})
+
     def test_collection_recovers_only_same_series_alternative_season(self):
         season1 = {"id": 10, "season_number": 1}
         season2 = {"id": 20, "season_number": 2}

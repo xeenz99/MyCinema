@@ -111,7 +111,7 @@ Read only the roadmap relevant to the active task.
 | Session | Scope |
 |---|---|
 | 1 | P1 player seek/session PC/S24; merge overlapping P2.08/P4.05 and relevant P1.07/P1.08 acceptance only |
-| 2 | P1 Solo Leveling and DAN DA DAN metadata/season identity; partial provider refresh preservation implemented, CI pending; verified alternate ordering and Collection review persistence still open |
+| 2 | P1 Solo Leveling and DAN DA DAN metadata/season identity; partial provider refresh validated; verified alternate-order Collection lookup implemented (canonical destinations, display/history unchanged), CI pending; actual provider evidence, alternate display and Collection review persistence remain open |
 | 3 | Android media notification, navigation/filter flashes, offline Home; merge relevant P2.06/P2.14/P2.09/P2.12 work only where directly overlapping |
 | 4 | Back placement/style, compact seasons, Visto scroll; merge overlapping Home 2.0 scroll acceptance and calendar/series season presentation requirements, retain distinct redesign/calendar work |
 | 5 | Genre filter after corrective acceptance; automated-only safety coverage review and isolated restore |

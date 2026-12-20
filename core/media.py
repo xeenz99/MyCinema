@@ -702,6 +702,42 @@ def _verified_series_index(series):
     return index
 
 
+def _collection_canonical_range(sc, snapshot, season, first, last):
+    """Translate a verified alternate range into the established catalog numbering."""
+    mapping = sc.get("numerazione_alternativa") or {}
+    if not mapping:
+        return None
+    current = [(season, n) for n in range(first, last + 1)]
+    target = [tuple(mapping.get(f"{st}x{n}", ())) for st, n in current]
+    if not all(len(p) == 2 for p in target):
+        return None
+    canonical = _episodi_online(sc)
+    if any(n not in canonical.get(st, set()) for st, n in target):
+        return None
+    if len({st for st, _ in target}) != 1 or [n for _, n in target] != list(
+            range(target[0][1], target[0][1] + len(target))):
+        return None
+    # A library already using a different numbering scheme needs explicit review,
+    # not a second copy filed under new coordinates.
+    for item in snapshot:
+        info = item.get("info") or {}
+        if info.get("fonte") == "tmdb" and info.get("id") == sc.get("id"):
+            if (item.get("visti_archiviati") or item.get("riconciliazione_incerta")
+                    or any(n not in canonical.get(st, set()) for st, episodes in item.get("locale", {}).items()
+                           for n in episodes)
+                    or any(n not in canonical.get(st, set()) for st, state in item.get("stagioni", {}).items()
+                           for n in state.get("visti", []))):
+                return None
+    return target[0][0], target[0][1], target[-1][1]
+
+
+def _replace_episode_coordinates(path, match, season, first, last):
+    """Keep the original title, language suffix and extension when official titles are disabled."""
+    code = f"S{season:02d}E{first:02d}" + (f"-E{last:02d}" if last != first else "")
+    return (path[:match.start(3)] + f"{season:02d}" + path[match.end(3):match.start(4) - 1]
+            + code + path[match.end():])
+
+
 def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, serie_verificate=None):
     """Per ogni file riconosciuto: nome nuovo e quanto è sicuro.
 
@@ -770,6 +806,13 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 _controlla_stop(stop)
             sc = schede[serie]
             ep_online = _episodi_online(sc)
+            if (collect and sc is not None
+                    and any(n not in ep_online.get(st, set()) for n in range(primo, ultimo + 1))):
+                mapped = _collection_canonical_range(sc, serie_verificate, st, primo, ultimo)
+                if mapped:
+                    st, primo, ultimo = mapped
+                    nuovo = _replace_episode_coordinates(nuovo, m, st, primo, ultimo)
+                    voce.update(stagione=st, episodio=primo, nuovo=nuovo)
             if sc is None:
                 conflict = collect and serie not in fissate and len(identities.get(tmdb._nome_identificazione(serie), set())) > 1
                 voce.update(stato=CONTROLLARE, motivo="più identificazioni per lo stesso titolo: controlla la serie"

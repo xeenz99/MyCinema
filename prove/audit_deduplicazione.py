@@ -69,7 +69,7 @@ def run(modules, coverage_enabled=False):
     return data
 
 
-def compare(coverage_enabled=False):
+def compare(coverage_enabled=False, repeat_baseline=False):
     sys.path.insert(0, str(ROOT))
     from prove.selettore_sviluppo import prove_selezionate, seleziona
     full, _ = prove_selezionate([], seleziona([], manuale=True), ROOT)
@@ -77,6 +77,18 @@ def compare(coverage_enabled=False):
         raise RuntimeError("Expected modules missing from full plan")
     remaining = [m for m in full if m not in MODULES]
     original = run(full, coverage_enabled)
+    if repeat_baseline:
+        repeated = run(full, coverage_enabled)
+        for key in ('ids', 'skips', 'expected_failures'):
+            if collections.Counter(original[key]) != collections.Counter(repeated[key]):
+                raise RuntimeError('Baseline outcome mismatch: ' + key)
+        first = {(p, tuple(a)) for p, values in original['coverage'].items() for a in values}
+        second = {(p, tuple(a)) for p, values in repeated['coverage'].items() for a in values}
+        print(json.dumps({'baseline_missing': sorted(first-second), 'baseline_extra': sorted(second-first)}, indent=2))
+        if not first or first != second:
+            raise RuntimeError('Baseline coverage is not stable')
+        print('Baseline coverage matched:', len(first))
+        return
     dedicated = [run([m], coverage_enabled) for m in MODULES]
     candidate = run(remaining, coverage_enabled)
     def counts(rows, key):
@@ -115,10 +127,13 @@ if __name__ == "__main__":
     parser.add_argument("--worker", nargs="+")
     parser.add_argument("--compare", action="store_true")
     parser.add_argument("--coverage", action="store_true", help="Compare core Python branch arcs (requires coverage.py)")
+    parser.add_argument("--repeat-baseline", action="store_true", help="Compare two unchanged full executions")
     args = parser.parse_args()
+    if args.repeat_baseline and not (args.compare and args.coverage):
+        parser.error("--repeat-baseline requires --compare --coverage")
     if args.worker:
         sys.exit(worker(args.worker, args.coverage))
     if args.compare:
-        compare(args.coverage)
+        compare(args.coverage, args.repeat_baseline)
     else:
         parser.error("Explicit --compare required")

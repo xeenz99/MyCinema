@@ -754,9 +754,11 @@ def ignora(voce):
         salva_stato(s)
 
 
-def annulla(operazione):
+def annulla(operazione, stop=None):
     """Undo only a recorded operation; retain files and history on uncertainty."""
     with _in_corso, _blocco:
+        if _interrotto(stop):
+            raise InterruptedError("Annullamento interrotto")
         s = stato()
         if operazione not in s["storico"]:
             raise OSError("Operazione non presente nello storico")
@@ -767,10 +769,12 @@ def annulla(operazione):
                 raise OSError("Ripristino duplicato da verificare manualmente")
         elif operazione["modo"] == "copia":
             prima, altra = _impronta_temporaneo(da), _impronta_temporaneo(a)
-            if (prima[:2] == altra[:2] or not _file_identici(da, a)
+            if (prima[:2] == altra[:2] or not _file_identici(da, a, stop)
                     or not _temporaneo_immutato(da, prima)
                     or not _temporaneo_immutato(a, altra)):
                 raise OSError("File diversi o modificati: annullamento non eseguito")
+            if _interrotto(stop):
+                raise InterruptedError("Annullamento interrotto")
             os.remove(da)
         elif operazione["modo"] == "sposta":
             prima = _impronta_temporaneo(da)
@@ -778,7 +782,7 @@ def annulla(operazione):
                 raise OSError("Destinazione del ripristino già presente")
             voce = {"sorgente": da, "destinazione": a, "modo": "sposta",
                     "dimensione": prima[2], "rel": os.path.basename(da)}
-            if not _temporaneo_immutato(da, prima) or not trasferisci(voce):
+            if not _temporaneo_immutato(da, prima) or not trasferisci(voce, stop=stop):
                 raise OSError("Ripristino non completato")
         else:
             raise OSError("Modalità di annullamento sconosciuta")

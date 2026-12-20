@@ -20,7 +20,13 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - [ ] Windows Raccolta: verificare carico NVMe/HDD e impatto playback solo con consenso; nessuna interferenza Jellyfin.
 - [ ] Raccolta: Solo Leveling e DAN DA DAN, alias/stagioni, titoli ufficiali e sottotitoli secondo preferenze; numerazione ambigua resta in revisione.
 - [ ] Home: aggiornamento per singola acquisizione confermata, anche prima della fine della coda.
-- [ ] Sessione 7: backup separato verificato, gate invariato 12/12, migrazioni/rollback 1.7.3/1.7.9/latest, installer/APK, esclusione AI Doctor e verifica pacchetti.
+- [ ] Windows Raccolta: Annulla su copie di prova, collisioni, richieste ripetute e chiusura controllata; nessun file originale coinvolto.
+- [x] Sessione 7: backup pre-beta riuscito e cartella presente su volume separato; integrità e ripristino non ancora verificati.
+- [ ] Sessione 7: gate invariato 12/12, migrazioni/rollback 1.7.3/1.7.9/latest, installer/APK, esclusione AI Doctor e verifica pacchetti.
+
+## Package acceptance (before release)
+- Inspect actual Windows installer payload and APK contents; AI Doctor must not be included. Verify hashes, expected signing status and version; retain evidence. Build configuration alone is not proof of exclusion.
+- Keep integrated mandatory gate unchanged; no merge or release without authorization.
 
 ## Evidence
 Mandatory targeted CI: [session 1–2](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [session 3](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [session 4](https://github.com/xeenz99/MyCinema/actions/runs/50618046938), [session 5 final](https://github.com/xeenz99/MyCinema/actions/runs/50625488380). Recorded as successful in checkpoint; skipped jobs are not passes. Physical acceptance pending. No release authorization.

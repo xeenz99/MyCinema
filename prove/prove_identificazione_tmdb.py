@@ -163,6 +163,120 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertIn("numerazione", record["motivo"])
 
 
+    def test_collection_pending_files_receive_verified_official_titles(self):
+        from core import raccolta
+        import time
+
+        source, dest = self.radice / "download", self.radice / "library"
+        source.mkdir()
+        dest.mkdir()
+        files = {"Alias S01E01.mkv": b"one", "Alias S01E02.mkv": b"two",
+                 "Alias S01E02.ita.srt": b"subtitle"}
+        now = time.time()
+        for name, data in files.items():
+            path = source / name
+            path.write_bytes(data)
+            os.utime(path, (now - 600, now - 600))
+        identificazioni.ricorda_gruppi_serie(
+            {"100": {"principale": "Official Series", "nomi": ["Official Series", "Alias"]}}, {})
+        season = {"id": 10, "season_number": 1}
+        e1 = {"id": 101, "episode_number": 1, "season_number": 1, "name": "Titolo ufficiale"}
+        e2 = {"id": 102, "episode_number": 2, "season_number": 1, "name": "Episodio 2"}
+        detail = {"id": 100, "name": "Official Series", "seasons": [season], "origin_country": ["JP"],
+                  "genres": [{"id": 16, "name": "Animation"}]}
+        calls = []
+
+        def api(path, **params):
+            calls.append((path, params))
+            if path == "/tv/100":
+                return detail
+            if path == "/tv/100/season/1":
+                if params.get("language") == "en-US":
+                    return dict(season, episodes=[dict(e1, name="English One"),
+                                                  dict(e2, name="Official English Two")])
+                return dict(season, episodes=[e1, e2])
+            raise AssertionError(path)
+
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(raccolta, "_file_stato", return_value=str(self.radice / "raccolta.json")),
+              patch.object(raccolta, "cartelle", return_value=[{"percorso": str(source), "modo": "sposta"}]),
+              patch.object(raccolta, "controlla_contenuto", return_value=""),
+              patch.object(media.impostazioni, "carica", return_value={"nomi_italiani": True}),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),
+              patch.object(tmdb, "chiama", side_effect=api), patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
+            s = raccolta.stato()
+            for name in files:
+                s["da_controllare"][str(source / name)] = {"sorgente": str(source / name), "nuovo": "old name"}
+            raccolta.salva_stato(s)
+            moved, pending = raccolta.raccogli(str(dest), log=lambda _: None, adesso=now)
+            self.assertEqual(len(moved), 3)
+            self.assertEqual(pending, [])
+            self.assertFalse(raccolta.stato()["in_attesa"])
+            self.assertEqual(len(raccolta.stato()["storico"]), 3)
+        target = dest / "Anime" / "Official Series" / "Stagione 01"
+        expected = {"Official Series - S01E01 - Titolo ufficiale.mkv": b"one",
+                    "Official Series - S01E02 - Official English Two.mkv": b"two",
+                    "Official Series - S01E02 - Official English Two.ita.srt": b"subtitle"}
+        self.assertEqual({p.name: p.read_bytes() for p in target.iterdir()}, expected)
+        self.assertEqual(list(source.iterdir()), [])
+        self.assertEqual(calls.count(("/tv/100/season/1", {"language": "en-US", "durata": tmdb.DURATA_VERIFICA})), 1)
+
+    def test_collection_title_recovery_respects_preference_and_episode_identity(self):
+        season = {"id": 10, "season_number": 1}
+        e1 = {"id": 101, "episode_number": 1, "season_number": 1, "name": "Episode 1"}
+        detail = {"id": 100, "name": "Official", "seasons": [season]}
+        calls = []
+
+        def api(path, **params):
+            calls.append((path, params))
+            if path == "/tv/100":
+                return detail
+            if path.endswith("/season/1"):
+                alt = dict(e1, id=999, name="Wrong episode title")
+                return dict(season, episodes=[alt if params.get("language") == "en-US" else e1])
+            raise AssertionError(path)
+
+        archive = [{"nome": "Alias", "info": {"fonte": "tmdb", "id": 100}}]
+        with (patch.object(catalogo, "_file_correzioni", return_value=str(self.radice / "correzioni.json")),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),
+              patch.object(tmdb, "chiama", side_effect=api), patch.object(tmdb, "salva_cache"),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache"),
+              patch.object(media.impostazioni, "carica", return_value={"nomi_italiani": False}) as settings):
+            [record] = media.verifica_nomi(str(self.radice), ["Alias S01E01 - Local title.mkv"],
+                                           serie_verificate=archive)
+            self.assertEqual(record["nuovo"], "Serie TV/Alias/Stagione 01/Alias - S01E01 - Local title.mkv")
+            self.assertFalse(any(params for _, params in calls))
+            settings.return_value = {"nomi_italiani": True}
+            calls.clear()
+            [record] = media.verifica_nomi(str(self.radice), ["Alias S01E01 - Local title.mkv"],
+                                           serie_verificate=archive)
+            self.assertEqual(record["stato"], media.SICURO)
+            self.assertEqual(record["nuovo"], "Serie TV/Official/Stagione 01/Official - S01E01 - Local title.mkv")
+            self.assertTrue(any(params.get("language") == "en-US" for _, params in calls))
+            calls.clear()
+            [record] = media.verifica_nomi(str(self.radice), ["Alias S01E01 - Local title.mkv"], titoli=False,
+                                           serie_verificate=archive)
+            self.assertEqual(record["nuovo"], "Serie TV/Official/Stagione 01/Official - S01E01.mkv")
+            self.assertFalse(any(params for _, params in calls))
+            calls.clear()
+
+            def refreshed(path, **params):
+                calls.append((path, params))
+                if path == "/tv/100":
+                    return detail
+                self.assertNotEqual(params.get("language"), "en-US")
+                return dict(season, episodes=[dict(e1, name="Titolo recuperato") if "durata" in params else e1])
+
+            with patch.object(tmdb, "chiama", side_effect=refreshed):
+                [record] = media.verifica_nomi(str(self.radice), ["Alias S01E01 - Local title.mkv"],
+                                               serie_verificate=archive)
+            self.assertEqual(record["nuovo"], "Serie TV/Official/Stagione 01/Official - S01E01 - Titolo recuperato.mkv")
+            self.assertTrue(any("durata" in params for _, params in calls))
+
+
     def test_serie_anime_corregge_metadati_preservando_file_e_storico(self):
         storia = self.radice / "visti.json"
         storia.write_bytes(b'{"campione":"da conservare"}')

@@ -251,17 +251,43 @@ def _season_episodes(payload, season):
     return list(episodes.values())
 
 
-def _complete_requested_episodes(path, season, episodes, requested):
-    """Refresh only missing requested episodes; never infer equivalent season numbering."""
+def _official_title(episode):
+    title = (episode.get("name") or "").strip()
+    return title if title and not RE_TITOLO_SEGNAPOSTO.match(title) else ""
+
+
+def _fill_requested_titles(episodes, alternative, requested):
+    """Fill missing titles only from the same verified episode ID."""
+    by_number = {e["episode_number"]: e for e in alternative}
+    result = []
+    for e in episodes:
+        n = e["episode_number"]
+        other = by_number.get(n)
+        if (n in requested and not _official_title(e) and other and e["id"] == other["id"]
+                and _official_title(other)):
+            e = dict(e, name=_official_title(other))
+        result.append(e)
+    return result
+
+
+def _complete_requested_episodes(path, season, episodes, requested, recover_titles=False):
+    """Refresh missing requested numbers/titles; never infer season numbering."""
     def contains(items):
         return requested.issubset({e.get("episode_number") for e in items})
 
-    if contains(episodes):
+    def complete(items):
+        return contains(items) and (not recover_titles or all(
+            _official_title(e) for e in items if e["episode_number"] in requested))
+
+    if complete(episodes):
         return episodes
     fresh = _season_episodes(_verification_data(path), season)
     if fresh:
-        episodes = fresh
-    if contains(episodes) or lingua_tmdb() == "en-US":
+        if not contains(episodes):
+            episodes = _fill_requested_titles(fresh, episodes, requested) if recover_titles else fresh
+        elif recover_titles:
+            episodes = _fill_requested_titles(episodes, fresh, requested)
+    if complete(episodes) or lingua_tmdb() == "en-US":
         return episodes
     alternative = _season_episodes(_verification_data(path, language="en-US"), season)
     by_number = {e.get("episode_number"): e for e in episodes}
@@ -269,10 +295,12 @@ def _complete_requested_episodes(path, season, episodes, requested):
     if any(e["episode_number"] in by_number and by_number[e["episode_number"]].get("id") != e["id"]
            for e in alternative):
         return episodes
+    if recover_titles:
+        episodes = _fill_requested_titles(episodes, alternative, requested)
     return episodes + [e for e in alternative if e["episode_number"] not in by_number]
 
 
-def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None):
+def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False):
     """Serie e stagioni nel formato usato dall’analisi della libreria."""
     datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
     sid = id_tmdb if id_tmdb is not None else (
@@ -308,7 +336,7 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
         s = chiama(percorso) or {}
         voci = _season_episodes(s, st) if n in requested else s.get("episodes") or []
         if n in requested:
-            voci = _complete_requested_episodes(percorso, st, voci, requested[n])
+            voci = _complete_requested_episodes(percorso, st, voci, requested[n], titoli_richiesti)
         # Le traduzioni italiane possono omettere la trama o il fotogramma
         # anche quando l'episodio è già pubblicato. Recupera i campi disponibili
         # dalla stessa stagione TMDB, indipendentemente dai file sul PC.
@@ -333,9 +361,9 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
                                          still_path=e.get("still_path") or altra.get("still_path")))
                 voci = complete
         for e in voci:
-            titolo = e.get("name") or ""
+            titolo = _official_title(e)
             episodi.append({"season": n, "number": e.get("episode_number"), "airdate": e.get("air_date"),
-                            "name": "" if RE_TITOLO_SEGNAPOSTO.match(titolo) else titolo, "type": "regular",
+                            "name": titolo, "type": "regular",
                             "runtime": e.get("runtime"), "overview": e.get("overview") or "",
                             "still": SFONDO + e["still_path"] if e.get("still_path") else None})
     prossimo = d.get("next_episode_to_air") or None

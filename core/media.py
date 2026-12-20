@@ -757,6 +757,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 elif sid or tmdb.attivo():
                     try:
                         kwargs = {"episodi_richiesti": requested.get(serie, {})} if collect else {}
+                        if collect and titoli and italiano():
+                            kwargs["titoli_richiesti"] = True
                         schede[serie] = tmdb.scheda_serie(serie, id_tmdb=sid, **kwargs)
                     except RuntimeError:
                         # An identified series must not fall back to another provider.

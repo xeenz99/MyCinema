@@ -8,9 +8,11 @@
 - Raccolta: protezione da collisioni e sovrascritture, verifica del contenuto, ritmo adattivo sotto carico, recupero della coda e aggiornamento della Home per acquisizione confermata.
 - Riconoscimento di serie, alias e metadati degli episodi verificati; recupero dei titoli ufficiali e dei sottotitoli secondo le preferenze esistenti, con revisione manuale nei casi ambigui.
 
+- Raccolta: Annulla verifica i file prima del ripristino, protegge dalle collisioni e lavora in background.
+
 ## Prove automatiche
 
-Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali, backup e collaudo fisico da completare.
+Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali e collaudo fisico da completare. Backup pre-beta eseguito; integrità e ripristino da verificare.
 
 ## COSA PROVARE
 
@@ -20,8 +22,9 @@ Solo dopo disponibilità del candidato e backup verificato. Usare copie di prova
 2. **PC**: verifica fullscreen dal pulsante dedicato, scomparsa dei controlli e assenza del bordo grigio; cambia stagione e marca un episodio di prova Visto verificando che la scheda non lampeggi.
 3. **Telefono**: controlla tasto indietro, filtri, badge, locandine, stagioni lunghe, valutazioni e navigazione su rete lenta; prova più volte i casi intermittenti. In PiP verifica Play/Pausa e rimozione della notifica all’uscita.
 4. **PC**: in Raccolta controlla acquisizione indipendente durante altri download, titoli ufficiali e sottotitoli di Solo Leveling e DAN DA DAN se disponibili, collisioni senza perdita di dati, recupero dopo arresto controllato e aggiornamento Home durante la coda. Non forzare corrispondenze ambigue. Valuta il carico dei dischi con setup autorizzato.
-5. **TV**: completa soltanto la prova di sincronizzazione Jellyfin ancora pendente, verificando posizione di ripresa e marcatura Visto; nessuna modifica al client TV nativo.
-6. **Telefono** (web): verifica i controlli specifici e la sincronizzazione con PC; evita di ripetere le prove comuni già superate.
+5. **PC**: con copie di prova, verifica Annulla riuscito, collisione rifiutata, interfaccia responsiva e chiusura controllata.
+6. **TV**: completa soltanto la prova di sincronizzazione Jellyfin ancora pendente, verificando posizione di ripresa e marcatura Visto; nessuna modifica al client TV nativo.
+7. **Telefono** (web): verifica i controlli specifici e la sincronizzazione con PC; evita di ripetere le prove comuni già superate.
 
 [Checklist completa del collaudo](docs/BETA22-COLLAUDO.md).
 

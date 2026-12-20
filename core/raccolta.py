@@ -755,20 +755,37 @@ def ignora(voce):
 
 
 def annulla(operazione):
-    """Rimette a posto un'operazione dello storico (riporta il file dov'era, o toglie la copia)."""
-    with _blocco:
+    """Undo only a recorded operation; retain files and history on uncertainty."""
+    with _in_corso, _blocco:
         s = stato()
+        if operazione not in s["storico"]:
+            raise OSError("Operazione non presente nello storico")
         da, a = operazione["a"], operazione["da"]
-        if operazione["modo"] == "copia" or operazione.get("gia_presente"):
-            if operazione["modo"] == "copia" and os.path.exists(da) and os.path.exists(a):
-                os.remove(da)
-        elif os.path.exists(da) and not os.path.exists(a):
-            os.makedirs(os.path.dirname(a), exist_ok=True)
-            shutil.move(da, a)
+        if operazione.get("gia_presente"):
+            # Never delete a destination that existed before acquisition.
+            if operazione["modo"] == "sposta":
+                raise OSError("Ripristino duplicato da verificare manualmente")
+        elif operazione["modo"] == "copia":
+            prima, altra = _impronta_temporaneo(da), _impronta_temporaneo(a)
+            if (prima[:2] == altra[:2] or not _file_identici(da, a)
+                    or not _temporaneo_immutato(da, prima)
+                    or not _temporaneo_immutato(a, altra)):
+                raise OSError("File diversi o modificati: annullamento non eseguito")
+            os.remove(da)
+        elif operazione["modo"] == "sposta":
+            prima = _impronta_temporaneo(da)
+            if os.path.lexists(a):
+                raise OSError("Destinazione del ripristino già presente")
+            voce = {"sorgente": da, "destinazione": a, "modo": "sposta",
+                    "dimensione": prima[2], "rel": os.path.basename(da)}
+            if not _temporaneo_immutato(da, prima) or not trasferisci(voce):
+                raise OSError("Ripristino non completato")
+        else:
+            raise OSError("Modalità di annullamento sconosciuta")
         s["storico"] = [o for o in s["storico"] if o != operazione]
         s["fatti"].pop(operazione["da"], None)
         if operazione["da"] not in s["ignorati"]:
-            s["ignorati"].append(operazione["da"])   # se no al prossimo giro lo risposta
+            s["ignorati"].append(operazione["da"])
         salva_stato(s)
 
 

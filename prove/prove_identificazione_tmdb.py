@@ -26,12 +26,24 @@ class ProveIdentificazione(unittest.TestCase):
         spin_off = {"id": 71, "name": "Attack on Titan: Junior High", "first_air_date": "2015-10-04"}
         originale = {"id": 72, "name": "Attack on Titan", "first_air_date": "2013-04-07"}
         with (patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),
-              patch.object(tmdb, "chiama", side_effect=[{"results": [spin_off]}, {"results": [spin_off, originale]}])):
+              patch.object(tmdb, "chiama", side_effect=[{"results": [spin_off]}, {"results": [spin_off, originale]}, {"results": []}])):
             self.assertEqual(tmdb.cerca_serie("Attack on Titan"), 72)
         with patch.object(tmdb, "chiama", return_value={"results": [spin_off]}):
             self.assertIsNone(tmdb.cerca_serie("Attack on Titan"))
         with patch.object(tmdb, "chiama", return_value={"results": [spin_off, originale]}):
             self.assertEqual([v["id"] for v in tmdb.risultati_identificazione("tv", "Attack on Titan")], [72, 71])
+
+    def test_exact_title_with_competing_alternative_title_is_ambiguous(self):
+        def api(path, **params):
+            if path == "/search/tv":
+                return {"results": [{"id": 101, "name": "Shared Title"},
+                                    {"id": 202, "name": "Different Title"}]}
+            self.assertEqual(path, "/tv/202/alternative_titles")
+            return {"results": [{"title": "Shared Title"}]}
+
+        with (patch.object(tmdb, "lingua_tmdb", return_value="en-US"),
+              patch.object(tmdb, "chiama", side_effect=api)):
+            self.assertIsNone(tmdb.cerca_serie("Shared Title"))
 
     def test_collection_reuses_verified_alias_and_library_identity(self):
         identificazioni.ricorda_gruppi_serie(

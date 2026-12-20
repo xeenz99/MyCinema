@@ -10,3 +10,5 @@
 - Local changes: user PC worktree unavailable; no agent local changes; player fix and regressions on operational branch. Main/release/workflows unchanged.
 - Decision: user requires beta.23 to fix current physical findings; overlapping future work consolidated, distinct requirements retained. Corrective sessions recorded in ROADMAP.md; unrelated former beta.23 work deferred to beta.27, subject to security priority. Next: session 2 metadata/season identity investigation on GitHub; session 1 physical acceptance deferred while Jellyfin is playing. Preserve user-selected model/effort; no automatic merge/release.
 - Prior checkpoint and all historical evidence: [immutable parent](https://github.com/xeenz99/MyCinema/blob/a522d2ffa5810e114f1769406fdb26bfe9389d55/docs/STATO_LAVORI.md).
+
+- Beta 23 session 2: check competing TMDB alternative titles even when a direct exact title exists; regression added. CI pending. Physical Solo Leveling and DAN DA DAN causes remain unconfirmed.

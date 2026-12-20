@@ -190,9 +190,9 @@ def risultati_identificazione(tipo, nome, anno=None, esatto=False):
         if not esatto and any(_nome_identificazione(nome) in v["nomi"] for v in risultati.values()):
             break
     chiave = _nome_identificazione(nome)
-    if esatto and not any(chiave in v["nomi"] for v in risultati.values()):
+    if esatto:
         # TMDB può restituire un titolo localizzato diverso dal nome alternativo cercato.
-        for voce in list(risultati.values())[:5]:
+        for voce in [v for v in risultati.values() if chiave not in v["nomi"]][:5]:
             alternativi = chiama(f"/{tipo}/{voce['id']}/alternative_titles") or {}
             voce["nomi"].update(filter(None, (_nome_identificazione(a.get("title"))
                                                for a in alternativi.get("titles", alternativi.get("results", [])))))

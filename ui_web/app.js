@@ -1945,7 +1945,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     } finally { stato.riprovaInCorso = false; }
   };
   const riprova = async () => {
-    const da = stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null;
+    const da = stato.destinazioneSeekInCorso ?? (!stato.sid ? stato.posizioneInAttesa : null) ?? posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null;
     await riavviaFlusso(da, stato.riproduciInAttesa ?? true);
   };
   $('[data-player-riprova]', root).onclick = riprova;

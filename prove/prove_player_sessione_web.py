@@ -951,6 +951,18 @@ const reset = () => {
   await recupero;
   assert.deepEqual(avvii, [105]);
 
+  // A failed close barrier must not replace the requested seek with the old position.
+  reset();
+  const salto = riavviaFlusso(180, false);
+  attese.shift()(false);
+  await salto;
+  assert.equal(stato.sid, null);
+  const nuovoSalto = riprova();
+  attese.shift()(true);
+  await nuovoSalto;
+  assert.deepEqual(avvii, [180]);
+  assert.equal(stato.riproduciInAttesa, false);
+
   // Retry during an uncompleted native seek uses its requested destination,
   // but the close still reports only the last confirmed playback position.
   reset();

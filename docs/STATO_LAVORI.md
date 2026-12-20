@@ -115,8 +115,7 @@ Windows 60dbc7a candidate comparison: IDs/outcomes matched, core arcs differed (
 
 ### Active checkpoint — conditional A9–A12
 
-Branch: chatgpt/ottimizzazione-prove. Shared limits and user-only model selection: AGENTS.md.
-A1–A8 implemented in experimental scope; A9 estimated 40%, overall 8/12 implemented. No deduplication activation. Candidate coverage mismatch 49 missing/53 extra.
-Completed: 196b95b1411ccc2f3637578b28d6d75e0b565800 adds focused backup archive ownership regression (owned, sibling prefix, external, missing connection/path); not executed yet. Existing map covers module-owned archive cleanup.
-Validation: prior mandatory CI [50562384961](https://github.com/xeenz99/MyCinema/actions/runs/50562384961) passed, 3 successful and 4 skipped; new commit CI not checked yet. Local worktree unavailable.
-Next: check new CI and assess whether remaining paired coverage validation is justified under approved limits; retain duplicates if equivalence is not demonstrated. Security S1–S10 after final audit. No merge or release.
+Branch: chatgpt/ottimizzazione-prove. Shared limits: AGENTS.md.
+A1–A8 implemented in experimental scope; A9 estimated 40%, overall 8/12 implemented. No deduplication activation.
+Mandatory CI [50563431573](https://github.com/xeenz99/MyCinema/actions/runs/50563431573) passed (plan, Windows, results; web, Android, installer, giro skipped). Windows verbose log confirms ownership regression passed and 54 backup tests completed successfully. Last two-commit diff contains only backup test and checkpoint, no gates/workflows.
+Mini-audit: Windows log reports ResourceWarning from unclosed MyCinema.py source read in test_backup_automatico_mai_due_insieme. Fixed with Path.read_text in 9d1121e104497649ef728d3f24cb1097933826a7; new CI not checked. Candidate coverage mismatch remains 49 missing/53 extra; no evidence of equivalence or measured CI savings. Retain duplicates unless justified final paired validation establishes equivalence; no further speculative optimization. Next: verify warning fix CI, finalize mini-audit and decide A9 suspension under shared limits, then A10–A12 conditional and final audit. Security S1–S10 follows. Local worktree unavailable; no merge or release.

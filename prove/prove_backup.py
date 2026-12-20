@@ -36,6 +36,27 @@ def setUpModule():
 
 
 class ProveBackup(unittest.TestCase):
+    def test_chiusura_archivio_solo_di_competenza_del_modulo(self):
+        with tempfile.TemporaryDirectory() as base:
+            radice = os.path.join(base, "backup")
+            casi = (
+                (object(), os.path.join(radice, "MyCinema", "mycinema.db"), True),
+                (object(), os.path.join(base, "backup-altro", "mycinema.db"), False),
+                (object(), os.path.join(base, "esterno.db"), False),
+                (None, os.path.join(radice, "mycinema.db"), False),
+                (object(), None, False),
+            )
+            for conn, percorso, atteso in casi:
+                with self.subTest(percorso=percorso, atteso=atteso):
+                    with mock.patch.object(archivio_db, "_conn", conn), \
+                         mock.patch.object(archivio_db, "_percorso", percorso), \
+                         mock.patch.object(archivio_db, "chiudi") as chiudi:
+                        _chiudi_archivio_del_modulo(radice)
+                        if atteso:
+                            chiudi.assert_called_once_with()
+                        else:
+                            chiudi.assert_not_called()
+
     def test_elenco_cronologico_manuale_beta_e_incompleti(self):
         with tempfile.TemporaryDirectory() as base:
             manuale = "2026-12-18 14.34.49"

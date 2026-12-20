@@ -107,8 +107,11 @@ const SERIE = {id:"s", titolo:"Example", visti:0, prossimo_da_vedere:{st:2,ep:1,
 const STAGIONE = {n:2}, box = {setAttribute(){}, classList:{toggle(){}}, dataset:{}};
 const $ = () => box, $$ = () => [];
 let REVISIONE_VISTI=0, SALVATAGGI_VISTI=0, HOME={}, calls=[];
-const api = async (path, body) => {calls.push([path,body]);return {ok:true};};
-const avviso = () => {}, aggiornaComandiSerie = () => {}, disegnaStagioni = () => {};
+let risposta, errore = false;
+const api = async (path, body) => {calls.push([path,body]);return errore ? new Promise(resolve => risposta = resolve) : {ok:true};};
+const contenuto = {scrollTop: 333, scrollTo({top, behavior}) {assert.equal(behavior,"instant"); this.scrollTop = top;}};
+const rotta = () => ({pagina:"serie",arg:"s"});
+const avviso = () => {}, aggiornaComandiSerie = () => {contenuto.scrollTop = 0;}, disegnaStagioni = () => {};
 """ + comandi + episodi + marcatura + r"""
 (async () => {
   const button = pulsanteProssimoSerie(SERIE);
@@ -122,6 +125,17 @@ const avviso = () => {}, aggiornaComandiSerie = () => {}, disegnaStagioni = () =
   assert.deepEqual(calls,[["/api/visto",{serie:"s",st:1,episodi:[13,14],visto:true}]]);
   assert.equal(SERIE.stagioni[0].episodi[0].pct,42);
   assert.equal(SERIE.stagioni[0].visti,2);
+  assert.equal(contenuto.scrollTop,333);
+  errore = true;
+  const pendente = segnaVisto(2,[1],false);
+  assert.equal(contenuto.scrollTop,333);
+  contenuto.scrollTop = 517; // user moved during the write
+  risposta({ok:false});
+  await pendente;
+  assert.equal(contenuto.scrollTop,517);
+  assert.equal(SERIE.stagioni[0].episodi[0].visto,true);
+  assert.equal(SERIE.stagioni[0].episodi[0].pct,42);
+  assert.equal(SALVATAGGI_VISTI,0);
 })().catch(err=>{console.error(err);process.exitCode=1;});
 """
         esito = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
@@ -511,7 +525,7 @@ try {
         misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
         css = (web / "app.css").read_text(encoding="utf-8")
         pagina = f'<!doctype html><meta charset="utf-8"><style>{css}</style>' + """
-<div id="episodi" class="episodi"></div><pre id="esito">NON ESEGUITO</pre>
+<div id="contenuto"><div style="height:420px"></div><div id="episodi" class="episodi"></div><div style="height:1400px"></div></div><pre id="esito">NON ESEGUITO</pre>
 <script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
 const tr = (k,f) => f, esc = x => String(x), conChiave = x => x, tinta = () => "black", ICONE = {};
@@ -522,8 +536,9 @@ const SERIE = {id:"s", titolo:"Serie", stagioni:[{n:1,episodi:[
   prossimo_da_vedere:{st:1,ep:1,a_meta:true}};
 const STAGIONE = {id:"s",n:1};
 let aperta = null, REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, HOME = {};
+const contenuto = $("#contenuto");
 const api = async () => ({ok:true}), avviso = () => {}, aggiornaComandiSerie = () => {};
-const disegnaStagioni = () => disegnaEpisodi();
+const disegnaStagioni = silenziosa => disegnaEpisodi(silenziosa);
 const schedaEpisodio = (s,e) => aperta = e;
 """ + episodi + marcatura + """
 window.addEventListener("load", async () => { try {
@@ -544,12 +559,14 @@ window.addEventListener("load", async () => { try {
   secondo.click();
   verifica(aperta === SERIE.stagioni[0].episodi[1], "comando scheda obsoleto");
   const visto = $('[data-n="1"] [data-visto]');
-  visto.focus();
+  contenuto.scrollTo({top:350, behavior:"instant"});
+  visto.focus({preventScroll:true});
   visto.click();
   await Promise.resolve();
   verifica(SERIE.stagioni[0].episodi[0].visto === false && SERIE.stagioni[0].visti === 0, "marcatura manuale non aggiornata");
   verifica($('[data-n="2"]') === secondo && $('[data-n="1"] img') === immagine, "marcatura ha ricostruito schede invariate o immagini");
   verifica(document.activeElement === $('[data-n="1"] [data-visto]'), "focus perso dopo marcatura");
+  verifica(contenuto.scrollTop === 350, "posizione persa dopo marcatura");
   verifica($('[data-n="1"] .ep-avanz').getAttribute("aria-valuenow") === "44", "progresso perso dopo marcatura");
   verifica(getComputedStyle($('[data-n="1"]')).animationName === "none", "flash dopo marcatura manuale");
   STAGIONE.n = 2;

@@ -718,6 +718,13 @@ function mostraRipresaSerie(s) {
   mostraPuntoDaRiprendere(episodio, p ? sxey(p.st, p.ep) : "");
 }
 function stagioniNumerose(s) { return s.stagioni.length > 4; }
+function elencoStagioniCompatto(stagioni, corrente, riga) {
+  if (!stagioni.length) return "";
+  if (!stagioniNumerose({stagioni})) return stagioni.map(riga).join("");
+  const altre = stagioni.filter(st => st !== corrente);
+  const etichetta = esc(tr("web.other_seasons", "Other seasons ({count})").replace("{count}", altre.length));
+  return `${riga(corrente)}<details class="riepilogo-stagioni"><summary>${etichetta}</summary><div class="riepilogo-stagioni-elenco" tabindex="0" role="region" aria-label="${etichetta}">${altre.map(riga).join("")}</div></details>`;
+}
 function riepilogoStagioniSerie(s, n = s.prossimo_da_vedere?.st ?? s.stagioni[0]?.n) {
   const riga = (st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
@@ -726,7 +733,7 @@ function riepilogoStagioniSerie(s, n = s.prossimo_da_vedere?.st ?? s.stagioni[0]
               <span class="ps-dati">${st.visti >= tot && tot ? tr("web.season_watched", "Watched ✓") : tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${tr("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${tr("web.upcoming", "upcoming")}` : ""}</span></div>`;
   };
   const corrente = s.stagioni.find(st => st.n === n) || s.stagioni[0];
-  const righe = stagioniNumerose(s) ? `${riga(corrente)}<details class="riepilogo-stagioni"><summary>${tr("web.other_seasons", "Other seasons ({count})").replace("{count}", s.stagioni.length - 1)}</summary><div>${s.stagioni.filter(st => st !== corrente).map(riga).join("")}</div></details>` : s.stagioni.map(riga).join("");
+  const righe = elencoStagioniCompatto(s.stagioni, corrente, riga);
   return `${righe}
             ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}`;
 }
@@ -735,12 +742,19 @@ function aggiornaRiepilogoStagioni(riepilogo, s, n) {
   if (riepilogo._htmlStagioni === html) return;
   const dettagli = riepilogo.querySelector("details"), aperto = dettagli?.open;
   const focus = dettagli && dettagli.querySelector("summary") === document.activeElement;
+  const lista = dettagli?.querySelector(".riepilogo-stagioni-elenco");
+  const scrollLista = lista?.scrollTop || 0, focusLista = lista && lista === document.activeElement;
   riepilogo.innerHTML = html;
   riepilogo._htmlStagioni = html;
   const nuovi = riepilogo.querySelector("details");
   if (nuovi) {
     nuovi.open = Boolean(aperto);
     if (focus) nuovi.querySelector("summary").focus({ preventScroll: true });
+    const nuovaLista = nuovi.querySelector(".riepilogo-stagioni-elenco");
+    if (aperto && nuovaLista) {
+      nuovaLista.scrollTop = scrollLista;
+      if (focusLista) nuovaLista.focus({ preventScroll: true });
+    }
   }
 }
 function aggiornaComandiSerie(s, precedente, n) {
@@ -1004,9 +1018,15 @@ async function segnaVisto(stN, eps, visto) {
       }
     }
   };
+  // Restore the position after each synchronous redraw, not the position from before the network request.
+  const ridisegna = () => {
+    const top = contenuto.scrollTop;
+    aggiornaComandiSerie(serie, undefined, STAGIONE.n);
+    disegnaStagioni(true);
+    contenuto.scrollTo({ top, behavior: "instant" });
+  };
   aggiornaRiepilogo();
-  aggiornaComandiSerie(serie, undefined, STAGIONE.n);
-  disegnaStagioni();
+  ridisegna();
   SALVATAGGI_VISTI++;
   try {
     const esito = await api("/api/visto", { serie: serie.id, st: targets[0].st, episodi: targets.map(p => p.ep), visto });
@@ -1018,8 +1038,7 @@ async function segnaVisto(stN, eps, visto) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
     if (SERIE === serie && rotta().pagina === "serie" && rotta().arg === serie.id) {
-      aggiornaComandiSerie(serie, undefined, STAGIONE.n);
-      disegnaStagioni();
+      ridisegna();
     }
     avviso(tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
   } finally {
@@ -3511,17 +3530,31 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       dettagli.querySelector("summary").click();
       const altezzaAperta = dettagli.getBoundingClientRect().height, sfondoAperta = parseFloat(getComputedStyle(sfondo, "::before").height);
       const overflowAperto = document.documentElement.scrollWidth > larghezza + 1;
+      const lista = dettagli.querySelector(".riepilogo-stagioni-elenco");
+      const altezzaLista = lista.clientHeight, altezzaTotale = lista.scrollHeight;
+      lista.scrollTop = Math.min(100, lista.scrollHeight - lista.clientHeight);
+      const scrollLista = lista.scrollTop;
       const opzioni = selectStagioni.options.length, ultimo = selectStagioni.options[opzioni - 1].value;
       selectStagioni.value = ultimo;
       selectStagioni.dispatchEvent(new Event("change", { bubbles: true }));
       const aggiornato = document.querySelector(".riepilogo-stagioni");
       riepilogoLungo = { iniziale, opzioni, ultimo, altezzaChiusa, altezzaAperta, sfondoChiusa, sfondoAperta, overflowAperto,
+        altezzaLista, altezzaTotale, scrollLista, scrollDopo: aggiornato.querySelector(".riepilogo-stagioni-elenco").scrollTop,
         righe: document.querySelectorAll(".per-stagione [data-riepilogo-st]").length,
         corrente: document.querySelector(".per-stagione > [data-riepilogo-st]").dataset.riepilogoSt,
         selezione: document.querySelector("#selettore-stagioni").value, aperto: aggiornato.open };
       aggiornato.querySelector("summary").click();
     }
-    const report = { viewport: { larghezza, altezza: document.documentElement.clientHeight },
+    let riepilogoOnline = null;
+    const altreOnline = !selectStagioni && document.querySelector(".riepilogo-stagioni");
+    if (altreOnline) {
+      const lista = altreOnline.querySelector(".riepilogo-stagioni-elenco");
+      const chiuso = !altreOnline.open;
+      altreOnline.open = true;
+      riepilogoOnline = { chiuso, righe: lista.children.length, altezza: lista.clientHeight, totale: lista.scrollHeight };
+      altreOnline.open = !chiuso;
+    }
+    const report = { riepilogoOnline, viewport: { larghezza, altezza: document.documentElement.clientHeight },
       overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
       elementiFuori, controlliPiccoli, testiPiccoli, misurePixel, espansioniRecupero, riepilogoLungo,
       diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,

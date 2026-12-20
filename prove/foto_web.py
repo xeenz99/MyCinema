@@ -292,13 +292,15 @@ srv.pagine.p_cerca = _p_cerca_finto
 # scheda di un titolo che non hai: risposte TMDB finte
 def _chiama_finto(percorso, *a, **k):
     if percorso.startswith("/tv/"):
+        stagioni_extra = [{"season_number": n, "name": f"Stagione {n}", "episode_count": 1,
+                           "air_date": f"{1985+n}-01-01"} for n in range(3, 39)] if percorso == "/tv/4" else []
         return {"id": int(percorso.split("/")[2]), "name": "Titolo online", "original_name": "Titolo online",
                 "first_air_date": "2015-06-24", "vote_average": 8.3, "genres": [{"name": "Crime"}, {"name": "Dramma"}],
                 "overview": "Una serie di prova che non hai sul PC.", "networks": [{"name": "USA Network"}],
                 "status": "Ended", "number_of_episodes": 45, "origin_country": ["US"],
                 "seasons": [{"season_number": 0, "name": "Speciali", "episode_count": 2},
                             {"season_number": 1, "name": "Stagione 1", "episode_count": 10, "air_date": "2015-06-24"},
-                            {"season_number": 2, "name": "Stagione 2", "episode_count": 12, "air_date": "2016-07-13"}]}
+                            {"season_number": 2, "name": "Stagione 2", "episode_count": 12, "air_date": "2016-07-13"}, *stagioni_extra]}
     if percorso.startswith("/movie/"):
         return {"id": int(percorso.split("/")[2]), "title": "Seguito che non hai", "original_title": "Seguito che non hai",
                 "release_date": "2002-05-01", "vote_average": 7.5, "genres": [{"name": "Azione"}], "runtime": 121,
@@ -712,6 +714,10 @@ if FOTO:
                 and abs(poster["sopra"] - info["sopra"]) <= 1
                 and abs(poster["altezza"] / poster["larghezza"] - 1.5) <= .02
                 and not dati["overflowOrizzontale"]), f"{nome}: layout scheda non compatto: {testata, indietro, poster, info}"
+        if nome == "non_posseduto":
+            altre = dati.get("riepilogoOnline") or {}
+            assert (altre.get("chiuso") and altre.get("righe", 0) >= 37
+                    and 0 < altre.get("altezza", 0) <= 240 < altre.get("totale", 0)), f"Stagioni online non compatte: {altre}"
         esiti.setdefault("schede_desktop", {})[nome] = {"indietro": indietro, "poster": poster, "info": info}
 
     # Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
@@ -892,7 +898,9 @@ if MISURE:
                 if not riepilogo or not (riepilogo["opzioni"] == 38 and riepilogo["righe"] == 38
                                         and riepilogo["iniziale"] == "17" and riepilogo["corrente"] == riepilogo["selezione"] == riepilogo["ultimo"] == "38"
                                         and riepilogo["aperto"] and not riepilogo["overflowAperto"] and riepilogo["altezzaAperta"] > riepilogo["altezzaChiusa"]
-                                        and abs(riepilogo["sfondoAperta"] - riepilogo["sfondoChiusa"]) <= 1):
+                                        and abs(riepilogo["sfondoAperta"] - riepilogo["sfondoChiusa"]) <= 1
+                                        and 0 < riepilogo["altezzaLista"] <= 240 < riepilogo["altezzaTotale"]
+                                        and riepilogo["scrollLista"] > 0 and riepilogo["scrollDopo"] == riepilogo["scrollLista"]):
                     errori.append(f"Riepilogo 38 stagioni non compatto o selezione/sfondo non conservati: {riepilogo}")
             if nome == "01_home":
                 misure = dati["misurePixel"]

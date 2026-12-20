@@ -1691,7 +1691,7 @@ P.titolo = (rif) => apri(async () => {
   const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`
     : `<button type="button" class="b b-primario" id="b-titolo-lista" aria-pressed="${!!t.in_lista}">${testoListaTitolo(t)}</button>`;
-  const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${t.stagioni.map((s) => {
+  const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${elencoStagioniCompatto(t.stagioni, t.stagioni.find(s => s.n > 0) || t.stagioni[0], (s) => {
       // stagione non ancora uscita: niente barra né «1 episodi», solo quando arriva
       const futura = s.data ? s.data > oggiIso : (+s.anno > annoOra);
       if (futura && !s.visti) {
@@ -1700,8 +1700,8 @@ P.titolo = (rif) => apri(async () => {
       }
       const p = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
       return `<div class="ps-riga"><b>${tr("web.season", "Season")} ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="${tr("web.season_progress", "Season progress")} ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
-        <span>${s.visti ? `${tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", s.visti).replace("{total}", s.episodi)}` : `${s.episodi} ${tr("web.episodes", "episodes")}`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
-    }).join("")}</div>` : "";
+        <span class="ps-dati">${s.visti ? `${tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", s.visti).replace("{total}", s.episodi)}` : `${s.episodi} ${tr("web.episodes", "episodes")}`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
+    })}</div>` : "";
   const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${tr("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", t.saga.parti.filter((p) => p.hai).length).replace("{total}", t.saga.parti.length)}${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} ${tr("web.watched_lower", "watched")}` : ""}</span></div>
       <div class="scorri">${t.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${esc(p.link)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.6"}">

@@ -138,42 +138,37 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         import time
         with tempfile.TemporaryDirectory() as base:
             src, dst = os.path.join(base, "a.db"), os.path.join(base, "b.db")
-            c = sqlite3.connect(src)
-            c.execute("create table t(x)")
-            c.executemany("insert into t values(?)", [(i,) for i in range(100)])
-            c.commit()
-            c.close()
-            occupato = sqlite3.connect(src, isolation_level=None)
-            occupato.execute("BEGIN EXCLUSIVE")   # un altro programma sta scrivendo
-            inizio = time.monotonic()
-            with self.assertRaises(RuntimeError):
-                backup._copia_db(src, dst, attesa=0.5)
-            self.assertLess(time.monotonic() - inizio, 10)
-            self.assertFalse(os.path.exists(dst))
-            occupato.execute("ROLLBACK")
-            occupato.close()
+            with contextlib.closing(sqlite3.connect(src)) as c:
+                c.execute("create table t(x)")
+                c.executemany("insert into t values(?)", [(i,) for i in range(100)])
+                c.commit()
+            with contextlib.closing(sqlite3.connect(src, isolation_level=None)) as occupato:
+                occupato.execute("BEGIN EXCLUSIVE")   # un altro programma sta scrivendo
+                inizio = time.monotonic()
+                with self.assertRaises(RuntimeError):
+                    backup._copia_db(src, dst, attesa=0.5)
+                self.assertLess(time.monotonic() - inizio, 10)
+                self.assertFalse(os.path.exists(dst))
+                occupato.execute("ROLLBACK")
             backup._copia_db(src, dst, attesa=0.5)
-            d = sqlite3.connect(dst)
-            self.assertEqual(d.execute("select count(*) from t").fetchone()[0], 100)
-            d.close()
+            with contextlib.closing(sqlite3.connect(dst)) as d:
+                self.assertEqual(d.execute("select count(*) from t").fetchone()[0], 100)
 
     def test_copia_sqlite_rispetta_wal_non_checkpointato(self):
         import sqlite3
         with tempfile.TemporaryDirectory() as base:
             src, dst = os.path.join(base, "wal.db"), os.path.join(base, "copia.db")
-            conn = sqlite3.connect(src)
-            self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
-            conn.execute("PRAGMA wal_autocheckpoint=0")
-            conn.execute("CREATE TABLE dati (valore TEXT)")
-            conn.execute("INSERT INTO dati VALUES (?)", ("presente-solo-nel-wal",))
-            conn.commit()
-            self.assertTrue(os.path.exists(src + "-wal"))
-            backup._copia_db(src, dst, attesa=1)
-            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
-            copia = sqlite3.connect(dst)
-            self.assertEqual(copia.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
-            copia.close()
-            conn.close()
+            with contextlib.closing(sqlite3.connect(src)) as conn:
+                self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
+                conn.execute("PRAGMA wal_autocheckpoint=0")
+                conn.execute("CREATE TABLE dati (valore TEXT)")
+                conn.execute("INSERT INTO dati VALUES (?)", ("presente-solo-nel-wal",))
+                conn.commit()
+                self.assertTrue(os.path.exists(src + "-wal"))
+                backup._copia_db(src, dst, attesa=1)
+                self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
+                with contextlib.closing(sqlite3.connect(dst)) as copia:
+                    self.assertEqual(copia.execute("SELECT valore FROM dati").fetchone()[0], "presente-solo-nel-wal")
 
     def test_copia_sqlite_rispetta_interruzione_durante_vacuum(self):
         import sqlite3
@@ -186,11 +181,10 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
         with tempfile.TemporaryDirectory() as base:
             src, dst = os.path.join(base, "grande.db"), os.path.join(base, "copia.db")
-            conn = sqlite3.connect(src)
-            conn.execute("CREATE TABLE dati (valore TEXT)")
-            conn.executemany("INSERT INTO dati VALUES (?)", [("x" * 1000,) for _ in range(12000)])
-            conn.commit()
-            conn.close()
+            with contextlib.closing(sqlite3.connect(src)) as conn:
+                conn.execute("CREATE TABLE dati (valore TEXT)")
+                conn.executemany("INSERT INTO dati VALUES (?)", [("x" * 1000,) for _ in range(12000)])
+                conn.commit()
 
             stop = StopDopoDueControlli()
             with self.assertRaises(InterruptedError):
@@ -205,33 +199,29 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         with tempfile.TemporaryDirectory() as base:
             src, dst = os.path.join(base, "backup.db"), os.path.join(base, "attivo.db")
             for percorso, valore in ((src, "backup"), (dst, "attivo")):
-                conn = sqlite3.connect(percorso)
-                conn.execute("CREATE TABLE dati (valore TEXT)")
-                conn.execute("INSERT INTO dati VALUES (?)", (valore,))
-                conn.commit()
-                conn.close()
+                with contextlib.closing(sqlite3.connect(percorso)) as conn:
+                    conn.execute("CREATE TABLE dati (valore TEXT)")
+                    conn.execute("INSERT INTO dati VALUES (?)", (valore,))
+                    conn.commit()
 
-            occupato = sqlite3.connect(dst, isolation_level=None, timeout=0.5)
-            occupato.execute("BEGIN EXCLUSIVE")
-            inizio = time.monotonic()
-            try:
-                with self.assertRaises(TimeoutError):
-                    backup._copia_db(src, dst, attesa=0.5)
-                self.assertLess(time.monotonic() - inizio, 5)
-            finally:
-                occupato.execute("ROLLBACK")
-                occupato.close()
+            with contextlib.closing(sqlite3.connect(dst, isolation_level=None, timeout=0.5)) as occupato:
+                occupato.execute("BEGIN EXCLUSIVE")
+                inizio = time.monotonic()
+                try:
+                    with self.assertRaises(TimeoutError):
+                        backup._copia_db(src, dst, attesa=0.5)
+                    self.assertLess(time.monotonic() - inizio, 5)
+                finally:
+                    occupato.execute("ROLLBACK")
 
             # Il tentativo fallito non deve aver alterato il DB attivo.
-            conn = sqlite3.connect(dst)
-            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "attivo")
-            conn.close()
+            with contextlib.closing(sqlite3.connect(dst)) as conn:
+                self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "attivo")
 
             # Una volta liberato il DB, il ripristino deve completarsi normalmente.
             backup._copia_db(src, dst, attesa=0.5)
-            conn = sqlite3.connect(dst)
-            self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "backup")
-            conn.close()
+            with contextlib.closing(sqlite3.connect(dst)) as conn:
+                self.assertEqual(conn.execute("SELECT valore FROM dati").fetchone()[0], "backup")
 
     def test_avanzamento_del_backup(self):
         with tempfile.TemporaryDirectory() as base:
@@ -829,8 +819,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             thread = threading.Thread(target=scrivi, daemon=True)
             thread.start()
-            self.assertTrue(avviato.wait(5))
             try:
+                self.assertTrue(avviato.wait(5))
                 backup._copia_db(src, dst, attesa=5)
             finally:
                 termina.set()

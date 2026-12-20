@@ -627,6 +627,59 @@ def prova_temporaneo_comparso_durante_apertura():
         assert not os.path.lexists(a)
 
 
+def prova_annulla_preserva_file_e_storico():
+    with tempfile.TemporaryDirectory() as d:
+        originale = os.path.join(d, "original.mkv")
+        copia = os.path.join(d, "copy.mkv")
+        op = {"da": originale, "a": copia, "modo": "copia"}
+        st = {"storico": [op], "fatti": {originale: {}}, "ignorati": []}
+        with open(originale, "wb") as f:
+            f.write(b"AAAA")
+        with open(copia, "wb") as f:
+            f.write(b"BBBB")
+        with patch.object(raccolta, "stato", return_value=st), \
+                patch.object(raccolta, "salva_stato") as salva:
+            try:
+                raccolta.annulla(op)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("unsafe undo accepted")
+            assert st["storico"] == [op] and not salva.called
+            with open(copia, "rb") as f:
+                assert f.read() == b"BBBB"
+            with open(copia, "wb") as f:
+                f.write(b"AAAA")
+            raccolta.annulla(op)
+            assert not os.path.exists(copia) and os.path.isfile(originale)
+            assert not st["storico"] and salva.called
+
+
+def prova_annulla_spostamento_collisione():
+    with tempfile.TemporaryDirectory() as d:
+        originale = os.path.join(d, "original.mkv")
+        copia = os.path.join(d, "moved.mkv")
+        op = {"da": originale, "a": copia, "modo": "sposta"}
+        st = {"storico": [op], "fatti": {originale: {}}, "ignorati": []}
+        for p in (originale, copia):
+            with open(p, "wb") as f:
+                f.write(b"data")
+        with patch.object(raccolta, "stato", return_value=st), \
+                patch.object(raccolta, "salva_stato") as salva:
+            try:
+                raccolta.annulla(op)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("collision accepted")
+            assert st["storico"] == [op] and not salva.called
+            assert os.path.isfile(originale) and os.path.isfile(copia)
+            os.remove(originale)
+            raccolta.annulla(op)
+            assert os.path.isfile(originale) and not os.path.exists(copia)
+            assert not st["storico"]
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -647,4 +700,6 @@ if __name__ == "__main__":
     prova_alias_non_elimina_file()
     prova_temporaneo_collegato_non_sovrascrive_file()
     prova_temporaneo_comparso_durante_apertura()
-    print("19 prove Raccolta superate")
+    prova_annulla_preserva_file_e_storico()
+    prova_annulla_spostamento_collisione()
+    print("21 prove Raccolta superate")

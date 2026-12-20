@@ -774,6 +774,24 @@ def prova_progressi_telefono_coordinatore():
         attivita.finisci(i)
 
 
+def prova_riproduzione_concorrenza():
+    """Characterization: two checks before registration admit both workers."""
+    from core import attivita, coordinatore
+    with patch.object(raccolta, "in_corso", return_value=False):
+        primo = coordinatore.occupato(ignora="Backup")
+        secondo = coordinatore.occupato(ignora="Jellyfin: controllo")
+        assert primo == secondo == ""
+        a = attivita.inizia("Backup: simulated")
+        try:
+            b = attivita.inizia("Jellyfin: controllo simulated")
+            try:
+                assert {"Backup: simulated", "Jellyfin: controllo simulated"} <= set(coordinatore.lavori_pesanti())
+            finally:
+                attivita.finisci(b)
+        finally:
+            attivita.finisci(a)
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -801,4 +819,5 @@ if __name__ == "__main__":
     prova_coordinatore_attivita_lunga()
     prova_progressi_jellyfin()
     prova_progressi_telefono_coordinatore()
-    print("26 prove Raccolta superate")
+    prova_riproduzione_concorrenza()
+    print("27 prove Raccolta superate")

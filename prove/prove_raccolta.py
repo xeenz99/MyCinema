@@ -727,6 +727,24 @@ def prova_trasferimento_identita_attesa():
             assert f.read() == b"BBBB"
 
 
+def prova_coordinatore_attivita_lunga():
+    from core import attivita, coordinatore
+    with patch.object(time, "monotonic", return_value=100):
+        i = attivita.inizia("Raccolta: test progress")
+    try:
+        ora = 100 + coordinatore.BLOCCATO_DOPO_S + 1
+        with patch.object(time, "monotonic", return_value=ora):
+            attivita.dettaglio(i, "50%")
+            assert "Raccolta: test progress" in coordinatore.lavori_pesanti()
+        with patch.object(time, "monotonic", return_value=ora + coordinatore.BLOCCATO_DOPO_S + 1):
+            attivita.dettaglio(i, "50%")
+            assert "Raccolta: test progress" not in coordinatore.lavori_pesanti()
+            attivita.dettaglio(i, "51%")
+            assert "Raccolta: test progress" in coordinatore.lavori_pesanti()
+    finally:
+        attivita.finisci(i)
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -751,4 +769,5 @@ if __name__ == "__main__":
     prova_annulla_spostamento_collisione()
     prova_annulla_identita_storica()
     prova_trasferimento_identita_attesa()
-    print("23 prove Raccolta superate")
+    prova_coordinatore_attivita_lunga()
+    print("24 prove Raccolta superate")

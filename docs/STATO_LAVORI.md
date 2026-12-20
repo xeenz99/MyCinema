@@ -94,3 +94,6 @@ A9 experiment a7cf399: opt-in `--compare --coverage` uses coverage.py branch tra
 
 
 A9 Windows coverage experiment at 991d382 (coverage.py 7.18.0): ID/outcome comparison passed, exact core branch arc comparison failed (55 missing, 53 extra). Cause unknown; no equivalence or activation. ba25604 adds deterministic file/arc mismatch diagnostics without weakening failure. Next: rerun opt-in coverage comparison, inspect reported paths and distinguish order/state effects from actual coverage loss. No workflow/gate changes; local execution pending. Progress 8/12.
+
+
+A9 repeated Windows comparison at 4975b82: 55 missing/53 extra arcs again. Missing: archive DB 25 (connection/path transition), backup 16 (including restore/credential rollback), background 7 (socket listener), updates 3, media 2, collection 1, watched 1. Static source inspection confirms these areas, not causation. Added opt-in `--compare --coverage --repeat-baseline` to compare two unchanged full workers before attributing differences to deduplication. Pending Windows execution. No exclusions, gate/workflow changes or activation; 8/12.

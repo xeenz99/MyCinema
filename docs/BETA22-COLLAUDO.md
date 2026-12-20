@@ -32,3 +32,7 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 
 ## Evidence
 Mandatory targeted CI: [session 1–2](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [session 3](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [session 4](https://github.com/xeenz99/MyCinema/actions/runs/50618046938), [session 5 final](https://github.com/xeenz99/MyCinema/actions/runs/50625488380). Recorded as successful in checkpoint; skipped jobs are not passes. Physical acceptance pending. No release authorization.
+
+## Final package acceptance
+
+Historical Android signing evidence: runs [50484823758](https://github.com/xeenz99/MyCinema/actions/runs/50484823758) and [50616743201](https://github.com/xeenz99/MyCinema/actions/runs/50616743201) both passed signing-key preparation, build and artifact upload; logs show fallback warning only in script, not emitted. Certificate continuity not proven. Final acceptance: inspect candidate APK with apksigner verify --print-certs and compare SHA-256 signer certificate with published beta.21; verify installer/APK SHA-256, actual package inventory including embedded Python modules for AI Doctor exclusion, and unchanged integrated 12/12 gate. Do not uninstall existing Android app to bypass signing mismatch.

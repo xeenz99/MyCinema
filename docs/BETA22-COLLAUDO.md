@@ -14,11 +14,11 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - [ ] PC: fullscreen senza bordo; nessuna nuova gesture double-click.
 - [ ] Android S24: tap/drag seek in play e pausa, seek rapidi, Retry e ripresa corretta.
 - [ ] Android S24: navigazione/filtri con rete lenta e recupero; ripetere per intermittenza.
-- [ ] Android S24: PiP Play/Pause, rimozione notifica all'uscita.
+- [ ] Android S24: PiP Play/Pause, notifica coerente dopo seek rapido e cambio video, rimozione notifica all'uscita.
 - [ ] TV: completare la prova pendente di sincronizzazione Jellyfin (posizione e Visto).
 - [ ] Web/mobile: filtri e controlli specifici, layout orizzontale; verificare sincronizzazione con PC senza ripetere prove condivise.
 - [ ] Windows Raccolta: usare copie di prova, verificare collisioni senza perdita (anche file temporanei collegati o comparsi durante la copia), trasferimento interrotto e recupero, acquisizione indipendente durante download.
-- [ ] Windows Raccolta: verificare carico NVMe/HDD e impatto playback solo con consenso; nessuna interferenza Jellyfin.
+- [ ] Windows Raccolta: verificare carico NVMe/HDD e impatto playback solo con consenso; nessuna interferenza Jellyfin. Con copie di prova, verificare che due lavori pesanti non procedano contemporaneamente e che lo streaming mantenga la priorità.
 - [ ] Raccolta: Solo Leveling e DAN DA DAN, alias/stagioni, titoli ufficiali e sottotitoli secondo preferenze; numerazione ambigua resta in revisione.
 - [ ] Home: aggiornamento per singola acquisizione confermata, anche prima della fine della coda.
 - [ ] Windows Raccolta: Annulla su copie di prova, collisioni, richieste ripetute e chiusura controllata; nessun file originale coinvolto.
@@ -36,4 +36,4 @@ Mandatory targeted CI: [session 1–2](https://github.com/xeenz99/MyCinema/actio
 
 ## Final package acceptance
 
-Historical Android signing evidence: runs [50484823758](https://github.com/xeenz99/MyCinema/actions/runs/50484823758) and [50616743201](https://github.com/xeenz99/MyCinema/actions/runs/50616743201) both passed signing-key preparation, build and artifact upload; logs show fallback warning only in script, not emitted. Certificate continuity not proven. Final acceptance: inspect candidate APK with apksigner verify --print-certs and compare SHA-256 signer certificate with published beta.21; verify installer/APK SHA-256, actual package inventory including embedded Python modules for AI Doctor exclusion, and unchanged integrated 12/12 gate. Do not uninstall existing Android app to bypass signing mismatch.
+Historical Android signing evidence: runs [50484823758](https://github.com/xeenz99/MyCinema/actions/runs/50484823758) and [50616743201](https://github.com/xeenz99/MyCinema/actions/runs/50616743201) both passed signing-key preparation, build and artifact upload; logs show fallback warning only in script, not emitted. Subsequent artifact comparison: embedded APK v2 signer SHA-256 matches between the actual published beta.21 artifact and the earlier development APK (still beta.21): `e135c8efd6d54b0413180539bf1b1a3506c47e47b17300d20a657937ac242255`. Both artifact ZIP hashes match GitHub's digests; this is not full signature verification and does not establish continuity of the final candidate. Historical Windows Setup has no Authenticode certificate table. Final acceptance: inspect candidate APK with apksigner verify --print-certs and compare SHA-256 signer certificate with published beta.21; verify installer/APK SHA-256, actual package inventory including embedded Python modules for AI Doctor exclusion, and unchanged integrated 12/12 gate. Do not uninstall existing Android app to bypass signing mismatch.

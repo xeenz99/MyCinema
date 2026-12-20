@@ -9,10 +9,12 @@
 - Riconoscimento di serie, alias e metadati degli episodi verificati; recupero dei titoli ufficiali e dei sottotitoli secondo le preferenze esistenti, con revisione manuale nei casi ambigui.
 
 - Raccolta: Annulla verifica i file prima del ripristino, protegge dalle collisioni e lavora in background.
+- Attività pesanti: un solo lavoro coordinato alla volta, con priorità alla riproduzione, monitoraggio dei progressi e correzione della gestione della priorità Windows.
+- Player: gli eventi tardivi di un video precedente non alterano lo stato PiP o il mantenimento dello schermo acceso.
 
 ## Prove automatiche
 
-Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali e collaudo fisico da completare. Backup pre-beta verificato su volume separato: 48 file recuperati senza differenze SHA-256 e tre database SQLite integri. Ripristino tramite MyCinema, completezza rispetto agli originali e migrazioni ancora da verificare.
+Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). Verifiche mirate aggiuntive superate per [coordinamento e priorità](https://github.com/xeenz99/MyCinema/actions/runs/50648211037), [identità metadati](https://github.com/xeenz99/MyCinema/actions/runs/50649619706) e [ciclo player](https://github.com/xeenz99/MyCinema/actions/runs/50650097050). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali e collaudo fisico da completare. Backup pre-beta verificato su volume separato: 48 file recuperati senza differenze SHA-256 e tre database SQLite integri. Ripristino tramite MyCinema, completezza rispetto agli originali e migrazioni ancora da verificare.
 
 ## COSA PROVARE
 

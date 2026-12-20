@@ -991,6 +991,29 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 self.assert_full(piano, completa=True)
                 self.assertEqual(percorsi, [])
 
+    def test_a9_script_integrazione_non_duplicati_in_piano_mirato(self):
+        from prove.selettore_sviluppo import SCRIPT_GRUPPI
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "prove").mkdir()
+            (root / "core").mkdir()
+            (root / "core" / "player.py").write_text("pass", encoding="utf-8")
+            modules = {m for names in SCRIPT_GRUPPI.values() for m in names}
+            for module in modules:
+                (root / "prove" / (module + ".py")).write_text(
+                    'from core import player\nif __name__ == "__main__": pass\n',
+                    encoding="utf-8")
+            for group, names in SCRIPT_GRUPPI.items():
+                with self.subTest(group=group):
+                    plan = {g: g == group for g in GRUPPI}
+                    plan["full"] = False
+                    plan["web_security"] = group == "web_security"
+                    _, scripts = prove_selezionate(["core/player.py"], plan, root)
+                    expected = {"prove." + m for m in modules - names}
+                    if group == "web_security":
+                        expected.add("prove.prove_diagnostica")
+                    self.assertCountEqual(scripts, expected)
+
     def test_unitari_dipendenze_transitive_e_script_senza_duplicati(self):
         with tempfile.TemporaryDirectory() as cartella:
             radice = Path(cartella)

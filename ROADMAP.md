@@ -31,6 +31,11 @@ Corrective betas before feature lots; later numbering provisional, no new featur
 | BUG-21.10 | PC fullscreen border; double-click only if already intended |
 | BUG-20.07/08 | Raccolta: independent acquisition, safe adaptive transfer, metadata recognition, refresh; high priority |
 [Full beta.22 evidence, acceptance criteria and regressions](ROADMAP-DETTAGLI-19-12-2026.md#regola-permanente-di-priorità-del-collaudo-19122026). Implementation status in operational branch checkpoint; index != completion.
+
+### Beta.22 — resumed development sessions (20 Dec)
+- Session 1 (reconciliation): isolated `chatgpt/beta22-riconciliazione` from main `ac310ea`; recover Codex `af06e56` and descendant Antigravity `aa4e06b` content without changing original branches. Candidate [eefd82b](https://github.com/xeenz99/MyCinema/commit/eefd82b2d0ff732b44b3aeedac70bc08dc5353b7) includes existing BUG-21.02–07, BUG-20.04/P2.05, BUG-21.10 and matching regressions; no duplicate implementation. Retain the audited 41 captures, two player checks, exact 30 measures per viewport (including synthetic long series), main deadlines, profile cleanup and sanitized diagnostics. Targeted cloud diagnostics: 69 tests discovered, 65 passed, 4 skipped (2 browser, 2 Win32); [mandatory CI 50588752598](https://github.com/xeenz99/MyCinema/actions/runs/50588752598) in progress. No merge or release; prior responsive intermittency not proven resolved. Next verify CI/reconcile any real regression, then request user decision before integration or next session.
+- Proposed following sessions (model suggestions, user selects effort/model; checkpoint before each switch): 2 graphics/validation (Sol Medium); 3 Android freezes/PiP notifications (Sol Medium); 4 player seek/Play/Pause/session retry (Sol High); 5 Raccolta acquisition/transfer (Sol High); 6 documentation/release notes (Luna Medium); 7 final review, backup, full release gate and authorized publication (Sol High). Physical beta.21 collaudo resumed on user instruction; no new feature scope. Security S1–S10 remains separately paused by user decision.
+
 ## Separate technical roadmaps
 - [Test optimization A1–A12](ROADMAP-PROVE.md) — current technical operation.
 - [Security and personal data S1–S10](ROADMAP-SICUREZZA.md) — after A12, before new features; urgent confirmed risks take priority.

@@ -63,7 +63,25 @@ class ProveIstanzaUnica(unittest.TestCase):
                     client.sendall(b"esci")
                 self.assertTrue(ricevuto.wait(3), "il listener non ha inoltrato la richiesta di chiusura")
             finally:
-                sfondo.chiudi_istanza()
+                self.assertTrue(sfondo.chiudi_istanza(), "il listener non si è arrestato")
+
+    def test_listener_timeout_e_errore_socket(self):
+        """Exercise both listener exception paths without relying on scheduling."""
+        from unittest import mock
+        from core import sfondo
+
+        server = mock.Mock()
+        server.accept.side_effect = [socket.timeout(), OSError("test shutdown")]
+        with mock.patch.object(socket, "create_connection", side_effect=OSError), \
+             mock.patch.object(socket, "socket", return_value=server):
+            try:
+                self.assertTrue(sfondo.istanza_unica(lambda: None))
+                thread = sfondo._thread_server
+                thread.join(timeout=3)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(server.accept.call_count, 2)
+            finally:
+                self.assertTrue(sfondo.chiudi_istanza())
 
 
 class ProveBackupContemporanei(unittest.TestCase):

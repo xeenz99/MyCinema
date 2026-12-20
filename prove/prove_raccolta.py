@@ -374,6 +374,151 @@ def prova_trasferimento_e_verifica_usano_ritmo():
             assert f.read() == contenuto
 
 
+def _voci_progresso(d, n=2):
+    sorg, dest = os.path.join(d, "download"), os.path.join(d, "libreria")
+    os.makedirs(sorg)
+    os.makedirs(dest)
+    out = []
+    ora = time.time() - 600
+    for i in range(n):
+        nome = f"episodio{i}.mkv"
+        da, a = os.path.join(sorg, nome), os.path.join(dest, nome)
+        with open(da, "wb") as f:
+            f.write(b"video di prova")
+        os.utime(da, (ora, ora))
+        out.append(_voce(da, a))
+    return sorg, dest, out
+
+
+def prova_coda_salva_e_notifica_ogni_file():
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest, (v1, v2) = _voci_progresso(d)
+        stop = threading.Event()
+        eventi = []
+
+        def dopo(voci):
+            # La callback vede il checkpoint persistito e il secondo file ancora in coda.
+            v = voci[0]
+            s = raccolta.stato()
+            assert v["sorgente"] in s["fatti"]
+            assert v["sorgente"] not in s["in_attesa"]
+            assert len(voci) == 1
+            eventi.append(v)
+            if v == v1:
+                assert os.path.isfile(v2["sorgente"])
+                stop.set()
+
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta, "_stesso_disco", return_value=True), \
+                patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg}]):
+            assert raccolta.esegui([v1, v2], log=lambda _: None, stop=stop, dopo=dopo) == [v1]
+            assert eventi == [v1]
+            assert list(raccolta.nuovi(dest)[sorg]) == [v2["rel"]]
+            stop.clear()
+            with patch.object(raccolta, "esamina", return_value=([v2], [])):
+                assert raccolta.raccogli(dest, log=lambda _: None, stop=stop, dopo=dopo) == ([v2], [])
+            assert eventi == [v1, v2]
+            s = raccolta.stato()
+            assert len(s["storico"]) == 2 and not s["in_attesa"]
+            assert all(os.path.isfile(v["destinazione"]) for v in eventi)
+
+
+def prova_arresto_durante_seconda_acquisizione():
+    """Un errore successivo non deve far perdere lo storico del primo file."""
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v1, v2) = _voci_progresso(d)
+        trasferisci = raccolta.trasferisci
+
+        def interrompi_secondo(v, *args, **kwargs):
+            if v == v2:
+                raise RuntimeError("arresto durante seconda acquisizione")
+            return trasferisci(v, *args, **kwargs)
+
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta, "_stesso_disco", return_value=True), \
+                patch.object(raccolta, "trasferisci", side_effect=interrompi_secondo):
+            try:
+                raccolta.esegui([v1, v2], log=lambda _: None)
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("arresto non simulato")
+            assert os.path.isfile(v1["destinazione"]) and os.path.isfile(v2["sorgente"])
+            s = raccolta.stato()
+            assert v1["sorgente"] in s["fatti"]
+            assert len(s["storico"]) == 1 and not s["in_attesa"]
+
+
+def prova_recupero_dopo_pubblicazione():
+    # Simula arresto dopo pubblicazione/eliminazione ma prima del salvataggio finale.
+    # Stesso disco, copia tra dischi, copia senza cancellare, duplicato verificato.
+    for modo, stesso, duplicato in (("sposta", True, False), ("sposta", False, False),
+                                    ("copia", False, False), ("sposta", True, True)):
+        with tempfile.TemporaryDirectory() as d:
+            sorg, dest, (v,) = _voci_progresso(d, 1)
+            v["modo"] = modo
+            if duplicato:
+                with open(v["destinazione"], "wb") as f:
+                    f.write(b"video di prova")
+                v["gia_presente"] = True
+            salva = raccolta.salva_stato
+
+            def arresto(s):
+                if s["fatti"]:
+                    raise OSError("arresto simulato prima del checkpoint finale")
+                salva(s)
+
+            with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                    patch.object(raccolta, "_stesso_disco", return_value=stesso), \
+                    patch.object(raccolta, "esamina", return_value=([], [])):
+                eventi = []
+                with patch.object(raccolta, "salva_stato", side_effect=arresto):
+                    try:
+                        raccolta.esegui([v], log=lambda _: None, dopo=eventi.extend)
+                    except OSError:
+                        pass
+                    else:
+                        raise AssertionError("checkpoint finale non interrotto")
+                assert not eventi
+                assert v["sorgente"] in raccolta.stato()["in_attesa"]
+                assert not raccolta.stato()["storico"]
+                assert os.path.isfile(v["destinazione"])
+                assert os.path.exists(v["sorgente"]) == (modo == "copia")
+                assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([v], [])
+                assert eventi == [v]
+                assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([], [])
+                assert eventi == [v] and len(raccolta.stato()["storico"]) == 1
+                assert not raccolta.stato()["in_attesa"]
+
+
+def prova_recupero_non_riconosce_destinazione_diversa():
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest, (v,) = _voci_progresso(d, 1)
+        da, a = v["sorgente"], v["destinazione"]
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta, "_stesso_disco", return_value=True), \
+                patch.object(raccolta, "esamina", return_value=([], [])):
+            # Il journal deve precedere la rimozione dell'originale.
+            with patch.object(raccolta, "salva_stato", side_effect=OSError("disco non scrivibile")):
+                assert raccolta.esegui([v], log=lambda _: None) == []
+            assert os.path.isfile(da) and not os.path.exists(a)
+            firma = raccolta._impronta(da)
+            raccolta._prepara_acquisizione(v, firma, firma)
+            os.rename(da, a)
+            # Un altro processo ha sostituito il file dopo l'interruzione.
+            sostituto = a + ".altro"
+            with open(sostituto, "wb") as f:
+                f.write(b"falso di prova")
+            os.utime(sostituto, ns=(firma[3], firma[3]))
+            os.replace(sostituto, a)
+            eventi = []
+            assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([], [])
+            assert not eventi and not raccolta.stato()["fatti"]
+            assert v["sorgente"] in raccolta.stato()["in_attesa"]
+            with open(a, "rb") as f:
+                assert f.read() == b"falso di prova"
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -387,4 +532,8 @@ if __name__ == "__main__":
     prova_ritmo_adattivo_carico_e_riproduzione()
     prova_ritmo_pausa_e_stop()
     prova_trasferimento_e_verifica_usano_ritmo()
-    print("12 prove Raccolta superate")
+    prova_coda_salva_e_notifica_ogni_file()
+    prova_arresto_durante_seconda_acquisizione()
+    prova_recupero_dopo_pubblicazione()
+    prova_recupero_non_riconosce_destinazione_diversa()
+    print("16 prove Raccolta superate")

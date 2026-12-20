@@ -21,7 +21,7 @@ from core import attivita, analisi_video, android, catalogo, impostazioni, media
 IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".partial", ".opdownload", ".dd_parziale")
 ATTESA_S = 180            # un file deve essere fermo da almeno 3 minuti (finito di scaricare)
 MIN_SCONOSCIUTI = 100 * 1024 * 1024   # i video non riconosciuti li mostro solo se sono grandi (no clip e anteprime)
-_blocco = threading.Lock()
+_blocco = threading.RLock()
 
 
 # --------------------------------------------------------------------------- impostazioni e stato
@@ -61,10 +61,11 @@ def imposta_destinazione(percorso):
         return
     impostazioni.imposta("raccolta_destinazione", nuova)
     # i file «da controllare» si portano dietro la vecchia destinazione: al prossimo giro si ricalcolano
-    s = stato()
-    if s["da_controllare"]:
-        s["da_controllare"] = {}
-        salva_stato(s)
+    with _blocco:
+        s = stato()
+        if s["da_controllare"]:
+            s["da_controllare"] = {}
+            salva_stato(s)
 
 
 def conflitto(sorgente, dest):
@@ -79,16 +80,18 @@ def _file_stato():
 
 
 def stato():
-    try:
-        with open(_file_stato(), encoding="utf-8") as f:
-            s = json.load(f)
-    except (OSError, ValueError):
-        s = {}
-    s.setdefault("fatti", {})          # {sorgente: {"dest", "dimensione", "quando", "modo"}}  (copiati: non li rifaccio)
-    s.setdefault("da_controllare", {})  # {sorgente: voce}
-    s.setdefault("ignorati", [])        # sorgenti che hai detto di lasciare stare
-    s.setdefault("storico", [])         # ultime operazioni, per vederle e annullarle
-    return s
+    with _blocco:
+        try:
+            with open(_file_stato(), encoding="utf-8") as f:
+                s = json.load(f)
+        except (OSError, ValueError):
+            s = {}
+        s.setdefault("fatti", {})          # {sorgente: {"dest", "dimensione", "quando", "modo"}}  (copiati: non li rifaccio)
+        s.setdefault("da_controllare", {})  # {sorgente: voce}
+        s.setdefault("ignorati", [])        # sorgenti che hai detto di lasciare stare
+        s.setdefault("storico", [])         # ultime operazioni, per vederle e annullarle
+        s.setdefault("in_attesa", {})       # pubblicazioni verificate da riconciliare dopo un arresto
+        return s
 
 
 def salva_stato(s):
@@ -99,6 +102,8 @@ def salva_stato(s):
         tmp = percorso + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(s, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, percorso)
 
 
@@ -363,7 +368,7 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
-def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None):
+def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
     if _interrotto(stop):
@@ -385,9 +390,11 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None):
         if not _file_identici(da, a, stop, ritmo) or not _immutato(da, originale) or not _immutato(a, presente):
             log(f"  file diverso o cambiato, conservato: {voce['rel']}")
             return False
+        if prepara:
+            prepara(presente, originale)
+        if _interrotto(stop) or not _immutato(da, originale) or not _immutato(a, presente):
+            return False
         if voce["modo"] == "sposta":
-            if _interrotto(stop):
-                return False
             try:
                 os.remove(da)
             except OSError:
@@ -401,6 +408,10 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None):
         if _interrotto(stop) or not _immutato(da, originale):
             return False
         try:
+            if prepara:
+                prepara(originale, originale)
+            if _interrotto(stop) or not _immutato(da, originale):
+                return False
             return _pubblica_senza_sovrascrivere(da, a)
         except OSError as exc:
             log(f"  saltato ({exc.strerror or exc}): {voce['rel']}")
@@ -469,6 +480,8 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None):
     if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _immutato(tmp, verificata):
         log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
         return _temporaneo_interrotto(tmp)
+    if prepara:
+        prepara(verificata, originale)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
@@ -520,9 +533,73 @@ def _pulisci_cartelle(sorg):
             pass
 
 
-def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None):
-    """Trasferisce le voci sicure. In chiusura completa solo ciò che è già sicuro."""
-    s = stato()
+def _prepara_acquisizione(v, finale, originale):
+    """Registra la prova del contenuto/identità prima della pubblicazione o cancellazione.
+    Non è un permesso di ritrasferire il file: al riavvio si verifica il filesystem."""
+    with _blocco:
+        s = stato()
+        s.setdefault("in_attesa", {})[v["sorgente"]] = {
+            "voce": dict(v), "finale": list(finale[:4]), "originale": list(originale)}
+        salva_stato(s)
+
+
+def _registra_acquisizione(s, v):
+    quando = time.strftime("%Y-%m-%d %H:%M")
+    s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
+                                  "quando": quando, "modo": v["modo"]}
+    s["da_controllare"].pop(v["sorgente"], None)
+    s["storico"].append({"quando": quando, "da": v["sorgente"], "a": v["destinazione"],
+                         "nuovo": v["nuovo"], "modo": v["modo"],
+                         "gia_presente": bool(v.get("gia_presente"))})
+    s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
+
+
+def _notifica_acquisizione(v, dopo):
+    if dopo is not None:
+        try:
+            dopo([v])
+        except Exception:
+            # La UI non deve annullare un trasferimento già registrato.
+            logging.exception("aggiornamento dopo acquisizione Raccolta")
+
+
+def _recupera_acquisizioni(log, dopo=None):
+    """Riconcilia esclusivamente le operazioni già pubblicate e comprovate.
+    I file non terminati restano nella sorgente e sono riclassificati dal normale giro.
+    Non cancella né sposta file durante il recupero."""
+    recuperate = []
+    with _blocco:
+        s = stato()
+        for da, p in list(s.get("in_attesa", {}).items()):
+            v = p["voce"]
+            try:
+                # Una directory/volume non accessibile non dimostra l'assenza del file.
+                if (not p["finale"][1] or not os.path.isdir(v["cartella"])
+                        or list(_impronta(v["destinazione"])[:4]) != p["finale"]):
+                    continue
+                try:
+                    originale = list(_impronta(da))
+                except FileNotFoundError:
+                    originale = None
+                if v["modo"] == "sposta":
+                    if originale is not None:
+                        continue
+                elif originale != p["originale"]:
+                    continue
+            except OSError:
+                continue
+            _registra_acquisizione(s, v)
+            recuperate.append(v)
+        if recuperate:
+            salva_stato(s)
+    for v in recuperate:
+        log(f"  acquisizione già completata, recupero lo storico: {v['nuovo']}")
+        _notifica_acquisizione(v, dopo)
+    return recuperate
+
+
+def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, dopo=None):
+    """Trasferisce le voci sicure, registrando ogni successo prima di passare al successivo."""
     riuscite = []
     for i, v in enumerate(voci, 1):
         if _interrotto(stop):
@@ -543,19 +620,18 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None):
                 attivita.dettaglio(lav, f"{f / max(t, 1):.0%}")
                 if avanzamento:
                     avanzamento(i, len(voci), f, t)
-            ok = trasferisci(v, log, av, stop=stop, app=app)
+            ok = trasferisci(v, log, av, stop=stop, app=app,
+                             prepara=lambda finale, originale: _prepara_acquisizione(v, finale, originale))
         if ok:
+            with _blocco:
+                s = stato()
+                _registra_acquisizione(s, v)
+                salva_stato(s)
             riuscite.append(v)
-            s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
-                                         "quando": time.strftime("%Y-%m-%d %H:%M"), "modo": v["modo"]}
-            s["da_controllare"].pop(v["sorgente"], None)
-            s["storico"].append({"quando": time.strftime("%Y-%m-%d %H:%M"), "da": v["sorgente"],
-                                 "a": v["destinazione"], "nuovo": v["nuovo"], "modo": v["modo"],
-                                 "gia_presente": bool(v.get("gia_presente"))})
+            _notifica_acquisizione(v, dopo)
     if not _interrotto(stop):
         for sorg in {v["cartella"] for v in riuscite if v["modo"] == "sposta"}:
             _pulisci_cartelle(sorg)
-    salva_stato(s)
     return riuscite
 
 
@@ -566,7 +642,7 @@ def in_corso():
     return _in_corso.locked()
 
 
-def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, app=None):
+def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, app=None, dopo=None):
     """Un giro completo; stop interrompe i trasferimenti senza eliminare gli originali."""
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
@@ -574,31 +650,35 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, 
         log("Raccolta già in corso: aspetto che finisca.")
         return [], list(stato()["da_controllare"].values())
     try:
-        return _raccogli(destinazione, log, avanzamento, adesso, stop, app)
+        return _raccogli(destinazione, log, avanzamento, adesso, stop, app, dopo)
     finally:
         _in_corso.release()
 
 
-def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None):
+def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=None):
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
+    riusciti = _recupera_acquisizioni(log, dopo)
     s = stato()
     pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
     if _interrotto(stop):
-        return [], list(s["da_controllare"].values())
-    for d in dubbi:
-        s["da_controllare"][d["sorgente"]] = d
-    # tolgo dai «da controllare» quelli che non esistono più
-    s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
-    salva_stato(s)
-    riusciti = esegui(pronti, log, avanzamento, stop=stop, adesso=adesso, app=app) if pronti else []
+        return riusciti, list(s["da_controllare"].values())
+    with _blocco:
+        s = stato()
+        for d in dubbi:
+            if d["sorgente"] not in s["ignorati"]:
+                s["da_controllare"][d["sorgente"]] = d
+        # tolgo dai «da controllare» quelli che non esistono più
+        s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
+        salva_stato(s)
+    riusciti.extend(esegui(pronti, log, avanzamento, stop=stop, adesso=adesso, app=app, dopo=dopo))
     if riusciti:
         log(f"Raccolti {len(riusciti)} file in {destinazione}.")
     return riusciti, list(stato()["da_controllare"].values())
 
 
 # --------------------------------------------------------------------------- scelte sui file da controllare
-def conferma(voce, stop=None, app=None):
+def conferma(voce, stop=None, app=None, dopo=None):
     """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
     if _interrotto(stop):
         return []
@@ -606,7 +686,7 @@ def conferma(voce, stop=None, app=None):
     c["conferma"].add(voce["rel"])
     catalogo.salva_correzioni(c)
     with _in_corso:
-        return esegui([voce], stop=stop, app=app)
+        return esegui([voce], stop=stop, app=app, dopo=dopo)
 
 
 def rinomina_serie(voce, nome):
@@ -619,28 +699,30 @@ def rinomina_serie(voce, nome):
 
 
 def ignora(voce):
-    s = stato()
-    if voce["sorgente"] not in s["ignorati"]:
-        s["ignorati"].append(voce["sorgente"])
-    s["da_controllare"].pop(voce["sorgente"], None)
-    salva_stato(s)
+    with _blocco:
+        s = stato()
+        if voce["sorgente"] not in s["ignorati"]:
+            s["ignorati"].append(voce["sorgente"])
+        s["da_controllare"].pop(voce["sorgente"], None)
+        salva_stato(s)
 
 
 def annulla(operazione):
     """Rimette a posto un'operazione dello storico (riporta il file dov'era, o toglie la copia)."""
-    s = stato()
-    da, a = operazione["a"], operazione["da"]
-    if operazione["modo"] == "copia" or operazione.get("gia_presente"):
-        if operazione["modo"] == "copia" and os.path.exists(da) and os.path.exists(a):
-            os.remove(da)
-    elif os.path.exists(da) and not os.path.exists(a):
-        os.makedirs(os.path.dirname(a), exist_ok=True)
-        shutil.move(da, a)
-    s["storico"] = [o for o in s["storico"] if o != operazione]
-    s["fatti"].pop(operazione["da"], None)
-    if operazione["da"] not in s["ignorati"]:
-        s["ignorati"].append(operazione["da"])   # se no al prossimo giro lo risposta
-    salva_stato(s)
+    with _blocco:
+        s = stato()
+        da, a = operazione["a"], operazione["da"]
+        if operazione["modo"] == "copia" or operazione.get("gia_presente"):
+            if operazione["modo"] == "copia" and os.path.exists(da) and os.path.exists(a):
+                os.remove(da)
+        elif os.path.exists(da) and not os.path.exists(a):
+            os.makedirs(os.path.dirname(a), exist_ok=True)
+            shutil.move(da, a)
+        s["storico"] = [o for o in s["storico"] if o != operazione]
+        s["fatti"].pop(operazione["da"], None)
+        if operazione["da"] not in s["ignorati"]:
+            s["ignorati"].append(operazione["da"])   # se no al prossimo giro lo risposta
+        salva_stato(s)
 
 
 # --------------------------------------------------------------------------- «da controllare» sul telefono

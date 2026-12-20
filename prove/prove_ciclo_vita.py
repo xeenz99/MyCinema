@@ -152,6 +152,51 @@ class ProveCicloVita(unittest.TestCase):
             thread.join(1)
             self.assertNotIn(thread, app._thread_lavori)
 
+    def test_home_raccolta_accodata_per_file_e_non_dopo_chiusura(self):
+        app = AppFinto()
+        callback = []
+        app.after = lambda ms, fn: callback.append(fn)
+        with mock.patch.object(pagine_media, "archivio") as arc:
+            pagine_media.accoda_home_raccolta(app, [{"destinazione": "uno.mkv"}])
+            pagine_media.accoda_home_raccolta(app, [{"destinazione": "due.mkv"}])
+            self.assertEqual(len(callback), 2)
+            arc.assert_not_called()  # il worker non chiama direttamente la UI
+            callback[0]()
+            arc.return_value.carica.assert_called_once_with()
+            callback[1]()
+            self.assertEqual(arc.return_value.carica.call_count, 2)
+            pagine_media.accoda_home_raccolta(app, [{"destinazione": "tre.mkv"}])
+            app._chiusura.set()
+            callback[2]()
+            pagine_media.accoda_home_raccolta(app, [{"destinazione": "quattro.mkv"}])
+            self.assertEqual(len(callback), 3)
+            self.assertEqual(arc.return_value.carica.call_count, 2)
+
+    def test_raccolta_web_refresh_prima_della_fine_del_job(self):
+        from core.ui_web_pagine import Pagine
+        pagine = object.__new__(Pagine)
+        pagine.app = AppFinto()
+        callback = []
+        pagine.app.after = lambda ms, fn: callback.append(fn)
+        pagine._job = lambda gruppo, titolo, fn: fn(lambda _: None)
+        v1, v2 = {"destinazione": "uno.mkv"}, {"destinazione": "due.mkv"}
+
+        def core(log, dopo):
+            dopo([v1])
+            self.assertEqual(len(callback), 1)
+            dopo([v2])
+            self.assertEqual(len(callback), 2)
+            return [v1, v2]
+
+        with mock.patch.object(pagine_media, "archivio") as arc, \
+                mock.patch.object(pagine_media, "dopo_raccolta") as finale:
+            self.assertIn("2 file", pagine._raccogli(core, "Raccolta"))
+            self.assertEqual(len(callback), 3)
+            for fn in callback:
+                fn()
+            self.assertEqual(arc.return_value.carica.call_count, 2)
+            finale.assert_called_once_with(pagine.app, [v1, v2], avvisa=False)
+
     def test_server_web_chiude_server_e_thread(self):
         server = object.__new__(ui_web.Server)
         httpd = mock.Mock()

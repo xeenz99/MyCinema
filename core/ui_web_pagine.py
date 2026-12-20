@@ -2264,7 +2264,8 @@ class Pagine:
 
     def _raccogli(self, fn_core, titolo):
         def fn(log):
-            fatti = fn_core(log) or []
+            from ui.pagine_media import accoda_home_raccolta
+            fatti = fn_core(log, lambda voci: accoda_home_raccolta(self.app, voci)) or []
             if fatti:
                 from ui.pagine_media import dopo_raccolta
                 self.app.after(0, lambda: dopo_raccolta(self.app, fatti, avvisa=False))
@@ -2279,7 +2280,7 @@ class Pagine:
             return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
         if raccolta.in_corso():
             return {"ok": False, "errore": "La Raccolta sta già lavorando"}
-        return self._raccogli(lambda log: raccolta.raccogli(dest, log, stop=getattr(self.app, "_chiusura", None), app=self.app)[0], "Raccolta: cerco file nuovi")
+        return self._raccogli(lambda log, dopo: raccolta.raccogli(dest, log, stop=getattr(self.app, "_chiusura", None), app=self.app, dopo=dopo)[0], "Raccolta: cerco file nuovi")
 
     def a_raccolta_aggiungi(self, c):
         from core import raccolta
@@ -2351,7 +2352,7 @@ class Pagine:
         v = self._voce_dubbia(c.get("sorgente"))
         if not v:
             return {"ok": False, "errore": "Non c'è più"}
-        return self._raccogli(lambda log: raccolta.conferma(v, stop=getattr(self.app, "_chiusura", None), app=self.app), "Sposto il file")
+        return self._raccogli(lambda log, dopo: raccolta.conferma(v, stop=getattr(self.app, "_chiusura", None), app=self.app, dopo=dopo), "Sposto il file")
 
     def a_raccolta_ignora(self, c):
         from core import raccolta

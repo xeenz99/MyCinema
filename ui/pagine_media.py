@@ -1837,7 +1837,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         dx = ctk.CTkFrame(riga, fg_color="transparent")
         dx.pack(side="right", padx=8)
         if v.get("nuovo"):
-            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura, app=self.app), "Sposto…"), width=90,
+            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura, app=self.app, dopo=lambda fatti: accoda_home_raccolta(self.app, fatti)), "Sposto…"), width=90,
                       height=26).pack(side="left", padx=2)
         if v.get("tipo") == "episodio":
             bottone_c(dx, "Nome serie…", lambda: self._correggi(v), primario=False, width=110,
@@ -1933,7 +1933,8 @@ class PaginaRaccolta(ctk.CTkFrame):
                            if self.winfo_exists() and not self.app._chiusura.is_set() else None)
 
         def fn():
-            return raccolta.raccogli(dest, log, stop=self.app._chiusura, app=self.app)[0]
+            return raccolta.raccogli(dest, log, stop=self.app._chiusura, app=self.app,
+                                     dopo=lambda fatti: accoda_home_raccolta(self.app, fatti))[0]
         self._lavora(fn, "Cerco file nuovi nelle cartelle…")
 
 
@@ -1945,6 +1946,12 @@ def _riassunto(fatti):
         else:
             nomi.append(os.path.splitext(os.path.basename(v["nuovo"]))[0])
     return ", ".join(nomi[:3]) + (f" e altri {len(nomi) - 3}" if len(nomi) > 3 else "")
+
+
+def accoda_home_raccolta(app, fatti):
+    """Una richiesta di refresh per acquisizione, sul thread UI; Archivio accorpa le letture sovrapposte."""
+    if fatti and not app._chiusura.is_set():
+        app.after(0, lambda: archivio(app).carica() if not app._chiusura.is_set() else None)
 
 
 def dopo_raccolta(app, fatti, avvisa=True):
@@ -2025,7 +2032,8 @@ def avvia_raccolta_automatica(app, primo_s=90):
         from core import attivita
         with attivita.lavoro("Raccolta: controllo i file nuovi"):
             prima = len(raccolta.stato()["da_controllare"])
-            fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app)
+            fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app,
+                                             dopo=lambda fatti: accoda_home_raccolta(app, fatti))
         if app._chiusura.is_set():
             return
         if fatti:

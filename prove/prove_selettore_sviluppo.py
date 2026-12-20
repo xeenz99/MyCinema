@@ -657,6 +657,8 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertEqual(piano_git(base, head, cwd=root), (piano, percorsi))
 
     def test_a8_confronto_revisioni_singole_e_miste(self):
+        from time import perf_counter
+        from statistics import median
         from prove.selettore_sviluppo import (
             confronto_ast_git, confronto_web_git, dipendenze_moduli_git,
         )
@@ -686,6 +688,28 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             git("add", "-A")
             git("commit", "-m", "head")
             head = git("rev-parse", "HEAD")
+            def measure(label, revision, paths):
+                original, combined = [], []
+                run_real = subprocess.run
+                def sample(shadow):
+                    start = perf_counter()
+                    plan, changed = piano_git(base, revision, cwd=root)
+                    if shadow:
+                        with patch("prove.selettore_sviluppo.subprocess.run",
+                                   side_effect=lambda *a, **kw: run_real(*a, cwd=root, **kw)):
+                            confronto_ast_git(base, revision, changed)
+                            dipendenze_moduli_git(base, revision, changed)
+                            confronto_web_git(base, revision, changed)
+                    return (perf_counter() - start) * 1000, plan, changed
+                for repeat in range(3):
+                    pair = {}
+                    for shadow in (False, True) if repeat % 2 == 0 else (True, False):
+                        pair[shadow] = sample(shadow)
+                    self.assertEqual(pair[False][1:], pair[True][1:])
+                    self.assertEqual(set(pair[False][2]), set(paths))
+                    original.append(pair[False][0])
+                    combined.append(pair[True][0])
+                print(f"A8 {label}: original_ms={median(original):.1f} combined_ms={median(combined):.1f} paired_delta_ms={median([b-a for a,b in zip(original,combined)]):.1f}", flush=True)
             for paths in (["core/player.py"], ["ui_web/app.js"], ["ui_web/app.css"]):
                 with self.subTest(paths=paths):
                     git("checkout", "--detach", base)
@@ -706,6 +730,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                             self.assertIn("api" if paths[0].endswith(".js") else ".bp", report["shared_candidates"])
                             self.assertEqual(report["excluded_groups"], [])
                     self.assertEqual(piano_git(base, single, cwd=root), (plan, changed))
+                    measure(paths[0], single, paths)
             git("checkout", "--detach", head)
             write("core/player.py", "def unrelated():\n return 3\n")
             piano, percorsi = piano_git(base, head, cwd=root)
@@ -724,6 +749,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             self.assertIn(".bp", web["ui_web/app.css"]["shared_candidates"])
             self.assertTrue(all(not report["excluded_groups"] for report in web.values()))
             self.assertEqual(piano_git(base, head, cwd=root), (piano, percorsi))
+            measure("mixed", head, percorsi)
 
     def test_web_shadow_git_reale_revisioni_immutabili(self):
         from prove.selettore_sviluppo import confronto_web_git

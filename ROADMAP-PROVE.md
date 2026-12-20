@@ -75,3 +75,6 @@ A9 Windows comparison at dca1ee9 (user terminal evidence): initial worker stream
 
 
 A9 experiment a7cf399: opt-in `--compare --coverage` uses coverage.py branch tracing in each worker, compares exact union of core Python arcs against original combined execution, rejects empty or unequal coverage. Requires coverage.py in audit interpreter; no workflow/dependency/gate changes. Does not trace child processes or web code, and dedicated import mode is not exact CI invocation. Execution pending on isolated Windows worktree; timing with tracing is not performance evidence. Next: run coverage comparison, investigate differences, then failure injection. Progress 8/12; no activation.
+
+
+A9 Windows coverage experiment at 991d382 (coverage.py 7.18.0): ID/outcome comparison passed, exact core branch arc comparison failed (55 missing, 53 extra). Cause unknown; no equivalence or activation. ba25604 adds deterministic file/arc mismatch diagnostics without weakening failure. Next: rerun opt-in coverage comparison, inspect reported paths and distinguish order/state effects from actual coverage loss. No workflow/gate changes; local execution pending. Progress 8/12.

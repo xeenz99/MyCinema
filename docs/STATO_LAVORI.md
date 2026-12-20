@@ -113,9 +113,8 @@ Windows 60dbc7a: receive-timeout regression passed (0.060s). Two unchanged full 
 
 Windows 60dbc7a candidate comparison: IDs/outcomes matched, core arcs differed (49 missing, 53 extra). Missing: archivio_db 25, backup 16, other 8. Static review: archivio_db retains process-global connection/cache/path; path switches flush pending writes and checkpoint WAL. Backup and restore tests use module-scoped temporary LOCALAPPDATA, and restore mocks archive closure in setUp. Cross-module state is a hypothesis, not confirmed causation. Next inspect cleanup ordering and add isolated regression for database path transitions; retain original gates and dedup disabled. No local execution required for static review.
 
-### Active checkpoint — A10 retry report review
+### Active checkpoint — A10 validation pending
 
 Branch: chatgpt/ottimizzazione-prove. Shared limits: AGENTS.md.
-A1–A8 implemented experimentally; A9 suspended, mini-audit closed. Overall 8/12 implemented. Last verified mandatory CI [50563619735](https://github.com/xeenz99/MyCinema/actions/runs/50563619735) passed (3 successful, 4 skipped).
-A10 conditional review: prove.yml uploads Windows and giro partial reports with fixed names and no explicit overwrite, while web and aggregate reports specify overwrite: true. Static finding: possible same-run artifact name conflict on failed-job rerun after prior upload. Not reproduced; no confirmed runtime failure. No workflow edits authorized. Next seek explicit approval for narrowly scoped overwrite correction and validate retry behavior without weakening gates; otherwise retain existing workflow. A10 open.
-Roadmap: 8b082c6e402fc0f10cef27f49ad393bab91a9863. No new CI launched manually, no merge/release. A11–A12 conditional; final audit then S1–S10.
+A1–A8 implemented experimentally; A9 suspended, mini-audit closed; overall 8/12.
+User explicitly authorized only Windows and giro report overwrite correction and validation. d5e970661ece73bac0abb8cea175ceb6059c8886 adds overwrite: true to both fixed-name uploads. GitHub comparison confirms exactly two added lines in prove.yml, no deletions or other files. Push CI not yet listed at first check; no manual CI started. Actual partial retry behavior not validated. Next check push CI and assess safe retry verification; do not manufacture a failure in mandatory gates. No merge or release. A11–A12 conditional; final audit then S1–S10.

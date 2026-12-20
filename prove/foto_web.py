@@ -46,7 +46,7 @@ def verifica_screenshot(percorso, nome):
         raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
 
 from core import impostazioni, media, ui_web, visti  # noqa: E402
-from prove.unisci_foto_web import errori_controlli_genere  # noqa: E402
+from prove.unisci_foto_web import errori_controlli_genere, verifica_schermate_js  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
 cart = tempfile.mkdtemp()
@@ -1248,6 +1248,12 @@ errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if r
 if errori:
     dettagli = "; ".join(f"{nome}: {righe[0]}" for nome, righe in errori.items())
     raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)
+
+if FOTO:
+    try:
+        verifica_schermate_js(esiti)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
 if FOTO and sys.platform == "win32":
     finestra = esiti.get("finestra_vera", {})

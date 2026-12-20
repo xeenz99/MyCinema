@@ -142,6 +142,7 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         foto = (ROOT / "prove" / "foto_web.py").read_text(encoding="utf-8")
         self.assertIn('errori = {nome: righe for nome, righe in esiti.get("errori_js", {}).items() if righe}', foto)
         self.assertIn('raise SystemExit("Errori JavaScript nella nuova grafica: " + dettagli)', foto)
+        self.assertIn("verifica_schermate_js(esiti)", foto)
 
 
     def test_selettori_multipli_usano_queryselectorall(self):

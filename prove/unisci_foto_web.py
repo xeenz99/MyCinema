@@ -4,6 +4,89 @@ import sys
 from pathlib import Path
 
 
+# Inventario indipendente dai rapporti ricevuti: i conteggi da soli non rilevano sostituzioni.
+PAGINE_RESPONSIVE = (
+    "01_home",
+    "02_home_scorri",
+    "03_serie",
+    "04_film",
+    "05_elenco_serie",
+    "06_elenco_film",
+    "07_anime",
+    "08_cerca",
+    "09_da_recuperare",
+    "10_uscite",
+    "11_consigliati",
+    "12_statistiche",
+    "13_raccolta",
+    "14_controllo",
+    "15_tv_ora",
+    "16_tv_configurazione",
+    "17_tv_comodita",
+    "18_tv_fuori_casa",
+    "19_telefono",
+    "20_anteprima",
+    "21_attivita",
+    "22_impostazioni_generale",
+    "23_impostazioni_visione",
+    "24_impostazioni_pulizia",
+    "25_impostazioni_notifiche",
+    "26_impostazioni_telefono",
+    "27_impostazioni_profili",
+    "28_impostazioni_backup",
+    "29_genere_dramma",
+)
+
+SCHERMATE_EXTRA = (
+    "mobile_impostazioni_generale",
+    "mobile_impostazioni_visione",
+    "mobile_impostazioni_pulizia",
+    "mobile_impostazioni_notifiche",
+    "mobile_impostazioni_telefono",
+    "mobile_impostazioni_profili",
+    "mobile_impostazioni_backup",
+    "mobile_home",
+    "mobile_serie",
+    "mobile_film",
+    "mobile_streaming",
+    "mobile_genere_dramma",
+)
+
+SCHERMATE_PLAYER = (
+    "player_390",
+    "player_desktop",
+)
+
+
+def verifica_schermate_js(foto):
+    """Verifica identità e assenza di errori JS, anche per le due schermate player."""
+    controlli_js = foto.get("errori_js", {})
+    attese = set(PAGINE_RESPONSIVE + SCHERMATE_EXTRA)
+    presenti = set(controlli_js)
+    falliti = sorted(nome for nome, errori in controlli_js.items()
+                     if not isinstance(errori, list) or errori)
+    if len(controlli_js) != 41 or presenti != attese or falliti:
+        raise ValueError(
+            f"Schermate o controlli JavaScript mancanti/non superati: "
+            f"{len(controlli_js)}/41 controlli; pagine fallite: "
+            + (", ".join(falliti) or "nessuna tra quelle presenti")
+            + "; mancanti: " + (", ".join(sorted(attese - presenti)) or "nessuna")
+            + "; inattese: " + (", ".join(sorted(presenti - attese)) or "nessuna")
+        )
+    player = foto.get("player_screenshot", {})
+    if len(player) != 2 or set(player) != set(SCHERMATE_PLAYER):
+        raise ValueError("Identità schermate player non valide: " + ", ".join(sorted(player)))
+    for nome in SCHERMATE_PLAYER:
+        voce = player[nome]
+        if voce.get("file") != nome + ".png":
+            raise ValueError(f"File schermata player non valido: {nome}")
+        errori = voce.get("errori_js")
+        if not isinstance(errori, list):
+            raise ValueError(f"Controllo JavaScript player mancante/non valido: {nome}")
+        if errori:
+            raise ValueError(f"Errori JavaScript player: {nome}")
+
+
 def errori_controlli_genere(dati):
     """I filtri e i chip sono presenti nella libreria finta e devono essere misurati."""
     errori = []
@@ -24,16 +107,7 @@ def unisci(cartella, completa):
         return json.loads((cartella / f"risposte-{parte}.json").read_text(encoding="utf-8"))
 
     foto = leggi("schermate")
-    controlli_js = foto["errori_js"]
-    if len(controlli_js) != 41 or any(controlli_js.values()):
-        falliti = sorted(nome for nome, errori in controlli_js.items() if errori)
-        raise ValueError(
-            f"Schermate o controlli JavaScript mancanti/non superati: "
-            f"{len(controlli_js)}/41 controlli; pagine fallite: "
-            + (", ".join(falliti) or "nessuna tra quelle presenti")
-        )
-    if len(foto["player_screenshot"]) != 2:
-        raise ValueError("Schermate player mancanti")
+    verifica_schermate_js(foto)
     for chiave in ("prova_js_generi", "tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"):
         if chiave not in foto:
             raise ValueError(f"Controllo mancante: {chiave}")
@@ -55,7 +129,7 @@ def unisci(cartella, completa):
     misure = {}
     for larghezza, dati in [(390, mobile)] + ([(412, leggi("412"))] if completa else []):
         gruppo = dati["responsive_mobile"]
-        attese = {f"{nome}@{larghezza}" for nome in foto["errori_js"] if nome[:2].isdigit()}
+        attese = {f"{nome}@{larghezza}" for nome in PAGINE_RESPONSIVE}
         if len(attese) != 29 or set(gruppo) != attese:
             raise ValueError(f"Misure responsive incomplete a {larghezza}px")
         for chiave, valore in gruppo.items():

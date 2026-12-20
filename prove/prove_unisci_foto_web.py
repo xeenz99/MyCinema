@@ -12,15 +12,60 @@ class ProveUnioneFotoWeb(unittest.TestCase):
     def setUp(self):
         temporanea = self.enterContext(tempfile.TemporaryDirectory())
         self.cartella = Path(temporanea)
-        self.nomi_mobile = [f"{n:02d}_pagina" for n in range(1, 30)]
-        self.nomi_mobile[-1] = "29_genere_dramma"
-        nomi = self.nomi_mobile + [f"extra_{n}" for n in range(12)]
-        for nome in nomi + ["player_a", "player_b"]:
+        # Nomi reali delle catture, espliciti per non condividere un eventuale errore di inventario.
+        self.nomi_mobile = [
+            "01_home",
+            "02_home_scorri",
+            "03_serie",
+            "04_film",
+            "05_elenco_serie",
+            "06_elenco_film",
+            "07_anime",
+            "08_cerca",
+            "09_da_recuperare",
+            "10_uscite",
+            "11_consigliati",
+            "12_statistiche",
+            "13_raccolta",
+            "14_controllo",
+            "15_tv_ora",
+            "16_tv_configurazione",
+            "17_tv_comodita",
+            "18_tv_fuori_casa",
+            "19_telefono",
+            "20_anteprima",
+            "21_attivita",
+            "22_impostazioni_generale",
+            "23_impostazioni_visione",
+            "24_impostazioni_pulizia",
+            "25_impostazioni_notifiche",
+            "26_impostazioni_telefono",
+            "27_impostazioni_profili",
+            "28_impostazioni_backup",
+            "29_genere_dramma",
+        ]
+        self.nomi_extra = [
+            "mobile_impostazioni_generale",
+            "mobile_impostazioni_visione",
+            "mobile_impostazioni_pulizia",
+            "mobile_impostazioni_notifiche",
+            "mobile_impostazioni_telefono",
+            "mobile_impostazioni_profili",
+            "mobile_impostazioni_backup",
+            "mobile_home",
+            "mobile_serie",
+            "mobile_film",
+            "mobile_streaming",
+            "mobile_genere_dramma",
+        ]
+        nomi = self.nomi_mobile + self.nomi_extra
+        for nome in nomi + ["player_390", "player_desktop"]:
             (self.cartella / f"{nome}.png").write_bytes(b"fixture")
         self.scrivi("schermate", {
             "errori_js": dict.fromkeys(nomi, []),
             "player_screenshot": {
-                "a": {"file": "player_a.png"}, "b": {"file": "player_b.png"},
+                nome: {"file": nome + ".png", "errori_js": []}
+                for nome in ("player_390", "player_desktop")
             },
             "prova_js_generi": True,
             "tema_jellyfin_impostazioni": True,
@@ -52,12 +97,20 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         self.assertEqual(len(rapporto["errori_js"]), 41)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
+    def test_rapporto_ordinario_valido_senza_412(self):
+        (self.cartella / "risposte-412.json").unlink()
+        unisci(self.cartella, completa=False)
+        rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(rapporto["responsive_mobile"]), 29)
+        self.assertEqual(len(rapporto["errori_js"]), 41)
+        self.assertEqual(len(rapporto["player_screenshot"]), 2)
+
     def test_diagnostica_js_indica_pagine_fallite_e_numero_controlli(self):
         dati = json.loads((self.cartella / "risposte-schermate.json").read_text(encoding="utf-8"))
-        dati["errori_js"]["01_pagina"] = ["errore simulato"]
-        dati["errori_js"].pop("extra_0")
+        dati["errori_js"]["01_home"] = ["errore simulato"]
+        dati["errori_js"].pop("mobile_home")
         self.scrivi("schermate", dati)
-        with self.assertRaisesRegex(ValueError, r"40/41 controlli; pagine fallite: 01_pagina"):
+        with self.assertRaisesRegex(ValueError, r"40/41 controlli; pagine fallite: 01_home"):
             unisci(self.cartella, completa=True)
         self.assertFalse((self.cartella / "risposte.json").exists())
 
@@ -84,6 +137,73 @@ class ProveUnioneFotoWeb(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, errore):
                             unisci(self.cartella, completa=True)
                         self.scrivi(str(larghezza), self.misure(larghezza))
+
+    def leggi(self, parte):
+        return json.loads((self.cartella / f"risposte-{parte}.json").read_text(encoding="utf-8"))
+
+    def test_errori_js_player_bloccano_rapporto(self):
+        originale = self.leggi("schermate")
+        for nome in ("player_390", "player_desktop"):
+            for completa in (False, True):
+                with self.subTest(nome=nome, completa=completa):
+                    dati = self.leggi("schermate")
+                    dati["player_screenshot"][nome]["errori_js"] = ["Uncaught errore simulato"]
+                    self.scrivi("schermate", dati)
+                    with self.assertRaisesRegex(ValueError, f"Errori JavaScript player: {nome}"):
+                        unisci(self.cartella, completa=completa)
+                    self.assertFalse((self.cartella / "risposte.json").exists())
+                    self.scrivi("schermate", originale)
+
+    def test_controllo_js_player_mancante_non_equivale_a_nessun_errore(self):
+        dati = self.leggi("schermate")
+        del dati["player_screenshot"]["player_390"]["errori_js"]
+        self.scrivi("schermate", dati)
+        with self.assertRaisesRegex(ValueError, "Controllo JavaScript player mancante/non valido: player_390"):
+            unisci(self.cartella, completa=True)
+        self.assertFalse((self.cartella / "risposte.json").exists())
+
+    def test_pagina_sostituita_in_tutti_i_rapporti_blocca_anche_a_conteggi_identici(self):
+        attesa, sostituta = "29_genere_dramma", "29_pagina_sostitutiva"
+        (self.cartella / f"{attesa}.png").rename(self.cartella / f"{sostituta}.png")
+        dati = self.leggi("schermate")
+        dati["errori_js"][sostituta] = dati["errori_js"].pop(attesa)
+        self.assertEqual(len(dati["errori_js"]), 41)
+        self.scrivi("schermate", dati)
+        for larghezza in (390, 412):
+            dati = self.leggi(str(larghezza))
+            misure = dati["responsive_mobile"]
+            misure[f"{sostituta}@{larghezza}"] = misure.pop(f"{attesa}@{larghezza}")
+            self.assertEqual(len(misure), 29)
+            self.scrivi(str(larghezza), dati)
+        for completa in (False, True):
+            with self.subTest(completa=completa):
+                with self.assertRaisesRegex(ValueError, "mancanti: 29_genere_dramma; inattese: 29_pagina_sostitutiva"):
+                    unisci(self.cartella, completa=completa)
+                self.assertFalse((self.cartella / "risposte.json").exists())
+
+    def test_schermata_extra_sostituita_blocca_anche_a_conteggi_identici(self):
+        dati = self.leggi("schermate")
+        dati["errori_js"]["mobile_sostituta"] = dati["errori_js"].pop("mobile_home")
+        (self.cartella / "mobile_home.png").rename(self.cartella / "mobile_sostituta.png")
+        self.assertEqual(len(dati["errori_js"]), 41)
+        self.scrivi("schermate", dati)
+        with self.assertRaisesRegex(ValueError, "mancanti: mobile_home; inattese: mobile_sostituta"):
+            unisci(self.cartella, completa=True)
+
+    def test_schermata_player_sostituita_blocca_anche_a_conteggi_identici(self):
+        dati = self.leggi("schermate")
+        dati["player_screenshot"]["player_sostituto"] = dati["player_screenshot"].pop("player_desktop")
+        self.assertEqual(len(dati["player_screenshot"]), 2)
+        self.scrivi("schermate", dati)
+        with self.assertRaisesRegex(ValueError, "Identità schermate player non valide"):
+            unisci(self.cartella, completa=True)
+
+    def test_file_player_sostituito_blocca_anche_se_esiste(self):
+        dati = self.leggi("schermate")
+        dati["player_screenshot"]["player_desktop"]["file"] = "player_390.png"
+        self.scrivi("schermate", dati)
+        with self.assertRaisesRegex(ValueError, "File schermata player non valido: player_desktop"):
+            unisci(self.cartella, completa=True)
 
 
 if __name__ == "__main__":

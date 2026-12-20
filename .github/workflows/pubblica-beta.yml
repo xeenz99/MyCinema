@@ -71,7 +71,60 @@ jobs:
               (grave.test(i.title) || i.labels.some(l => grave.test(l.name))))
             if (bloccanti.length)
               throw Error('Segnalazioni gravi aperte: ' + bloccanti.map(i => '#' + i.number).join(', '))
-            return prova.id
+            // Keep the push gate; package provenance must additionally be a full
+            // successful prove.yml run for the very same main commit.
+            const elenco = await github.paginate(github.rest.repos.listReleases, {
+              ...context.repo, per_page: 100
+            })
+            const pubblicate = elenco.filter(r => !r.draft && r.published_at &&
+              r.tag_name !== 'v' + versione)
+              .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+            const stabile = pubblicate.find(r => !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name))
+            const beta = pubblicate.find(r => r.prerelease && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(r.tag_name))
+            const ultimaProva = pubblicate.find(r => r.prerelease && /^v\d+\.\d+\.\d+-(beta\.\d+|rc\.[1-9])$/.test(r.tag_name))
+            if (!stabile || !beta || !ultimaProva)
+              throw Error('Mancano le versioni di partenza del collaudo integrale')
+            // Match the installer.yml migration matrix, including the latest RC.
+            const partenze = new Set(['1.7.9', stabile.tag_name.slice(1),
+              beta.tag_name.slice(1), ultimaProva.tag_name.slice(1)])
+            partenze.delete('1.7.3') // Covered by the installer/windows job.
+            const obbligatori = ['piano', 'windows', 'giro', 'web (schermate)',
+              'web (390)', 'web (412)', 'risultati', 'android / apk', 'installer / windows',
+              ...[...partenze].map(v => 'installer / Aggiornamento dalla ' + v)]
+            const nomiPacchetti = ['MyCinema-Installer', 'MyCinema-Android']
+            const repository = (context.repo.owner + '/' + context.repo.repo).toLowerCase()
+            async function integrale(run, evento) {
+              if (!run || run.event !== evento || run.head_sha !== context.sha ||
+                  run.head_branch !== ramo || run.status !== 'completed' ||
+                  run.conclusion !== 'success' || run.path !== '.github/workflows/prove.yml' ||
+                  !Number.isInteger(run.repository?.id) ||
+                  run.repository?.full_name?.toLowerCase() !== repository ||
+                  run.head_repository?.id !== run.repository?.id)
+                return false
+              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                ...context.repo, run_id: run.id, filter: 'latest', per_page: 100
+              })
+              if (jobs.some(j => j.status !== 'completed' || j.conclusion !== 'success') ||
+                  !obbligatori.every(nome => jobs.filter(j => j.name === nome).length === 1))
+                return false
+              const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                ...context.repo, run_id: run.id, per_page: 100
+              })
+              const pacchetti = artifacts.filter(a => a.name.startsWith('MyCinema-'))
+              return pacchetti.length === nomiPacchetti.length &&
+                nomiPacchetti.every(nome => pacchetti.filter(a => a.name === nome &&
+                  a.expired === false && a.size_in_bytes > 0).length === 1)
+            }
+            if (await integrale(prova, 'push'))
+              return prova.id
+            const {data: manuali} = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: 'prove.yml', branch: ramo,
+              head_sha: context.sha, event: 'workflow_dispatch', per_page: 1
+            })
+            const completa = manuali.workflow_runs[0]
+            if (!await integrale(completa, 'workflow_dispatch'))
+              throw Error('Manca un collaudo integrale verde con entrambi i pacchetti per questo commit')
+            return completa.id
   pubblica:
     needs: verifica
     runs-on: windows-latest

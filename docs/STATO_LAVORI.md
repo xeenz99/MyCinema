@@ -106,3 +106,6 @@ Windows faa631a: targeted listener exception regression passed (0.059s); repeate
 
 
 Windows b5bbaf6: early-stop test passed (0.058s); repeated baseline still differs in sfondo.py only (missing 223→224, extra 214→222). Added receive-timeout regression to exercise connection context exception path. Raw 223→224 tracing transition may be instrumentation-dependent; do not assume semantic branch loss. Next validate targeted test and repeat baseline; no gate changes or dedup activation.
+
+
+Windows 60dbc7a: receive-timeout regression passed (0.060s). Two unchanged full baseline executions matched all 19,542 measured core arcs, with no missing/extra arcs and matching test IDs/outcomes. This is one matched pair, not proof of permanent stability. Repeat-baseline mode returns before candidate comparison; next run --compare --coverage without --repeat-baseline. Deduplication remains disabled.

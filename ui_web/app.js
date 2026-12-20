@@ -1701,8 +1701,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (cmd === "sigla") { const b = $("[data-salta]", root); if (b && !b.hidden) b.click(); }
     else if (cmd === "prossimo") { stato.prossimoAnnullato = false; vaiAlProssimo(); }
   };
-  video.addEventListener("play", () => android("statoRiproduzione", true));
-  video.addEventListener("pause", () => android("statoRiproduzione", false));
+  const aggiornaStatoNativo = () => {
+    if (PLAYER === stato && !stato.chiuso) android("statoRiproduzione", !video.paused && !video.ended);
+  };
+  for (const evento of ["play", "pause", "ended"]) video.addEventListener(evento, aggiornaStatoNativo);
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (stato.sid && stato.riproduzioneIniziata && !stato.inSeek && !video.seeking && video.currentSrc && video.readyState >= 1) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
@@ -2620,8 +2622,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   stato.lasciaSpegnere = lasciaSpegnere;
   video.addEventListener("playing", tieniAcceso);
-  video.addEventListener("pause", lasciaSpegnere);
-  video.addEventListener("ended", lasciaSpegnere);
+  const lasciaSpegnereSeFermo = () => {
+    if (PLAYER === stato && !stato.chiuso && (video.paused || video.ended)) lasciaSpegnere();
+  };
+  video.addEventListener("pause", lasciaSpegnereSeFermo);
+  video.addEventListener("ended", lasciaSpegnereSeFermo);
   stato.visibilita = () => {
     if (document.hidden) pingaPosizione(true); else { controllaRitorno(); tieniAcceso(); }
   };

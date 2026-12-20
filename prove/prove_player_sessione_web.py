@@ -1207,7 +1207,7 @@ const errorePagina = e => errori.push(e.message), setTimeout = fn=>timer.push(fn
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         inizio = app.index("stato.comando =")
-        fine = app.index('  video.addEventListener("play"', inizio)
+        fine = app.index("\n  };", inizio) + len("\n  };")
         script = """
 const assert = require("node:assert/strict");
 const stato = {}, salti = [];
@@ -1227,6 +1227,62 @@ assert.deepEqual(salti,[-10,10]);
         risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+
+    def test_native_player_state_ignores_delayed_events_and_detached_player(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        start = app.index("stato.comando =")
+        start = app.index("\n  };", start) + len("\n  };")
+        state_events = app[start:app.index("  // Dopo lo sgancio", start)]
+        wake_events = app[app.index("  stato.blocchiSchermo = null;"):app.index("  stato.visibilita =")]
+        script = """
+const assert = require("node:assert/strict");
+const ANDROID = true, calls = [];
+let PLAYER;
+const android = (name, value) => calls.push([name, value]);
+let emit;
+function player() {
+  const handlers = new Map(), video = {paused:true, ended:false, addEventListener(name, callback) {
+    handlers.set(name, [...(handlers.get(name)||[]), callback]);
+  }};
+  const stato = {video, chiuso:false};
+""" + state_events + wake_events + """
+  return {stato, video, emit(name) { for (const callback of handlers.get(name)||[]) callback(); }};
+}
+const first = player();
+PLAYER = first.stato;
+first.video.paused = false;
+first.emit("play"); first.emit("playing");
+assert.deepEqual(calls, [["statoRiproduzione", true], ["schermoAcceso", true], ["videoInCorso", true]]);
+calls.length=0;
+first.emit("pause"); // pause event queued during a drag, playback already resumed
+assert.deepEqual(calls, [["statoRiproduzione", true]]);
+calls.length=0;
+// A replacement is already playing when callbacks from the detached video arrive.
+first.stato.chiuso = true;
+const next = player(); PLAYER = next.stato;
+next.video.paused = false;
+next.emit("play"); next.emit("playing");
+calls.length=0;
+first.video.paused = true;
+first.emit("pause"); first.emit("ended"); first.emit("play");
+assert.deepEqual(calls, []);
+// A genuine pause and end still reach the native notification and release wake flags.
+next.video.paused = true;
+next.emit("pause");
+assert.deepEqual(calls, [["statoRiproduzione", false], ["schermoAcceso", false], ["videoInCorso", false]]);
+calls.length=0;
+next.emit("play"); // delayed play while now paused
+assert.deepEqual(calls, [["statoRiproduzione", false]]);
+calls.length=0;
+next.video.paused = false; next.video.ended = true;
+next.emit("ended");
+assert.deepEqual(calls, [["statoRiproduzione", false], ["schermoAcceso", false], ["videoInCorso", false]]);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
 
 if __name__ == "__main__":
     unittest.main()

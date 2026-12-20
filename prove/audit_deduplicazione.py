@@ -91,6 +91,13 @@ def compare(coverage_enabled=False):
         before = arcs([original])
         after = arcs([candidate, *dedicated])
         if not before or before != after:
+            differences = {}
+            for label, delta in (("missing", before - after), ("extra", after - before)):
+                grouped = {}
+                for path, arc in sorted(delta):
+                    grouped.setdefault(path, []).append(arc)
+                differences[label] = grouped
+            print(json.dumps({"coverage_differences": differences}, indent=2), flush=True)
             raise RuntimeError(f"Core coverage mismatch: missing={len(before-after)}, extra={len(after-before)}")
         print(f"Core branch arcs matched: {len(before)}")
     print(json.dumps({"unique_execution_count": len(original["ids"]),

@@ -1,5 +1,6 @@
 """Regressione: cronologia e lista da vedere isolate tra profili."""
 import json
+import sqlite3
 from pathlib import Path
 import sys
 import tempfile
@@ -9,15 +10,18 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from core import da_vedere, profili, visti
+from core import archivio_db, da_vedere, profili, visti
 
 
 class ProvePercorsiProfili(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.patch = patch("core.android.cartella_dati", return_value=self.temp.name)
         self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.addCleanup(self._chiudi_archivio_temporaneo)
         profili.salva({
             "versione": 1,
             "attivo": "principale",
@@ -29,9 +33,62 @@ class ProvePercorsiProfili(unittest.TestCase):
             ],
         })
 
-    def tearDown(self):
-        self.patch.stop()
-        self.temp.cleanup()
+    def _chiudi_archivio_temporaneo(self):
+        # I cleanup vengono eseguiti in ordine inverso: prima SQLite,
+        # poi il ripristino del percorso e infine la rimozione della cartella.
+        if (archivio_db._conn is not None
+                and archivio_db._percorso == str(self.root / "mycinema.db")):
+            archivio_db.chiudi()
+
+    def test_cleanup_chiude_sqlite_prima_di_eliminare_la_cartella(self):
+        cache = archivio_db.archivio("audit_pulizia_profili")
+        cache["pendente"] = {"ok": True}
+        connessione = archivio_db._conn
+        self.assertTrue((self.root / "mycinema.db").is_file())
+
+        self.assertTrue(self.doCleanups())
+
+        self.assertIsNone(archivio_db._conn)
+        self.assertIsNone(archivio_db._percorso)
+        self.assertFalse(cache._sporchi)
+        self.assertFalse(cache._letti)
+        self.assertFalse(self.root.exists())
+        with self.assertRaises(sqlite3.ProgrammingError):
+            connessione.execute("SELECT 1")
+
+    def test_cambio_database_salva_modifiche_e_isola_cache(self):
+        cache = archivio_db.archivio("audit_cambio_database")
+        altra = archivio_db.archivio("audit_seconda_cache")
+        cache["calda"] = {"origine": "prima"}
+        cache["da_eliminare"] = True
+        cache.salva()
+        self.assertEqual(cache["calda"], {"origine": "prima"})
+        del cache["da_eliminare"]
+        cache["pendente"] = {"salvato": True}
+        altra["pendente"] = {"altra": True}
+        precedente = archivio_db._conn
+        nuovo = self.root / "secondo-db"
+
+        with patch("core.android.cartella_dati", return_value=str(nuovo)):
+            try:
+                # Leggere dalla cache già esistente deve provocare il cambio DB.
+                self.assertNotIn("calda", cache)
+                self.assertNotIn("pendente", cache)
+                self.assertNotIn("pendente", altra)
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    precedente.execute("SELECT 1")
+                self.assertEqual(archivio_db._percorso, str(nuovo / "mycinema.db"))
+                cache["calda"] = {"origine": "seconda"}
+                cache.salva()
+            finally:
+                # Chiude la seconda connessione mentre il suo percorso è attivo.
+                if archivio_db._percorso == str(nuovo / "mycinema.db"):
+                    archivio_db.chiudi()
+
+        self.assertEqual(cache["calda"], {"origine": "prima"})
+        self.assertEqual(cache["pendente"], {"salvato": True})
+        self.assertEqual(altra["pendente"], {"altra": True})
+        self.assertNotIn("da_eliminare", cache)
 
     def test_principale_usa_file_legacy_finche_non_migrati(self):
         legacy = self.root / "visti.json"

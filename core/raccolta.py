@@ -590,9 +590,17 @@ def _registra_acquisizione(s, v):
     s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
                                   "quando": quando, "modo": v["modo"]}
     s["da_controllare"].pop(v["sorgente"], None)
+    prova = s.get("in_attesa", {}).get(v["sorgente"], {}).get("finale")
+    identita = None
+    try:
+        attuale = _impronta_temporaneo(v["destinazione"])
+        if prova and attuale[1] and list(attuale[:4]) == prova:
+            identita = list(attuale)
+    except OSError:
+        pass
     s["storico"].append({"quando": quando, "da": v["sorgente"], "a": v["destinazione"],
                          "nuovo": v["nuovo"], "modo": v["modo"],
-                         "gia_presente": bool(v.get("gia_presente"))})
+                         "gia_presente": bool(v.get("gia_presente")), "identita": identita})
     s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
 
 
@@ -769,6 +777,8 @@ def annulla(operazione, stop=None):
                 raise OSError("Ripristino duplicato da verificare manualmente")
         elif operazione["modo"] == "copia":
             prima, altra = _impronta_temporaneo(da), _impronta_temporaneo(a)
+            if not prima[1] or list(prima) != operazione.get("identita"):
+                raise OSError("Identità del file acquisito non verificabile: revisione manuale")
             if (prima[:2] == altra[:2] or not _file_identici(da, a, stop)
                     or not _temporaneo_immutato(da, prima)
                     or not _temporaneo_immutato(a, altra)):
@@ -778,6 +788,8 @@ def annulla(operazione, stop=None):
             os.remove(da)
         elif operazione["modo"] == "sposta":
             prima = _impronta_temporaneo(da)
+            if not prima[1] or list(prima) != operazione.get("identita"):
+                raise OSError("Identità del file acquisito non verificabile: revisione manuale")
             if os.path.lexists(a):
                 raise OSError("Destinazione del ripristino già presente")
             voce = {"sorgente": da, "destinazione": a, "modo": "sposta",

@@ -650,6 +650,7 @@ def prova_annulla_preserva_file_e_storico():
                 assert f.read() == b"BBBB"
             with open(copia, "wb") as f:
                 f.write(b"AAAA")
+            op["identita"] = list(raccolta._impronta_temporaneo(copia))
             raccolta.annulla(op)
             assert not os.path.exists(copia) and os.path.isfile(originale)
             assert not st["storico"] and salva.called
@@ -675,9 +676,39 @@ def prova_annulla_spostamento_collisione():
             assert st["storico"] == [op] and not salva.called
             assert os.path.isfile(originale) and os.path.isfile(copia)
             os.remove(originale)
+            op["identita"] = list(raccolta._impronta_temporaneo(copia))
             raccolta.annulla(op)
             assert os.path.isfile(originale) and not os.path.exists(copia)
             assert not st["storico"]
+
+
+def prova_annulla_identita_storica():
+    for modo in ("copia", "sposta"):
+        with tempfile.TemporaryDirectory() as d:
+            da, a = (os.path.join(d, n) for n in ("source", "dest"))
+            with open(a, "wb") as f:
+                f.write(b"AAAA")
+            if modo == "copia":
+                with open(da, "wb") as f:
+                    f.write(b"BBBB")
+            op = {"da": da, "a": a, "modo": modo}
+            st = {"storico": [op], "fatti": {da: {}}, "ignorati": []}
+            with patch.object(raccolta, "stato", return_value=st), patch.object(raccolta, "salva_stato") as salva:
+                for legacy in (True, False):
+                    if not legacy:
+                        op["identita"] = list(raccolta._impronta_temporaneo(a))
+                        os.rename(a, a + ".old")
+                    with open(a, "wb") as f:
+                        f.write(b"BBBB")
+                    try:
+                        raccolta.annulla(op)
+                    except OSError:
+                        pass
+                    else:
+                        raise AssertionError("unverified undo accepted")
+                    assert st["storico"] == [op] and not salva.called
+                    with open(a, "rb") as f:
+                        assert f.read() == b"BBBB"
 
 
 if __name__ == "__main__":
@@ -702,4 +733,5 @@ if __name__ == "__main__":
     prova_temporaneo_comparso_durante_apertura()
     prova_annulla_preserva_file_e_storico()
     prova_annulla_spostamento_collisione()
-    print("21 prove Raccolta superate")
+    prova_annulla_identita_storica()
+    print("22 prove Raccolta superate")

@@ -63,10 +63,12 @@ function avvia(principale) {
   assert.equal(app.volumeAttuale(), 0);
   app.sveglia();
   app.pip();
+  app.playerAttivo(true);
+  app.playerAttivo(false);
   app.cambiaIndirizzo();
   eventi.focus();
   eventi["mycinema-volume-nativo"]();
-  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["cambiaIndirizzo"], ["stato"], ["stato"]]);
+  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["playerAttivo", true], ["playerAttivo", false], ["cambiaIndirizzo"], ["stato"], ["stato"]]);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 """
         with tempfile.TemporaryDirectory() as cartella:

@@ -3,6 +3,14 @@ package it.mycinema.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.content.BroadcastReceiver;
@@ -77,16 +85,22 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback richiamoSchermoIntero;
     private SharedPreferences prefs;
     private volatile boolean videoInCorso = false;
+    private boolean playerAttivo = false;
+    private boolean attivitaVisibile = false;
+    private MediaSession sessionePip;
+    private static final String CANALE_MEDIA = "mycinema_media_pip";
+    private static final int NOTIFICA_MEDIA = 47673;
     private boolean schermoInteroAttivo = false;
     private volatile boolean rotazioneLibera = false;
     private boolean erroreMostrato = false;
-    private volatile boolean inRiproduzione = true;
+    private volatile boolean inRiproduzione = false;
     private volatile String modoPip = "normale";   // normale | sigla:<sigla|riassunto> | prossimo
     private static final String AZIONE_PIP = "it.mycinema.app.COMANDO_PIP";
     // pulsanti del riquadro PiP: indietro 10 s, pausa/riprendi, avanti 10 s
     private final BroadcastReceiver comandiPip = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
+            if (!attivitaVisibile || !isInPictureInPictureMode() || web == null) return;
             String cmd = i.getStringExtra("cmd");
             if (!"indietro".equals(cmd) && !"avanti".equals(cmd) && !"pausa".equals(cmd)
                     && !"sigla".equals(cmd) && !"prossimo".equals(cmd)) return;
@@ -292,6 +306,15 @@ public class MainActivity extends Activity {
 
     private class Navigazione extends WebViewClient {
         @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            super.onPageStarted(view, url, favicon);
+            playerAttivo = false;
+            videoInCorso = false;
+            inRiproduzione = false;
+            chiudiSessionePip();
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             String casa = prefs.getString(CHIAVE_INDIRIZZO, null);
@@ -401,6 +424,70 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Sessione nativa solo mentre il player è aperto in PiP; nessun servizio in background.
+    private void comandoMedia(MediaSession sessione, String comando) {
+        if (sessionePip != sessione || !attivitaVisibile || !playerAttivo || !isInPictureInPictureMode() || web == null) return;
+        web.evaluateJavascript("window.mycinemaComando&&window.mycinemaComando('" + comando + "')", null);
+    }
+
+    private void aggiornaSessionePip() {
+        if (!attivitaVisibile || !playerAttivo || !isInPictureInPictureMode() || isFinishing() || isDestroyed()) {
+            chiudiSessionePip();
+            return;
+        }
+        NotificationManager gestore = getSystemService(NotificationManager.class);
+        if (gestore == null) return;
+        try {
+            if (sessionePip == null) {
+                gestore.createNotificationChannel(new NotificationChannel(CANALE_MEDIA, "MyCinema", NotificationManager.IMPORTANCE_LOW));
+                final MediaSession nuova = new MediaSession(this, "MyCinemaPiP");
+                sessionePip = nuova;
+                nuova.setCallback(new MediaSession.Callback() {
+                    @Override public void onPlay() { comandoMedia(nuova, "play"); }
+                    @Override public void onPause() { comandoMedia(nuova, "pause"); }
+                    @Override public void onFastForward() { comandoMedia(nuova, "avanti"); }
+                    @Override public void onRewind() { comandoMedia(nuova, "indietro"); }
+                }, new Handler(Looper.getMainLooper()));
+                nuova.setMetadata(new MediaMetadata.Builder()
+                        .putString(MediaMetadata.METADATA_KEY_TITLE, "MyCinema").build());
+                nuova.setActive(true);
+            }
+            sessionePip.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND
+                            | PlaybackState.ACTION_PLAY_PAUSE)
+                    .setState(inRiproduzione ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                            PlaybackState.PLAYBACK_POSITION_UNKNOWN, inRiproduzione ? 1f : 0f)
+                    .build());
+            RemoteAction indietro = pulsantePip(R.drawable.pip_indietro, testo(R.string.back_10), "indietro", 1);
+            RemoteAction pausa = pulsantePip(inRiproduzione ? R.drawable.pip_pausa : R.drawable.pip_play,
+                    testo(inRiproduzione ? R.string.pause : R.string.resume), "pausa", 2);
+            RemoteAction avanti = pulsantePip(R.drawable.pip_avanti, testo(R.string.next_10), "avanti", 3);
+            Notification.Builder notifica = new Notification.Builder(this, CANALE_MEDIA)
+                    .setSmallIcon(R.drawable.pip_play).setContentTitle("MyCinema")
+                    .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true)
+                    .setOngoing(inRiproduzione)
+                    .setStyle(new Notification.MediaStyle().setMediaSession(sessionePip.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+            for (RemoteAction azione : new RemoteAction[] {indietro, pausa, avanti}) {
+                notifica.addAction(new Notification.Action.Builder(azione.getIcon(), azione.getTitle(), azione.getActionIntent()).build());
+            }
+            gestore.notify(NOTIFICA_MEDIA, notifica.build());
+        } catch (RuntimeException errore) {
+            chiudiSessionePip();
+            android.util.Log.w("MyCinema", "Sessione PiP non disponibile", errore);
+        }
+    }
+
+    private void chiudiSessionePip() {
+        if (sessionePip == null) return;
+        MediaSession precedente = sessionePip;
+        sessionePip = null;
+        precedente.setActive(false);
+        precedente.release();
+        NotificationManager gestore = getSystemService(NotificationManager.class);
+        if (gestore != null) gestore.cancel(NOTIFICA_MEDIA);
+    }
+
     private boolean entraPip() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
         try {
@@ -486,6 +573,7 @@ public class MainActivity extends Activity {
                     case "schermoAcceso": schermoAcceso(si); break;
                     case "schermoIntero": schermoIntero(si); break;
                     case "videoInCorso": videoInCorso(si); break;
+                    case "playerAttivo": runOnUiThread(() -> { playerAttivo = si; if (!si) inRiproduzione = false; aggiornaSessionePip(); }); break;
                     case "rotazioneLibera": rotazioneLibera(si); break;
                     case "statoRiproduzione": statoRiproduzione(si); break;
                 }
@@ -559,7 +647,11 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> impostaSchermoIntero(si));
         }
 
-        void videoInCorso(boolean si) { videoInCorso = si; }
+        void videoInCorso(boolean si) {
+            videoInCorso = si;
+            // Compatibilità con il server precedente, che non invia playerAttivo.
+            if (si) runOnUiThread(() -> { playerAttivo = true; aggiornaSessionePip(); });
+        }
 
         void rotazioneLibera(final boolean si) {
             rotazioneLibera = si;
@@ -574,7 +666,7 @@ public class MainActivity extends Activity {
 
         void statoRiproduzione(boolean si) {
             inRiproduzione = si;
-            runOnUiThread(MainActivity.this::aggiornaPip);
+            runOnUiThread(() -> { aggiornaPip(); aggiornaSessionePip(); });
         }
 
         boolean puoSvegliare() { return prefs.getString("mac", null) != null; }
@@ -604,6 +696,7 @@ public class MainActivity extends Activity {
     public void onPictureInPictureModeChanged(boolean inPip, Configuration nuova) {
         super.onPictureInPictureModeChanged(inPip, nuova);
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('mycinema-pip',{detail:" + inPip + "}))", null);
+        if (inPip) aggiornaSessionePip(); else chiudiSessionePip();
         if (!inPip && schermoInteroAttivo) impostaSchermoIntero(true);
     }
 
@@ -629,8 +722,17 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        attivitaVisibile = true;
+        aggiornaSessionePip();
+    }
+
+    @Override
     protected void onStop() {
+        attivitaVisibile = false;
         super.onStop();
+        chiudiSessionePip();
         // riquadro PiP chiuso con la X: il video si ferma
         boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
         if (!pip) web.evaluateJavascript("(function(){var v=document.querySelector('.player-video');if(v&&!v.paused)v.pause();})()", null);
@@ -657,6 +759,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        chiudiSessionePip();
         try { unregisterReceiver(comandiPip); } catch (Exception e) { /* niente */ }
         if (web != null) {
             rimuoviPonte();

@@ -114,9 +114,17 @@ function conChiave(url) {
 }
 async function api(percorso, corpo) {
   const opz = corpo === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) };
-  const r = await fetch(conChiave(percorso), opz);
-  if (!r.ok) throw new Error("Errore " + r.status);
-  return r.json();
+  // Solo letture di navigazione/monitoraggio: non interrompere né ritentare le scritture.
+  const limitata = corpo === undefined && (/^\/api\/(home|stato|visione)(\?|$)/.test(percorso)
+    || percorso.startsWith("/api/pagina?nome=genere&"));
+  const controllo = limitata ? new AbortController() : null;
+  const timer = controllo ? setTimeout(() => controllo.abort(), 30000) : null;
+  if (controllo) opz.signal = controllo.signal;
+  try {
+    const r = await fetch(conChiave(percorso), opz);
+    if (!r.ok) throw new Error("Errore " + r.status);
+    return await r.json();
+  } finally { if (timer !== null) clearTimeout(timer); }
 }
 const ICONE = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
@@ -403,7 +411,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   const rottaIniziale = location.hash;
   if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
   let d;
-  try { d = await api("/api/home"); } catch (e) { if (!silenziosa) errorePagina(e); return; }
+  try { d = await api("/api/home"); } catch (e) { if (!silenziosa && valida() && location.hash === rottaIniziale) errorePagina(e); return; }
   if (!valida() || location.hash !== rottaIniziale || (silenziosa && !d.pronta)) return;
   if (silenziosa && aggiornaFileHome(d)) {
     HOME = d; HOME_T = Date.now();
@@ -1033,8 +1041,12 @@ async function paginaFilm(id) {
 const NOMI = { serie: "menu.serie_tv", anime: "menu.anime", film: "menu.film" };
 function nomeTipo(tipo) { const chiave = NOMI[tipo]; return tr(chiave, tipo === "serie" ? "TV shows" : tipo === "anime" ? "Anime" : "Movies"); }
 const FILTRI_ELENCO = { serie: "tutti", anime: "tutti", film: "tutti" };
+let richiestaElenco = 0;
 async function paginaElenco(tipo) {
-  try { await homeFresca(); } catch (e) { if (!HOME) return errorePagina(e); }
+  const richiesta = ++richiestaElenco, hash = location.hash, revisione = REVISIONE_ROTTA;
+  const valida = () => richiesta === richiestaElenco && location.hash === hash && revisione === REVISIONE_ROTTA;
+  try { await homeFresca(); } catch (e) { if (!HOME) { if (valida()) errorePagina(e); return; } }
+  if (!valida()) return;
   if (!HOME.pronta) return paginaHome();
   const sulPc = HOME[tipo] || [];
   const ex = (HOME.ex || {})[tipo] || [];
@@ -1103,20 +1115,23 @@ function aggiornaHashGenere(patch) {
   }
   location.hash = percorso + (q.toString() ? "?" + q.toString() : "");
 }
+let richiestaGenere = 0;
 function paginaGenere(genere) {
   return (async () => {
+    const richiesta = ++richiestaGenere, hash = location.hash, revisione = REVISIONE_ROTTA;
+    const valida = () => richiesta === richiestaGenere && location.hash === hash && revisione === REVISIONE_ROTTA;
     const f = filtriDaHash();
     contenuto.innerHTML = attendi(tr("web.searching_genre", "Finding titles in this genre…"));
     let d;
     try {
       const qs = new URLSearchParams({ nome: "genere", genere, scoperta: f.dove === "scoperta" ? "1" : "0" });
       d = await api("/api/pagina?" + qs.toString());
-    } catch (e) { return errorePagina(e); }
-    if (rotta().pagina !== "genere" || decodeURIComponent((location.hash.slice(2).split("?")[0].split("/").slice(1).join("/"))) !== genere) return;
+    } catch (e) { if (valida()) errorePagina(e); return; }
+    if (!valida()) return;
     if (d.errore) return errorePagina(new Error(d.errore));
     if (!d.pronta) {
       contenuto.innerHTML = attendi(d.messaggio || tr("web.libreria_non_pronta", "The library is not ready yet…"));
-      setTimeout(() => { if (rotta().pagina === "genere") paginaGenere(genere); }, 2500);
+      setTimeout(() => { if (valida()) paginaGenere(genere); }, 2500);
       return;
     }
     const tutti = d.titoli || [];
@@ -1599,6 +1614,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const sottotitoliSelect = $('[data-player-sottotitoli]', root);
   const stato = { root: root, video: video, dati: dati, nome: nome, sid: null, info: null, hls: null, ping: null, posizione: riprendi || 0, offset: 0, audio: null, audioEsplicito: false, chiuso: false, pagehide: null };
   PLAYER = stato;
+  android("playerAttivo", true);
   const comandi = $(".player-comandi", root);
   const misuraComandi = () => root.style.setProperty("--altezza-comandi", `${comandi.getBoundingClientRect().height}px`);
   misuraComandi();
@@ -1674,6 +1690,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (stato.mostraBarraPip && root.classList.contains("in-pip")) stato.mostraBarraPip(3);
     if (cmd === "indietro") saltaDi(-10);
     else if (cmd === "avanti") saltaDi(10);
+    else if (cmd === "play") { if (video.paused) video.play().catch(() => {}); }
+    else if (cmd === "pause") { if (!video.paused) video.pause(); }
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
     else if (cmd === "sigla") { const b = $("[data-salta]", root); if (b && !b.hidden) b.click(); }
     else if (cmd === "prossimo") { stato.prossimoAnnullato = false; vaiAlProssimo(); }
@@ -2731,6 +2749,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
     && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
   const conferma = aggiornaScheda && (valida() || rotta().pagina === "home");
   stato.chiuso = true;
+  android("playerAttivo", false);
   stato.sid = null;
   esciSchermoIntero();
   // chiuso con la X: toglie la voce di cronologia aggiunta all'apertura (così Indietro non «salta» una pagina)
@@ -2818,7 +2837,10 @@ async function sincronizzaLingua(codice) {
 }
 
 // ------------------------------------------------------------------ stato in alto
+let richiestaStato = false;
 async function aggiornaStato() {
+  if (richiestaStato) return;
+  richiestaStato = true;
   try {
     const s = await api("/api/stato");
     await sincronizzaLingua(s.lingua);
@@ -2833,7 +2855,8 @@ async function aggiornaStato() {
       $("#stato").insertAdjacentHTML("beforeend", html);
     }
     if (window.controllaAvvisoAggiornamento) controllaAvvisoAggiornamento(s.aggiornamento);
-  } catch (e) { /* il programma si sta chiudendo */ }
+  } catch (e) { /* il programma si sta chiudendo o non risponde */ }
+  finally { richiestaStato = false; }
 }
 
 // ------------------------------------------------------------------ navigazione

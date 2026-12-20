@@ -144,7 +144,8 @@ const mostraRipresaSerie = () => {}, sxey = () => "S1E2";
         script = """
 const assert = require("node:assert/strict");
 let PLAYER, CHIUSURA_PLAYER, REVISIONE_ROTTA, REVISIONE_VISTI, GENERAZIONE_PLAYER, SALVATAGGI_VISTI, HOME_T, route;
-let esito, aggiornamenti, richieste, rimossa;
+let esito, aggiornamenti, richieste, rimossa, media;
+const android = (...args) => media.push(args);
 const location = {hash:"#/serie/a"};
 const rotta = () => route;
 const setTimeout = () => {};
@@ -164,12 +165,13 @@ function prepara() {
             root:{remove(){ rimossa = true; }}};
   route = {pagina:"serie", arg:"a"};
   REVISIONE_ROTTA = REVISIONE_VISTI = GENERAZIONE_PLAYER = SALVATAGGI_VISTI = 0;
-  aggiornamenti = []; richieste = []; rimossa = false; CHIUSURA_PLAYER = null;
+  aggiornamenti = []; richieste = []; media = []; rimossa = false; CHIUSURA_PLAYER = null;
 }
 (async () => {
   prepara();
   const ok = chiudiPlayer();
   assert(rimossa);
+  assert.deepEqual(media, [["playerAttivo", false]]);
   assert.equal(PLAYER, null);
   assert.deepEqual(richieste, [["sid", false, 10, true, false, 1]]);
   assert.equal(aggiornamenti.length, 0);
@@ -1016,6 +1018,124 @@ const gestisci = async (errore) => {
         risultato = subprocess.run([node, "-"], input=script, text=True,
                                     capture_output=True, timeout=30, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+
+
+
+    def test_letture_navigazione_scadono_anche_durante_il_corpo_senza_abortire_scritture(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        script = """
+const assert = require("node:assert/strict");
+const conChiave = x => x, timers = new Map(), chiamate = [];
+let id = 0, fase = "body";
+const setTimeout = (fn, ms) => { assert.equal(ms,30000); timers.set(++id,fn); return id; };
+const clearTimeout = n => timers.delete(n);
+const fetch = async (url, opts) => {
+  chiamate.push(opts);
+  if (!opts.signal || fase === "ok") return {ok:true,json:async()=>({ok:true})};
+  const bloccata = () => new Promise((ok,ko) => opts.signal.addEventListener("abort",()=>ko(new Error("abort")), {once:true}));
+  if (fase === "fetch") return bloccata();
+  return {ok:true,json:bloccata};
+};
+""" + app[app.index("async function api("):app.index("const ICONE =")] + """
+(async () => {
+  for (const [url, modo] of [["/api/home","body"],["/api/stato","fetch"],["/api/visione","body"],["/api/pagina?nome=genere&genere=A","fetch"]]) {
+    fase = modo;
+    const lavoro = api(url);
+    await Promise.resolve();
+    assert.equal(timers.size,1);
+    [...timers.values()][0]();
+    await assert.rejects(lavoro,/abort/);
+    assert.equal(timers.size,0);
+  }
+  fase = "ok";
+  assert.deepEqual(await api("/api/home"),{ok:true});
+  assert.equal(timers.size,0);
+  await api("/api/home",{azione:"scrivi"});
+  assert.equal(chiamate.at(-1).method,"POST");
+  assert.equal(chiamate.at(-1).signal,undefined);
+  await api("/api/pagina?nome=calendario");
+  assert.equal(chiamate.at(-1).signal,undefined);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_risposte_vecchie_non_ridisegnano_filtri_e_stato_non_si_accumula(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        script = """
+const assert = require("node:assert/strict");
+const location = {hash:"#/genere/A?tipo=film"}, contenuto = {innerHTML:""};
+let REVISIONE_ROTTA = 0, HOME = null, richieste = [], timer = [], errori = [];
+const api = () => new Promise((ok,ko)=>richieste.push({ok,ko}));
+const homeFresca = api, paginaHome = () => { contenuto.innerHTML="home"; };
+const filtriDaHash = () => ({dove:"pc"}), tr = (k,f)=>f, attendi = x=>x;
+const errorePagina = e => errori.push(e.message), setTimeout = fn=>timer.push(fn);
+""" + app[app.index("let richiestaElenco ="):app.index("// ------------------------------------------------------------------ pagina genere")] + app[app.index("let richiestaGenere ="):app.index("// ------------------------------------------------------------------ ricerca")] + app[app.index("let richiestaStato ="):app.index("// ------------------------------------------------------------------ navigazione")] + """
+(async () => {
+  const vecchia = paginaGenere("A");
+  location.hash="#/genere/A?tipo=anime"; REVISIONE_ROTTA++;
+  const nuova = paginaGenere("A");
+  richieste[1].ok({pronta:false,messaggio:"nuova"});
+  await nuova;
+  richieste[0].ko(new Error("vecchia"));
+  await vecchia;
+  assert.equal(contenuto.innerHTML,"nuova"); assert.deepEqual(errori,[]);
+  location.hash="#/home"; REVISIONE_ROTTA++;
+  timer[0](); assert.equal(richieste.length,2);
+  location.hash="#/genere/A?tipo=film"; REVISIONE_ROTTA++;
+  const lenta = paginaGenere("A");
+  location.hash="#/genere/A?tipo=serie"; REVISIONE_ROTTA++;
+  const rapida = paginaGenere("A");
+  richieste[3].ok({pronta:false,messaggio:"rapida"}); await rapida;
+  richieste[2].ok({pronta:false,messaggio:"lenta"}); await lenta;
+  assert.equal(contenuto.innerHTML,"rapida");
+  assert.equal(timer.length,2);
+  location.hash="#/elenco/film"; REVISIONE_ROTTA++;
+  const elenco = paginaElenco("film");
+  location.hash="#/home"; REVISIONE_ROTTA++;
+  richieste[4].ko(new Error("elenco vecchio")); await elenco;
+  assert.deepEqual(errori,[]);
+  const prima = aggiornaStato();
+  await aggiornaStato(); assert.equal(richieste.length,6);
+  richieste[5].ko(new Error("rete")); await prima;
+  const dopo = aggiornaStato(); assert.equal(richieste.length,7);
+  richieste[6].ko(new Error("rete")); await dopo;
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_comandi_media_play_pause_non_sono_toggle(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("stato.comando =")
+        fine = app.index('  video.addEventListener("play"', inizio)
+        script = """
+const assert = require("node:assert/strict");
+const stato = {}, salti = [];
+let play = 0, pause = 0;
+const video = {paused:true, play(){play++; this.paused=false; return Promise.resolve();},
+  pause(){pause++; this.paused=true;}};
+const saltaDi = n => salti.push(n);
+""" + app[inizio:fine] + """
+stato.comando("play"); stato.comando("play");
+assert.equal(play,1); assert.equal(video.paused,false);
+stato.comando("pause"); stato.comando("pause");
+assert.equal(pause,1); assert.equal(video.paused,true);
+stato.comando("pausa"); assert.equal(play,2);
+stato.comando("indietro"); stato.comando("avanti");
+assert.deepEqual(salti,[-10,10]);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,14 @@
 # Registro delle modifiche
 
+## 1.8.0-beta.22 — candidata non pubblicata
+
+- Player: seek singolo e trascinamento coerenti con il buffer HLS; Riprova conserva la posizione richiesta e lo stato Play/Pausa.
+- Grafica: navigazione indietro, filtri, badge, locandine, stagioni, metadati, aggiornamenti Visto e fullscreen PC.
+- Android: recupero da richieste lente e risposte obsolete; controlli multimediali PiP con rimozione della notifica all’uscita.
+- Raccolta: verifica del contenuto e protezione dalle sovrascritture, ritmo adattivo, recupero della coda e aggiornamento Home a ogni acquisizione confermata.
+- Raccolta: riuso delle identità verificate, recupero di metadati e titoli ufficiali secondo le preferenze; i casi ambigui restano in revisione manuale.
+- Correzioni convalidate con CI mirate; gate integrale, backup e collaudo fisico ancora pendenti. [Cosa provare](docs/BETA22-COLLAUDO.md).
+
 ## [1.8.0-beta.21](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.21) · 19/12/2026
 
 - Seek con anteprima durante il trascinamento e riapertura controllata HLS fuori buffer; conservazione della pausa.

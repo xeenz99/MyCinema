@@ -28,5 +28,7 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - Inspect actual Windows installer payload and APK contents; AI Doctor must not be included. Verify hashes, expected signing status and version; retain evidence. Build configuration alone is not proof of exclusion.
 - Keep integrated mandatory gate unchanged; no merge or release without authorization.
 
+- [x] Isolated file recovery: 48/48 copied, zero SHA-256 differences, 3/3 SQLite integrity checks OK. Actual application restore and migration still pending.
+
 ## Evidence
 Mandatory targeted CI: [session 1–2](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [session 3](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [session 4](https://github.com/xeenz99/MyCinema/actions/runs/50618046938), [session 5 final](https://github.com/xeenz99/MyCinema/actions/runs/50625488380). Recorded as successful in checkpoint; skipped jobs are not passes. Physical acceptance pending. No release authorization.

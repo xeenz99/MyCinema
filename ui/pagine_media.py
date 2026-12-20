@@ -735,8 +735,10 @@ class PaginaLibreria(ctk.CTkFrame):
             b = ctk.CTkFrame(riga, fg_color=CARD2, corner_radius=10, cursor="hand2")
             b.pack(side="left", padx=4)
             etichetta(b, serie, TXT, 12, True, anchor="w").pack(anchor="w", padx=10, pady=(6, 0))
+            s = next((x for x in (self.arch.analisi or []) if catalogo.chiave(x["nome"]) == catalogo.chiave(serie)), None)
             if v["tipo"] == "episodio":
-                sotto = f"S{v['stagione']:02d}E{v['episodio']:02d} · {v['titolo']}"[:40]
+                st, ep = media.coordinata_visuale(s, v["stagione"], v["episodio"]) if s else (v["stagione"], v["episodio"])
+                sotto = f"S{st:02d}E{ep:02d} · {v['titolo']}"[:40]
             else:
                 sotto = "Film"
             etichetta(b, sotto, DIM, 11, anchor="w").pack(anchor="w", padx=10)
@@ -748,8 +750,6 @@ class PaginaLibreria(ctk.CTkFrame):
                 etichetta(b, resto, CINEMA, 10).pack(anchor="w", padx=10, pady=(0, 6))
             else:
                 etichetta(b, "da iniziare", CINEMA, 10).pack(anchor="w", padx=10, pady=(2, 6))
-            s = next((x for x in (self.arch.analisi or []) if catalogo.chiave(x["nome"]) == catalogo.chiave(serie)),
-                     None)
             if s:
                 for w in [b] + list(b.winfo_children()):
                     w.bind("<Button-1>", lambda e, s=s: self.scegli(s))
@@ -829,7 +829,8 @@ class PaginaLibreria(ctk.CTkFrame):
             l1 = etichetta(f, s["nome"], TXT, 13, True, anchor="w")
             l1.pack(fill="x", padx=10, pady=(6, 0))
             n_ep = sum(len(v) for v in s["locale"].values())
-            stagioni = sorted(s["locale"])
+            ordine = media.numerazione_visuale(s)
+            stagioni = sorted({ordine.get((st, n), (st, n))[0] for st, eps in s["locale"].items() for n in eps}) or sorted(s["locale"])
             testo_st = f"S{stagioni[0]}" + (f"–S{stagioni[-1]}" if len(stagioni) > 1 else "")
             if not s["trovata"]:
                 stato, col = "non trovata online", WARN
@@ -901,7 +902,8 @@ class PaginaLibreria(ctk.CTkFrame):
                 if i.get("immagine"):
                     mostra_locandina(img, i["immagine"], (150, 220))
                 nome = i.get("nome") or x["nome"]
-                stagioni = sorted(x["locale"])
+                ordine = media.numerazione_visuale(x)
+                stagioni = sorted({ordine.get((st, n), (st, n))[0] for st, eps in x["locale"].items() for n in eps}) or sorted(x["locale"])
                 sotto = f"{len(stagioni)} stagion{'e' if len(stagioni) == 1 else 'i'}"
                 if x.get("n_visti"):
                     sotto += f" · {x['n_visti']} visti"
@@ -1049,12 +1051,14 @@ class PaginaLibreria(ctk.CTkFrame):
         da_vedere_ora = self._prossimo_da_vedere(s)
         if da_vedere_ora:
             st_p, ep_p, perc = da_vedere_ora
-            b_su = bottone_c(basso, f"📺 Guarda S{st_p:02d}E{ep_p:02d} su…", None, width=190, height=26)
+            vs, ve = media.coordinata_visuale(s, st_p, ep_p)
+            b_su = bottone_c(basso, f"📺 Guarda S{vs:02d}E{ve:02d} su…", None, width=190, height=26)
             b_su.configure(command=lambda: guarda_su(self.app, perc, b_su))
             b_su.pack(side="left", padx=(0, 8))
         p = i.get("prossimo")
         if p:
-            pillola(basso, f"Prossimo: S{p[0]:02d}E{p[1]:02d} · {data_it(p[3])} ({fra_giorni(p[3])})", CINEMA).pack(
+            vs, ve = media.coordinata_visuale(s, *p[:2])
+            pillola(basso, f"Prossimo: S{vs:02d}E{ve:02d} · {data_it(p[3])} ({fra_giorni(p[3])})", CINEMA).pack(
                 side="left")
         if i.get("url"):
             bottone_c(basso, "Scheda online", lambda: webbrowser.open(i["url"]), stile="fantasma", width=130,
@@ -1067,7 +1071,8 @@ class PaginaLibreria(ctk.CTkFrame):
             mostra_dove(dove, "tv", i["id"], "📺  ")
 
         r = 2
-        for st, v in s["stagioni"].items():
+        for st, v in media.stagioni_visuali(s).items():
+            coordinate = v.get("coordinate", {})
             if not v["hai"] and not v["arrivo"] and not v["totale"]:
                 continue
             f = card(self.dx, corner_radius=12)
@@ -1087,27 +1092,30 @@ class PaginaLibreria(ctk.CTkFrame):
                 pillola(riga, f"{len(v['arrivo'])} in arrivo", CINEMA).pack(side="left")
             da_prendere = v["mancano"] + v["arrivo"]
             if da_prendere:
-                bottone_c(riga, "+ Lista", lambda s=s, st=st, dp=da_prendere: self._in_lista(s, st, dp),
+                st_orig = coordinate[da_prendere[0][0]][0] if coordinate else st
+                dp = [(coordinate[e[0]][1], *e[1:]) for e in da_prendere] if coordinate else da_prendere
+                bottone_c(riga, "+ Lista", lambda s=s, st=st_orig, dp=dp: self._in_lista(s, st, dp),
                           stile="fantasma", width=70, height=24).pack(side="right", padx=(4, 0))
             testa_dx = ctk.CTkFrame(riga, fg_color="transparent")
             testa_dx.pack(side="right")
             griglia = ctk.CTkFrame(f, fg_color="transparent")
             griglia.pack(fill="x", padx=12, pady=(0, 6))
             pastiglie = {}
-            self._stagioni_ui[st] = (testa_dx, pastiglie)
+            self._stagioni_ui[st] = (testa_dx, pastiglie, coordinate)
             usciti = set(v["hai"]) | {m[0] for m in v["mancano"]} | {m[0] for m in v.get("visti_senza_file", [])}
             numeri = sorted(usciti | {a[0] for a in v["arrivo"]})
             for j, n in enumerate(numeri):
                 pa = ctk.CTkLabel(griglia, text="", width=38, height=26, corner_radius=7, font=font(11, True))
                 pa.grid(row=j // 20, column=j % 20, padx=2, pady=2)
                 pastiglie[n] = pa
+                st_orig, n_orig = coordinate.get(n, (st, n))
                 if n not in {a[0] for a in v["arrivo"]}:
                     pa.configure(cursor="hand2")
-                    pa.bind("<Button-1>", lambda e, s=s, st=st, n=n: self._clic_episodio(s, st, n))
-                    if n in s["locale"].get(st, {}):   # tasto destro: guardalo sulla TV o sul telefono
-                        pa.bind("<Button-3>", lambda e, s=s, st=st, n=n, pa=pa: guarda_su(
+                    pa.bind("<Button-1>", lambda e, s=s, st=st_orig, n=n_orig: self._clic_episodio(s, st, n))
+                    if n_orig in s["locale"].get(st_orig, {}):   # tasto destro: guardalo sulla TV o sul telefono
+                        pa.bind("<Button-3>", lambda e, s=s, st=st_orig, n=n_orig, pa=pa: guarda_su(
                             self.app, s["locale"][st][n], pa))
-                    tema.suggerimento(pa, lambda s=s, st=st, n=n: f"Episodio {n}: " + (
+                    tema.suggerimento(pa, lambda s=s, st=st_orig, n=n_orig, vn=n: f"Episodio {vn}: " + (
                         "visto — clic per togliere" if n in s["stagioni"][st].get("visti", [])
                         else "clic per segnarlo come visto") + (
                         " · tasto destro: guardalo sulla TV o sul telefono" if n in s["locale"].get(st, {}) else ""))
@@ -1144,8 +1152,12 @@ class PaginaLibreria(ctk.CTkFrame):
         """Ridisegna solo le caselle degli episodi e l'intestazione di una stagione (niente sfarfallio)."""
         if st not in getattr(self, "_stagioni_ui", {}):
             return
-        testa_dx, pastiglie = self._stagioni_ui[st]
-        v = s["stagioni"][st]
+        testa_dx, pastiglie, coordinate = self._stagioni_ui[st]
+        v = media.stagioni_visuali(s).get(st)
+        if v is None or v.get("coordinate", {}) != coordinate:
+            # Never reuse callbacks for a different presentation mapping.
+            self.scegli(s)
+            return
         visti_st = set(v.get("visti", []))
         mancanti = {m[0] for m in v["mancano"]}
         arrivo = {a[0] for a in v["arrivo"]}
@@ -1162,11 +1174,13 @@ class PaginaLibreria(ctk.CTkFrame):
         if not testa_dx.winfo_exists():
             return
         svuota(testa_dx)
+        st_orig = coordinate[min(usciti)][0] if coordinate and usciti else st
+        eps_orig = sorted(coordinate[n][1] for n in usciti) if coordinate else sorted(usciti)
         if usciti and not usciti <= visti_st:
-            bottone_c(testa_dx, "Segna stagione vista", lambda: self._segna_tutti(s, st, sorted(usciti), True),
+            bottone_c(testa_dx, "Segna stagione vista", lambda: self._segna_tutti(s, st_orig, eps_orig, True),
                       stile="fantasma", width=150, height=24).pack(side="right")
         elif usciti:
-            bottone_c(testa_dx, "Togli «visto»", lambda: self._segna_tutti(s, st, sorted(usciti), False),
+            bottone_c(testa_dx, "Togli «visto»", lambda: self._segna_tutti(s, st_orig, eps_orig, False),
                       stile="fantasma", width=120, height=24).pack(side="right")
         if visti_st:
             pillola(testa_dx, f"{len(visti_st & usciti)} visti", DIM).pack(side="right", padx=8)
@@ -1178,7 +1192,8 @@ class PaginaLibreria(ctk.CTkFrame):
         visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n,
                         "percorso": s["locale"].get(st, {}).get(n)}], not visto)
         self.arch.dopo_segna(tranne=self.mostra)
-        self._aggiorna_stagione(s, st)
+        for vs in list(self._stagioni_ui):
+            self._aggiorna_stagione(s, vs)
 
     def _segna_tutti(self, s, st, episodi, visto):
         from core import visti
@@ -1186,7 +1201,8 @@ class PaginaLibreria(ctk.CTkFrame):
         visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": n,
                         "percorso": s["locale"].get(st, {}).get(n)} for n in episodi], visto)
         self.arch.dopo_segna(tranne=self.mostra)
-        self._aggiorna_stagione(s, st)
+        for vs in list(self._stagioni_ui):
+            self._aggiorna_stagione(s, vs)
 
 
 # =========================================================================== da recuperare

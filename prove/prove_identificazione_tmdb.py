@@ -195,6 +195,8 @@ class ProveIdentificazione(unittest.TestCase):
             detail = tmdb.scheda_serie("Example", id_tmdb=100, completa_episodi=True)
             self.assertEqual(detail["ordine_visuale"], {f"{st}x{n}": [1, (st - 1) * 12 + n]
                                                         for st in (1, 2) for n in range(1, 13)})
+            inventory = tmdb.scheda_serie("Example", id_tmdb=100, verifica_ordine_visuale=True)
+            self.assertEqual(inventory["ordine_visuale"], detail["ordine_visuale"])
             self.assertEqual(media._episodi_online(detail), {1: set(range(1, 25))})
             self.assertEqual(media._episodi_online(sc), {1: set(range(1, 25))})
             records = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
@@ -484,7 +486,7 @@ class ProveIdentificazione(unittest.TestCase):
                                       "id": sid, "tmdb": 72}), {"ok": True})
             lookup.assert_called_once_with("Attack on Titan", id_tmdb=72)
             self.assertEqual(media.scheda_serie("Attack on Titan", {})["id"], 72)
-            lookup.assert_called_with("Attack on Titan", id_tmdb=72)
+            lookup.assert_called_with("Attack on Titan", id_tmdb=72, verifica_ordine_visuale=True)
         nuova = a.analisi[0]
         self.assertEqual(dati._id_serie(nuova), sid)
         self.assertIs(nuova["locale"], locale)

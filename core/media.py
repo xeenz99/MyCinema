@@ -139,14 +139,14 @@ def scheda_serie(nome, cache, forza=False, stop=None):
     manuale = identificazioni.leggi("serie", nome)
     if manuale:
         try:
-            sc = tmdb.scheda_serie(nome, id_tmdb=manuale["id"]) if tmdb.attivo() else None
+            sc = tmdb.scheda_serie(nome, id_tmdb=manuale["id"], verifica_ordine_visuale=True) if tmdb.attivo() else None
         except RuntimeError:
             sc = None
         _controlla_stop(stop)
         return dict(sc, identificazione_manuale=True) if sc else None
     if tmdb.attivo():
         try:
-            sc = tmdb.scheda_serie(nome)
+            sc = tmdb.scheda_serie(nome, verifica_ordine_visuale=True)
             _controlla_stop(stop)
             if sc:
                 return sc
@@ -240,6 +240,72 @@ def descrivi_serie(nome, stagioni, scheda, anime_locale=False, copie=None):
             "mancanti": sum(len(v["mancano"]) for v in conf.values() if v["hai"]),
             "stagioni_assenti": [st for st, v in conf.items() if not v["hai"] and v["totale"]],
             "trovata": scheda is not None, "anime": anime, "_scheda": scheda, "copie": copie or {}}
+
+
+def numerazione_visuale(s):
+    """Read-only canonical -> display mapping for a verified current inventory."""
+    scheda = s.get("_scheda") or {}
+    info = s.get("info") or {}
+    ordine = scheda.get("ordine_visuale")
+    if (not isinstance(ordine, dict) or not ordine or info.get("fonte") != "tmdb"
+            or not info.get("id") or info.get("id") != scheda.get("id")
+            or s.get("riconciliazione_incerta") or s.get("visti_archiviati")):
+        return {}
+    try:
+        reverse = {tuple(p): tuple(map(int, key.split("x"))) for key, p in ordine.items()}
+        online = {(e["season"], e["number"]) for e in (scheda.get("_embedded") or {}).get("episodes", [])
+                  if e.get("season") and e.get("number") is not None and e.get("type", "regular") == "regular"}
+        if (len(reverse) != len(ordine) or len(set(reverse.values())) != len(reverse) or set(reverse) != online
+                or len({st for st, _ in online}) != 1
+                or len({st for st, _ in reverse.values()}) < 2
+                or [p for p, _ in sorted(reverse.items(), key=lambda item: item[1])] != sorted(online)):
+            return {}
+        for st, episodes in s["locale"].items():
+            if st and any((st, n) not in reverse for n in episodes):
+                return {}
+        for st, state in s.get("stagioni", {}).items():
+            if not st:
+                continue
+            numeri = set(state.get("hai", [])) | set(state.get("visti", []))
+            for field in ("mancano", "arrivo", "visti_senza_file"):
+                numeri.update(row[0] for row in state.get(field, []))
+            if any((st, n) not in reverse for n in numeri):
+                return {}
+        prossimo = info.get("prossimo")
+        if prossimo and tuple(prossimo[:2]) not in reverse:
+            return {}
+    except (TypeError, ValueError, KeyError):
+        return {}
+    return reverse
+
+
+def stagioni_visuali(s):
+    """Independent view rows for classic UI and compact cards; never replace the inventory."""
+    reverse = numerazione_visuale(s)
+    if not reverse:
+        return s.get("stagioni", {})
+    gruppi = {}
+    for (st, n), (vs, vn) in sorted(reverse.items(), key=lambda item: item[1]):
+        origine = s["stagioni"].get(st, {})
+        gruppo = gruppi.setdefault(vs, {"hai": [], "visti": [], "mancano": [], "arrivo": [],
+                                        "visti_senza_file": [], "totale": 0, "coordinate": {}})
+        gruppo["coordinate"][vn] = (st, n)
+        for campo in ("hai", "visti"):
+            if n in origine.get(campo, []):
+                gruppo[campo].append(vn)
+        for campo in ("mancano", "arrivo", "visti_senza_file"):
+            gruppo[campo].extend((vn, *riga[1:]) for riga in origine.get(campo, []) if riga[0] == n)
+        if (vn in gruppo["visti"] or (vn in gruppo["hai"] or any(
+                row[0] == vn for row in gruppo["mancano"] + gruppo["visti_senza_file"]))
+                and not any(row[0] == vn for row in gruppo["arrivo"])):
+            gruppo["totale"] += 1
+    if 0 in s["stagioni"]:
+        gruppi[0] = s["stagioni"][0]
+    return gruppi
+
+
+def coordinata_visuale(s, st, ep):
+    return numerazione_visuale(s).get((st, ep), (st, ep))
 
 
 def chiavi_serie(serie):

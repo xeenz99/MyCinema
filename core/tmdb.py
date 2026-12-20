@@ -402,7 +402,7 @@ def _verified_visual_order(sid, canonical):
     return {f"{st}x{ep}": list(original) for (st, ep), original in matches[0].items()}
 
 
-def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False):
+def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False, verifica_ordine_visuale=False):
     """Serie e stagioni nel formato usato dall’analisi della libreria."""
     datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
     sid = id_tmdb if id_tmdb is not None else (
@@ -430,7 +430,7 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     # and every canonical regular episode can be verified against its season ID.
     alternate_needed = bool(requested and set(requested) - {st.get("season_number") for st in seasons})
     canonical = {}
-    visual_needed = bool(completa_episodi and not requested and d.get("id") == sid
+    visual_needed = bool((completa_episodi or verifica_ordine_visuale) and not requested and d.get("id") == sid
                          and len([st for st in seasons if st.get("season_number")]) == 1)
     canonical_complete = alternate_needed or visual_needed
     episodi = []

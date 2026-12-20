@@ -267,7 +267,7 @@ function cardTitolo(t, opz = {}) {
   }
   let sotto = t.anno || "";
   if (opz.perche) sotto = opz.perche;
-  if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st, t.prossimo.ep)} · ${t.prossimo.quando}`;
+  if (opz.uscita && t.prossimo) sotto = `${sxey(t.prossimo.st_visuale ?? t.prossimo.st, t.prossimo.ep_visuale ?? t.prossimo.ep)} · ${t.prossimo.quando}`;
   else if (t.tipo !== "film" && !opz.perche) sotto = riassuntoStagioni(t);
   if (t.tipo === "film" && t.percentuale > 0 && !t.visto) {
     avanz = `<span class="avanz"><i style="width:${Math.min(100, Number(t.percentuale))}%"></i></span>`;
@@ -284,10 +284,10 @@ function cardTitolo(t, opz = {}) {
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
   const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
   const dopo = t.tipo === "film" ? (t.visto ? tr("web.gia_visto", "Già visto") : tr("web.da_vedere", "Da vedere"))
-    : (t.da_vedere ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.da_vedere.st, t.da_vedere.ep)) : (t.mancanti ? tr("web.to_download_count", "{count} to download").replace("{count}", t.mancanti) : tr("web.tutto_visto", "Tutto visto")));
+    : (t.da_vedere ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.da_vedere.st_visuale ?? t.da_vedere.st, t.da_vedere.ep_visuale ?? t.da_vedere.ep)) : (t.mancanti ? tr("web.to_download_count", "{count} to download").replace("{count}", t.mancanti) : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
-      ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
+      ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(t.da_vedere.st_visuale ?? guarda.st, t.da_vedere.ep_visuale ?? guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
     <div class="imm">${immagine(t.poster, t.titolo)}${badge && voto ? `<span class="badge-coppia">${badge}${voto}</span>` : badge + voto}${avanz}${sopra}${elencoSt}</div>
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
@@ -344,7 +344,7 @@ function riassuntoStagioni(t) {
 function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
   const s = c.tipo === "film" ? (c.resto ? tr("web.minutes_left", "{minutes} min left").replace("{minutes}", c.resto) : tr("web.film", "Film"))
-    : `${sxey(c.st, c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
+    : `${sxey(c.st_visuale ?? c.st, c.ep_visuale ?? c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
   const pct = Math.round(c.pct || 0);
   return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
     <a href="${link}" class="imm" style="display:block">${immagine(c.sfondo || c.poster, c.titolo)}
@@ -568,7 +568,7 @@ function avviaHero(ev) {
       ${metaTitolo(t)}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? tr("web.resume_episode", "Resume {episode}").replace("{episode}", sxey(t.azione.st, t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? tr("web.resume_episode", "Resume {episode}").replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
         <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
     const p = $("#hero-poster");

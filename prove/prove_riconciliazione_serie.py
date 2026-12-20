@@ -183,6 +183,31 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
         historical = result["stagioni"] + [{"n": 2, "episodi": [{"n": 1, "visto": True}]}]
         self.assertIsNone(Dati._visualizzazione_stagioni(historical, sc["ordine_visuale"], None, None))
+        # Home consumes only the verified inventory, without new provider requests.
+        with patch.object(tmdb, "scheda_serie", side_effect=AssertionError("Home must not fetch metadata")):
+            home = dati.home()
+        self.assertEqual([(st["n"], st["totale"], st["hai"]) for st in home["anime"][0]["per_stagione"]],
+                         [(1, 12, 12), (2, 12, 12)])
+        cont = home["continua"][0]
+        self.assertEqual((cont["st"], cont["ep"], cont["st_visuale"], cont["ep_visuale"], cont["pct"]),
+                         (1, 13, 2, 1, 86))
+        self.assertEqual(home["evidenza"][0]["azione"], {"st": 1, "ep": 13, "st_visuale": 2, "ep_visuale": 1})
+        prima = repr(s)
+        vista_classica = media.stagioni_visuali(s)
+        self.assertEqual(vista_classica[2]["coordinate"][1], (1, 13))
+        self.assertEqual(vista_classica[2]["hai"], list(range(1, 13)))
+        self.assertIn(2, vista_classica[1]["visti"])
+        self.assertEqual(repr(s), prima)
+        # Noncanonical historical or local coordinates must force the original view.
+        for modifica in ({"visti_archiviati": 1}, {"riconciliazione_incerta": True},
+                         {"locale": {**s["locale"], 2: {1: paths[13]}}},
+                         {"stagioni": {1: dict(s["stagioni"][1], visti=[2, 25])}}):
+            ambiguo = dict(s, **modifica)
+            self.assertEqual(media.numerazione_visuale(ambiguo), {})
+            self.assertIs(media.stagioni_visuali(ambiguo), ambiguo["stagioni"])
+            self.assertEqual(media.coordinata_visuale(ambiguo, 1, 13), (1, 13))
+        self.assertEqual(dati.percorso({"serie": sid, "st": 1, "ep": 13}), paths[13])
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
 
     def test_copie_nella_stessa_identita_locale(self):
         originale = Path(self.primo[3])

@@ -147,6 +147,16 @@ class Dati:
             totale = max(totale + mancanti, visti)
             if not disponibili:
                 da_vedere = None
+        from core import media
+        if media.numerazione_visuale(s):
+            visual = media.stagioni_visuali(s)
+            per_stagione = [{"n": st, "totale": v["totale"], "visti": len(v["visti"]), "hai": len(v["hai"])}
+                            for st, v in visual.items() if st]
+        if da_vedere:
+            vs, ve = media.coordinata_visuale(s, da_vedere["st"], da_vedere["ep"])
+            if (vs, ve) != (da_vedere["st"], da_vedere["ep"]):
+                da_vedere.update(st_visuale=vs, ep_visuale=ve)
+        prossimo_visuale = media.coordinata_visuale(s, *prossimo[:2]) if prossimo else None
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
@@ -157,7 +167,9 @@ class Dati:
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
-                              "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3])} if prossimo else None)}
+                              "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3]),
+                              **({"st_visuale": prossimo_visuale[0], "ep_visuale": prossimo_visuale[1]}
+                                 if prossimo_visuale != tuple(prossimo[:2]) else {})} if prossimo else None)}
 
     def _film_breve(self, titolo, anno, percorso, info_film, d):
         from core import visti
@@ -225,7 +237,9 @@ class Dati:
                 v, _, _ = scelte[id(s)]
                 b = per_id[self._id_serie(s)]
                 b["in_riproduzione"] = bool(v.get("percentuale"))
-                continua.append({"tipo": "episodio", "serie": b["id"], "titolo": b["titolo"], "st": v["stagione"],
+                vs, ve = media.coordinata_visuale(s, v["stagione"], v["episodio"])
+                continua.append({"tipo": "episodio", "serie": b["id"],
+                                 **({"st_visuale": vs, "ep_visuale": ve} if (vs, ve) != (v["stagione"], v["episodio"]) else {}), "titolo": b["titolo"], "st": v["stagione"],
                                  "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
                                  "poster": b["poster"], "pct": v.get("percentuale") or 0,
                                  "resto": v.get("minuti_restanti"),
@@ -269,7 +283,7 @@ class Dati:
             if b and k not in presi:
                 presi.add(k)
                 evidenza.append(dict(b, motivo="Continua a guardare",
-                                     azione={"st": c.get("st"), "ep": c.get("ep")} if c["tipo"] == "episodio" else {}))
+                                     azione={k: c[k] for k in ("st", "ep", "st_visuale", "ep_visuale") if k in c} if c["tipo"] == "episodio" else {}))
         for b in nuovi + sorted(serie, key=lambda x: -(x["voto"] or 0)):
             if len(evidenza) >= 6:
                 break
@@ -634,8 +648,10 @@ class Dati:
         i = s.get("info") or {}
         result = dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                       i.get("fonte") == "tmdb" else None, url=i.get("url"))
-        if not s.get("riconciliazione_incerta") and i.get("fonte") == "tmdb":
-            ordine = (completa or sc).get("ordine_visuale")
+        if media.numerazione_visuale(s):
+            ordine = s["_scheda"]["ordine_visuale"]
+            if completa and completa.get("ordine_visuale") and completa["ordine_visuale"] != ordine:
+                ordine = None
             visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"))
             if visual:
                 result["visualizzazione_stagioni"] = visual

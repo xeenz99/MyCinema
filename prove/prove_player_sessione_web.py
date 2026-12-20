@@ -88,6 +88,29 @@ assert.equal(inserimenti, 1);
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_home_alternate_resume_label_keeps_canonical_payload(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        fun = app[app.index("function cardContinua("):app.index("function fila(")]
+        script = r"""
+const assert = require("node:assert/strict");
+const tr = (k,f) => f, esc = x => String(x), immagine = () => "", ICONE = {};
+const sxey = (s,e) => "S"+s+"E"+e;
+""" + fun + r"""
+const c = {tipo:"episodio", serie:"x", titolo:"Serie", st:1, ep:13, st_visuale:2, ep_visuale:1, pct:86, puoi_guardare:true};
+const html = cardContinua(c);
+assert.match(html,/S2E1/);
+assert.match(html,/"st":1,"ep":13/);
+assert.match(html,/width:86%/);
+assert.doesNotMatch(html,/"st":2,"ep":1/);
+delete c.st_visuale; delete c.ep_visuale;
+assert.match(cardContinua(c),/S1E13/);
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_alternate_season_labels_send_canonical_play_and_watch_coordinates(self):
         node = shutil.which("node")
         if not node:

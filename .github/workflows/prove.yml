@@ -215,6 +215,7 @@ jobs:
         with:
           name: risultati-parte-windows
           path: risultati
+          overwrite: true
       - name: Esito
         if: always() && (steps.tecnico.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure' || steps.prove.outcome == 'failure')
         run: exit 1
@@ -313,6 +314,7 @@ jobs:
         with:
           name: risultati-parte-giro
           path: risultati
+          overwrite: true
       - name: Esito
         if: always() && (steps.screen.outcome == 'failure' || steps.giro.outcome == 'failure')
         run: exit 1

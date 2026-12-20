@@ -1,5 +1,6 @@
 # MyCinema — roadmap to 1.8.0
 Approved 19 Dec 2026. Rules: [AGENTS.md](AGENTS.md). Actual status/branch/next step: [active checkpoint](docs/STATO_LAVORI.md) on latest authorized branch. This index does not replace [full requirements and history](ROADMAP-DETTAGLI-19-12-2026.md). Search relevant IDs in details/checkpoint; don't read all history. Current assignments supersede old numbering.
+- Main integration authorized and completed at `6a3c48e`. Mandatory integrated CI [50651475412](https://github.com/xeenz99/MyCinema/actions/runs/50651475412): 11/12 jobs passed; Windows results 26/27, obsolete concurrent Collection assertion expected empty result instead of Occupato. Updated regression checks explicit refusal, released reservation and subsequent successful scan. Production protection and gates unchanged. New push CI pending; no publication.
 ## Approved plan
 | Version | Lot | Scope |
 |---|---|---|

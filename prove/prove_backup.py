@@ -292,9 +292,75 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertGreaterEqual(frazioni[-1], 0.99)
             self.assertIn("MB di", passi[-1][1])
 
-    def test_backup_automatico_mai_due_insieme(self):
+    def _backup_automatico_simulato(self):
+        # Execute the real production method without importing the GUI or
+        # performing startup migrations or contacting Jellyfin.
+        import ast
+        import logging
+        import threading
+        from types import SimpleNamespace
+        from core import ciclo_vita, coordinatore
+
         sorgente = (Path(QUI).parent / "MyCinema.py").read_text(encoding="utf-8")
-        self.assertIn('any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])', sorgente)
+        metodo = next(n for n in ast.walk(ast.parse(sorgente))
+                      if isinstance(n, ast.FunctionDef) and n.name == "_backup_del_giorno")
+        spazio = dict(ciclo_vita=ciclo_vita, coordinatore=coordinatore, logging=logging)
+        exec(compile(ast.Module(body=[metodo], type_ignores=[]), "MyCinema.py", "exec"), spazio)
+        app = SimpleNamespace(_chiusura=threading.Event(), guardando=False, gioco=False,
+                              pagine={}, after=mock.Mock())
+        app._backup_del_giorno = lambda: spazio["_backup_del_giorno"](app)
+        return app, ciclo_vita
+
+    def test_backup_automatico_mai_due_insieme(self):
+        from core import coordinatore
+        app, ciclo_vita = self._backup_automatico_simulato()
+        workers, proprietari = [], []
+
+        def accoda(_app, _stop, fn, **_kw):
+            workers.append(fn)
+
+        def copia(*args, **kwargs):
+            # Run the second already-scheduled worker while the first owns
+            # the slot; this deterministically reproduces the old check/start gap.
+            proprietari.append(coordinatore.occupato(app, ignora="Backup"))
+            if workers:
+                workers.pop(0)()
+
+        with (mock.patch.object(backup, "da_fare", return_value=True),
+              mock.patch.object(backup, "fai", side_effect=copia) as fai,
+              mock.patch.object(ciclo_vita, "avvia_thread", side_effect=accoda),
+              mock.patch.object(ciclo_vita, "programma") as programma):
+            app._backup_del_giorno()
+            app._backup_del_giorno()
+            self.assertEqual(len(workers), 2)
+            workers.pop(0)()
+            fai.assert_called_once()
+            self.assertEqual(proprietari, ["Backup di MyCinema e Jellyfin"])
+            self.assertEqual([c.args[2] for c in programma.call_args_list],
+                             [20 * 60 * 1000, 3 * 3600 * 1000])
+            self.assertEqual(coordinatore.occupato(app), "")
+
+    def test_backup_automatico_ricontrolla_streaming_e_necessita(self):
+        app, ciclo_vita = self._backup_automatico_simulato()
+        with (mock.patch.object(backup, "da_fare", return_value=True) as dovuto,
+              mock.patch.object(backup, "fai") as fai,
+              mock.patch.object(ciclo_vita, "avvia_thread") as avvia,
+              mock.patch.object(ciclo_vita, "programma") as programma):
+            app._backup_del_giorno()
+            app.guardando = True  # playback began after scheduling
+            avvia.call_args.args[2]()
+            fai.assert_not_called()
+            programma.assert_called_once_with(app, app._chiusura, 20 * 60 * 1000,
+                                               app._backup_del_giorno)
+
+            app.guardando = False
+            programma.reset_mock()
+            app._backup_del_giorno()
+            dovuto.return_value = False  # a manual backup just completed
+            avvia.call_args.args[2]()
+            fai.assert_not_called()
+            programma.assert_called_once_with(app, app._chiusura, 3 * 3600 * 1000,
+                                               app._backup_del_giorno)
 
     def test_backup_non_gira_in_modalita_sfondo(self):
         from core import attivita

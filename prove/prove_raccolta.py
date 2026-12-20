@@ -876,6 +876,25 @@ def prova_ammissione_priorita_streaming():
                 pass
 
 
+def prova_ammissione_priorita_gioco():
+    from types import SimpleNamespace
+    from core import coordinatore
+    app = SimpleNamespace(guardando=False, gioco=True)
+    for testo in ("Backup", "Jellyfin: controllo", "Aggiornamento"):
+        try:
+            with coordinatore.lavoro(testo, app):
+                raise AssertionError("Operation admitted during fullscreen game: " + testo)
+        except coordinatore.Occupato:
+            pass
+    for testo in ("Raccolta", "Telefono"):
+        with coordinatore.lavoro(testo, app):
+            pass
+    assert coordinatore.occupato(app, ignora="Backup") == "c'è un gioco a schermo intero"
+    app.gioco = False
+    with coordinatore.lavoro("Backup", app):
+        pass
+
+
 def prova_raccolta_rispetta_prenotazione():
     from core import coordinatore
     with patch.object(raccolta, "_raccogli", return_value=([], [])) as giro, \
@@ -925,5 +944,6 @@ if __name__ == "__main__":
     prova_prenotazione_stop_errore_e_stallo()
     prova_registro_legacy_fermo_non_autorizza()
     prova_ammissione_priorita_streaming()
+    prova_ammissione_priorita_gioco()
     prova_raccolta_rispetta_prenotazione()
-    print("31 prove Raccolta superate")
+    print("32 prove Raccolta superate")

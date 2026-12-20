@@ -217,6 +217,7 @@ def _():
     vecchio = time.time() - 3600
     for n in os.listdir(src):
         os.utime(os.path.join(src, n), (vecchio, vecchio))
+    raccolta.imposta_destinazione(dst)
     raccolta.aggiungi_cartella(src, "sposta")
     fatti, dubbi = raccolta.raccogli(dst)
     # 4 secondi di video contro un episodio da più di un'ora: deve fermarsi a chiedere

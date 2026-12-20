@@ -70,7 +70,7 @@ let HOME_T = 0;               // quando sono stati letti: elenchi e ricerca li r
 // di avanzamento e l'episodio da riprendere sono gli stessi su PC, telefono e app.
 let PAGINA_T = 0;
 async function homeAggiornataAlRitorno(forza = false) {
-  if (document.hidden || PLAYER || (forza !== true && Date.now() - PAGINA_T < 30000)) return;
+  if (document.hidden || PLAYER || (forza !== true && !$("#home-connessione") && Date.now() - PAGINA_T < 30000)) return;
   if (!/^(home)?$|^(serie|film)\//.test((location.hash || "").replace(/^#\/?/, ""))) return;
   if ($("#modale") && !$("#modale").hidden) return;   // non disturbare una finestra aperta
   const { pagina, arg } = rotta();
@@ -122,7 +122,11 @@ async function api(percorso, corpo) {
   if (controllo) opz.signal = controllo.signal;
   try {
     const r = await fetch(conChiave(percorso), opz);
-    if (!r.ok) throw new Error("Errore " + r.status);
+    if (!r.ok) {
+      const errore = new Error("Errore " + r.status);
+      errore.status = r.status;
+      throw errore;
+    }
     return await r.json();
   } finally { if (timer !== null) clearTimeout(timer); }
 }
@@ -407,13 +411,62 @@ async function aggiornaHomeSilenziosa() {
   } finally { refreshHomeInCorso = false; }
 }
 
+let richiestaHome = 0;
+function mostraAvvisoHome(rete, mantieni, accesso = false) {
+  const tipo = accesso ? "accesso" : rete ? "rete" : "errore";
+  const presente = $("#home-connessione");
+  if (presente?.dataset.tipo === tipo && presente.dataset.mantieni === String(mantieni)) return;
+  if (!mantieni) contenuto.innerHTML = '<div class="pagina"></div>';
+  else presente?.remove();
+  const pagina = $(".pagina", contenuto);
+  const avviso = document.createElement("section");
+  avviso.id = "home-connessione";
+  avviso.dataset.tipo = tipo;
+  avviso.dataset.mantieni = String(mantieni);
+  avviso.className = "avvisi-home";
+  avviso.setAttribute("role", "status");
+  const messaggio = accesso ? tr("web.home_access_required", "Accesso non disponibile. Riprova dopo il collegamento.")
+    : rete ? tr("login.pc_unavailable", "Il PC non risponde: è acceso?")
+    : tr("web.home_unavailable", "Impossibile aggiornare la Home.");
+  avviso.innerHTML = `<div class="vuoto vuoto-piccolo"><p>${esc(messaggio)}</p>
+    ${rete && mantieni ? `<p>${esc(tr("web.home_offline_cached", "Sono mostrati gli ultimi dati disponibili, che potrebbero non essere aggiornati."))}</p>` : ""}
+    <button type="button" class="b b-vetro b-piccolo">${esc(tr("web.riprova", "Riprova"))}</button></div>`;
+  pagina.prepend(avviso);
+  const b = $("button", avviso), hash = location.hash, revisione = REVISIONE_ROTTA;
+  b.onclick = async () => {
+    if (b.disabled || !contenuto.contains(b) || hash !== location.hash || revisione !== REVISIONE_ROTTA) return;
+    b.disabled = true;
+    try {
+      if ($("#vuoto-home")) await aggiornaHomeSilenziosa();
+      else await paginaHome();
+    } finally { b.disabled = false; }
+  };
+}
+
 async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
-  const rottaIniziale = location.hash;
-  if (!silenziosa && !HOME) contenuto.innerHTML = scheletroHome();
-  let d;
-  try { d = await api("/api/home"); } catch (e) { if (!silenziosa && valida() && location.hash === rottaIniziale) errorePagina(e); return; }
-  if (!valida() || location.hash !== rottaIniziale || (silenziosa && !d.pronta)) return;
-  if (silenziosa && aggiornaFileHome(d)) {
+  const richiesta = ++richiestaHome, rottaIniziale = location.hash, revisione = REVISIONE_ROTTA;
+  const corrente = () => valida() && richiesta === richiestaHome && location.hash === rottaIniziale && revisione === REVISIONE_ROTTA;
+  if (!silenziosa && !HOME && !$("#home-connessione") && !$("#vuoto-home")) contenuto.innerHTML = scheletroHome();
+  let d, offline = false;
+  try { d = await api("/api/home"); }
+  catch (e) {
+    if (!corrente()) return;
+    const rete = !e?.status && ["TypeError", "AbortError", "TimeoutError"].includes(e?.name);
+    const accesso = [401, 403].includes(e?.status);
+    if (accesso) { HOME = null; HOME_T = 0; }
+    if (rete && rotta().pagina === "home") {
+      if ($("#vuoto-home")) { mostraAvvisoHome(true, true); return; }
+      // Only the last successful response in this authenticated document, never persisted.
+      if (HOME?.pronta) { d = HOME; offline = true; }
+      else { mostraAvvisoHome(true, false); return; }
+    } else {
+      mostraAvvisoHome(false, false, accesso);
+      return;
+    }
+  }
+  if (!corrente() || (silenziosa && !d.pronta)) return;
+  if (!offline) $("#home-connessione")?.remove();
+  if (!offline && silenziosa && aggiornaFileHome(d)) {
     HOME = d; HOME_T = Date.now();
     return true;
   }
@@ -422,17 +475,17 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
       contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
         <button type="button" class="b b-primario b-piccolo" id="b-riprova">${tr("web.riprova", "Riprova")}</button>
         <a class="b b-vetro b-piccolo" href="#/impostazioni">${tr("menu.impostazioni", "Impostazioni")}</a></div></div>`;
-      $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); paginaHome(); };
+      $("#b-riprova").onclick = async () => { await fai("libreria_riprova"); if (corrente()) paginaHome(); };
       return;
     }
     const minuti = d.da >= 60 ? tr("web.since_minutes", "· {count} min ago").replace("{count}", Math.floor(d.da / 60)) : "";
     contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || tr("web.leggo_libreria", "Leggo la libreria…"))}<br><small>${tr("web.primo_controllo_online", "La prima volta controllo le serie online: qualche minuto")}${minuti}.</small></div></div>`;
-    setTimeout(() => { if (rotta().pagina === "home") paginaHome(); }, 4000);
+    setTimeout(() => { if (corrente() && rotta().pagina === "home") paginaHome(); }, 4000);
     return;
   }
   const y = contenuto.scrollTop;
   if (silenziosa) clearInterval(timerHero);
-  HOME = d; HOME_T = Date.now();
+  if (!offline) { HOME = d; HOME_T = Date.now(); }
   for (const chiave of Object.keys(FILE_HOME)) firmeFileHome.set(chiave, JSON.stringify(d[chiave]));
   const ev = d.evidenza || [];
   $$(".fila", contenuto).forEach(f => f._scollegaFila?.());
@@ -453,9 +506,10 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
-  if (window.avvisiHome) avvisiHome();
+  if (offline) mostraAvvisoHome(true, true);
+  else if (window.avvisiHome) avvisiHome();
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
-  return true;
+  return !offline;
 }
 function avviaHero(ev) {
   let i = 0, toccoX = null;

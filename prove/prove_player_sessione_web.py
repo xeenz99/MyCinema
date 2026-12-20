@@ -1351,7 +1351,7 @@ const verifica=(cond,msg)=>{if(!cond) throw Error(msg);};
   await paginaElenco("film");
   const radice=$(".pagina-elenco"), titolo=$("h1"), b=$('[data-filtro="visti"]');
   b.focus({preventScroll:true}); contenuto.scrollTop=100;
-  FILTRI_ELENCO.film="visti"; await paginaElenco("film");
+  await radice.onclick({target:b});
   verifica(radice===$(".pagina-elenco") && titolo===$("h1") && b===$('[data-filtro="visti"]'),"controlli sostituiti");
   verifica(document.activeElement===b && contenuto.scrollTop===100 && fondi===1,"focus, scroll o sfondo");
   verifica(b.getAttribute("aria-pressed")==="true" && $("article").textContent==="A","filtro non applicato");
@@ -1369,6 +1369,63 @@ const verifica=(cond,msg)=>{if(!cond) throw Error(msg);};
   verifica(!$(".attesa") && $(".pagina-genere").getAttribute("aria-busy")===null,"attesa non rimossa");
   verifica(document.activeElement===$('[data-genere-filtro="tipo:film"]') && contenuto.scrollTop===80,"focus o scroll genere");
   verifica($$("article").length===1 && $("article").textContent==="A","filtro genere non applicato");
+  $("#esito").textContent="SUPERATO";
+})().catch(e=>$("#esito").textContent="FALLITO: "+e.message);
+</script>
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            profilo = Path(cartella) / "profilo"
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu",
+                                        "--no-first-run", f"--user-data-dir={profilo}", "--dump-dom", file.as_uri()],
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-1000:])
+
+    def test_home_offline_usa_solo_memoria_e_riprende_senza_ridisegno_dom_reale(self):
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        pagina = """
+<!doctype html><meta charset="utf-8">
+<div id="contenuto">elenco precedente</div><pre id="esito">NON ESEGUITO</pre><script>
+const $ = (s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const contenuto=$("#contenuto"), tr=(k,f)=>f, esc=x=>String(x);
+const dati=titolo=>({pronta:true, serie:[titolo], anime:[], film:[], evidenza:[]});
+let HOME=dati("ultimo titolo"), HOME_T=42, REVISIONE_ROTTA=0, timerHero=null, richieste=[], avvisi=0;
+const FILE_HOME={serie: x=>x.join(", ")}, firmeFileHome=new Map();
+const rotta=()=>({pagina:location.hash.slice(2)});
+const api=()=>new Promise((ok,ko)=>richieste.push({ok,ko}));
+const scheletroHome=()=>'<div class="pagina">caricamento</div>', collegaFile=()=>{};
+window.avvisiHome=()=>avvisi++;
+const aggiornaFileHome=d=>{
+  const r=$("#serie-home"); if(!r)return false; r.textContent=d.serie.join(", "); return true;
+};
+const aggiornaHomeSilenziosa=()=>paginaHome({silenziosa:true});
+const verifica=(cond,msg)=>{if(!cond) throw Error(msg);};
+""" + app[app.index("let richiestaHome ="):app.index("function avviaHero(")] + """
+(async()=>{
+  location.hash="#/home";
+  const prima=paginaHome(); richieste.shift().ko(new TypeError("Failed to fetch")); await prima;
+  verifica($("#serie-home").textContent==="ultimo titolo" && HOME_T===42 && avvisi===0,"cache non preservata");
+  const nodo=$("#serie-home"), banner=$("#home-connessione");
+  verifica(banner && !banner.textContent.includes("Failed to fetch") && banner.textContent.includes("Riprova"),"errore non localizzato");
+  const ancora=paginaHome({silenziosa:true}); richieste.shift().ko(new TypeError("rete")); await ancora;
+  verifica(nodo===$("#serie-home") && banner===$("#home-connessione"),"ridisegno offline");
+  const retry=$("button",banner).onclick(); richieste.shift().ok(dati("titolo aggiornato")); await retry;
+  verifica(!$("#home-connessione") && nodo===$("#serie-home") && nodo.textContent==="titolo aggiornato" && HOME_T>42,"ripresa");
+  const negato=paginaHome({silenziosa:true}); richieste.shift().ko(Object.assign(new Error("401"),{status:401})); await negato;
+  verifica(HOME===null && HOME_T===0 && !$("#serie-home") && $("#home-connessione").dataset.tipo==="accesso","cache dopo accesso negato");
+  const fredda=paginaHome(); richieste.shift().ko(new TypeError("rete")); await fredda;
+  verifica(!$("#serie-home") && $("#home-connessione").dataset.tipo==="rete","home fredda offline");
+  const recupero=$("button",$("#home-connessione")).onclick(); richieste.shift().ok(dati("online")); await recupero;
+  verifica(!$("#home-connessione") && $("#serie-home").textContent==="online","riprova fredda");
+  const vecchia=paginaHome(); location.hash="#/elenco/film"; REVISIONE_ROTTA++;
+  contenuto.innerHTML="altra pagina"; richieste.shift().ko(new TypeError("rete")); await vecchia;
+  verifica(contenuto.innerHTML==="altra pagina","errore obsoleto");
   $("#esito").textContent="SUPERATO";
 })().catch(e=>$("#esito").textContent="FALLITO: "+e.message);
 </script>

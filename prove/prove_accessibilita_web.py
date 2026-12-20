@@ -151,7 +151,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertIn('$$("#barra a[data-pagina]").forEach', JS)
         self.assertIn('$$("#stagioni [data-st]").forEach', JS)
         self.assertIn('$$("#episodi .ep").forEach', JS)
-        self.assertIn('$$("[data-filtro]").forEach', JS)
+        self.assertIn('const attuali = $$("[data-filtro]", gruppo)', JS)
+        self.assertIn('attuali.forEach(b =>', JS)
+        self.assertIn('ev.target.closest("[data-filtro], [data-filtro-reset]")', JS)
 
 
     def test_caroselli_conservano_nome_specifico_della_sezione(self):

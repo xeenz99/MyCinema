@@ -14,7 +14,16 @@ from unittest import mock
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
-from core import backup, aggiornamenti  # noqa: E402
+from core import backup, aggiornamenti, archivio_db  # noqa: E402
+
+
+def _chiudi_archivio_del_modulo(cartella):
+    percorso = archivio_db._percorso
+    if archivio_db._conn is not None and percorso is not None:
+        radice = os.path.normcase(os.path.abspath(cartella))
+        file_db = os.path.normcase(os.path.abspath(percorso))
+        if file_db.startswith(radice + os.sep):
+            archivio_db.chiudi()
 
 
 def setUpModule():
@@ -23,6 +32,7 @@ def setUpModule():
     ambiente = mock.patch.dict(os.environ, {"LOCALAPPDATA": cartella.name})
     ambiente.start()
     unittest.addModuleCleanup(ambiente.stop)
+    unittest.addModuleCleanup(_chiudi_archivio_del_modulo, cartella.name)
 
 
 class ProveBackup(unittest.TestCase):

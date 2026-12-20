@@ -190,9 +190,9 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         iniziato = threading.Event()
         sblocca = threading.Event()
-        voce = {"nuovo": True, "sorgente": "file-origine"}
+        voce = {"nuovo": True, "sorgente": "file-origine", "revisione": "rev"}
         stato = {"da_controllare": {"file-origine": voce}}
-        with (mock.patch.object(raccolta.impostazioni, "carica", return_value={"racc_da_confermare": {"codice": "file-origine"}}),
+        with (mock.patch.object(raccolta.impostazioni, "carica", return_value={"racc_da_confermare": {"codice": {"sorgente": "file-origine", "revisione": "rev"}}}),
               mock.patch.object(raccolta.impostazioni, "imposta"),
               mock.patch.object(raccolta, "stato", return_value=stato),
               mock.patch.object(raccolta, "conferma", side_effect=lambda v, stop=None, app=None: (iniziato.set(), sblocca.wait(2), [v])[2]) as conferma):

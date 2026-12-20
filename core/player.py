@@ -240,7 +240,22 @@ class GestorePlayer:
             token = streaming.token_attivo()
             if not token:
                 raise ErrorePlayer("Jellyfin non configurato", 503)
-            uid = streaming._id_utente(token)
+            try:
+                uid = streaming._id_utente(token)
+            except (urllib.error.URLError, ConnectionError) as exc:
+                # A server that is starting may briefly refuse/reset the first read.
+                # Retry only a connection failure, never HTTP/authentication errors,
+                # timeouts or the subsequent POST that creates a playback session.
+                causa = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+                if isinstance(exc, urllib.error.HTTPError) or not isinstance(causa, ConnectionError):
+                    raise
+                if self.stop.wait(0.5):
+                    raise
+                if (profilo != streaming.profili.id_attivo() or server != streaming.INDIRIZZO
+                        or streaming.token_attivo() != token):
+                    raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403) from exc
+                logging.info("player: nuovo tentativo di verifica identità Jellyfin")
+                uid = streaming._id_utente(token)
             if streaming.token_attivo() != token:
                 raise ErrorePlayer("Il profilo Jellyfin attivo è cambiato: riprova", 403)
         except ErrorePlayer:

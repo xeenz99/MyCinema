@@ -9,7 +9,7 @@ import urllib.parse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 from unittest.mock import patch
 
@@ -263,6 +263,54 @@ class ProvePlayer(unittest.TestCase):
                     self.assertNotIn("TOKEN-PRIVATO", "\n".join(registro.output))
                     ricerca.assert_not_called()
                     richiesta.assert_not_called()
+
+    def test_info_connessione_iniziale_riprova_solo_la_lettura(self):
+        dati = type("D", (), {"percorso": lambda *a: r"C:\Media\film.mp4"})()
+        sorgente = {"Id": "media", "Name": "Film", "SupportsDirectPlay": True,
+                    "DirectStreamUrl": "/Videos/item/stream", "RunTimeTicks": 900000000}
+        def jellyfin(method, url, token, body=None, device=None):
+            if method == "POST":
+                self.assertEqual(body["StartTimeTicks"], 1250000000)
+                return {"MediaSources": [sorgente]}
+            return {}
+        with patch("core.player.streaming.token_attivo", return_value="token"), \
+             patch("core.player.streaming._id_utente", side_effect=[URLError(ConnectionRefusedError()), "u1"]) as identita, \
+             patch.object(self.p.stop, "wait", return_value=False), \
+             patch("core.player.streaming._id_di", return_value="item"), \
+             patch.object(self.p, "_json", side_effect=jellyfin) as chiamate:
+            info = self.p.info(dati, "film", "film", posizione=125)
+        self.assertEqual(identita.call_count, 2)
+        self.assertEqual(info["posizione_secondi"], 125)
+        self.assertEqual(sum(c.args[0] == "POST" for c in chiamate.call_args_list), 1)
+        self.assertEqual(len(self.p.sessions), 1)
+
+    def test_info_connessione_iniziale_non_riprova_senza_contesto_valido(self):
+        for caso, attese, codice in (("persistente", 2, 503), ("chiusura", 1, 503),
+                                    ("profilo", 1, 403), ("server", 1, 403)):
+            with self.subTest(caso=caso), \
+                 patch("core.player.streaming.token_attivo", return_value="token"), \
+                 patch("core.player.streaming.profili.id_attivo", side_effect=["p1", "p2" if caso == "profilo" else "p1"]), \
+                 patch("core.player.streaming._id_utente", side_effect=URLError(ConnectionRefusedError())) as identita, \
+                 patch.object(self.p.stop, "wait", return_value=caso == "chiusura") as attesa, \
+                 patch.object(self.p, "_resolve") as ricerca, \
+                 patch.object(self.p, "_json") as richiesta:
+                from core import streaming
+                server = streaming.INDIRIZZO
+                def aspetta(_):
+                    if caso == "server":
+                        streaming.INDIRIZZO = server + "/changed"
+                    return caso == "chiusura"
+                attesa.side_effect = aspetta
+                try:
+                    with self.assertRaises(ErrorePlayer) as errore:
+                        self.p.info(None, "film", "film")
+                finally:
+                    streaming.INDIRIZZO = server
+                self.assertEqual(errore.exception.codice, codice)
+                self.assertEqual(identita.call_count, attese)
+                ricerca.assert_not_called()
+                richiesta.assert_not_called()
+                self.assertFalse(self.p.sessions)
 
     def test_info_profilo_cambiato_prima_della_ricerca(self):
         with patch("core.player.streaming.token_attivo", side_effect=["token1", "token2"]), \

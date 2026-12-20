@@ -1,4 +1,35 @@
-# Novità della versione 1.8.0-beta.21
+# Novità della versione 1.8.0-beta.22
+
+## Correzioni
+
+- Player: spostamento singolo e trascinamento coerenti con il buffer HLS; Riprova mantiene la posizione richiesta e lo stato di riproduzione o pausa.
+- Interfaccia: pulsante indietro, filtri, badge Nuovo, locandine, stagioni, valutazioni e aggiornamento della scheda episodi; correzione del bordo in fullscreen su PC.
+- Android: recupero da richieste lente e risposte obsolete; controlli multimediali PiP con rimozione della notifica all’uscita.
+- Raccolta: protezione da collisioni e sovrascritture, verifica del contenuto, ritmo adattivo sotto carico, recupero della coda e aggiornamento della Home per acquisizione confermata.
+- Riconoscimento di serie, alias e metadati degli episodi verificati; recupero dei titoli ufficiali e dei sottotitoli secondo le preferenze esistenti, con revisione manuale nei casi ambigui.
+
+## Prove automatiche
+
+Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali, backup e collaudo fisico da completare.
+
+## COSA PROVARE
+
+Solo dopo disponibilità del candidato e backup verificato. Usare copie di prova per la Raccolta; evitare interruzioni della riproduzione in corso. Eseguire le prove comuni una sola volta, preferibilmente su PC.
+
+1. **PC** e **Telefono**: prova seek singolo, trascinamento in riproduzione e pausa, stream diretto e convertito, spostamenti rapidi e Riprova; verifica posizione e intenzione Play/Pausa.
+2. **PC**: verifica fullscreen dal pulsante dedicato, scomparsa dei controlli e assenza del bordo grigio; cambia stagione e marca un episodio di prova Visto verificando che la scheda non lampeggi.
+3. **Telefono**: controlla tasto indietro, filtri, badge, locandine, stagioni lunghe, valutazioni e navigazione su rete lenta; prova più volte i casi intermittenti. In PiP verifica Play/Pausa e rimozione della notifica all’uscita.
+4. **PC**: in Raccolta controlla acquisizione indipendente durante altri download, titoli ufficiali e sottotitoli di Solo Leveling e DAN DA DAN se disponibili, collisioni senza perdita di dati, recupero dopo arresto controllato e aggiornamento Home durante la coda. Non forzare corrispondenze ambigue. Valuta il carico dei dischi con setup autorizzato.
+5. **TV**: completa soltanto la prova di sincronizzazione Jellyfin ancora pendente, verificando posizione di ripresa e marcatura Visto; nessuna modifica al client TV nativo.
+6. **Telefono** (web): verifica i controlli specifici e la sincronizzazione con PC; evita di ripetere le prove comuni già superate.
+
+[Checklist completa del collaudo](docs/BETA22-COLLAUDO.md).
+
+## Problemi noti
+
+Il collaudo fisico non è ancora completato: i difetti intermittenti Android e il riconoscimento dei file reali in Raccolta richiedono verifica. Il ritmo adattivo è stato verificato con prove simulate, non ancora misurato sui dischi dell'utente. I metadati mancanti nelle fonti o le numerazioni non verificabili possono richiedere revisione manuale. Nessuna nuova funzionalità dei lotti successivi introdotta.
+
+## Novità della versione 1.8.0-beta.21
 
 ## Correzioni
 

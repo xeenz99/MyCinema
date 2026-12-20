@@ -20,14 +20,20 @@ class Result(unittest.TextTestResult):
         super().startTest(test)
         self.ids.append(test.id())
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.ids = []
+
 
 def worker(modules):
     sys.path.insert(0, str(ROOT))
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
-    result = Result(io.StringIO(), True, 2)
-    result.ids = []
+    stream = io.StringIO()
     start = time.perf_counter()
-    suite.run(result)
+    result = unittest.TextTestRunner(stream=stream, verbosity=2,
+                                     resultclass=Result).run(suite)
+    if not result.wasSuccessful():
+        print(stream.getvalue(), file=sys.stderr)
     print(json.dumps({"ids": result.ids, "ok": result.wasSuccessful(),
                       "skips": sorted(t.id() for t, _ in result.skipped),
                       "expected_failures": sorted(t.id() for t, _ in result.expectedFailures),

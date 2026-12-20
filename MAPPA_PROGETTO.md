@@ -11,7 +11,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Jellyfin/TV, watched/progress | core/streaming.py (Jellyfin API, WOL); core/player.py; core/ui_web.py; core/profili.py |
 | Raccolta | core/raccolta.py (download detection, verified acquisition, manual review); core/catalogo.py (filename parsing); core/media.py, core/tmdb.py; core/coordinatore.py (heavy-work arbitration, adaptive Raccolta block pacing and Windows disk pressure estimates); core/ui_web_pagine.py, ui/pagine_media.py, ui_web/pagine.js |
 | Library, metadata, recommendations | core/media.py, core/catalogo.py, core/tmdb.py (episodi_pubblicati_per_stagione), core/archivio_db.py (SQLite metadata cache), core/generi.py |
-| Activity/background load | core/attivita.py (work registry); core/coordinatore.py (occupato, basso_regime, limite_telefono); MyCinema.py |
+| Activity/background load | core/attivita.py (work registry); core/coordinatore.py (atomic lavoro admission, advisory occupato, basso_regime, limite_telefono); MyCinema.py |
 | Language | core/lingua.py; ui_web/traduzioni/; ui_web/app.js (caricaLinguaWeb, t); core/impostazioni.py |
 | Android APK / mobile web | android/app/src/main/AndroidManifest.xml (MainActivity); search native sources under android/; shared ui_web and HTTP backend; core/tailscale.py (private Serve, never Funnel) |
 | USB phone copy (not playback sync) | core/android.py (ADB/data path); core/sincronizza.py (atomic file copy); MyCinema.py (PaginaSincronizza) |

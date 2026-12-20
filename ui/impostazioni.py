@@ -353,13 +353,14 @@ class PaginaImpostazioni(ctk.CTkFrame):
                 primario=False, width=190, height=28).pack(pady=(5, 0))
 
     def _backup_ora(self):
-        import threading
-        from core import backup
+        from core import attivita, backup, coordinatore
         self.app.stato("Faccio il backup…")
 
         def lavora():
             try:
-                cart = backup.fai(self.app.stato, stop=self.app._chiusura)
+                with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, self.app._chiusura) as i:
+                    cart = backup.fai(self.app.stato, stop=self.app._chiusura,
+                                      avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f))
                 if not self.app._chiusura.is_set():
                     self.app.stato(f"Backup fatto: {cart}")
             except InterruptedError:

@@ -1,9 +1,11 @@
 """Un lavoro pesante alla volta.
 
-Raccolta, backup, copia sul telefono, controllo delle sigle e aggiornamento del programma usano tutti disco e
-rete: se partono insieme (o mentre guardi un film) si rallentano a vicenda. Prima di partire chiedono qui se è il
-momento giusto: la risposta è il motivo per cui NON lo è, oppure "" se è libero.
+Heavy workers use lavoro() for exclusive admission and ownership until exit.
+occupato() is only an advisory preflight for scheduling.
 """
+import contextlib
+import threading
+
 from core import attivita
 
 # i lavori che pesano su disco e rete (il testo con cui si annunciano in «Cosa sta facendo»)
@@ -22,13 +24,15 @@ def limite_telefono(app):
     return VELOCITA_TELEFONO if getattr(app, "guardando", False) else None
 
 
-BLOCCATO_DOPO_S = 90 * 60   # un lavoro pesante «in corso» da più di così non ferma più gli altri
+BLOCCATO_DOPO_S = 90 * 60   # diagnostic threshold, never an ownership timeout
+_prenotazione = threading.Lock()
+_titolare = None
 _segnalati = set()
 
 
 def lavori_pesanti():
     """I lavori pesanti in corso. Uno fermo da più di 90 minuti (per esempio un backup bloccato sul disco)
-    non deve tenere ferme per ore Raccolta, telefono e il resto: lo segnalo nel registro e lo salto."""
+    is omitted from this progress view only; admission never assumes it has terminated."""
     import logging
     import time
     ora = time.time()
@@ -42,7 +46,7 @@ def lavori_pesanti():
         if inattivo > BLOCCATO_DOPO_S:
             if (v["testo"], v["inizio"]) not in _segnalati:
                 _segnalati.add((v["testo"], v["inizio"]))
-                logging.warning("«%s» non segnala progressi da %d min: probabilmente bloccato, non fermo più gli altri lavori",
+                logging.warning("«%s» non segnala progressi da %d min: probabilmente bloccato; verificare la conclusione del lavoro",
                                 v["testo"], inattivo // 60)
             continue
         out.append(v["testo"])
@@ -52,7 +56,15 @@ def lavori_pesanti():
 def occupato(app=None, ignora=""):
     """Perché adesso non conviene far partire un lavoro pesante ("" se è libero).
     ignora: l'inizio del testo del lavoro che sta chiedendo (per non bloccarsi da solo)."""
-    if app is not None and getattr(app, "guardando", False) and not basso_regime():
+    with _prenotazione:
+        if _titolare is not None:
+            return _titolare
+        return _motivo(app, ignora)
+
+
+def _motivo(app, ignora):
+    if app is not None and getattr(app, "guardando", False) and (
+            ignora.startswith(("Backup", "Jellyfin: controllo", "Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
         return "stai guardando qualcosa"
     # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
     # (backup, sigle, aggiornamenti) aspetta che hai finito
@@ -73,6 +85,40 @@ def occupato(app=None, ignora=""):
     if tel is not None and getattr(tel, "in_corso", False) and not ignora.startswith("Telefono"):
         return "copia sul telefono in corso"
     return ""
+
+
+class Occupato(OSError):
+    """Admission refused; the operation did not start."""
+
+
+@contextlib.contextmanager
+def lavoro(testo, app=None, stop=None):
+    """Atomically admit one heavy operation; release only on worker exit.
+
+    Call in the executing worker, not before scheduling it. No waiting with
+    a UI lock held and no same-label or inactivity-based ownership bypass.
+    """
+    global _titolare
+    with _prenotazione:
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Lavoro interrotto")
+        motivo = _titolare or _motivo(app, testo)
+        if not motivo:
+            # Also respect any legacy activity registration, including stale
+            # entries; lack of progress does not prove that I/O has stopped.
+            motivo = next((v["testo"] for v in attivita.adesso()[0]
+                           if v["testo"].startswith(PESANTI)), "")
+        if motivo:
+            raise Occupato("Riprova più tardi: " + motivo)
+        _titolare = testo
+    try:
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Lavoro interrotto")
+        with attivita.lavoro(testo) as i:
+            yield i
+    finally:
+        with _prenotazione:
+            _titolare = None
 
 
 def assente(minuti):

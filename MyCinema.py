@@ -408,12 +408,12 @@ class PaginaSincronizza(ctk.CTkFrame):
 
         def lavora():
             try:
-                ser = self._telefono(avvisa=not automatico, stop=self.stop)
-                if ser:
-                    if automatico:
-                        self.scrivi("Sincronizzazione automatica…")
-                    from core import attivita
-                    with attivita.lavoro("Telefono: confronto e copio i file nuovi") as lav:
+                from core import attivita
+                with coordinatore.lavoro("Telefono: confronto e copio i file nuovi", self.app, self.stop) as lav:
+                    ser = self._telefono(avvisa=not automatico, stop=self.stop)
+                    if ser:
+                        if automatico:
+                            self.scrivi("Sincronizzazione automatica…")
                         def progresso(a):
                             attivita.dettaglio(lav, str(a["n"]), a["byte"] / max(1, a["tot_byte"]))
                             self._avanzamento(a)
@@ -424,27 +424,33 @@ class PaginaSincronizza(ctk.CTkFrame):
                                                 seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
                                                 else None, prossimi=3 if self.prossimi.get() else None,
                                                 togli_visti=self.togli_visti.get())
-                    try:   # per ogni video copiato: notifica con «✓ L'ho visto» (per i lettori del telefono)
-                        from core import visti_telefono
-                        visti_telefono.chiedi((esito_sync or {}).get("copiati_info") or [], app=self.app, stop=self.stop)
-                    except Exception:
-                        logging.exception("chiedi visto")
-                    mancano = (esito_sync or {}).get("non_ci_stanno") or []
-                    if mancano:
-                        self.app.notifica("Telefono pieno", f"{len(mancano)} file non ci stanno sul telefono: ho "
-                                                            "copiato prima i prossimi da vedere.")
-                    self.ultima_firma = self._firma_attuale()
-                    try:
-                        impostazioni.imposta("telefono_firma_copiata", {"cartella": self.pc.get(),
-                                                                        "firma": self.ultima_firma})
-                    except Exception:
-                        pass
-                    self.ultimo_tel = self._telefono_id(ser)
-                    self.ultimo_giro = time.time()
-                    self.finito_testo = "Sincronizzato ✓"
-                    self._programma_ui(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
-                    # niente notifica «Telefono sincronizzato»: appariva a ogni giro automatico ed era fastidiosa
-                    # (richiesta dell'utente). Restano solo gli avvisi utili: telefono pieno e «✓ L'ho visto».
+                        try:   # per ogni video copiato: notifica con «✓ L'ho visto» (per i lettori del telefono)
+                            from core import visti_telefono
+                            visti_telefono.chiedi((esito_sync or {}).get("copiati_info") or [], app=self.app, stop=self.stop)
+                        except Exception:
+                            logging.exception("chiedi visto")
+                        mancano = (esito_sync or {}).get("non_ci_stanno") or []
+                        if mancano:
+                            self.app.notifica("Telefono pieno", f"{len(mancano)} file non ci stanno sul telefono: ho "
+                                                                "copiato prima i prossimi da vedere.")
+                        self.ultima_firma = self._firma_attuale()
+                        try:
+                            impostazioni.imposta("telefono_firma_copiata", {"cartella": self.pc.get(),
+                                                                            "firma": self.ultima_firma})
+                        except Exception:
+                            pass
+                        self.ultimo_tel = self._telefono_id(ser)
+                        self.ultimo_giro = time.time()
+                        self.finito_testo = "Sincronizzato ✓"
+                        self._programma_ui(0, lambda: (self.barra.set(1), self.l_file.configure(text="Sincronizzato ✓")))
+                        # niente notifica «Telefono sincronizzato»: appariva a ogni giro automatico ed era fastidiosa
+                        # (richiesta dell'utente). Restano solo gli avvisi utili: telefono pieno e «✓ L'ho visto».
+            except coordinatore.Occupato as exc:
+                if not automatico:
+                    self.scrivi(str(exc))
+            except InterruptedError:
+                if not self.stop.is_set():
+                    logging.exception("sincronizzazione interrotta")
             except Exception as exc:
                 logging.exception("sincronizza")
                 self.scrivi(f"Errore: {exc}")
@@ -452,7 +458,20 @@ class PaginaSincronizza(ctk.CTkFrame):
                 self.in_corso = False
                 self._programma_ui(0, lambda: (self.b_vai.configure(state="normal", text="🔄  Sincronizza ora"),
                                        self.b_stop.configure(state="disabled")))
-        ciclo_vita.avvia_thread(self.app, self.stop, lavora, nome="sincronizzazione-telefono")
+        # Use the app closure event for scheduling, so a quick Stop click still
+        # lets the worker run its cleanup and clear in_corso.
+        try:
+            partito = ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora,
+                                              nome="sincronizzazione-telefono")
+        except Exception:
+            self.in_corso = False
+            self.b_vai.configure(state="normal", text="🔄  Sincronizza ora")
+            self.b_stop.configure(state="disabled")
+            raise
+        if partito is None:
+            self.in_corso = False
+            self.b_vai.configure(state="normal", text="🔄  Sincronizza ora")
+            self.b_stop.configure(state="disabled")
 
     # sincronizzazione automatica: non troppo spesso
     CONTROLLO_S = 60          # ogni quanto guardo se c'è il telefono e se ci sono novità
@@ -798,15 +817,17 @@ class App(ctk.CTk):
                 if self._chiusura.is_set():
                     return
                 from core import attivita, impostazioni as _imp, streaming as _st
-                if not _st.token_disponibile() or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
+                if not _st.token_disponibile():
                     return
-                with attivita.lavoro("Jellyfin: controllo dove sono le sigle") as lav:
+                with coordinatore.lavoro("Jellyfin: controllo dove sono le sigle", self, self._chiusura) as lav:
                     n = _st.correggi_sigle(logging.info, stop=self._chiusura,
                                           avanzamento=lambda testo: attivita.dettaglio(lav, testo))
                 if self._chiusura.is_set():
                     return
                 if n:
                     logging.info("sigle corrette: %s episodi", n)
+            except (coordinatore.Occupato, InterruptedError):
+                return
             except Exception:
                 logging.exception("correggi sigle")
         ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="controllo-sigle")
@@ -823,30 +844,29 @@ class App(ctk.CTk):
             da_fare = backup.da_fare()
         except Exception:
             da_fare = False
-        if da_fare:
-            from core import attivita
-            gia = any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])
-            motivo = "c'è già un backup in corso" if gia else \
-                "stai guardando qualcosa" if getattr(self, "guardando", False) else \
-                coordinatore.occupato(self, ignora="Backup")
-            if motivo:   # non lo faccio sopra un altro lavoro pesante o mentre guardi: riprovo fra poco
-                logging.info("backup rimandato di 20 minuti (%s)", motivo)
-                da_fare, ritardo = False, 20 * 60 * 1000
-
         def lavora():
+            prossimo = ritardo
             try:
-                if self._chiusura.is_set():
-                    return
-                if da_fare:
-                    from core import attivita
-                    with attivita.lavoro("Backup di MyCinema e Jellyfin") as i:
+                from core import attivita
+                with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self, self._chiusura) as i:
+                    # Recheck after admission: a manual backup may have just finished.
+                    if backup.da_fare():
                         backup.fai(logging.info, stop=self._chiusura, scadenza=backup.SCADENZA_AUTO,
                                    avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f))
+            except coordinatore.Occupato as exc:
+                logging.info("backup rimandato di 20 minuti (%s)", exc)
+                prossimo = 20 * 60 * 1000
+            except InterruptedError:
+                return
             except Exception:
                 logging.exception("backup automatico")
+            finally:
+                if not self._chiusura.is_set():
+                    ciclo_vita.programma(self, self._chiusura, prossimo, self._backup_del_giorno)
         if da_fare:
             ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="backup-giornaliero")
-        self.after(ritardo, self._backup_del_giorno)
+        else:
+            self.after(ritardo, self._backup_del_giorno)
 
     # ---------------------------------------------------------------- se la finestra si blocca
     def _avvia_sentinella(self):
@@ -1294,7 +1314,7 @@ class App(ctk.CTk):
             if not imp.get("aggiorna_da_solo", False) or time.time() - (imp.get("agg_auto_fallito") or 0) < 24 * 3600:
                 self._agg_auto_in_corso = False
                 return
-            if coordinatore.occupato(self) or not coordinatore.assente(10):
+            if coordinatore.occupato(self, ignora="Aggiornamento") or not coordinatore.assente(10):
                 self.after(30 * 60 * 1000, prova)   # non è il momento: riprovo fra mezz'ora
                 return
 
@@ -1303,13 +1323,20 @@ class App(ctk.CTk):
                     if self._chiusura.is_set():
                         self._agg_auto_in_corso = False
                         return
-                    logging.info("aggiornamento automatico alla %s", info["versione"])
-                    cmd = aggiornamenti.installa(info, log=logging.info)
+                    with coordinatore.lavoro("Aggiornamento automatico", self, self._chiusura):
+                        if not coordinatore.assente(10):
+                            raise coordinatore.Occupato("PC in uso")
+                        logging.info("aggiornamento automatico alla %s", info["versione"])
+                        cmd = aggiornamenti.installa(info, log=logging.info)
                     if self._chiusura.is_set():
                         self._agg_auto_in_corso = False
                         return
                     impostazioni.imposta("aggiornato_da_solo", info["versione"])
                     self._avvia_aggiornamento(cmd)
+                except coordinatore.Occupato:
+                    ciclo_vita.programma(self, self._chiusura, 30 * 60 * 1000, prova)
+                except InterruptedError:
+                    self._agg_auto_in_corso = False
                 except Exception:
                     logging.exception("aggiornamento automatico")
                     impostazioni.imposta("agg_auto_fallito", time.time())

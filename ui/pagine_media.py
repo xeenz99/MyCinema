@@ -1901,7 +1901,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         def lavora():
             errore = None
             try:
-                raccolta.annulla(o, stop=self.app._chiusura)
+                raccolta.annulla(o, stop=self.app._chiusura, app=self.app)
             except Exception as exc:
                 logging.exception("annullamento raccolta")
                 errore = str(exc)
@@ -1924,7 +1924,7 @@ class PaginaRaccolta(ctk.CTkFrame):
             except Exception as exc:
                 logging.exception("raccolta")
                 if not self.app._chiusura.is_set():
-                    self.after(0, lambda: self._finito([], exc) if not self.app._chiusura.is_set() else None)
+                    self.after(0, lambda exc=exc: self._finito([], exc) if not self.app._chiusura.is_set() else None)
         ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="raccolta-manuale")
 
     def _finito(self, fatti, errore):
@@ -2049,11 +2049,17 @@ def avvia_raccolta_automatica(app, primo_s=90):
         if (pg and pg.lavorando) or raccolta.in_corso() or coordinatore.occupato(app, ignora="Raccolta"):
             oss.ricontrolla_alle = time.time() + 5 * 60   # ci riprovo fra 5 minuti
             return
-        from core import attivita
-        with attivita.lavoro("Raccolta: controllo i file nuovi"):
+        try:
             prima = len(raccolta.stato()["da_controllare"])
             fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app,
                                              dopo=lambda fatti: accoda_home_raccolta(app, fatti))
+        except coordinatore.Occupato:
+            oss.ricontrolla_alle = time.time() + 5 * 60
+            return
+        except InterruptedError:
+            if app._chiusura.is_set():
+                return
+            raise
         if app._chiusura.is_set():
             return
         if fatti:

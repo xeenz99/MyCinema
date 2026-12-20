@@ -698,13 +698,14 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, 
     """Un giro completo; stop interrompe i trasferimenti senza eliminare gli originali."""
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
-    if not _in_corso.acquire(blocking=False):
-        log("Raccolta già in corso: aspetto che finisca.")
-        return [], list(stato()["da_controllare"].values())
-    try:
-        return _raccogli(destinazione, log, avanzamento, adesso, stop, app, dopo)
-    finally:
-        _in_corso.release()
+    from core import coordinatore
+    with coordinatore.lavoro("Raccolta: controllo i file nuovi", app, stop):
+        if not _in_corso.acquire(blocking=False):
+            raise coordinatore.Occupato("Raccolta già in corso")
+        try:
+            return _raccogli(destinazione, log, avanzamento, adesso, stop, app, dopo)
+        finally:
+            _in_corso.release()
 
 
 def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=None):
@@ -739,10 +740,11 @@ def conferma(voce, stop=None, app=None, dopo=None):
     """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
     if _interrotto(stop):
         return []
-    c = catalogo.correzioni()
-    c["conferma"].add(voce["rel"])
-    catalogo.salva_correzioni(c)
-    with _in_corso:
+    from core import coordinatore
+    with coordinatore.lavoro("Raccolta: conferma file", app, stop), _in_corso:
+        c = catalogo.correzioni()
+        c["conferma"].add(voce["rel"])
+        catalogo.salva_correzioni(c)
         return esegui([voce], stop=stop, app=app, dopo=dopo)
 
 
@@ -764,9 +766,10 @@ def ignora(voce):
         salva_stato(s)
 
 
-def annulla(operazione, stop=None):
+def annulla(operazione, stop=None, app=None):
     """Undo only a recorded operation; retain files and history on uncertainty."""
-    with _in_corso, _blocco:
+    from core import coordinatore
+    with coordinatore.lavoro("Raccolta: annullamento", app, stop), _in_corso, _blocco:
         if _interrotto(stop):
             raise InterruptedError("Annullamento interrotto")
         s = stato()
@@ -863,12 +866,26 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
             ignora(v)
     impostazioni.imposta("racc_da_confermare", attesa)
     if da_portare:
+        from core import coordinatore
+
         def lavora():
             for v in da_portare:
                 if _interrotto(stop):
                     return
                 try:
-                    riusciti = conferma(v, stop=stop, app=app)
+                    # Keep an accepted phone confirmation pending until a slot
+                    # opens; cancellation still stops the worker cooperatively.
+                    while not _interrotto(stop):
+                        try:
+                            riusciti = conferma(v, stop=stop, app=app)
+                            break
+                        except coordinatore.Occupato:
+                            if stop is not None:
+                                stop.wait(1)
+                            else:
+                                time.sleep(1)
+                    else:
+                        return
                     if riusciti and dopo and not _interrotto(stop):
                         dopo(riusciti)
                 except InterruptedError:

@@ -774,22 +774,105 @@ def prova_progressi_telefono_coordinatore():
         attivita.finisci(i)
 
 
-def prova_riproduzione_concorrenza():
-    """Characterization: two checks before registration admit both workers."""
-    from core import attivita, coordinatore
-    with patch.object(raccolta, "in_corso", return_value=False):
-        primo = coordinatore.occupato(ignora="Backup")
-        secondo = coordinatore.occupato(ignora="Jellyfin: controllo")
-        assert primo == secondo == ""
-        a = attivita.inizia("Backup: simulated")
+def prova_ammissione_atomica():
+    """Two competing worker threads must produce exactly one winner."""
+    from core import coordinatore
+    partenza, verifica = threading.Barrier(2), threading.Barrier(2)
+    esiti, errori = [], []
+
+    def worker(testo):
         try:
-            b = attivita.inizia("Jellyfin: controllo simulated")
+            partenza.wait(timeout=5)
             try:
-                assert {"Backup: simulated", "Jellyfin: controllo simulated"} <= set(coordinatore.lavori_pesanti())
-            finally:
-                attivita.finisci(b)
-        finally:
-            attivita.finisci(a)
+                with coordinatore.lavoro(testo):
+                    esiti.append("ammesso")
+                    verifica.wait(timeout=5)
+            except coordinatore.Occupato:
+                esiti.append("rimandato")
+                verifica.wait(timeout=5)
+        except Exception as exc:
+            errori.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(t,), daemon=True)
+               for t in ("Backup: simulated", "Jellyfin: controllo simulated")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert not errori and not any(t.is_alive() for t in threads), errori
+    assert sorted(esiti) == ["ammesso", "rimandato"], esiti
+    with coordinatore.lavoro("Telefono: next"):
+        pass
+
+
+def prova_prenotazione_stop_errore_e_stallo():
+    from core import coordinatore
+    stop = threading.Event()
+    with patch.object(time, "monotonic", return_value=100):
+        with coordinatore.lavoro("Backup: owner", stop=stop):
+            stop.set()  # requesting cancellation is not completion
+            with patch.object(time, "monotonic", return_value=101 + coordinatore.BLOCCATO_DOPO_S):
+                assert coordinatore.occupato(ignora="Backup") == "Backup: owner"
+                for testo in ("Backup: owner", "Raccolta: other"):
+                    try:
+                        with coordinatore.lavoro(testo):
+                            raise AssertionError("Owner bypass")
+                    except coordinatore.Occupato:
+                        pass
+    try:
+        with coordinatore.lavoro("Telefono: cancelled", stop=stop):
+            raise AssertionError("Cancelled worker started")
+    except InterruptedError:
+        pass
+    try:
+        with coordinatore.lavoro("Telefono: error"):
+            raise ValueError("simulated failure")
+    except ValueError:
+        pass
+    with coordinatore.lavoro("Backup: next"):
+        pass
+
+
+def prova_ammissione_priorita_streaming():
+    from types import SimpleNamespace
+    from core import coordinatore
+    app = SimpleNamespace(guardando=True, gioco=False)
+    with patch.object(coordinatore, "basso_regime", return_value=True):
+        for testo in ("Backup", "Jellyfin: controllo", "Aggiornamento", "Raccolta: annullamento"):
+            try:
+                with coordinatore.lavoro(testo, app):
+                    raise AssertionError("Operation admitted during playback: " + testo)
+            except coordinatore.Occupato:
+                pass
+        for testo in ("Raccolta", "Telefono"):
+            with coordinatore.lavoro(testo, app):
+                pass
+        assert coordinatore.limite_telefono(app) == coordinatore.VELOCITA_TELEFONO
+    with patch.object(coordinatore, "basso_regime", return_value=False):
+        for testo in ("Raccolta", "Telefono"):
+            try:
+                with coordinatore.lavoro(testo, app):
+                    raise AssertionError("Playback pause ignored")
+            except coordinatore.Occupato:
+                pass
+
+
+def prova_raccolta_rispetta_prenotazione():
+    from core import coordinatore
+    with patch.object(raccolta, "_raccogli", return_value=([], [])) as giro, \
+            patch.object(raccolta.catalogo, "correzioni") as correzioni:
+        with coordinatore.lavoro("Backup: owner"):
+            for fn in (lambda: raccolta.raccogli("dest"), lambda: raccolta.conferma({}),
+                       lambda: raccolta.annulla({})):
+                try:
+                    fn()
+                    raise AssertionError("Collection bypassed admission")
+                except coordinatore.Occupato:
+                    pass
+            giro.assert_not_called()
+            correzioni.assert_not_called()
+        assert raccolta.raccogli("dest") == ([], [])
+        giro.assert_called_once()
 
 
 if __name__ == "__main__":
@@ -819,5 +902,8 @@ if __name__ == "__main__":
     prova_coordinatore_attivita_lunga()
     prova_progressi_jellyfin()
     prova_progressi_telefono_coordinatore()
-    prova_riproduzione_concorrenza()
-    print("27 prove Raccolta superate")
+    prova_ammissione_atomica()
+    prova_prenotazione_stop_errore_e_stallo()
+    prova_ammissione_priorita_streaming()
+    prova_raccolta_rispetta_prenotazione()
+    print("30 prove Raccolta superate")

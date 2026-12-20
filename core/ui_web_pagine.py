@@ -2377,7 +2377,7 @@ class Pagine:
         if not 0 <= i < len(storico) or storico[i].get("nuovo") != c.get("nuovo"):
             return {"ok": False, "errore": "La lista è cambiata: riprova"}
         try:
-            raccolta.annulla(storico[i])
+            raccolta.annulla(storico[i], stop=getattr(self.app, "_chiusura", None), app=self.app)
         except OSError as exc:
             return {"ok": False, "errore": f"Non riesco a rimetterlo a posto: {exc}"}
         self.app.after(0, lambda: self.dati.arc().carica())
@@ -3320,10 +3320,15 @@ class Pagine:
         return self._job("ritorno", f"Torno alla versione {st['precedente']}", fn)
 
     def a_backup_ora(self, c):
-        from core import backup
+        from core import attivita, backup, coordinatore
 
         def fn(log):
-            cart = backup.fai(log, avanzamento=lambda f, testo: log(f"Copio: {testo}", f))
+            stop = getattr(self.app, "_chiusura", None)
+            with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, stop) as i:
+                def progresso(f, testo):
+                    attivita.dettaglio(i, testo, f)
+                    log(f"Copio: {testo}", f)
+                cart = backup.fai(log, stop=stop, avanzamento=progresso)
             return f"Backup fatto: {cart}"
         return self._job("backup", "Faccio il backup", fn)
 

@@ -269,6 +269,12 @@ def prova_collisione_diversa_finisce_da_controllare():
                 f.write(b"AAAA")
             pronti, dubbi = raccolta.esamina(dest, {"fatti": {}, "ignorati": []})
             assert not dubbi and len(pronti) == 1 and pronti[0]["gia_presente"]
+            os.unlink(a)
+            os.link(da, a)
+            pronti, dubbi = raccolta.esamina(dest, {"fatti": {}, "ignorati": []})
+            assert not pronti and len(dubbi) == 1
+            assert dubbi[0]["stato"] == raccolta.media.CONTROLLARE
+            assert not dubbi[0].get("gia_presente")
 
 
 def prova_ritmo_adattivo_carico_e_riproduzione():
@@ -519,6 +525,54 @@ def prova_recupero_non_riconosce_destinazione_diversa():
                 assert f.read() == b"falso di prova"
 
 
+def prova_alias_non_elimina_file():
+    # A directory alias can make two path strings refer to one directory entry.
+    with tempfile.TemporaryDirectory() as d:
+        reale = os.path.join(d, "libreria")
+        alias = os.path.join(d, "alias")
+        os.mkdir(reale)
+        if os.name == "nt":
+            import subprocess
+            subprocess.run(["cmd", "/c", "mklink", "/J", alias, reale],
+                           check=True, capture_output=True)
+        else:
+            os.symlink(reale, alias, target_is_directory=True)
+        try:
+            a = os.path.join(reale, "episodio.mkv")
+            da = os.path.join(alias, "episodio.mkv")
+            with open(a, "wb") as f:
+                f.write(b"only copy")
+            assert os.path.samefile(da, a)
+            assert raccolta.conflitto(alias, reale)
+            voce = _voce(da, a)
+            voce["gia_presente"] = True
+            journal = []
+            assert not raccolta.trasferisci(voce, log=lambda _: None,
+                                            prepara=lambda *args: journal.append(args))
+            assert not journal
+            with open(a, "rb") as f:
+                assert f.read() == b"only copy"
+            assert os.path.isfile(da)
+        finally:
+            if os.name == "nt":
+                os.rmdir(alias)
+            else:
+                os.unlink(alias)
+
+    # Real hard links also share a filesystem identity despite different names.
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "source.mkv")
+        a = os.path.join(d, "destination.mkv")
+        with open(da, "wb") as f:
+            f.write(b"shared content")
+        os.link(da, a)
+        voce = _voce(da, a)
+        voce["gia_presente"] = True
+        assert raccolta._stesso_file(da, a)
+        assert not raccolta.trasferisci(voce, log=lambda _: None)
+        assert os.path.samefile(da, a)
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -536,4 +590,5 @@ if __name__ == "__main__":
     prova_arresto_durante_seconda_acquisizione()
     prova_recupero_dopo_pubblicazione()
     prova_recupero_non_riconosce_destinazione_diversa()
-    print("16 prove Raccolta superate")
+    prova_alias_non_elimina_file()
+    print("17 prove Raccolta superate")

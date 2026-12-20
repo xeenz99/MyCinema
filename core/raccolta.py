@@ -154,9 +154,9 @@ def _pronto(percorso, adesso=None):
 
 def _dentro(percorso, cartella):
     try:
-        return os.path.commonpath([os.path.normcase(os.path.abspath(percorso)),
-                                   os.path.normcase(os.path.abspath(cartella))]) == \
-            os.path.normcase(os.path.abspath(cartella))
+        reale = os.path.normcase(os.path.realpath(percorso))
+        radice = os.path.normcase(os.path.realpath(cartella))
+        return os.path.commonpath([reale, radice]) == radice
     except ValueError:   # dischi diversi
         return False
 
@@ -246,7 +246,9 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
                     voce.update(stato=media.CONTROLLARE, motivo=motivo)
             if voce["stato"] == media.SICURO and os.path.lexists(voce["destinazione"]):
                 ritmo = _ritmo(p, voce["destinazione"], app, stop)
-                if _file_identici(p, voce["destinazione"], stop, ritmo):
+                if _stesso_file(p, voce["destinazione"]):
+                    voce.update(stato=media.CONTROLLARE, motivo="sorgente e destinazione indicano lo stesso file")
+                elif _file_identici(p, voce["destinazione"], stop, ritmo):
                     voce["gia_presente"] = True
                 else:
                     voce.update(stato=media.CONTROLLARE, motivo="c'è già un file con lo stesso nome (ma diverso)")
@@ -305,6 +307,14 @@ def _interrotto(stop):
 def _impronta(percorso):
     st = os.stat(percorso)
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _stesso_file(da, a):
+    """Treat aliases of the same filesystem object as unsafe duplicates."""
+    try:
+        return os.path.samefile(da, a)
+    except OSError:
+        return False
 
 
 def _immutato(percorso, impronta):
@@ -388,6 +398,10 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         try:
             presente = _impronta(a)
         except OSError:
+            return False
+        # Distinct path strings may resolve to the same entry (e.g. a junction).
+        if originale[:2] == presente[:2]:
+            log(f"  sorgente e destinazione sono lo stesso file, conservato: {voce['rel']}")
             return False
         if not _file_identici(da, a, stop, ritmo) or not _immutato(da, originale) or not _immutato(a, presente):
             log(f"  file diverso o cambiato, conservato: {voce['rel']}")

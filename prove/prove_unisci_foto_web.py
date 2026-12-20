@@ -52,6 +52,15 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         self.assertEqual(len(rapporto["errori_js"]), 41)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
+    def test_diagnostica_js_indica_pagine_fallite_e_numero_controlli(self):
+        dati = json.loads((self.cartella / "risposte-schermate.json").read_text(encoding="utf-8"))
+        dati["errori_js"]["01_pagina"] = ["errore simulato"]
+        dati["errori_js"].pop("extra_0")
+        self.scrivi("schermate", dati)
+        with self.assertRaisesRegex(ValueError, r"40/41 controlli; pagine fallite: 01_pagina"):
+            unisci(self.cartella, completa=True)
+        self.assertFalse((self.cartella / "risposte.json").exists())
+
     def test_manca_la_parte_412_blocca_il_rapporto_completo(self):
         (self.cartella / "risposte-412.json").unlink()
         with self.assertRaises(FileNotFoundError):

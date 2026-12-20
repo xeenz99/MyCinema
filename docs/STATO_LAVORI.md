@@ -103,3 +103,6 @@ A9 baseline repeat at 4bc0165: identical IDs/outcomes, one missing and seven ext
 
 
 Windows faa631a: targeted listener exception regression passed (0.059s); repeated baseline still differs only in sfondo.py (missing 211→-210 and 223→224; extra 214→222). Added deterministic early-stop listener test to cover 211→-210. Remaining raw exception arcs require investigation; no stability claim. Next run targeted new test then baseline repeat. No gate/workflow changes. 8/12.
+
+
+Windows b5bbaf6: early-stop test passed (0.058s); repeated baseline still differs in sfondo.py only (missing 223→224, extra 214→222). Added receive-timeout regression to exercise connection context exception path. Raw 223→224 tracing transition may be instrumentation-dependent; do not assume semantic branch loss. Next validate targeted test and repeat baseline; no gate changes or dedup activation.

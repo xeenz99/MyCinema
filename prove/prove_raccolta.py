@@ -711,6 +711,22 @@ def prova_annulla_identita_storica():
                         assert f.read() == b"BBBB"
 
 
+def prova_trasferimento_identita_attesa():
+    with tempfile.TemporaryDirectory() as d:
+        da, a = (os.path.join(d, n) for n in ("source", "dest"))
+        with open(da, "wb") as f:
+            f.write(b"AAAA")
+        attesa = raccolta._impronta_temporaneo(da)
+        os.rename(da, da + ".old")
+        with open(da, "wb") as f:
+            f.write(b"BBBB")
+        voce = _voce(da, a)
+        assert not raccolta.trasferisci(voce, identita_attesa=attesa)
+        assert not os.path.lexists(a)
+        with open(da, "rb") as f:
+            assert f.read() == b"BBBB"
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -734,4 +750,5 @@ if __name__ == "__main__":
     prova_annulla_preserva_file_e_storico()
     prova_annulla_spostamento_collisione()
     prova_annulla_identita_storica()
-    print("22 prove Raccolta superate")
+    prova_trasferimento_identita_attesa()
+    print("23 prove Raccolta superate")

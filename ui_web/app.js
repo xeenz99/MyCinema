@@ -974,10 +974,14 @@ async function mostraCast(tipo, id) {
 }
 
 // ------------------------------------------------------------------ scheda film
+let richiestaFilm = 0;
 async function paginaFilm(id) {
+  const richiesta = ++richiestaFilm, hash = location.hash, revisione = REVISIONE_ROTTA;
+  const corrente = () => richiesta === richiestaFilm && location.hash === hash && revisione === REVISIONE_ROTTA;
   contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.opening_title", "Opening title…")}</div></div>`;
   let f;
-  try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { return errorePagina(e); }
+  try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { if (corrente()) errorePagina(e); return; }
+  if (!corrente()) return;
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
@@ -1074,23 +1078,43 @@ async function paginaElenco(tipo) {
     sul_pc: !t.ex, ex: !!t.ex,
   }[filtro]);
   const lista = tutti.filter(passa);
-  sfondoApp((lista[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-elenco">
-    <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${filtro === "tutti" ? `${sulPc.length} ${tr("web.sul_pc", "on PC")}${ex.length ? ` · ${ex.length} ${tr("web.stato_visto_pc", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`}</div>
-    <div class="filtri" role="group" aria-label="${tr("web.filtri_per", "Filters for {type}").replace("{type}", nomeTipo(tipo))}">${filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("")}</div>
-    ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}</div>`}
-  </div>`;
-  $$("[data-filtro]").forEach((b) => b.addEventListener("click", async () => {
-    FILTRI_ELENCO[tipo] = b.dataset.filtro;
-    await paginaElenco(tipo);
-    contenuto.querySelector(`[data-filtro="${FILTRI_ELENCO[tipo]}"]`)?.focus();
-  }));
-  const reset = $("[data-filtro-reset]");
-  if (reset) reset.addEventListener("click", async () => {
-    FILTRI_ELENCO[tipo] = "tutti";
-    await paginaElenco(tipo);
-    contenuto.querySelector(`[data-filtro="tutti"]`)?.focus();
-  });
+  const sottotitolo = filtro === "tutti" ? `${sulPc.length} ${tr("web.sul_pc", "on PC")}${ex.length ? ` · ${ex.length} ${tr("web.stato_visto_pc", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`;
+  const bottoni = filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("");
+  const risultati = lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtro !== "tutti" ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}</div>`;
+  let radice = contenuto.querySelector(".pagina-elenco[data-elenco]");
+  if (radice?.dataset.elenco === tipo) {
+    // Keep the title, controls, scroll and backdrop stable during filtering.
+    $(".sottotitolo", radice).textContent = sottotitolo;
+    const gruppo = $(".filtri", radice);
+    const attuali = $$("[data-filtro]", gruppo);
+    if (attuali.length === filtri.length && attuali.every((b, i) => b.dataset.filtro === filtri[i][0] && b.textContent === filtri[i][1])) {
+      attuali.forEach(b => {
+        const attivo = b.dataset.filtro === filtro;
+        b.classList.toggle("attivo", attivo);
+        b.setAttribute("aria-pressed", String(attivo));
+      });
+    } else gruppo.innerHTML = bottoni;
+    if (radice._risultati !== risultati) radice.lastElementChild.outerHTML = risultati;
+  } else {
+    sfondoApp((lista[0] || {}).poster);
+    contenuto.innerHTML = `<div class="pagina pagina-elenco" data-elenco="${tipo}">
+      <h1>${nomeTipo(tipo)}</h1><div class="sottotitolo">${sottotitolo}</div>
+      <div class="filtri" role="group" aria-label="${tr("web.filtri_per", "Filters for {type}").replace("{type}", nomeTipo(tipo))}">${bottoni}</div>
+      ${risultati}
+    </div>`;
+    radice = contenuto.querySelector(".pagina-elenco[data-elenco]");
+  }
+  radice._risultati = risultati;
+  radice.onclick = async ev => {
+    const b = ev.target.closest("[data-filtro], [data-filtro-reset]");
+    if (!b || !radice.contains(b) || location.hash !== hash || REVISIONE_ROTTA !== revisione) return;
+    const scelto = b.dataset.filtro || "tutti";
+    if (scelto === FILTRI_ELENCO[tipo]) return;
+    FILTRI_ELENCO[tipo] = scelto;
+    if (await paginaElenco(tipo) && radice === contenuto.querySelector(".pagina-elenco[data-elenco]")
+        && FILTRI_ELENCO[tipo] === scelto) radice.querySelector(`[data-filtro="${scelto}"]`)?.focus({ preventScroll: true });
+  };
+  return true;
 }
 
 // ------------------------------------------------------------------ pagina genere
@@ -1133,7 +1157,10 @@ function paginaGenere(genere) {
     const richiesta = ++richiestaGenere, hash = location.hash, revisione = REVISIONE_ROTTA;
     const valida = () => richiesta === richiestaGenere && location.hash === hash && revisione === REVISIONE_ROTTA;
     const f = filtriDaHash();
-    contenuto.innerHTML = attendi(tr("web.searching_genre", "Finding titles in this genre…"));
+    const precedente = contenuto.querySelector(".pagina-genere");
+    const stessoGenere = precedente?.dataset.genere === genere;
+    if (stessoGenere) precedente.setAttribute("aria-busy", "true");
+    else contenuto.innerHTML = attendi(tr("web.searching_genre", "Finding titles in this genre…"));
     let d;
     try {
       const qs = new URLSearchParams({ nome: "genere", genere, scoperta: f.dove === "scoperta" ? "1" : "0" });
@@ -1157,8 +1184,8 @@ function paginaGenere(genere) {
     lista.sort(ordina);
     const altri = [...new Map(tutti.flatMap((t) => (t.generi || []).filter((g) => norm(g) !== norm(genere))
       .map((g) => [norm(g), g]))).values()].sort((a, b) => a.localeCompare(b, "it"));
-    const opzioni = (chiave, voci, corrente) => `<div class="genere-filtro-riga"><b>${chiave}</b><div class="filtri">${voci.map(([k, n]) =>
-      `<button type="button" data-genere-filtro="${chiave.toLowerCase()}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
+    const opzioni = (chiave, etichetta, voci, corrente) => `<div class="genere-filtro-riga"><b>${etichetta}</b><div class="filtri">${voci.map(([k, n]) =>
+      `<button type="button" data-genere-filtro="${chiave}:${k}" class="${k === corrente ? "attivo" : ""}" aria-pressed="${k === corrente}">${n}</button>`).join("")}</div></div>`;
     const tipi = [["tutti", tr("web.tutti", "All")], ["film", tr("menu.film", "Movies")], ["serie", tr("menu.serie_tv", "TV Shows")], ["anime", tr("menu.anime", "Anime")]];
     const stati = [["tutti", tr("web.tutti", "All")], ["da_vedere", tr("web.da_vedere", "To watch")], ...(f.tipo === "film" ? [] : [["in_corso", tr("web.in_corso", "In progress")]]), ["visti", tr("web.visti", "Watched")]];
     const dove = d.tmdb ? [["pc", tr("web.sul_pc", "On PC")], ["scoperta", tr("web.genre_discover", "Discover")]] : [["pc", tr("web.sul_pc", "On PC")]];
@@ -1167,14 +1194,16 @@ function paginaGenere(genere) {
     const chips = altri.length ? `<div class="genere-filtro-riga"><b>${tr("web.genre_other_genres", "Other genres")}</b><div class="chip-generi">${altri.map((g) =>
       `<button type="button" data-genere-altro="${esc(g)}" class="${selezionati.has(norm(g)) ? "attivo" : ""}" aria-pressed="${selezionati.has(norm(g))}">${esc(g)}</button>`).join("")}</div></div>` : "";
     const scoperta = f.dove === "scoperta" && d.tmdb ? (d.scoperta || []) : [];
-    contenuto.innerHTML = `<div class="pagina pagina-elenco pagina-genere">
+    const focus = stessoGenere ? document.activeElement?.closest("[data-genere-filtro], [data-genere-altro]") : null;
+    const y = contenuto.scrollTop;
+    contenuto.innerHTML = `<div class="pagina pagina-elenco pagina-genere" data-genere="${esc(genere)}">
       <h1>${esc(genere)}</h1>
       <div class="sottotitolo">${lista.length === 1 ? tr("web.genre_one_title_found", "1 title found in your library") : tr("web.genre_titles_found", "{count} titles found in your library").replace("{count}", lista.length)}</div>
       <div class="genere-filtri">
-        ${opzioni(tr("web.genre_filter_type", "Type"), tipi, f.tipo)}
-        ${opzioni(tr("web.genre_filter_status", "Status"), stati, f.stato)}
-        ${opzioni(tr("web.genre_filter_where", "Where"), dove, f.dove)}
-        ${opzioni(tr("web.genre_filter_sort", "Sort"), ordinamenti, f.ordina)}
+        ${opzioni("tipo", tr("web.genre_filter_type", "Type"), tipi, f.tipo)}
+        ${opzioni("stato", tr("web.genre_filter_status", "Status"), stati, f.stato)}
+        ${opzioni("dove", tr("web.genre_filter_where", "Where"), dove, f.dove)}
+        ${opzioni("ordina", tr("web.genre_filter_sort", "Sort"), ordinamenti, f.ordina)}
         ${chips}
       </div>
       ${lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>`
@@ -1183,17 +1212,31 @@ function paginaGenere(genere) {
         <div class="griglia">${scoperta.map((t, i) => cardOnline(t, "genere-" + i)).join("")}</div></section>` : ""}
       ${f.dove === "scoperta" && d.tmdb && !scoperta.length ? `<section class="genere-scoperta"><h2>${tr("web.genre_discover", "Discover")}</h2><p class="spiega">${esc(d.errore_scoperta || tr("web.genre_no_other_titles", "No other titles found for this genre."))}</p></section>` : ""}
     </div>`;
+    if (stessoGenere) {
+      contenuto.scrollTop = y;
+      if (focus && precedente.contains(focus)) {
+        const nuovo = $$("[data-genere-filtro], [data-genere-altro]", contenuto).find(b =>
+          focus.dataset.genereFiltro ? b.dataset.genereFiltro === focus.dataset.genereFiltro
+            : b.dataset.genereAltro === focus.dataset.genereAltro);
+        nuovo?.focus({ preventScroll: true });
+      }
+    }
     $$("[data-genere-filtro]").forEach((b) => b.addEventListener("click", () => {
+      if (!contenuto.contains(b) || location.hash.split("?")[0] !== hash.split("?")[0]) return;
       const [k, v] = b.dataset.genereFiltro.split(":");
       const chiave = { tipo: "tipo", stato: "stato", dove: "dove", ordina: "ordina" }[k];
-      const valore = v === "in_corso" && f.tipo === "film" ? "tutti" : v;
+      if (!chiave) return;
+      const attuali = filtriDaHash();
+      const valore = v === "in_corso" && attuali.tipo === "film" ? "tutti" : v;
       const patch = { [chiave]: valore };
-      if (chiave === "tipo" && valore === "film" && f.stato === "in_corso") patch.stato = "tutti";
+      if (chiave === "tipo" && valore === "film" && attuali.stato === "in_corso") patch.stato = "tutti";
       aggiornaHashGenere(patch);
     }));
     $$("[data-genere-altro]").forEach((b) => b.addEventListener("click", () => {
-      const valori = f.altri.filter((x) => norm(x) !== norm(b.dataset.genereAltro));
-      if (!selezionati.has(norm(b.dataset.genereAltro))) valori.push(b.dataset.genereAltro);
+      if (!contenuto.contains(b) || location.hash.split("?")[0] !== hash.split("?")[0]) return;
+      const attuali = filtriDaHash().altri;
+      const valori = attuali.filter((x) => norm(x) !== norm(b.dataset.genereAltro));
+      if (valori.length === attuali.length) valori.push(b.dataset.genereAltro);
       aggiornaHashGenere({ altro: valori });
     }));
     const reset = $("#b-genere-reset");
@@ -2918,6 +2961,9 @@ async function vai({ ridisegna = false } = {}) {
   const precedente = ultimaRotta;
   if ((location.hash || "#/home") !== precedente) REVISIONE_ROTTA++;
   const { pagina, arg } = rotta();
+  const hash = location.hash, revisione = REVISIONE_ROTTA;
+  const stessoGenere = pagina === "genere" && precedente.split("?")[0] === hash.split("?")[0]
+    && contenuto.querySelector(".pagina-genere")?.dataset.genere === arg.split("?")[0];
   // Le sottosezioni Impostazioni cambiano hash senza ricostruire la pagina:
   // conserva nodo di ricerca, gestori e posizione di scorrimento.
   if (!ridisegna && pagina === "impostazioni" && precedente.startsWith("#/impostazioni") && typeof window.selezionaSezioneImpostazioni === "function") {
@@ -2962,7 +3008,7 @@ async function vai({ ridisegna = false } = {}) {
       }
     } else a.removeAttribute("aria-current");
   });
-  contenuto.scrollTop = 0;
+  if (!stessoGenere) contenuto.scrollTop = 0;
   // Dopo il cambio pagina porta il focus al titolo principale: tastiera e lettori
   // di schermo ricevono subito il contesto della nuova schermata.
   if (pagina === "cerca") { $("#cerca-input").focus(); return paginaCerca($("#cerca-input").value); }
@@ -2972,6 +3018,7 @@ async function vai({ ridisegna = false } = {}) {
   else if (pagina === "elenco" && NOMI[arg]) await paginaElenco(arg);
   else if (pagina === "genere") await paginaGenere(arg.split("?")[0]);
   else await paginaHome();
+  if (location.hash !== hash || REVISIONE_ROTTA !== revisione || stessoGenere) return;
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
   if (titolo && !ridisegna) {

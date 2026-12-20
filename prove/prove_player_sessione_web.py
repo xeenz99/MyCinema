@@ -1248,7 +1248,7 @@ const fetch = async (url, opts) => {
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         script = """
 const assert = require("node:assert/strict");
-const location = {hash:"#/genere/A?tipo=film"}, contenuto = {innerHTML:""};
+const location = {hash:"#/genere/A?tipo=film"}, contenuto = {innerHTML:"", querySelector:()=>null};
 let REVISIONE_ROTTA = 0, HOME = null, richieste = [], timer = [], errori = [];
 const api = () => new Promise((ok,ko)=>richieste.push({ok,ko}));
 const homeFresca = api, paginaHome = () => { contenuto.innerHTML="home"; };
@@ -1288,6 +1288,99 @@ const errorePagina = e => errori.push(e.message), setTimeout = fn=>timer.push(fn
 """
         risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_film_risposte_obsolete_non_sovrascrivono_la_rotta(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        script = """
+const assert = require("node:assert/strict");
+const location = {hash:"#/film/1"}, contenuto = {innerHTML:""};
+let REVISIONE_ROTTA = 0, richieste = [], errori = [];
+const api = () => new Promise((ok,ko)=>richieste.push({ok,ko}));
+const tr = (k,f)=>f, errorePagina = e => errori.push(e.message);
+const sfondoApp = () => { throw Error("scheda obsoleta ridisegnata"); };
+""" + app[app.index("let richiestaFilm ="):app.index("// ------------------------------------------------------------------ elenchi")] + """
+(async () => {
+  const uno = paginaFilm("1");
+  location.hash="#/film/2"; REVISIONE_ROTTA++;
+  const due = paginaFilm("2");
+  richieste[1].ok({errore:"corrente"}); await due;
+  richieste[0].ok({titolo:"obsoleto"}); await uno;
+  assert.deepEqual(errori,["corrente"]);
+  const tre = paginaFilm("2");
+  location.hash="#/home"; REVISIONE_ROTTA++;
+  contenuto.innerHTML="home";
+  richieste[2].ko(new Error("obsoleto")); await tre;
+  assert.equal(contenuto.innerHTML,"home");
+  assert.deepEqual(errori,["corrente"]);
+  location.hash="#/film/2"; REVISIONE_ROTTA++;
+  const quattro = paginaFilm("2"), cinque = paginaFilm("2");
+  richieste[3].ok({titolo:"obsoleto"}); await quattro;
+  richieste[4].ok({errore:"ultimo"}); await cinque;
+  assert.deepEqual(errori,["corrente","ultimo"]);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_filtri_non_sostituiscono_i_controlli_o_mostrano_attesa_dom_reale(self):
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        pagina = """
+<!doctype html><meta charset="utf-8">
+<style>#contenuto{height:200px;overflow:auto}.griglia{min-height:600px}</style>
+<div id="contenuto"></div><pre id="esito">NON ESEGUITO</pre><script>
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const contenuto = $("#contenuto"), tr=(k,f)=>f, esc=x=>String(x), norm=x=>String(x).toLowerCase();
+let REVISIONE_ROTTA=0, fondi=0, richieste=[];
+let HOME={pronta:true,film:[{titolo:"A",visto:true},{titolo:"B",visto:false}]};
+const homeFresca=async()=>HOME, sfondoApp=()=>fondi++, paginaHome=()=>{throw Error("home");};
+const errorePagina=e=>{throw e;}, cardTitolo=t=>'<article>'+t.titolo+'</article>';
+const attendi=x=>'<div class="attesa">'+x+'</div>';
+const api=()=>new Promise(ok=>richieste.push(ok));
+const verifica=(cond,msg)=>{if(!cond) throw Error(msg);};
+""" + app[app.index("const NOMI ="):app.index("// ------------------------------------------------------------------ ricerca")] + """
+(async()=>{
+  location.hash="#/elenco/film";
+  await paginaElenco("film");
+  const radice=$(".pagina-elenco"), titolo=$("h1"), b=$('[data-filtro="visti"]');
+  b.focus({preventScroll:true}); contenuto.scrollTop=100;
+  FILTRI_ELENCO.film="visti"; await paginaElenco("film");
+  verifica(radice===$(".pagina-elenco") && titolo===$("h1") && b===$('[data-filtro="visti"]'),"controlli sostituiti");
+  verifica(document.activeElement===b && contenuto.scrollTop===100 && fondi===1,"focus, scroll o sfondo");
+  verifica(b.getAttribute("aria-pressed")==="true" && $("article").textContent==="A","filtro non applicato");
+  const griglia=$(".griglia"); await paginaElenco("film");
+  verifica(griglia===$(".griglia"),"griglia identica ridisegnata");
+  location.hash="#/genere/A"; REVISIONE_ROTTA++;
+  const dati={pronta:true,titoli:[{titolo:"A",tipo:"film",generi:["A"]},{titolo:"B",tipo:"anime",generi:["A"]}]};
+  const prima=paginaGenere("A"); richieste.shift()(dati); await prima;
+  const genere=$(".pagina-genere"), filtro=$('[data-genere-filtro="tipo:film"]');
+  filtro.focus({preventScroll:true}); contenuto.scrollTop=80;
+  filtro.click(); verifica(location.hash.includes("tipo=film"),"chiave filtro dipende dalla lingua"); REVISIONE_ROTTA++;
+  const seconda=paginaGenere("A");
+  verifica(genere===$(".pagina-genere") && !$(".attesa") && genere.getAttribute("aria-busy")==="true","flash di attesa");
+  richieste.shift()(dati); await seconda;
+  verifica(!$(".attesa") && $(".pagina-genere").getAttribute("aria-busy")===null,"attesa non rimossa");
+  verifica(document.activeElement===$('[data-genere-filtro="tipo:film"]') && contenuto.scrollTop===80,"focus o scroll genere");
+  verifica($$("article").length===1 && $("article").textContent==="A","filtro genere non applicato");
+  $("#esito").textContent="SUPERATO";
+})().catch(e=>$("#esito").textContent="FALLITO: "+e.message);
+</script>
+"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            profilo = Path(cartella) / "profilo"
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu",
+                                        "--no-first-run", f"--user-data-dir={profilo}", "--dump-dom", file.as_uri()],
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-1000:])
 
     def test_comandi_media_play_pause_non_sono_toggle(self):
         node = shutil.which("node")

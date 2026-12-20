@@ -21,7 +21,7 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - [ ] Raccolta: Solo Leveling e DAN DA DAN, alias/stagioni, titoli ufficiali e sottotitoli secondo preferenze; numerazione ambigua resta in revisione.
 - [ ] Home: aggiornamento per singola acquisizione confermata, anche prima della fine della coda.
 - [ ] Windows Raccolta: Annulla su copie di prova, collisioni, richieste ripetute e chiusura controllata; nessun file originale coinvolto.
-- [x] Sessione 7: backup pre-beta riuscito e cartella presente su volume separato; integrità e ripristino non ancora verificati.
+- [x] Sessione 7: backup pre-beta riuscito e cartella presente su volume separato; 48/48 file leggibili e 3/3 database SQLite integri; ripristino e completezza ancora da verificare.
 - [ ] Sessione 7: gate invariato 12/12, migrazioni/rollback 1.7.3/1.7.9/latest, installer/APK, esclusione AI Doctor e verifica pacchetti.
 
 ## Package acceptance (before release)

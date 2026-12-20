@@ -1702,7 +1702,7 @@ def precisione_sigle(avanzamento=None, stop=None):
     return out
 
 
-def correggi_sigle(log=print, stop=None):
+def correggi_sigle(log=print, stop=None, avanzamento=None):
     """Sigla riconosciuta nel posto sbagliato (Intro Skipper).
 
     Caso tipico (The Last of Us S2): l'episodio comincia direttamente con la sigla, Intro Skipper la segna come
@@ -1723,6 +1723,7 @@ def correggi_sigle(log=print, stop=None):
     for e in episodi:
         per_serie.setdefault(e.get("SeriesId") or e.get("SeriesName"), []).append(e)
     corretti = 0
+    controllati = 0
     for eps in per_serie.values():
         if stop is not None and stop.is_set():
             return corretti
@@ -1734,6 +1735,10 @@ def correggi_sigle(log=print, stop=None):
                 seg = _richiesta("GET", f"/Episode/{e['Id']}/Segments", token=tok, timeout=15) or []
             except Exception:
                 continue
+            finally:
+                controllati += 1
+                if avanzamento:
+                    avanzamento(f"Controllati {controllati}/{len(episodi)} episodi")
             rias = [x for x in seg if x.get("Type") == "Recap" and not x.get("Suppressed") and x.get("Start", 99) < 3]
             if rias:
                 inizio.append((e, rias[0], seg))

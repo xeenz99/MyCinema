@@ -1,3 +1,6 @@
+## Optimization freeze and safe closure — 2026-12-20
+User decision: reliability over speed. A1–A8 completed in shadow/experimental scope only. A9 suspended at 40%; A10–A12 suspended, not completed. No further performance optimization, deduplication activation, exclusion or coverage-equivalence experiments without explicit authorization. Retain all original mandatory checks and dedicated executions. Last candidate coverage mismatch: 49 missing/53 extra arcs; equivalence not demonstrated. Mandatory [CI 50562384961](https://github.com/xeenz99/MyCinema/actions/runs/50562384961) passed (plan, Windows, results; installer, web, Android, giro skipped). Safe closure: review existing branch changes against main for gate preservation, validate only concrete reliability defects, record remaining limitations and final audit verdict. Security S1–S10 follows safe closure, without waiting for suspended optimization items. No merge or release authorized. Progress 8/12 original items; suspended items excluded from any claim of completion.
+
 # MyCinema — test optimization roadmap
 See [main roadmap](ROADMAP.md) and [active checkpoint](docs/STATO_LAVORI.md).
 ### Continuous test improvement (cross-cutting)

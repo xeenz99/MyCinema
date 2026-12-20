@@ -62,15 +62,26 @@ def _modalita_sfondo(attiva):
     if os.name != "nt":
         return False
     livello = getattr(_locale, "livello", 0)
-    _locale.livello = livello + (1 if attiva else -1)
-    if (attiva and livello > 0) or (not attiva and livello > 1):
+    # Count only scopes that successfully acquired background mode. A failed
+    # BEGIN must not make the next scope believe the OS priority was lowered.
+    if attiva and livello > 0:
+        _locale.livello = livello + 1
         return True
+    if not attiva:
+        if livello <= 0:
+            return False
+        _locale.livello = livello - 1
+        if livello > 1:
+            return True
     try:
         import ctypes
         k = ctypes.windll.kernel32
-        return bool(k.SetThreadPriority(k.GetCurrentThread(), _SFONDO_INIZIO if attiva else _SFONDO_FINE))
+        riuscita = bool(k.SetThreadPriority(k.GetCurrentThread(), _SFONDO_INIZIO if attiva else _SFONDO_FINE))
     except Exception:
         return False
+    if attiva and riuscita:
+        _locale.livello = 1
+    return riuscita
 
 
 @contextlib.contextmanager

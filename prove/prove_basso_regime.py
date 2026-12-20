@@ -49,6 +49,33 @@ class ProveCoordinatore(Base):
                 self.assertEqual(coordinatore.lavori_pesanti(), ["Telefono"])
         self.assertEqual(len(registro.records), 1)
 
+    def test_modalita_sfondo_fallita_non_falsifica_annidamento(self):
+        import ctypes
+        from unittest.mock import Mock, call
+        from core import attivita
+
+        for primo_esito in (False, OSError("simulated priority failure")):
+            with self.subTest(primo_esito=primo_esito):
+                k = Mock()
+                k.GetCurrentThread.return_value = 123
+                k.SetThreadPriority.side_effect = [primo_esito, True, True]
+                with (patch.object(ctypes, "windll", SimpleNamespace(kernel32=k), create=True),
+                      patch.object(os, "name", "nt"),
+                      patch.object(attivita, "_locale", threading.local())):
+                    with attivita.lavoro("Raccolta: failed begin"):
+                        self.assertEqual(getattr(attivita._locale, "livello", 0), 0)
+                    with attivita.lavoro("Raccolta: retry"):
+                        self.assertEqual(attivita._locale.livello, 1)
+                        with attivita.lavoro("Raccolta: nested transfer"):
+                            self.assertEqual(attivita._locale.livello, 2)
+                        self.assertEqual(attivita._locale.livello, 1)
+                    self.assertEqual(attivita._locale.livello, 0)
+                    self.assertEqual(k.SetThreadPriority.call_args_list, [
+                        call(123, attivita._SFONDO_INIZIO),
+                        call(123, attivita._SFONDO_INIZIO),
+                        call(123, attivita._SFONDO_FINE),
+                    ])
+
     def test_limite_telefono(self):
         self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)
         self.assertIsNone(coordinatore.limite_telefono(SimpleNamespace(guardando=False)))

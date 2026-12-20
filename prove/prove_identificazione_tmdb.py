@@ -163,6 +163,46 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertIn("numerazione", record["motivo"])
 
 
+    def test_collection_refresh_rejects_conflicting_same_language_identities(self):
+        season = {"id": 10, "season_number": 1}
+        season2 = {"id": 20, "season_number": 2}
+        e1 = {"id": 101, "episode_number": 1, "season_number": 1, "name": "One"}
+        e2 = {"id": 102, "episode_number": 2, "season_number": 1, "name": "Two"}
+        detail = {"id": 100, "name": "Example", "seasons": [season]}
+
+        for conflict in (False, True):
+            with self.subTest(conflict=conflict):
+                def api(path, **params):
+                    refresh = "durata" in params and params.get("language") != "en-US"
+                    if path == "/tv/100":
+                        if refresh:
+                            first = dict(season, id=99) if conflict else season
+                            return dict(detail, seasons=[first, season2])
+                        return detail
+                    if path == "/tv/100/season/1":
+                        if refresh:
+                            first = dict(e1, id=999, name="Wrong episode") if conflict else e1
+                            return dict(season, episodes=[first, e2])
+                        return dict(season, episodes=[e1])
+                    if path == "/tv/100/season/2":
+                        return dict(season2, episodes=[{"id": 201, "episode_number": 1,
+                                                       "season_number": 2, "name": "Three"}])
+                    raise AssertionError(path)
+
+                with (patch.object(tmdb, "chiama", side_effect=api),
+                      patch.object(tmdb, "lingua_tmdb", return_value="it-IT")):
+                    # Isolate episode refresh from series-level season refresh.
+                    episodes = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={1: {2}})
+                    seasons = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={2: {1}})
+                with self.subTest(level="episode"):
+                    self.assertEqual([(e["season"], e["number"], e["name"])
+                                      for e in episodes["_embedded"]["episodes"]],
+                                     [(1, 1, "One")] if conflict else [(1, 1, "One"), (1, 2, "Two")])
+                with self.subTest(level="season"):
+                    self.assertEqual(seasons["stagioni_dichiarate"], [1] if conflict else [1, 2])
+                    self.assertEqual([(e["season"], e["number"]) for e in seasons["_embedded"]["episodes"]],
+                                     [(1, 1)] if conflict else [(1, 1), (2, 1)])
+
     def test_collection_pending_files_receive_verified_official_titles(self):
         from core import raccolta
         import time

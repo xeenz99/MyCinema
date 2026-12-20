@@ -270,6 +270,13 @@ def _fill_requested_titles(episodes, alternative, requested):
     return result
 
 
+def _identities_agree(current, candidate, number_key):
+    """Reject supplemental data that disagrees with a known numbered identity."""
+    known = {item.get(number_key): item.get("id") for item in current}
+    return all(item.get(number_key) not in known
+               or known[item.get(number_key)] == item.get("id") for item in candidate)
+
+
 def _complete_requested_episodes(path, season, episodes, requested, recover_titles=False):
     """Refresh missing requested numbers/titles; never infer season numbering."""
     def contains(items):
@@ -282,7 +289,7 @@ def _complete_requested_episodes(path, season, episodes, requested, recover_titl
     if complete(episodes):
         return episodes
     fresh = _season_episodes(_verification_data(path), season)
-    if fresh:
+    if fresh and _identities_agree(episodes, fresh, "episode_number"):
         if not contains(episodes):
             episodes = _fill_requested_titles(fresh, episodes, requested) if recover_titles else fresh
         elif recover_titles:
@@ -292,8 +299,7 @@ def _complete_requested_episodes(path, season, episodes, requested, recover_titl
     alternative = _season_episodes(_verification_data(path, language="en-US"), season)
     by_number = {e.get("episode_number"): e for e in episodes}
     # Reject the entire alternative if overlapping numbers identify different episodes.
-    if any(e["episode_number"] in by_number and by_number[e["episode_number"]].get("id") != e["id"]
-           for e in alternative):
+    if not _identities_agree(episodes, alternative, "episode_number"):
         return episodes
     if recover_titles:
         episodes = _fill_requested_titles(episodes, alternative, requested)
@@ -313,7 +319,8 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     requested = episodi_richiesti or {}
     if requested and not set(requested).issubset({st.get("season_number") for st in d.get("seasons") or []}):
         fresh = _verification_data(f"/tv/{sid}")
-        if fresh and fresh.get("id") == sid:
+        if (fresh and fresh.get("id") == sid
+                and _identities_agree(d.get("seasons") or [], fresh.get("seasons") or [], "season_number")):
             d = fresh
     seasons = d.get("seasons") or []
     if (requested and lingua_tmdb() != "en-US"
@@ -322,8 +329,7 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
         if alternative.get("id") == sid:
             by_number = {st.get("season_number"): st for st in seasons}
             candidates = alternative.get("seasons") or []
-            if not any(st.get("season_number") in by_number
-                       and by_number[st["season_number"]].get("id") != st.get("id") for st in candidates):
+            if _identities_agree(seasons, candidates, "season_number"):
                 seasons = seasons + [st for st in candidates if st.get("season_number") in requested
                                      and st["season_number"] not in by_number and type(st.get("id")) is int
                                      and st["id"] > 0]

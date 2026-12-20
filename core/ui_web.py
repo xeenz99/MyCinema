@@ -507,6 +507,43 @@ class Dati:
         media.applica_visti([s], dv)
         return s, storico.get("totale") or 0
 
+    @staticmethod
+    def _visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, prossimo):
+        """Project only complete verified catalog rows; keep canonical action coordinates."""
+        if not ordine:
+            return None
+        originals = {(st["n"], e["n"]): e for st in stagioni if st["n"] > 0
+                     for e in st["episodi"]}
+        reverse = {tuple(p): tuple(map(int, key.split("x"))) for key, p in ordine.items()}
+        if (len(reverse) != len(ordine) or set(reverse) != set(originals)
+                or len({st for st, _ in originals}) != 1):
+            # Local or historical coordinates outside this order must remain visible as-is.
+            return None
+
+        def visual_pointer(pointer):
+            if not pointer:
+                return pointer
+            original = (pointer["st"], pointer["ep"])
+            if original not in reverse:
+                return None
+            st, ep = reverse[original]
+            return dict(pointer, st=st, ep=ep, st_canonica=original[0], ep_canonico=original[1])
+
+        next_watch, next_air = visual_pointer(prossimo_da_vedere), visual_pointer(prossimo)
+        if (prossimo_da_vedere and not next_watch) or (prossimo and not next_air):
+            return None
+        groups = {}
+        for original, (st, n) in sorted(reverse.items(), key=lambda item: item[1]):
+            groups.setdefault(st, []).append(dict(originals[original], n=n,
+                                                 st_canonica=original[0], ep_canonico=original[1]))
+        visual = [{"n": st, "st_canonica": eps[0]["st_canonica"], "episodi": eps,
+                   "hai": sum(e["hai"] for e in eps), "visti": sum(e["visto"] for e in eps),
+                   "totale": sum(not e["arrivo"] or e["visto"] for e in eps)} for st, eps in groups.items()]
+        visual.extend(st for st in stagioni if st["n"] == 0)
+        return {"stagioni": visual, "prossimo_da_vedere": next_watch, "prossimo": next_air,
+                "per_stagione": [{k: st[k] for k in ("n", "hai", "visti", "totale")}
+                                 for st in visual if st["n"] > 0]}
+
     def serie(self, sid):
         from core import media, tmdb, visti
         s = self._trova_serie(sid)
@@ -595,8 +632,14 @@ class Dati:
                             voce["pct"] = max(0, min(100, round(a_meta[2])))
                             voce["resto"] = a_meta[3]
         i = s.get("info") or {}
-        return dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
-                    i.get("fonte") == "tmdb" else None, url=i.get("url"))
+        result = dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
+                      i.get("fonte") == "tmdb" else None, url=i.get("url"))
+        if not s.get("riconciliazione_incerta") and i.get("fonte") == "tmdb":
+            ordine = (completa or sc).get("ordine_visuale")
+            visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"))
+            if visual:
+                result["visualizzazione_stagioni"] = visual
+        return result
 
     # ------------------------------------------------------------------ scheda film
     def film(self, fid):

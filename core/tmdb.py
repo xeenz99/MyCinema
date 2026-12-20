@@ -356,34 +356,50 @@ def _episode_group_mapping(sid, payload, canonical):
     return result if seen == set(canonical.values()) else None
 
 
-def _verified_alternate_order(sid, canonical, requested):
+def _verified_episode_groups(sid, canonical):
     """Only explicit provider TV/air-date groups; conflicting or unavailable orders stay in review."""
     if not canonical or len(set(canonical.values())) != len(canonical):
-        return {}
-    wanted = {(st, ep) for st, numbers in requested.items() for ep in numbers}
-    if wanted.issubset(canonical):
-        return {}
+        return []
     response = _verification_data(f"/tv/{sid}/episode_groups") or {}
     groups = [g for g in response.get("results") or [] if type(g.get("type")) is int and g["type"] in (1, 7)]
     if not groups or len(groups) > 8:
-        return {}
+        return []
     matches = []
     for group in groups:
         gid = group.get("id")
         if not isinstance(gid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", gid):
-            return {}
+            return []
         detail = _verification_data(f"/tv/episode_group/{gid}") or {}
         if detail.get("id") != gid or detail.get("type") != group["type"]:
-            return {}
+            return []
         mapping = _episode_group_mapping(sid, detail, canonical)
         if mapping is None:
-            return {}
-        if (wanted.issubset(mapping)
-                and all(mapping[p] == p for p in wanted if p in canonical)):
-            matches.append(mapping)
+            return []
+        matches.append(mapping)
+    return matches
+
+
+def _verified_alternate_order(sid, canonical, requested):
+    wanted = {(st, ep) for st, numbers in requested.items() for ep in numbers}
+    if wanted.issubset(canonical):
+        return {}
+    matches = [mapping for mapping in _verified_episode_groups(sid, canonical)
+               if wanted.issubset(mapping)
+               and all(mapping[p] == p for p in wanted if p in canonical)]
     if not matches or any(mapping != matches[0] for mapping in matches[1:]):
         return {}
     return {f"{st}x{ep}": list(matches[0][(st, ep)]) for st, ep in wanted}
+
+
+def _verified_visual_order(sid, canonical):
+    """A unique explicit split of one canonical season, without reordering episodes."""
+    if len({st for st, _ in canonical}) != 1:
+        return {}
+    matches = [m for m in _verified_episode_groups(sid, canonical) if len({st for st, _ in m}) > 1]
+    if (not matches or any(m != matches[0] for m in matches[1:])
+            or [matches[0][p] for p in sorted(matches[0])] != sorted(canonical)):
+        return {}
+    return {f"{st}x{ep}": list(original) for (st, ep), original in matches[0].items()}
 
 
 def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False):
@@ -414,7 +430,9 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     # and every canonical regular episode can be verified against its season ID.
     alternate_needed = bool(requested and set(requested) - {st.get("season_number") for st in seasons})
     canonical = {}
-    canonical_complete = alternate_needed
+    visual_needed = bool(completa_episodi and not requested and d.get("id") == sid
+                         and len([st for st in seasons if st.get("season_number")]) == 1)
+    canonical_complete = alternate_needed or visual_needed
     episodi = []
     for st in seasons:
         n = st.get("season_number")
@@ -425,7 +443,7 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
         voci = _season_episodes(s, st) if n in requested else s.get("episodes") or []
         if n in requested:
             voci = _complete_requested_episodes(percorso, st, voci, requested[n], titoli_richiesti)
-        if alternate_needed:
+        if alternate_needed or visual_needed:
             verified = voci if n in requested else _season_episodes(s, st)
             count = st.get("episode_count")
             if (type(count) is not int or count < 1 or type(st.get("id")) is not int
@@ -463,14 +481,16 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
                             "name": titolo, "type": "regular",
                             "runtime": e.get("runtime"), "overview": e.get("overview") or "",
                             "still": SFONDO + e["still_path"] if e.get("still_path") else None})
-    alternate_order = (_verified_alternate_order(sid, canonical, requested)
-                       if canonical_complete and _identities_agree([], seasons, "season_number") else {})
+    verified_order = canonical_complete and _identities_agree([], seasons, "season_number")
+    alternate_order = _verified_alternate_order(sid, canonical, requested) if verified_order and alternate_needed else {}
+    visual_order = _verified_visual_order(sid, canonical) if verified_order and visual_needed else {}
     prossimo = d.get("next_episode_to_air") or None
     reti = d.get("networks") or []
     return {
         "id": sid, "name": d.get("name") or nome, "akas": [{"name": d.get("original_name", "")}],
         "stagioni_dichiarate": [st["season_number"] for st in seasons if st.get("season_number")],
         **({"numerazione_alternativa": alternate_order} if alternate_order else {}),
+        **({"ordine_visuale": visual_order} if visual_order else {}),
         "status": d.get("status"), "stato_it": STATI.get(d.get("status"), d.get("status", "")),
         "genres": [g["name"] for g in d.get("genres", [])], "rating": {"average": round(d.get("vote_average") or 0, 1)
                                                                        or None},

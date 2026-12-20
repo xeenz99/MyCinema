@@ -192,6 +192,10 @@ class ProveIdentificazione(unittest.TestCase):
               patch.object(media, "italiano", return_value=True)):
             sc = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={2: {1}})
             self.assertEqual(sc["numerazione_alternativa"], {"2x1": [1, 13]})
+            detail = tmdb.scheda_serie("Example", id_tmdb=100, completa_episodi=True)
+            self.assertEqual(detail["ordine_visuale"], {f"{st}x{n}": [1, (st - 1) * 12 + n]
+                                                        for st in (1, 2) for n in range(1, 13)})
+            self.assertEqual(media._episodi_online(detail), {1: set(range(1, 25))})
             self.assertEqual(media._episodi_online(sc), {1: set(range(1, 25))})
             records = media.verifica_nomi(str(self.radice), files, serie_verificate=archive)
             self.assertTrue(all(v["stato"] == media.SICURO for v in records))
@@ -242,6 +246,7 @@ class ProveIdentificazione(unittest.TestCase):
             return good if path.endswith("/first") else conflict
         with patch.object(tmdb, "_verification_data", side_effect=competing):
             self.assertEqual(tmdb._verified_alternate_order(100, canonical, {2: {1}}), {})
+            self.assertEqual(tmdb._verified_visual_order(100, canonical), {})
 
     def test_collection_recovers_only_same_series_alternative_season(self):
         season1 = {"id": 10, "season_number": 1}

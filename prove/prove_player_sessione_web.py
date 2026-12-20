@@ -88,6 +88,45 @@ assert.equal(inserimenti, 1);
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_alternate_season_labels_send_canonical_play_and_watch_coordinates(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        comandi = app[app.index("function pulsanteProssimoSerie"):app.index("function mostraRipresaSerie")]
+        episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")]
+        script = r"""
+const assert = require("node:assert/strict");
+const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
+const ICONE = {}, tinta = () => "", conChiave = x => x;
+const SERIE = {id:"s", titolo:"Example", visti:0, prossimo_da_vedere:{st:2,ep:1,st_canonica:1,ep_canonico:13,a_meta:true},
+  stagioni:[{n:2,st_canonica:1,episodi:[
+    {n:1,st_canonica:1,ep_canonico:13,hai:true,visto:false,pct:42},
+    {n:2,st_canonica:1,ep_canonico:14,hai:true,visto:false}]}]};
+const STAGIONE = {n:2}, box = {setAttribute(){}, classList:{toggle(){}}, dataset:{}};
+const $ = () => box, $ = () => [];
+let REVISIONE_VISTI=0, SALVATAGGI_VISTI=0, HOME={}, calls=[];
+const api = async (path, body) => {calls.push([path,body]);return {ok:true};};
+const avviso = () => {}, aggiornaComandiSerie = () => {}, disegnaStagioni = () => {};
+""" + comandi + episodi + marcatura + r"""
+(async () => {
+  const button = pulsanteProssimoSerie(SERIE);
+  assert.match(button,/S2E1/);
+  assert.match(button,/"st":1,"ep":13/);
+  disegnaEpisodi();
+  assert.match(box.innerHTML,/"st":1,"ep":13/);
+  assert.match(box.innerHTML,/"st":1,"ep":14/);
+  assert.match(box.innerHTML,/data-n="1"/);
+  await segnaVisto(2,[1,2],true);
+  assert.deepEqual(calls,[["/api/visto",{serie:"s",st:1,episodi:[13,14],visto:true}]]);
+  assert.equal(SERIE.stagioni[0].episodi[0].pct,42);
+  assert.equal(SERIE.stagioni[0].visti,2);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        esito = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_refresh_scheda_conserva_focus_e_aggiorna_prossimo(self):
         node = shutil.which("node")
         if not node:
@@ -466,7 +505,8 @@ try {
             self.skipTest("Browser Chromium non disponibile")
         web = Path(__file__).resolve().parents[1] / "ui_web"
         app = (web / "app.js").read_text(encoding="utf-8")
-        episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        coordinate = app[app.index("function coordinateEpisodioSerie("):app.index("function mostraRipresaSerie(")]
+        episodi = coordinate + app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
         marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")]
         misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
         css = (web / "app.css").read_text(encoding="utf-8")
@@ -554,7 +594,8 @@ window.addEventListener("load", async () => { try {
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         card = app[app.index("function cardEx("):app.index("function statoStagioneBreve(")]
-        episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        coordinate = app[app.index("function coordinateEpisodioSerie("):app.index("function mostraRipresaSerie(")]
+        episodi = coordinate + app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
         script = r"""
 const assert = require("node:assert/strict");
 const tr = (k, fallback) => fallback, esc = s => String(s), conChiave = s => s;

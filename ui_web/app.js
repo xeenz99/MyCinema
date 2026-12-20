@@ -626,7 +626,10 @@ let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
 let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, REVISIONE_ROTTA = 0;
 function pulsanteProssimoSerie(s) {
   const prossimo = s.prossimo_da_vedere;
-  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, st: prossimo.st, ep: prossimo.ep }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${prossimo.a_meta ? tr("web.resume", "Resume") : s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, ...coordinateEpisodioSerie(prossimo.st, prossimo) }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${prossimo.a_meta ? tr("web.resume", "Resume") : s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+}
+function coordinateEpisodioSerie(st, episodio) {
+  return { st: episodio.st_canonica ?? st, ep: episodio.ep_canonico ?? episodio.n ?? episodio.ep };
 }
 function mostraRipresaSerie(s) {
   const p = s.prossimo_da_vedere;
@@ -686,6 +689,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   catch (e) { if (corrente() && !silenziosa) errorePagina(e); return; }
   if (!corrente()) return;
   if (s.errore) { if (!silenziosa) errorePagina(new Error(s.errore)); return; }
+  if (s.visualizzazione_stagioni) s = { ...s, ...s.visualizzazione_stagioni };
   const y = contenuto.scrollTop;
   const precedente = SERIE;
   SERIE = s;
@@ -786,7 +790,8 @@ function disegnaStagioni(silenziosa = false) {
     bl.hidden = false;
     bl.textContent = tr("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
     bl.onclick = async () => {
-      const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: STAGIONE.n, episodi: mancanti.map((e) => ({ n: e.n, titolo: e.titolo, data_iso: e.data_iso })) });
+      const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: stCorr.st_canonica ?? stCorr.n,
+        episodi: mancanti.map((e) => ({ n: coordinateEpisodioSerie(stCorr.n, e).ep, titolo: e.titolo, data_iso: e.data_iso })) });
       avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
     };
   }
@@ -814,8 +819,8 @@ function disegnaEpisodi(silenziosa = false) {
       <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}"></div>`}<span class="num">${e.n}</span>${avanz}</div>
       ${stato}
       <div class="strumenti">
-        ${e.hai ? `<button type="button" class="tondo" aria-label="${tr("web.open_episode_pc_aria", "Open episode {number} on PC").replace("{number}", e.n)}" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}'>${ICONE.pc}</button>
-        <button type="button" class="tondo" aria-label="${tr("web.watch_episode_aria", "Watch episode {number}").replace("{number}", e.n)}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, st: st.n, ep: e.n }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
+        ${e.hai ? `<button type="button" class="tondo" aria-label="${tr("web.open_episode_pc_aria", "Open episode {number} on PC").replace("{number}", e.n)}" title="${tr("web.apri_sul_pc", "Open on PC")}" data-apri-pc='${esc(JSON.stringify({ serie: s.id, ...coordinateEpisodioSerie(st.n, e) }))}'>${ICONE.pc}</button>
+        <button type="button" class="tondo" aria-label="${tr("web.watch_episode_aria", "Watch episode {number}").replace("{number}", e.n)}" title="${tr("web.guarda", "Watch")}" data-guarda='${esc(JSON.stringify({ serie: s.id, ...coordinateEpisodioSerie(st.n, e) }))}' data-nome="${esc(s.titolo)} ${sxey(st.n, e.n)}">${ICONE.play}</button>` : ""}
         ${!e.arrivo && !s.ex ? `<button type="button" class="tondo ${e.visto ? "si" : ""}" aria-pressed="${e.visto}" aria-label="${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}" data-visto="${e.n}">${ICONE.spunta}</button>` : ""}
       </div>
       <div class="corpo">
@@ -875,7 +880,7 @@ function disegnaEpisodi(silenziosa = false) {
 }
 function schedaEpisodio(st, e) {
   if (!e) return;
-  const s = SERIE, dati = { serie: s.id, st: st.n, ep: e.n };
+  const s = SERIE, dati = { serie: s.id, ...coordinateEpisodioSerie(st.n, e) };
   const stato = e.arrivo ? tr("web.in_arrivo", "Upcoming") : (e.visto && (s.ex || e.hai) ? tr("web.visto", "Watched") : (!e.hai ? tr("web.non_sul_pc", "Not on your PC") : tr("web.da_vedere", "To watch")));
   apriModale(`${sxey(st.n, e.n)}${e.titolo ? " · " + e.titolo : ""}`, `
     <div class="ep-scheda">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="">` : `<div class="segnaposto" style="background:${tinta(s.titolo + e.n)}">${esc(s.titolo)}</div>`}</div>
@@ -898,6 +903,8 @@ async function segnaVisto(stN, eps, visto) {
   const serie = SERIE;
   const st = serie.stagioni.find((x) => x.n === stN);
   if (!st) return;
+  const targets = st.episodi.filter((e) => eps.includes(e.n)).map((e) => coordinateEpisodioSerie(stN, e));
+  if (targets.length !== eps.length || !targets.length || targets.some((p) => p.st !== targets[0].st)) return;
   REVISIONE_VISTI++;
   const precedenti = new Map(st.episodi.filter((e) => eps.includes(e.n)).map((e) => [e.n, e.visto]));
   for (const e of st.episodi) if (eps.includes(e.n)) e.visto = visto;
@@ -907,7 +914,12 @@ async function segnaVisto(stN, eps, visto) {
     serie.prossimo_da_vedere = null;
     for (const x of serie.stagioni) {
       const e = x.episodi.find((y) => y.hai && !y.visto);
-      if (e) { serie.prossimo_da_vedere = { st: x.n, ep: e.n }; break; }
+      if (e) {
+        serie.prossimo_da_vedere = { st: x.n, ep: e.n };
+        if (e.st_canonica != null) Object.assign(serie.prossimo_da_vedere,
+          { st_canonica: e.st_canonica, ep_canonico: e.ep_canonico });
+        break;
+      }
     }
   };
   aggiornaRiepilogo();
@@ -915,7 +927,7 @@ async function segnaVisto(stN, eps, visto) {
   disegnaStagioni();
   SALVATAGGI_VISTI++;
   try {
-    const esito = await api("/api/visto", { serie: serie.id, st: stN, episodi: eps, visto });
+    const esito = await api("/api/visto", { serie: serie.id, st: targets[0].st, episodi: targets.map(p => p.ep), visto });
     if (!esito.ok) throw new Error("Salvataggio non riuscito");
     avviso(eps.length > 1 ? (visto ? tr("web.season_marked_watched", "Season {number} marked as watched").replace("{number}", stN) : tr("web.season_marked_unwatched", "Season {number} marked as unwatched").replace("{number}", stN))
       : (visto ? tr("web.episode_marked_watched", "{episode} watched").replace("{episode}", sxey(stN, eps[0])) : tr("web.episode_marked_unwatched", "{episode} to watch").replace("{episode}", sxey(stN, eps[0]))));

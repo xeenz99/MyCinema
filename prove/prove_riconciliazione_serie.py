@@ -153,6 +153,37 @@ class ProveRiconciliazione(unittest.TestCase):
 
 
 
+    def test_visual_order_preserves_canonical_history_progress_and_paths(self):
+        sc = scheda()
+        sc["_embedded"]["episodes"] = sc["_embedded"]["episodes"][:24]
+        sc["ordine_visuale"] = {f"{st}x{n}": [1, (st - 1) * 12 + n]
+                               for st in (1, 2) for n in range(1, 13)}
+        paths = {**self.primo, **self.secondo}
+        paths.pop(25)
+        s = media.descrivi_serie(ORIGINALE, {1: paths}, sc, True)
+        media.applica_visti([s])
+        voce = {"tipo": "episodio", "percorso": paths[13], "stagione": 1, "episodio": 13,
+                "percentuale": 86, "posizione_s": 1200}
+        dati = self._dati([s], [voce])
+        sid = dati._id_serie(s)
+        with patch.object(tmdb, "scheda_serie", return_value=sc):
+            result = dati.serie(sid)
+        self.assertEqual([st["n"] for st in result["stagioni"]], [1])
+        visual = result["visualizzazione_stagioni"]
+        self.assertEqual([(st["n"], st["totale"], st["hai"]) for st in visual["stagioni"]],
+                         [(1, 12, 12), (2, 12, 12)])
+        resume = visual["prossimo_da_vedere"]
+        self.assertEqual((resume["st"], resume["ep"], resume["st_canonica"], resume["ep_canonico"]),
+                         (2, 1, 1, 13))
+        episode = visual["stagioni"][1]["episodi"][0]
+        self.assertEqual((episode["n"], episode["ep_canonico"], episode["pct"]), (1, 13, 86))
+        self.assertTrue(visual["stagioni"][0]["episodi"][1]["visto"])
+        self.assertEqual(dati.percorso({"serie": sid, "st": 1, "ep": 13}), paths[13])
+        self.assertEqual(s["locale"], {1: paths})
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+        historical = result["stagioni"] + [{"n": 2, "episodi": [{"n": 1, "visto": True}]}]
+        self.assertIsNone(Dati._visualizzazione_stagioni(historical, sc["ordine_visuale"], None, None))
+
     def test_copie_nella_stessa_identita_locale(self):
         originale = Path(self.primo[3])
         seconda = originale.with_suffix(".mp4")

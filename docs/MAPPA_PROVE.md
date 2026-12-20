@@ -2,8 +2,8 @@
 Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRIPT_GRUPPI, prove_selezionate) and .github/workflows/prove.yml. Verified against hardening selector, not a new test plan. All names below are registered there or workflow entry points; prefix test modules with prove/ and suffix .py.
 | Area | Key test modules (prove_ prefix omitted) |
 |---|---|
-| Player/proxy/seek | player, player_sessione_web (real JS: drag/single seek, HLS buffered ranges, pending retry position and Play/Pause intent, delayed native PiP state/wake events and detached player), passaggio_episodio, ripresa_episodio, titoli_coda |
-| Jellyfin/watch state | sincronia, storico_jellyfin, reset_visti, riconciliazione_serie, arrivo_jellyfin |
+| Player/proxy/seek | player, player_sessione_web (real JS: drag/single seek, HLS buffered ranges, pending retry position and Play/Pause intent, delayed native PiP state/wake events and detached player; alternate season display sends canonical play/watched coordinates), passaggio_episodio, ripresa_episodio, titoli_coda |
+| Jellyfin/watch state | sincronia, storico_jellyfin, reset_visti, riconciliazione_serie (alternate display preserves canonical history, progress and paths), arrivo_jellyfin |
 | PC fullscreen/window | cornice_web, schermo_intero_pc; screen/web/giro groups |
 | Web UI/responsive | accessibilita_web (executable readiness/iframe regressions), vendor; foto_web.py (41 screenshots + 2 player, 30 responsive measures per 390/412 including 38-season synthetic series, safe iframe diagnostics), unisci_foto_web.py (exact screenshot/responsive identities, required synthetic series, player JS validation shared with foto_web.py, genre control presence/height), prove_unisci_foto_web.py (390/412 negative regressions, substituted pages/long series/player captures and player JS errors) |
 | Web access/security | sicurezza_ui_web, sicurezza_telefono_link, tailscale, nome_dispositivo, amministratore, diagnostica |

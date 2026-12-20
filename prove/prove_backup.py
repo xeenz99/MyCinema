@@ -132,6 +132,25 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                     backup.fai(log=lambda *_: None, scadenza=60)
             self.assertEqual(os.listdir(destinazione), [])   # niente copia a metà, niente «(in corso»
 
+    def test_database_occupato_chiude_connessione_anche_se_verifica_fallisce(self):
+        import sqlite3
+        connessioni = []
+        originale = sqlite3.connect
+
+        def connetti(*args, **kwargs):
+            conn = originale(*args, **kwargs)
+            connessioni.append(conn)
+            return conn
+
+        with mock.patch.object(sqlite3, "connect", side_effect=connetti), \
+             mock.patch.object(backup, "_copia_db", side_effect=AssertionError("errore simulato")):
+            with self.assertRaisesRegex(AssertionError, "errore simulato"):
+                self.test_database_occupato_non_blocca_il_backup_per_sempre()
+        self.assertEqual(len(connessioni), 2)
+        for conn in connessioni:
+            with self.assertRaises(sqlite3.ProgrammingError):
+                conn.execute("SELECT 1")
+
     def test_database_occupato_non_blocca_il_backup_per_sempre(self):
         """Connection.backup() riprova all'infinito su un database occupato: il backup restava «in corso» per ore."""
         import sqlite3

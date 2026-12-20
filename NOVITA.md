@@ -12,7 +12,7 @@
 
 ## Prove automatiche
 
-Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali e collaudo fisico da completare. Backup pre-beta eseguito; integrità e ripristino da verificare.
+Correzioni convalidate nelle CI mirate [grafica](https://github.com/xeenz99/MyCinema/actions/runs/50588752598), [Android](https://github.com/xeenz99/MyCinema/actions/runs/50590846373), [player](https://github.com/xeenz99/MyCinema/actions/runs/50618046938) e [Raccolta](https://github.com/xeenz99/MyCinema/actions/runs/50625488380); compilazione APK precedente [verificata](https://github.com/xeenz99/MyCinema/actions/runs/50616743201). La candidata non è ancora pubblicata: gate integrale 12/12, pacchetti finali e collaudo fisico da completare. Backup pre-beta verificato su volume separato: 48 file recuperati senza differenze SHA-256 e tre database SQLite integri. Ripristino tramite MyCinema, completezza rispetto agli originali e migrazioni ancora da verificare.
 
 ## COSA PROVARE
 

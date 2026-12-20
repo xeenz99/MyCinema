@@ -15,7 +15,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Android/USB copy | android, ripresa_android, visti_telefono; native APK gate separately |
 | Backup/restore/data | backup (SQLite handle cleanup, injected failure regression, module-owned archive cleanup), ripristino (close before temporary-directory cleanup), archivio_db, migrazione, impostazioni |
 | Cleanup/history | pulizia_visti, residui_serie, pulizia_rimandata, statistiche, riposo_minuti |
-| Lifecycle/startup | ciclo_vita (including per-acquisition archive refresh/closure and web job callbacks), avvio_windows, launcher, istanza_unica, aggiorna_ora |
+| Lifecycle/startup | ciclo_vita (including per-acquisition archive refresh/closure, busy Collection UI recovery, undo caller context and web job callbacks), avvio_windows, launcher, istanza_unica, aggiorna_ora |
 | Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |
 | Diagnostics/resources | diagnostica, monitor_risorse, analisi_spazio, centro_controllo |
 | CI selection | selettore_sviluppo, sintassi, windows; shadow conditional imports and binding ambiguity regressions (prove_selettore_sviluppo.py) |

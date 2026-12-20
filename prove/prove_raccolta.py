@@ -833,6 +833,25 @@ def prova_prenotazione_stop_errore_e_stallo():
         pass
 
 
+def prova_registro_legacy_fermo_non_autorizza():
+    """Only explicit completion permits another worker, even for legacy registrations."""
+    from core import attivita, coordinatore
+    with patch.object(time, "monotonic", return_value=100):
+        i = attivita.inizia("Backup: legacy")
+    try:
+        with patch.object(time, "monotonic", return_value=101 + coordinatore.BLOCCATO_DOPO_S):
+            assert "Backup: legacy" not in coordinatore.lavori_pesanti()
+            try:
+                with coordinatore.lavoro("Telefono: competing"):
+                    raise AssertionError("Stale registration bypassed")
+            except coordinatore.Occupato:
+                pass
+    finally:
+        attivita.finisci(i)
+    with coordinatore.lavoro("Telefono: after completion"):
+        pass
+
+
 def prova_ammissione_priorita_streaming():
     from types import SimpleNamespace
     from core import coordinatore
@@ -904,6 +923,7 @@ if __name__ == "__main__":
     prova_progressi_telefono_coordinatore()
     prova_ammissione_atomica()
     prova_prenotazione_stop_errore_e_stallo()
+    prova_registro_legacy_fermo_non_autorizza()
     prova_ammissione_priorita_streaming()
     prova_raccolta_rispetta_prenotazione()
-    print("30 prove Raccolta superate")
+    print("31 prove Raccolta superate")

@@ -106,7 +106,7 @@ class ProveCicloVita(unittest.TestCase):
                 pagine_media.PaginaRaccolta._annulla(pagina, op)
                 avvia.assert_called_once()
                 avvia.call_args.args[2]()
-                annulla.assert_called_once_with(op, stop=pagina.app._chiusura)
+                annulla.assert_called_once_with(op, stop=pagina.app._chiusura, app=pagina.app)
                 callback = pagina.after.call_args.args[1]
                 if chiudi:
                     pagina.app._chiusura.set()
@@ -114,6 +114,32 @@ class ProveCicloVita(unittest.TestCase):
                 self.assertEqual(dialogo.call_count, int(errore is not None and not chiudi))
                 self.assertEqual(pagina.app.stato.call_count, int(errore is None and not chiudi))
                 self.assertEqual(pagina.mostra.call_count, int(not chiudi))
+
+    def test_raccolta_occupata_libera_pagina_e_mostra_motivo(self):
+        from core import coordinatore
+        pagina = mock.Mock()
+        pagina.app = AppFinto()
+        pagina.lavorando = False
+        pagina._finito = lambda fatti, errore: pagine_media.PaginaRaccolta._finito(
+            pagina, fatti, errore)
+        with (mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as avvia,
+              mock.patch.object(raccolta, "_raccogli") as giro):
+            with coordinatore.lavoro("Backup: simulated"):
+                pagine_media.PaginaRaccolta._lavora(
+                    pagina, lambda: raccolta.raccogli("dest", app=pagina.app,
+                                                      stop=pagina.app._chiusura),
+                    "Cerco file nuovi")
+                avvia.assert_called_once()
+                self.assertTrue(pagina.lavorando)
+                with self.assertLogs(level="ERROR"):
+                    avvia.call_args.args[2]()
+                giro.assert_not_called()
+            # Run the deferred callback after the worker's exception scope ended.
+            pagina.after.call_args.args[1]()
+            self.assertFalse(pagina.lavorando)
+            pagina.l_stato.configure.assert_called_with(
+                text="Errore: Riprova più tardi: Backup: simulated")
+            pagina.mostra.assert_called_once()
 
     def test_notifica_non_invia_se_app_chiusa(self):
         stop = threading.Event()

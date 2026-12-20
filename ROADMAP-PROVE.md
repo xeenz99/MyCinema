@@ -81,3 +81,6 @@ A9 Windows coverage experiment at 991d382 (coverage.py 7.18.0): ID/outcome compa
 
 
 A9 repeated Windows comparison at 4975b82: 55 missing/53 extra arcs again. Missing: archive DB 25 (connection/path transition), backup 16 (including restore/credential rollback), background 7 (socket listener), updates 3, media 2, collection 1, watched 1. Static source inspection confirms these areas, not causation. Added opt-in `--compare --coverage --repeat-baseline` to compare two unchanged full workers before attributing differences to deduplication. Pending Windows execution. No exclusions, gate/workflow changes or activation; 8/12.
+
+
+A9 baseline repeat at 4bc0165: identical IDs/outcomes, one missing and seven extra arcs exclusively in sfondo.py listener (211–225). Existing real socket test waits for callback but does not assert shutdown success; listener timing is a plausible contributor. Added deterministic timeout then OSError listener regression and explicit shutdown assertion in prove_istanza_unica.py. Existing lifecycle map covers this module. Pending targeted Windows test and repeated baseline; no claim of stable coverage yet. DB/backup differences remain unresolved. No workflow/gate changes or activation; 8/12.

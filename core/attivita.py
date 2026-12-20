@@ -20,7 +20,7 @@ _finiti = deque(maxlen=30)     # {"testo", "inizio", "fine", "esito"}
 def inizia(testo):
     with _blocco:
         i = next(_contatore)
-        _in_corso[i] = {"testo": testo, "inizio": time.time(), "dettaglio": ""}
+        _in_corso[i] = {"testo": testo, "inizio": time.time(), "dettaglio": "", "ultimo_progresso": time.monotonic()}
         return i
 
 
@@ -28,6 +28,9 @@ def dettaglio(i, testo, frazione=None):
     """Testo in più e, se c'è, avanzamento (0–1) per la barra in «Cosa sta facendo»."""
     with _blocco:
         if i in _in_corso:
+            if (_in_corso[i]["dettaglio"] != testo or
+                    (frazione is not None and _in_corso[i].get("frazione") != frazione)):
+                _in_corso[i]["ultimo_progresso"] = time.monotonic()
             _in_corso[i]["dettaglio"] = testo
             if frazione is not None:
                 _in_corso[i]["frazione"] = max(0.0, min(1.0, float(frazione)))

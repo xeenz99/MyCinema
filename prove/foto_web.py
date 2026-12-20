@@ -689,6 +689,31 @@ if FOTO:
         esiti.setdefault("errori_js", {})[nome] = errori_js[:5]
 
 
+    # Measure real desktop detail layout, including an online-only title.
+    for nome, hash_ in (("serie", f"#/serie/{sid}"), ("film", f"#/film/{fid}"),
+                        ("non_posseduto", "#/titolo/serie-4")):
+        url = base.split("#", 1)[0] + "&misura=1" + hash_
+        with tempfile.TemporaryDirectory(prefix="mycinema-scheda-") as profilo:
+            cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
+                   "--force-prefers-reduced-motion", "--disable-gpu", "--hide-scrollbars",
+                   f"--user-data-dir={profilo}", "--window-size=1440,900",
+                   "--virtual-time-budget=20000", "--dump-dom", url]
+            risultato = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', risultato.stdout or "", re.S)
+        assert risultato.returncode == 0 and match, f"Misura scheda desktop assente: {nome}; {(risultato.stderr or '')[-1000:]}"
+        dati = json.loads(html.unescape(match.group(1)))
+        assert not dati.get("errore"), f"{nome}: {dati}"
+        misure = dati["misurePixel"]
+        assert all(misure[x] for x in ("#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info")), f"{nome}: controlli mancanti"
+        testata, indietro, poster, info = (misure[x][0] for x in ("#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info"))
+        assert (indietro["sopra"] >= testata["sotto"] and indietro["altezza"] >= 44
+                and 0 <= poster["sopra"] - indietro["sotto"] <= 12
+                and abs(indietro["sinistra"] - poster["sinistra"]) <= 1
+                and abs(poster["sopra"] - info["sopra"]) <= 1
+                and abs(poster["altezza"] / poster["larghezza"] - 1.5) <= .02
+                and not dati["overflowOrizzontale"]), f"{nome}: layout scheda non compatto: {testata, indietro, poster, info}"
+        esiti.setdefault("schede_desktop", {})[nome] = {"indietro": indietro, "poster": poster, "info": info}
+
     # Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
     pagine_mobile_impostazioni = [
         ("mobile_impostazioni_generale", "#/impostazioni/generale"),
@@ -852,7 +877,7 @@ if MISURE:
                 indietro, poster, testata = (misure[s] for s in (".scheda-indietro", ".scheda-poster", "#testata"))
                 if not indietro or not poster or not testata or not (
                     indietro[0]["altezza"] >= 44 and indietro[0]["sopra"] >= testata[0]["sotto"]
-                    and indietro[0]["sotto"] <= poster[0]["sopra"]
+                    and 0 <= poster[0]["sopra"] - indietro[0]["sotto"] <= 12
                     and abs(indietro[0]["sinistra"] - poster[0]["sinistra"]) <= 1
                 ):
                     errori.append("Indietro non posizionato sopra la locandina con area touch accessibile")

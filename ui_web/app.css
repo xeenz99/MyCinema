@@ -250,7 +250,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------------------------------------------------------------- scheda titolo */
 .scheda-sfondo {
-  position: relative; min-height: 640px; isolation: isolate; overflow: clip;
+  position: relative; isolation: isolate; overflow: clip;
   --altezza-sfondo: max(640px, 56.25vw);
   --sfumatura-scheda: linear-gradient(to bottom, #000 24%, rgba(0, 0, 0, .68) 63%, transparent);
 }
@@ -269,17 +269,23 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   content: "";
   background: linear-gradient(90deg, rgba(7, 7, 11, .96) 0%, rgba(7, 7, 11, .7) 45%, rgba(7, 7, 11, .15) 100%);
 }
-.scheda-testa { position: relative; z-index: 2; display: flex; gap: 44px; padding: 120px 56px 20px; align-items: flex-end; }
+.scheda-testa { position: relative; z-index: 2; display: flex; gap: 32px; padding: 132px 56px 12px; align-items: flex-start; }
+.scheda-testa .scheda-indietro { position: absolute; top: 80px; left: 56px; }
 .scheda-poster {
-  width: 250px; flex: none; aspect-ratio: 2/3; border-radius: 18px; overflow: hidden; background: var(--fondo-2);
+  width: 220px; flex: none; aspect-ratio: 2/3; border-radius: 18px; overflow: hidden; background: var(--fondo-2);
   box-shadow: var(--ombra), 0 0 0 1px rgba(255, 255, 255, .1); position: relative;
 }
 .scheda-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scheda-info { flex: 1; min-width: 0; max-width: 760px; }
-.scheda-indietro { margin-bottom: 18px; }
+.scheda-indietro { min-width: 44px; height: 44px; padding: 0 10px; gap: 6px; margin: 0; background: rgba(7, 7, 11, .38); border-color: transparent; backdrop-filter: none; font-weight: 600; }
+.scheda-indietro svg { width: 18px; height: 18px; }
+.scheda-indietro:hover { transform: none; }
+.scheda-info h1 { overflow-wrap: anywhere; }
+.scheda-info .dove:empty, .scheda-info .per-stagione:empty { display: none; }
+.scheda-info .dove, .scheda-info .per-stagione { margin-top: 12px; }
 .scheda-info .tipo { color: var(--accento); font-weight: 800; letter-spacing: .14em; font-size: 12.5px; text-transform: uppercase; }
-.scheda-info h1 { margin: 8px 0 14px; font-size: clamp(36px, 4.4vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
-.scheda-info .trama { color: #d9d4df; line-height: 1.6; font-size: 15.5px; margin: 18px 0 24px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-width: 760px; }
+.scheda-info h1 { margin: 6px 0 10px; font-size: clamp(32px, 4vw, 56px); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+.scheda-info .trama { color: #d9d4df; line-height: 1.6; font-size: 15.5px; margin: 12px 0 16px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-width: 760px; }
 .dove { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; color: var(--tenue); font-size: 13px; align-items: center; }
 .dove .servizio { padding: 5px 12px; border-radius: 999px; background: var(--vetro); border: 1px solid var(--bordo); color: var(--testo); font-weight: 600; }
 .statistiche { display: flex; gap: 26px; margin-top: 22px; }
@@ -905,6 +911,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .scorri { padding-right: 30px; padding-left: 30px; scroll-padding: 30px; }
   .sezione { padding-right: 30px; padding-left: 30px; }
   .scheda-testa { gap: 28px; padding-right: 30px; padding-left: 30px; }
+  .scheda-testa .scheda-indietro { left: 30px; }
   .scheda-poster { width: 190px; }
   .avvisi-home { padding-right: 30px; padding-left: 30px; }
 }
@@ -1001,8 +1008,8 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .avviso-home { gap: 10px; padding: 11px 12px; }
   .sezione { padding: 18px 18px 0; }
   .righe-consigli { margin: 10px -18px 0; }
-  .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(140px + env(safe-area-inset-top, 0px)) 18px 16px; flex-direction: column; }
-  .scheda-indietro { position: absolute; top: calc(84px + env(safe-area-inset-top, 0px)); left: 18px; height: 44px; padding: 0 12px; gap: 6px; margin: 0; }
+  .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(122px + env(safe-area-inset-top, 0px)) 18px 12px; flex-direction: column; }
+  .scheda-testa .scheda-indietro { top: calc(70px + env(safe-area-inset-top, 0px)); left: 18px; }
   .scheda-sfondo { min-height: 0; --altezza-sfondo: min(640px, 70dvh); }
   .scheda-poster { width: 112px; border-radius: 12px; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }

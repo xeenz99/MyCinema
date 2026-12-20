@@ -582,12 +582,13 @@ def locandina(url, lato=180, stop=None):
 
 
 SOGLIA_COMPRIMI = 60 * 1024          # sotto questa dimensione un'immagine resta com'è
-LATO_MAX = 1280                      # sfondi: più larghi di così non servono
+LATO_MAX = 1280                      # regular image variants
+LATO_MAX_HD = 2560                   # detail-only TMDB originals
 LIMITE_LOCANDINE = 400 * 1024 * 1024  # oltre, si cancellano le copertine usate meno di recente
 
 
 def comprimi_immagine(percorso, qualita=82):
-    """Ricomprime una copertina pesante (JPEG progressivo, lato massimo 1280 px).
+    """Ricomprime una copertina pesante (JPEG progressivo, lato massimo 1280/2560 px).
     Tiene la versione nuova solo se è davvero più leggera; se Pillow manca o il file non è un'immagine, non tocca nulla."""
     try:
         if os.path.getsize(percorso) <= SOGLIA_COMPRIMI:
@@ -597,8 +598,12 @@ def comprimi_immagine(percorso, qualita=82):
             im.load()
             if im.mode not in ("RGB", "L"):
                 im = im.convert("RGB")
-            if max(im.size) > LATO_MAX:
-                im.thumbnail((LATO_MAX, LATO_MAX))
+            # Cache names retain the provider/variant for TMDB's standard image paths.
+            # Keep HD originals sharp even when background cache compaction runs later.
+            hd = re.fullmatch(r"https_image_tmdb_org_t_p_original_\w+_jpg\.jpg(?:\.part)?", os.path.basename(percorso))
+            lato_max = LATO_MAX_HD if hd else LATO_MAX
+            if max(im.size) > lato_max:
+                im.thumbnail((lato_max, lato_max))
             nuovo = percorso + ".z"
             im.save(nuovo, "JPEG", quality=qualita, optimize=True, progressive=True)
         if os.path.getsize(nuovo) < os.path.getsize(percorso) * 0.9:

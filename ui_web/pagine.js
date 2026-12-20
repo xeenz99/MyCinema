@@ -1709,11 +1709,11 @@ P.titolo = (rif) => apri(async () => {
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
-      <div class="img${t.sfondo ? "" : " locandina"}" style="background-image:${t.sfondo || t.poster ? `url('${esc(conChiave(t.sfondo || t.poster))}')` : tinta(t.titolo)}"></div>
+      ${sfondoScheda(t)}
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(t.poster, t.titolo)}</div>
         <div class="scheda-info">
-          <button type="button" class="b b-vetro b-piccolo" style="margin-bottom:18px" onclick="history.back()">${ICONE.indietro}${tr("web.back", "Back")}</button>
+          <button type="button" class="b b-vetro b-piccolo scheda-indietro" onclick="history.back()">${ICONE.indietro}${tr("web.back", "Back")}</button>
           <div class="tipo">${nomeTipo}${statoSerie ? " · " + esc(statoSerie) : ""}${stato ? " · " + esc(stato) : ""}${t.link ? " · " + tr("web.owned", "Owned") : " · " + tr("web.not_owned", "Not owned")}</div>
           <h1>${esc(t.titolo)}</h1>
           ${metaTitolo(t)}
@@ -1729,6 +1729,7 @@ P.titolo = (rif) => apri(async () => {
     ${saga}
     <div id="cast"></div>
   </div>`;
+  aggiornaSfondoScheda();
   const b = $("#b-titolo-lista");
   if (b) {
     collegaBottoneLista(t, b);

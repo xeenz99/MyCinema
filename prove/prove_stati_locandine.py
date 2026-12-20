@@ -14,6 +14,25 @@ from core.ui_web import Dati
 
 
 class ProveLocandine(unittest.TestCase):
+    def test_cache_sfondo_hd_conserva_risoluzione_dopo_compattazione(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as cartella, patch.object(media.android, "cartella_dati", return_value=cartella):
+            cache = Path(cartella) / "locandine"
+            cache.mkdir()
+            hd = cache / "https_image_tmdb_org_t_p_original_abc_jpg.jpg"
+            normale = cache / "https_image_tmdb_org_t_p_w1280_abc_jpg.jpg"
+            for p in (hd, normale):
+                # Large deterministic lossless fixture; no real media or network.
+                Image.new("RGB", (3000, 1688), (20, 40, 60)).save(p, format="BMP")
+            media.compatta_locandine()
+            with Image.open(hd) as im:
+                self.assertEqual(im.width, 2560)
+            with Image.open(normale) as im:
+                self.assertEqual(im.width, 1280)
+            media.compatta_locandine()
+            with Image.open(hd) as im:
+                self.assertEqual(im.width, 2560)
+
     def test_dexter_84_assenti_e_12_disponibili_non_visti(self):
         locali = {1: {n: "campione" for n in range(1, 13)}}
         episodi = [{"season": st, "number": ep, "airdate": "2012-01-01"}

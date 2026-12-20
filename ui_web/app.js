@@ -189,6 +189,33 @@ function avviso(testo, tipo = "ok") {
 function sfondoApp(url) {
   $("#sfondo-app").style.backgroundImage = url ? `url("${conChiave(url)}")` : "none";
 }
+// Upgrade only known TMDB backdrop URLs through the existing authenticated image proxy.
+function varianteSfondoScheda(url) {
+  if (!url || !url.startsWith("/img?")) return "";
+  const origine = new URLSearchParams(url.slice(5)).get("u") || "";
+  const match = /^https:\/\/image\.tmdb\.org\/t\/p\/w(?:300|780|1280)\/(\w+\.jpg)$/i.exec(origine);
+  return match ? "/img?u=" + encodeURIComponent("https://image.tmdb.org/t/p/original/" + match[1]) : "";
+}
+function sfondoScheda(t) {
+  const url = t.sfondo || t.poster;
+  const backdrop = t.sfondo && t.sfondo !== t.poster;
+  const hd = backdrop ? varianteSfondoScheda(t.sfondo) : "";
+  return `<div class="img${backdrop ? "" : " locandina"}" data-sfondo-hd="${esc(hd)}" style="background-image:${url ? `url('${esc(conChiave(url))}')` : tinta(t.titolo)}"></div>`;
+}
+function aggiornaSfondoScheda() {
+  const el = document.querySelector(".scheda-sfondo .img[data-sfondo-hd]");
+  if (!el || !el.dataset.sfondoHd || el.dataset.hdTentato) return;
+  const larghezza = el.getBoundingClientRect().width;
+  // Avoid original downloads on narrow screens; physical pixels matter on larger displays.
+  if (larghezza <= 640 || larghezza * (window.devicePixelRatio || 1) <= 1280) return;
+  el.dataset.hdTentato = "1";
+  const imm = new Image();
+  imm.onload = () => {
+    if (el.isConnected && imm.naturalWidth > 1280) el.style.backgroundImage = `url("${imm.src}")`;
+  };
+  imm.src = conChiave(el.dataset.sfondoHd);
+}
+window.addEventListener("resize", aggiornaSfondoScheda);
 function sxey(st, ep) { return `S${String(st).padStart(2, "0")}E${String(ep).padStart(2, "0")}`; }
 // pagina di un titolo da TMDB (anche se non ce l'hai)
 function linkTitolo(tipo, id) { return id ? `#/titolo/${tipo === "film" || tipo === "movie" ? "film" : "serie"}-${id}` : null; }
@@ -775,7 +802,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   sfondoApp(s.poster || s.sfondo);
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
-      <div class="img${s.sfondo ? "" : " locandina"}" style="background-image:${s.sfondo || s.poster ? `url('${esc(conChiave(s.sfondo || s.poster))}')` : tinta(s.titolo)}"></div>
+      ${sfondoScheda(s)}
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
@@ -802,6 +829,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
     </section>
     <div id="cast"></div>
   </div>`;
+  aggiornaSfondoScheda();
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
   disegnaStagioni();
@@ -1046,7 +1074,7 @@ async function paginaFilm(id) {
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
-      <div class="img${f.sfondo && f.sfondo !== f.poster ? "" : " locandina"}" style="background-image:${f.sfondo ? `url('${esc(conChiave(f.sfondo))}')` : tinta(f.titolo)}"></div>
+      ${sfondoScheda(f)}
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
@@ -1069,6 +1097,7 @@ async function paginaFilm(id) {
     ${saga}
     <div id="cast"></div>
   </div>`;
+  aggiornaSfondoScheda();
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("film", f.id);
   const bottoneVisto = $("#b-visto-film");
@@ -3446,7 +3475,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
     const selettoriMisurati = [".riga .fine .bp", ".interr", ".filtri button", ".chip-generi button",
       ".hero-punti button", ".g-titolo", ".g-meta", ".g-etichetta",
       ".mini-serie .mini-poster", ".mini-serie .mini-poster img", ".pagina-recuperare .riga .corpo",
-      "#testata", ".scheda-indietro", ".scheda-poster", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
+      "#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info", ".scheda-sfondo", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
       ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
       ".schede button", ".scheda-info .azioni .b"];
     const misurePixel = {};

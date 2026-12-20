@@ -10,6 +10,59 @@ CSS = (ROOT / "ui_web" / "app.css").read_text(encoding="utf-8")
 
 
 class ProveAccessibilitaWeb(unittest.TestCase):
+    def test_sfondo_hd_solo_schede_grandi_con_fallback(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        funzioni = JS[JS.index("function varianteSfondoScheda("):JS.index("function sxey(")]
+        script = r"""
+const assert = require("node:assert/strict");
+const proxy = url => "/img?u=" + encodeURIComponent(url);
+const base = proxy("https://image.tmdb.org/t/p/w1280/abc.jpg");
+const hd = proxy("https://image.tmdb.org/t/p/original/abc.jpg");
+const esc = s => s, tinta = () => "none", conChiave = url => url + "&t=test";
+let width = 412, richieste = [], corrente;
+const window = {devicePixelRatio: 3, addEventListener() {}};
+const document = {querySelector: () => corrente};
+class Image {
+  constructor() { richieste.push(this); }
+}
+const nodo = () => ({dataset: {sfondoHd: hd}, style: {backgroundImage: "base"}, isConnected: true,
+  getBoundingClientRect: () => ({width})});
+""" + funzioni + r"""
+assert.equal(varianteSfondoScheda(base), hd);
+assert.equal(varianteSfondoScheda(proxy("https://image.tmdb.org.evil.test/t/p/w1280/abc.jpg")), "");
+assert.equal(varianteSfondoScheda(proxy("https://image.tmdb.org/t/p/w342/poster.jpg")), "");
+assert.ok(sfondoScheda({poster: base, sfondo: base}).includes('data-sfondo-hd=""'));
+corrente = nodo();
+aggiornaSfondoScheda();
+assert.equal(richieste.length, 0);
+width = 1100; window.devicePixelRatio = 1;
+aggiornaSfondoScheda();
+assert.equal(richieste.length, 0);
+width = 1600;
+aggiornaSfondoScheda();
+aggiornaSfondoScheda();
+assert.equal(richieste.length, 1);
+assert.equal(richieste[0].src, conChiave(hd));
+assert.equal(corrente.style.backgroundImage, "base"); // keep fallback until actual load
+richieste[0].naturalWidth = 1280; richieste[0].onload();
+assert.equal(corrente.style.backgroundImage, "base");
+richieste[0].naturalWidth = 1920; richieste[0].onload();
+assert.ok(corrente.style.backgroundImage.includes(conChiave(hd)));
+const vecchio = corrente = nodo();
+window.devicePixelRatio = 2; width = 900;
+aggiornaSfondoScheda();
+assert.equal(richieste.length, 2);
+vecchio.isConnected = false; corrente = nodo();
+richieste[1].naturalWidth = 1920; richieste[1].onload();
+assert.equal(vecchio.style.backgroundImage, "base");
+assert.equal(corrente.style.backgroundImage, "base");
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
+                                    capture_output=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_da_recuperare_apre_la_scheda_del_titolo(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         blocco = pagine[pagine.index("P.da_recuperare ="):pagine.index("async function extraRiga")]

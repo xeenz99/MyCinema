@@ -508,10 +508,9 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
     def test_verifica_sqlite_backup_controlla_anche_i_database_jellyfin(self):
         with tempfile.TemporaryDirectory() as base:
             valido = os.path.join(base, "jellyfin.db")
-            conn = __import__("sqlite3").connect(valido)
-            conn.execute("CREATE TABLE prova (id INTEGER PRIMARY KEY)")
-            conn.commit()
-            conn.close()
+            with contextlib.closing(__import__("sqlite3").connect(valido)) as conn:
+                conn.execute("CREATE TABLE prova (id INTEGER PRIMARY KEY)")
+                conn.commit()
             backup._verifica_sqlite_backup(base)
             corrotto = os.path.join(base, "jellyfin-corrotto.db")
             with open(corrotto, "wb") as f:
@@ -807,14 +806,13 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         with tempfile.TemporaryDirectory() as base:
             src, dst = os.path.join(base, "scritture.db"), os.path.join(base, "copia.db")
             iniziale = 30_000
-            conn = sqlite3.connect(src)
-            self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
-            conn.execute("PRAGMA wal_autocheckpoint=0")
-            conn.execute("CREATE TABLE dati (id INTEGER PRIMARY KEY, valore TEXT NOT NULL)")
-            conn.executemany("INSERT INTO dati(valore) VALUES (?)",
-                             [("x" * 1024,) for _ in range(iniziale)])
-            conn.commit()
-            conn.close()
+            with contextlib.closing(sqlite3.connect(src)) as conn:
+                self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower(), "wal")
+                conn.execute("PRAGMA wal_autocheckpoint=0")
+                conn.execute("CREATE TABLE dati (id INTEGER PRIMARY KEY, valore TEXT NOT NULL)")
+                conn.executemany("INSERT INTO dati(valore) VALUES (?)",
+                                 [("x" * 1024,) for _ in range(iniziale)])
+                conn.commit()
 
             avviato, termina = threading.Event(), threading.Event()
             errori = []
@@ -847,18 +845,14 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             self.assertFalse(thread.is_alive(), "Il thread di scrittura non si è fermato")
             self.assertEqual(errori, [])
-            sorgente = sqlite3.connect(src)
-            copia = sqlite3.connect(dst)
-            try:
+            with contextlib.closing(sqlite3.connect(src)) as sorgente, \
+                 contextlib.closing(sqlite3.connect(dst)) as copia:
                 righe_sorgente = sorgente.execute("SELECT count(*) FROM dati").fetchone()[0]
                 righe_copia = copia.execute("SELECT count(*) FROM dati").fetchone()[0]
                 self.assertGreater(righe_sorgente, iniziale)
                 self.assertGreaterEqual(righe_copia, iniziale)
                 self.assertLessEqual(righe_copia, righe_sorgente)
                 self.assertEqual(copia.execute("PRAGMA integrity_check").fetchone()[0], "ok")
-            finally:
-                sorgente.close()
-                copia.close()
 
     def test_copia_sqlite_scadenza_durante_vacuum_into(self):
         import sqlite3
@@ -891,27 +885,26 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
             db = os.path.join(webview, "declarative_performance_observer.db")
-            occupato = sqlite3.connect(db, isolation_level=None)
-            occupato.execute("CREATE TABLE prova (id INTEGER)")
-            occupato.execute("BEGIN EXCLUSIVE")
-            copia_originale = backup._copia_db
+            with contextlib.closing(sqlite3.connect(db, isolation_level=None)) as occupato:
+                occupato.execute("CREATE TABLE prova (id INTEGER)")
+                occupato.execute("BEGIN EXCLUSIVE")
+                copia_originale = backup._copia_db
 
-            def copia_con_attesa_breve(da, a, stop=None):
-                return copia_originale(da, a, attesa=0.1, stop=stop)
+                def copia_con_attesa_breve(da, a, stop=None):
+                    return copia_originale(da, a, attesa=0.1, stop=stop)
 
-            try:
-                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
-                     mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
-                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
-                     mock.patch.object(backup.impostazioni, "imposta"):
-                    cartella = backup.fai(log=lambda *_: None)
-                self.assertTrue(os.path.isdir(cartella))
-                self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
-                self.assertFalse(os.path.exists(os.path.join(cartella, "MyCinema", "finestra")))
-            finally:
-                occupato.execute("ROLLBACK")
-                occupato.close()
+                try:
+                    with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                         mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                         mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                         mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
+                         mock.patch.object(backup.impostazioni, "imposta"):
+                        cartella = backup.fai(log=lambda *_: None)
+                    self.assertTrue(os.path.isdir(cartella))
+                    self.assertTrue(os.path.isfile(os.path.join(cartella, "MyCinema", "impostazioni.json")))
+                    self.assertFalse(os.path.exists(os.path.join(cartella, "MyCinema", "finestra")))
+                finally:
+                    occupato.execute("ROLLBACK")
 
     def test_database_occupato_fuori_dalle_esclusioni_rende_backup_parziale(self):
         """Un DB occupato in una cartella normale resta un errore bloccante."""
@@ -924,25 +917,24 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             with open(os.path.join(sorgente, "impostazioni.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
             db = os.path.join(cartella, "dati.db")
-            occupato = sqlite3.connect(db, isolation_level=None)
-            occupato.execute("CREATE TABLE prova (id INTEGER)")
-            occupato.execute("BEGIN EXCLUSIVE")
-            copia_originale = backup._copia_db
+            with contextlib.closing(sqlite3.connect(db, isolation_level=None)) as occupato:
+                occupato.execute("CREATE TABLE prova (id INTEGER)")
+                occupato.execute("BEGIN EXCLUSIVE")
+                copia_originale = backup._copia_db
 
-            def copia_con_attesa_breve(da, a, stop=None):
-                return copia_originale(da, a, attesa=0.1, stop=stop)
+                def copia_con_attesa_breve(da, a, stop=None):
+                    return copia_originale(da, a, attesa=0.1, stop=stop)
 
-            try:
-                with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
-                     mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                     mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
-                     mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
-                     mock.patch.object(backup.impostazioni, "imposta"):
-                    with self.assertRaisesRegex(backup.BackupParzialeError, "dati.db"):
-                        backup.fai(log=lambda *_: None)
-            finally:
-                occupato.execute("ROLLBACK")
-                occupato.close()
+                try:
+                    with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
+                         mock.patch.object(backup, "destinazione", return_value=destinazione), \
+                         mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                         mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
+                         mock.patch.object(backup.impostazioni, "imposta"):
+                        with self.assertRaisesRegex(backup.BackupParzialeError, "dati.db"):
+                            backup.fai(log=lambda *_: None)
+                finally:
+                    occupato.execute("ROLLBACK")
 
     def test_ripristino_non_cancella_ne_modifica_la_cartella_finestra(self):
         """La cartella WebView2 già presente resta intatta anche se assente nel backup."""

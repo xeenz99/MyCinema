@@ -1070,6 +1070,7 @@
   "web.genre_discover": "Discover",
   "web.genre_no_other_titles": "No other titles found for this genre.",
   "web.season_count": "{count} seasons",
+  "web.other_seasons": "Other seasons ({count})",
   "web.episodes_count": "{count} episodes",
   "web.season_summary_all_watched": "{count} episodes, all watched",
   "web.season_summary_progress": "{watched} of {total} watched",

@@ -1070,6 +1070,7 @@
   "web.genre_discover": "Da scoprire",
   "web.genre_no_other_titles": "Nessun altro titolo trovato per questo genere.",
   "web.season_count": "{count} stagioni",
+  "web.other_seasons": "Altre stagioni ({count})",
   "web.episodes_count": "{count} episodi",
   "web.season_summary_all_watched": "{count} episodi, tutti visti",
   "web.season_summary_progress": "{watched} di {total} visti",

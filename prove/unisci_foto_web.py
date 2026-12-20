@@ -129,8 +129,9 @@ def unisci(cartella, completa):
     misure = {}
     for larghezza, dati in [(390, mobile)] + ([(412, leggi("412"))] if completa else []):
         gruppo = dati["responsive_mobile"]
+        # La serie sintetica a 38 stagioni viene misurata soltanto nei viewport mobili.
         attese = {f"{nome}@{larghezza}" for nome in PAGINE_RESPONSIVE}
-        if len(attese) != 29 or set(gruppo) != attese:
+        if len(attese) != 29 or set(gruppo) != attese | {f"30_serie_lunga@{larghezza}"}:
             raise ValueError(f"Misure responsive incomplete a {larghezza}px")
         for chiave, valore in gruppo.items():
             if valore.get("errore") or valore["viewport"]["larghezza"] != larghezza:

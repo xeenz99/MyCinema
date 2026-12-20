@@ -53,7 +53,7 @@ const document = {activeElement: null};
 let richiestaRipresa = 0, rimozioni = 0, inserimenti = 0;
 const box = {querySelector: () => ({remove(){rimozioni++;}}),
   insertAdjacentHTML(pos, html) { inserimenti++; assert.match(html,/S1E2/); }};
-const riepilogo = {innerHTML:"iniziale"};
+const riepilogo = {innerHTML:"iniziale", querySelector: () => null};
 const $ = s => s.endsWith(".azioni") ? box : s.endsWith(".per-stagione") ? riepilogo : null;
 let ripresa;
 const mostraPuntoDaRiprendere = (e,cosa) => ripresa = [e,cosa];
@@ -74,6 +74,12 @@ assert.equal(ripresa[0],undefined);
 assert(aggiornaComandiSerie(dopo, prima));
 assert.equal(rimozioni, 1);
 assert.equal(inserimenti, 1);
+const lunga = {...dopo, stagioni: Array.from({length:38}, (_,i) => ({n:i+1,visti:1,hai:2,episodi:[{data_iso:"2001-01-01"},{}]}))};
+const html = riepilogoStagioniSerie(lunga, 38);
+assert.match(html, /^<div class="ps-riga" data-riepilogo-st="38">/);
+assert.match(html, /Season 38 · 2001/);
+assert.match(html, /Other seasons \\(37\\)/);
+assert.equal((html.match(/data-riepilogo-st=/g)||[]).length,38);
 assert.match(riepilogo.innerHTML,/aria-valuenow="50"/);
 aggiornaComandiSerie(dopo, dopo);
 assert.equal(rimozioni, 1);
@@ -459,6 +465,7 @@ try {
         web = Path(__file__).resolve().parents[1] / "ui_web"
         app = (web / "app.js").read_text(encoding="utf-8")
         episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
+        marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")]
         misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
         css = (web / "app.css").read_text(encoding="utf-8")
         pagina = f'<!doctype html><meta charset="utf-8"><style>{css}</style>' + """
@@ -468,14 +475,16 @@ const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.que
 const tr = (k,f) => f, esc = x => String(x), conChiave = x => x, tinta = () => "black", ICONE = {};
 const sxey = (s,e) => "S"+s+"E"+e;
 const SERIE = {id:"s", titolo:"Serie", stagioni:[{n:1,episodi:[
-  {n:1, titolo:"Primo", hai:true, pct:10, immagine:"data:image/gif;base64,R0lGODdhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},
-  {n:2,titolo:"Secondo",hai:true,pct:0}]}],
+  {n:1, titolo:"Primo", hai:true, visto:true, pct:10, immagine:"data:image/gif;base64,R0lGODdhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},
+  {n:2,titolo:"Secondo",hai:true,visto:false,pct:0}]}, {n:2,episodi:[{n:1,titolo:"Altra stagione",hai:true,visto:false,pct:0}]}],
   prossimo_da_vedere:{st:1,ep:1,a_meta:true}};
 const STAGIONE = {id:"s",n:1};
-let aperta = null;
+let aperta = null, REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, HOME = {};
+const api = async () => ({ok:true}), avviso = () => {}, aggiornaComandiSerie = () => {};
+const disegnaStagioni = () => disegnaEpisodi();
 const schedaEpisodio = (s,e) => aperta = e;
-""" + episodi + """
-window.addEventListener("load", () => { try {
+""" + episodi + marcatura + """
+window.addEventListener("load", async () => { try {
   const verifica = (cond,msg) => {if (!cond) throw new Error(msg);};
   // La prova del flash riproduce l'impostazione di movimento normale anche sui runner
   // Windows che disattivano le animazioni tramite le preferenze di sistema.
@@ -492,6 +501,22 @@ window.addEventListener("load", () => { try {
   verifica($('[data-n="1"] .ep-avanz').getAttribute("aria-valuenow") === "44", "progresso obsoleto");
   secondo.click();
   verifica(aperta === SERIE.stagioni[0].episodi[1], "comando scheda obsoleto");
+  const visto = $('[data-n="1"] [data-visto]');
+  visto.focus();
+  visto.click();
+  await Promise.resolve();
+  verifica(SERIE.stagioni[0].episodi[0].visto === false && SERIE.stagioni[0].visti === 0, "marcatura manuale non aggiornata");
+  verifica($('[data-n="2"]') === secondo && $('[data-n="1"] img') === immagine, "marcatura ha ricostruito schede invariate o immagini");
+  verifica(document.activeElement === $('[data-n="1"] [data-visto]'), "focus perso dopo marcatura");
+  verifica($('[data-n="1"] .ep-avanz').getAttribute("aria-valuenow") === "44", "progresso perso dopo marcatura");
+  verifica(getComputedStyle($('[data-n="1"]')).animationName === "none", "flash dopo marcatura manuale");
+  STAGIONE.n = 2;
+  disegnaEpisodi();
+  verifica($('[data-n="1"] .t').textContent === "Altra stagione", "contenuto errato dopo cambio stagione");
+  verifica(getComputedStyle($('[data-n="1"]')).animationName === "none", "flash dopo cambio stagione");
+  STAGIONE.n = 1;
+  disegnaEpisodi();
+  verifica($('[data-n="1"] .t').textContent === "Primo" && getComputedStyle($('[data-n="1"]')).animationName === "none", "ritorno alla stagione con flash o contenuto errato");
   const root = document.createElement("section"), stato = {};
   root.className = "player-web player-pc";
   root.innerHTML = `<div class="player-palco"><video class="player-video"></video>

@@ -370,7 +370,7 @@ _c = (srv.pagine.lavori._v.get("consigli") or {})
 if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film")):
     def _finto(n, gruppo, generi, perche):
         return {"id": 1000 + n, "nome": f"Consiglio {n}", "titolo": f"Consiglio {n}", "anno": str(2010 + n % 15),
-                "trama": "Una storia avvincente che ti terrà incollato allo schermo episodio dopo episodio.",
+                "trama": "Una storia avvincente che ti terrà incollato allo schermo episodio dopo episodio. " * (1 + n % 4),
                 "immagine": None, "voto": round(6 + (n % 40) / 10, 1), "anime": gruppo == "anime",
                 "tipo": "film" if gruppo == "film" else "serie", "perche": perche, "generi": generi,
                 "punteggio": 100 - n, "popolarita": n, "chiave": f"{'movie' if gruppo == 'film' else 'tv'}:{1000 + n}"}
@@ -771,6 +771,45 @@ if FOTO:
 # Audit responsive: 390x844 è la misura ordinaria; 412x915 solo su richiesta completa.
 if MISURE:
     esiti["responsive_mobile"] = {}
+    # Titolo con voto deterministico nella fila dei nuovi arrivi, anche senza TMDB.
+    home_originale = srv.dati.home
+    def home_con_voto():
+        dati = home_originale()
+        if dati.get("pronta") and dati.get("serie"):
+            nuovi = dati.get("nuovi") or dati["serie"][:1]
+            dati["nuovi"] = [dict(nuovi[0], voto=8.5), *nuovi[1:]]
+        return dati
+    srv.dati.home = home_con_voto
+    recuperare_originale = srv.pagine.p_da_recuperare
+    extra_originale = srv.dati.extra
+    id_recupero = 980001
+    def recuperare_con_trama(q):
+        dati = recuperare_originale(q)
+        for voce in dati["voci"]:
+            if voce["tipo"] == "film":
+                voce.update(tmdb=id_recupero, trama="Una trama lunga su un titolo da recuperare. " * 9)
+        return dati
+    def extra_recupero(tipo, id_tmdb):
+        if str(id_tmdb) == str(id_recupero):
+            return {"trailer": "https://example.com/trailer", "dove": {"abbonamento": ["Servizio A", "Servizio B", "Servizio C"], "gratis": ["Servizio D", "Servizio E"]}}
+        return extra_originale(tipo, id_tmdb)
+    srv.pagine.p_da_recuperare = recuperare_con_trama
+    srv.dati.extra = extra_recupero
+    serie_originale = srv.dati.serie
+    id_serie_lunga = "serie-prova-38-stagioni"
+    def serie_con_stagioni(id_serie):
+        if id_serie != id_serie_lunga:
+            dati = serie_originale(id_serie)
+            return dict(dati, voto=8) if id_serie == sid and not dati.get("errore") else dati
+        dati = serie_originale(sid)
+        episodio = dati["stagioni"][0]["episodi"][0]
+        stagioni = [{"n": n, "visti": 0, "hai": 1, "totale": 1,
+                     "episodi": [dict(episodio, n=1, visto=False, hai=True, arrivo=False, data_iso=f"{1988+n}-01-01")]}
+                    for n in range(1, 39)]
+        return dict(dati, id=id_serie_lunga, titolo="Serie di prova · 38 stagioni", voto=8.5, stagioni=stagioni,
+                    prossimo_da_vedere={"st": 17, "ep": 1}, prossimo=None, tmdb=None)
+    srv.dati.serie = serie_con_stagioni
+    pagine.append(("30_serie_lunga", f"#/serie/{id_serie_lunga}"))
     dimensioni_mobile = [(390, 844)] if MISURE_390 else []
     if PARTE == "412" or (PARTE == "tutto" and os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1"):
         dimensioni_mobile.append((412, 915))
@@ -804,6 +843,39 @@ if MISURE:
             if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
             if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")
             if dati["testiPiccoli"]: errori.append(f"testi sotto 12px: {dati['testiPiccoli'][:5]}")
+            for selettore in (".filtri button", ".chip-generi button", ".schede button", ".scheda-info .azioni .b"):
+                piccoli = [x for x in dati["misurePixel"][selettore] if x["altezza"] < 44 or x["larghezza"] < 44]
+                if piccoli:
+                    errori.append(f"Filtri o azioni sotto 44px ({selettore}): {piccoli[:5]}")
+            if nome in ("03_serie", "04_film", "30_serie_lunga"):
+                misure = dati["misurePixel"]
+                indietro, poster, testata = (misure[s] for s in (".scheda-indietro", ".scheda-poster", "#testata"))
+                if not indietro or not poster or not testata or not (
+                    indietro[0]["altezza"] >= 44 and indietro[0]["sopra"] >= testata[0]["sotto"]
+                    and indietro[0]["sotto"] <= poster[0]["sopra"]
+                    and abs(indietro[0]["sinistra"] - poster[0]["sinistra"]) <= 1
+                ):
+                    errori.append("Indietro non posizionato sopra la locandina con area touch accessibile")
+            if nome in ("03_serie", "30_serie_lunga"):
+                misure = dati["misurePixel"]
+                stella, valore = (misure[s] for s in (".scheda-info .voto-stella", ".scheda-info .voto > span:last-child"))
+                if not stella or not valore or abs(stella[0]["sopra"] + stella[0]["altezza"] / 2
+                                                   - valore[0]["sopra"] - valore[0]["altezza"] / 2) > 1:
+                    errori.append("Stella e voto non centrati verticalmente")
+            if nome == "30_serie_lunga":
+                riepilogo = dati.get("riepilogoLungo") or {}
+                if not riepilogo or not (riepilogo["opzioni"] == 38 and riepilogo["righe"] == 38
+                                        and riepilogo["iniziale"] == "17" and riepilogo["corrente"] == riepilogo["selezione"] == riepilogo["ultimo"] == "38"
+                                        and riepilogo["aperto"] and not riepilogo["overflowAperto"] and riepilogo["altezzaAperta"] > riepilogo["altezzaChiusa"]
+                                        and abs(riepilogo["sfondoAperta"] - riepilogo["sfondoChiusa"]) <= 1):
+                    errori.append(f"Riepilogo 38 stagioni non compatto o selezione/sfondo non conservati: {riepilogo}")
+            if nome == "01_home":
+                misure = dati["misurePixel"]
+                badge = misure["#nuovi-home .badge-coppia > .badge"]
+                voto = misure["#nuovi-home .badge-coppia > .voto-angolo"]
+                if not badge or not voto or any(abs(b["sopra"] - v["sopra"]) > 1 or b["destra"] > v["sinistra"]
+                                               for b, v in zip(badge, voto)):
+                    errori.append("Badge Nuovo e voto disallineati o sovrapposti")
             if nome == "10_uscite":
                 misure = dati["misurePixel"]
                 poster = misure[".mini-serie .mini-poster"]
@@ -814,12 +886,33 @@ if MISURE:
                 corpo = dati["misurePixel"][".pagina-recuperare .riga .corpo"]
                 if not corpo or any(x["larghezza"] < 160 for x in corpo):
                     errori.append("testo Da recuperare in colonna troppo stretta o assente")
+                for selettore in (".recupero-trama", ".recupero-piattaforme"):
+                    espansione = dati["espansioniRecupero"].get(selettore, {})
+                    if not espansione or not (espansione["aperto"] and espansione["richiusa"] and espansione["stessaPagina"]
+                                              and espansione["aperta"] > espansione["chiusa"] and espansione["altezzaSommario"] >= 40):
+                        errori.append(f"Espansione Da recuperare non funzionante: {selettore} {espansione}")
+                    if selettore == ".recupero-piattaforme" and espansione.get("servizi") != 5:
+                        errori.append("Piattaforme non conservate nell'elenco espanso")
+            if nome == "11_consigliati":
+                poster = dati["misurePixel"][".consiglio > .imm"]
+                corpo = dati["misurePixel"][".consiglio > .corpo"]
+                if not poster or not corpo or any(abs(p["altezza"] - p["larghezza"] * 1.5) > 1
+                                                   or abs(p["sopra"] - c["sopra"]) > 1 for p, c in zip(poster, corpo)):
+                    errori.append("Locandine Consigliati non in proporzione 2:3 o disallineate")
+                schede = dati["misurePixel"][".schede button"]
+                if len(schede) < 3 or len({round(s["sopra"]) for s in schede[:3]}) == 3:
+                    errori.append("Schede dei Consigliati ingombranti, categorie su una colonna")
             if nome == "29_genere_dramma":
                 errori.extend(errori_controlli_genere(dati))
             if errori:
                 raise SystemExit(f"Layout mobile non superato ({chiave}): " + "; ".join(errori) +
                                  f" | diagnostica: {dati.get('diagnostica')}")
             print("responsive", chiave, "OK")
+    srv.dati.home = home_originale
+    srv.pagine.p_da_recuperare = recuperare_originale
+    srv.dati.extra = extra_originale
+    srv.dati.serie = serie_originale
+    pagine.pop()
 
 if MISURE_390:
     # Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.

@@ -423,7 +423,7 @@ P.da_recuperare = () => apri(async () => {
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
       <div class="corpo"><div class="t" style="font-size:16px">${v.tmdb ? `<a class="link-titolo" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}">${esc(v.nome)}</a>` : esc(v.nome)}</div><div class="s">${esc(v.sotto)}</div>
         ${v.episodi.length ? `<div class="lista-ep">${v.episodi.map((e) => `<span>${esc(e.testo)}${e.esce ? `<small>${tr("web.airs_on", "airs {date}").replace("{date}", esc(e.esce))}</small>` : ""}</span>`).join("")}</div>` : ""}
-        ${v.trama && !v.episodi.length ? `<div class="s" style="margin-top:8px;max-width:820px">${esc(v.trama)}</div>` : ""}
+      ${v.trama && !v.episodi.length ? `<details class="recupero-trama s"><summary><span>${esc(v.trama)}</span></summary></details>` : ""}
         <div class="dove" data-dove="${i}"></div></div>
       <div class="fine">${v.tmdb ? bp(ICONE.trailer + tr("web.trailer", "Trailer"), `data-trailer="${i}" hidden`) : (v.url ? bp(tr("web.scheda", "Scheda"), `data-url="${esc(v.url)}"`) : "")}
         ${bp(IC.x + tr("web.togli", "Remove"), `data-togli="${i}"`, "pericolo")}</div></div>`).join("")}</div>`
@@ -431,7 +431,7 @@ P.da_recuperare = () => apri(async () => {
   </div>`;
   // tutta la riga apre la scheda; pulsanti, link e «Dove guardarlo» fanno la loro azione
   $$("[data-apri-scheda]").forEach((r) => r.addEventListener("click", (ev) => {
-    if (ev.target.closest("a, button, .dove")) return;
+    if (ev.target.closest("a, button, details, .dove")) return;
     location.hash = r.dataset.apriScheda;
   }));
   $$("[data-togli]").forEach((b) => b.onclick = async () => {
@@ -466,7 +466,11 @@ async function extraRiga(tipo, id, dove, trailer) {
     if (x.trailer && trailer) { trailer.hidden = false; trailer.onclick = () => apriUrl(x.trailer); }
     if (dove && x.dove) {
       const s = [...(x.dove.abbonamento || []), ...(x.dove.gratis || [])].slice(0, 5);
-      dove.innerHTML = s.length ? `<span>${tr("web.dove_guardarlo", "Where to watch")}</span>${s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("")}` : "";
+      const servizi = s.map((n) => `<span class="servizio">${esc(n)}</span>`).join("");
+      const titolo = tr("web.dove_guardarlo", "Where to watch");
+      dove.innerHTML = !s.length ? "" : dove.closest(".pagina-recuperare")
+        ? `<details class="recupero-piattaforme"><summary>${titolo} (${s.length})</summary><div class="recupero-servizi">${servizi}</div></details>`
+        : `<span>${titolo}</span>${servizi}`;
     }
   } catch (e) { /* facoltativo */ }
 }

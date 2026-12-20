@@ -78,7 +78,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def misure(self, larghezza):
         misure = {f"{nome}@{larghezza}": {"viewport": {"larghezza": larghezza}}
-                  for nome in self.nomi_mobile}
+                  for nome in self.nomi_mobile + ["30_serie_lunga"]}
         misure[f"29_genere_dramma@{larghezza}"]["misurePixel"] = {
             ".filtri button": [{"altezza": 40}], ".chip-generi button": [{"altezza": 40}]}
         return {
@@ -93,7 +93,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
     def test_rapporto_completo_include_entrambi_i_viewport(self):
         unisci(self.cartella, completa=True)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 58)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 60)
         self.assertEqual(len(rapporto["errori_js"]), 41)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
@@ -101,7 +101,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         (self.cartella / "risposte-412.json").unlink()
         unisci(self.cartella, completa=False)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 29)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 30)
         self.assertEqual(len(rapporto["errori_js"]), 41)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
@@ -173,7 +173,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
             dati = self.leggi(str(larghezza))
             misure = dati["responsive_mobile"]
             misure[f"{sostituta}@{larghezza}"] = misure.pop(f"{attesa}@{larghezza}")
-            self.assertEqual(len(misure), 29)
+            self.assertEqual(len(misure), 30)
             self.scrivi(str(larghezza), dati)
         for completa in (False, True):
             with self.subTest(completa=completa):
@@ -204,6 +204,30 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         self.scrivi("schermate", dati)
         with self.assertRaisesRegex(ValueError, "File schermata player non valido: player_desktop"):
             unisci(self.cartella, completa=True)
+
+    def test_manca_la_serie_lunga_blocca_il_rapporto(self):
+        for larghezza, completa in ((390, False), (390, True), (412, True)):
+            with self.subTest(larghezza=larghezza, completa=completa):
+                dati = self.misure(larghezza)
+                dati["responsive_mobile"].pop(f"30_serie_lunga@{larghezza}")
+                self.scrivi(str(larghezza), dati)
+                with self.assertRaisesRegex(ValueError, "Misure responsive incomplete"):
+                    unisci(self.cartella, completa=completa)
+                self.assertFalse((self.cartella / "risposte.json").exists())
+                self.scrivi(str(larghezza), self.misure(larghezza))
+
+    def test_serie_lunga_sostituita_a_conteggio_identico_blocca_rapporto(self):
+        for larghezza, completa in ((390, False), (390, True), (412, True)):
+            with self.subTest(larghezza=larghezza, completa=completa):
+                dati = self.misure(larghezza)
+                misure = dati["responsive_mobile"]
+                misure[f"30_sostituta@{larghezza}"] = misure.pop(f"30_serie_lunga@{larghezza}")
+                self.assertEqual(len(misure), 30)
+                self.scrivi(str(larghezza), dati)
+                with self.assertRaisesRegex(ValueError, "Misure responsive incomplete"):
+                    unisci(self.cartella, completa=completa)
+                self.assertFalse((self.cartella / "risposte.json").exists())
+                self.scrivi(str(larghezza), self.misure(larghezza))
 
 
 if __name__ == "__main__":

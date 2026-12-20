@@ -69,6 +69,8 @@ SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0020   # NOSIZE | NOMOVE | NOZORDER | F
 SM_CYFRAME, SM_CXPADDEDBORDER = 33, 92
 DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE = 20, 33
 DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR = 34, 35, 36
+DWMWCP_DONOTROUND, DWMWCP_ROUND = 1, 2
+DWMWA_COLOR_NONE = 0xFFFFFFFE
 
 
 def _colorref(esa):
@@ -76,18 +78,22 @@ def _colorref(esa):
     return int(e[0:2], 16) | (int(e[2:4], 16) << 8) | (int(e[4:6], 16) << 16)
 
 
-def colora(hwnd):
-    """Modalità scura, angoli arrotondati, bordo e barra di Windows con i colori dell'app."""
+def _imposta_dwm(hwnd, attributi):
     if not WINDOWS:
         return
-    for attr, valore in ((DWMWA_USE_IMMERSIVE_DARK_MODE, 1), (DWMWA_WINDOW_CORNER_PREFERENCE, 2),
-                         (DWMWA_BORDER_COLOR, _colorref(BORDO)), (DWMWA_CAPTION_COLOR, _colorref(SFONDO)),
-                         (DWMWA_TEXT_COLOR, _colorref("#f4f1ee"))):
+    for attr, valore in attributi:
         try:
-            v = ctypes.c_int(valore)
+            v = ctypes.c_uint32(valore & 0xFFFFFFFF)
             dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v))
         except Exception:
             pass
+
+
+def colora(hwnd):
+    """Modalità scura, angoli arrotondati, bordo e barra di Windows con i colori dell'app."""
+    _imposta_dwm(hwnd, ((DWMWA_USE_IMMERSIVE_DARK_MODE, 1), (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND),
+                        (DWMWA_BORDER_COLOR, _colorref(BORDO)), (DWMWA_CAPTION_COLOR, _colorref(SFONDO)),
+                        (DWMWA_TEXT_COLOR, _colorref("#f4f1ee"))))
 
 
 class Cornice:
@@ -109,6 +115,10 @@ class Cornice:
     def _wndproc(self, hwnd, msg, wparam, lparam):
         try:
             if msg == WM_NCCALCSIZE and wparam:
+                # A schermo intero l'intera finestra coincide con l'area client: nessuno spazio superiore
+                # nemmeno se la finestra era ingrandita (IsZoomed resta vero togliendo WS_OVERLAPPEDWINDOW).
+                if getattr(self, "_pieno", None) is not None:
+                    return 0
                 p = ctypes.cast(lparam, ctypes.POINTER(NCCALCSIZE_PARAMS)).contents
                 sopra = p.rgrc[0].top
                 ris = user32.CallWindowProcW(self._vecchia, hwnd, msg, wparam, lparam)
@@ -159,12 +169,15 @@ class Cornice:
             user32.GetMonitorInfoW(user32.MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST), ctypes.byref(info))
             self._pieno = (stile, posto)
             _SetLong(self.hwnd, GWL_STYLE, stile & ~WS_OVERLAPPEDWINDOW)
+            _imposta_dwm(self.hwnd, ((DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND),
+                                     (DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE)))
             r = info.rcMonitor
             user32.SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_SCHERMO)
         elif not si and pieno is not None:
             stile, posto = pieno
             self._pieno = None
             _SetLong(self.hwnd, GWL_STYLE, stile)
+            colora(self.hwnd)
             user32.SetWindowPlacement(self.hwnd, ctypes.byref(posto))
             user32.SetWindowPos(self.hwnd, None, 0, 0, 0, 0, SWP_FLAGS)
         return getattr(self, "_pieno", None) is not None

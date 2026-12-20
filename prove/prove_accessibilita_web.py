@@ -17,9 +17,9 @@ class ProveAccessibilitaWeb(unittest.TestCase):
         self.assertEqual(blocco.count('href="${linkTitolo(v.tipo_tmdb, v.tmdb)}"'), 2)
         self.assertIn('aria-label="${tr("web.open_title_for"', blocco)
         self.assertIn("a.mini-poster", CSS)
-        # tutta la riga apre la scheda, ma i pulsanti (Trailer, Togli) e «Dove guardarlo» restano indipendenti
+        # tutta la riga apre la scheda, ma i pulsanti, le espansioni e «Dove guardarlo» restano indipendenti
         self.assertIn('data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"', blocco)
-        self.assertIn('if (ev.target.closest("a, button, .dove")) return;', blocco)
+        self.assertIn('if (ev.target.closest("a, button, details, .dove")) return;', blocco)
 
     def test_trascinamento_finestra_accetta_i_discendenti_dello_stato(self):
         self.assertIn('ev.target.closest("#stato")', JS)
@@ -273,7 +273,7 @@ const menuTelefono = () => {}, proponiHttps = () => {}, preparaSveglia = () => {
         contenitore = JS[JS.index("(function verificaResponsive()"):JS.index('  const mutazione = parametri.get("mutazione");', JS.index("(function verificaResponsive()"))] + "})();"
         script = """
 const assert = require("node:assert/strict");
-let ora = 0, prossimo, avvia, risultato, interno;
+let ora = 0, prossimo, avvia, risultato, interno, caricato, docCorrente, erroreLettura = false;
 const location = new URL("http://localhost/?misura=1&larghezza=412&altezza=915#/genere/Dramma");
 const window = {addEventListener: (_, fn) => { avvia = fn; }};
 window.top = window;
@@ -285,18 +285,26 @@ const documento = {
   querySelector: () => null, querySelectorAll: () => [],
   getElementById: () => interno
 };
+docCorrente = documento;
 const document = {
-  createElement: tag => tag === "iframe" ? {style: {}, contentDocument: documento} : {},
+  createElement: tag => tag === "iframe" ? {
+    style: {}, addEventListener: (evento, fn) => { if (evento === "load") caricato = fn; },
+    get contentDocument() { if (erroreLettura) throw new Error("TOKEN_FITTIZIO"); return docCorrente; }
+  } : {},
   body: {appendChild: el => { if (el.id === "misura") risultato = JSON.parse(el.textContent); }}
 };
 """ + predicato + contenitore + """
 avvia();
 assert.equal(risultato, undefined);
+caricato();
 ora = 17000;
 prossimo();
 assert.equal(risultato.errore, "Misurazione mobile non pronta");
 assert.equal(risultato.diagnostica.fase, "attesa CSS/font");
 assert.equal(risultato.diagnostica.iframeAccessibile, true);
+assert.equal(risultato.diagnostica.iframeCaricato, true);
+assert.equal(risultato.diagnostica.css, false);
+assert.equal(risultato.diagnostica.appScript, false);
 assert.equal(risultato.diagnostica.font, "loading");
 assert.equal(risultato.diagnostica.trascorsiMs, 17000);
 ora = 0; risultato = undefined;
@@ -312,6 +320,18 @@ ora = 17001;
 prossimo();
 assert.equal(risultato.errore, "Misurazione mobile non pronta");
 assert.equal(risultato.diagnostica.trascorsiMs, 17001);
+ora = 0; risultato = undefined; interno = undefined; docCorrente = null;
+avvia();
+ora = 17000; prossimo();
+assert.equal(risultato.diagnostica.iframeAccessibile, false);
+assert.equal(risultato.diagnostica.iframeCaricato, false);
+assert.equal(risultato.diagnostica.erroreLetturaIframe, undefined);
+ora = 0; risultato = undefined; erroreLettura = true;
+avvia();
+ora = 17000; prossimo();
+assert.equal(risultato.diagnostica.iframeAccessibile, false);
+assert.equal(risultato.diagnostica.erroreLetturaIframe, true);
+assert.ok(!JSON.stringify(risultato).includes("TOKEN_FITTIZIO"));
 """
         risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
                                     capture_output=True, timeout=15)

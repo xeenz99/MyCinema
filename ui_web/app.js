@@ -182,7 +182,7 @@ function sxey(st, ep) { return `S${String(st).padStart(2, "0")}E${String(ep).pad
 function linkTitolo(tipo, id) { return id ? `#/titolo/${tipo === "film" || tipo === "movie" ? "film" : "serie"}-${id}` : null; }
 function metaTitolo(t) {
   const parti = [];
-  if (t.voto) parti.push(`<span class="voto">★ ${esc(t.voto)}</span>`);
+  if (t.voto) parti.push(`<span class="voto"><span class="voto-stella">★</span><span>${esc(t.voto)}</span></span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
   const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
   if (t.tipo !== "film" && nSt) parti.push(`<span>${tr("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
@@ -250,7 +250,7 @@ function cardTitolo(t, opz = {}) {
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
       ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(guarda.st, guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
   return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
-    <div class="imm">${immagine(t.poster, t.titolo)}${badge}${voto}${avanz}${sopra}${elencoSt}</div>
+    <div class="imm">${immagine(t.poster, t.titolo)}${badge && voto ? `<span class="badge-coppia">${badge}${voto}</span>` : badge + voto}${avanz}${sopra}${elencoSt}</div>
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
     ${disponibilitaTitolo(t)}${mancanti}</a>`;
 }
@@ -625,15 +625,33 @@ function mostraRipresaSerie(s) {
   const episodio = p?.a_meta && s.stagioni.find(st => st.n === p.st)?.episodi.find(e => e.n === p.ep);
   mostraPuntoDaRiprendere(episodio, p ? sxey(p.st, p.ep) : "");
 }
-function riepilogoStagioniSerie(s) {
-  return `${s.stagioni.map((st) => {
+function stagioniNumerose(s) { return s.stagioni.length > 4; }
+function riepilogoStagioniSerie(s, n = s.prossimo_da_vedere?.st ?? s.stagioni[0]?.n) {
+  const riga = (st) => {
             const tot = st.episodi.filter((e) => !e.arrivo).length, p = tot ? Math.round(100 * st.visti / tot) : 0;
-            return `<div class="ps-riga"><b>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress", "Specials progress") : `${tr("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
+            const anno = st.episodi.find(e => e.data_iso)?.data_iso?.slice(0, 4);
+            return `<div class="ps-riga" data-riepilogo-st="${st.n}"><b>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}${anno ? ` · ${esc(anno)}` : ""}</b><span class="barra-vista" role="progressbar" aria-label="${st.n === 0 ? tr("web.specials_progress", "Specials progress") : `${tr("web.season_progress", "Season progress")} ${st.n}`}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, p)}"><i style="width:${Math.min(100, p)}%"></i></span>
               <span class="ps-dati">${st.visti >= tot && tot ? tr("web.season_watched", "Watched ✓") : tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", st.visti).replace("{total}", tot)} · ${st.hai} ${tr("web.on_pc", "on PC")}${st.episodi.some((e) => e.arrivo) ? ` · ${st.episodi.filter((e) => e.arrivo).length} ${tr("web.upcoming", "upcoming")}` : ""}</span></div>`;
-          }).join("")}
+  };
+  const corrente = s.stagioni.find(st => st.n === n) || s.stagioni[0];
+  const righe = stagioniNumerose(s) ? `${riga(corrente)}<details class="riepilogo-stagioni"><summary>${tr("web.other_seasons", "Other seasons ({count})").replace("{count}", s.stagioni.length - 1)}</summary><div>${s.stagioni.filter(st => st !== corrente).map(riga).join("")}</div></details>` : s.stagioni.map(riga).join("");
+  return `${righe}
             ${s.prossimo ? `<div class="ps-riga"><b>${tr("web.prossimo", "Next")}</b><span class="ps-dati prossimo">${sxey(s.prossimo.st, s.prossimo.ep)} ${tr("web.esce_il", "airs")} ${esc(s.prossimo.quando)}</span></div>` : ""}`;
 }
-function aggiornaComandiSerie(s, precedente) {
+function aggiornaRiepilogoStagioni(riepilogo, s, n) {
+  const html = riepilogoStagioniSerie(s, n);
+  if (riepilogo._htmlStagioni === html) return;
+  const dettagli = riepilogo.querySelector("details"), aperto = dettagli?.open;
+  const focus = dettagli && dettagli.querySelector("summary") === document.activeElement;
+  riepilogo.innerHTML = html;
+  riepilogo._htmlStagioni = html;
+  const nuovi = riepilogo.querySelector("details");
+  if (nuovi) {
+    nuovi.open = Boolean(aperto);
+    if (focus) nuovi.querySelector("summary").focus({ preventScroll: true });
+  }
+}
+function aggiornaComandiSerie(s, precedente, n) {
   const box = $(".scheda-info .azioni"), riepilogo = $(".scheda-info .per-stagione");
   if (!box || !riepilogo) return false;
   const nuovo = pulsanteProssimoSerie(s);
@@ -646,8 +664,7 @@ function aggiornaComandiSerie(s, precedente) {
     if (nuovo) box.insertAdjacentHTML("afterbegin", nuovo);
     if (avevaFocus) box.querySelector(".b-play")?.focus({ preventScroll: true });
   }
-  const html = riepilogoStagioniSerie(s);
-  if (!precedente || html !== riepilogoStagioniSerie(precedente)) riepilogo.innerHTML = html;
+  aggiornaRiepilogoStagioni(riepilogo, s, n);
   return true;
 }
 async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
@@ -668,7 +685,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
   if (silenziosa && precedente?.id === s.id && !!precedente.ex === !!s.ex && $("#stagioni") && $("#episodi")
-      && aggiornaComandiSerie(s, precedente)) {
+      && aggiornaComandiSerie(s, precedente, STAGIONE.n)) {
     if (JSON.stringify(precedente.stagioni) !== JSON.stringify(s.stagioni)
         || JSON.stringify(precedente.prossimo_da_vedere) !== JSON.stringify(prossimo)) {
       const attivo = document.activeElement;
@@ -696,7 +713,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo scheda-indietro">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
           <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}${s.ex ? " · " + tr("web.non_piu_pc", "Non più sul PC") : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
@@ -708,8 +725,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
-          <div class="per-stagione">${riepilogoStagioniSerie(s)}
-          </div>
+          <div class="per-stagione"></div>
           <div class="dove" id="dove"></div>
         </div>
       </div>
@@ -731,12 +747,20 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
 }
 function disegnaStagioni(silenziosa = false) {
   const s = SERIE;
-  $("#stagioni").innerHTML = s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${tr("web.season_button_aria", "{season}, {watched} of {total} episodes watched").replace("{season}", st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`).replace("{watched}", st.visti).replace("{total}", st.totale)}">
-      ${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} ${tr("web.watched_lower", "watched")} · ${st.hai} ${tr("web.on_pc", "on PC")}</span></button>`).join("")
-    + `<span class="spazio"></span>
+  const comandoAttivo = document.activeElement?.closest("#stagioni button[id]")?.id;
+  aggiornaRiepilogoStagioni($(".scheda-info .per-stagione"), s, STAGIONE.n);
+  const selettore = stagioniNumerose(s) ? `<select class="campo" id="selettore-stagioni" aria-label="${tr("web.selezione_stagione", "Season selection")}">${s.stagioni.map(st => `<option value="${st.n}"${st.n === STAGIONE.n ? " selected" : ""}>${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`} · ${st.visti}/${st.totale} ${tr("web.watched_lower", "watched")} · ${st.hai} ${tr("web.on_pc", "on PC")}</option>`).join("")}</select>` : s.stagioni.map((st) => `<button type="button" class="${st.n === STAGIONE.n ? "attiva" : ""}" data-st="${st.n}" aria-pressed="${st.n === STAGIONE.n}" aria-label="${tr("web.season_button_aria", "{season}, {watched} of {total} episodes watched").replace("{season}", st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`).replace("{watched}", st.visti).replace("{total}", st.totale)}">
+      ${st.n === 0 ? tr("web.specials", "Specials") : `${tr("web.season", "Season")} ${st.n}`}<span class="mini">${st.visti}/${st.totale} ${tr("web.watched_lower", "watched")} · ${st.hai} ${tr("web.on_pc", "on PC")}</span></button>`).join("");
+  $("#stagioni").innerHTML = selettore + `<span class="spazio"></span>
        <button type="button" class="b b-vetro b-piccolo" id="b-lista" hidden>+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</button>
        <button type="button" class="b b-vetro b-piccolo" id="b-stagione-vista" aria-pressed="${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return !!st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto); })()}">${ICONE.spunta}${(() => { const st = s.stagioni.find((x) => x.n === STAGIONE.n); return st && st.episodi.filter((e) => !e.arrivo).length > 0 && st.episodi.filter((e) => !e.arrivo).every((e) => e.visto) ? tr("web.mark_season_unwatched", "Mark season as unwatched") : tr("web.mark_season_watched", "Mark season as watched"); })()}</button>`;
-  $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus(); }));
+  $$("#stagioni [data-st]").forEach((b) => b.addEventListener("click", () => { STAGIONE = { id: s.id, n: +b.dataset.st }; disegnaStagioni(); $("#stagioni [aria-pressed=\"true\"]")?.focus({ preventScroll: true }); }));
+  const select = $("#selettore-stagioni");
+  if (select) select.addEventListener("change", () => {
+    STAGIONE = { id: s.id, n: Number(select.value) };
+    disegnaStagioni();
+    $("#selettore-stagioni").focus({ preventScroll: true });
+  });
   const stCorr = s.stagioni.find((x) => x.n === STAGIONE.n);
   const bv = $("#b-stagione-vista");
   bv.hidden = s.ex || !stCorr;
@@ -759,6 +783,10 @@ function disegnaStagioni(silenziosa = false) {
     };
   }
   disegnaEpisodi(silenziosa);
+  if (comandoAttivo) {
+    const comando = document.getElementById(comandoAttivo);
+    if (comando && !comando.hidden) comando.focus({ preventScroll: true });
+  }
 }
 function disegnaEpisodi(silenziosa = false) {
   const s = SERIE;
@@ -790,12 +818,19 @@ function disegnaEpisodi(silenziosa = false) {
     </article>`;
   }).join("") : `<div class="vuoto" role="status"><h2>${tr("web.nessun_episodio", "No episodes available")}</h2>${tr("web.nessun_episodio_stagione", "There are no episodes recorded for this season.")}</div>`;
   const elenco = $("#episodi");
-  elenco.classList.toggle("senza-animazione", silenziosa);
-  if (silenziosa && elenco.dataset.stagione === String(st.n) && st.episodi.length) {
-    // Conserva le schede e le immagini già visualizzate quando cambiano altri episodi.
+  const stessaSerie = elenco.dataset.serie === String(s.id);
+  const stessaStagione = stessaSerie && elenco.dataset.stagione === String(st.n);
+  const schedePresenti = stessaStagione ? $$(".ep[data-n]", elenco) : [];
+  elenco.classList.toggle("senza-animazione", silenziosa || stessaSerie);
+  if (schedePresenti.length && st.episodi.length) {
+    // Anche la marcatura manuale riusa le schede e le immagini già visualizzate.
+    const attivo = document.activeElement;
+    const schedaAttiva = attivo?.closest(".ep[data-n]");
+    const numeroAttivo = schedaAttiva && elenco.contains(schedaAttiva) ? schedaAttiva.dataset.n : null;
+    const comandoAttivo = numeroAttivo && ["data-apri-pc", "data-guarda", "data-visto"].find(a => attivo.hasAttribute(a));
     const modello = document.createElement("template");
     modello.innerHTML = html;
-    const esistenti = new Map($$(".ep[data-n]", elenco).map(el => [el.dataset.n, el]));
+    const esistenti = new Map(schedePresenti.map(el => [el.dataset.n, el]));
     [...modello.content.children].forEach((nuovo, i) => {
       const vecchio = esistenti.get(nuovo.dataset.n);
       const ep = vecchio?.isEqualNode(nuovo) ? vecchio : nuovo;
@@ -809,7 +844,12 @@ function disegnaEpisodi(silenziosa = false) {
     });
     esistenti.forEach(el => el.remove());
     $(".vuoto", elenco)?.remove();
+    if (numeroAttivo && document.activeElement !== attivo) {
+      const scheda = $$(".ep[data-n]", elenco).find(el => el.dataset.n === numeroAttivo);
+      ((comandoAttivo && scheda?.querySelector(`[${comandoAttivo}]`)) || scheda)?.focus({ preventScroll: true });
+    }
   } else elenco.innerHTML = html;
+  elenco.dataset.serie = String(s.id);
   elenco.dataset.stagione = String(st.n);
   $$("#episodi .ep").forEach((el) => el.onclick = (ev) => {
     if (ev.target.closest("button")) return;
@@ -863,7 +903,7 @@ async function segnaVisto(stN, eps, visto) {
     }
   };
   aggiornaRiepilogo();
-  aggiornaComandiSerie(serie);
+  aggiornaComandiSerie(serie, undefined, STAGIONE.n);
   disegnaStagioni();
   SALVATAGGI_VISTI++;
   try {
@@ -876,7 +916,7 @@ async function segnaVisto(stN, eps, visto) {
     for (const episodio of st.episodi) if (precedenti.has(episodio.n)) episodio.visto = precedenti.get(episodio.n);
     aggiornaRiepilogo();
     if (SERIE === serie && rotta().pagina === "serie" && rotta().arg === serie.id) {
-      aggiornaComandiSerie(serie);
+      aggiornaComandiSerie(serie, undefined, STAGIONE.n);
       disegnaStagioni();
     }
     avviso(tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
@@ -932,7 +972,7 @@ async function paginaFilm(id) {
       <div class="scheda-testa">
         <div class="scheda-poster">${immagine(f.poster, f.titolo)}</div>
         <div class="scheda-info">
-          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo" style="margin-bottom:18px">${ICONE.indietro}${tr("web.back", "Back")}</a>
+          <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo scheda-indietro">${ICONE.indietro}${tr("web.back", "Back")}</a>
           <div class="tipo">${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
@@ -3123,6 +3163,8 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       interno.searchParams.delete("larghezza");
       const riquadro = document.createElement("iframe");
       riquadro.style.cssText = `position:fixed;left:0;top:0;border:0;z-index:2147483647;width:${larghezzaRichiesta}px;height:${altezzaRichiesta}px;background:#000`;
+      let iframeCaricato = false;
+      riquadro.addEventListener("load", () => { iframeCaricato = true; });
       riquadro.src = interno.href;
       document.body.appendChild(riquadro);
       const inizio = Date.now(), scadenza = inizio + 17000;
@@ -3136,21 +3178,28 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
             pre.id = "misura";
             pre.hidden = true;
             // Solo stati strutturali: non salvare URL, token o contenuti.
-            let diagnostica = { iframeAccessibile: false };
+            let diagnostica = { iframeAccessibile: false, iframeCaricato, risultatoPresente: Boolean(dentro) };
             try {
               const doc = riquadro.contentDocument;
-              if (doc) diagnostica = {
-                iframeAccessibile: true, statoDocumento: doc.readyState,
-                fase: doc.documentElement?.dataset.misuraFase || "non avviata",
-                font: doc.fonts?.status,
-                larghezza: doc.documentElement?.clientWidth,
-                contenuto: Boolean(doc.querySelector("#contenuto > *")),
-                attesa: Boolean(doc.querySelector("#contenuto > .attesa, #contenuto .scheletro-hero")),
-                filtriGenere: doc.querySelectorAll(".pagina-genere .filtri button").length,
-                chipGenere: doc.querySelectorAll(".pagina-genere .chip-generi button").length,
-                risultatoPresente: Boolean(dentro)
-              };
-            } catch (e) { /* iframe non accessibile */ }
+              if (doc) {
+                diagnostica.iframeAccessibile = true;
+                Object.assign(diagnostica, {
+                  statoDocumento: doc.readyState,
+                  fase: doc.documentElement?.dataset.misuraFase || "non avviata",
+                  font: doc.fonts?.status,
+                  larghezza: doc.documentElement?.clientWidth,
+                  contenuto: Boolean(doc.querySelector("#contenuto > *")),
+                  attesa: Boolean(doc.querySelector("#contenuto > .attesa, #contenuto .scheletro-hero")),
+                  filtriGenere: doc.querySelectorAll(".pagina-genere .filtri button").length,
+                  chipGenere: doc.querySelectorAll(".pagina-genere .chip-generi button").length,
+                  appScript: Boolean(doc.querySelector('script[src="/app.js"]'))
+                });
+                const foglio = doc.querySelector('link[href="/app.css"]')?.sheet;
+                diagnostica.css = Boolean(foglio);
+                try { diagnostica.cssRegole = foglio?.cssRules?.length || 0; }
+                catch (e) { diagnostica.cssRegoleErrore = true; }
+              }
+            } catch (e) { diagnostica.erroreLetturaIframe = true; }
             pre.textContent = JSON.stringify({ errore: "Misurazione mobile non pronta", diagnostica: { ...diagnostica, trascorsiMs: Date.now() - inizio } });
             document.body.appendChild(pre);
           }
@@ -3229,18 +3278,56 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
     }
     const selettoriMisurati = [".riga .fine .bp", ".interr", ".filtri button", ".chip-generi button",
       ".hero-punti button", ".g-titolo", ".g-meta", ".g-etichetta",
-      ".mini-serie .mini-poster", ".mini-serie .mini-poster img", ".pagina-recuperare .riga .corpo"];
+      ".mini-serie .mini-poster", ".mini-serie .mini-poster img", ".pagina-recuperare .riga .corpo",
+      "#testata", ".scheda-indietro", ".scheda-poster", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
+      ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
+      ".schede button", ".scheda-info .azioni .b"];
     const misurePixel = {};
     for (const selettore of selettoriMisurati) {
       misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {
         const r = el.getBoundingClientRect();
         return { larghezza: Math.round(r.width * 10) / 10, altezza: Math.round(r.height * 10) / 10,
-          destra: Math.round(r.right * 10) / 10, font: getComputedStyle(el).fontSize };
+          sinistra: Math.round(r.left * 10) / 10, destra: Math.round(r.right * 10) / 10,
+          sopra: Math.round(r.top * 10) / 10, sotto: Math.round(r.bottom * 10) / 10,
+          font: getComputedStyle(el).fontSize };
       });
+    }
+    const espansioniRecupero = {};
+    for (const selettore of [".recupero-trama", ".recupero-piattaforme"]) {
+      const dettagli = document.querySelector(selettore);
+      if (!dettagli) continue;
+      const sommario = dettagli.querySelector("summary"), hash = location.hash;
+      const chiusa = dettagli.getBoundingClientRect().height;
+      sommario.click();
+      const aperta = dettagli.getBoundingClientRect().height, aperto = dettagli.open;
+      const servizi = Array.from(dettagli.querySelectorAll(".servizio")).filter(visibile).length;
+      sommario.click();
+      espansioniRecupero[selettore] = { chiusa, aperta, aperto, servizi,
+        richiusa: !dettagli.open, stessaPagina: location.hash === hash,
+        altezzaSommario: sommario.getBoundingClientRect().height };
+    }
+    let riepilogoLungo = null;
+    const selectStagioni = document.querySelector("#selettore-stagioni");
+    if (selectStagioni) {
+      const dettagli = document.querySelector(".riepilogo-stagioni"), sfondo = document.querySelector(".scheda-sfondo .img");
+      const altezzaChiusa = dettagli.getBoundingClientRect().height, sfondoChiusa = parseFloat(getComputedStyle(sfondo, "::before").height);
+      const iniziale = document.querySelector(".per-stagione > [data-riepilogo-st]").dataset.riepilogoSt;
+      dettagli.querySelector("summary").click();
+      const altezzaAperta = dettagli.getBoundingClientRect().height, sfondoAperta = parseFloat(getComputedStyle(sfondo, "::before").height);
+      const overflowAperto = document.documentElement.scrollWidth > larghezza + 1;
+      const opzioni = selectStagioni.options.length, ultimo = selectStagioni.options[opzioni - 1].value;
+      selectStagioni.value = ultimo;
+      selectStagioni.dispatchEvent(new Event("change", { bubbles: true }));
+      const aggiornato = document.querySelector(".riepilogo-stagioni");
+      riepilogoLungo = { iniziale, opzioni, ultimo, altezzaChiusa, altezzaAperta, sfondoChiusa, sfondoAperta, overflowAperto,
+        righe: document.querySelectorAll(".per-stagione [data-riepilogo-st]").length,
+        corrente: document.querySelector(".per-stagione > [data-riepilogo-st]").dataset.riepilogoSt,
+        selezione: document.querySelector("#selettore-stagioni").value, aperto: aggiornato.open };
+      aggiornato.querySelector("summary").click();
     }
     const report = { viewport: { larghezza, altezza: document.documentElement.clientHeight },
       overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
-      elementiFuori, controlliPiccoli, testiPiccoli, misurePixel,
+      elementiFuori, controlliPiccoli, testiPiccoli, misurePixel, espansioniRecupero, riepilogoLungo,
       diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,
         font: document.fonts?.status, ...statoCss(),
         statoDocumento: document.readyState } };

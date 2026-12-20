@@ -13,7 +13,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Calendar/genres | uscite_extra, generi, generi_italiano |
 | Language | controlla_traduzioni.py (no prove_ prefix), cataloghi_it_en, lingua_client_web |
 | Android/USB copy | android, ripresa_android, visti_telefono; native APK gate separately |
-| Backup/restore/data | backup, ripristino (close before temporary-directory cleanup), archivio_db, migrazione, impostazioni |
+| Backup/restore/data | backup (SQLite handle cleanup, injected failure regression, module-owned archive cleanup), ripristino (close before temporary-directory cleanup), archivio_db, migrazione, impostazioni |
 | Cleanup/history | pulizia_visti, residui_serie, pulizia_rimandata, statistiche, riposo_minuti |
 | Lifecycle/startup | ciclo_vita, avvio_windows, launcher, istanza_unica, aggiorna_ora |
 | Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |

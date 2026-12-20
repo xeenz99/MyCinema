@@ -58,15 +58,40 @@ def destinazione(predefinita=""):
 def imposta_destinazione(percorso):
     """Cambia la destinazione ("" = torna a usare la cartella della libreria)."""
     nuova = os.path.normpath(percorso) if percorso else ""
-    if nuova == destinazione_scelta():
-        return
-    impostazioni.imposta("raccolta_destinazione", nuova)
-    # i file «da controllare» si portano dietro la vecchia destinazione: al prossimo giro si ricalcolano
-    with _blocco:
-        s = stato()
-        if s["da_controllare"]:
-            s["da_controllare"] = {}
-            salva_stato(s)
+    if not _in_corso.acquire(blocking=False):
+        raise OSError("La Raccolta sta già lavorando: riprova al termine")
+    try:
+        if nuova == destinazione_scelta():
+            return
+        with _blocco:
+            s = stato()
+            # Persist the review queue, but invalidate every old transfer proposal before changing settings.
+            for voce in s["da_controllare"].values():
+                voce.update(destinazione="", richiede_verifica=True, revisione=secrets.token_hex(16),
+                            motivo="Destinazione cambiata: in attesa di una nuova verifica")
+            if s["da_controllare"]:
+                salva_stato(s)
+            impostazioni.imposta("raccolta_destinazione", nuova)
+    finally:
+        _in_corso.release()
+
+
+def _destinazione_attuale():
+    from core import sincronizza
+    impostate = impostazioni.carica()
+    return destinazione(impostate.get("cartella_media") or sincronizza.carica_impostazioni().get("cartella_pc", ""))
+
+
+def _stessa_destinazione(a, b):
+    return bool(a and b and os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b)))
+
+
+def confermabile(voce, dest):
+    """The displayed proposal must still point into the current destination."""
+    if not dest or not os.path.isdir(dest) or not voce.get("nuovo") or voce.get("richiede_verifica"):
+        return False
+    proposta = os.path.join(dest, *voce["nuovo"].split("/"))
+    return _dentro(proposta, dest) and _stessa_destinazione(proposta, voce.get("destinazione"))
 
 
 def conflitto(sorgente, dest):
@@ -703,6 +728,9 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, 
         if not _in_corso.acquire(blocking=False):
             raise coordinatore.Occupato("Raccolta già in corso")
         try:
+            attuale = _destinazione_attuale()
+            if attuale and not _stessa_destinazione(destinazione, attuale):
+                raise OSError("Destinazione cambiata: avvia una nuova Raccolta")
             return _raccogli(destinazione, log, avanzamento, adesso, stop, app, dopo)
         finally:
             _in_corso.release()
@@ -725,7 +753,10 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
         s = stato()
         for d in dubbi:
             if d["sorgente"] not in s["ignorati"]:
-                s["da_controllare"][d["sorgente"]] = d
+                precedente = s["da_controllare"].get(d["sorgente"], {})
+                precedente_senza_revisione = {k: v for k, v in precedente.items() if k != "revisione"}
+                revisione = precedente.get("revisione") if precedente_senza_revisione == d else None
+                s["da_controllare"][d["sorgente"]] = dict(d, revisione=revisione or secrets.token_hex(16))
         # tolgo dai «da controllare» quelli che non esistono più
         s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
         salva_stato(s)
@@ -742,6 +773,16 @@ def conferma(voce, stop=None, app=None, dopo=None):
         return []
     from core import coordinatore
     with coordinatore.lavoro("Raccolta: conferma file", app, stop), _in_corso:
+        with _blocco:
+            corrente = stato()["da_controllare"].get(voce.get("sorgente"))
+            if corrente != voce or not confermabile(voce, _destinazione_attuale()):
+                raise OSError("La proposta è cambiata: ricontrolla il file prima di confermare")
+            if not any(_stessa_destinazione(voce.get("cartella"), c["percorso"])
+                       and _dentro(voce["sorgente"], c["percorso"])
+                       and c.get("modo", "sposta") == voce.get("modo")
+                       and not conflitto(c["percorso"], _destinazione_attuale())
+                       for c in cartelle()):
+                raise OSError("Cartella di origine o destinazione cambiata")
         c = catalogo.correzioni()
         c["conferma"].add(voce["rel"])
         catalogo.salva_correzioni(c)
@@ -820,19 +861,25 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
     if not notifiche_tel.attive():
         return 0
     attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
-    ancora = set(stato()["da_controllare"])
-    attesa = {t: s for t, s in attesa.items() if s in ancora}   # quelli già sistemati non servono più
-    gia = set(attesa.values())
+    ancora = stato()["da_controllare"]
+    # Old notifications cannot approve newly reassigned destinations.
+    attesa = {t: v for t, v in attesa.items() if isinstance(v, dict)
+              and v.get("sorgente") in ancora
+              and ancora[v["sorgente"]].get("revisione") == v.get("revisione")
+              and not ancora[v["sorgente"]].get("richiede_verifica")}
+    gia = {v["sorgente"] for v in attesa.values()}
     mandate = 0
     for v in dubbi:
         if _interrotto(stop):
             break
         if mandate >= massimo:
             break
-        if v["sorgente"] in gia:
+        corrente = ancora.get(v["sorgente"])
+        if (v["sorgente"] in gia or not corrente or corrente.get("richiede_verifica")
+                or any(corrente.get(k) != v.get(k) for k in ("nuovo", "destinazione", "dimensione", "modo"))):
             continue
         codice = secrets.token_hex(4)
-        attesa[codice] = v["sorgente"]
+        attesa[codice] = {"sorgente": v["sorgente"], "revisione": corrente.get("revisione")}
         testo = os.path.basename(v["rel"]) + (f"\n→ {v['nuovo']}" if v.get("nuovo") else "") + \
             f"\n{v.get('motivo', '')}"
         pulsanti = ([(lingua.t("notifica.raccolta.ok"), f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
@@ -855,10 +902,13 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
         parti = str(testo).strip().split(":")
         if len(parti) != 3 or parti[0] != "racc":
             continue
-        sorgente = attesa.pop(parti[2], None)
-        v = st["da_controllare"].get(sorgente) if sorgente else None
-        if not v:
-            continue   # già sistemato dal programma
+        conferma_attesa = attesa.pop(parti[2], None)
+        if not isinstance(conferma_attesa, dict):
+            continue
+        v = st["da_controllare"].get(conferma_attesa.get("sorgente"))
+        if (not v or v.get("richiede_verifica")
+                or v.get("revisione") != conferma_attesa.get("revisione")):
+            continue   # già sistemato oppure proposta non più valida
         gestite += 1
         if parti[1] == "ok" and v.get("nuovo"):
             da_portare.append(v)

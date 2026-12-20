@@ -1361,7 +1361,8 @@ class Pagine:
                               "modo": c.get("modo") or "sposta"} for c in raccolta.cartelle()],
                 "suggerite": raccolta.suggerite(),
                 "dubbi": [{"sorgente": v["sorgente"], "rel": v["rel"], "nuovo": v.get("nuovo"),
-                           "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio"} for v in dubbi],
+                           "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio",
+                           "confermabile": raccolta.confermabile(v, dest), "revisione": v.get("revisione")} for v in dubbi],
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo")}
                             for i, o in enumerate(storico)],
                 "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso()}
@@ -2308,7 +2309,10 @@ class Pagine:
             os.makedirs(p, exist_ok=True)
         except OSError as exc:
             return {"ok": False, "errore": f"Non riesco a usare questa cartella: {exc.strerror or exc}"}
-        raccolta.imposta_destinazione(p)
+        try:
+            raccolta.imposta_destinazione(p)
+        except OSError as exc:
+            return {"ok": False, "errore": str(exc)}
         libreria = cartella_media() or ""
         diversa = os.path.normcase(os.path.abspath(p)) != os.path.normcase(os.path.abspath(libreria)) if libreria else True
         return {"ok": True, "chiede_libreria": diversa}
@@ -2334,7 +2338,10 @@ class Pagine:
     def a_raccolta_destinazione_predefinita(self, c):
         """Torna a usare la cartella della libreria come destinazione."""
         from core import raccolta
-        raccolta.imposta_destinazione("")
+        try:
+            raccolta.imposta_destinazione("")
+        except OSError as exc:
+            return {"ok": False, "errore": str(exc)}
         return {"ok": True}
 
     def a_raccolta_togli(self, c):
@@ -2352,6 +2359,8 @@ class Pagine:
         v = self._voce_dubbia(c.get("sorgente"))
         if not v:
             return {"ok": False, "errore": "Non c'è più"}
+        if v.get("revisione") != c.get("revisione") or not raccolta.confermabile(v, raccolta.destinazione(cartella_media())):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
         return self._raccogli(lambda log, dopo: raccolta.conferma(v, stop=getattr(self.app, "_chiusura", None), app=self.app, dopo=dopo), "Sposto il file")
 
     def a_raccolta_ignora(self, c):

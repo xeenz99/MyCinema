@@ -855,7 +855,7 @@ P.raccolta = () => apri(async () => {
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
-        <div class="fine">${v.nuovo ? bp(TICK + tr("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+        <div class="fine">${v.nuovo && v.confermabile !== false ? bp(TICK + tr("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
           ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("")}</div></section>` : ""}
     <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
       <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o) => `<div class="riga"><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
@@ -874,7 +874,7 @@ P.raccolta = () => apri(async () => {
     }
     P.raccolta();
   };
-  if ($("#b-dest-pred")) $("#b-dest-pred").onclick = async () => { await fai("raccolta_destinazione_predefinita"); P.raccolta(); };
+  if ($("#b-dest-pred")) $("#b-dest-pred").onclick = async () => { const r = await fai("raccolta_destinazione_predefinita"); if (!r.ok && r.errore) avviso(r.errore, "errore"); P.raccolta(); };
   $("#b-agg-cart").onclick = async () => { const r = await fai("raccolta_aggiungi"); if (r.ok) { avviso(tr("raccolta.folder_added", "Folder added")); P.raccolta(); } };
   $$("[data-suggerita]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", { percorso: b.dataset.suggerita }); P.raccolta(); });
   $$("[data-togli-cart]").forEach((b) => b.onclick = async () => { await fai("raccolta_togli", { percorso: b.dataset.togliCart }); P.raccolta(); });
@@ -883,7 +883,7 @@ P.raccolta = () => apri(async () => {
     await fai("raccolta_modo", { percorso: b.dataset.modo, modo: b.dataset.valore === tr("raccolta.copy", "Copy") ? "copia" : "sposta" });
     avviso(tr("raccolta.saved", "Saved"));
   });
-  $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente }));
+  $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente, revisione: d.dubbi[+b.dataset.ok].revisione }));
   $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente }); P.raccolta(); });
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];

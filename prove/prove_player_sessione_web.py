@@ -105,7 +105,7 @@ const SERIE = {id:"s", titolo:"Example", visti:0, prossimo_da_vedere:{st:2,ep:1,
     {n:1,st_canonica:1,ep_canonico:13,hai:true,visto:false,pct:42},
     {n:2,st_canonica:1,ep_canonico:14,hai:true,visto:false}]}]};
 const STAGIONE = {n:2}, box = {setAttribute(){}, classList:{toggle(){}}, dataset:{}};
-const $ = () => box, $ = () => [];
+const $ = () => box, $$ = () => [];
 let REVISIONE_VISTI=0, SALVATAGGI_VISTI=0, HOME={}, calls=[];
 const api = async (path, body) => {calls.push([path,body]);return {ok:true};};
 const avviso = () => {}, aggiornaComandiSerie = () => {}, disegnaStagioni = () => {};

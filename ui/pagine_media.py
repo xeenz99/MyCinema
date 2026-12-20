@@ -1756,7 +1756,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         etichetta(riga_d, "📁  " + (dest or "Nessuna cartella scelta"), TXT, 13, anchor="w").pack(side="left", padx=10, pady=8)
         bottone_c(riga_d, "Cambia…", self.cambia_destinazione, primario=False, width=100).pack(side="right", padx=6)
         if raccolta.destinazione_scelta():
-            bottone_c(riga_d, "Usa la libreria", lambda: (raccolta.imposta_destinazione(""), self.mostra()),
+            bottone_c(riga_d, "Usa la libreria", lambda: self._salva_destinazione(""),
                       stile="fantasma", width=120).pack(side="right", padx=6)
         # cartelle sorgente
         f = card(self.area, corner_radius=14)
@@ -1836,7 +1836,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         etichetta(sx, v.get("motivo", ""), WARN, 11, anchor="w").pack(anchor="w")
         dx = ctk.CTkFrame(riga, fg_color="transparent")
         dx.pack(side="right", padx=8)
-        if v.get("nuovo"):
+        if raccolta.confermabile(v, raccolta.destinazione(cartella_media())):
             bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura, app=self.app, dopo=lambda fatti: accoda_home_raccolta(self.app, fatti)), "Sposto…"), width=90,
                       height=26).pack(side="left", padx=2)
         if v.get("tipo") == "episodio":
@@ -1869,7 +1869,15 @@ class PaginaRaccolta(ctk.CTkFrame):
             if errore:
                 messagebox.showwarning(APP, f"{errore}\n({x['percorso']})")
                 return
-        raccolta.imposta_destinazione(c)
+        self._salva_destinazione(c)
+
+    def _salva_destinazione(self, percorso):
+        from core import raccolta
+        try:
+            raccolta.imposta_destinazione(percorso)
+        except OSError as exc:
+            messagebox.showwarning(APP, str(exc))
+            return
         self.mostra()
 
     def _correggi(self, v):

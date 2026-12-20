@@ -913,6 +913,68 @@ def prova_raccolta_rispetta_prenotazione():
         giro.assert_called_once()
 
 
+def prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie():
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest, (v1, _) = _voci_progresso(d)
+        nuova = os.path.join(d, "nuova")
+        os.makedirs(nuova)
+        v1 = dict(v1, stato=raccolta.media.CONTROLLARE, motivo="Titolo incerto", revisione="prima")
+        config = {"raccolta_destinazione": dest, "cartella_media": dest,
+                  "racc_da_confermare": {"old": {"sorgente": v1["sorgente"], "revisione": "prima"}}}
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta.impostazioni, "carica", return_value=config), \
+                patch.object(raccolta.impostazioni, "imposta", side_effect=lambda k, v: config.update({k: v})), \
+                patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg, "modo": "sposta"}]), \
+                patch.object(raccolta.catalogo, "correzioni", return_value={"conferma": set()}) as correzioni, \
+                patch.object(raccolta.catalogo, "salva_correzioni"), \
+                patch.object(raccolta, "esegui", return_value=[]) as trasferimenti:
+            stato = raccolta.stato()
+            stato["da_controllare"][v1["sorgente"]] = v1
+            raccolta.salva_stato(stato)
+            raccolta.imposta_destinazione(nuova)
+            pendente = raccolta.stato()["da_controllare"][v1["sorgente"]]
+            assert pendente["nuovo"] == v1["nuovo"] and pendente["richiede_verifica"]
+            assert not pendente["destinazione"] and pendente["revisione"] != "prima"
+            assert not raccolta.confermabile(pendente, nuova)
+            for proposta in (v1, pendente):
+                try:
+                    raccolta.conferma(proposta)
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("Conferma obsoleta accettata")
+            correzioni.assert_not_called()
+            trasferimenti.assert_not_called()
+
+            verificata = dict(v1, destinazione=os.path.join(nuova, v1["nuovo"]))
+            verificata.pop("revisione")
+            with patch.object(raccolta, "esamina", return_value=([], [verificata])):
+                raccolta.raccogli(nuova, log=lambda _: None)
+            corrente = raccolta.stato()["da_controllare"][v1["sorgente"]]
+            assert raccolta.confermabile(corrente, nuova)
+            assert corrente["revisione"] != "prima" and not corrente.get("richiede_verifica")
+            assert raccolta.gestisci_risposte(["racc:ok:old"]) == 0
+            trasferimenti.reset_mock()
+            raccolta.conferma(corrente)
+            assert trasferimenti.call_args.args[0] == [corrente]
+            assert os.path.isfile(v1["sorgente"]) and not os.path.exists(v1["destinazione"])
+
+
+def prova_cambio_destinazione_non_interferisce_con_raccolta_attiva():
+    with tempfile.TemporaryDirectory() as d:
+        config = {"raccolta_destinazione": d}
+        with patch.object(raccolta.impostazioni, "carica", return_value=config), \
+                patch.object(raccolta.impostazioni, "imposta") as imposta:
+            with raccolta._in_corso:
+                try:
+                    raccolta.imposta_destinazione(os.path.join(d, "altra"))
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("Destinazione cambiata durante un trasferimento")
+            imposta.assert_not_called()
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -946,4 +1008,6 @@ if __name__ == "__main__":
     prova_ammissione_priorita_streaming()
     prova_ammissione_priorita_gioco()
     prova_raccolta_rispetta_prenotazione()
-    print("32 prove Raccolta superate")
+    prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
+    prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
+    print("34 prove Raccolta superate")

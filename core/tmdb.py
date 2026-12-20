@@ -248,7 +248,8 @@ def _season_episodes(payload, season):
         if number in episodes and episodes[number]["id"] != eid:
             return []
         episodes[number] = e
-    return list(episodes.values())
+    result = list(episodes.values())
+    return result if _identities_agree([], result, "episode_number") else []
 
 
 def _official_title(episode):
@@ -271,10 +272,33 @@ def _fill_requested_titles(episodes, alternative, requested):
 
 
 def _identities_agree(current, candidate, number_key):
-    """Reject supplemental data that disagrees with a known numbered identity."""
-    known = {item.get(number_key): item.get("id") for item in current}
-    return all(item.get(number_key) not in known
-               or known[item.get(number_key)] == item.get("id") for item in candidate)
+    """Require a one-to-one mapping between provider IDs and numbering."""
+    by_number, by_id = {}, {}
+    for item in (*current, *candidate):
+        number, identity = item.get(number_key), item.get("id")
+        minimum = 0 if number_key == "season_number" else 1
+        if type(number) is not int or number < minimum or type(identity) is not int or identity < 1:
+            return False
+        if (number in by_number and by_number[number] != identity
+                or identity in by_id and by_id[identity] != number):
+            return False
+        by_number[number] = identity
+        by_id[identity] = number
+    return True
+
+
+def _merge_verified_numbers(current, candidate, number_key):
+    """Keep established metadata; append only verified new numbered identities."""
+    if not _identities_agree(current, candidate, number_key):
+        return current
+    known = {item[number_key] for item in current}
+    result = list(current)
+    for item in candidate:
+        number = item[number_key]
+        if number not in known:
+            result.append(item)
+            known.add(number)
+    return result
 
 
 def _complete_requested_episodes(path, season, episodes, requested, recover_titles=False):
@@ -290,20 +314,18 @@ def _complete_requested_episodes(path, season, episodes, requested, recover_titl
         return episodes
     fresh = _season_episodes(_verification_data(path), season)
     if fresh and _identities_agree(episodes, fresh, "episode_number"):
-        if not contains(episodes):
-            episodes = _fill_requested_titles(fresh, episodes, requested) if recover_titles else fresh
-        elif recover_titles:
+        if recover_titles:
             episodes = _fill_requested_titles(episodes, fresh, requested)
+        episodes = _merge_verified_numbers(episodes, fresh, "episode_number")
     if complete(episodes) or lingua_tmdb() == "en-US":
         return episodes
     alternative = _season_episodes(_verification_data(path, language="en-US"), season)
-    by_number = {e.get("episode_number"): e for e in episodes}
-    # Reject the entire alternative if overlapping numbers identify different episodes.
+    # Reject the entire alternative if numbered identities conflict in either direction.
     if not _identities_agree(episodes, alternative, "episode_number"):
         return episodes
     if recover_titles:
         episodes = _fill_requested_titles(episodes, alternative, requested)
-    return episodes + [e for e in alternative if e["episode_number"] not in by_number]
+    return _merge_verified_numbers(episodes, alternative, "episode_number")
 
 
 def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False):
@@ -317,22 +339,19 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     if not d or ((id_tmdb is not None or episodi_richiesti) and d.get("id") != sid):
         return None
     requested = episodi_richiesti or {}
-    if requested and not set(requested).issubset({st.get("season_number") for st in d.get("seasons") or []}):
-        fresh = _verification_data(f"/tv/{sid}")
-        if (fresh and fresh.get("id") == sid
-                and _identities_agree(d.get("seasons") or [], fresh.get("seasons") or [], "season_number")):
-            d = fresh
     seasons = d.get("seasons") or []
+    if requested and not set(requested).issubset({st.get("season_number") for st in seasons}):
+        fresh = _verification_data(f"/tv/{sid}")
+        if fresh and fresh.get("id") == sid:
+            seasons = _merge_verified_numbers(seasons, fresh.get("seasons") or [], "season_number")
     if (requested and lingua_tmdb() != "en-US"
             and not set(requested).issubset({st.get("season_number") for st in seasons})):
         alternative = _verification_data(f"/tv/{sid}", language="en-US") or {}
         if alternative.get("id") == sid:
-            by_number = {st.get("season_number"): st for st in seasons}
             candidates = alternative.get("seasons") or []
             if _identities_agree(seasons, candidates, "season_number"):
-                seasons = seasons + [st for st in candidates if st.get("season_number") in requested
-                                     and st["season_number"] not in by_number and type(st.get("id")) is int
-                                     and st["id"] > 0]
+                seasons = _merge_verified_numbers(
+                    seasons, [st for st in candidates if st["season_number"] in requested], "season_number")
     episodi = []
     for st in seasons:
         n = st.get("season_number")

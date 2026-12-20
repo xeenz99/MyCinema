@@ -117,6 +117,53 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertIn(("/tv/100", {"durata": tmdb.DURATA_VERIFICA}), calls)
         self.assertIn(("/tv/100/season/2", {"language": "en-US", "durata": tmdb.DURATA_VERIFICA}), calls)
 
+    def test_partial_refresh_preserves_verified_seasons_episodes_and_titles(self):
+        first = {"id": 10, "season_number": 1}
+        second = {"id": 20, "season_number": 2}
+        def episode(season, n):
+            return {"id": season * 100 + n, "season_number": season,
+                    "episode_number": n, "name": f"Title {season}/{n}"}
+
+        def api(path, **params):
+            fresh = "durata" in params
+            if path == "/tv/100":
+                return {"id": 100, "name": "Example", "seasons": [second] if fresh else [first]}
+            if path == "/tv/100/season/1":
+                numbers = range(7, 13) if fresh else range(1, 7)
+                return dict(first, episodes=[episode(1, n) for n in numbers])
+            if path == "/tv/100/season/2":
+                return dict(second, episodes=[episode(2, n) for n in range(1, 13)])
+            raise AssertionError(path)
+
+        with (patch.object(tmdb, "chiama", side_effect=api),
+              patch.object(tmdb, "lingua_tmdb", return_value="en-US")):
+            result = tmdb.scheda_serie("Example", id_tmdb=100,
+                                      episodi_richiesti={1: set(range(1, 13)), 2: {1}})
+        self.assertEqual(result["stagioni_dichiarate"], [1, 2])
+        self.assertEqual(media._episodi_online(result), {1: set(range(1, 13)), 2: set(range(1, 13))})
+        self.assertEqual({(e["season"], e["number"]): e["name"]
+                          for e in result["_embedded"]["episodes"]},
+                         {(st, n): f"Title {st}/{n}" for st in (1, 2) for n in range(1, 13)})
+
+    def test_refresh_rejects_reused_provider_identity_at_another_number(self):
+        season = {"id": 10, "season_number": 1}
+        first = {"id": 101, "episode_number": 1, "season_number": 1, "name": "One"}
+        def api(path, **params):
+            fresh = "durata" in params
+            if path == "/tv/100":
+                return {"id": 100, "name": "Example",
+                        "seasons": [dict(season, season_number=2)] if fresh else [season]}
+            if path == "/tv/100/season/1":
+                return dict(season, episodes=[dict(first, episode_number=2)] if fresh else [first])
+            raise AssertionError(path)
+
+        with (patch.object(tmdb, "chiama", side_effect=api),
+              patch.object(tmdb, "lingua_tmdb", return_value="en-US")):
+            result = tmdb.scheda_serie("Example", id_tmdb=100, episodi_richiesti={1: {2}, 2: {1}})
+        self.assertEqual(result["stagioni_dichiarate"], [1])
+        self.assertEqual(media._episodi_online(result), {1: {1}})
+        self.assertEqual(result["_embedded"]["episodes"][0]["name"], "One")
+
     def test_collection_recovers_only_same_series_alternative_season(self):
         season1 = {"id": 10, "season_number": 1}
         season2 = {"id": 20, "season_number": 2}

@@ -87,6 +87,31 @@ class ProveNuovoTentativoChiusura(unittest.TestCase):
             self.assertFalse(self.prova_arresto(True, salvataggio=False))
 
 
+class ProveDiagnosticaGiro(unittest.TestCase):
+    def test_phase_is_persisted_before_navigation_and_after_return(self):
+        import ast
+        import tempfile
+        from pathlib import Path
+        sorgente = (Path(QUI).parent / "MyCinema.py").read_text(encoding="utf-8")
+        metodo = next(n for n in ast.parse(sorgente).body
+                      if isinstance(n, ast.FunctionDef) and n.name == "giro_di_prova")
+        spazio = dict(os=os, sys=sys)
+        exec(compile(ast.Module(body=[metodo], type_ignores=[]), "MyCinema.py", "exec"), spazio)
+        app = mock.Mock()
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"MYCINEMA_FOTO_RAPIDO": "1"}):
+            fasi = Path(d) / "fasi.txt"
+            def naviga(_):
+                self.assertIn("1:pagina:start", fasi.read_text(encoding="utf-8"))
+                self.assertNotIn("returned", fasi.read_text(encoding="utf-8"))
+            app.vai.side_effect = naviga
+            spazio["giro_di_prova"](app, d)
+            passo = app.after.call_args.args[1]
+            passo()
+            self.assertIn("1:pagina:returned", fasi.read_text(encoding="utf-8"))
+            # Close the real error stream captured by the callback.
+            next(c.cell_contents for c in app.report_callback_exception.__closure__\n                 if hasattr(c.cell_contents, "close")).close()
+
+
 class ProveCicloVita(unittest.TestCase):
     def test_annulla_ui_worker_error_and_shutdown(self):
         for errore, chiudi in ((None, False), (OSError("collision"), False),

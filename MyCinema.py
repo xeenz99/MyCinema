@@ -1448,6 +1448,12 @@ def giro_di_prova(app, cartella):
     os.makedirs(cartella, exist_ok=True)
     errori = open(os.path.join(cartella, "errori.txt"), "w", encoding="utf-8")
 
+    def fase(nome):
+        # Fixed phase names only; never log media paths or credentials.
+        with open(os.path.join(cartella, "fasi.txt"), "a", encoding="utf-8") as f:
+            f.write(nome + "\n")
+            f.flush()
+
     def segnala(exc, val, tb):
         if not errori.closed:
             errori.write("".join(traceback.format_exception(exc, val, tb)) + "\n")
@@ -1494,7 +1500,10 @@ def giro_di_prova(app, cartella):
         # Il controllo di sicurezza può trovare un worker ancora attivo al primo
         # tentativo. In prova automatica riprovo senza mostrare finestre modali:
         # l'app si chiude soltanto quando il normale arresto protetto riesce.
+        fase("shutdown:start")
         if app._ferma_lavori():
+            fase("shutdown:ok")
+            errori.close()
             if app.icona:
                 app.icona.chiudi()
             app.destroy()
@@ -1509,12 +1518,12 @@ def giro_di_prova(app, cartella):
 
     def passo():
         if stato["i"] >= len(passi):
-            errori.close()
             chiudi_prova()
             return
         tipo, val = passi[stato["i"]]
         stato["i"] += 1
         attesa = 1800
+        fase(f"{stato['i']}:{tipo}:start")
         try:
             if tipo == "tema":
                 app.applica_tema(val)
@@ -1544,10 +1553,13 @@ def giro_di_prova(app, cartella):
                 attesa = 12000
             elif tipo == "libreria_demo":
                 pg = app.pagine["sincronizza"]
+                fase("demo:settings")
                 impostazioni.imposta("cartella_media", pg.pc.get())
                 from core import visti
                 for st, ep in ((1, 1), (1, 3), (1, 4)):   # visti (il 3 e il 4 senza file: non devono risultare mancanti)
+                    fase("demo:watched")
                     visti.segna("Breaking Bad", st, ep, True)
+                fase("demo:navigate")
                 app.vai("libreria")
                 from ui.pagine_media import archivio
                 arc = archivio(app)
@@ -1555,7 +1567,9 @@ def giro_di_prova(app, cartella):
                 arc.attivita = {"visti": [], "prossimi": [], "continua": [
                     {"tipo": "episodio", "serie": "Breaking Bad", "stagione": 1, "episodio": 2, "titolo": "Il gatto è nel sacco",
                      "percorso": "", "percentuale": 40, "minuti_restanti": 28}]}
+                fase("demo:load")
                 arc.carica()
+                fase("demo:load-returned")
                 attesa = 25000
             elif tipo == "chiudi_finestre":
                 fin = getattr(app, "_finestra_prova", None)
@@ -1566,6 +1580,7 @@ def giro_di_prova(app, cartella):
                 app.imposta_barra(not app.barra_compatta, salva=False)
         except Exception:
             segnala(*sys.exc_info())
+        fase(f"{stato['i']}:{tipo}:returned")
         app.after(attesa, lambda: (foto(f"{stato['tema']}_{tipo}_{val}"), app.after(200, passo)))
     app.after(3000, passo)
 
@@ -1591,5 +1606,14 @@ if __name__ == "__main__":
             logging.warning("L'avviatore è tornato a questa versione perché la %s non partiva", scartata)
     app.after(5000, _segnala_avvio_launcher)
     if os.environ.get("MYCINEMA_FOTO"):
-        giro_di_prova(app, os.environ["MYCINEMA_FOTO"])
-    app.mainloop()
+        import faulthandler
+        cartella_foto = os.environ["MYCINEMA_FOTO"]
+        giro_di_prova(app, cartella_foto)
+        with open(os.path.join(cartella_foto, "stack.txt"), "w", encoding="utf-8") as stack:
+            faulthandler.dump_traceback_later(120, repeat=True, file=stack)
+            try:
+                app.mainloop()
+            finally:
+                faulthandler.cancel_dump_traceback_later()
+    else:
+        app.mainloop()

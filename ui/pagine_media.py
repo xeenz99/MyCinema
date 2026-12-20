@@ -1882,13 +1882,33 @@ class PaginaRaccolta(ctk.CTkFrame):
 
     def _annulla(self, o):
         from core import raccolta
-        try:
-            raccolta.annulla(o)
-            self.app.stato("Annullato: " + o["nuovo"])
-        except OSError as exc:
-            messagebox.showerror(APP, f"Non riesco a rimetterlo a posto: {exc}")
-        self.mostra()
-        archivio(self.app).carica()
+        if self.lavorando or self.app._chiusura.is_set():
+            return
+        self.lavorando = True
+        self.l_stato.configure(text="Verifica e ripristino del file…")
+
+        def finito(errore):
+            if self.app._chiusura.is_set() or not self.winfo_exists():
+                return
+            self.lavorando = False
+            if errore is None:
+                self.app.stato("Annullato: " + o["nuovo"])
+            else:
+                messagebox.showerror(APP, f"Non riesco a rimetterlo a posto: {errore}")
+            self.mostra()
+            archivio(self.app).carica()
+
+        def lavora():
+            errore = None
+            try:
+                raccolta.annulla(o)
+            except Exception as exc:
+                logging.exception("annullamento raccolta")
+                errore = str(exc)
+            if not self.app._chiusura.is_set():
+                self.after(0, lambda: finito(errore))
+
+        ciclo_vita.avvia_thread(self.app, self.app._chiusura, lavora, nome="raccolta-annulla")
 
     def _lavora(self, fn, testo):
         if self.lavorando or self.app._chiusura.is_set():

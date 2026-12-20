@@ -84,3 +84,6 @@ A9 repeated Windows comparison at 4975b82: 55 missing/53 extra arcs again. Missi
 
 
 A9 baseline repeat at 4bc0165: identical IDs/outcomes, one missing and seven extra arcs exclusively in sfondo.py listener (211–225). Existing real socket test waits for callback but does not assert shutdown success; listener timing is a plausible contributor. Added deterministic timeout then OSError listener regression and explicit shutdown assertion in prove_istanza_unica.py. Existing lifecycle map covers this module. Pending targeted Windows test and repeated baseline; no claim of stable coverage yet. DB/backup differences remain unresolved. No workflow/gate changes or activation; 8/12.
+
+
+Windows faa631a: targeted listener exception regression passed (0.059s); repeated baseline still differs only in sfondo.py (missing 211→-210 and 223→224; extra 214→222). Added deterministic early-stop listener test to cover 211→-210. Remaining raw exception arcs require investigation; no stability claim. Next run targeted new test then baseline repeat. No gate/workflow changes. 8/12.

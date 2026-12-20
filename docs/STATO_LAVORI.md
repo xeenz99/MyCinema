@@ -115,7 +115,8 @@ Windows 60dbc7a candidate comparison: IDs/outcomes matched, core arcs differed (
 
 ### Active checkpoint — conditional A9–A12
 
-## Optimization limits — approved 2026-12-20
-Reliability and security take priority over speed. A9–A12 resume conditionally: A9 finish existing validation only; retain duplicates if equivalence is not demonstrated. A10 only address concrete retry problems; A11 only useful error diagnostics; A12 only significant measured savings without added risk. Final reliability audit mandatory. Maximum 2–3 interventions per V; read relevant slices only, update affected entries and active checkpoint, never reorganize the roadmap routinely. Do not reopen validated work without concrete evidence. Maximum two corrective attempts per nonessential optimization, then suspend it; real defects and security issues are exempt from that cap. Stop optimization without measurable benefit or with disproportionate complexity or reliability risk. Preserve all mandatory tests, thresholds and gates; no exclusions without evidence and explicit approval. Keep Sol Instant; minimize calls and CI polling. No merge or release authorization.
-
-A1–A8 complete in experimental scope; A9 40%, overall 8/12. Last mandatory CI [50562384961](https://github.com/xeenz99/MyCinema/actions/runs/50562384961) passed, 3 successful and 4 skipped. Candidate coverage mismatch 49 missing/53 extra; no exclusions. Next: verify module-owned archive cleanup with focused regression, then assess existing comparison evidence within approved limits. Security S1–S10 after final audit.
+Branch: chatgpt/ottimizzazione-prove. Shared limits and user-only model selection: AGENTS.md.
+A1–A8 implemented in experimental scope; A9 estimated 40%, overall 8/12 implemented. No deduplication activation. Candidate coverage mismatch 49 missing/53 extra.
+Completed: 196b95b1411ccc2f3637578b28d6d75e0b565800 adds focused backup archive ownership regression (owned, sibling prefix, external, missing connection/path); not executed yet. Existing map covers module-owned archive cleanup.
+Validation: prior mandatory CI [50562384961](https://github.com/xeenz99/MyCinema/actions/runs/50562384961) passed, 3 successful and 4 skipped; new commit CI not checked yet. Local worktree unavailable.
+Next: check new CI and assess whether remaining paired coverage validation is justified under approved limits; retain duplicates if equivalence is not demonstrated. Security S1–S10 after final audit. No merge or release.

@@ -1901,7 +1901,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         def lavora():
             errore = None
             try:
-                raccolta.annulla(o)
+                raccolta.annulla(o, stop=self.app._chiusura)
             except Exception as exc:
                 logging.exception("annullamento raccolta")
                 errore = str(exc)

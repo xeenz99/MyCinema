@@ -1,5 +1,5 @@
 # MyCinema — development agents (Codex and Claude)
-Check revisions of AGENTS.md and this file at startup and V/v/continua; read changed or relevant sections only, or reread after context loss. Shared rules take precedence.
+Apply AGENTS.md, including its revision checks and model-choice rule.
 ## Equivalent development role
 - Both agents follow the same roadmap, authorized branches, implementation, testing, review, release and checkpoint requirements. No agent-specific shortcuts or ownership assumptions. Respect active assignments and independent-review requirements; reconcile handoffs before editing.
 - Use available tools appropriate to the task; disclose unavailable capabilities and unverified results. Recover pending work before starting new work, without overwriting another agent's changes.

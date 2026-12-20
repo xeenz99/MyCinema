@@ -1,5 +1,5 @@
 # MyCinema — ChatGPT-specific rules
-Check revisions of this file and AGENTS.md at startup and V/v/continua; reread changed or relevant sections only, or after context loss. Shared rules take precedence.
+Apply AGENTS.md, including its revision checks and model-choice rule.
 ## Context and reporting
 - Explain in beginner-friendly Italian; distinguish implemented, executed and validated work. Include actual commit links, blockers and CI run links/status/classification (use «Controllo obbligatorio» for mandatory checks); distinguish skipped from passed jobs.
 - Show audit and overall progress when applicable; count only validated blocks; distinguish measured completion from estimates and suspended work. Status: 🟢 completed, 🟡 in progress, 🔴 blocker, ⚪ not started, ⏳ external wait, ⏸️ suspended.

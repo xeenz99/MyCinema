@@ -1,11 +1,11 @@
 # MyCinema — agent rules
-## Development agents
-- Codex and Claude must check revisions of [AGENTS-DEV.md](AGENTS-DEV.md) at startup and V/v/continua and read changed or relevant sections, or reread after context loss; same development responsibilities, tool-specific differences only. Claude also reads CLAUDE.md when present.
+## Agent-specific rules
+- Codex/Claude: [AGENTS-DEV.md](AGENTS-DEV.md), with the same development responsibilities and tool-specific differences only; Claude also reads CLAUDE.md when present. ChatGPT: [AGENTS-CHATGPT.md](AGENTS-CHATGPT.md). Check applicable revisions at startup and V/v/continua; read changed/relevant sections or reread after context loss. Shared rules take precedence.
 ## Model choice
 - The user alone selects models and reasoning effort for every agent. Never change either autonomously or prescribe a mandatory model; request explicit approval if a change is needed. Session resets must preserve the user's selection.
 ## Resume/context
 - V/v/continua: fetch origin; check AGENTS.md, ROADMAP.md, docs/STATO_LAVORI.md revisions. Respect the assigned operational branch; compare with hardening/stabilita-1.7.x when relevant, without automatic branch switching or merging and without overwriting pending work or newer authorized checkpoints. Read active checkpoint, roadmap index and relevant lot details only (ROADMAP-PROVE.md for tests, ROADMAP-SICUREZZA.md for security, ROADMAP.md for application); history on demand. Reuse context/evidence; reread changed sections or after context loss. Files >400 lines: rg/grep and relevant slices.
-- Next batch (max 2–3 items), checkpoint, stop/reset; earlier on quota, blocker, decision or completion. Concise Italian replies; no narration/repetition. Operational AI docs in concise technical English; preserve original UI labels, identifiers and historical records.
+- Next batch (max 2–3 items), checkpoint, stop/reset; earlier on quota, blocker, decision or completion. Concise Italian replies; no narration/repetition. Use concise technical English for operational docs, new technical comments, test descriptions and commit messages where useful; preserve UI labels, existing identifiers and historical records. Avoid cosmetic legacy renames or translations.
 - For code discovery, consult MAPPA_PROGETTO.md relevant rows only; verify current paths/callers. Update affected rows when architecture changes.
 ## Command output
 - Prefer bounded, structured output: `git status --short --branch`, `git log -5 --oneline`, `git diff --stat` then relevant path diffs; inspect staged/untracked changes separately. Expand scope for reviews/security or ambiguous results. Use `rg -l` then targeted matches/context; avoid recursive dumps and repeated unchanged reads.

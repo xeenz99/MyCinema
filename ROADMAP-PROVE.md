@@ -93,3 +93,6 @@ Windows b5bbaf6: early-stop test passed (0.058s); repeated baseline still differ
 
 
 Windows 60dbc7a: receive-timeout regression passed (0.060s). Two unchanged full baseline executions matched all 19,542 measured core arcs, with no missing/extra arcs and matching test IDs/outcomes. This is one matched pair, not proof of permanent stability. Repeat-baseline mode returns before candidate comparison; next run --compare --coverage without --repeat-baseline. Deduplication remains disabled.
+
+
+Windows 60dbc7a candidate comparison: IDs/outcomes matched, core arcs differed (49 missing, 53 extra). Missing: archivio_db 25, backup 16, other 8. Static review: archivio_db retains process-global connection/cache/path; path switches flush pending writes and checkpoint WAL. Backup and restore tests use module-scoped temporary LOCALAPPDATA, and restore mocks archive closure in setUp. Cross-module state is a hypothesis, not confirmed causation. Next inspect cleanup ordering and add isolated regression for database path transitions; retain original gates and dedup disabled. No local execution required for static review.

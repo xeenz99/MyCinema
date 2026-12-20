@@ -293,7 +293,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertIn("MB di", passi[-1][1])
 
     def test_backup_automatico_mai_due_insieme(self):
-        sorgente = open(os.path.join(os.path.dirname(QUI), "MyCinema.py"), encoding="utf-8").read()
+        sorgente = (Path(QUI).parent / "MyCinema.py").read_text(encoding="utf-8")
         self.assertIn('any(v["testo"].startswith("Backup") for v in attivita.adesso()[0])', sorgente)
 
     def test_backup_non_gira_in_modalita_sfondo(self):

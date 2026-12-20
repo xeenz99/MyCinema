@@ -413,9 +413,12 @@ class PaginaSincronizza(ctk.CTkFrame):
                     if automatico:
                         self.scrivi("Sincronizzazione automatica…")
                     from core import attivita
-                    with attivita.lavoro("Telefono: confronto e copio i file nuovi"):
+                    with attivita.lavoro("Telefono: confronto e copio i file nuovi") as lav:
+                        def progresso(a):
+                            attivita.dettaglio(lav, str(a["n"]), a["byte"] / max(1, a["tot_byte"]))
+                            self._avanzamento(a)
                         esito_sync = sincronizza.sincronizza(ser, self.pc.get(), self.tel.get(), self.specchio.get(),
-                                                self.scrivi, self._avanzamento, self.stop,
+                                                self.scrivi, progresso, self.stop,
                                                 controlla_altrove=self.altrove.get(), ordina=self.ordina.get(),
                                                 titoli=self.titoli.get(), ordina_pc=self.ordina_pc.get(),
                                                 seriali_extra=sincronizza.altre_strade(ser) if self.doppia.get()
@@ -797,8 +800,9 @@ class App(ctk.CTk):
                 from core import attivita, impostazioni as _imp, streaming as _st
                 if not _st.token_disponibile() or coordinatore.occupato(self, ignora="Jellyfin: controllo"):
                     return
-                with attivita.lavoro("Jellyfin: controllo dove sono le sigle"):
-                    n = _st.correggi_sigle(logging.info, stop=self._chiusura)
+                with attivita.lavoro("Jellyfin: controllo dove sono le sigle") as lav:
+                    n = _st.correggi_sigle(logging.info, stop=self._chiusura,
+                                          avanzamento=lambda testo: attivita.dettaglio(lav, testo))
                 if self._chiusura.is_set():
                     return
                 if n:

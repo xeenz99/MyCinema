@@ -669,7 +669,7 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
         with attivita.lavoro(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
                              f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)") as lav:
             def av(f, t, i=i, lav=lav):
-                attivita.dettaglio(lav, f"{f / max(t, 1):.0%}")
+                attivita.dettaglio(lav, f"{f / max(t, 1):.0%}", frazione=f / max(t, 1))
                 if avanzamento:
                     avanzamento(i, len(voci), f, t)
             ok = trasferisci(v, log, av, stop=stop, app=app,

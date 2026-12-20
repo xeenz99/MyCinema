@@ -2007,7 +2007,20 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (!sid || stato.sid !== sid || stato.chiuso || stato.riprovaInCorso || stato.cambioEpisodio) return;
     if (destinazione != null && vaiAlSecondo(destinazione, riprendi, true)) return;
     if (!video.seeking) pingaPosizione();
-    if (riprendi && !video.ended) video.play().catch(() => {});
+    if (riprendi && !video.ended) {
+      if (!video.seeking) video.play().catch(() => {});
+      else {
+        const ripresa = () => {
+          if (video.seeking) return;
+          video.removeEventListener("seeked", ripresa);
+          if (stato.sid === sid && !stato.chiuso && !stato.inSeek &&
+              !stato.riprovaInCorso && !stato.cambioEpisodio &&
+              stato.riproduciInAttesa && !video.error && !video.ended)
+            video.play().catch(() => {});
+        };
+        video.addEventListener("seeked", ripresa, {signal: eventiSeek.signal});
+      }
+    }
   };
   stato.fermaEventiSeek = () => {
     riprendiDopoSeek = null;

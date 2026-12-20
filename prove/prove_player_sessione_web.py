@@ -646,6 +646,21 @@ assert.deepEqual(spostamenti, [60,120]);
 assert.equal(video.paused, true);
 assert.equal(riprese, 3);
 
+// A native asynchronous seek must finish before playback resumes.
+video.paused = false;
+let completamento;
+video.addEventListener = (n,f) => { if(n === "seeked") completamento = f; };
+video.removeEventListener = () => {};
+giu(10); vaiAlSecondo(130); video.seeking = true; su(10);
+assert.equal(riprese, 3);
+completamento();
+assert.equal(riprese, 3);
+video.seeking = false;
+completamento();
+assert.equal(riprese, 4);
+video.paused = true;
+spostamenti.pop();
+
 // A single input without an active pointer (keyboard or late touch input)
 // must not seek within the discarded HLS segments.
 stato.info.modalita = "conversione"; stato.offset = 100;

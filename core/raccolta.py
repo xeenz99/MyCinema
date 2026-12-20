@@ -190,7 +190,7 @@ def nuovi(destinazione, s=None, adesso=None):
 
 
 # --------------------------------------------------------------------------- riconoscimento
-def esamina(destinazione, s=None, adesso=None):
+def esamina(destinazione, s=None, adesso=None, stop=None):
     """Riconosce i file nuovi. Restituisce (pronti, da_controllare) come liste di voci:
     {"sorgente", "rel", "cartella", "modo", "nuovo", "destinazione", "stato", "motivo", "tipo", "dimensione"}."""
     s = s or stato()
@@ -237,8 +237,8 @@ def esamina(destinazione, s=None, adesso=None):
                 motivo = controlla_contenuto(p, voce, v, trovato if v["tipo"] == "film" else None)
                 if motivo:
                     voce.update(stato=media.CONTROLLARE, motivo=motivo)
-            if voce["stato"] == media.SICURO and os.path.exists(voce["destinazione"]):
-                if os.path.getsize(voce["destinazione"]) == dim:
+            if voce["stato"] == media.SICURO and os.path.lexists(voce["destinazione"]):
+                if _file_identici(p, voce["destinazione"], stop):
                     voce["gia_presente"] = True
                 else:
                     voce.update(stato=media.CONTROLLARE, motivo="c'è già un file con lo stesso nome (ma diverso)")
@@ -294,6 +294,51 @@ def _interrotto(stop):
     return stop is not None and stop.is_set()
 
 
+def _impronta(percorso):
+    st = os.stat(percorso)
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _immutato(percorso, impronta):
+    try:
+        return _impronta(percorso) == impronta
+    except OSError:
+        return False
+
+
+def _file_identici(da, a, stop=None):
+    """Confronta anche i byte, non solo il peso; fallisce se i file cambiano."""
+    try:
+        prima, altra = _impronta(da), _impronta(a)
+        if prima[2] != altra[2]:
+            return False
+        with open(da, "rb") as fi, open(a, "rb") as fo:
+            while not _interrotto(stop):
+                blocco = fi.read(8 * 1024 * 1024)
+                if blocco != fo.read(8 * 1024 * 1024):
+                    return False
+                if not blocco:
+                    return not _interrotto(stop) and _immutato(da, prima) and _immutato(a, altra)
+    except OSError:
+        pass
+    return False
+
+
+def _pubblica_senza_sovrascrivere(da, a):
+    """Pubblicazione atomica del nome finale, senza sostituire un file concorrente."""
+    if os.name == "nt":
+        os.rename(da, a)  # su Windows fallisce se a esiste
+    else:
+        # POSIX rename può sovrascrivere: link crea invece il nome solo se libero.
+        os.link(da, a)
+        try:
+            os.unlink(da)
+        except OSError:
+            # Il nome finale è già stato pubblicato. Non riprovare né toccarlo.
+            return False
+    return True
+
+
 def _temporaneo_interrotto(percorso):
     """Marca il temporaneo come abbandonato: il prossimo avvio può riprenderlo subito."""
     try:
@@ -309,22 +354,37 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
     da, a = voce["sorgente"], voce["destinazione"]
     if _interrotto(stop):
         return False
+    try:
+        originale = _impronta(da)
+    except OSError:
+        return False
+    if originale[2] != voce["dimensione"] or os.path.normcase(os.path.abspath(da)) == os.path.normcase(os.path.abspath(a)):
+        return False
     if voce.get("gia_presente"):
+        try:
+            presente = _impronta(a)
+        except OSError:
+            return False
+        if not _file_identici(da, a, stop) or not _immutato(da, originale) or not _immutato(a, presente):
+            log(f"  file diverso o cambiato, conservato: {voce['rel']}")
+            return False
         if voce["modo"] == "sposta":
             if _interrotto(stop):
                 return False
             try:
                 os.remove(da)
             except OSError:
-                pass
+                return False
         return True
+    if os.path.lexists(a):
+        log(f"  destinazione già presente, conservati entrambi: {voce['rel']}")
+        return False
     os.makedirs(os.path.dirname(a), exist_ok=True)
     if voce["modo"] == "sposta" and _stesso_disco(da, a):
-        if _interrotto(stop):
+        if _interrotto(stop) or not _immutato(da, originale):
             return False
         try:
-            os.replace(da, a)
-            return True
+            return _pubblica_senza_sovrascrivere(da, a)
         except OSError as exc:
             log(f"  saltato ({exc.strerror or exc}): {voce['rel']}")
             return False
@@ -338,10 +398,12 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         if eta < 120:
             log(f"  copia già in corso, la lascio finire: {voce['rel']}")
             return False
-        pronto = os.path.getsize(tmp) == voce["dimensione"]
+        pronto = os.path.getsize(tmp) == voce["dimensione"] and _file_identici(da, tmp, stop)
     except OSError:
         pronto = False
-    if not pronto:   # copia (se una copia completa è già lì da un giro prima, non la rifaccio)
+    if _interrotto(stop):
+        return False
+    if not pronto:   # riutilizza un temporaneo completo solo se i byte corrispondono
         try:
             with open(da, "rb") as fi, open(tmp, "wb") as fo:
                 fatti = 0
@@ -360,6 +422,9 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
                     if _interrotto(stop):
                         interrotto = True
                         break
+                if not interrotto:
+                    fo.flush()
+                    os.fsync(fo.fileno())
             if interrotto:
                 return _temporaneo_interrotto(tmp)
             if os.path.getsize(tmp) != voce["dimensione"]:
@@ -377,15 +442,29 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
             pass
     if _interrotto(stop):
         return _temporaneo_interrotto(tmp)
+    try:
+        verificata = _impronta(tmp)
+    except OSError:
+        return False
+    if not _file_identici(da, tmp, stop) or not _immutato(da, originale) or not _immutato(tmp, verificata):
+        log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
+        return _temporaneo_interrotto(tmp)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
-        if _interrotto(stop):
+        if _interrotto(stop) or not _immutato(da, originale) or not _immutato(tmp, verificata):
             return _temporaneo_interrotto(tmp)
         try:
-            os.replace(tmp, a)
+            if not _pubblica_senza_sovrascrivere(tmp, a):
+                return False
             break
+        except FileExistsError:
+            log(f"  destinazione comparsa durante la copia, conservati entrambi: {voce['rel']}")
+            return _temporaneo_interrotto(tmp)
         except OSError:
+            if os.path.lexists(a):
+                log(f"  destinazione comparsa durante la copia, conservati entrambi: {voce['rel']}")
+                return False
             if stop is not None:
                 stop.wait(2)
             else:
@@ -394,12 +473,18 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         log(f"  copia finita ma il file è ancora in uso: lo rinomino al prossimo giro: {voce['rel']}")
         return False
     if voce["modo"] == "sposta":
-        if _interrotto(stop):
+        # Dopo la rinomina/link il ctime può cambiare; identità, dimensione e mtime no.
+        try:
+            finale = _impronta(a)
+        except OSError:
+            return False
+        if _interrotto(stop) or not _immutato(da, originale) or finale[:4] != verificata[:4]:
             return False
         try:
             os.remove(da)
         except OSError:
             log(f"  copiato ma l'originale è in uso, resta anche lì: {voce['rel']}")
+            return False
     return True
 
 
@@ -482,7 +567,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
     s = stato()
-    pronti, dubbi = esamina(destinazione, s, adesso)
+    pronti, dubbi = esamina(destinazione, s, adesso, stop=stop)
     if _interrotto(stop):
         return [], list(s["da_controllare"].values())
     for d in dubbi:

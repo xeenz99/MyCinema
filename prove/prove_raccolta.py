@@ -136,10 +136,149 @@ def prova_ricontrollo_stabilita_prima_del_trasferimento():
         assert trasferisci.call_args.args[0] == voci[0]
 
 
+def prova_collisione_stessa_dimensione_non_elimina_originale():
+    with tempfile.TemporaryDirectory() as d:
+        sorg = os.path.join(d, "download")
+        dest = os.path.join(d, "libreria")
+        os.makedirs(sorg)
+        os.makedirs(dest)
+        da = os.path.join(sorg, "episodio.mkv")
+        a = os.path.join(dest, "episodio.mkv")
+        with open(da, "wb") as f:
+            f.write(b"AAAA")
+        with open(a, "wb") as f:
+            f.write(b"BBBB")
+        voce = _voce(da, a)
+        voce["gia_presente"] = True  # classificazione ormai obsoleta
+        assert not raccolta.trasferisci(voce, log=lambda _: None)
+        with open(da, "rb") as f:
+            assert f.read() == b"AAAA"
+        with open(a, "rb") as f:
+            assert f.read() == b"BBBB"
+
+        # Anche un trasferimento appena classificato non deve sovrascrivere.
+        voce.pop("gia_presente")
+        with patch.object(raccolta, "_stesso_disco", return_value=True):
+            assert not raccolta.trasferisci(voce, log=lambda _: None)
+        assert os.path.isfile(da)
+        with open(a, "rb") as f:
+            assert f.read() == b"BBBB"
+
+        # La vera copia identica resta recuperabile.
+        with open(a, "wb") as f:
+            f.write(b"AAAA")
+        voce["gia_presente"] = True
+        assert raccolta.trasferisci(voce)
+        assert not os.path.exists(da)
+        with open(a, "rb") as f:
+            assert f.read() == b"AAAA"
+
+        # Lo spostamento normale sullo stesso disco continua a funzionare.
+        os.remove(a)
+        with open(da, "wb") as f:
+            f.write(b"CCCC")
+        with patch.object(raccolta, "_stesso_disco", return_value=True):
+            assert raccolta.trasferisci(_voce(da, a))
+        assert not os.path.exists(da)
+        with open(a, "rb") as f:
+            assert f.read() == b"CCCC"
+
+
+def prova_temporaneo_completo_ma_diverso_viene_ricopiato():
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "episodio.mkv")
+        a = os.path.join(d, "dest", "episodio.mkv")
+        os.makedirs(os.path.dirname(a))
+        tmp = a + ".dd_parziale"
+        with open(da, "wb") as f:
+            f.write(b"nuovo")
+        with open(tmp, "wb") as f:
+            f.write(b"vecch")
+        ora = time.time() - 300
+        os.utime(tmp, (ora, ora))
+        with patch.object(raccolta, "_stesso_disco", return_value=False):
+            assert raccolta.trasferisci(_voce(da, a))
+        with open(a, "rb") as f:
+            assert f.read() == b"nuovo"
+        assert not os.path.exists(da)
+        assert not os.path.exists(tmp)
+
+
+def prova_collisione_durante_copia_e_sorgente_mutata():
+    for collisione in (True, False):
+        with tempfile.TemporaryDirectory() as d:
+            da = os.path.join(d, "episodio.mkv")
+            a = os.path.join(d, "dest", "episodio.mkv")
+            originale = b"x" * (9 * 1024 * 1024)
+            with open(da, "wb") as f:
+                f.write(originale)
+            voce = _voce(da, a)
+            cambiato = False
+
+            def durante_copia(fatti, totale):
+                nonlocal cambiato
+                if cambiato:
+                    return
+                cambiato = True
+                if collisione:
+                    with open(a, "wb") as f:
+                        f.write(b"destinazione altrui")
+                else:
+                    with open(da, "r+b") as f:
+                        f.write(b"y")
+                    ora = time.time() + 10
+                    os.utime(da, (ora, ora))
+
+            with patch.object(raccolta, "_stesso_disco", return_value=False):
+                assert not raccolta.trasferisci(voce, log=lambda _: None, avanzamento=durante_copia)
+            assert cambiato
+            assert os.path.isfile(da)
+            if collisione:
+                with open(a, "rb") as f:
+                    assert f.read() == b"destinazione altrui"
+                with open(da, "rb") as f:
+                    assert f.read() == originale
+            else:
+                assert not os.path.exists(a)
+                with open(da, "rb") as f:
+                    assert f.read(1) == b"y"
+
+
+def prova_collisione_diversa_finisce_da_controllare():
+    with tempfile.TemporaryDirectory() as d:
+        sorg = os.path.join(d, "download")
+        dest = os.path.join(d, "libreria")
+        os.makedirs(sorg)
+        os.makedirs(dest)
+        rel = "episodio.mkv"
+        da, a = os.path.join(sorg, rel), os.path.join(dest, rel)
+        for percorso, dati in ((da, b"AAAA"), (a, b"BBBB")):
+            with open(percorso, "wb") as f:
+                f.write(dati)
+        v = {"rel": rel, "originale": rel, "nuovo": rel, "tipo": "episodio",
+             "stato": raccolta.media.SICURO, "motivo": ""}
+        with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg}]), \
+                patch.object(raccolta, "nuovi", return_value={sorg: {rel: (4, da)}}), \
+                patch.object(raccolta.media, "verifica_nomi", return_value=[v]), \
+                patch.object(raccolta.catalogo, "correzioni", return_value={"conferma": set()}), \
+                patch.object(raccolta, "controlla_contenuto", return_value=""):
+            pronti, dubbi = raccolta.esamina(dest, {"fatti": {}, "ignorati": []})
+            assert not pronti and len(dubbi) == 1
+            assert dubbi[0]["stato"] == raccolta.media.CONTROLLARE
+            with open(a, "wb") as f:
+                f.write(b"AAAA")
+            pronti, dubbi = raccolta.esamina(dest, {"fatti": {}, "ignorati": []})
+            assert not dubbi and len(pronti) == 1 and pronti[0]["gia_presente"]
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
     prova_stop_durante_copia_preserva_originale_e_parziale()
     prova_file_completo_rilevato_durante_altro_download()
     prova_ricontrollo_stabilita_prima_del_trasferimento()
-    print("5 prove Raccolta superate")
+    prova_collisione_stessa_dimensione_non_elimina_originale()
+    prova_temporaneo_completo_ma_diverso_viene_ricopiato()
+    prova_collisione_durante_copia_e_sorgente_mutata()
+    prova_collisione_diversa_finisce_da_controllare()
+    print("9 prove Raccolta superate")

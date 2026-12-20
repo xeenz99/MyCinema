@@ -229,8 +229,17 @@ def _():
     assert os.path.exists(video) and not os.path.exists(arrivo)
     assert raccolta.nuovi(dst) == {}, "annullato: non deve riprenderlo"
     # mentre un giro è in corso (un film grande che si copia) non ne parte un secondo sullo stesso file
+    from core import coordinatore
     with raccolta._in_corso:
-        assert raccolta.raccogli(dst)[0] == []
+        try:
+            raccolta.raccogli(dst)
+        except coordinatore.Occupato:
+            pass
+        else:
+            raise AssertionError("Seconda raccolta non rifiutata")
+    assert not raccolta.in_corso()
+    assert coordinatore.occupato() == "", "Prenotazione non rilasciata"
+    assert raccolta.raccogli(dst)[0] == []
     # una copia completa rimasta da un giro prima (file che era in uso) viene solo rinominata, non rifatta
     d2 = tempfile.mkdtemp()
     sorgente = os.path.join(d2, "film.mkv")

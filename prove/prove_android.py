@@ -64,11 +64,13 @@ function avvia(principale) {
   app.sveglia();
   app.pip();
   app.playerAttivo(true);
+  app.statoRiproduzione(true);
+  app.statoRiproduzione(false);
   app.playerAttivo(false);
   app.cambiaIndirizzo();
   eventi.focus();
   eventi["mycinema-volume-nativo"]();
-  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["playerAttivo", true], ["playerAttivo", false], ["cambiaIndirizzo"], ["stato"], ["stato"]]);
+  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["playerAttivo", true], ["statoRiproduzione", true], ["statoRiproduzione", false], ["playerAttivo", false], ["cambiaIndirizzo"], ["stato"], ["stato"]]);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 """
         with tempfile.TemporaryDirectory() as cartella:
@@ -158,6 +160,46 @@ class ProvaNavigazione {
 """, encoding="utf-8")
             for comando in ([javac, "-d", cartella, str(sorgente), str(prova)],
                             [java, "-cp", cartella, "it.mycinema.app.ProvaNavigazione"]):
+                risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
+                self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+
+    def test_notifica_media_visibile_e_comandi_legati_alla_sessione(self):
+        java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
+        javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")
+        java = shutil.which("java", path=str(java_home)) if java_home else shutil.which("java")
+        if not javac or not java:
+            self.skipTest("JDK non disponibile")
+        sorgente = Path(QUI).parent / "android/app/src/main/java/it/mycinema/app/NotificaMedia.java"
+        with tempfile.TemporaryDirectory() as cartella:
+            prova = Path(cartella) / "ProvaNotificaMedia.java"
+            prova.write_text("""
+package it.mycinema.app;
+
+class ProvaNotificaMedia {
+    static void verifica(boolean valore) {
+        if (!valore) throw new AssertionError();
+    }
+    public static void main(String[] args) {
+        verifica(NotificaMedia.attiva(true, true, true, false)); // normal player or PiP, paused or playing
+        verifica(!NotificaMedia.attiva(false, true, true, false)); // stopped / PiP closed
+        verifica(!NotificaMedia.attiva(true, false, true, false)); // player closed / navigation
+        verifica(!NotificaMedia.attiva(true, true, false, false));
+        verifica(!NotificaMedia.attiva(true, true, true, true));
+        for (String cmd : new String[]{"play", "pause", "indietro", "avanti"}) {
+            verifica(cmd.equals(NotificaMedia.comando("new", "new", cmd)));
+            verifica(NotificaMedia.comando("new", "old", cmd) == null);
+            verifica(NotificaMedia.comando(null, "old", cmd) == null);
+            verifica(NotificaMedia.comando("new", null, cmd) == null);
+        }
+        verifica(NotificaMedia.comando("new", "new", "pausa") == null); // not a toggle
+        verifica(NotificaMedia.comando("new", "new", "prossimo") == null);
+        verifica(NotificaMedia.comando("new", "new", null) == null);
+    }
+}
+""", encoding="utf-8")
+            for comando in ([javac, "-d", cartella, str(sorgente), str(prova)],
+                            [java, "-cp", cartella, "it.mycinema.app.ProvaNotificaMedia"]):
                 risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
 

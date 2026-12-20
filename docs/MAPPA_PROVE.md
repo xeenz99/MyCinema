@@ -12,7 +12,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Library/metadata/search | archivio, catalogo, identificazione_tmdb, stati_locandine, cronologia_copertine, persona, consigli, cerca_globale |
 | Calendar/genres | uscite_extra, generi, generi_italiano |
 | Language | controlla_traduzioni.py (no prove_ prefix), cataloghi_it_en, lingua_client_web |
-| Android/USB copy | android, ripresa_android, visti_telefono; native APK gate separately |
+| Android/USB copy | android (native media session visibility, session-bound notification actions, bridge playback messages), ripresa_android, visti_telefono; native APK gate separately |
 | Backup/restore/data | backup (SQLite handle cleanup, injected failure regression, module-owned archive cleanup, real automatic backup admission, playback and due-state recheck), ripristino (close before temporary-directory cleanup), archivio_db, migrazione, impostazioni |
 | Cleanup/history | pulizia_visti, residui_serie, pulizia_rimandata, statistiche, riposo_minuti |
 | Lifecycle/startup | ciclo_vita (including per-acquisition archive refresh/closure, busy Collection UI recovery, revision-bound phone approval worker, undo caller context and web job callbacks), avvio_windows, launcher, istanza_unica, aggiorna_ora |

@@ -24,8 +24,14 @@ def unisci(cartella, completa):
         return json.loads((cartella / f"risposte-{parte}.json").read_text(encoding="utf-8"))
 
     foto = leggi("schermate")
-    if len(foto["errori_js"]) != 41 or any(foto["errori_js"].values()):
-        raise ValueError("Schermate o controlli JavaScript mancanti/non superati")
+    controlli_js = foto["errori_js"]
+    if len(controlli_js) != 41 or any(controlli_js.values()):
+        falliti = sorted(nome for nome, errori in controlli_js.items() if errori)
+        raise ValueError(
+            f"Schermate o controlli JavaScript mancanti/non superati: "
+            f"{len(controlli_js)}/41 controlli; pagine fallite: "
+            + (", ".join(falliti) or "nessuna tra quelle presenti")
+        )
     if len(foto["player_screenshot"]) != 2:
         raise ValueError("Schermate player mancanti")
     for chiave in ("prova_js_generi", "tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"):

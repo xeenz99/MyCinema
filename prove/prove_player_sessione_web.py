@@ -655,10 +655,14 @@ giu(10); vaiAlSecondo(130); video.seeking = true; su(10);
 assert.equal(riprese, 3);
 completamento();
 assert.equal(riprese, 3);
+// A second drag while the first native seek is pending retains play intent.
+giu(11); vaiAlSecondo(130); su(11);
+assert.equal(riprese, 3);
 video.seeking = false;
 completamento();
 assert.equal(riprese, 4);
 video.paused = true;
+spostamenti.pop();
 spostamenti.pop();
 posizione = 120; // Restore the preceding direct-stream fixture.
 

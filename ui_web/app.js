@@ -2035,7 +2035,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const primo = !puntatoriSeek.size;
     puntatoriSeek.add(ev.pointerId);
     if (primo) { sessioneSeek = stato.sid; stato.inSeek = true; }
-    if (primo && !video.paused && stato.sid && !video.ended) {
+    if (primo && (!video.paused || (video.seeking && stato.riproduciInAttesa)) && stato.sid && !video.ended) {
       riprendiDopoSeek = stato.sid;
       video.pause();
     }

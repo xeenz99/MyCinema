@@ -1642,7 +1642,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
   // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
   const saltaDi = (secondi) => vaiAlSecondo(stato.offset + video.currentTime + secondi);
-  const vaiAlSecondo = (assoluto, riproduci = !video.paused, verificaBuffer = false) => {
+  const vaiAlSecondo = (assoluto, riproduci = !video.paused, verificaBuffer = true) => {
     if (stato.chiuso) return;
     if (stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) {
       stato.seekBloccatoFino = Date.now() + 2500;
@@ -1651,7 +1651,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       stato.timerSeekBloccato = setTimeout(() => { if (!stato.chiuso) aggiornaTempo(); }, 2600);
       return;
     }
-    const seek = destinazioneSeekPlayer(stato, Number(assoluto), verificaBuffer);
+    const seek = destinazioneSeekPlayer(stato, Number(assoluto), !stato.inSeek && verificaBuffer);
     if (!seek) return;
     if (stato.inSeek) {
       // Durante il trascinamento aggiorna solo l'anteprima, senza aprire richieste di segmenti intermedi.
@@ -1662,6 +1662,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       riavviaFlusso(seek.posizione, riproduci);
       return true;
     }
+    // Riprova deve conservare il seek richiesto anche prima del primo fotogramma.
+    // La posizione inviata alla vecchia sessione rimane invece quella confermata.
+    stato.destinazioneSeekInCorso = video.seeking || video.currentTime !== seek.relativo ? seek.posizione : null;
+    if (!stato.riproduzioneIniziata) stato.posizioneInAttesa = seek.posizione;
+    stato.riproduciInAttesa = riproduci;
     video.currentTime = seek.relativo;
     return false;
   };
@@ -1707,6 +1712,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   let generazioneFlusso = 0, eventiFlusso = null;
   const sganciaFlusso = () => {
+    stato.destinazioneSeekInCorso = null;
     generazioneFlusso++;
     eventiFlusso?.abort();
     eventiFlusso = null;
@@ -1937,7 +1943,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     } finally { stato.riprovaInCorso = false; }
   };
   const riprova = async () => {
-    const da = posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null;
+    const da = stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null;
     await riavviaFlusso(da, stato.riproduciInAttesa ?? true);
   };
   $('[data-player-riprova]', root).onclick = riprova;
@@ -2065,15 +2071,22 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }).catch(() => {});
   }
   video.addEventListener("pause", () => { if (video.currentSrc && !stato.chiuso) pingaPosizione(); });
-  video.addEventListener("pause", () => { if (stato.sid && !stato.inSeek && !stato.riprovaInCorso && !stato.cambioEpisodio) stato.riproduciInAttesa = false; });
+  // Gli eventi di pausa/play sono asincroni: dopo il rilascio del cursore
+  // una pausa ormai superata non deve cambiare l'intento di Riprova.
+  video.addEventListener("pause", () => { if (stato.sid && video.paused && !stato.inSeek && !stato.riprovaInCorso && !stato.cambioEpisodio) stato.riproduciInAttesa = false; });
+  video.addEventListener("play", () => { if (stato.sid && !stato.chiuso && !video.paused && !stato.inSeek) stato.riproduciInAttesa = true; });
   video.addEventListener("playing", () => {
-    if (!stato.sid || stato.chiuso || !video.currentSrc) return;
+    if (!stato.sid || stato.chiuso || !video.currentSrc || video.paused) return;
     stato.riproduzioneIniziata = true;
     stato.riproduciInAttesa = true;
     stato.posizioneInAttesa = null;
     pingaPosizione();
   });
-  video.addEventListener("seeked", pingaPosizione);
+  video.addEventListener("seeked", () => {
+    if (video.seeking) return;
+    stato.destinazioneSeekInCorso = null;
+    pingaPosizione();
+  });
   video.addEventListener("play", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.pausa; b.setAttribute("aria-label", tr("player.pause", "Pause")); }));
   video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", tr("player.play", "Play")); }));
   // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori

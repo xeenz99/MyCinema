@@ -590,7 +590,7 @@ assert.doesNotMatch(box.innerHTML, /data-(?:guarda|apri-pc)=/);
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         inizio = app.index("  const eventiSeek =")
-        fine = app.index("  barra.addEventListener(\"input\"", inizio)
+        fine = app.index("  const volume =", inizio)
         calcola = app[app.index("function destinazioneSeekPlayer("):app.index("async function passaEpisodioPlayer(")]
         comandi = app[app.index("  const saltaDi ="):app.index("  let ultimoStatoMedia =")]
         script = """
@@ -645,6 +645,25 @@ giu(9); vaiAlSecondo(15); vaiAlSecondo(120); su(9);
 assert.deepEqual(spostamenti, [60,120]);
 assert.equal(video.paused, true);
 assert.equal(riprese, 3);
+
+// A single input without an active pointer (keyboard or late touch input)
+// must not seek within the discarded HLS segments.
+stato.info.modalita = "conversione"; stato.offset = 100;
+barra.value = "800"; eventi.input();
+assert.deepEqual(riavvii.at(-1), [240,false]);
+assert.deepEqual(spostamenti, [60,120]);
+video.paused = false;
+saltaDi(10); // relative target 130, outside buffered [0,80)
+assert.deepEqual(riavvii.at(-1), [230,true]);
+assert.deepEqual(spostamenti, [60,120]);
+barra.value = "500"; eventi.input();
+assert.deepEqual(spostamenti, [60,120,50]);
+assert.equal(riavvii.length, 4);
+// Direct streams continue to use the native seek without an HLS restart.
+stato.info.modalita = "diretta"; stato.offset = 0;
+barra.value = "600"; eventi.input();
+assert.deepEqual(spostamenti, [60,120,50,180]);
+assert.equal(riavvii.length, 4);
 """
         with tempfile.TemporaryDirectory() as cartella:
             file = Path(cartella) / "prova.cjs"
@@ -741,6 +760,64 @@ assert.equal(timerAnnullati.at(-1), 7);
 stato.seekBloccatoFino = 0;
 scadenza();
 assert.equal(feedback, 3);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True,
+                                    capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+
+    def test_seek_e_intento_play_prima_del_primo_fotogramma(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        calcola = app[app.index("function destinazioneSeekPlayer("):app.index("async function passaEpisodioPlayer(")]
+        comandi = app[app.index("  const saltaDi ="):app.index("  let ultimoStatoMedia =")]
+        eventi = app[app.index('  video.addEventListener("pause", () => { if (video.currentSrc'):
+                     app.index('  video.addEventListener("play", () => $$')]
+        sgancio = app[app.index("  let generazioneFlusso ="):app.index("  stato.sganciaFlusso =")]
+        script = """
+const assert = require("node:assert/strict");
+const handlers = new Map(), pings = [];
+const video = {currentTime:20, duration:300, readyState:4, paused:true,
+  currentSrc:"stream", seeking:false, addEventListener(n,f){
+    handlers.set(n,[...(handlers.get(n)||[]),f]);
+  }, pause(){this.paused=true;}, querySelectorAll(){return [];},
+  removeAttribute(){this.currentSrc="";}, load(){this.currentTime=0;}};
+const stato = {sid:"a", video, offset:0, info:{modalita:"diretta",durata_secondi:300},
+  posizione:20, posizioneInAttesa:20, riproduciInAttesa:false, riproduzioneIniziata:false};
+const pingaPosizione = () => pings.push(video.currentTime);
+const riavviaFlusso = () => assert.fail("unexpected restart");
+const aggiornaTempo = () => {};
+const emit = n => (handlers.get(n)||[]).forEach(f=>f());
+""" + calcola + comandi + eventi + sgancio + """
+vaiAlSecondo(80);
+assert.equal(stato.posizioneInAttesa,80);
+assert.equal(stato.destinazioneSeekInCorso,80);
+assert.equal(stato.riproduciInAttesa,false);
+video.seeking=true; emit("seeked"); // obsolete event, later seek still pending
+assert.equal(stato.destinazioneSeekInCorso,80);
+video.seeking=false; emit("seeked");
+assert.equal(stato.destinazioneSeekInCorso,null);
+assert.equal(stato.posizioneInAttesa,80);
+video.paused=false; emit("play");
+assert.equal(stato.riproduciInAttesa,true); // playback requested, first frame not yet ready
+emit("pause"); // stale pause notification from the drag
+assert.equal(stato.riproduciInAttesa,true);
+assert.equal(stato.riproduzioneIniziata,false);
+video.paused=true; emit("pause"); emit("playing"); // stale playing notification
+assert.equal(stato.riproduciInAttesa,false);
+assert.equal(stato.riproduzioneIniziata,false);
+assert.equal(stato.posizioneInAttesa,80);
+video.paused=false; emit("play"); emit("playing");
+assert.equal(stato.riproduciInAttesa,true);
+assert.equal(stato.riproduzioneIniziata,true);
+assert.equal(stato.posizioneInAttesa,null);
+// A new episode/session must not inherit the previous seek destination.
+vaiAlSecondo(200);
+assert.equal(stato.destinazioneSeekInCorso,200);
+stato.sid=null; sganciaFlusso();
+assert.equal(stato.destinazioneSeekInCorso,null);
+assert.equal(video.currentSrc,"");
 """
         risultato = subprocess.run([node, "-"], input=script, text=True,
                                     capture_output=True, timeout=15, encoding="utf-8")
@@ -873,6 +950,19 @@ const reset = () => {
   attese.shift()(true);
   await recupero;
   assert.deepEqual(avvii, [105]);
+
+  // Retry during an uncompleted native seek uses its requested destination,
+  // but the close still reports only the last confirmed playback position.
+  reset();
+  video.seeking = true;
+  stato.destinazioneSeekInCorso = 180;
+  stato.riproduciInAttesa = false;
+  const seekInterrotto = riprova();
+  assert.deepEqual(chiuse, [["vecchia", 100]]);
+  attese.shift()(true);
+  await seekInterrotto;
+  assert.deepEqual(avvii, [180]);
+  assert.equal(stato.riproduciInAttesa, false);
 
   reset();
   const prima = chiudiFlussoPlayer(stato, "a", 10);

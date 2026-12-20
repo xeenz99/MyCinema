@@ -108,6 +108,29 @@ class ProveIstanzaUnica(unittest.TestCase):
                     self.assertTrue(sfondo.chiudi_istanza())
 
 
+    def test_listener_timeout_durante_ricezione(self):
+        """Exercise a timeout inside the connection context, then shut down."""
+        from unittest import mock
+        from core import sfondo
+
+        conn = mock.MagicMock()
+        conn.recv.side_effect = socket.timeout()
+        server = mock.Mock()
+        server.accept.side_effect = [(conn, None), OSError("test shutdown")]
+        with mock.patch.object(socket, "create_connection", side_effect=OSError), \
+             mock.patch.object(socket, "socket", return_value=server):
+            try:
+                self.assertTrue(sfondo.istanza_unica(lambda: None))
+                thread = sfondo._thread_server
+                thread.join(timeout=3)
+                self.assertFalse(thread.is_alive())
+                conn.recv.assert_called_once_with(64)
+                conn.__exit__.assert_called_once()
+                self.assertEqual(server.accept.call_count, 2)
+            finally:
+                self.assertTrue(sfondo.chiudi_istanza())
+
+
 class ProveBackupContemporanei(unittest.TestCase):
     def test_nomi_diversi_nello_stesso_secondo(self):
         sys.path.insert(0, str(RADICE))

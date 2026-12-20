@@ -7,13 +7,13 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | PC fullscreen/window | cornice_web, schermo_intero_pc; screen/web/giro groups |
 | Web UI/responsive | accessibilita_web (executable readiness/iframe regressions), vendor; foto_web.py (screenshots + 390/412), unisci_foto_web.py (genre control presence/height), prove_unisci_foto_web.py (390/412 negative regressions) |
 | Web access/security | sicurezza_ui_web, sicurezza_telefono_link, tailscale, nome_dispositivo, amministratore, diagnostica |
-| Profiles/data isolation | autenticazione_profili, credenziali, profili, percorsi_profili, profili_web, ui_profili, impostazioni_profili |
+| Profiles/data isolation | autenticazione_profili, credenziali, profili, percorsi_profili (SQLite path changes and close-before-temp-cleanup), profili_web, ui_profili, impostazioni_profili |
 | Raccolta/transfer | raccolta, catalogo, identificazione_tmdb, arrivo_jellyfin, basso_regime |
 | Library/metadata/search | archivio, catalogo, identificazione_tmdb, stati_locandine, cronologia_copertine, persona, consigli, cerca_globale |
 | Calendar/genres | uscite_extra, generi, generi_italiano |
 | Language | controlla_traduzioni.py (no prove_ prefix), cataloghi_it_en, lingua_client_web |
 | Android/USB copy | android, ripresa_android, visti_telefono; native APK gate separately |
-| Backup/restore/data | backup, ripristino, archivio_db, migrazione, impostazioni |
+| Backup/restore/data | backup, ripristino (close before temporary-directory cleanup), archivio_db, migrazione, impostazioni |
 | Cleanup/history | pulizia_visti, residui_serie, pulizia_rimandata, statistiche, riposo_minuti |
 | Lifecycle/startup | ciclo_vita, avvio_windows, launcher, istanza_unica, aggiorna_ora |
 | Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |

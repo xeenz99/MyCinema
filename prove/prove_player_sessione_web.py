@@ -951,6 +951,21 @@ const reset = () => {
   await recupero;
   assert.deepEqual(avvii, [105]);
 
+  // A late ping from the detached stream must not interrupt a seek restart,
+  // even when the replacement stream is paused and has not buffered yet.
+  reset();
+  pingaPosizione();
+  const saltoAsincrono = riavviaFlusso(180, false);
+  richieste.shift()({status: 404});
+  await Promise.resolve();
+  assert.equal(messaggi.length, 0);
+  attese.shift()(true);
+  await saltoAsincrono;
+  assert.deepEqual(avvii, [180]);
+  assert.equal(stato.sid, "nuova");
+  assert.equal(stato.riproduciInAttesa, false);
+  assert.equal(messaggi.length, 0);
+
   // A failed close barrier must not replace the requested seek with the old position.
   reset();
   const salto = riavviaFlusso(180, false);

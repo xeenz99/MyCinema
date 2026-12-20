@@ -741,6 +741,10 @@ def prova_coordinatore_attivita_lunga():
             assert "Raccolta: test progress" not in coordinatore.lavori_pesanti()
             attivita.dettaglio(i, "51%")
             assert "Raccolta: test progress" in coordinatore.lavori_pesanti()
+            attivita.dettaglio(i, "51%", frazione=0.510)
+        with patch.object(time, "monotonic", return_value=ora + 2 * coordinatore.BLOCCATO_DOPO_S + 2):
+            attivita.dettaglio(i, "51%", frazione=0.511)
+            assert "Raccolta: test progress" in coordinatore.lavori_pesanti()
     finally:
         attivita.finisci(i)
 

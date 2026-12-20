@@ -20,6 +20,8 @@ class ProvePassaggioEpisodio(unittest.TestCase):
         script = sorgente[inizio:fine] + sorgente[inizio_chiusura:fine_chiusura] + """
 const assert = require('node:assert/strict');
 let PLAYER, CHIUSURA_PLAYER, eventi, s, rispondi, rimossa, aggiornate;
+let comandiAndroid;
+const android = (...args) => comandiAndroid.push(args);
 let REVISIONE_ROTTA = 0, REVISIONE_VISTI = 0, GENERAZIONE_PLAYER = 0, SALVATAGGI_VISTI = 0, HOME_T = 0;
 const location = {hash:"#/serie/a"};
 const rotta = () => ({pagina:"serie", arg:"a"});
@@ -43,6 +45,7 @@ async function chiudiSessionePlayer(sid, beacon, pos, conferma = false, attendi 
 }
 function prepara() {
   eventi = [];
+  comandiAndroid = [];
   s = {sid:'ep1', riproduzioneIniziata:true, video:{currentSrc:'vecchio', readyState:4,currentTime:1150},
        offset:200, posizione:1340, dati:{st:1,ep:1}, info:{durata_secondi:1350}};
   PLAYER = s;
@@ -92,7 +95,10 @@ async function prova() {
     pause() { this.currentTime = 0; }, removeAttribute() { this.currentSrc = ""; },
     load() { this.readyState = 0; }
   });
-  s.root = {remove() { rimossa = true; }};
+  s.root = {remove() {
+    assert.deepEqual(comandiAndroid, [["playerAttivo", false]]);
+    rimossa = true;
+  }};
   const chiusura = chiudiPlayer();
   assert(rimossa);
   assert.equal(PLAYER, null);

@@ -2279,7 +2279,7 @@ class Pagine:
             return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
         if raccolta.in_corso():
             return {"ok": False, "errore": "La Raccolta sta già lavorando"}
-        return self._raccogli(lambda log: raccolta.raccogli(dest, log)[0], "Raccolta: cerco file nuovi")
+        return self._raccogli(lambda log: raccolta.raccogli(dest, log, stop=getattr(self.app, "_chiusura", None), app=self.app)[0], "Raccolta: cerco file nuovi")
 
     def a_raccolta_aggiungi(self, c):
         from core import raccolta
@@ -2351,7 +2351,7 @@ class Pagine:
         v = self._voce_dubbia(c.get("sorgente"))
         if not v:
             return {"ok": False, "errore": "Non c'è più"}
-        return self._raccogli(lambda log: raccolta.conferma(v), "Sposto il file")
+        return self._raccogli(lambda log: raccolta.conferma(v, stop=getattr(self.app, "_chiusura", None), app=self.app), "Sposto il file")
 
     def a_raccolta_ignora(self, c):
         from core import raccolta

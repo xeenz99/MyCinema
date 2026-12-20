@@ -1837,7 +1837,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         dx = ctk.CTkFrame(riga, fg_color="transparent")
         dx.pack(side="right", padx=8)
         if v.get("nuovo"):
-            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura), "Sposto…"), width=90,
+            bottone_c(dx, "Va bene", lambda: self._lavora(lambda: raccolta.conferma(v, stop=self.app._chiusura, app=self.app), "Sposto…"), width=90,
                       height=26).pack(side="left", padx=2)
         if v.get("tipo") == "episodio":
             bottone_c(dx, "Nome serie…", lambda: self._correggi(v), primario=False, width=110,
@@ -1933,7 +1933,7 @@ class PaginaRaccolta(ctk.CTkFrame):
                            if self.winfo_exists() and not self.app._chiusura.is_set() else None)
 
         def fn():
-            return raccolta.raccogli(dest, log, stop=self.app._chiusura)[0]
+            return raccolta.raccogli(dest, log, stop=self.app._chiusura, app=self.app)[0]
         self._lavora(fn, "Cerco file nuovi nelle cartelle…")
 
 
@@ -2025,7 +2025,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
         from core import attivita
         with attivita.lavoro("Raccolta: controllo i file nuovi"):
             prima = len(raccolta.stato()["da_controllare"])
-            fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura)
+            fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app)
         if app._chiusura.is_set():
             return
         if fatti:

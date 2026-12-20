@@ -142,10 +142,11 @@ class ProveCicloVita(unittest.TestCase):
         with (mock.patch.object(raccolta.impostazioni, "carica", return_value={"racc_da_confermare": {"codice": "file-origine"}}),
               mock.patch.object(raccolta.impostazioni, "imposta"),
               mock.patch.object(raccolta, "stato", return_value=stato),
-              mock.patch.object(raccolta, "conferma", side_effect=lambda v, stop=None: (iniziato.set(), sblocca.wait(2), [v])[2])):
+              mock.patch.object(raccolta, "conferma", side_effect=lambda v, stop=None, app=None: (iniziato.set(), sblocca.wait(2), [v])[2]) as conferma):
             self.assertEqual(raccolta.gestisci_risposte(["racc:ok:codice"], app=app, stop=app._chiusura), 1)
             thread = next(t for t in app._thread_lavori if t.name == "raccolta-telefono")
             self.assertTrue(iniziato.wait(1))
+            conferma.assert_called_once_with(voce, stop=app._chiusura, app=app)
             self.assertIn(thread, app._thread_lavori)
             sblocca.set()
             thread.join(1)

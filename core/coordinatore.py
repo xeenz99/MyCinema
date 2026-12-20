@@ -79,3 +79,158 @@ def assente(minuti):
         return streaming.secondi_inattivo() >= minuti * 60
     except Exception:
         return False
+
+
+def _disco_windows(percorso):
+    """Nome psutil del disco fisico del volume locale; None se non identificabile."""
+    import os
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes as c
+        from ctypes import wintypes as w
+        k = c.WinDLL("kernel32", use_last_error=True)
+        p = os.path.abspath(percorso)
+        while not os.path.exists(p):
+            padre = os.path.dirname(p)
+            if padre == p:
+                return None
+            p = padre
+        radice, volume = c.create_unicode_buffer(32768), c.create_unicode_buffer(128)
+        k.GetVolumePathNameW.argtypes = [w.LPCWSTR, w.LPWSTR, w.DWORD]
+        k.GetVolumeNameForVolumeMountPointW.argtypes = [w.LPCWSTR, w.LPWSTR, w.DWORD]
+        if not k.GetVolumePathNameW(p, radice, len(radice)):
+            return None
+        if not k.GetVolumeNameForVolumeMountPointW(radice.value, volume, len(volume)):
+            return None
+        k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+        k.CreateFileW.restype = w.HANDLE
+        k.CloseHandle.argtypes = [w.HANDLE]
+        k.DeviceIoControl.argtypes = [w.HANDLE, w.DWORD, w.LPVOID, w.DWORD,
+                                      w.LPVOID, w.DWORD, c.POINTER(w.DWORD), w.LPVOID]
+
+        class Estensione(c.Structure):
+            _fields_ = [("disco", w.DWORD), ("inizio", c.c_longlong), ("lunghezza", c.c_longlong)]
+
+        class Estensioni(c.Structure):
+            _fields_ = [("numero", w.DWORD), ("estensione", Estensione)]
+
+        # IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS; nessun accesso in scrittura né elevazione.
+        h = k.CreateFileW(volume.value.rstrip("\\"), 0, 7, None, 3, 0, None)
+        if h is None or h == c.c_void_p(-1).value:
+            return None
+        try:
+            dati, ricevuti = Estensioni(), w.DWORD()
+            if (k.DeviceIoControl(h, 0x00560000, None, 0, c.byref(dati), c.sizeof(dati),
+                                  c.byref(ricevuti), None)
+                    and ricevuti.value >= c.sizeof(dati) and dati.numero == 1):
+                return f"physicaldrive{dati.estensione.disco}"
+        finally:
+            k.CloseHandle(h)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def _contatori_dischi():
+    try:
+        import psutil
+    except ImportError:
+        return {}
+    try:
+        return {k.lower(): v for k, v in (psutil.disk_io_counters(perdisk=True, nowrap=False) or {}).items()}
+    except (psutil.Error, OSError, RuntimeError, NotImplementedError, ValueError):
+        return {}
+
+
+class RitmoRaccolta:
+    """Regolazione per blocco senza limite fisso di byte/s.
+
+    Il tempo I/O misurato è un indicatore di pressione, non una misura esatta
+    della saturazione (cache, I/O sovrapposti). Stima la parte non spiegata
+    dai byte del nostro lavoro; in riproduzione lascia più margine.
+    """
+    def __init__(self, da, a, app, stop=None):
+        import time
+        self.app, self.stop = app, stop
+        self.da, self.a = _disco_windows(da), _disco_windows(a)
+        self.dischi = {d for d in (self.da, self.a) if d is not None}
+        self.propri = {d: [0, 0] for d in self.dischi}
+        self.ora = time.monotonic
+        self.dormi = time.sleep
+        self.ultimo = self.ora()
+        self.campione = _contatori_dischi() if self.dischi else {}
+        self.pressione, self.altri, self.completo = None, False, False
+        self._pausa = False
+        self._prossima_preferenza = 0
+
+    def _attendi(self, secondi):
+        if self.stop is not None:
+            return not self.stop.wait(secondi)
+        self.dormi(secondi)
+        return True
+
+    def prima(self):
+        while self.stop is None or not self.stop.is_set():
+            if not getattr(self.app, "guardando", False):
+                self._prossima_preferenza = 0
+                return True
+            if self.ora() >= self._prossima_preferenza:
+                self._pausa = not basso_regime()
+                self._prossima_preferenza = self.ora() + 0.5
+            if not self._pausa:
+                return True
+            if not self._attendi(0.25):
+                return False
+        return False
+
+    def _misura(self, ora):
+        trascorso = ora - self.ultimo
+        if trascorso < 0.5 or not self.dischi:
+            return
+        nuovo = _contatori_dischi()
+        pressioni = []
+        altri = False
+        for d in self.dischi:
+            x, y = self.campione.get(d), nuovo.get(d)
+            if x is None or y is None:
+                continue
+            try:
+                letti = y.read_bytes - x.read_bytes
+                scritti = y.write_bytes - x.write_bytes
+                tempo = (y.read_time - x.read_time) + (y.write_time - x.write_time)
+                if min(letti, scritti, tempo) < 0 or (tempo == 0 and letti + scritti > 0):
+                    continue
+                esterno = max(0, letti - self.propri[d][0]) + max(0, scritti - self.propri[d][1])
+                pressione = min(1.0, tempo / (1000 * trascorso))
+                pressioni.append(pressione)
+                # Cache e scritture differite possono spostare i contatori: è una stima prudente.
+                if pressione >= 0.75 and esterno > (letti + scritti) * 0.1:
+                    altri = True
+            except (AttributeError, TypeError):
+                continue
+        self.pressione = max(pressioni) if pressioni else None
+        self.completo = bool(len(pressioni) == len(self.dischi) and self.da and self.a)
+        self.altri = altri
+        self.campione, self.ultimo = nuovo, ora
+        self.propri = {d: [0, 0] for d in self.dischi}
+
+    def dopo(self, letti_da, letti_a, scritti_a, durata):
+        if self.da in self.propri:
+            self.propri[self.da][0] += letti_da
+        if self.a in self.propri:
+            self.propri[self.a][0] += letti_a
+            self.propri[self.a][1] += scritti_a
+        self._misura(self.ora())
+        priorita = getattr(self.app, "guardando", False) or getattr(self.app, "gioco", False)
+        if self.pressione is None or (priorita and not self.completo):
+            # Telemetria non disponibile: priorità OS e cessione proporzionale solo durante la visione/gioco.
+            quota = 1 if priorita else 0
+        elif priorita:
+            quota = max(0, (self.pressione - 0.5) / 0.5)
+        elif self.altri:
+            quota = max(0, (self.pressione - 0.75) / 0.25)
+        else:
+            quota = 0
+        if quota:
+            self._attendi(min(0.25, max(0, durata) * quota))

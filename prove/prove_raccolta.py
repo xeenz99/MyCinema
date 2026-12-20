@@ -271,6 +271,109 @@ def prova_collisione_diversa_finisce_da_controllare():
             assert not dubbi and len(pronti) == 1 and pronti[0]["gia_presente"]
 
 
+def prova_ritmo_adattivo_carico_e_riproduzione():
+    from types import SimpleNamespace
+    from core import coordinatore
+    M = 1024 * 1024
+
+    def c(r, w, rt, wt):
+        return SimpleNamespace(read_bytes=r*M, write_bytes=w*M, read_time=rt, write_time=wt)
+
+    # In assenza di altri I/O non si impone una velocità; poi download concorrente,
+    # dischi liberi, riproduzione, recupero della velocità.
+    campioni = [
+        {"nvme": c(0,0,0,0), "hdd": c(0,0,0,0)},
+        {"nvme": c(8,0,900,0), "hdd": c(0,8,0,900)},
+        {"nvme": c(16,16,1300,500), "hdd": c(0,16,0,1800)},
+        {"nvme": c(24,16,1400,500), "hdd": c(0,24,0,1900)},
+        {"nvme": c(32,16,2300,500), "hdd": c(0,32,0,2800)},
+        {"nvme": c(40,16,3200,500), "hdd": c(0,40,0,3700)},
+    ]
+    app = SimpleNamespace(guardando=False, gioco=False)
+    attese = []
+    with patch.object(coordinatore, "_disco_windows", side_effect=["nvme", "hdd"]), \
+            patch.object(coordinatore, "_contatori_dischi", side_effect=campioni):
+        ritmo = coordinatore.RitmoRaccolta("sorgente", "destinazione", app)
+        ora = 0
+        ritmo.ora = lambda: ora
+        ritmo.ultimo = 0
+        ritmo.dormi = attese.append
+        ora += 1
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert not attese  # alta attività prodotta soltanto da Raccolta
+        ora += 1
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 1 and 0 < attese[-1] <= .1
+        ora += 1
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 1
+        app.guardando = True
+        ora += 1
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 2 and attese[-1] > 0
+        app.guardando = False
+        ora += 1
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 2
+
+    # Senza sensore non si inventa una percentuale di carico; precedenza solo se serve.
+    with patch.object(coordinatore, "_disco_windows", return_value=None):
+        ritmo = coordinatore.RitmoRaccolta("sorgente", "destinazione", app)
+        ritmo.dormi = attese.append
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 2
+        app.guardando = True
+        ritmo.dopo(8*M, 0, 8*M, .1)
+        assert len(attese) == 3 and ritmo.pressione is None
+
+
+def prova_ritmo_pausa_e_stop():
+    from types import SimpleNamespace
+    from core import coordinatore
+    app = SimpleNamespace(guardando=True, gioco=False)
+    stop = threading.Event()
+    with patch.object(coordinatore, "_disco_windows", return_value=None), \
+            patch.object(coordinatore, "basso_regime", return_value=False), \
+            patch.object(stop, "wait", side_effect=lambda _: (stop.set(), True)[1]):
+        ritmo = coordinatore.RitmoRaccolta("sorgente", "destinazione", app, stop)
+        assert not ritmo.prima()
+        assert stop.is_set()
+    stop.clear()
+    with patch.object(coordinatore, "_disco_windows", return_value=None), \
+            patch.object(coordinatore, "basso_regime", return_value=False), \
+            patch.object(stop, "wait", side_effect=lambda _: (setattr(app, "guardando", False), False)[1]):
+        ritmo = coordinatore.RitmoRaccolta("sorgente", "destinazione", app, stop)
+        assert ritmo.prima() and not stop.is_set()  # riprende senza riaprire o cancellare il file
+    app.guardando = True
+    with patch.object(coordinatore, "_disco_windows", return_value=None), \
+            patch.object(coordinatore, "basso_regime", return_value=True):
+        assert coordinatore.RitmoRaccolta("sorgente", "destinazione", app, stop).prima()
+
+
+def prova_trasferimento_e_verifica_usano_ritmo():
+    from types import SimpleNamespace
+    from core import coordinatore
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "originale.mkv")
+        a = os.path.join(d, "dest", "originale.mkv")
+        contenuto = b"x" * (9 * 1024 * 1024)
+        with open(da, "wb") as f:
+            f.write(contenuto)
+        chiamate = []
+        app = SimpleNamespace(guardando=False)
+        ritmo = SimpleNamespace(prima=lambda: True, dopo=lambda *x: chiamate.append(x))
+        with patch.object(coordinatore, "RitmoRaccolta", return_value=ritmo) as crea, \
+                patch.object(raccolta, "_stesso_disco", return_value=False):
+            assert raccolta.trasferisci(_voce(da, a), app=app)
+        crea.assert_called_once_with(da, a, app, None)
+        assert sum(x[0] for x in chiamate) == len(contenuto)*2  # copia + verifica
+        assert sum(x[1] for x in chiamate) == len(contenuto)
+        assert sum(x[2] for x in chiamate) == len(contenuto)
+        assert not os.path.exists(da)
+        with open(a, "rb") as f:
+            assert f.read() == contenuto
+
+
 if __name__ == "__main__":
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
@@ -281,4 +384,7 @@ if __name__ == "__main__":
     prova_temporaneo_completo_ma_diverso_viene_ricopiato()
     prova_collisione_durante_copia_e_sorgente_mutata()
     prova_collisione_diversa_finisce_da_controllare()
-    print("9 prove Raccolta superate")
+    prova_ritmo_adattivo_carico_e_riproduzione()
+    prova_ritmo_pausa_e_stop()
+    prova_trasferimento_e_verifica_usano_ritmo()
+    print("12 prove Raccolta superate")

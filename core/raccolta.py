@@ -190,7 +190,7 @@ def nuovi(destinazione, s=None, adesso=None):
 
 
 # --------------------------------------------------------------------------- riconoscimento
-def esamina(destinazione, s=None, adesso=None, stop=None):
+def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
     """Riconosce i file nuovi. Restituisce (pronti, da_controllare) come liste di voci:
     {"sorgente", "rel", "cartella", "modo", "nuovo", "destinazione", "stato", "motivo", "tipo", "dimensione"}."""
     s = s or stato()
@@ -238,7 +238,8 @@ def esamina(destinazione, s=None, adesso=None, stop=None):
                 if motivo:
                     voce.update(stato=media.CONTROLLARE, motivo=motivo)
             if voce["stato"] == media.SICURO and os.path.lexists(voce["destinazione"]):
-                if _file_identici(p, voce["destinazione"], stop):
+                ritmo = _ritmo(p, voce["destinazione"], app, stop)
+                if _file_identici(p, voce["destinazione"], stop, ritmo):
                     voce["gia_presente"] = True
                 else:
                     voce.update(stato=media.CONTROLLARE, motivo="c'è già un file con lo stesso nome (ma diverso)")
@@ -306,7 +307,14 @@ def _immutato(percorso, impronta):
         return False
 
 
-def _file_identici(da, a, stop=None):
+def _ritmo(da, a, app, stop):
+    if app is None:
+        return None
+    from core import coordinatore
+    return coordinatore.RitmoRaccolta(da, a, app, stop)
+
+
+def _file_identici(da, a, stop=None, ritmo=None):
     """Confronta anche i byte, non solo il peso; fallisce se i file cambiano."""
     try:
         prima, altra = _impronta(da), _impronta(a)
@@ -314,9 +322,15 @@ def _file_identici(da, a, stop=None):
             return False
         with open(da, "rb") as fi, open(a, "rb") as fo:
             while not _interrotto(stop):
-                blocco = fi.read(8 * 1024 * 1024)
-                if blocco != fo.read(8 * 1024 * 1024):
+                if ritmo is not None and not ritmo.prima():
                     return False
+                inizio = time.monotonic()
+                blocco = fi.read(8 * 1024 * 1024)
+                altro = fo.read(8 * 1024 * 1024)
+                if blocco != altro:
+                    return False
+                if ritmo is not None and blocco:
+                    ritmo.dopo(len(blocco), len(altro), 0, time.monotonic() - inizio)
                 if not blocco:
                     return not _interrotto(stop) and _immutato(da, prima) and _immutato(a, altra)
     except OSError:
@@ -349,7 +363,7 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
-def trasferisci(voce, log=print, avanzamento=None, stop=None):
+def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
     if _interrotto(stop):
@@ -360,12 +374,15 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         return False
     if originale[2] != voce["dimensione"] or os.path.normcase(os.path.abspath(da)) == os.path.normcase(os.path.abspath(a)):
         return False
+    ritmo = _ritmo(da, a, app, stop)
+    if ritmo is not None and not ritmo.prima():
+        return False
     if voce.get("gia_presente"):
         try:
             presente = _impronta(a)
         except OSError:
             return False
-        if not _file_identici(da, a, stop) or not _immutato(da, originale) or not _immutato(a, presente):
+        if not _file_identici(da, a, stop, ritmo) or not _immutato(da, originale) or not _immutato(a, presente):
             log(f"  file diverso o cambiato, conservato: {voce['rel']}")
             return False
         if voce["modo"] == "sposta":
@@ -398,7 +415,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         if eta < 120:
             log(f"  copia già in corso, la lascio finire: {voce['rel']}")
             return False
-        pronto = os.path.getsize(tmp) == voce["dimensione"] and _file_identici(da, tmp, stop)
+        pronto = os.path.getsize(tmp) == voce["dimensione"] and _file_identici(da, tmp, stop, ritmo)
     except OSError:
         pronto = False
     if _interrotto(stop):
@@ -409,13 +426,16 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
                 fatti = 0
                 interrotto = False
                 while True:
-                    if _interrotto(stop):
+                    if _interrotto(stop) or (ritmo is not None and not ritmo.prima()):
                         interrotto = True
                         break
+                    inizio = time.monotonic()
                     blocco = fi.read(8 * 1024 * 1024)
                     if not blocco:
                         break
                     fo.write(blocco)
+                    if ritmo is not None:
+                        ritmo.dopo(len(blocco), 0, len(blocco), time.monotonic() - inizio)
                     fatti += len(blocco)
                     if avanzamento:
                         avanzamento(fatti, voce["dimensione"])
@@ -446,7 +466,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None):
         verificata = _impronta(tmp)
     except OSError:
         return False
-    if not _file_identici(da, tmp, stop) or not _immutato(da, originale) or not _immutato(tmp, verificata):
+    if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _immutato(tmp, verificata):
         log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
         return _temporaneo_interrotto(tmp)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
@@ -500,7 +520,7 @@ def _pulisci_cartelle(sorg):
             pass
 
 
-def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None):
+def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None):
     """Trasferisce le voci sicure. In chiusura completa solo ciò che è già sicuro."""
     s = stato()
     riuscite = []
@@ -517,17 +537,13 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None):
             log("  file non più stabile, lo ricontrollo al prossimo giro")
             continue
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
-        lav = attivita.inizia(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
-                              f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)")
-
-        def av(f, t, i=i, lav=lav):
-            attivita.dettaglio(lav, f"{f / max(t, 1):.0%}")
-            if avanzamento:
-                avanzamento(i, len(voci), f, t)
-        try:
-            ok = trasferisci(v, log, av, stop=stop)
-        finally:
-            attivita.finisci(lav)
+        with attivita.lavoro(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
+                             f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)") as lav:
+            def av(f, t, i=i, lav=lav):
+                attivita.dettaglio(lav, f"{f / max(t, 1):.0%}")
+                if avanzamento:
+                    avanzamento(i, len(voci), f, t)
+            ok = trasferisci(v, log, av, stop=stop, app=app)
         if ok:
             riuscite.append(v)
             s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
@@ -550,7 +566,7 @@ def in_corso():
     return _in_corso.locked()
 
 
-def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None):
+def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, app=None):
     """Un giro completo; stop interrompe i trasferimenti senza eliminare gli originali."""
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
@@ -558,16 +574,16 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None):
         log("Raccolta già in corso: aspetto che finisca.")
         return [], list(stato()["da_controllare"].values())
     try:
-        return _raccogli(destinazione, log, avanzamento, adesso, stop)
+        return _raccogli(destinazione, log, avanzamento, adesso, stop, app)
     finally:
         _in_corso.release()
 
 
-def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
+def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None):
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
     s = stato()
-    pronti, dubbi = esamina(destinazione, s, adesso, stop=stop)
+    pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
     if _interrotto(stop):
         return [], list(s["da_controllare"].values())
     for d in dubbi:
@@ -575,14 +591,14 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None):
     # tolgo dai «da controllare» quelli che non esistono più
     s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
     salva_stato(s)
-    riusciti = esegui(pronti, log, avanzamento, stop=stop, adesso=adesso) if pronti else []
+    riusciti = esegui(pronti, log, avanzamento, stop=stop, adesso=adesso, app=app) if pronti else []
     if riusciti:
         log(f"Raccolti {len(riusciti)} file in {destinazione}.")
     return riusciti, list(stato()["da_controllare"].values())
 
 
 # --------------------------------------------------------------------------- scelte sui file da controllare
-def conferma(voce, stop=None):
+def conferma(voce, stop=None, app=None):
     """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
     if _interrotto(stop):
         return []
@@ -590,7 +606,7 @@ def conferma(voce, stop=None):
     c["conferma"].add(voce["rel"])
     catalogo.salva_correzioni(c)
     with _in_corso:
-        return esegui([voce], stop=stop)
+        return esegui([voce], stop=stop, app=app)
 
 
 def rinomina_serie(voce, nome):
@@ -661,6 +677,8 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
 def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
     """Le risposte toccate sul telefono: «racc:ok:<codice>» porta il file, «racc:no:<codice>» lo lascia stare.
     `dopo(file portati)` serve per aggiornare libreria e Jellyfin. Restituisce quante risposte ha gestito."""
+    if stop is None and app is not None:
+        stop = getattr(app, "_chiusura", None)
     attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})
     st = stato()
     da_portare, gestite = [], 0
@@ -684,7 +702,7 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
                 if _interrotto(stop):
                     return
                 try:
-                    riusciti = conferma(v, stop=stop)
+                    riusciti = conferma(v, stop=stop, app=app)
                     if riusciti and dopo and not _interrotto(stop):
                         dopo(riusciti)
                 except InterruptedError:

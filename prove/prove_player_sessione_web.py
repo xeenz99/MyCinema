@@ -660,6 +660,7 @@ completamento();
 assert.equal(riprese, 4);
 video.paused = true;
 spostamenti.pop();
+posizione = 120; // Restore the preceding direct-stream fixture.
 
 // A single input without an active pointer (keyboard or late touch input)
 // must not seek within the discarded HLS segments.

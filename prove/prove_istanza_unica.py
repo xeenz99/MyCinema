@@ -63,7 +63,72 @@ class ProveIstanzaUnica(unittest.TestCase):
                     client.sendall(b"esci")
                 self.assertTrue(ricevuto.wait(3), "il listener non ha inoltrato la richiesta di chiusura")
             finally:
-                sfondo.chiudi_istanza()
+                self.assertTrue(sfondo.chiudi_istanza(), "il listener non si è arrestato")
+
+    def test_listener_timeout_e_errore_socket(self):
+        """Exercise both listener exception paths without relying on scheduling."""
+        from unittest import mock
+        from core import sfondo
+
+        server = mock.Mock()
+        server.accept.side_effect = [socket.timeout(), OSError("test shutdown")]
+        with mock.patch.object(socket, "create_connection", side_effect=OSError), \
+             mock.patch.object(socket, "socket", return_value=server):
+            try:
+                self.assertTrue(sfondo.istanza_unica(lambda: None))
+                thread = sfondo._thread_server
+                thread.join(timeout=3)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(server.accept.call_count, 2)
+            finally:
+                self.assertTrue(sfondo.chiudi_istanza())
+
+
+    def test_listener_arresto_prima_di_accept(self):
+        """Cover the listener's early exit with a pre-set stop event."""
+        import threading
+        from unittest import mock
+        from core import sfondo
+
+        stop = threading.Event()
+        stop.set()
+        server = mock.Mock()
+        with mock.patch.object(socket, "create_connection", side_effect=OSError), \
+             mock.patch.object(socket, "socket", return_value=server), \
+             mock.patch.object(threading, "Event", return_value=stop):
+            # Thread itself uses Event internally, so construct a synchronous
+            # test double that executes the real listener target.
+            with mock.patch.object(threading, "Thread") as thread_type:
+                thread_type.side_effect = lambda **kw: mock.Mock(
+                    start=kw["target"], is_alive=mock.Mock(return_value=False))
+                try:
+                    self.assertTrue(sfondo.istanza_unica(lambda: None))
+                    server.accept.assert_not_called()
+                finally:
+                    self.assertTrue(sfondo.chiudi_istanza())
+
+
+    def test_listener_timeout_durante_ricezione(self):
+        """Exercise a timeout inside the connection context, then shut down."""
+        from unittest import mock
+        from core import sfondo
+
+        conn = mock.MagicMock()
+        conn.recv.side_effect = socket.timeout()
+        server = mock.Mock()
+        server.accept.side_effect = [(conn, None), OSError("test shutdown")]
+        with mock.patch.object(socket, "create_connection", side_effect=OSError), \
+             mock.patch.object(socket, "socket", return_value=server):
+            try:
+                self.assertTrue(sfondo.istanza_unica(lambda: None))
+                thread = sfondo._thread_server
+                thread.join(timeout=3)
+                self.assertFalse(thread.is_alive())
+                conn.recv.assert_called_once_with(64)
+                conn.__exit__.assert_called_once()
+                self.assertEqual(server.accept.call_count, 2)
+            finally:
+                self.assertTrue(sfondo.chiudi_istanza())
 
 
 class ProveBackupContemporanei(unittest.TestCase):

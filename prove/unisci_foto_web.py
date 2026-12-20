@@ -4,14 +4,34 @@ import sys
 from pathlib import Path
 
 
+def errori_controlli_genere(dati):
+    """I filtri e i chip sono presenti nella libreria finta e devono essere misurati."""
+    errori = []
+    for selettore in (".filtri button", ".chip-generi button"):
+        misure = dati.get("misurePixel", {}).get(selettore, [])
+        if not misure:
+            errori.append(f"controlli genere assenti o non misurabili ({selettore})")
+        else:
+            piccoli = [x for x in misure if x["altezza"] < 40]
+            if piccoli:
+                errori.append(f"controlli genere sotto 40px ({selettore}): {piccoli[:5]}")
+    return errori
+
+
 def unisci(cartella, completa):
     cartella = Path(cartella)
     def leggi(parte):
         return json.loads((cartella / f"risposte-{parte}.json").read_text(encoding="utf-8"))
 
     foto = leggi("schermate")
-    if len(foto["errori_js"]) != 41 or any(foto["errori_js"].values()):
-        raise ValueError("Schermate o controlli JavaScript mancanti/non superati")
+    controlli_js = foto["errori_js"]
+    if len(controlli_js) != 41 or any(controlli_js.values()):
+        falliti = sorted(nome for nome, errori in controlli_js.items() if errori)
+        raise ValueError(
+            f"Schermate o controlli JavaScript mancanti/non superati: "
+            f"{len(controlli_js)}/41 controlli; pagine fallite: "
+            + (", ".join(falliti) or "nessuna tra quelle presenti")
+        )
     if len(foto["player_screenshot"]) != 2:
         raise ValueError("Schermate player mancanti")
     for chiave in ("prova_js_generi", "tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"):
@@ -41,6 +61,10 @@ def unisci(cartella, completa):
         for chiave, valore in gruppo.items():
             if valore.get("errore") or valore["viewport"]["larghezza"] != larghezza:
                 raise ValueError(f"Misura non valida: {chiave}")
+            if chiave == f"29_genere_dramma@{larghezza}":
+                errori = errori_controlli_genere(valore)
+                if errori:
+                    raise ValueError(f"{chiave}: " + "; ".join(errori))
         misure.update(gruppo)
     foto["responsive_mobile"] = misure
     (cartella / "risposte.json").write_text(json.dumps(foto, ensure_ascii=False, indent=1), encoding="utf-8")

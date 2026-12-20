@@ -23,8 +23,12 @@ def setUpModule():
 
 class ProveRipristino(unittest.TestCase):
     def setUp(self):
-        self.base = tempfile.mkdtemp(prefix="mycinema_backup_test_")
-        self.attiva = tempfile.mkdtemp(prefix="mycinema_dati_test_")
+        base = tempfile.TemporaryDirectory(prefix="mycinema_backup_test_")
+        self.addCleanup(base.cleanup)
+        self.base = base.name
+        attiva = tempfile.TemporaryDirectory(prefix="mycinema_dati_test_")
+        self.addCleanup(attiva.cleanup)
+        self.attiva = attiva.name
         self.cart_backup = os.path.join(self.base, "2026-12-13 12.00.00", "MyCinema")
         os.makedirs(self.cart_backup)
         self.p_dest = mock.patch.object(backup, "destinazione", return_value=self.base)
@@ -35,7 +39,15 @@ class ProveRipristino(unittest.TestCase):
         self.p_chiudi.start()
         self.addCleanup(self.p_dest.stop)
         self.addCleanup(self.p_dati.stop)
+        self.addCleanup(self._chiudi_archivio_temporaneo)
         self.addCleanup(self.p_chiudi.stop)
+
+    def _chiudi_archivio_temporaneo(self):
+        # Il mock di chiudi è già rimosso, ma il percorso temporaneo è
+        # ancora attivo. Non aprire un database solo per la pulizia.
+        if (archivio_db._conn is not None
+                and archivio_db._percorso == os.path.join(self.attiva, "mycinema.db")):
+            archivio_db.chiudi()
 
     def scrivi(self, cartella, nome, testo):
         percorso = os.path.join(cartella, nome)

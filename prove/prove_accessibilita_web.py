@@ -226,6 +226,134 @@ assert.equal(statoCss().cssApplicato, false);
                                     capture_output=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_contenitore_misura_non_avvia_seconda_app(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        avvio = JS[JS.index("function contenitoreMisuraMobile("):JS.index("// App Android: si annota")]
+        script = """
+const assert = require("node:assert/strict");
+let location = {search: "?misura=1&larghezza=412"}, callback, chiamate = [];
+const window = {addEventListener: (_, fn) => { callback = fn; }};
+window.top = window;
+const caricaLinguaWeb = async () => chiamate.push("lingua");
+const verificaGeneriBrowser = () => chiamate.push("generi");
+const registraServiceWorker = () => chiamate.push("sw");
+const vai = () => chiamate.push("vai");
+const aggiornaStato = () => chiamate.push("stato");
+const menuTelefono = () => {}, proponiHttps = () => {}, preparaSveglia = () => {};
+""" + avvio + """
+(async () => {
+  await callback();
+  assert.deepEqual(chiamate, []);
+  location.search = "?misura=1";
+  await callback();
+  assert.deepEqual(chiamate, ["lingua", "generi", "sw", "vai", "stato"]);
+  chiamate = [];
+  location.search = "?larghezza=412";
+  await callback();
+  assert.ok(chiamate.includes("vai"));
+  chiamate = [];
+  location.search = "?misura=1&larghezza=412";
+  window.top = {};
+  await callback();
+  assert.ok(chiamate.includes("vai"));
+})().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
+                                    capture_output=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_timeout_iframe_riporta_fase_e_copia_risultato_pronto(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        predicato = JS[JS.index("function contenitoreMisuraMobile("):JS.index('window.addEventListener("DOMContentLoaded", async () => {', JS.index("function contenitoreMisuraMobile("))]
+        contenitore = JS[JS.index("(function verificaResponsive()"):JS.index('  const mutazione = parametri.get("mutazione");', JS.index("(function verificaResponsive()"))] + "})();"
+        script = """
+const assert = require("node:assert/strict");
+let ora = 0, prossimo, avvia, risultato, interno;
+const location = new URL("http://localhost/?misura=1&larghezza=412&altezza=915#/genere/Dramma");
+const window = {addEventListener: (_, fn) => { avvia = fn; }};
+window.top = window;
+Date.now = () => ora;
+const setTimeout = fn => { prossimo = fn; };
+const documento = {
+  readyState: "complete", fonts: {status: "loading"},
+  documentElement: {dataset: {misuraFase: "attesa CSS/font"}, clientWidth: 412},
+  querySelector: () => null, querySelectorAll: () => [],
+  getElementById: () => interno
+};
+const document = {
+  createElement: tag => tag === "iframe" ? {style: {}, contentDocument: documento} : {},
+  body: {appendChild: el => { if (el.id === "misura") risultato = JSON.parse(el.textContent); }}
+};
+""" + predicato + contenitore + """
+avvia();
+assert.equal(risultato, undefined);
+ora = 17000;
+prossimo();
+assert.equal(risultato.errore, "Misurazione mobile non pronta");
+assert.equal(risultato.diagnostica.fase, "attesa CSS/font");
+assert.equal(risultato.diagnostica.iframeAccessibile, true);
+assert.equal(risultato.diagnostica.font, "loading");
+assert.equal(risultato.diagnostica.trascorsiMs, 17000);
+ora = 0; risultato = undefined;
+avvia();
+interno = {textContent: JSON.stringify({viewport: {larghezza: 412}})};
+ora = 250;
+prossimo();
+assert.equal(risultato.viewport.larghezza, 412);
+ora = 0; risultato = undefined; interno = undefined;
+avvia();
+interno = {textContent: JSON.stringify({viewport: {larghezza: 412}})};
+ora = 17001;
+prossimo();
+assert.equal(risultato.errore, "Misurazione mobile non pronta");
+assert.equal(risultato.diagnostica.trascorsiMs, 17001);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
+                                    capture_output=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_misura_non_accetta_layout_stabilizzato_oltre_scadenza(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        inizio = JS.index('  window.addEventListener("DOMContentLoaded", () => {\n    const player = parametri.get("foto_player")')
+        attesa = JS[inizio:JS.index("})();", inizio)]
+        script = """
+const assert = require("node:assert/strict");
+let ora = 0, prossimo, avvia, esito, misure = 0, nodo = null;
+const parametri = new URLSearchParams("");
+const window = {addEventListener: (_, fn) => { avvia = fn; }};
+Date.now = () => ora;
+const setTimeout = fn => { prossimo = fn; };
+const contenuto = {querySelector: () => null, get firstElementChild() { return nodo; }};
+const document = {
+  documentElement: {dataset: {}}, fonts: {status: "loaded"}, readyState: "complete",
+  createElement: () => ({}), body: {appendChild: el => { esito = JSON.parse(el.textContent); }}
+};
+const statoCss = () => ({cssApplicato: true});
+const misura = () => { misure++; };
+""" + attesa + """
+avvia();
+ora = 14900; nodo = {}; prossimo();
+assert.equal(document.documentElement.dataset.misuraFase, "attesa stabilizzazione");
+ora = 15550; prossimo();
+assert.equal(misure, 0);
+assert.equal(esito.errore, "Pagina o stile non pronti per la misurazione");
+assert.equal(esito.diagnostica.trascorsiMs, 15550);
+ora = 0; esito = undefined;
+avvia();
+ora = 650; prossimo();
+assert.equal(misure, 1);
+assert.equal(esito, undefined);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, encoding="utf-8",
+                                    capture_output=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_misurazione_responsive_attiva_solo_con_parametro_e_mutazione(self):
         self.assertIn('parametri.get("misura") !== "1"', JS)
         self.assertIn('mutazione === "raccolta"', JS)
@@ -236,7 +364,7 @@ assert.equal(statoCss().cssApplicato, false);
         self.assertIn('dati["viewport"]["larghezza"] != larghezza', foto)
         self.assertIn('riquadro.style.cssText', JS)
         self.assertIn('else if (nodo && stilePronto())', JS)
-        self.assertIn('if (nodo === nodoPronto() && stilePronto()) misura()', JS)
+        self.assertIn('if (nodo === nodoPronto() && stilePronto()) {', JS)
         self.assertIn('const stilePronto = () => statoCss().cssApplicato', JS)
         self.assertIn('document.fonts.status === "loaded"', JS)
         self.assertIn('}, 650)', JS)

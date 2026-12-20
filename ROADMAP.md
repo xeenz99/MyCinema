@@ -31,8 +31,10 @@ Corrective betas before feature lots; later numbering provisional, no new featur
 | BUG-21.10 | PC fullscreen border; double-click only if already intended |
 | BUG-20.07/08 | Raccolta: independent acquisition, safe adaptive transfer, metadata recognition, refresh; high priority |
 [Full beta.22 evidence, acceptance criteria and regressions](ROADMAP-DETTAGLI-19-12-2026.md#regola-permanente-di-priorità-del-collaudo-19122026). Implementation status in operational branch checkpoint; index != completion.
-### Continuous test improvement (cross-cutting)
-Approved method; gradual technical rollout pending validation. Integrate useful Copilot recovery diagnostics after verification into existing test-quality work (P2.06 responsive); no new feature lot/duplication. Preserve failure payloads, distinguish app/test/infrastructure, isolate, add effective regressions, reuse valid evidence. No reduced thresholds/measurements/gates or unsupported intermittent-fix claims. Rules in AGENTS.md.
+## Separate technical roadmaps
+- [Test optimization A1–A12](ROADMAP-PROVE.md) — current technical operation.
+- [Security and personal data S1–S10](ROADMAP-SICUREZZA.md) — after A12, before new features; urgent confirmed risks take priority.
+Read only the roadmap relevant to the active task.
 ### Provisional beta.23 sessions (approved 19 Dec)
 | Session | Scope | Codex model |
 |---|---|---|

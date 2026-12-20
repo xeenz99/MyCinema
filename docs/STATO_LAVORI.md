@@ -113,8 +113,9 @@ Windows 60dbc7a: receive-timeout regression passed (0.060s). Two unchanged full 
 
 Windows 60dbc7a candidate comparison: IDs/outcomes matched, core arcs differed (49 missing, 53 extra). Missing: archivio_db 25, backup 16, other 8. Static review: archivio_db retains process-global connection/cache/path; path switches flush pending writes and checkpoint WAL. Backup and restore tests use module-scoped temporary LOCALAPPDATA, and restore mocks archive closure in setUp. Cross-module state is a hypothesis, not confirmed causation. Next inspect cleanup ordering and add isolated regression for database path transitions; retain original gates and dedup disabled. No local execution required for static review.
 
-### Active checkpoint — A10 validation pending
+### Active checkpoint — A11 conditional review
 
 Branch: chatgpt/ottimizzazione-prove. Shared limits: AGENTS.md.
-A1–A8 implemented experimentally; A9 suspended, mini-audit closed; overall 8/12.
-User explicitly authorized only Windows and giro report overwrite correction and validation. d5e970661ece73bac0abb8cea175ceb6059c8886 adds overwrite: true to both fixed-name uploads. GitHub comparison confirms exactly two added lines in prove.yml, no deletions or other files. Push CI not yet listed at first check; no manual CI started. Actual partial retry behavior not validated. Next check push CI and assess safe retry verification; do not manufacture a failure in mandatory gates. No merge or release. A11–A12 conditional; final audit then S1–S10.
+A1–A8 implemented experimentally; A9 suspended.
+A10 closure (limited scope): user authorized only report overwrite correction; d5e9706 adds exactly two overwrite flags in prove.yml. Mandatory CI [50564143674](https://github.com/xeenz99/MyCinema/actions/runs/50564143674) passed (7 successful, installer and Android skipped); Windows, giro, web and aggregate artifact uploads successful. Actual same-run partial retry not exercised; no claim of end-to-end retry validation. No further speculative optimization or artificial mandatory failure. A10 implemented in limited scope, observe next natural retry. Overall 9/12 implemented, A9 suspended. Next A11 useful diagnostics only.
+Roadmap: f543af60f5c61d2ee6f5db0f06866b15ab45fa82. No new manual CI, no merge/release. Next inspect existing failure diagnostics for concrete actionable gaps; A12 conditional, final audit mandatory, then S1–S10.

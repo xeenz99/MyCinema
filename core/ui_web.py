@@ -255,7 +255,10 @@ class Dati:
         # nuovi arrivi (Raccolta, ultimi 14 giorni)
         nuovi, visti_nuovi = [], set()
         limite = (dt.datetime.now() - dt.timedelta(days=14)).strftime("%Y-%m-%d")
-        for x in reversed(raccolta.stato().get("storico") or []):
+        stato_raccolta = raccolta.stato()
+        pendenti = sum(1 for v in stato_raccolta.get("da_controllare", {}).values()
+                       if isinstance(v, dict) and os.path.exists(v.get("sorgente") or ""))
+        for x in reversed(stato_raccolta.get("storico") or []):
             if (x.get("quando") or "") < limite:
                 continue
             an = catalogo.analizza(x.get("nuovo") or "")
@@ -311,6 +314,7 @@ class Dati:
                 x["attori"] = self.attori[x["id"]]
         self._sfondi_film(evidenza + continua)
         return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
+                "acquisizioni_pendenti": pendenti,
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
                 "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),
                 "anime": sorted([s for s in serie if s["tipo"] == "anime"], key=lambda x: x["titolo"].lower()),

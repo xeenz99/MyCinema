@@ -382,6 +382,8 @@
   "raccolta.no_sources": "No folders: add one.",
   "raccolta.add_folder": "Add folder…",
   "raccolta.review": "Needs review",
+  "raccolta.pending_acquisitions": "Pending acquisitions",
+  "raccolta.no_pending": "No pending acquisitions",
   "raccolta.review_desc": "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).",
   "raccolta.accept": "Accept",
   "raccolta.series_name": "Series name…",

@@ -1018,10 +1018,10 @@ class App(ctk.CTk):
         self.vai(attuale)
 
     # ---------------------------------------------------------------- sottofondo e notifiche
-    def notifica(self, titolo, testo):
+    def notifica(self, titolo, testo, *, click=None):
         self.stato(f"{titolo}: {testo}")
         from core import notifiche_tel
-        notifiche_tel.invia(titolo, testo, stop=self._chiusura, app=self)   # anche sul telefono, se attive
+        notifiche_tel.invia(titolo, testo, stop=self._chiusura, app=self, **({"click": click} if click else {}))   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 

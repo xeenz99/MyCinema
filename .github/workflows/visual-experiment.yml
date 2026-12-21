@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [home, catalogo, schede, calendario, player]
+        case: [impostazioni, shared]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -43,7 +43,7 @@ jobs:
         run: |
           import json, os
           from pathlib import Path
-          expected = {"home", "catalogo", "schede", "calendario", "player"}
+          expected = {"impostazioni", "shared"}
           seen = set()
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               for path in sorted(Path("reports").rglob("result.json")):

@@ -288,11 +288,12 @@ document.addEventListener("click", (ev) => {
 });
 
 // ================================================================== lavori in sottofondo
-let timerLavori = null, visti = {};
+let timerLavori = null, visti = {}, aggiornaArrivoRaccolta = null;
 async function seguiLavori() {
   clearTimeout(timerLavori);
   let r;
   try { r = await pagina("lavori"); } catch (e) { timerLavori = setTimeout(seguiLavori, 4000); return; }
+  if (aggiornaArrivoRaccolta) aggiornaArrivoRaccolta(r.jellyfin_arrivo);
   const box = $("#lavori");
   const attivi = r.lavori.filter((l) => l.attivo);
   // aggiorno i riquadri che ci sono già (niente lampeggi), aggiungo i nuovi, tolgo quelli finiti da un po'
@@ -874,20 +875,13 @@ P.raccolta = () => apri(async () => {
     arrival.innerHTML = v?.state ? `<section class="riquadro"><div class="r-testa"><h3>${tr("raccolta.jellyfin_progress", "Jellyfin verification")}</h3>${etic(String(v.count), "dim")}</div><p class="spiega" role="status">${esc(tr("raccolta.jellyfin_" + v.state, "Verification status unavailable"))}</p></section>` : "";
   };
   renderArrival(d.jellyfin_arrivo);
-  clearTimeout(window.timerPagina);
-  let activeArrival = ["waiting", "checking"].includes(d.jellyfin_arrivo?.state);
-  const refreshArrival = async () => {
-    if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
-    try {
-      const current = await pagina("raccolta_arrivo");
-      if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
-      renderArrival(current);
-      activeArrival = ["waiting", "checking"].includes(current?.state);
-    } catch (e) { /* retain last known state */ }
-    if (activeArrival && ancoraQui("raccolta") && $("#jellyfin-arrivo-live") === arrival)
-      window.timerPagina = setTimeout(refreshArrival, 10000);
+  aggiornaArrivoRaccolta = (v) => {
+    if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) {
+      aggiornaArrivoRaccolta = null;
+      return;
+    }
+    renderArrival(v);
   };
-  if (activeArrival) window.timerPagina = setTimeout(refreshArrival, 10000);
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
   $("#b-dest").onclick = async () => {
     const r = await fai("raccolta_destinazione");

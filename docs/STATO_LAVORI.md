@@ -149,3 +149,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50798022803 passed. Collection arrival polling now uses a lightweight status-only projection and runs only while initial/current verification is waiting or checking. Stops on terminal state or navigation. New batches starting while idle page remains open require page refresh or future event integration; no idle polling. Dedicated regression and fallback pending. Beta24 resource audit registered in roadmap, after existing pre-Beta24 gates.
+
+
+- CI 50799754899 passed. Reuse existing global lavori polling for latest Jellyfin arrival status, including new batches while Collection is idle. Remove dedicated endpoint and timer; existing cadence unchanged. Route/node guard clears stale renderer. Not push; latency follows existing 1.2/4/15s cadence. Dedicated regression, fallback and physical acceptance remain pending.

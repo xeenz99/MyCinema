@@ -1347,10 +1347,6 @@ class Pagine:
         return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn, silenzioso=silenzioso)
 
     # ------------------------------------------------------------------ raccolta
-    def p_raccolta_arrivo(self, q):
-        from core import streaming
-        return streaming.stato_arrivo()
-
     def p_raccolta(self, q):
         from core import raccolta, streaming
         dest = raccolta.destinazione(cartella_media())
@@ -2052,7 +2048,8 @@ class Pagine:
         return {"ok": True}
 
     def p_lavori(self, q):
-        return {"lavori": self.lavori.elenco()}
+        from core import streaming
+        return {"lavori": self.lavori.elenco(), "jellyfin_arrivo": streaming.stato_arrivo()}
 
     # ================================================================== POST
     # Dal telefono si può fare SOLO quello che è in questo elenco (tutto il resto: «Questa si fa dal PC»).

@@ -9,6 +9,7 @@ import datetime as dt
 from collections import OrderedDict, deque
 import hashlib
 import hmac
+import json
 import logging
 import os
 import re
@@ -339,7 +340,8 @@ def _traduci_messaggi_ui(risposta):
 class Lavori:
     """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
 
-    def __init__(self):
+    def __init__(self, app=None):
+        self.app = app
         self._v = {}
         self._storico = deque(maxlen=30)
         self._blocco = threading.RLock()
@@ -350,7 +352,10 @@ class Lavori:
             return bool(v and v["fine"] is None)
 
     def avvia(self, chiave, titolo, fn, poi=None, silenzioso=False):
+        stop = getattr(self.app, "_chiusura", None)
         with self._blocco:
+            if stop is not None and stop.is_set():
+                return False
             v = self._v.get(chiave)
             if v and v["fine"] is None:
                 return False
@@ -393,8 +398,23 @@ class Lavori:
                         "inizio": voce["inizio"], "fine": voce["fine"], "esito": esito,
                         "silenzioso": silenzioso,
                     })
-        threading.Thread(target=lavora, daemon=True, name=f"web-{chiave}").start()
-        return True
+        try:
+            if stop is not None:
+                from core import ciclo_vita
+                if ciclo_vita.avvia_thread(self.app, stop, lavora, nome=f"web-{chiave}") is not None:
+                    return True
+            else:
+                threading.Thread(target=lavora, daemon=True, name=f"web-{chiave}").start()
+                return True
+        except Exception:
+            logging.exception("avvio lavoro web %s", chiave)
+        with self._blocco:
+            if self._v.get(chiave) is voce:
+                if v is None:
+                    self._v.pop(chiave, None)
+                else:
+                    self._v[chiave] = v
+        return False
 
     def risultato(self, chiave):
         with self._blocco:
@@ -521,11 +541,18 @@ def dal_remoto(v):
     return v
 
 
+def _revisione_storico_raccolta(operazione, contesto):
+    """Opaque exact snapshot, bound to this process and active profile revision."""
+    dati = json.dumps([contesto, operazione], sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":")).encode("utf-8", "surrogatepass")
+    return hmac.new(_SEGRETO_SEGNAPOSTI, dati, hashlib.sha256).hexdigest()
+
+
 class Pagine:
     def __init__(self, app, dati):
         self.app = app
         self.dati = dati
-        self.lavori = Lavori()
+        self.lavori = Lavori(app)
         self.controllo = None          # risultati di «Controllo file»
         self.disco = None              # chi usa il disco
         self.analisi_spazio = None     # ultima analisi dello spazio multimediale
@@ -1348,7 +1375,8 @@ class Pagine:
 
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
-        from core import raccolta, streaming
+        from core import raccolta, streaming, profili
+        contesto = profili.contesto_attivo()
         dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
@@ -1363,7 +1391,8 @@ class Pagine:
                 "dubbi": [{"sorgente": v["sorgente"], "rel": v["rel"], "nuovo": v.get("nuovo"),
                            "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio",
                            "confermabile": raccolta.confermabile(v, dest), "revisione": v.get("revisione")} for v in dubbi],
-                "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo")}
+                "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo"),
+                             "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
                 "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso(),
                 "jellyfin_arrivo": streaming.stato_arrivo()}
@@ -2383,10 +2412,16 @@ class Pagine:
         return self.a_raccogli({})
 
     def a_raccolta_annulla(self, c):
-        from core import raccolta
-        storico = list(reversed(raccolta.stato()["storico"]))[:40]
-        i = int(c.get("i", -1))
-        if not 0 <= i < len(storico) or storico[i].get("nuovo") != c.get("nuovo"):
+        from core import raccolta, profili
+        contesto = profili.contesto_attivo()
+        storico = list(reversed(raccolta.stato(strict=True)["storico"]))[:40]
+        i = c.get("i")
+        revisione = c.get("revisione")
+        if (type(i) is not int or not 0 <= i < len(storico)
+                or storico[i].get("nuovo") != c.get("nuovo")
+                or not isinstance(revisione, str) or not re.fullmatch(r"[0-9a-f]{64}", revisione)
+                or not hmac.compare_digest(_revisione_storico_raccolta(storico[i], contesto), revisione)
+                or contesto != profili.contesto_attivo()):
             return {"ok": False, "errore": "La lista è cambiata: riprova"}
         try:
             raccolta.annulla(storico[i], stop=getattr(self.app, "_chiusura", None), app=self.app)

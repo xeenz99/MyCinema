@@ -1430,6 +1430,16 @@ class Server:
 
     # ------------------------------------------------------------------ azioni (cambiano qualcosa)
     def azione(self, percorso, corpo):
+        from core import ciclo_vita
+        stop = getattr(self.app, "_chiusura", None)
+        if stop is None:
+            return self._azione(percorso, corpo)
+        with ciclo_vita.lavoro_corrente(self.app, stop) as ammesso:
+            if not ammesso:
+                return {"ok": False, "errore": "MyCinema si sta chiudendo."}
+            return self._azione(percorso, corpo)
+
+    def _azione(self, percorso, corpo):
         from core import streaming, visti
         app, d = self.app, self.dati
         if percorso == "/api/visto":

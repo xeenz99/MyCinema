@@ -211,6 +211,98 @@ class ProvePendentiRaccolta(unittest.TestCase):
         self.assertEqual(pillola.call_args.args[1], "75")
 
 
+class ProveArrestoWebRaccolta(unittest.TestCase):
+    def test_web_job_is_registered_and_blocks_shutdown_until_finished(self):
+        from core.ui_web_pagine import Lavori
+        from core.ciclo_vita import arresto_thread_completo
+        app = AppFinto()
+        lavori = Lavori(app)
+        avviato, sblocca = threading.Event(), threading.Event()
+
+        def run(log):
+            avviato.set()
+            sblocca.wait(3)
+            return "Fatto"
+
+        try:
+            self.assertTrue(lavori.avvia("raccolta", "Raccolta", run))
+            self.assertTrue(avviato.wait(1))
+            self.assertTrue(any(t.name == "web-raccolta" for t in app._thread_lavori))
+            app._chiusura.set()
+            self.assertFalse(arresto_thread_completo(app, timeout=0.01))
+            nuovo = mock.Mock()
+            self.assertFalse(lavori.avvia("altro", "Altro", nuovo))
+            nuovo.assert_not_called()
+        finally:
+            sblocca.set()
+        self.assertTrue(arresto_thread_completo(app, timeout=1))
+        self.assertFalse(lavori.in_corso("raccolta"))
+
+    def test_web_job_launch_failure_does_not_leave_busy_entry(self):
+        from core import ciclo_vita
+        from core.ui_web_pagine import Lavori
+        app = AppFinto()
+        lavori = Lavori(app)
+        run = mock.Mock()
+        with mock.patch.object(ciclo_vita, "avvia_thread", return_value=None):
+            self.assertFalse(lavori.avvia("raccolta", "Raccolta", run))
+        self.assertFalse(lavori.in_corso("raccolta"))
+        run.assert_not_called()
+
+    def test_synchronous_http_action_blocks_shutdown_and_rejects_late_request(self):
+        from core import ciclo_vita
+        app = AppFinto()
+        server = object.__new__(ui_web.Server)
+        server.app = app
+        admitted, release = threading.Event(), threading.Event()
+        result = []
+        def mutate(*args):
+            admitted.set()
+            release.wait(3)
+            return {"ok": True}
+        server._azione = mock.Mock(side_effect=mutate)
+        thread = threading.Thread(target=lambda: result.append(server.azione("/api/fai", {})))
+        thread.start()
+        try:
+            self.assertTrue(admitted.wait(1))
+            self.assertIn(thread, app._thread_lavori)
+            app._chiusura.set()
+            self.assertFalse(ciclo_vita.arresto_thread_completo(app, timeout=0.01))
+            self.assertFalse(server.azione("/api/fai", {})["ok"])
+            server._azione.assert_called_once()
+        finally:
+            release.set()
+            thread.join(1)
+        self.assertEqual(result, [{"ok": True}])
+        self.assertTrue(ciclo_vita.arresto_thread_completo(app, timeout=0.1))
+
+    def test_undo_rejects_stale_same_name_and_wrong_profile_revision(self):
+        from core import profili, ui_web_pagine
+        page = object.__new__(ui_web_pagine.Pagine)
+        page.app = AppFinto()
+        page.dati = mock.Mock()
+        first = {"nuovo": "same.mkv", "a": "original-one", "da": "source-one"}
+        second = dict(first, a="original-two", da="source-two")
+        ctx = ("principale", 1)
+        revision = ui_web_pagine._revisione_storico_raccolta(first, ctx)
+        body = {"i": 0, "nuovo": "same.mkv", "revisione": revision}
+        with (mock.patch.object(profili, "contesto_attivo", return_value=ctx) as profile,
+              mock.patch.object(raccolta, "stato", return_value={"storico": [first, second]}) as state,
+              mock.patch.object(raccolta, "annulla") as undo):
+            self.assertFalse(page.a_raccolta_annulla(body)["ok"])
+            state.return_value = {"storico": [first]}
+            self.assertFalse(page.a_raccolta_annulla(dict(body, revisione="è"))["ok"])
+            self.assertFalse(page.a_raccolta_annulla(dict(body, revisione=None))["ok"])
+            profile.return_value = ("other", 2)
+            self.assertFalse(page.a_raccolta_annulla(body)["ok"])
+            profile.return_value = ("principale", 3)
+            self.assertFalse(page.a_raccolta_annulla(body)["ok"])
+            undo.assert_not_called()
+            profile.return_value = ctx
+            self.assertTrue(page.a_raccolta_annulla(body)["ok"])
+            undo.assert_called_once_with(first, stop=page.app._chiusura, app=page.app)
+
+
 class ProveNuovoTentativoChiusura(unittest.TestCase):
     def prova_arresto(self, secondo_esito, salvataggio=True):
         # Esegue il metodo reale senza importare MyCinema e avviare la migrazione.

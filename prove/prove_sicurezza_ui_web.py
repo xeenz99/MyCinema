@@ -213,7 +213,9 @@ def prova_elenco_azioni_dal_telefono():
                                   "backup_tentativo": "15/12/2026", "versione": "1.7.14"}
     remoto = Pagine.p_impostazioni(p, {"_remoto": True})
     assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14"}
-    for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin"):
+    for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin",
+                 "profilo_attiva", "profilo_crea", "profilo_migra", "backup_ripristina_profilo",
+                 "raccolta_destinazione", "raccolta_annulla", "raccolta_modo"):
         r = Pagine.fai(p, {"azione": nome, "_remoto": True})
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)
     r = Pagine.fai(p, {"azione": "imposta", "chiave": "notifiche", "valore": False, "_remoto": True})

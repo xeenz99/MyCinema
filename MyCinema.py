@@ -1157,7 +1157,8 @@ class App(ctk.CTk):
         # Se ne resta qualcuno attivo, non avvio l'installer sopra un worker ancora in esecuzione.
         thread_ok = ciclo_vita.arresto_thread_completo(self, timeout=0.25)
         if not thread_ok:
-            residui = [t.name for t in getattr(self, "_thread_lavori", set()) if t.is_alive()]
+            with self._thread_lavori_lock:
+                residui = [t.name for t in self._thread_lavori]
             logging.error("Arresto incompleto: %d lavori in background non hanno terminato: %s",
                           len(residui), ", ".join(residui) or "nome non disponibile")
         istanza_ok = True

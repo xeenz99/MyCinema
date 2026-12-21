@@ -1,5 +1,6 @@
 """Piccoli strumenti per non eseguire callback UI dopo la chiusura dell'app."""
 
+from contextlib import contextmanager
 import subprocess
 import threading
 import time
@@ -72,18 +73,42 @@ def annulla_timer(app):
     return len(da_fermare)
 
  
+_registro_lock = threading.Lock()
+
+
+def _registro_thread(app):
+    # First concurrent web requests/workers must share one set and one lock.
+    with _registro_lock:
+        if getattr(app, "_thread_lavori", None) is None:
+            app._thread_lavori = set()
+        if getattr(app, "_thread_lavori_lock", None) is None:
+            app._thread_lavori_lock = threading.Lock()
+        return app._thread_lavori, app._thread_lavori_lock
+
+
+@contextmanager
+def lavoro_corrente(app, evento_chiusura):
+    """Admit and track a synchronous request until its mutation returns."""
+    lavori, blocco = _registro_thread(app)
+    thread = threading.current_thread()
+    with blocco:
+        ammesso = not evento_chiusura.is_set()
+        aggiunto = ammesso and thread not in lavori
+        if aggiunto:
+            lavori.add(thread)
+    try:
+        yield ammesso
+    finally:
+        if aggiunto:
+            with blocco:
+                lavori.discard(thread)
+
+
 def avvia_thread(app, evento_chiusura, funzione, args=(), kwargs=None, nome=None):
     """Avvia e registra un lavoro in background, impedendo nuove partenze dopo la chiusura."""
     if evento_chiusura.is_set():
         return None
-    lavori = getattr(app, "_thread_lavori", None)
-    if lavori is None:
-        lavori = set()
-        app._thread_lavori = lavori
-    blocco = getattr(app, "_thread_lavori_lock", None)
-    if blocco is None:
-        blocco = threading.Lock()
-        app._thread_lavori_lock = blocco
+    lavori, blocco = _registro_thread(app)
     kwargs = kwargs or {}
     thread = None
 
@@ -132,14 +157,17 @@ def termina_processo(processo, timeout=5):
 
 def attendi_thread(app, timeout=0.25):
     """Attende brevemente i lavori registrati, senza bloccare a lungo la chiusura."""
-    lavori = getattr(app, "_thread_lavori", None)
-    if not lavori:
-        return 0
+    lavori, blocco = _registro_thread(app)
+    with blocco:
+        pendenti = tuple(lavori)
     scadenza = time.monotonic() + max(0, timeout)
-    for thread in tuple(lavori):
+    for thread in pendenti:
         if thread is not threading.current_thread() and thread.ident is not None:
             thread.join(max(0, scadenza - time.monotonic()))
-    return sum(1 for thread in tuple(lavori) if thread.is_alive())
+    with blocco:
+        # Count also admitted-but-not-yet-started workers; never report safe
+        # shutdown while an admission remains outstanding.
+        return len(lavori)
 
 
 def arresto_thread_completo(app, timeout=0.25):

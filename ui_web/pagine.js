@@ -911,7 +911,8 @@ P.raccolta = () => apri(async () => {
   });
   $$("[data-annulla]").forEach((b) => b.onclick = async () => {
     const o = d.storico.find((x) => x.i === +b.dataset.annulla);
-    const r = await fai("raccolta_annulla", { i: o.i, nuovo: o.nuovo });
+    if (!o || !ancoraQui("raccolta")) return;
+    const r = await fai("raccolta_annulla", { i: o.i, nuovo: o.nuovo, revisione: o.revisione });
     if (r.ok) { avviso(tr("raccolta.undone", "Undone: {name}").replace("{name}", o.nuovo)); HOME = null; P.raccolta(); }
   });
 });

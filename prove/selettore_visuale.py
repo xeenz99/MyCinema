@@ -39,9 +39,11 @@ def piano_visuale_git(base, head):
         paths = percorsi_git(base, head)
         plan = piano_visuale(paths)
         plan["evidence"] = confronto_web_git(base, head, paths)
-        plan["advisory_targets"] = suggerisci_mirate(paths)
-        plan["advisory_execution"] = piano_mirato(paths)
-        plan["candidate"] = (candidato_visuale(paths) if modifiche_ordinarie(base, head, paths)
+        ordinary = modifiche_ordinarie(base, head, paths)
+        advisory_paths = paths if ordinary else ()
+        plan["advisory_targets"] = suggerisci_mirate(advisory_paths)
+        plan["advisory_execution"] = piano_mirato(advisory_paths)
+        plan["candidate"] = (candidato_visuale(paths) if ordinary
                              else {"groups": list(ALL), "reason": "non-modification or uncertain Git status"})
         return plan
     except Exception:

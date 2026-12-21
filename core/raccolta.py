@@ -749,8 +749,10 @@ def _registra_acquisizione(s, v):
                          "nuovo": v["nuovo"], "modo": v["modo"],
                          "gia_presente": bool(v.get("gia_presente")), "identita": identita})
     s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
-    if not v.get("gia_presente"):
-        accoda_notifica_serie(s, v)
+    if not v.get("gia_presente") and accoda_notifica_serie(s, v):
+        # Bounded by existing history retention; survives queue acknowledgement.
+        s["storico"][-1]["notifica_episodio"] = [v["stagione"], v["episodio"]]
+        s["storico"][-1]["notifica_acquisita_ts"] = time.time()
 
 
 MAX_GRUPPI_NOTIFICHE = 128
@@ -766,9 +768,9 @@ def episodio_notificabile(v):
 
 
 def accoda_notifica_serie(s, v, adesso=None):
-    """Persist only canonical episode coordinates, not source paths."""
+    """Persist canonical coordinates; return whether detailed notification covers them."""
     if not episodio_notificabile(v):
-        return
+        return False
     stagione, episodio = v["stagione"], v["episodio"]
     nome = str(v["serie"]).strip()
     chiave = nome.casefold()
@@ -776,7 +778,7 @@ def accoda_notifica_serie(s, v, adesso=None):
     coordinata = [stagione, episodio]
     gruppo = coda.get(chiave)
     if gruppo is not None and coordinata in gruppo["episodi"]:
-        return
+        return True
     ora = time.time() if adesso is None else adesso
     if ((gruppo is None and len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE)
             or (gruppo is not None and len(gruppo["episodi"]) >= MAX_EPISODI_NOTIFICA)):
@@ -785,10 +787,67 @@ def accoda_notifica_serie(s, v, adesso=None):
         extra = coda.setdefault("", {"serie": "Altre acquisizioni", "episodi": [], "ultimo": ora,
                                       "eccedenza": 0})
         extra["eccedenza"] += 1
-        return
+        return False
     gruppo = coda.setdefault(chiave, {"serie": nome, "episodi": [], "ultimo": 0})
     gruppo["episodi"].append(coordinata)
     gruppo["ultimo"] = ora
+    return True
+
+
+def filtra_arrivi_lista(arrivate, analisi, pianificatore):
+    """Suppress only list episode notices covered by a verified Collection acquisition.
+
+    The list is still reconciled by da_vedere.arrivati. History survives successful
+    delivery and restart; exact file identity prevents suppressing external arrivals.
+    Prefer an extra notice whenever proof is missing (including overflow).
+    """
+    if (not arrivate or not isinstance(pianificatore, PianificatoreNotificheSerie)
+            or pianificatore.stop.is_set() or pianificatore._chiuso):
+        return arrivate
+    try:
+        with _blocco:
+            if pianificatore.percorso and pianificatore.percorso != _file_stato():
+                return arrivate
+            storico = stato(strict=True, percorso=pianificatore.percorso)["storico"]
+        per_file = {}
+        for op in storico:
+            if op.get("notifica_episodio") and op.get("identita") and not op.get("gia_presente"):
+                per_file.setdefault(os.path.normcase(os.path.abspath(op["a"])), []).append(op)
+        inventario = {}
+        for serie in analisi or []:
+            for nome in {catalogo.chiave(serie["nome"]),
+                         catalogo.chiave(serie.get("info", {}).get("nome") or serie["nome"])}:
+                inventario.setdefault(nome, []).append(serie["locale"])
+
+        def coperto(v):
+            if v.get("tipo") != "episodio" or not v.get("aggiunto"):
+                return False
+            st, ep = v["stagione"], v["episodio"]
+            candidati = inventario.get(catalogo.chiave(v["nome"]), [])
+            if len(candidati) != 1:
+                return False
+            file = candidati[0].get(st, {}).get(ep)
+            if not file:
+                return False
+            for op in per_file.get(os.path.normcase(os.path.abspath(file)), []):
+                if op["notifica_episodio"] != [st, ep]:
+                    continue
+                if "aggiunto_ts" in v and "notifica_acquisita_ts" in op:
+                    if v["aggiunto_ts"] > op["notifica_acquisita_ts"]:
+                        continue
+                elif v["aggiunto"] >= op["quando"][:10]:
+                    continue  # legacy same-day ordering is unknown
+                try:
+                    if list(_impronta_temporaneo(file)) == op["identita"]:
+                        return True
+                except OSError:
+                    continue
+            return False
+
+        return [v for v in arrivate if not coperto(v)]
+    except (OSError, ValueError, TypeError, KeyError):
+        logging.warning("Raccolta: impossibile deduplicare avvisi lista")
+        return arrivate
 
 
 def completamenti_verificati(serie, oggi=None):

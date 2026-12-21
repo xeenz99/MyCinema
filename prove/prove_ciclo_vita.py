@@ -1511,5 +1511,53 @@ class ProveLimitiCompletamentiNotifiche(unittest.TestCase):
             self.assertEqual(raccolta.stato(strict=True, percorso=path)["notifiche_serie"], {})
 
 
+class ProveDeduplicazioneListaRaccolta(unittest.TestCase):
+    def test_list_notice_uses_durable_identity_after_queue_delivery(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = os.path.join(tmp, "raccolta.json")
+            file = os.path.join(tmp, "Alpha.S01E01.mkv")
+            with open(file, "wb") as f:
+                f.write(b"episode")
+            state = {"storico": [], "fatti": {}, "da_controllare": {},
+                     "in_attesa": {"source": {"finale": list(raccolta._impronta(file)[:4])}}}
+            voce = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1,
+                    "sorgente": "source", "destinazione": file, "dimensione": 7,
+                    "modo": "sposta", "nuovo": "Alpha.S01E01.mkv"}
+            raccolta._registra_acquisizione(state, voce)
+            self.assertEqual(state["storico"][-1]["notifica_episodio"], [1, 1])
+            raccolta.salva_stato(state, percorso=percorso)
+            group = state["notifiche_serie"]["alpha"]
+            self.assertTrue(raccolta.invia_gruppo_serie_canali("alpha", group,
+                {"pc": mock.Mock(return_value=True), "telefono": mock.Mock(return_value=True)},
+                percorso=percorso))
+            scheduler = raccolta.PianificatoreNotificheSerie(AppFinto(), {}, percorso=percorso)
+            lista = [{"tipo": "episodio", "nome": "Alias", "stagione": 1, "episodio": 1,
+                      "aggiunto": "2020-01-01"},
+                     {"tipo": "film", "nome": "Film"},
+                     {"tipo": "serie", "nome": "Alpha"}]
+            analisi = [{"nome": "Alpha", "info": {"nome": "Alias"}, "locale": {1: {1: file}}}]
+            with mock.patch.object(raccolta, "_file_stato", return_value=percorso):
+                self.assertEqual(raccolta.filtra_arrivi_lista(lista, analisi, scheduler), lista[1:])
+                nuova = dict(lista[0], aggiunto_ts=state["storico"][-1]["notifica_acquisita_ts"] + 1)
+                self.assertEqual(raccolta.filtra_arrivi_lista([nuova], analisi, scheduler), [nuova])
+                # An external replacement must never inherit the old notification.
+                with open(file, "ab") as f:
+                    f.write(b"external")
+                self.assertEqual(raccolta.filtra_arrivi_lista(lista, analisi, scheduler), lista)
+                scheduler.chiudi()
+                self.assertEqual(raccolta.filtra_arrivi_lista(lista, analisi, scheduler), lista)
+
+    def test_overflow_does_not_claim_detailed_list_notification(self):
+        state = {}
+        voce = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+        with mock.patch.object(raccolta, "MAX_GRUPPI_NOTIFICHE", 1):
+            self.assertTrue(raccolta.accoda_notifica_serie(state, voce))
+            self.assertTrue(raccolta.accoda_notifica_serie(state, voce))
+            self.assertFalse(raccolta.accoda_notifica_serie(state, dict(voce, serie="Beta")))
+            self.assertFalse(raccolta.accoda_notifica_serie(state, dict(voce, sottotitolo=True)))
+
+
 if __name__ == "__main__":
     unittest.main()

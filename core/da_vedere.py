@@ -66,6 +66,7 @@ def aggiungi(*voci):
             if v["id"] in gia:
                 continue
             v["aggiunto"] = time.strftime("%Y-%m-%d")
+            v["aggiunto_ts"] = time.time()
             if isinstance(v.get("uscita"), (tuple, list)) or hasattr(v.get("uscita"), "isoformat"):
                 v["uscita"] = v["uscita"].isoformat() if hasattr(v["uscita"], "isoformat") else None
             lista.append(v)

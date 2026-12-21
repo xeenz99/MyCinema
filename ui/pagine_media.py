@@ -122,6 +122,8 @@ class Archivio:
                 except Exception:
                     logging.exception("Raccolta: verifica completamenti notifiche")
                 arrivate = da_vedere.arrivati(self.analisi, self.film)
+                arrivate = raccolta.filtra_arrivi_lista(
+                    arrivate, self.analisi, getattr(self.app, "_notifiche_serie", None))
                 if arrivate:
                     nomi = [f"{v['nome']} S{v['stagione']:02d}E{v['episodio']:02d}" if v["tipo"] == "episodio"
                             else v["nome"] for v in arrivate]

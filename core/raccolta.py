@@ -777,6 +777,14 @@ def notifiche_serie_pronte(s, adesso=None, attesa=600):
             if v["episodi"] and adesso - v["ultimo"] >= attesa}
 
 
+def prossima_notifica_serie(s, adesso=None, attesa=600):
+    """Seconds until the earliest pending group; None means no timer needed."""
+    adesso = time.time() if adesso is None else adesso
+    scadenze = [v["ultimo"] + attesa for v in s.get("notifiche_serie", {}).values()
+                if v["episodi"]]
+    return max(0, min(scadenze) - adesso) if scadenze else None
+
+
 def conferma_notifica_serie(chiave, gruppo):
     """Acknowledge only the exact persisted snapshot, never newer arrivals."""
     with _blocco:

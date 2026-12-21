@@ -173,3 +173,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50807163383 passed. Added worker-compatible grouped delivery helper: reject/exception/cancellation retains pending group; acknowledge exact snapshot only after positive transport result. Existing ntfy invia(attendi=True) can confirm server acceptance, not device receipt. Regression covers rejection, failure, cancellation and acceptance. Dispatch scheduling/channel integration still pending; current notifications unchanged.
+
+
+- CI 50808609217 passed. Added earliest notification deadline calculation (no timer for empty queue), configurable delay parameter and regression for reset/independent groups. Scheduler integration and channel delivery remain pending; no runtime activation yet.

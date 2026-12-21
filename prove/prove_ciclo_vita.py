@@ -1301,5 +1301,18 @@ class ProveNotificheSerie(unittest.TestCase):
             ack.assert_called_once_with("alpha", group)
 
 
+    def test_next_notification_deadline_requires_no_idle_timer(self):
+        state = {}
+        self.assertIsNone(raccolta.prossima_notifica_serie(state, 100))
+        entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+        raccolta.accoda_notifica_serie(state, entry, 100)
+        self.assertEqual(raccolta.prossima_notifica_serie(state, 200), 500)
+        raccolta.accoda_notifica_serie(state, dict(entry, episodio=2), 300)
+        self.assertEqual(raccolta.prossima_notifica_serie(state, 400), 500)
+        raccolta.accoda_notifica_serie(state, dict(entry, serie="Beta"), 400)
+        self.assertEqual(raccolta.prossima_notifica_serie(state, 900), 0)
+        self.assertEqual(raccolta.prossima_notifica_serie(state, 400, attesa=1200), 1100)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,10 +13,13 @@ class ProveSelettoreVisuale(unittest.TestCase):
             plan = piano_visuale_git("a" * 40, "b" * 40)
             self.assertEqual(plan["groups"], list(ALL))
             self.assertIn("ui_web/app.css", plan["evidence"])
+            self.assertEqual(plan["advisory_targets"], list(ALL))
 
     def test_git_failure_keeps_full_plan(self):
         with patch("prove.selettore_visuale.percorsi_git", side_effect=ValueError):
-            self.assertEqual(piano_visuale_git("", "")["groups"], list(ALL))
+            plan = piano_visuale_git("", "")
+            self.assertEqual(plan["groups"], list(ALL))
+            self.assertEqual(plan["advisory_targets"], list(ALL))
 
     def test_advisory_union_and_shared_fallback(self):
         self.assertEqual(set(suggerisci_mirate(["core/player.py"])),

@@ -29,7 +29,7 @@ def piano_visuale_git(base, head):
         return plan
     except Exception:
         return {"groups": list(ALL), "reason": "Git evidence unavailable",
-                "evidence": {}}
+                "evidence": {}, "advisory_targets": list(ALL)}
 
 
 # Advisory targets only: existing functional matrix does not prove exclusivity.

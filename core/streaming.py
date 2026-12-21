@@ -720,7 +720,7 @@ ARRIVO_CONTROLLI_S = (90, 300)   # dopo quanto controllo che Jellyfin abbia davv
 def _visibili(nuovi):
     ind = _indice_jellyfin(forza=True)
     noti = ind["percorsi"]
-    return any(os.path.normcase(os.path.abspath(p)) in noti for p in nuovi)
+    return bool(nuovi) and all(os.path.normcase(os.path.abspath(p)) in noti for p in nuovi)
 
 
 def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info, avanzamento=None):

@@ -1180,3 +1180,14 @@ class ProveAvanzamentoArrivoJellyfin(unittest.TestCase):
             self.assertFalse(streaming.controlla_arrivo(["episode.mkv"], stop=stop, attese=(), avanzamento=progress))
             visible.assert_not_called()
         self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("interrupted")])
+
+
+class ProveVisibilitaArrivoCompleto(unittest.TestCase):
+    def test_partial_arrival_is_not_complete(self):
+        files = ["episode1.mkv", "episode2.mkv"]
+        paths = [os.path.normcase(os.path.abspath(p)) for p in files]
+        with mock.patch.object(streaming, "_indice_jellyfin", return_value={"percorsi": {paths[0]}}):
+            self.assertFalse(streaming._visibili(files))
+        with mock.patch.object(streaming, "_indice_jellyfin", return_value={"percorsi": set(paths)}):
+            self.assertTrue(streaming._visibili(files))
+            self.assertFalse(streaming._visibili([]))

@@ -134,3 +134,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50793632431 passed 7 selected jobs. Windows notification click navigation requires a native activation mechanism not exposed by current pystray wrapper; keep open for owner-approved deferral. Jellyfin arrival verification now emits optional waiting/checking/verified/unverified/interrupted states, with regression tests; UI wiring and fallback handling remain open. No new polling or scan introduced. CI pending.
+
+
+- CI 50795043367 passed. Inspection found _visibili previously used any(), allowing partial batch visibility to be reported as verified. Require all nonempty batch paths and add partial/complete/empty regression before exposing UI progress. UI wiring still pending. CI pending.

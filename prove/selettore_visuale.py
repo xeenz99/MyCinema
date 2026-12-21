@@ -1,6 +1,7 @@
 """Conservative visual shadow plan. Never changes mandatory CI selection."""
 import argparse
 import json
+import subprocess
 
 from prove.unisci_foto_web import GRUPPI_SCHERMATE
 from prove.selettore_sviluppo import confronto_web_git, percorsi_git, seleziona, GRAFICA
@@ -20,13 +21,27 @@ def piano_visuale(paths):
     return {"groups": list(ALL), "reason": "shared or unproven dependency; full fallback"}
 
 
+def modifiche_ordinarie(base, head, paths):
+    """Only existing modified files qualify for an experimental reduction."""
+    raw = subprocess.check_output(
+        ["git", "diff", "--no-renames", "--name-status", "-z", base, head, "--"],
+        timeout=30)
+    if not raw or not raw.endswith(b"\x00"):
+        return False
+    fields = raw[:-1].decode("utf-8", errors="strict").split("\x00")
+    return (len(fields) == 2 * len(paths)
+            and all(status == "M" for status in fields[::2])
+            and set(fields[1::2]) == set(paths))
+
+
 def piano_visuale_git(base, head):
     try:
         paths = percorsi_git(base, head)
         plan = piano_visuale(paths)
         plan["evidence"] = confronto_web_git(base, head, paths)
         plan["advisory_targets"] = suggerisci_mirate(paths)
-        plan["candidate"] = candidato_visuale(paths)
+        plan["candidate"] = (candidato_visuale(paths) if modifiche_ordinarie(base, head, paths)
+                             else {"groups": list(ALL), "reason": "non-modification or uncertain Git status"})
         return plan
     except Exception:
         return {"groups": list(ALL), "reason": "Git evidence unavailable",

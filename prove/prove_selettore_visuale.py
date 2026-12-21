@@ -1,15 +1,26 @@
 """Safety regressions for the visual shadow plan."""
 import unittest
 from unittest.mock import patch
-from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate, candidato_visuale
+from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate, candidato_visuale, modifiche_ordinarie
 
 
 class ProveSelettoreVisuale(unittest.TestCase):
+    def test_git_status_rejects_non_modifications(self):
+        for raw, expected in ((b"M\x00ROADMAP.md\x00", True),
+                              (b"D\x00ROADMAP.md\x00", False),
+                              (b"A\x00ROADMAP.md\x00", False),
+                              (b"R100\x00old\x00ROADMAP.md\x00", False),
+                              (b"M\x00other\x00", False),
+                              (b"M\x00ROADMAP.md", False)):
+            with self.subTest(raw=raw), patch(
+                    "prove.selettore_visuale.subprocess.check_output", return_value=raw):
+                self.assertEqual(modifiche_ordinarie("a", "b", ["ROADMAP.md"]), expected)
+
     def test_git_evidence_never_excludes(self):
         with patch("prove.selettore_visuale.percorsi_git", return_value=["ui_web/app.css"]), patch(
             "prove.selettore_visuale.confronto_web_git",
             return_value={"ui_web/app.css": {"anchors": [".player-web"]}}
-        ):
+        ), patch("prove.selettore_visuale.modifiche_ordinarie", return_value=True):
             plan = piano_visuale_git("a" * 40, "b" * 40)
             self.assertEqual(plan["groups"], list(ALL))
             self.assertIn("ui_web/app.css", plan["evidence"])

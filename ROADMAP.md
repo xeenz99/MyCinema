@@ -17,6 +17,7 @@ Approved 19 Dec 2026. Rules: [AGENTS.md](AGENTS.md). Actual status/branch/next s
 | beta.28 | Multiprofile | P1.04–06, profile/device-specific P1.07: inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore; preserve general protections. |
 | beta.29 | General stabilization | Cumulative review/test of remaining 1.8.0 risks/requirements: multiprofile, performance, accessibility, security, updates. |
 | 1.8.0 stable | Final review | Independent review, trial period, full gates, explicit user approval. |
+| Late cross-platform phase (version TBD) | Portability | After core stabilization, prioritize Linux desktop/server; assess macOS desktop/server and native iPhone/iPad clients, retaining Safari WebApp support. Audit OS-specific paths, services, filesystem permissions, player/GPU, notifications, packaging, signing, updates and remote security. Use isolated environments and platform-specific CI plus physical acceptance; retain Windows/Android regressions. Confirm Apple tooling, signing and distribution feasibility before committing native releases. Exact version and stable-release dependency require owner decision. |
 ## Beta.25 — approved cumulative scope (21 Dec 2026)
 Beta.24 replaced unpublished beta.23; original tag preserved. Corrective findings first, then Home 2.0 and original beta.25 calendar/series scope in one release. Later numbering unchanged. User-approved scope; priorities proposed.
 | ID | Finding / acceptance | Priority |

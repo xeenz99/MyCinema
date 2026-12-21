@@ -18,9 +18,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
 PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
-if PARTE not in ("tutto", "schermate", "390", "412"):
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine"):
     raise SystemExit("Parte delle prove web non valida")
-FOTO = PARTE in ("tutto", "schermate")
+FOTO = PARTE in ("tutto", "schermate", "pagine")
+FOTO_PLAYER = PARTE in ("tutto", "schermate", "player")
+MISURE_PLAYER = PARTE in ("tutto", "390", "player")
+INIZIO_PROVE = time.monotonic()
 MISURE = PARTE in ("tutto", "390", "412")
 MISURE_390 = PARTE in ("tutto", "390")
 RAPPORTO = "risposte.json" if PARTE == "tutto" else f"risposte-{PARTE}.json"
@@ -46,7 +49,7 @@ def verifica_screenshot(percorso, nome):
         raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
 
 from core import impostazioni, media, ui_web, visti  # noqa: E402
-from prove.unisci_foto_web import errori_controlli_genere, verifica_schermate_js  # noqa: E402
+from prove.unisci_foto_web import errori_controlli_genere, verifica_schermate_js, verifica_player_js  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
 cart = tempfile.mkdtemp()
@@ -781,6 +784,7 @@ if FOTO:
 
 
 
+if FOTO_PLAYER:
     # Player web: schermate dedicate a 390 px e desktop, con tracce audio/sottotitoli visibili.
     url_player = base.split("#", 1)[0] + "&foto_player=1#/home"
     esiti["player_screenshot"] = {}
@@ -947,7 +951,7 @@ if MISURE:
     srv.dati.serie = serie_originale
     pagine.pop()
 
-if MISURE_390:
+if MISURE_PLAYER:
     # Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.
     base_query = base.split("#", 1)[0]
     sep = "&" if "?" in base_query else "?"
@@ -971,6 +975,7 @@ if MISURE_390:
     print("responsive player 390px OK")
 
 
+if MISURE_390:
     # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
     base_query = base.split("#", 1)[0]
     sep = "&" if "?" in base_query else "?"
@@ -1377,7 +1382,7 @@ if errori:
 
 if FOTO:
     try:
-        verifica_schermate_js(esiti)
+        verifica_schermate_js(esiti, includi_player=FOTO_PLAYER)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
@@ -1388,4 +1393,7 @@ if FOTO and sys.platform == "win32":
     if mancanti:
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))
 
+if FOTO_PLAYER:
+    verifica_player_js(esiti)
+print(f"Durata prove web {PARTE}: {time.monotonic() - INIZIO_PROVE:.3f}s")
 print(json.dumps(esiti, ensure_ascii=False, default=str)[:3000])

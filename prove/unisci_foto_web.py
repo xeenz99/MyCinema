@@ -58,7 +58,7 @@ SCHERMATE_PLAYER = (
 )
 
 
-def verifica_schermate_js(foto):
+def verifica_schermate_js(foto, includi_player=True):
     """Verifica identità e assenza di errori JS, anche per le due schermate player."""
     controlli_js = foto.get("errori_js", {})
     attese = set(PAGINE_RESPONSIVE + SCHERMATE_EXTRA)
@@ -73,6 +73,11 @@ def verifica_schermate_js(foto):
             + "; mancanti: " + (", ".join(sorted(attese - presenti)) or "nessuna")
             + "; inattese: " + (", ".join(sorted(presenti - attese)) or "nessuna")
         )
+    if includi_player:
+        verifica_player_js(foto)
+
+
+def verifica_player_js(foto):
     player = foto.get("player_screenshot", {})
     if len(player) != 2 or set(player) != set(SCHERMATE_PLAYER):
         raise ValueError("Identità schermate player non valide: " + ", ".join(sorted(player)))

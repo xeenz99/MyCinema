@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from prove.unisci_foto_web import unisci
+from prove.unisci_foto_web import unisci, verifica_player_js, verifica_schermate_js
 
 
 class ProveUnioneFotoWeb(unittest.TestCase):
@@ -89,6 +89,19 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def scrivi(self, parte, dati):
         (self.cartella / f"risposte-{parte}.json").write_text(json.dumps(dati), encoding="utf-8")
+
+    def test_partizioni_indipendenti_preservano_identita(self):
+        foto = self.leggi("schermate")
+        player = {"player_screenshot": foto.pop("player_screenshot")}
+        verifica_schermate_js(foto, includi_player=False)
+        verifica_player_js(player)
+        with self.assertRaises(ValueError):
+            verifica_schermate_js(foto)
+        with self.assertRaises(ValueError):
+            verifica_player_js(foto)
+        player["player_screenshot"]["player_390"]["errori_js"] = ["errore"]
+        with self.assertRaises(ValueError):
+            verifica_player_js(player)
 
     def test_rapporto_completo_include_entrambi_i_viewport(self):
         unisci(self.cartella, completa=True)

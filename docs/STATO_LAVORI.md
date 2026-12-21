@@ -32,3 +32,5 @@
 - CI 50885385811 PASS. Visual shadow CLI now reuses existing Git inventory and bounded web anchor evidence; regression for evidence and failure fallback. No exclusive ownership established, full selection retained. CI validation and final audit pending.
 
 - User physical report (PC Beta.24): Appena arrivati flashes when progress bar updates for currently playing film (The Avengers screenshot). Added BUG-24.14 to Beta.25 session 3, related to 24.01 but separate trigger. Root cause unverified; require in-place progress update and no flash/scroll/focus regression. Session 0 remains active.
+
+- CI 50886729452 PASS; Windows logs confirm all three visual selector regressions. Added advisory target union for four registered functional paths, with full fallback for shared/unknown paths. Advisory targets are development hints only, not proven exclusive ownership or mandatory exclusions. New regression checks union and separation from mandatory plan. Final audit pending.

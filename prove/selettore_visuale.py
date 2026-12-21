@@ -25,10 +25,28 @@ def piano_visuale_git(base, head):
         paths = percorsi_git(base, head)
         plan = piano_visuale(paths)
         plan["evidence"] = confronto_web_git(base, head, paths)
+        plan["advisory_targets"] = suggerisci_mirate(paths)
         return plan
     except Exception:
         return {"groups": list(ALL), "reason": "Git evidence unavailable",
                 "evidence": {}}
+
+
+# Advisory targets only: existing functional matrix does not prove exclusivity.
+TARGETS = {
+    "core/player.py": ("player", "home", "schede"),
+    "core/streaming.py": ("player", "home", "schede", "tv"),
+    "core/generi.py": ("catalogo", "home", "calendario_ricerca"),
+    "core/raccolta.py": ("strumenti", "home", "catalogo", "schede"),
+}
+
+
+def suggerisci_mirate(paths):
+    paths = tuple(paths)
+    if not paths or any(not isinstance(p, str) or p not in TARGETS for p in paths):
+        return list(ALL)
+    targets = {g for p in paths for g in TARGETS[p]}
+    return [g for g in ALL if g in targets]
 
 
 def main():
@@ -38,7 +56,7 @@ def main():
     parser.add_argument("--head")
     args = parser.parse_args()
     print(json.dumps(piano_visuale_git(args.base, args.head)
-                     if args.base or args.head else piano_visuale(args.paths)))
+                     if args.base or args.head else dict(piano_visuale(args.paths), advisory_targets=suggerisci_mirate(args.paths))))
 
 
 if __name__ == "__main__":

@@ -90,3 +90,6 @@
 
 
 - Session 5: backend pending count `8b632c6`, CI 50782138111 success; web Home live count `27cd850198483c096758bdac91b62437d9110400` (hidden offline/unknown, separate from recent arrivals). CI and targeted regressions pending. Next: dedicated authenticated pending route and notification link; no paths exposed. No release.
+
+
+- User decision: pending acquisition count belongs exclusively in Raccolta, not Home. Removed Home indicator; retain backend count for now. Next implement authenticated Raccolta pending view and notification navigation, then dedicated regressions. Classic Raccolta count remains unchanged.

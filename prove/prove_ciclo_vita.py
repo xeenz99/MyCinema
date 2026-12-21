@@ -109,7 +109,8 @@ class ProveDiagnosticaGiro(unittest.TestCase):
             passo()
             self.assertIn("1:pagina:returned", fasi.read_text(encoding="utf-8"))
             # Close the real error stream captured by the callback.
-            next(c.cell_contents for c in app.report_callback_exception.__closure__\n                 if hasattr(c.cell_contents, "close")).close()
+            next(c.cell_contents for c in app.report_callback_exception.__closure__
+                 if hasattr(c.cell_contents, "close")).close()
 
 
 class ProveCicloVita(unittest.TestCase):

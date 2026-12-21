@@ -92,7 +92,7 @@ class ProvePendentiRaccolta(unittest.TestCase):
             with mock.patch.object(raccolta, "_file_stato", return_value=path):
                 state = raccolta.stato(strict=True)
                 pending = {str(i): {"sorgente": str(i), "revisione": "rev-" + str(i),
-                                    "da_verificare": True} for i in range(75)}
+                                    "richiede_verifica": True} for i in range(75)}
                 state["da_controllare"] = pending
                 state["storico"] = [{"nuovo": "completed.mkv"}]
                 raccolta.salva_stato(state)
@@ -100,7 +100,7 @@ class ProvePendentiRaccolta(unittest.TestCase):
                 restored = raccolta.stato(strict=True)
                 self.assertEqual(len(restored["da_controllare"]), 75)
                 self.assertEqual(restored["da_controllare"]["74"]["revisione"], "rev-74")
-                self.assertTrue(restored["da_controllare"]["74"]["da_verificare"])
+                self.assertTrue(restored["da_controllare"]["74"]["richiede_verifica"])
                 self.assertEqual(restored["storico"], [{"nuovo": "completed.mkv"}])
 
     def test_pending_view_displays_more_than_sixty_entries(self):

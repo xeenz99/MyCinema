@@ -103,6 +103,30 @@ class ProvePendentiRaccolta(unittest.TestCase):
                 self.assertTrue(restored["da_controllare"]["74"]["richiede_verifica"])
                 self.assertEqual(restored["storico"], [{"nuovo": "completed.mkv"}])
 
+    def test_web_pending_projection_keeps_all_existing_records(self):
+        from core import ui_web_pagine
+        pending = {str(i): {"sorgente": str(i), "rel": str(i),
+                           "revisione": "rev-" + str(i)} for i in range(101)}
+        page = mock.Mock()
+        page.lavori.in_corso.return_value = False
+        with (mock.patch.object(raccolta, "stato", return_value={
+                    "da_controllare": pending, "storico": [{"nuovo": "completed.mkv"}]}),
+              mock.patch.object(raccolta, "destinazione", return_value=""),
+              mock.patch.object(raccolta, "destinazione_scelta", return_value=False),
+              mock.patch.object(raccolta, "cartelle", return_value=[]),
+              mock.patch.object(raccolta, "suggerite", return_value=[]),
+              mock.patch.object(raccolta, "confermabile", return_value=False),
+              mock.patch.object(raccolta, "in_corso", return_value=False),
+              mock.patch.object(ui_web_pagine, "cartella_media", return_value=""),
+              mock.patch.object(ui_web_pagine.impostazioni, "carica", return_value={}),
+              mock.patch.object(ui_web_pagine.os.path, "exists", side_effect=lambda p: p != "100")):
+            result = ui_web_pagine.Pagine.p_raccolta(page, {})
+        self.assertEqual(len(result["dubbi"]), 100)
+        self.assertEqual({v["revisione"] for v in result["dubbi"]},
+                         {"rev-" + str(i) for i in range(100)})
+        self.assertTrue(all(not v["confermabile"] for v in result["dubbi"]))
+        self.assertEqual(result["storico"][0]["nuovo"], "completed.mkv")
+
     def test_pending_view_displays_more_than_sixty_entries(self):
         pagina = mock.Mock()
         pagina.winfo_exists.return_value = True

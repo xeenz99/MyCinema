@@ -1235,5 +1235,22 @@ class ProveStatoArrivoJellyfin(unittest.TestCase):
         thread.return_value.start.assert_called_once()
         refresh.assert_not_called()
 
+
+class ProveNotificheSerie(unittest.TestCase):
+    def test_independent_series_deadlines_and_duplicate_episode(self):
+        state = {}
+        def add(name, episode, now):
+            raccolta.accoda_notifica_serie(state, {"tipo": "episodio", "serie": name,
+                                                  "stagione": 1, "episodio": episode}, now)
+        add("Alpha", 1, 100)
+        add("Beta", 1, 200)
+        add("Alpha", 2, 300)
+        add("alpha", 2, 500)
+        self.assertEqual(set(raccolta.notifiche_serie_pronte(state, 800)), {"beta"})
+        ready = raccolta.notifiche_serie_pronte(state, 900)
+        self.assertEqual(ready["alpha"]["episodi"], [[1, 1], [1, 2]])
+        ready["alpha"]["episodi"].clear()
+        self.assertEqual(len(state["notifiche_serie"]["alpha"]["episodi"]), 2)
+
 if __name__ == "__main__":
     unittest.main()

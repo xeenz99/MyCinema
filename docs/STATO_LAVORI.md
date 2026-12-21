@@ -158,3 +158,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50802286727 passed; Windows logs confirm all five arrival regressions and 82 lifecycle tests executed successfully. Targeted Jellyfin update failure now starts visibility-only verification alongside existing throttled full refresh, including already queued refresh. No additional refresh requests from this verification. Two regressions added; CI and physical acceptance pending.
+
+
+- CI 50804646514 passed. Series notification batching: added state-compatible pure enqueue and due-selection helpers with per-series inactivity and episode deduplication, plus regression. Not yet wired to acquisition or dispatch; existing notifications unchanged. Next: atomic journal integration, restart-safe dispatch/acknowledgement, configuration and verified completion.

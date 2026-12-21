@@ -748,6 +748,33 @@ def _registra_acquisizione(s, v):
     s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
 
 
+def accoda_notifica_serie(s, v, adesso=None):
+    """Persist only canonical episode coordinates, not source paths."""
+    if v.get("tipo") != "episodio" or not v.get("serie"):
+        return
+    stagione, episodio = v.get("stagione"), v.get("episodio")
+    if type(stagione) is not int or type(episodio) is not int or stagione < 0 or episodio < 1:
+        return
+    nome = str(v["serie"]).strip()
+    if not nome:
+        return
+    chiave = nome.casefold()
+    coda = s.setdefault("notifiche_serie", {})
+    gruppo = coda.setdefault(chiave, {"serie": nome, "episodi": [], "ultimo": 0})
+    coordinata = [stagione, episodio]
+    if coordinata not in gruppo["episodi"]:
+        gruppo["episodi"].append(coordinata)
+        gruppo["ultimo"] = time.time() if adesso is None else adesso
+
+
+def notifiche_serie_pronte(s, adesso=None, attesa=600):
+    """Read-only selection; dispatch and acknowledgement are separate."""
+    adesso = time.time() if adesso is None else adesso
+    return {k: dict(v, episodi=[list(e) for e in v["episodi"]])
+            for k, v in s.get("notifiche_serie", {}).items()
+            if v["episodi"] and adesso - v["ultimo"] >= attesa}
+
+
 def _notifica_acquisizione(v, dopo):
     if dopo is not None:
         try:

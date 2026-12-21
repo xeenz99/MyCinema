@@ -3,6 +3,7 @@ import argparse
 import json
 
 from prove.unisci_foto_web import GRUPPI_SCHERMATE
+from prove.selettore_sviluppo import confronto_web_git, percorsi_git
 
 ALL = tuple(GRUPPI_SCHERMATE) + ("player", "native", "390", "412")
 
@@ -19,11 +20,25 @@ def piano_visuale(paths):
     return {"groups": list(ALL), "reason": "shared or unproven dependency; full fallback"}
 
 
+def piano_visuale_git(base, head):
+    try:
+        paths = percorsi_git(base, head)
+        plan = piano_visuale(paths)
+        plan["evidence"] = confronto_web_git(base, head, paths)
+        return plan
+    except Exception:
+        return {"groups": list(ALL), "reason": "Git evidence unavailable",
+                "evidence": {}}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("paths", nargs="*")
+    parser.add_argument("--base")
+    parser.add_argument("--head")
     args = parser.parse_args()
-    print(json.dumps(piano_visuale(args.paths)))
+    print(json.dumps(piano_visuale_git(args.base, args.head)
+                     if args.base or args.head else piano_visuale(args.paths)))
 
 
 if __name__ == "__main__":

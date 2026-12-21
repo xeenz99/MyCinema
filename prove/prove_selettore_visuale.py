@@ -1,9 +1,23 @@
 """Safety regressions for the visual shadow plan."""
 import unittest
-from prove.selettore_visuale import ALL, piano_visuale
+from unittest.mock import patch
+from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git
 
 
 class ProveSelettoreVisuale(unittest.TestCase):
+    def test_git_evidence_never_excludes(self):
+        with patch("prove.selettore_visuale.percorsi_git", return_value=["ui_web/app.css"]), patch(
+            "prove.selettore_visuale.confronto_web_git",
+            return_value={"ui_web/app.css": {"anchors": [".player-web"]}}
+        ):
+            plan = piano_visuale_git("a" * 40, "b" * 40)
+            self.assertEqual(plan["groups"], list(ALL))
+            self.assertIn("ui_web/app.css", plan["evidence"])
+
+    def test_git_failure_keeps_full_plan(self):
+        with patch("prove.selettore_visuale.percorsi_git", side_effect=ValueError):
+            self.assertEqual(piano_visuale_git("", "")["groups"], list(ALL))
+
     def test_fallback(self):
         for paths in ([], [""], ["ui_web/app.js"], ["ui_web/app.css"],
                       ["core/player.py"], ["unknown"], ["prove/foto_web.py"],

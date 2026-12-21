@@ -28,3 +28,5 @@
 - Group experiment 50881383054 PASS; mandatory development CI 50881383182 PASS. Same-runner seconds: legacy 222.828, player 46.250, home 50.281, catalog 55.110, details 61.219, tools 62.125, settings 110.937, calendar/search 44.219, TV 59.922. Group reductions 50.21–80.16%; player 79.24%. Exact combined 41+2 capture identities, selected JS/structural checks and player responsive checks passed. Single sample; not full CI/billing savings or complete coverage proof. Next dependency selector and final audit; no automatic exclusions yet.
 
 - Added conservative visual shadow plan skeleton and fallback regression. All production paths currently select all groups, native and both responsive widths; no dependency exclusions claimed. Next integrate audited existing selector evidence and real Git diff cases before final audit. No mandatory workflow edits.
+
+- CI 50885385811 PASS. Visual shadow CLI now reuses existing Git inventory and bounded web anchor evidence; regression for evidence and failure fallback. No exclusive ownership established, full selection retained. CI validation and final audit pending.

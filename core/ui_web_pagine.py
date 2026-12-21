@@ -1348,7 +1348,7 @@ class Pagine:
 
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
-        from core import raccolta
+        from core import raccolta, streaming
         dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
@@ -1365,7 +1365,8 @@ class Pagine:
                            "confermabile": raccolta.confermabile(v, dest), "revisione": v.get("revisione")} for v in dubbi],
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo")}
                             for i, o in enumerate(storico)],
-                "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso()}
+                "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso(),
+                "jellyfin_arrivo": streaming.stato_arrivo()}
 
     # ------------------------------------------------------------------ controllo file
     def p_controllo(self, q):

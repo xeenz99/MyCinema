@@ -723,6 +723,27 @@ def _visibili(nuovi):
     return bool(nuovi) and all(os.path.normcase(os.path.abspath(p)) in noti for p in nuovi)
 
 
+_arrivo_lock = threading.Lock()
+_arrivo_progress = {"generation": 0, "state": None, "count": 0}
+
+
+def stato_arrivo():
+    with _arrivo_lock:
+        return {k: _arrivo_progress[k] for k in ("state", "count")}
+
+
+def _inizia_arrivo(count):
+    with _arrivo_lock:
+        generation = _arrivo_progress["generation"] + 1
+        _arrivo_progress.update(generation=generation, state="waiting", count=count)
+
+    def update(state):
+        with _arrivo_lock:
+            if _arrivo_progress["generation"] == generation:
+                _arrivo_progress["state"] = state
+    return update
+
+
 def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info, avanzamento=None):
     """Jellyfin a volte aspetta parecchio prima di leggere i file appena arrivati (soprattutto una serie nuova).
     Dopo un minuto e mezzo controllo: se non li vede, rileggo solo la libreria che li contiene; se ancora niente,
@@ -815,7 +836,7 @@ def aggiorna_librerie(percorsi=None, stop=None):
             with _indice_lock:
                 _indice["t"] = 0   # i file sono cambiati: la mappa file → id va riletta
             if nuovi:
-                threading.Thread(target=controlla_arrivo, args=(nuovi,), kwargs={"stop": stop},
+                threading.Thread(target=controlla_arrivo, args=(nuovi,), kwargs={"stop": stop, "avanzamento": _inizia_arrivo(len(nuovi))},
                                  daemon=True, name="jellyfin-arrivo").start()
             return
         except Exception:

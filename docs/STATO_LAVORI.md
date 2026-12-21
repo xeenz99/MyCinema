@@ -137,3 +137,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50795043367 passed. Inspection found _visibili previously used any(), allowing partial batch visibility to be reported as verified. Require all nonempty batch paths and add partial/complete/empty regression before exposing UI progress. UI wiring still pending. CI pending.
+
+
+- CI 50795615514 passed. Latest targeted Jellyfin arrival batch progress exposed through Collection page projection, generation guard prevents stale worker overwriting newer batch; regression added. Latest batch only, not aggregate, no paths exposed. UI rendering, live refresh and fallback still pending. CI pending.

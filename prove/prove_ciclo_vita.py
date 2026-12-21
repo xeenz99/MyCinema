@@ -1191,3 +1191,16 @@ class ProveVisibilitaArrivoCompleto(unittest.TestCase):
         with mock.patch.object(streaming, "_indice_jellyfin", return_value={"percorsi": set(paths)}):
             self.assertTrue(streaming._visibili(files))
             self.assertFalse(streaming._visibili([]))
+
+
+class ProveStatoArrivoJellyfin(unittest.TestCase):
+    def test_old_batch_cannot_overwrite_latest_progress(self):
+        with mock.patch.object(streaming, "_arrivo_progress", {"generation": 0, "state": None, "count": 0}):
+            old = streaming._inizia_arrivo(2)
+            current = streaming._inizia_arrivo(3)
+            old("verified")
+            self.assertEqual(streaming.stato_arrivo(), {"state": "waiting", "count": 3})
+            current("checking")
+            self.assertEqual(streaming.stato_arrivo(), {"state": "checking", "count": 3})
+            current("verified")
+            self.assertEqual(streaming.stato_arrivo(), {"state": "verified", "count": 3})

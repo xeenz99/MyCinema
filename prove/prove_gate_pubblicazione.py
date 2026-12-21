@@ -1,5 +1,11 @@
 """Fail-closed release gate regression using the real embedded workflow JS."""
 import json
+import hashlib
+import struct
+import sys
+import tempfile
+import zipfile
+from unittest import mock
 import os
 import shutil
 import subprocess
@@ -8,6 +14,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from prove import verifica_apk
 SCRIPT = ROOT / ".github/workflows/pubblica-beta.yml"
 HARNESS = r"""
 const fs = require('node:fs')
@@ -137,6 +145,95 @@ class ProveGatePubblicazione(unittest.TestCase):
 
     def test_latest_rc_required_and_accepted(self):
         self.assertEqual(self.invoke(rc=True), {"id": 20})
+
+
+class ProveFirmaAPK(unittest.TestCase):
+    def setUp(self):
+        self.temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.apk = Path(self.temp) / "candidate.apk"
+        self.apk.write_bytes(b"synthetic test APK bytes")
+        self.output = ("Verifies\nNumber of signers: 1\nSigner #1 certificate SHA-256 digest: "
+                       + verifica_apk.FIRMA_BETA22 + "\n")
+
+    def esegui(self, output=None, code=0, side_effect=None):
+        with mock.patch.object(verifica_apk, "_apksigner", return_value=["java", "-jar", "apksigner.jar"]), \
+             mock.patch.object(verifica_apk.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], code, output or self.output, ""),
+                               side_effect=side_effect) as run:
+            digest = verifica_apk.verifica(self.apk)
+            comando = run.call_args.args[0]
+            self.assertEqual(comando[-6:], ["verify", "--verbose", "--print-certs",
+                                           "--min-sdk-version", "26", str(self.apk.resolve())])
+            return digest
+
+    def test_pinned_signer_and_exact_digest(self):
+        self.assertEqual(self.esegui(), hashlib.sha256(self.apk.read_bytes()).hexdigest())
+
+    def test_tampered_apk_rejected_even_with_matching_output(self):
+        with self.assertRaises(verifica_apk.FirmaNonValida):
+            self.esegui(code=1)
+
+    def test_wrong_missing_multiple_or_malformed_signer_rejected(self):
+        for output in (self.output.replace(verifica_apk.FIRMA_BETA22, "a" * 64),
+                       "Verifies\nNumber of signers: 1\n",
+                       self.output.replace("Number of signers: 1", "Number of signers: 2"),
+                       self.output + "Signer #2 certificate SHA-256 digest: " + verifica_apk.FIRMA_BETA22 + "\n",
+                       self.output.replace("Signer #1", "Signer #2")):
+            with self.subTest(output=output), self.assertRaises(verifica_apk.FirmaNonValida):
+                self.esegui(output=output)
+
+    def test_changed_during_verification_rejected(self):
+        def mutate(*args, **kwargs):
+            self.apk.write_bytes(b"changed")
+            return subprocess.CompletedProcess([], 0, self.output, "")
+        with self.assertRaises(verifica_apk.FirmaNonValida):
+            self.esegui(side_effect=mutate)
+
+    def test_missing_tool_and_timeout_fail_closed(self):
+        with mock.patch.object(verifica_apk, "_apksigner", side_effect=verifica_apk.FirmaNonValida("missing")):
+            with self.assertRaises(verifica_apk.FirmaNonValida):
+                verifica_apk.verifica(self.apk)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.esegui(side_effect=subprocess.TimeoutExpired("apksigner", 120))
+
+    def test_publication_verifies_same_apk_before_release(self):
+        publication = SCRIPT.read_text(encoding="utf-8").split("\n  pubblica:\n", 1)[1]
+        verify = 'python prove/verifica_apk.py $apk'
+        guard = 'if ($LASTEXITCODE -ne 0) { throw "Verifica obbligatoria apksigner fallita" }'
+        self.assertIn('$apk = "pacchetti/MyCinema_Android_$v.apk"', publication)
+        self.assertLess(publication.index(verify), publication.index(guard))
+        self.assertLess(publication.index(guard), publication.index("gh release create"))
+        self.assertIn("gh release create $env:GITHUB_REF_NAME $exe $apk", publication)
+
+    def test_apk_reale(self):
+        # Runs in the APK build job against its actual signed artifact. Test trust
+        # is deliberately separate from the immutable trusted release fingerprint.
+        path = os.environ.get("MYCINEMA_TEST_APK")
+        if not path:
+            self.skipTest("Real signed APK supplied only by the APK build job")
+        apk = Path(path)
+        cert, digest = verifica_apk.leggi_firma(apk)
+        self.assertEqual(verifica_apk.verifica(apk, attesa=cert), digest)
+        altro = ("0" if cert[0] != "0" else "1") + cert[1:]
+        with self.assertRaises(verifica_apk.FirmaNonValida):
+            verifica_apk.verifica(apk, attesa=altro)
+        # Flip compressed entry data in a copy; do not modify the uploaded APK.
+        alterato = Path(self.temp) / "alterato.apk"
+        shutil.copyfile(apk, alterato)
+        with zipfile.ZipFile(alterato) as archive:
+            entry = next(i for i in archive.infolist() if not i.is_dir() and i.compress_size > 0)
+        with alterato.open("r+b") as f:
+            f.seek(entry.header_offset)
+            header = f.read(30)
+            nome, extra = struct.unpack_from("<HH", header, 26)
+            f.seek(entry.header_offset + 30 + nome + extra)
+            byte = f.read(1)
+            self.assertEqual(len(byte), 1)
+            f.seek(-1, 1)
+            f.write(bytes([byte[0] ^ 1]))
+        with self.assertRaisesRegex(verifica_apk.FirmaNonValida, "verifica crittografica fallita"):
+            verifica_apk.verifica(alterato, attesa=cert)
+        self.assertEqual(verifica_apk._sha256(apk), digest)
 
 
 if __name__ == "__main__":

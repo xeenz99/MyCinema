@@ -66,7 +66,7 @@ def imposta_destinazione(percorso):
         if nuova == destinazione_scelta():
             return
         with _blocco:
-            s = stato()
+            s = stato(strict=True)
             # Persist the review queue, but invalidate every old transfer proposal before changing settings.
             for voce in s["da_controllare"].values():
                 voce.update(destinazione="", richiede_verifica=True, revisione=secrets.token_hex(16),
@@ -120,6 +120,13 @@ def stato(strict=False, *, percorso=None):
             if strict:
                 raise
             s = {}
+        if strict:
+            # Missing fields are valid for legacy/new state; malformed existing
+            # fields must not be interpreted as an empty journal or queue.
+            for chiave, tipo in (("fatti", dict), ("da_controllare", dict), ("ignorati", list),
+                                ("storico", list), ("in_attesa", dict), ("notifiche_serie", dict)):
+                if chiave in s and not isinstance(s[chiave], tipo):
+                    raise ValueError("invalid Collection state field: " + chiave)
         s.setdefault("fatti", {})          # {sorgente: {"dest", "dimensione", "quando", "modo"}}  (copiati: non li rifaccio)
         s.setdefault("da_controllare", {})  # {sorgente: voce}
         s.setdefault("ignorati", [])        # sorgenti che hai detto di lasciare stare
@@ -725,7 +732,7 @@ def _prepara_acquisizione(v, finale, originale, diagnostica_id=None):
     """Registra la prova del contenuto/identità prima della pubblicazione o cancellazione.
     Non è un permesso di ritrasferire il file: al riavvio si verifica il filesystem."""
     with _blocco:
-        s = stato()
+        s = stato(strict=True)
         s.setdefault("in_attesa", {})[v["sorgente"]] = {
             "voce": dict(v), "finale": list(finale[:4]), "originale": list(originale),
             "diagnostica_id": diagnostica_id}
@@ -1214,7 +1221,7 @@ def _recupera_acquisizioni(log, dopo=None, app=None):
     Non cancella né sposta file durante il recupero."""
     recuperate = []
     with _blocco:
-        s = stato()
+        s = stato(strict=True)
         for da, p in list(s.get("in_attesa", {}).items()):
             v = p["voce"]
             try:
@@ -1259,6 +1266,8 @@ def _recupera_acquisizioni(log, dopo=None, app=None):
 def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, dopo=None):
     """Trasferisce le voci sicure, registrando ogni successo prima di passare al successivo."""
     riuscite = []
+    if not _interrotto(stop):
+        stato(strict=True)  # Do not start a transfer with an unreadable journal.
     for i, v in enumerate(voci, 1):
         if _interrotto(stop):
             break
@@ -1290,7 +1299,7 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
                 raise
         if ok:
             with _blocco:
-                s = stato()
+                s = stato(strict=True)
                 _registra_acquisizione(s, v)
                 _evento_trasferimento(s, v, "completato", "acquisizione_registrata", diagnostica_id)
                 salva_stato(s)
@@ -1334,7 +1343,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
     riusciti = _recupera_acquisizioni(log, dopo, app)
-    s = stato()
+    s = stato(strict=True)
     try:
         pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
     except InterruptedError:
@@ -1344,7 +1353,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
     if _interrotto(stop):
         return riusciti, list(s["da_controllare"].values())
     with _blocco:
-        s = stato()
+        s = stato(strict=True)
         for d in dubbi:
             if d["sorgente"] not in s["ignorati"]:
                 precedente = s["da_controllare"].get(d["sorgente"], {})
@@ -1368,7 +1377,7 @@ def conferma(voce, stop=None, app=None, dopo=None):
     from core import coordinatore
     with coordinatore.lavoro("Raccolta: conferma file", app, stop), _in_corso:
         with _blocco:
-            corrente = stato()["da_controllare"].get(voce.get("sorgente"))
+            corrente = stato(strict=True)["da_controllare"].get(voce.get("sorgente"))
             if corrente != voce or not confermabile(voce, _destinazione_attuale()):
                 raise OSError("La proposta è cambiata: ricontrolla il file prima di confermare")
             if not any(_stessa_destinazione(voce.get("cartella"), c["percorso"])
@@ -1387,7 +1396,7 @@ def rinomina_serie(voce, nome, *, verifica_revisione=False):
     """Il nome della serie era sbagliato: lo correggo (vale anche per le prossime volte) e ricontrollo."""
     with _blocco:
         if verifica_revisione:
-            corrente = stato()["da_controllare"].get(voce["sorgente"])
+            corrente = stato(strict=True)["da_controllare"].get(voce["sorgente"])
             if not corrente or not voce.get("revisione") or corrente.get("revisione") != voce["revisione"]:
                 return False
         a = catalogo.analizza(voce["rel"])
@@ -1401,7 +1410,7 @@ def rinomina_serie(voce, nome, *, verifica_revisione=False):
 
 def ignora(voce, *, verifica_revisione=False):
     with _blocco:
-        s = stato()
+        s = stato(strict=True)
         if verifica_revisione:
             corrente = s["da_controllare"].get(voce["sorgente"])
             if not corrente or not voce.get("revisione") or corrente.get("revisione") != voce["revisione"]:
@@ -1419,7 +1428,7 @@ def annulla(operazione, stop=None, app=None):
     with coordinatore.lavoro("Raccolta: annullamento", app, stop), _in_corso, _blocco:
         if _interrotto(stop):
             raise InterruptedError("Annullamento interrotto")
-        s = stato()
+        s = stato(strict=True)
         if operazione not in s["storico"]:
             raise OSError("Operazione non presente nello storico")
         da, a = operazione["a"], operazione["da"]

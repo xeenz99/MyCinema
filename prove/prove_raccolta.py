@@ -1142,7 +1142,61 @@ def prova_diagnostica_arresto_prima_del_journal():
             assert os.path.isfile(v["sorgente"]) and not os.path.exists(v["destinazione"])
 
 
+def prova_stato_corrotto_blocca_mutazioni_e_trasferimenti():
+    # An unreadable or structurally corrupt journal is not a new profile.
+    for contenuto in (b'{"in_attesa":', b'{"in_attesa": []}', b'{"storico": {}}'):
+        with tempfile.TemporaryDirectory() as d:
+            _, dest, (v,) = _voci_progresso(d, 1)
+            percorso = os.path.join(d, "stato.json")
+            with open(percorso, "wb") as f:
+                f.write(contenuto)
+            with patch.object(raccolta, "_file_stato", return_value=percorso), \
+                 patch.object(raccolta, "trasferisci", side_effect=AssertionError("transfer must not start")):
+                for azione in (lambda: raccolta.esegui([v], log=lambda _: None),
+                               lambda: raccolta._recupera_acquisizioni(lambda _: None),
+                               lambda: raccolta._raccogli(dest, lambda _: None, None, None),
+                               lambda: raccolta.ignora(v)):
+                    try:
+                        azione()
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError("corrupt Collection state accepted")
+                with open(percorso, "rb") as f:
+                    assert f.read() == contenuto
+                assert os.path.isfile(v["sorgente"]) and not os.path.exists(v["destinazione"])
+
+
+def prova_corruzione_dopo_verifica_preserva_originale():
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        percorso = os.path.join(d, "stato.json")
+        contenuto = b'{"in_attesa":'
+        # Simulate a state failure after transfer admission, before publication.
+        def corrompi(*args):
+            with open(percorso, "wb") as f:
+                f.write(contenuto)
+            return True
+
+        with patch.object(raccolta, "_file_stato", return_value=percorso), \
+             patch.object(raccolta, "_stesso_disco", return_value=True), \
+             patch.object(raccolta, "_persisti_file", side_effect=corrompi), \
+             patch.object(raccolta, "_pubblica_senza_sovrascrivere") as pubblica:
+            try:
+                raccolta.esegui([v], log=lambda _: None)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("publication permitted with corrupt journal")
+            pubblica.assert_not_called()
+            with open(percorso, "rb") as f:
+                assert f.read() == contenuto
+            assert os.path.isfile(v["sorgente"]) and not os.path.exists(v["destinazione"])
+
+
 if __name__ == "__main__":
+    prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
+    prova_corruzione_dopo_verifica_preserva_originale()
     prova_diagnostica_esiti_e_limite()
     prova_diagnostica_arresto_prima_del_journal()
     prova_persistenza_spostamento_stesso_disco()
@@ -1183,4 +1237,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("40 prove Raccolta superate")
+    print("42 prove Raccolta superate")

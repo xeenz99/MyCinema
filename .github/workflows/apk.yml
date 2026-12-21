@@ -22,6 +22,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
@@ -60,6 +63,9 @@ jobs:
           mkdir -p uscita
           cp android/app/build/outputs/apk/release/app-release.apk "uscita/MyCinema_Android_${VERSIONE}.apk"
           ls -l uscita
+      - name: Regressione apksigner sul pacchetto compilato (valido, alterato, firma diversa)
+        run: |
+          MYCINEMA_TEST_APK="uscita/MyCinema_Android_${VERSIONE}.apk" python prove/prove_gate_pubblicazione.py ProveFirmaAPK.test_apk_reale
       - uses: actions/upload-artifact@v6
         with:
           name: MyCinema-Android

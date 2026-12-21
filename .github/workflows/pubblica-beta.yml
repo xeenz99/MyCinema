@@ -135,6 +135,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
       - uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
@@ -152,6 +159,9 @@ jobs:
           foreach ($file in $exe, $apk) {
             if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Pacchetto mancante o vuoto" }
           }
+          # Verify the exact downloaded APK before invoking any release command.
+          python prove/verifica_apk.py $apk
+          if ($LASTEXITCODE -ne 0) { throw "Verifica obbligatoria apksigner fallita" }
           $note = (Get-Content NOVITA.md -Raw -Encoding utf8) -split '(?m)^## Novità della ', 2
           $note[0].Trim() | Set-Content note-beta.md -Encoding utf8
           gh release create $env:GITHUB_REF_NAME $exe $apk --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md

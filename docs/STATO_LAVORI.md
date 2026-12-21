@@ -57,3 +57,11 @@
 - P2 Beta 23 session 4 (user-confirmed): PC Home / Continue Watching episode thumbnail briefly flashes during live progress updates while Jellyfin TV plays. Preserve live synchronization and thumbnail DOM/image identity; update progress only where possible. Root cause unverified. Add targeted regression; physical PC retest first, Android PiP or external TV playback and WebApp external playback to verify separately. Continue session 5 independently.
 
 - Session 5 follow-up (parent 3091ce2): [mandatory CI 50703688562](https://github.com/xeenz99/MyCinema/actions/runs/50703688562) independently verified: plan, Windows, web390/412/screenshots, giro and results passed; APK/installer skipped. Bounded transfer diagnostics added to local Collection state: 500 latest attempts, basename only; in-progress marker, completed/failed/interrupted outcomes, verified journal recovery replaces attempt status; unknown interrupted attempts remain diagnostic only. Existing journal, original-file and no-overwrite checks retained. Two added Collection regressions and existing recovery regression extended; Python syntax checked, CI and physical acceptance pending. Diagnostic writes best effort, no raw exception text; failure reason generic unless explicit stop/exception/recovery. No device/Jellyfin access, merge, release or workflow changes. Next V: verify exact candidate CI, then separate persistent pending acquisitions section with live count and stale confirmation safeguards. Jellyfin scan feedback and per-series notification batching pending; session 4 intermittent giro cause and thumbnail flash still open.
+
+
+### Beta 23 — Session 5: pending review (partial)
+- `7599d69`: persistent desktop pending section before settings and arrivals; no 60-row truncation.
+- `a635047`: refresh pending view after phone decisions and completed transfers using lifecycle callback.
+- `b29f184`: regression for phone rejection refresh.
+- Validation: CI not yet verified; no physical acceptance. Notification navigation and remaining regressions pending. Formal progress unchanged (3/6).
+- Next: verify CI, add coverage for restart, more than 60 entries and stale decisions, then notification navigation. Preserve existing revision guards. No local work during streaming, merge or release.

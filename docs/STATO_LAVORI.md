@@ -120,3 +120,7 @@
 
 
 - Owner approved Beta 24 CI field-review improvements: atomic grouping of related code/tests/translations/checkpoint, graphical granularity (existing plan), and measured selector/coverage/runner-minute comparison. Sample: 30 consecutive Beta 23 push runs, 26 success / 4 failure, graphics 12/30; no direct selector failure identified, equivalence not revalidated. Planning only; no workflow changes or new test runs requested.
+
+
+### Sequencing decision — pre-Beta 24 test-system gate
+Owner requires the approved graphical CI optimization and CI field-review improvements to be completed and validated after Beta 23 release, before starting Beta 24 feature development. This supersedes their previous placement within Beta 24. Baseline, dependency-aware selection, atomic related commits, coverage equivalence, reliability, runtime and runner-minute comparison, and final review are required; retain full release gates. If an optimization cannot satisfy the existing safeguards, retain the safe baseline and record the reason before proceeding. No changes to current Beta 23 implementation or workflows in this planning commit.

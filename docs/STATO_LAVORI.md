@@ -93,3 +93,6 @@
 
 
 - User decision: pending acquisition count belongs exclusively in Raccolta, not Home. Removed Home indicator; retain backend count for now. Next implement authenticated Raccolta pending view and notification navigation, then dedicated regressions. Classic Raccolta count remains unchanged.
+
+
+- CI 50782950893 failed Windows offline Home fixture (missing helper in extracted JS); removal of Home indicator `3de6170` passed CI 50783395942, no test changes. Existing authenticated Collection page/API identified. Removed 80-entry cap `66c0bc6`, moved pending section before settings, always visible including empty state `2857e2a`. Existing actions retained. CI, targeted regressions, translations, remote path/revision audit and notification navigation pending. Remove temporary Home API count when dedicated view verified. No physical acceptance.

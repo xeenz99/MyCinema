@@ -395,6 +395,10 @@ const firmeFileHome = new Map();
 function aggiornaFilaHome(radice, chiave, elementi) {
   const firma = JSON.stringify(elementi);
   if (firma === firmeFileHome.get(chiave)) return;
+  if (chiave === "continua" && aggiornaSoloAvanzamentoContinua(radice, elementi, firmeFileHome.get(chiave))) {
+    firmeFileHome.set(chiave, firma);
+    return;
+  }
   const y = contenuto.scrollTop;
   const x = $(".scorri", radice)?.scrollLeft || 0;
   const attivo = document.activeElement;
@@ -415,6 +419,43 @@ function aggiornaFilaHome(radice, chiave, elementi) {
   }
   contenuto.scrollTo({ top: y, behavior: "instant" });
   firmeFileHome.set(chiave, firma);
+}
+// Live position updates must not recreate cards or reload decoded thumbnails.
+function aggiornaSoloAvanzamentoContinua(radice, elementi, firmaPrima) {
+  if (!firmaPrima || !Array.isArray(elementi) || !elementi.length) return false;
+  const prima = JSON.parse(firmaPrima);
+  if (!Array.isArray(prima) || prima.length !== elementi.length) return false;
+  const struttura = ({ pct, resto, ...altri }) => JSON.stringify(altri);
+  // Changes to episode, order, artwork, available actions or any other field
+  // still use the normal renderer rather than leaving stale details on screen.
+  if (!elementi.every((c, i) => struttura(c) === struttura(prima[i]))) return false;
+  const carte = $$(".scorri > .card-larga", radice);
+  if (carte.length !== elementi.length) return false;
+  const nodi = carte.map(c => ({ imm: $(".imm", c), sotto: $(".sovra .s", c) }));
+  if (nodi.some(n => !n.imm || !n.sotto)) return false;
+  elementi.forEach((c, i) => {
+    const {imm, sotto} = nodi[i];
+    const pct = Math.round(c.pct || 0);
+    if (Math.round(prima[i].pct || 0) !== pct) {
+      let barra = $(".avanz", imm);
+      if (!pct) barra?.remove();
+      else {
+        if (!barra) {
+          barra = document.createElement("span");
+          barra.className = "avanz";
+          barra.append(document.createElement("i"));
+          imm.append(barra);
+        }
+        $("i", barra).style.width = `${pct}%`;
+      }
+    }
+    if (c.tipo === "film" && c.resto !== prima[i].resto) {
+      sotto.textContent = c.resto
+        ? tr("web.minutes_left", "{minutes} min left").replace("{minutes}", c.resto)
+        : tr("web.film", "Film");
+    }
+  });
+  return true;
 }
 function aggiornaFileHome(d) {
   const chiavi = Object.keys(FILE_HOME);

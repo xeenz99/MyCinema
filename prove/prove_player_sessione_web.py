@@ -477,6 +477,7 @@ assert.equal(eroe.slide,3);
         if not browser:
             self.skipTest("Browser Chromium non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        card = app[app.index("function cardContinua("):app.index("function fila(")]
         inizio = app.index("function filaContinuaHome(")
         fine = app.index("async function aggiornaHomeSilenziosa", inizio)
         pagina = """
@@ -495,16 +496,19 @@ const contenuto = $("#contenuto"), hero = $("#hero"), altra = $("#altra");
 let pulizie = 0;
 const tr = (k, fallback) => fallback;
 const cardTitolo = e => '<a class="card" href="#/serie/'+e.id+'">'+e.ep+'</a>';
-const cardContinua = cardTitolo;
+const esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e, ICONE = {play:"▶"};
+const immagine = url => '<img src="'+url+'">';
 const fila = (titolo, elementi, card) => elementi.length ? '<section class="fila"><h2>' + titolo +
   '</h2><div class="scorri">' + elementi.map(card).join("")+'</div></section>' : "";
 const collegaFile = r => { if ($(".fila",r)) $(".fila",r)._scollegaFila = () => pulizie++; };
-""" + app[inizio:fine] + """
+""" + card + app[inizio:fine] + """
 try {
   const radice = $("#continua-home");
   const verifica = (cond, msg) => { if (!cond) throw new Error(msg); };
   const aggiorna = (continua, nuovi = []) => verifica(aggiornaFileHome({
-    continua, nuovi, uscita:[], serie:[], anime:nuovi, film:[]
+    continua: continua.map(e => ({tipo:"episodio", serie:e.id, titolo:e.id, st:1,
+      sfondo:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+      puoi_guardare:true, ...e})), nuovi, uscita:[], serie:[], anime:nuovi, film:[]
   }), "refresh fallito");
   aggiorna([{id:"a",ep:1},{id:"b",ep:2}]);
   const primo = $('a[href="#/serie/a"]', radice);
@@ -528,6 +532,28 @@ try {
   aggiorna([{id:"a",ep:4}], [{id:"nuova",ep:1}]);
   verifica($(".fila",radice) && pulizie === 2, "transizione piena o pulizia");
   verifica($("#nuovi-home .fila") === arrivati, "nuove card ricostruite inutilmente");
+  const carta = $(".card-larga", radice), imm = $("img", carta), bottone = $(".play", carta);
+  bottone.focus({preventScroll:true});
+  aggiorna([{id:"a",ep:4,pct:25,resto:12}], [{id:"nuova",ep:1}]);
+  verifica($(".card-larga",radice) === carta && $("img",carta) === imm &&
+    $(".avanz i",carta).style.width === "25%" && document.activeElement === bottone,
+    "progresso: miniatura o focus ricreati");
+  aggiorna([{id:"a",ep:4,pct:63,resto:5}], [{id:"nuova",ep:1}]);
+  verifica($("img",carta) === imm && $(".avanz i",carta).style.width === "63%", "progresso non aggiornato");
+  aggiorna([{id:"a",ep:4,pct:0}], [{id:"nuova",ep:1}]);
+  verifica($(".card-larga",radice) === carta && !$(".avanz",carta), "azzeramento non gestito");
+  aggiorna([{id:"a",ep:5,pct:3}], [{id:"nuova",ep:1}]);
+  verifica($(".card-larga",radice) !== carta &&
+    JSON.parse($(".play",radice).getAttribute("data-guarda")).ep === 5, "episodio cambiato non aggiornato");
+  aggiorna([{id:"f",tipo:"film",film:"f",pct:20,resto:30}], [{id:"nuova",ep:1}]);
+  const film = $(".card-larga",radice), fotogramma = $("img",film);
+  aggiorna([{id:"f",tipo:"film",film:"f",pct:50,resto:15}], [{id:"nuova",ep:1}]);
+  verifica($(".card-larga",radice) === film && $("img",film) === fotogramma &&
+    $(".sovra .s",film).textContent === "15 min left" && $(".avanz i",film).style.width === "50%",
+    "film: tempo residuo o progresso non aggiornato");
+  aggiorna([{id:"f",tipo:"film",film:"f",pct:50,resto:15,sfondo:"nuova.jpg"}], [{id:"nuova",ep:1}]);
+  verifica($(".card-larga",radice) !== film && $("img",radice).getAttribute("src") === "nuova.jpg",
+    "nuova immagine non sostituita");
   $("#esito").textContent = "SUPERATO";
 } catch(e) { $("#esito").textContent = "FALLITO: " + e.message; }
 </script>

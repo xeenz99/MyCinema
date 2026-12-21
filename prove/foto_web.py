@@ -1382,7 +1382,10 @@ if errori:
 
 if FOTO:
     try:
-        verifica_schermate_js(esiti, includi_player=FOTO_PLAYER)
+        if FOTO_PLAYER:
+            verifica_schermate_js(esiti)
+        else:
+            verifica_schermate_js(esiti, includi_player=False)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 

@@ -38,6 +38,8 @@ def main():
                            ("pagine", set(legacy["errori_js"])),
                            ("player", set(legacy["player_screenshot"]))):
         actual = {p.stem for p in (root / part).glob("*.png")}
+        if part != "player":
+            expected = expected | {"23_finestra", "24_finestra_ingrandita"}
         if actual != expected:
             raise ValueError(f"Capture inventory differs: {part}: {actual ^ expected}")
     for report in (reports["390"], player):

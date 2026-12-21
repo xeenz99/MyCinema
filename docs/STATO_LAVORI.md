@@ -176,3 +176,5 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50808609217 passed. Added earliest notification deadline calculation (no timer for empty queue), configurable delay parameter and regression for reset/independent groups. Scheduler integration and channel delivery remain pending; no runtime activation yet.
+
+- Session 5 scheduler batch (parent c34e1d0): deadline-driven scheduler with one registered timer/worker, generation-based cancellation, strict persisted-state reload and 60-second retry floor; no timer when queue empty. Regression covers restart scheduling, changed deadline, stale callbacks, shutdown, single-worker admission and retry. Runtime activation intentionally pending channel-specific acknowledgements, profile guards, acquisition wakeups and legacy-summary suppression; no production notification changes yet. Python syntax checks on both changed files passed; two isolated scheduler regressions with stubbed lifecycle passed. CI pending, no physical acceptance. Next: integrate delivery and lifecycle atomically; verify exact candidate CI. No merge/release.

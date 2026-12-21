@@ -814,6 +814,105 @@ def invia_gruppo_serie(chiave, gruppo, invia, stop=None):
     return conferma_notifica_serie(chiave, gruppo)
 
 
+
+class PianificatoreNotificheSerie:
+    """One deadline timer and one registered worker; no idle polling.
+
+    The caller supplies the delivery policy. Start only after the channel and
+    profile lifecycle are ready; refresh after each persisted acquisition.
+    """
+    def __init__(self, app, invia, attesa=600, retry=60):
+        self.app = app
+        self.stop = app._chiusura
+        self.invia = invia
+        self.attesa = attesa
+        self.retry = max(1, retry)
+        self._lock = threading.RLock()
+        self._timer = None
+        self._generazione = 0
+        self._attivo = False
+        self._chiuso = False
+        self._riprova_alle = 0
+
+    def _annulla(self):
+        self._generazione += 1
+        if self._timer is not None:
+            self._timer.cancel()
+            getattr(self.app, "_timer_lavori", set()).discard(self._timer)
+            self._timer = None
+
+    def chiudi(self):
+        with self._lock:
+            self._chiuso = True
+            self._annulla()
+
+    def aggiorna(self):
+        """Recalculate from persisted state, including on startup."""
+        from core import ciclo_vita
+        with self._lock:
+            self._annulla()
+            if self._chiuso or self.stop.is_set() or self._attivo:
+                return
+            try:
+                attesa = self.attesa() if callable(self.attesa) else self.attesa
+                attesa = max(0, min(86400, int(attesa)))
+                ora = time.time()
+                ritardo = prossima_notifica_serie(stato(strict=True), ora, attesa)
+                if ritardo is None:
+                    self._riprova_alle = 0
+                    return
+                ritardo = max(ritardo, self._riprova_alle - ora)
+            except (OSError, ValueError, TypeError, KeyError):
+                logging.warning("Raccolta: impossibile leggere la coda notifiche")
+                ritardo = self.retry
+            generazione = self._generazione
+            self._timer = ciclo_vita.programma_timer(
+                self.app, self.stop, max(1, int(ritardo * 1000 + 0.999)),
+                lambda: self._scadenza(generazione))
+
+    def _scadenza(self, generazione):
+        from core import ciclo_vita
+        with self._lock:
+            if (self._chiuso or self.stop.is_set() or self._attivo
+                    or generazione != self._generazione):
+                return
+            self._timer = None
+            self._attivo = True
+            try:
+                thread = ciclo_vita.avvia_thread(
+                    self.app, self.stop, self._lavora, nome="notifiche-serie")
+                if thread is not None:
+                    return
+            except Exception:
+                logging.warning("Raccolta: avvio worker notifiche non riuscito")
+            self._attivo = False
+            self._riprova_alle = time.time() + self.retry
+            self.aggiorna()
+
+    def _lavora(self):
+        fallito = False
+        try:
+            attesa = self.attesa() if callable(self.attesa) else self.attesa
+            attesa = max(0, min(86400, int(attesa)))
+            gruppi = notifiche_serie_pronte(stato(strict=True), attesa=attesa)
+            for chiave, gruppo in gruppi.items():
+                if self.stop.is_set() or self._chiuso:
+                    break
+                # A new acquisition may have postponed this deadline.
+                if notifiche_serie_pronte(stato(strict=True), attesa=attesa).get(chiave) != gruppo:
+                    continue
+                if not invia_gruppo_serie(chiave, gruppo, self.invia, self.stop):
+                    fallito = True
+        except Exception:
+            fallito = True
+            logging.warning("Raccolta: elaborazione coda notifiche non riuscita")
+        finally:
+            with self._lock:
+                self._attivo = False
+                self._riprova_alle = time.time() + self.retry if fallito else 0
+                self.aggiorna()
+
+
 def _notifica_acquisizione(v, dopo):
     if dopo is not None:
         try:

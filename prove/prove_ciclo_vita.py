@@ -1314,5 +1314,66 @@ class ProveNotificheSerie(unittest.TestCase):
         self.assertEqual(raccolta.prossima_notifica_serie(state, 400, attesa=1200), 1100)
 
 
+class ProvePianificatoreNotificheSerie(unittest.TestCase):
+    def test_restore_empty_reset_deadline_and_shutdown(self):
+        app = AppFinto()
+        send = mock.Mock(return_value=True)
+        state = {}
+        scheduler = raccolta.PianificatoreNotificheSerie(app, send)
+        entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+        with (mock.patch.object(raccolta, "stato", return_value=state),
+              mock.patch.object(raccolta.time, "time", return_value=200),
+              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker):
+            scheduler.aggiorna()
+            timer.assert_not_called()
+            raccolta.accoda_notifica_serie(state, entry, 100)
+            scheduler.aggiorna()
+            self.assertEqual(timer.call_args.args[2], 500000)
+            stale = timer.call_args.args[3]
+            raccolta.accoda_notifica_serie(state, dict(entry, episodio=2), 200)
+            scheduler.aggiorna()
+            self.assertEqual(timer.call_args.args[2], 600000)
+            timer.return_value.cancel.assert_called_once()
+            stale()
+            worker.assert_not_called()
+            current = timer.call_args.args[3]
+            scheduler.chiudi()
+            current()
+            scheduler.aggiorna()
+            worker.assert_not_called()
+            self.assertEqual(timer.call_count, 2)
+
+    def test_single_worker_retries_then_stops_when_queue_empty(self):
+        app = AppFinto()
+        state = {"notifiche_serie": {"alpha": {
+            "serie": "Alpha", "episodi": [[1, 1]], "ultimo": 100}}}
+        scheduler = raccolta.PianificatoreNotificheSerie(app, mock.Mock(), retry=60)
+        with (mock.patch.object(raccolta, "stato", return_value=state),
+              mock.patch.object(raccolta.time, "time", return_value=900),
+              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker,
+              mock.patch.object(raccolta, "invia_gruppo_serie", return_value=False) as deliver):
+            scheduler.aggiorna()
+            self.assertEqual(timer.call_args.args[2], 1)
+            due = timer.call_args.args[3]
+            due()
+            due()
+            scheduler.aggiorna()
+            worker.assert_called_once()
+            run = worker.call_args.args[2]
+            run()
+            deliver.assert_called_once()
+            self.assertEqual(timer.call_args.args[2], 60000)
+            timer.call_args.args[3]()
+            def accepted(*args):
+                state["notifiche_serie"].clear()
+                return True
+            deliver.side_effect = accepted
+            worker.call_args.args[2]()
+            self.assertIsNone(scheduler._timer)
+            self.assertEqual(timer.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

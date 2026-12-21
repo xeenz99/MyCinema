@@ -7,6 +7,8 @@ Il resto finisce in «da controllare» e aspetta una tua conferma.
 """
 
 import json
+import copy
+import datetime as dt
 import logging
 import os
 import re
@@ -268,6 +270,7 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
                 continue
             voce = {**base, "nuovo": v["nuovo"], "tipo": v["tipo"], "stato": v["stato"], "motivo": v["motivo"],
                     "serie": v.get("serie"), "stagione": v.get("stagione"), "episodio": v.get("episodio"),
+                    "sottotitolo": bool(v.get("sottotitolo")),
                     "destinazione": os.path.join(destinazione, *v["nuovo"].split("/"))}
             trovato = None
             if v["tipo"] == "film" and voce["stato"] == media.SICURO and v["originale"] not in catalogo.correzioni()[
@@ -750,11 +753,16 @@ def _registra_acquisizione(s, v):
         accoda_notifica_serie(s, v)
 
 
+MAX_GRUPPI_NOTIFICHE = 128
+MAX_EPISODI_NOTIFICA = 256
+
+
 def episodio_notificabile(v):
     stagione, episodio = v.get("stagione"), v.get("episodio")
     return (v.get("tipo") == "episodio" and bool(str(v.get("serie") or "").strip())
             and type(stagione) is int and type(episodio) is int
-            and stagione >= 0 and episodio >= 1 and not v.get("gia_presente"))
+            and stagione >= 0 and episodio >= 1 and not v.get("gia_presente")
+            and not v.get("sottotitolo"))
 
 
 def accoda_notifica_serie(s, v, adesso=None):
@@ -765,26 +773,116 @@ def accoda_notifica_serie(s, v, adesso=None):
     nome = str(v["serie"]).strip()
     chiave = nome.casefold()
     coda = s.setdefault("notifiche_serie", {})
-    gruppo = coda.setdefault(chiave, {"serie": nome, "episodi": [], "ultimo": 0})
     coordinata = [stagione, episodio]
-    if coordinata not in gruppo["episodi"]:
-        gruppo["episodi"].append(coordinata)
-        gruppo["ultimo"] = time.time() if adesso is None else adesso
+    gruppo = coda.get(chiave)
+    if gruppo is not None and coordinata in gruppo["episodi"]:
+        return
+    ora = time.time() if adesso is None else adesso
+    if ((gruppo is None and len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE)
+            or (gruppo is not None and len(gruppo["episodi"]) >= MAX_EPISODI_NOTIFICA)):
+        # Keep admitted coordinates and acknowledgements intact. Under prolonged
+        # transport outage, report excess acquisitions as a compact count.
+        extra = coda.setdefault("", {"serie": "Altre acquisizioni", "episodi": [], "ultimo": ora,
+                                      "eccedenza": 0})
+        extra["eccedenza"] += 1
+        return
+    gruppo = coda.setdefault(chiave, {"serie": nome, "episodi": [], "ultimo": 0})
+    gruppo["episodi"].append(coordinata)
+    gruppo["ultimo"] = ora
+
+
+def completamenti_verificati(serie, oggi=None):
+    """Only complete declared TMDB seasons with dated, contiguous regular episodes."""
+    oggi = oggi or dt.date.today()
+    scheda = serie.get("_scheda") or {}
+    conteggi = scheda.get("conteggi_stagioni") or {}
+    dichiarate = scheda.get("stagioni_dichiarate") or []
+    if not scheda.get("id") or not dichiarate or len(set(dichiarate)) != len(dichiarate):
+        return set(), False
+    if set(conteggi) != {str(st) for st in dichiarate}:
+        return set(), False
+    episodi = (scheda.get("_embedded") or {}).get("episodes") or []
+    locali = serie.get("locale") or {}
+    complete = set()
+    for st in dichiarate:
+        if type(st) is not int or st <= 0:
+            return set(), False
+        totale = conteggi[str(st)]
+        if type(totale) is not int or totale <= 0:
+            continue
+        voci = [e for e in episodi if e.get("season") == st]
+        numeri = [e.get("number") for e in voci]
+        if (len(voci) != totale or any(type(n) is not int for n in numeri)
+                or set(numeri) != set(range(1, totale + 1))):
+            continue
+        try:
+            if any(e.get("type", "regular") != "regular"
+                   or dt.date.fromisoformat(e.get("airdate") or "") > oggi for e in voci):
+                continue
+        except (ValueError, TypeError):
+            continue
+        if set(numeri).issubset(locali.get(st, {})):
+            complete.add(st)
+    finita = (scheda.get("status") in ("Ended", "Canceled")
+              and not (scheda.get("_embedded") or {}).get("nextepisode"))
+    # A running series' most recent season may still receive more episodes.
+    chiuse = complete if finita else {st for st in complete if any(
+        e.get("season") in dichiarate and e["season"] > st
+        and e.get("airdate") and e["airdate"] <= oggi.isoformat() for e in episodi)}
+    return chiuse, bool(finita and complete == set(dichiarate))
+
+
+def aggiorna_completamenti_notifiche(analisi, pianificatore):
+    """Use the existing fresh archive scan, no additional provider requests."""
+    if not isinstance(pianificatore, PianificatoreNotificheSerie) or pianificatore.stop.is_set():
+        return
+    cambiato = False
+    with _blocco:
+        s = stato(strict=True, percorso=pianificatore.percorso)
+        coda = s.get("notifiche_serie", {})
+        for serie in analisi:
+            gruppo = coda.get(str(serie.get("nome") or "").strip().casefold())
+            if not gruppo:
+                continue
+            stagioni, finita = completamenti_verificati(serie)
+            # Notify only completions related to an actual queued acquisition.
+            presenti = {st for st, _ in gruppo["episodi"]}
+            labels = (["Serie completa"] if finita and presenti & stagioni else
+                      [f"Stagione {st} completa" for st in sorted(presenti & stagioni)])
+            for label in labels:
+                conferme = gruppo.setdefault("completamenti", [])
+                if label not in conferme and label not in gruppo.get("completamenti_conclusi", []):
+                    conferme.append(label)
+                    cambiato = True
+        if cambiato:
+            salva_stato(s, percorso=pianificatore.percorso)
+    if cambiato:
+        pianificatore.aggiorna()
+
+
+def _notifica_urgente(gruppo):
+    return bool(gruppo.get("eccedenza") or gruppo.get("completamenti")
+                or len(gruppo["episodi"]) >= MAX_EPISODI_NOTIFICA)
 
 
 def notifiche_serie_pronte(s, adesso=None, attesa=600):
     """Read-only selection; dispatch and acknowledgement are separate."""
     adesso = time.time() if adesso is None else adesso
-    return {k: dict(v, episodi=[list(e) for e in v["episodi"]])
-            for k, v in s.get("notifiche_serie", {}).items()
-            if v["episodi"] and adesso - v["ultimo"] >= attesa}
+    coda = s.get("notifiche_serie", {})
+    piena = len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE
+    gruppi = [(k, v) for k, v in coda.items()
+              if (v["episodi"] or v.get("eccedenza")) and
+              (piena or _notifica_urgente(v) or adesso - v["ultimo"] >= attesa)]
+    return {k: copy.deepcopy(v) for k, v in sorted(gruppi, key=lambda kv: not _notifica_urgente(kv[1]))}
 
 
 def prossima_notifica_serie(s, adesso=None, attesa=600):
     """Seconds until the earliest pending group; None means no timer needed."""
     adesso = time.time() if adesso is None else adesso
-    scadenze = [v["ultimo"] + attesa for v in s.get("notifiche_serie", {}).values()
-                if v["episodi"]]
+    coda = s.get("notifiche_serie", {})
+    piena = len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE
+    scadenze = [adesso if piena or _notifica_urgente(v) else v["ultimo"] + attesa
+                for v in coda.values() if v["episodi"] or v.get("eccedenza")]
     return max(0, min(scadenze) - adesso) if scadenze else None
 
 
@@ -818,12 +916,51 @@ def invia_gruppo_serie(chiave, gruppo, invia, stop=None):
 
 
 
+def _invia_eccedenza(gruppo, canali, stop, percorso):
+    limite = gruppo["eccedenza"]
+    for canale, invia in canali.items():
+        if stop is not None and stop.is_set():
+            return False
+        with _blocco:
+            corrente = stato(strict=True, percorso=percorso)["notifiche_serie"].get("")
+            if not corrente:
+                return True
+            n = limite - corrente.get("eccedenza_consegnata", {}).get(canale, 0)
+        if n <= 0:
+            continue
+        try:
+            if not invia(gruppo["serie"], f"{n} acquisizioni oltre il limite della coda; consulta la libreria."):
+                continue
+        except Exception:
+            logging.warning("Raccolta: invio riepilogo eccedenza non riuscito")
+            continue
+        with _blocco:
+            s = stato(strict=True, percorso=percorso)
+            corrente = s["notifiche_serie"][""]
+            corrente.setdefault("eccedenza_consegnata", {})[canale] = limite
+            salva_stato(s, percorso=percorso)
+    with _blocco:
+        s = stato(strict=True, percorso=percorso)
+        corrente = s["notifiche_serie"][""]
+        conferme = corrente.get("eccedenza_consegnata", {})
+        if not all(conferme.get(c, 0) >= limite for c in canali):
+            return False
+        corrente["eccedenza"] -= limite
+        corrente["eccedenza_consegnata"] = {c: max(0, n - limite) for c, n in conferme.items()}
+        if not corrente["eccedenza"]:
+            del s["notifiche_serie"][""]
+        salva_stato(s, percorso=percorso)
+        return True
+
+
 def invia_gruppo_serie_canali(chiave, gruppo, canali, stop=None, *, percorso=None):
     """Persist channel acceptance independently, preserving concurrent arrivals.
 
     A retry sends only coordinates not confirmed for that channel. A crash
     between external acceptance and the durable write can still repeat a send.
     """
+    if chiave == "":
+        return _invia_eccedenza(gruppo, canali, stop, percorso)
     for canale, invia in canali.items():
         if stop is not None and stop.is_set():
             return False
@@ -834,11 +971,15 @@ def invia_gruppo_serie_canali(chiave, gruppo, canali, stop=None, *, percorso=Non
             confermati = corrente.get("consegnati", {}).get(canale, [])
             episodi = sorted(e for e in gruppo["episodi"]
                              if e in corrente["episodi"] and e not in confermati)
-        if not episodi:
+            labels = [l for l in gruppo.get("completamenti", [])
+                      if l not in corrente.get("completamenti_consegnati", {}).get(canale, [])]
+        if not episodi and not labels:
             continue
         testo = ", ".join(f"S{s:02d}E{e:02d}" for s, e in episodi[:10])
         if len(episodi) > 10:
             testo += f" e altri {len(episodi) - 10}"
+        if labels:
+            testo = "; ".join(labels) + (": " + testo if testo else "")
         try:
             if not invia(gruppo["serie"], testo):
                 continue
@@ -853,6 +994,9 @@ def invia_gruppo_serie_canali(chiave, gruppo, canali, stop=None, *, percorso=Non
             confermati = corrente.setdefault("consegnati", {}).setdefault(canale, [])
             confermati.extend(e for e in episodi
                               if e in corrente["episodi"] and e not in confermati)
+            if labels:
+                inviati = corrente.setdefault("completamenti_consegnati", {}).setdefault(canale, [])
+                inviati.extend(l for l in labels if l not in inviati)
             salva_stato(s, percorso=percorso)
     with _blocco:
         s = stato(strict=True, percorso=percorso)
@@ -863,14 +1007,22 @@ def invia_gruppo_serie_canali(chiave, gruppo, canali, stop=None, *, percorso=Non
         consegnati = corrente.get("consegnati", {})
         conclusi = [e for e in gruppo["episodi"] if all(
             e in consegnati.get(c, []) for c in canali)]
-        if conclusi:
+        labels = gruppo.get("completamenti", [])
+        labels_ok = all(all(l in corrente.get("completamenti_consegnati", {}).get(c, [])
+                            for l in labels) for c in canali)
+        if conclusi and labels_ok and corrente.get("completamenti", []) == labels:
             corrente["episodi"] = [e for e in corrente["episodi"] if e not in conclusi]
             for c, episodi in consegnati.items():
                 consegnati[c] = [e for e in episodi if e not in conclusi]
+            if labels:
+                corrente["completamenti_conclusi"] = (corrente.get("completamenti_conclusi", [])
+                                                        + labels)[-MAX_EPISODI_NOTIFICA:]
+                corrente.pop("completamenti", None)
+                corrente.pop("completamenti_consegnati", None)
             if not corrente["episodi"]:
                 del coda[chiave]
             salva_stato(s, percorso=percorso)
-        return all(e in conclusi for e in gruppo["episodi"])
+        return labels_ok and all(e in conclusi for e in gruppo["episodi"])
 
 
 class PianificatoreNotificheSerie:

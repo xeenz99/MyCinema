@@ -489,6 +489,10 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     return {
         "id": sid, "name": d.get("name") or nome, "akas": [{"name": d.get("original_name", "")}],
         "stagioni_dichiarate": [st["season_number"] for st in seasons if st.get("season_number")],
+        "conteggi_stagioni": ({str(st["season_number"]): st.get("episode_count")
+                               for st in seasons if st.get("season_number")}
+                              if d.get("id") == sid and d.get("number_of_seasons") ==
+                              len([st for st in seasons if st.get("season_number")]) else {}),
         **({"numerazione_alternativa": alternate_order} if alternate_order else {}),
         **({"ordine_visuale": visual_order} if visual_order else {}),
         "status": d.get("status"), "stato_it": STATI.get(d.get("status"), d.get("status", "")),

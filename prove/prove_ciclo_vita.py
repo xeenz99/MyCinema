@@ -1432,5 +1432,84 @@ class ProveConsegnaNotificheSerie(unittest.TestCase):
                 ["notifiche_serie"]["alpha"]["consegnati"], {"pc": [[1, 1]]})
 
 
+class ProveLimitiCompletamentiNotifiche(unittest.TestCase):
+    def test_queue_limit_preserves_admitted_coordinates_and_reports_overflow(self):
+        import tempfile
+        import os
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                raccolta, "MAX_GRUPPI_NOTIFICHE", 1), mock.patch.object(
+                raccolta, "MAX_EPISODI_NOTIFICA", 2):
+            path = os.path.join(tmp, "raccolta.json")
+            state = {"storico": []}
+            entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+            for episode in (1, 1, 2, 3):
+                raccolta.accoda_notifica_serie(state, dict(entry, episodio=episode), 100)
+            raccolta.accoda_notifica_serie(state, dict(entry, serie="Beta"), 100)
+            raccolta.accoda_notifica_serie(state, dict(entry, sottotitolo=True), 100)
+            self.assertEqual(state["notifiche_serie"]["alpha"]["episodi"], [[1, 1], [1, 2]])
+            self.assertEqual(state["notifiche_serie"][""]["eccedenza"], 2)
+            self.assertEqual(raccolta.prossima_notifica_serie(state, 100), 0)
+            raccolta.salva_stato(state, percorso=path)
+            group = raccolta.notifiche_serie_pronte(state, 100)[""]
+            pc, phone = mock.Mock(return_value=True), mock.Mock(return_value=False)
+            channels = {"pc": pc, "telefono": phone}
+            self.assertFalse(raccolta.invia_gruppo_serie_canali("", group, channels, percorso=path))
+            phone.return_value = True
+            self.assertTrue(raccolta.invia_gruppo_serie_canali("", group, channels, percorso=path))
+            pc.assert_called_once()
+            self.assertIn("alpha", raccolta.stato(strict=True, percorso=path)["notifiche_serie"])
+
+    def test_completion_requires_declared_count_dates_and_local_files(self):
+        import datetime as dt
+        today = dt.date(2026, 12, 21)
+        e = lambda st, n: {"season": st, "number": n, "airdate": "2026-01-01"}
+        serie = {"locale": {1: {1: "a", 2: "b"}, 2: {1: "c"}},
+                 "_scheda": {"id": 42, "status": "Ended", "stagioni_dichiarate": [1, 2],
+                             "conteggi_stagioni": {"1": 2, "2": 1},
+                             "_embedded": {"episodes": [e(1, 1), e(1, 2), e(2, 1)]}}}
+        check = lambda: raccolta.completamenti_verificati(serie, today)
+        self.assertEqual(check(), ({1, 2}, True))
+        serie["_scheda"]["status"] = "Running"
+        self.assertEqual(check(), ({1}, False))
+        serie["_scheda"]["status"] = "Ended"
+        serie["_scheda"]["_embedded"]["episodes"][1]["airdate"] = None
+        self.assertEqual(check(), ({2}, False))
+        serie["_scheda"]["_embedded"]["episodes"][1]["airdate"] = "2026-01-01"
+        del serie["locale"][1][2]
+        self.assertEqual(check(), ({2}, False))
+        serie["_scheda"]["conteggi_stagioni"] = {}
+        self.assertEqual(check(), (set(), False))
+
+    def test_completion_flushes_immediately_and_only_retries_failed_channel(self):
+        import tempfile
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "raccolta.json")
+            state = {"storico": []}
+            raccolta.accoda_notifica_serie(state, {"tipo": "episodio", "serie": "Alpha",
+                "stagione": 1, "episodio": 1}, 100)
+            raccolta.salva_stato(state, percorso=path)
+            pc, phone = mock.Mock(return_value=True), mock.Mock(return_value=False)
+            channels = {"pc": pc, "telefono": phone}
+            scheduler = raccolta.PianificatoreNotificheSerie(AppFinto(), channels, percorso=path)
+            with mock.patch.object(scheduler, "aggiorna") as wake:
+                serie = {"nome": "Alpha", "locale": {1: {1: "a"}},
+                         "_scheda": {"id": 42, "status": "Ended", "stagioni_dichiarate": [1],
+                                     "conteggi_stagioni": {"1": 1},
+                                     "_embedded": {"episodes": [{"season": 1, "number": 1,
+                                                                  "airdate": "2020-01-01"}]}}}
+                raccolta.aggiorna_completamenti_notifiche([serie], scheduler)
+                raccolta.aggiorna_completamenti_notifiche([serie], scheduler)
+                wake.assert_called_once()
+            state = raccolta.stato(strict=True, percorso=path)
+            group = raccolta.notifiche_serie_pronte(state, 101)["alpha"]
+            self.assertEqual(raccolta.prossima_notifica_serie(state, 101), 0)
+            self.assertFalse(raccolta.invia_gruppo_serie_canali("alpha", group, channels, percorso=path))
+            phone.return_value = True
+            self.assertTrue(raccolta.invia_gruppo_serie_canali("alpha", group, channels, percorso=path))
+            pc.assert_called_once_with("Alpha", "Serie completa: S01E01")
+            self.assertEqual(raccolta.stato(strict=True, percorso=path)["notifiche_serie"], {})
+
+
 if __name__ == "__main__":
     unittest.main()

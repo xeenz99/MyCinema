@@ -115,7 +115,12 @@ class Archivio:
                     return
                 self.quando = dt.datetime.now()
                 self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
-                from core import da_vedere
+                from core import da_vedere, raccolta
+                try:
+                    raccolta.aggiorna_completamenti_notifiche(
+                        self.analisi, getattr(self.app, "_notifiche_serie", None))
+                except Exception:
+                    logging.exception("Raccolta: verifica completamenti notifiche")
                 arrivate = da_vedere.arrivati(self.analisi, self.film)
                 if arrivate:
                     nomi = [f"{v['nome']} S{v['stagione']:02d}E{v['episodio']:02d}" if v["tipo"] == "episodio"
@@ -2025,7 +2030,7 @@ def dopo_raccolta(app, fatti, avvisa=True):
     if avvisa:
         from core import raccolta
         if isinstance(getattr(app, "_notifiche_serie", None), raccolta.PianificatoreNotificheSerie):
-            fatti = [v for v in fatti if not raccolta.episodio_notificabile(v)]
+            fatti = [v for v in fatti if not raccolta.episodio_notificabile(v) and not v.get("sottotitolo")]
         if fatti:
             app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
 

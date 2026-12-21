@@ -1414,7 +1414,7 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
             "serie": "Alpha", "episodi": [[1, 1]], "ultimo": 100}}}
         scheduler = raccolta.PianificatoreNotificheSerie(app, mock.Mock(), retry=60)
         with (mock.patch.object(raccolta, "stato", return_value=state),
-              mock.patch.object(raccolta.time, "time", return_value=900),
+              mock.patch.object(raccolta.time, "time", return_value=900) as clock,
               mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
               mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker,
               mock.patch.object(raccolta, "invia_gruppo_serie", return_value=False) as deliver):
@@ -1429,6 +1429,7 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
             run()
             deliver.assert_called_once()
             self.assertEqual(timer.call_args.args[2], 60000)
+            clock.return_value = 960
             timer.call_args.args[3]()
             def accepted(*args):
                 state["notifiche_serie"].clear()
@@ -1439,7 +1440,71 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
             self.assertEqual(timer.call_count, 2)
 
 
+    def test_failed_series_does_not_delay_other_urgent_completion(self):
+        app = AppFinto()
+        state = {"notifiche_serie": {"alpha": {
+            "serie": "Alpha", "episodi": [[1, 1]], "ultimo": 100}}}
+        scheduler = raccolta.PianificatoreNotificheSerie(app, mock.Mock(), retry=60)
+        with (mock.patch.object(raccolta, "stato", return_value=state),
+              mock.patch.object(raccolta.time, "time", return_value=900) as clock,
+              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker,
+              mock.patch.object(raccolta, "invia_gruppo_serie") as deliver):
+            def send(key, *args):
+                if key == "alpha":
+                    return False
+                del state["notifiche_serie"][key]
+                return True
+            deliver.side_effect = send
+            scheduler.aggiorna()
+            timer.call_args.args[3]()
+            worker.call_args.args[2]()
+            self.assertEqual(timer.call_args.args[2], 60000)
+            clock.return_value = 901
+            state["notifiche_serie"]["beta"] = {
+                "serie": "Beta", "episodi": [[2, 1]], "ultimo": 901,
+                "completamenti": ["Serie completa"]}
+            scheduler.aggiorna()
+            self.assertEqual(timer.call_args.args[2], 1)
+            timer.call_args.args[3]()
+            worker.call_args.args[2]()
+            self.assertEqual([c.args[0] for c in deliver.call_args_list], ["alpha", "beta"])
+            self.assertEqual(timer.call_args.args[2], 59000)
+            clock.return_value = 960
+            timer.call_args.args[3]()
+            worker.call_args.args[2]()
+            self.assertEqual([c.args[0] for c in deliver.call_args_list], ["alpha", "beta", "alpha"])
+
+
 class ProveConsegnaNotificheSerie(unittest.TestCase):
+    def test_malformed_persisted_groups_block_acquisition_without_overwriting(self):
+        import json
+        import os
+        import tempfile
+        good = {"serie": "Alpha", "episodi": [[1, 1]], "ultimo": 100}
+        cases = [
+            {"alpha": None},
+            {"alpha": dict(good, episodi=[[1, "1"]])},
+            {"alpha": dict(good, ultimo=float("nan"))},
+            {"alpha": dict(good, consegnati={"pc": "invalid"})},
+            {"": {"serie": "Altre acquisizioni", "episodi": [], "ultimo": 100,
+                  "eccedenza": 1, "eccedenza_consegnata": {"pc": 2}}},
+        ]
+        for coda in cases:
+            with self.subTest(coda=coda), tempfile.TemporaryDirectory() as tmp:
+                percorso = os.path.join(tmp, "raccolta.json")
+                raw = json.dumps({"storico": [], "notifiche_serie": coda}).encode()
+                with open(percorso, "wb") as f:
+                    f.write(raw)
+                with (mock.patch.object(raccolta, "_file_stato", return_value=percorso),
+                      mock.patch.object(raccolta, "trasferisci") as transfer):
+                    with self.assertRaises(ValueError):
+                        raccolta.esegui([{}])
+                    transfer.assert_not_called()
+                    with open(percorso, "rb") as f:
+                        self.assertEqual(f.read(), raw)
+
+
     def test_partial_delivery_retry_after_reload_preserves_new_arrival(self):
         import tempfile
         import os
@@ -1556,12 +1621,18 @@ class ProveLimitiCompletamentiNotifiche(unittest.TestCase):
             pc, phone = mock.Mock(return_value=True), mock.Mock(return_value=False)
             channels = {"pc": pc, "telefono": phone}
             scheduler = raccolta.PianificatoreNotificheSerie(AppFinto(), channels, percorso=path)
-            with mock.patch.object(scheduler, "aggiorna") as wake:
+            with (mock.patch.object(scheduler, "aggiorna") as wake,
+                  mock.patch.object(raccolta, "_file_stato", return_value=path)):
                 serie = {"nome": "Alpha", "locale": {1: {1: "a"}},
                          "_scheda": {"id": 42, "status": "Ended", "stagioni_dichiarate": [1],
                                      "conteggi_stagioni": {"1": 1},
                                      "_embedded": {"episodes": [{"season": 1, "number": 1,
                                                                   "airdate": "2020-01-01"}]}}}
+                with mock.patch.object(raccolta, "_file_stato", return_value=path + ".other"):
+                    raccolta.aggiorna_completamenti_notifiche([serie], scheduler)
+                    wake.assert_not_called()
+                    self.assertNotIn("completamenti", raccolta.stato(strict=True, percorso=path)
+                                     ["notifiche_serie"]["alpha"])
                 raccolta.aggiorna_completamenti_notifiche([serie], scheduler)
                 raccolta.aggiorna_completamenti_notifiche([serie], scheduler)
                 wake.assert_called_once()

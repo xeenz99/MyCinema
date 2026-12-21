@@ -10,6 +10,7 @@ import json
 import copy
 import datetime as dt
 import logging
+import math
 import os
 import re
 import shutil
@@ -127,6 +128,7 @@ def stato(strict=False, *, percorso=None):
                                 ("storico", list), ("in_attesa", dict), ("notifiche_serie", dict)):
                 if chiave in s and not isinstance(s[chiave], tipo):
                     raise ValueError("invalid Collection state field: " + chiave)
+            _valida_coda_notifiche(s.get("notifiche_serie", {}))
         s.setdefault("fatti", {})          # {sorgente: {"dest", "dimensione", "quando", "modo"}}  (copiati: non li rifaccio)
         s.setdefault("da_controllare", {})  # {sorgente: voce}
         s.setdefault("ignorati", [])        # sorgenti che hai detto di lasciare stare
@@ -766,6 +768,47 @@ MAX_GRUPPI_NOTIFICHE = 128
 MAX_EPISODI_NOTIFICA = 256
 
 
+def _valida_coda_notifiche(coda):
+    """Reject malformed persisted groups before any journal mutation or send."""
+    def coordinate(voci):
+        return isinstance(voci, list) and all(
+            isinstance(e, list) and len(e) == 2 and type(e[0]) is int
+            and type(e[1]) is int and e[0] >= 0 and e[1] >= 1 for e in voci)
+
+    def labels(voci):
+        return isinstance(voci, list) and all(isinstance(v, str) and v for v in voci)
+
+    for chiave, gruppo in coda.items():
+        try:
+            valido = (isinstance(chiave, str) and isinstance(gruppo, dict)
+                      and isinstance(gruppo["serie"], str) and bool(gruppo["serie"].strip())
+                      and type(gruppo["ultimo"]) in (int, float)
+                      and math.isfinite(gruppo["ultimo"]) and gruppo["ultimo"] >= 0
+                      and coordinate(gruppo["episodi"]))
+        except (KeyError, OverflowError):
+            valido = False
+        if not valido:
+            raise ValueError("invalid Collection notification group")
+        if chiave == "":
+            n = gruppo.get("eccedenza")
+            conferme = gruppo.get("eccedenza_consegnata", {})
+            if (gruppo["episodi"] or type(n) is not int or n <= 0
+                    or not isinstance(conferme, dict)
+                    or any(type(v) is not int or not 0 <= v <= n for v in conferme.values())):
+                raise ValueError("invalid Collection notification overflow")
+        else:
+            if not gruppo["episodi"] or gruppo.get("eccedenza"):
+                raise ValueError("invalid Collection notification coordinates")
+            for campo, validatore in (("consegnati", coordinate),
+                                      ("completamenti_consegnati", labels)):
+                conferme = gruppo.get(campo, {})
+                if not isinstance(conferme, dict) or not all(validatore(v) for v in conferme.values()):
+                    raise ValueError("invalid Collection notification acknowledgements")
+            if not all(labels(gruppo.get(campo, []))
+                       for campo in ("completamenti", "completamenti_conclusi")):
+                raise ValueError("invalid Collection notification completion labels")
+
+
 def episodio_notificabile(v):
     stagione, episodio = v.get("stagione"), v.get("episodio")
     return (v.get("tipo") == "episodio" and bool(str(v.get("serie") or "").strip())
@@ -900,10 +943,15 @@ def completamenti_verificati(serie, oggi=None):
 
 def aggiorna_completamenti_notifiche(analisi, pianificatore):
     """Use the existing fresh archive scan, no additional provider requests."""
-    if not isinstance(pianificatore, PianificatoreNotificheSerie) or pianificatore.stop.is_set():
+    if (not isinstance(pianificatore, PianificatoreNotificheSerie)
+            or pianificatore.stop.is_set() or pianificatore._chiuso):
         return
     cambiato = False
     with _blocco:
+        # The archive scan may finish after a profile/lifecycle change.
+        if (pianificatore._chiuso or pianificatore.stop.is_set()
+                or (pianificatore.percorso and pianificatore.percorso != _file_stato())):
+            return
         s = stato(strict=True, percorso=pianificatore.percorso)
         coda = s.get("notifiche_serie", {})
         for serie in analisi:
@@ -931,24 +979,27 @@ def _notifica_urgente(gruppo):
                 or len(gruppo["episodi"]) >= MAX_EPISODI_NOTIFICA)
 
 
-def notifiche_serie_pronte(s, adesso=None, attesa=600):
+def notifiche_serie_pronte(s, adesso=None, attesa=600, *, riprova=None):
     """Read-only selection; dispatch and acknowledgement are separate."""
     adesso = time.time() if adesso is None else adesso
     coda = s.get("notifiche_serie", {})
     piena = len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE
+    riprova = riprova or {}
     gruppi = [(k, v) for k, v in coda.items()
-              if (v["episodi"] or v.get("eccedenza")) and
-              (piena or _notifica_urgente(v) or adesso - v["ultimo"] >= attesa)]
+              if (v["episodi"] or v.get("eccedenza")) and adesso >= riprova.get(k, 0)
+              and (piena or _notifica_urgente(v) or adesso - v["ultimo"] >= attesa)]
     return {k: copy.deepcopy(v) for k, v in sorted(gruppi, key=lambda kv: not _notifica_urgente(kv[1]))}
 
 
-def prossima_notifica_serie(s, adesso=None, attesa=600):
+def prossima_notifica_serie(s, adesso=None, attesa=600, *, riprova=None):
     """Seconds until the earliest pending group; None means no timer needed."""
     adesso = time.time() if adesso is None else adesso
     coda = s.get("notifiche_serie", {})
     piena = len(coda) - int("" in coda) >= MAX_GRUPPI_NOTIFICHE
-    scadenze = [adesso if piena or _notifica_urgente(v) else v["ultimo"] + attesa
-                for v in coda.values() if v["episodi"] or v.get("eccedenza")]
+    riprova = riprova or {}
+    scadenze = [max(adesso if piena or _notifica_urgente(v) else v["ultimo"] + attesa,
+                    riprova.get(k, 0))
+                for k, v in coda.items() if v["episodi"] or v.get("eccedenza")]
     return max(0, min(scadenze) - adesso) if scadenze else None
 
 
@@ -1109,7 +1160,8 @@ class PianificatoreNotificheSerie:
         self._generazione = 0
         self._attivo = False
         self._chiuso = False
-        self._riprova_alle = 0
+        self._riprova_alle = 0  # scheduler/state failure only
+        self._riprova_gruppi = {}  # independent transport backoff by series/overflow
 
     def _stato(self):
         if self.percorso is None:
@@ -1139,7 +1191,11 @@ class PianificatoreNotificheSerie:
                 attesa = self.attesa() if callable(self.attesa) else self.attesa
                 attesa = max(0, min(86400, int(attesa)))
                 ora = time.time()
-                ritardo = prossima_notifica_serie(self._stato(), ora, attesa)
+                s = self._stato()
+                coda = s.get("notifiche_serie", {})
+                self._riprova_gruppi = {k: t for k, t in self._riprova_gruppi.items()
+                                        if k in coda and t > ora}
+                ritardo = prossima_notifica_serie(s, ora, attesa, riprova=self._riprova_gruppi)
                 if ritardo is None:
                     self._riprova_alle = 0
                     return
@@ -1176,12 +1232,14 @@ class PianificatoreNotificheSerie:
         try:
             attesa = self.attesa() if callable(self.attesa) else self.attesa
             attesa = max(0, min(86400, int(attesa)))
-            gruppi = notifiche_serie_pronte(self._stato(), attesa=attesa)
+            gruppi = notifiche_serie_pronte(self._stato(), attesa=attesa,
+                                             riprova=self._riprova_gruppi)
             for chiave, gruppo in gruppi.items():
                 if self.stop.is_set() or self._chiuso:
                     break
                 # A new acquisition may have postponed this deadline.
-                if notifiche_serie_pronte(self._stato(), attesa=attesa).get(chiave) != gruppo:
+                if notifiche_serie_pronte(self._stato(), attesa=attesa,
+                                           riprova=self._riprova_gruppi).get(chiave) != gruppo:
                     continue
                 if isinstance(self.invia, dict):
                     ok = invia_gruppo_serie_canali(chiave, gruppo, self.invia, self.stop,
@@ -1189,7 +1247,9 @@ class PianificatoreNotificheSerie:
                 else:
                     ok = invia_gruppo_serie(chiave, gruppo, self.invia, self.stop)
                 if not ok:
-                    fallito = True
+                    self._riprova_gruppi[chiave] = time.time() + self.retry
+                else:
+                    self._riprova_gruppi.pop(chiave, None)
         except Exception:
             fallito = True
             logging.warning("Raccolta: elaborazione coda notifiche non riuscita")

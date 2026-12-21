@@ -65,3 +65,9 @@
 - `b29f184`: regression for phone rejection refresh.
 - Validation: CI not yet verified; no physical acceptance. Notification navigation and remaining regressions pending. Formal progress unchanged (3/6).
 - Next: verify CI, add coverage for restart, more than 60 entries and stale decisions, then notification navigation. Preserve existing revision guards. No local work during streaming, merge or release.
+
+
+### Beta 23 — PiP / Windows sleep protection (pending)
+- Verify active picture-in-picture playback prevents automatic PC sleep, including background/minimized app and transition back to normal player.
+- Verify pause, playback end and PiP closure release the playback-specific sleep inhibition when no other valid inhibition remains.
+- Add targeted regressions and physical Windows acceptance; do not interfere with active Jellyfin playback. No implementation or validation claimed yet.

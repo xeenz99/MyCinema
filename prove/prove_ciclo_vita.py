@@ -85,6 +85,30 @@ class ProvePendentiRaccolta(unittest.TestCase):
         self.assertIsNone(pagina.callback)
 
 
+    def test_pending_view_displays_more_than_sixty_entries(self):
+        pagina = mock.Mock()
+        pagina.winfo_exists.return_value = True
+        pending = {str(i): {"sorgente": str(i), "rel": str(i)}
+                   for i in range(75)}
+        with mock.patch.object(raccolta, "stato", return_value={
+                "da_controllare": pending, "storico": []}), \
+                mock.patch.object(raccolta, "destinazione", return_value=""), \
+                mock.patch.object(raccolta, "destinazione_scelta", return_value=False), \
+                mock.patch.object(raccolta, "cartelle", return_value=[]), \
+                mock.patch.object(raccolta, "suggerite", return_value=[]), \
+                mock.patch.object(pagine_media, "cartella_media", return_value=""), \
+                mock.patch.object(pagine_media.os.path, "exists", return_value=True), \
+                mock.patch.object(pagine_media, "svuota"), \
+                mock.patch.object(pagine_media, "card"), \
+                mock.patch.object(pagine_media, "etichetta"), \
+                mock.patch.object(pagine_media, "pillola") as pillola, \
+                mock.patch.object(pagine_media, "bottone_c"), \
+                mock.patch.object(pagine_media.ctk, "CTkFrame"):
+            pagine_media.PaginaRaccolta.mostra(pagina)
+        self.assertEqual(pagina._riga_dubbio.call_count, 75)
+        self.assertEqual(pillola.call_args.args[1], "75")
+
+
 class ProveNuovoTentativoChiusura(unittest.TestCase):
     def prova_arresto(self, secondo_esito, salvataggio=True):
         # Esegue il metodo reale senza importare MyCinema e avviare la migrazione.

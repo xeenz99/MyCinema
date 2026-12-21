@@ -23,7 +23,7 @@ GRUPPO = PARTE if PARTE in GRUPPI_SCHERMATE else None
 RESP_GROUP = PARTE.removeprefix("responsive-") if PARTE.startswith("responsive-") else None
 if RESP_GROUP is not None and RESP_GROUP not in GRUPPI_RESPONSIVE:
     raise SystemExit("Gruppo responsive non valido")
-if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native") and GRUPPO is None and RESP_GROUP is None:
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native", "mutation-collection") and GRUPPO is None and RESP_GROUP is None:
     raise SystemExit("Parte delle prove web non valida")
 FOTO = PARTE in ("tutto", "schermate", "pagine")
 def foto_gruppo(nome):
@@ -997,7 +997,7 @@ if MISURE_PLAYER:
     print("responsive player 390px OK")
 
 
-if MISURE_390:
+if MISURE_390 or PARTE == "mutation-collection":
     # Mutazione: forzare i comandi Raccolta a 520px deve essere rilevato dal misuratore.
     base_query = base.split("#", 1)[0]
     sep = "&" if "?" in base_query else "?"

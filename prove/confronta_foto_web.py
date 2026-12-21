@@ -14,7 +14,7 @@ def main():
     root = Path("risultati/visual-experiment").resolve()
     root.mkdir(parents=True, exist_ok=False)
     reports, times = {}, {}
-    for part in ("schermate", "390", "pagine", "player", *GRUPPI_SCHERMATE):
+    for part in ("schermate", "390", "pagine", "player", "native", *GRUPPI_SCHERMATE):
         dest = root / part
         env = dict(os.environ, MYCINEMA_PARTE_WEB=part,
                    MYCINEMA_MISURE_COMPLETE="1", PYTHONIOENCODING="utf-8")
@@ -48,6 +48,16 @@ def main():
         for key in ("overflowOrizzontale", "elementiFuori", "controlliPiccoli", "testiPiccoli"):
             if measure[key]:
                 raise ValueError(f"Player responsive check failed: {key}")
+    native = reports["native"]["finestra_vera"]
+    for key in ("aperta", "barra_integrata", "webview_pronta", "si_trascina",
+                "si_ingrandisce", "si_chiude"):
+        if not native[key] or not legacy["finestra_vera"][key]:
+            raise ValueError(f"Native window assertion failed: {key}")
+    if {p.stem for p in (root / "native").glob("*.png")} != {
+            "23_finestra", "24_finestra_ingrandita"}:
+        raise ValueError("Native capture inventory differs")
+    if "errori_js" in reports["native"] or "player_screenshot" in reports["native"]:
+        raise ValueError("Unexpected native partition overlap")
     combined = {}
     for group, names in GRUPPI_SCHERMATE.items():
         report = reports[group]
@@ -74,7 +84,7 @@ def main():
     savings = {group: round(100 * (1 - times[group] / times["schermate"]), 2)
                for group in GRUPPI_SCHERMATE}
     result = {"seconds": times, "group_savings_percent": savings, "page_captures": 41, "player_captures": 2,
-              "player_responsive": True,
+              "player_responsive": True, "native_window": True,
               "note": "Single sequential sample; no pixel equivalence or billing claim."}
     (root / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result))

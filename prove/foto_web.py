@@ -20,12 +20,13 @@ os.makedirs(USCITA, exist_ok=True)
 PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
 from prove.unisci_foto_web import GRUPPI_SCHERMATE, verifica_gruppo_schermate  # noqa: E402
 GRUPPO = PARTE if PARTE in GRUPPI_SCHERMATE else None
-if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine") and GRUPPO is None:
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native") and GRUPPO is None:
     raise SystemExit("Parte delle prove web non valida")
 FOTO = PARTE in ("tutto", "schermate", "pagine")
 def foto_gruppo(nome):
     return FOTO or (GRUPPO is not None and nome in GRUPPI_SCHERMATE[GRUPPO])
 
+FOTO_NATIVE = FOTO or PARTE == "native"
 FOTO_PLAYER = PARTE in ("tutto", "schermate", "player")
 MISURE_PLAYER = PARTE in ("tutto", "390", "player")
 INIZIO_PROVE = time.monotonic()
@@ -1382,7 +1383,7 @@ def prova_finestra():
     return secondo
 
 
-if FOTO and sys.platform == "win32":
+if FOTO_NATIVE and sys.platform == "win32":
     esiti["finestra_vera"] = prova_finestra()
 with open(os.path.join(USCITA, RAPPORTO), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
@@ -1403,7 +1404,7 @@ if FOTO:
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
-if FOTO and sys.platform == "win32":
+if FOTO_NATIVE and sys.platform == "win32":
     finestra = esiti.get("finestra_vera", {})
     richiesti = ("aperta", "barra_integrata", "webview_pronta", "si_trascina", "si_ingrandisce", "si_chiude")
     mancanti = [nome for nome in richiesti if not finestra.get(nome)]

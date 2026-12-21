@@ -81,3 +81,6 @@
 
 
 - 2026-12-21: User approved Beta 25 advertising planning only; roadmap commit `545bad9adf7fcba26ff7e4c87646e2e7ae84b700`. No Beta 23 code changes or live ads. Resume Beta 23 session 5 at pending acquisition regressions and notification navigation; check CI for `2ba1139` when due.
+
+
+- Session 5: added disk reload regression for 75 pending records, revision and verification flag, separate history (`e26b909ad1aff6484c1ab2749a08b5afc2fa9017`). CI pending; this is state reload, not physical app restart. Next: verify CI for this and `2ba1139`, then notification navigation. No release.

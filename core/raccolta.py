@@ -105,10 +105,10 @@ def _file_stato():
     return percorsi_profili.percorso_personale("raccolta.json")
 
 
-def stato(strict=False):
+def stato(strict=False, *, percorso=None):
     with _blocco:
         try:
-            with open(_file_stato(), encoding="utf-8") as f:
+            with open(percorso or _file_stato(), encoding="utf-8") as f:
                 s = json.load(f)
                 if not isinstance(s, dict):
                     raise ValueError("invalid Collection state")
@@ -131,12 +131,12 @@ def stato(strict=False):
         return s
 
 
-def salva_stato(s):
+def salva_stato(s, *, percorso=None):
     s["storico"] = s["storico"][-500:]
     if "diagnostica_trasferimenti" in s:
         s["diagnostica_trasferimenti"] = s["diagnostica_trasferimenti"][-500:]
     with _blocco:
-        percorso = _file_stato()
+        percorso = percorso or _file_stato()
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
         tmp = percorso + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -750,16 +750,19 @@ def _registra_acquisizione(s, v):
         accoda_notifica_serie(s, v)
 
 
+def episodio_notificabile(v):
+    stagione, episodio = v.get("stagione"), v.get("episodio")
+    return (v.get("tipo") == "episodio" and bool(str(v.get("serie") or "").strip())
+            and type(stagione) is int and type(episodio) is int
+            and stagione >= 0 and episodio >= 1 and not v.get("gia_presente"))
+
+
 def accoda_notifica_serie(s, v, adesso=None):
     """Persist only canonical episode coordinates, not source paths."""
-    if v.get("tipo") != "episodio" or not v.get("serie"):
+    if not episodio_notificabile(v):
         return
-    stagione, episodio = v.get("stagione"), v.get("episodio")
-    if type(stagione) is not int or type(episodio) is not int or stagione < 0 or episodio < 1:
-        return
+    stagione, episodio = v["stagione"], v["episodio"]
     nome = str(v["serie"]).strip()
-    if not nome:
-        return
     chiave = nome.casefold()
     coda = s.setdefault("notifiche_serie", {})
     gruppo = coda.setdefault(chiave, {"serie": nome, "episodi": [], "ultimo": 0})
@@ -815,16 +818,72 @@ def invia_gruppo_serie(chiave, gruppo, invia, stop=None):
 
 
 
+def invia_gruppo_serie_canali(chiave, gruppo, canali, stop=None, *, percorso=None):
+    """Persist channel acceptance independently, preserving concurrent arrivals.
+
+    A retry sends only coordinates not confirmed for that channel. A crash
+    between external acceptance and the durable write can still repeat a send.
+    """
+    for canale, invia in canali.items():
+        if stop is not None and stop.is_set():
+            return False
+        with _blocco:
+            corrente = stato(strict=True, percorso=percorso).get("notifiche_serie", {}).get(chiave)
+            if corrente is None:
+                return True
+            confermati = corrente.get("consegnati", {}).get(canale, [])
+            episodi = sorted(e for e in gruppo["episodi"]
+                             if e in corrente["episodi"] and e not in confermati)
+        if not episodi:
+            continue
+        testo = ", ".join(f"S{s:02d}E{e:02d}" for s, e in episodi[:10])
+        if len(episodi) > 10:
+            testo += f" e altri {len(episodi) - 10}"
+        try:
+            if not invia(gruppo["serie"], testo):
+                continue
+        except Exception:
+            logging.warning("Raccolta: invio canale notifiche non riuscito")
+            continue
+        with _blocco:
+            s = stato(strict=True, percorso=percorso)
+            corrente = s.get("notifiche_serie", {}).get(chiave)
+            if corrente is None:
+                continue
+            confermati = corrente.setdefault("consegnati", {}).setdefault(canale, [])
+            confermati.extend(e for e in episodi
+                              if e in corrente["episodi"] and e not in confermati)
+            salva_stato(s, percorso=percorso)
+    with _blocco:
+        s = stato(strict=True, percorso=percorso)
+        coda = s.get("notifiche_serie", {})
+        corrente = coda.get(chiave)
+        if corrente is None:
+            return True
+        consegnati = corrente.get("consegnati", {})
+        conclusi = [e for e in gruppo["episodi"] if all(
+            e in consegnati.get(c, []) for c in canali)]
+        if conclusi:
+            corrente["episodi"] = [e for e in corrente["episodi"] if e not in conclusi]
+            for c, episodi in consegnati.items():
+                consegnati[c] = [e for e in episodi if e not in conclusi]
+            if not corrente["episodi"]:
+                del coda[chiave]
+            salva_stato(s, percorso=percorso)
+        return all(e in conclusi for e in gruppo["episodi"])
+
+
 class PianificatoreNotificheSerie:
     """One deadline timer and one registered worker; no idle polling.
 
     The caller supplies the delivery policy. Start only after the channel and
     profile lifecycle are ready; refresh after each persisted acquisition.
     """
-    def __init__(self, app, invia, attesa=600, retry=60):
+    def __init__(self, app, invia, attesa=600, retry=60, *, percorso=None):
         self.app = app
         self.stop = app._chiusura
         self.invia = invia
+        self.percorso = percorso
         self.attesa = attesa
         self.retry = max(1, retry)
         self._lock = threading.RLock()
@@ -833,6 +892,11 @@ class PianificatoreNotificheSerie:
         self._attivo = False
         self._chiuso = False
         self._riprova_alle = 0
+
+    def _stato(self):
+        if self.percorso is None:
+            return stato(strict=True)
+        return stato(strict=True, percorso=self.percorso)
 
     def _annulla(self):
         self._generazione += 1
@@ -857,7 +921,7 @@ class PianificatoreNotificheSerie:
                 attesa = self.attesa() if callable(self.attesa) else self.attesa
                 attesa = max(0, min(86400, int(attesa)))
                 ora = time.time()
-                ritardo = prossima_notifica_serie(stato(strict=True), ora, attesa)
+                ritardo = prossima_notifica_serie(self._stato(), ora, attesa)
                 if ritardo is None:
                     self._riprova_alle = 0
                     return
@@ -894,14 +958,19 @@ class PianificatoreNotificheSerie:
         try:
             attesa = self.attesa() if callable(self.attesa) else self.attesa
             attesa = max(0, min(86400, int(attesa)))
-            gruppi = notifiche_serie_pronte(stato(strict=True), attesa=attesa)
+            gruppi = notifiche_serie_pronte(self._stato(), attesa=attesa)
             for chiave, gruppo in gruppi.items():
                 if self.stop.is_set() or self._chiuso:
                     break
                 # A new acquisition may have postponed this deadline.
-                if notifiche_serie_pronte(stato(strict=True), attesa=attesa).get(chiave) != gruppo:
+                if notifiche_serie_pronte(self._stato(), attesa=attesa).get(chiave) != gruppo:
                     continue
-                if not invia_gruppo_serie(chiave, gruppo, self.invia, self.stop):
+                if isinstance(self.invia, dict):
+                    ok = invia_gruppo_serie_canali(chiave, gruppo, self.invia, self.stop,
+                                                  percorso=self.percorso)
+                else:
+                    ok = invia_gruppo_serie(chiave, gruppo, self.invia, self.stop)
+                if not ok:
                     fallito = True
         except Exception:
             fallito = True
@@ -913,7 +982,13 @@ class PianificatoreNotificheSerie:
                 self.aggiorna()
 
 
-def _notifica_acquisizione(v, dopo):
+def _notifica_acquisizione(v, dopo, app=None):
+    pianificatore = getattr(app, "_notifiche_serie", None)
+    if isinstance(pianificatore, PianificatoreNotificheSerie):
+        try:
+            pianificatore.aggiorna()
+        except Exception:
+            logging.exception("Raccolta: risveglio pianificatore non riuscito")
     if dopo is not None:
         try:
             dopo([v])
@@ -922,7 +997,7 @@ def _notifica_acquisizione(v, dopo):
             logging.exception("aggiornamento dopo acquisizione Raccolta")
 
 
-def _recupera_acquisizioni(log, dopo=None):
+def _recupera_acquisizioni(log, dopo=None, app=None):
     """Riconcilia esclusivamente le operazioni già pubblicate e comprovate.
     I file non terminati restano nella sorgente e sono riclassificati dal normale giro.
     Non cancella né sposta file durante il recupero."""
@@ -966,7 +1041,7 @@ def _recupera_acquisizioni(log, dopo=None):
                 logging.warning("Raccolta: diagnostica recupero non salvata")
     for v in recuperate:
         log(f"  acquisizione già completata, recupero lo storico: {v['nuovo']}")
-        _notifica_acquisizione(v, dopo)
+        _notifica_acquisizione(v, dopo, app)
     return recuperate
 
 
@@ -1009,7 +1084,7 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
                 _evento_trasferimento(s, v, "completato", "acquisizione_registrata", diagnostica_id)
                 salva_stato(s)
             riuscite.append(v)
-            _notifica_acquisizione(v, dopo)
+            _notifica_acquisizione(v, dopo, app)
         else:
             interrotto = _interrotto(stop)
             _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
@@ -1047,7 +1122,7 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, 
 def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=None):
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
-    riusciti = _recupera_acquisizioni(log, dopo)
+    riusciti = _recupera_acquisizioni(log, dopo, app)
     s = stato()
     try:
         pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)

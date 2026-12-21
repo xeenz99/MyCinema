@@ -40,20 +40,37 @@ def invia(titolo, testo, sempre=False, attendi=False, stop=None, app=None, click
         canale = argomento(crea=sempre)
         if not canale:
             return 0
-        msg = {"topic": canale, "title": titolo, "message": testo, "tags": ["clapper"], "priority": priorita}
-        if click:   # toccando la notifica si apre questo indirizzo
-            msg["click"] = click
-        dati = json.dumps(msg).encode("utf-8")
-        req = urllib.request.Request(SERVER, data=dati, method="POST",
-                                     headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
-        if stop is not None and stop.is_set():
-            return 0
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return r.status
+        return _pubblica(titolo, testo, canale, stop, click, priorita)
     if attendi:
         return lavora() == 200
     _avvia(lambda: _prova(lavora), app, stop, "notifica-telefono")
     return True
+
+
+def invia_raccolta(titolo, testo, profilo_id, stop):
+    """Synchronous acceptance of the original profile's configured topic."""
+    from core import profili
+    with profili.mantieni_attivo(profilo_id) as attivo:
+        if not attivo or stop.is_set():
+            return False
+        imp = impostazioni.carica()
+        if not imp.get("ntfy_attivo") or not imp.get("ntfy_argomento"):
+            return True
+        canale = imp["ntfy_argomento"]
+    return _pubblica(titolo, testo, canale, stop) == 200
+
+
+def _pubblica(titolo, testo, canale, stop, click=None, priorita=3):
+    msg = {"topic": canale, "title": titolo, "message": testo, "tags": ["clapper"], "priority": priorita}
+    if click:
+        msg["click"] = click
+    dati = json.dumps(msg).encode("utf-8")
+    req = urllib.request.Request(SERVER, data=dati, method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
+    if stop is not None and stop.is_set():
+        return 0
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.status
 
 
 def avvisa_beta(versione, novita, *, da_provare):

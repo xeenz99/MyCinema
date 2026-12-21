@@ -19,6 +19,7 @@ PREDEFINITE = {
     "tema": "Scuro",               # Scuro / Chiaro / Sistema
     "sfondo": True,                # chiudendo la finestra resta l'icona vicino all'orologio
     "notifiche": True,
+    "raccolta_notifiche_attesa_s": 600,
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
     "mentre_guardi": "basso",     # lavori pesanti mentre guardi: "basso" (a basso regime) o "pausa"

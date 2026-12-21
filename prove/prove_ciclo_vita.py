@@ -1375,5 +1375,62 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
             self.assertEqual(timer.call_count, 2)
 
 
+class ProveConsegnaNotificheSerie(unittest.TestCase):
+    def test_partial_delivery_retry_after_reload_preserves_new_arrival(self):
+        import tempfile
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = os.path.join(tmp, "raccolta.json")
+            state = {"storico": []}
+            entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+            raccolta.accoda_notifica_serie(state, entry, 100)
+            raccolta.salva_stato(state, percorso=percorso)
+            group = raccolta.notifiche_serie_pronte(state, 700)["alpha"]
+
+            def pc_send(*args):
+                current = raccolta.stato(strict=True, percorso=percorso)
+                raccolta.accoda_notifica_serie(current, dict(entry, episodio=2), 800)
+                raccolta.salva_stato(current, percorso=percorso)
+                return True
+
+            pc = mock.Mock(side_effect=pc_send)
+            phone = mock.Mock(return_value=False)
+            channels = {"pc": pc, "telefono": phone}
+            self.assertFalse(raccolta.invia_gruppo_serie_canali(
+                "alpha", group, channels, percorso=percorso))
+            current = raccolta.stato(strict=True, percorso=percorso)
+            self.assertEqual(current["notifiche_serie"]["alpha"]["consegnati"]["pc"], [[1, 1]])
+            phone.return_value = True
+            group = raccolta.notifiche_serie_pronte(current, 1400)["alpha"]
+            self.assertTrue(raccolta.invia_gruppo_serie_canali(
+                "alpha", group, channels, percorso=percorso))
+            self.assertEqual(pc.call_args_list, [mock.call("Alpha", "S01E01"),
+                                                mock.call("Alpha", "S01E02")])
+            self.assertEqual(phone.call_args_list, [mock.call("Alpha", "S01E01"),
+                    mock.call("Alpha", "S01E01, S01E02")])
+            self.assertEqual(raccolta.stato(strict=True, percorso=percorso)["notifiche_serie"], {})
+
+    def test_shutdown_keeps_unconfirmed_channel(self):
+        import tempfile
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            percorso = os.path.join(tmp, "raccolta.json")
+            state = {"storico": []}
+            raccolta.accoda_notifica_serie(state, {"tipo": "episodio", "serie": "Alpha",
+                "stagione": 1, "episodio": 1}, 100)
+            raccolta.salva_stato(state, percorso=percorso)
+            group = raccolta.notifiche_serie_pronte(state, 700)["alpha"]
+            stop = threading.Event()
+            def accepted(*args):
+                stop.set()
+                return True
+            phone = mock.Mock(return_value=True)
+            self.assertFalse(raccolta.invia_gruppo_serie_canali(
+                "alpha", group, {"pc": accepted, "telefono": phone}, stop, percorso=percorso))
+            phone.assert_not_called()
+            self.assertEqual(raccolta.stato(strict=True, percorso=percorso)
+                ["notifiche_serie"]["alpha"]["consegnati"], {"pc": [[1, 1]]})
+
+
 if __name__ == "__main__":
     unittest.main()

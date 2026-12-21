@@ -802,6 +802,25 @@ class App(ctk.CTk):
         self._avvia_sentinella()
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
+        from core import raccolta, notifiche_tel, profili
+        profilo_notifiche = profili.id_attivo()
+
+        def invia_pc(titolo, testo):
+            with profili.mantieni_attivo(profilo_notifiche) as attivo:
+                if not attivo or self._chiusura.is_set():
+                    return False
+                if not impostazioni.carica().get("notifiche", True):
+                    return True  # disabled channel is not a failed delivery
+                return bool(self.icona and self.icona.attiva and self.icona.notifica(titolo, testo))
+
+        def invia_telefono(titolo, testo):
+            return notifiche_tel.invia_raccolta(titolo, testo, profilo_notifiche, self._chiusura)
+
+        self._notifiche_serie = raccolta.PianificatoreNotificheSerie(
+            self, {"pc": invia_pc, "telefono": invia_telefono},
+            attesa=lambda: impostazioni.carica().get("raccolta_notifiche_attesa_s", 600),
+            percorso=raccolta._file_stato())
+        self._notifiche_serie.aggiorna()
         avvia_raccolta_automatica(self, primo_s=t(4 * 60, 90) // 1000)
         self.after(t(60, 10), lambda: ciclo_vita.avvia_thread(self, self._chiusura, _togli_migliora,
                                 args=(self._chiusura,), nome="pulizia-residui"))
@@ -1108,6 +1127,9 @@ class App(ctk.CTk):
                                     and thread_ok and locandine_ok and osservatore_ok and db_ok)
             return self._arresto_ok
         self._chiusura.set()
+        pianificatore = getattr(self, "_notifiche_serie", None)
+        if pianificatore is not None:
+            pianificatore.chiudi()
         self._sentinella_stop.set()
         ciclo_vita.annulla_timer(self)
         locandine_ok = chiudi_lavori_media(timeout=15)

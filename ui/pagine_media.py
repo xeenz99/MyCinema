@@ -2023,7 +2023,11 @@ def dopo_raccolta(app, fatti, avvisa=True):
     if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
         ciclo_vita.programma(app, app._chiusura, 5 * 60_000, lambda: crea_saghe(app))
     if avvisa:
-        app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
+        from core import raccolta
+        if isinstance(getattr(app, "_notifiche_serie", None), raccolta.PianificatoreNotificheSerie):
+            fatti = [v for v in fatti if not raccolta.episodio_notificabile(v)]
+        if fatti:
+            app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
 
 
 def crea_saghe(app, avvisa=False):

@@ -15,6 +15,7 @@ import re
 import shutil
 import time
 import sqlite3
+import stat
 import tempfile
 
 from core import android, impostazioni
@@ -234,8 +235,57 @@ def _stima_dimensione_backup(dati, jellyfin=None):
     return totale
 
 
+def _collegamento_non_sicuro(percorso):
+    # Windows junctions and reparse points are not necessarily symlinks.
+    try:
+        info = os.lstat(percorso)
+    except FileNotFoundError:
+        return False
+    return (stat.S_ISLNK(info.st_mode)
+            or bool(getattr(info, "st_file_attributes", 0)
+                    & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)))
+
+
+def _verifica_albero_sicuro(cartella, *, escludi=()):
+    if _collegamento_non_sicuro(cartella):
+        raise RuntimeError("Cartella di ripristino non sicura: collegamento")
+    def errore(exc):
+        raise exc
+    for radice, dirs, nomi in os.walk(cartella, followlinks=False, onerror=errore):
+        if radice == cartella:
+            dirs[:] = [d for d in dirs if d not in escludi]
+        for nome in dirs + nomi:
+            percorso = os.path.join(radice, nome)
+            if _collegamento_non_sicuro(percorso):
+                raise RuntimeError("Elemento di ripristino non sicuro: collegamento")
+            if nome in nomi and not os.path.isfile(percorso):
+                raise RuntimeError("Elemento di ripristino non regolare")
+
+
+def _verifica_manifest_ripristino(cart_backup):
+    # Named pre-beta backups must never silently downgrade to ordinary copies.
+    manifest = os.path.join(cart_backup, "manifest-beta.json")
+    if _collegamento_non_sicuro(manifest):
+        raise RuntimeError("Manifest del backup beta non sicuro")
+    if not os.path.lexists(manifest):
+        if os.path.basename(cart_backup).startswith("Beta pre-release "):
+            raise RuntimeError("Manifest del backup beta mancante")
+        return
+    try:
+        with open(manifest, encoding="utf-8-sig") as f:
+            metadati = json.load(f)
+    except (OSError, ValueError, UnicodeError) as exc:
+        raise RuntimeError("Manifest del backup beta non leggibile") from exc
+    if not isinstance(metadati, dict) or metadati.get("tipo") != "backup-pre-beta":
+        raise RuntimeError("Manifest del backup beta non valido")
+    if metadati.get("verifica_hash") != "sha256":
+        raise RuntimeError("Backup pre-beta privo di verifica SHA-256: ripristino bloccato.")
+    _verifica_hash_backup(cart_backup, metadati.get("file"))
+
+
 def _inventario_hash_backup(cartella, stop=None):
     """Calcola dimensione e SHA-256 di ogni file del backup prima della pubblicazione."""
+    _verifica_albero_sicuro(cartella)
     elementi = []
     for radice, dirs, nomi in os.walk(cartella, followlinks=False):
         dirs.sort()
@@ -569,6 +619,7 @@ def _verifica_cartella_ripristino(cartella):
     """Rifiuta backup vuoti, collegamenti simbolici e database SQLite non integri."""
     if not os.path.isdir(cartella):
         raise RuntimeError("cartella MyCinema del backup mancante")
+    _verifica_albero_sicuro(cartella)
     file_trovati = 0
     for radice, dirs, nomi in os.walk(cartella, followlinks=False):
         for nome in list(dirs):
@@ -605,6 +656,9 @@ def _copia_per_ripristino(sorgente, destinazione_cartella):
 
 def _sincronizza_ripristino(sorgente, attiva):
     """Applica una cartella preparata e rimuove i file obsoleti, preservando cache escluse e log."""
+    _verifica_albero_sicuro(sorgente, escludi=SALTA_MYCINEMA)
+    if os.path.lexists(attiva):
+        _verifica_albero_sicuro(attiva, escludi=SALTA_MYCINEMA)
     presenti = set()
     for radice, dirs, nomi in os.walk(sorgente, followlinks=False):
         for nome in list(dirs):
@@ -675,19 +729,11 @@ def ripristina_mycinema(nome):
     cart_backup = os.path.abspath(os.path.join(base, nome))
     if os.path.commonpath([base, cart_backup]) != base:
         raise RuntimeError("percorso del backup non valido")
+    if _collegamento_non_sicuro(cart_backup):
+        raise RuntimeError("Cartella del backup non sicura")
     da = os.path.join(cart_backup, "MyCinema")
     file_ripristinati = _verifica_cartella_ripristino(da)
-    manifest_beta = os.path.join(cart_backup, "manifest-beta.json")
-    if os.path.isfile(manifest_beta):
-        try:
-            with open(manifest_beta, encoding="utf-8-sig") as f:
-                metadati_beta = json.load(f)
-        except Exception as exc:
-            raise RuntimeError(f"Manifest del backup beta non leggibile: {exc}") from exc
-        if isinstance(metadati_beta, dict) and metadati_beta.get("tipo") == "backup-pre-beta":
-            if metadati_beta.get("verifica_hash") != "sha256":
-                raise RuntimeError("Backup pre-beta privo di verifica SHA-256: ripristino bloccato.")
-            _verifica_hash_backup(cart_backup, metadati_beta.get("file"))
+    _verifica_manifest_ripristino(cart_backup)
 
     attiva = os.path.abspath(android.cartella_dati())
     # La destinazione dei backup non deve sovrapporsi ai dati attivi: altrimenti
@@ -784,10 +830,10 @@ def recupera_ripristini_mycinema_interrotti(radice_dati=None):
         if not nome.startswith(".mycinema-ripristino-"):
             continue
         staging_root = os.path.abspath(os.path.join(parent, nome))
-        if os.path.dirname(staging_root) != parent or os.path.islink(staging_root):
+        if os.path.dirname(staging_root) != parent or _collegamento_non_sicuro(staging_root):
             continue
         journal = os.path.join(staging_root, "ripristino.json")
-        if os.path.islink(journal):
+        if _collegamento_non_sicuro(journal):
             raise RuntimeError(f"Journal di recupero non sicuro: {journal}")
         if not os.path.isfile(journal):
             try:
@@ -821,7 +867,7 @@ def recupera_ripristini_mycinema_interrotti(radice_dati=None):
                     raise RuntimeError("Cartella dei backup non configurata")
                 base = os.path.abspath(base_configurata)
                 sicurezza = os.path.abspath(os.path.join(base, sicurezza_nome))
-                if os.path.commonpath([base, sicurezza]) != base or os.path.islink(sicurezza):
+                if os.path.commonpath([base, sicurezza]) != base or _collegamento_non_sicuro(sicurezza):
                     raise RuntimeError("Percorso della copia di sicurezza non sicuro")
                 precedente = os.path.join(sicurezza, "MyCinema")
                 _verifica_cartella_ripristino(precedente)
@@ -848,10 +894,10 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
         if not nome.startswith(".mycinema-profilo-"):
             continue
         staging_root = os.path.abspath(os.path.join(parent, nome))
-        if os.path.dirname(staging_root) != parent or os.path.islink(staging_root):
+        if os.path.dirname(staging_root) != parent or _collegamento_non_sicuro(staging_root):
             continue
         journal = os.path.join(staging_root, "ripristino.json")
-        if os.path.islink(journal):
+        if _collegamento_non_sicuro(journal):
             raise RuntimeError(f"Journal di recupero non sicuro: {journal}")
         if not os.path.isfile(journal):
             # Senza journal non possiamo dimostrare che la cartella contenga
@@ -888,6 +934,12 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
             precedente = os.path.abspath(os.path.join(staging_root, "precedente"))
             credenziali_attive = os.path.abspath(os.path.join(radice_dati, "credenziali", profilo_id + ".dpapi"))
             cred_precedenti = os.path.abspath(os.path.join(staging_root, "credenziale-precedente.dpapi"))
+            for percorso in (radice_dati, os.path.dirname(destinazione),
+                             os.path.dirname(credenziali_attive), destinazione,
+                             credenziali_attive, destinazione + ".recupero-tmp",
+                             credenziali_attive + ".recupero-tmp"):
+                if _collegamento_non_sicuro(percorso):
+                    raise RuntimeError("Percorso di recupero non sicuro: collegamento")
             if dati.get("confermato") is True:
                 shutil.rmtree(staging_root, ignore_errors=True)
                 continue
@@ -952,8 +1004,11 @@ def ripristina_profilo(nome, profilo_id):
     cart_backup = os.path.abspath(os.path.join(base, nome))
     if os.path.commonpath([base, cart_backup]) != base:
         raise RuntimeError("percorso del backup non valido")
+    if _collegamento_non_sicuro(cart_backup):
+        raise RuntimeError("Cartella del backup non sicura")
     backup_root = os.path.join(cart_backup, "MyCinema")
     _verifica_cartella_ripristino(backup_root)
+    _verifica_manifest_ripristino(cart_backup)
 
     registro_attivo = profili.carica()
     voce_attiva = next((v for v in registro_attivo["profili"] if v["id"] == profilo_id), None)
@@ -990,6 +1045,13 @@ def ripristina_profilo(nome, profilo_id):
     destinazione_profilo = os.path.join(attiva, "profili", profilo_id)
     credenziali_backup = os.path.join(backup_root, "credenziali", profilo_id + ".dpapi")
     credenziali_attive = os.path.join(attiva, "credenziali", profilo_id + ".dpapi")
+    for percorso in (attiva, os.path.dirname(destinazione_profilo),
+                     os.path.dirname(credenziali_attive), destinazione_profilo,
+                     credenziali_attive, credenziali_attive + ".ripristino-tmp"):
+        if _collegamento_non_sicuro(percorso):
+            raise RuntimeError("Percorso attivo non sicuro: collegamento")
+    if os.path.isdir(destinazione_profilo):
+        _verifica_albero_sicuro(destinazione_profilo)
     # Non iniziare se i percorsi attivi hanno un tipo inatteso: il journal
     # deve poter descrivere con precisione ciò che esisteva prima del ripristino.
     if os.path.lexists(destinazione_profilo) and (

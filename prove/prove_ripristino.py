@@ -159,6 +159,64 @@ class ProveRipristino(unittest.TestCase):
         with mock.patch.object(backup.os.path, "commonpath", side_effect=ValueError("drive diversi")):
             self.assertFalse(backup._percorsi_sovrapposti(r"C:\\Backup", r"D:\\MyCinema"))
 
+    def test_manifest_beta_non_puo_essere_declassato(self):
+        import json
+        self.scrivi(self.cart_backup, "impostazioni.json", "backup")
+        attivo = self.scrivi(self.attiva, "impostazioni.json", "attuale")
+        cart = os.path.dirname(self.cart_backup)
+        for valore in ([], {}, {"tipo": "altro"}, {"tipo": "backup-pre-beta"}):
+            with self.subTest(valore=valore):
+                self.scrivi(cart, "manifest-beta.json", json.dumps(valore))
+                for ripristina in (lambda: backup.ripristina_mycinema(os.path.basename(cart)),
+                                   lambda: backup.ripristina_profilo(os.path.basename(cart), "principale")):
+                    with mock.patch.object(backup, "_copia_per_ripristino") as copia:
+                        with self.assertRaisesRegex(RuntimeError, "[Mm]anifest|SHA-256"):
+                            ripristina()
+                        copia.assert_not_called()
+        with open(attivo, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "attuale")
+
+    def test_backup_beta_senza_manifest_rifiutato(self):
+        self.scrivi(self.cart_backup, "impostazioni.json", "backup")
+        cart = os.path.dirname(self.cart_backup)
+        nome = "Beta pre-release 1.8.0-beta.23"
+        os.rename(cart, os.path.join(self.base, nome))
+        with mock.patch.object(backup, "_copia_per_ripristino") as copia:
+            with self.assertRaisesRegex(RuntimeError, "Manifest.*mancante"):
+                backup.ripristina_mycinema(nome)
+            copia.assert_not_called()
+
+    def test_ripristino_profilo_verifica_hash_prima_di_accedere_ai_dati(self):
+        import json
+        self.scrivi(self.cart_backup, "impostazioni.json", "backup")
+        cart = os.path.dirname(self.cart_backup)
+        self.scrivi(cart, "manifest-beta.json", json.dumps({
+            "tipo": "backup-pre-beta", "verifica_hash": "sha256", "file": []
+        }))
+        with mock.patch.object(backup, "_copia_per_ripristino") as copia:
+            with self.assertRaisesRegex(RuntimeError, "inventario"):
+                backup.ripristina_profilo(os.path.basename(cart), "principale")
+            copia.assert_not_called()
+
+    def test_ripristino_rifiuta_reparse_point_prima_di_mutare_dati(self):
+        import stat
+        from types import SimpleNamespace
+        self.scrivi(self.cart_backup, "impostazioni.json", "backup")
+        attivo = self.scrivi(self.attiva, "impostazioni.json", "attuale")
+        cart = os.path.join(self.attiva, "profili")
+        os.makedirs(cart)
+        lstat = os.lstat
+        def simulato(percorso, *args, **kwargs):
+            info = lstat(percorso, *args, **kwargs)
+            if os.path.normcase(os.fspath(percorso)) == os.path.normcase(cart):
+                return SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400)
+            return info
+        with mock.patch.object(backup.os, "lstat", side_effect=simulato):
+            with self.assertRaisesRegex(RuntimeError, "collegamento"):
+                backup._sincronizza_ripristino(self.cart_backup, self.attiva)
+        with open(attivo, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "attuale")
+
     def test_nome_backup_non_puo_uscire_dalla_cartella(self):
         with self.assertRaisesRegex(RuntimeError, "nome del backup non valido"):
             backup.ripristina_mycinema("../altro")

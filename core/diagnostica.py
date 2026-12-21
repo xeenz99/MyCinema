@@ -29,6 +29,38 @@ class _FormatoProtetto(logging.Formatter):
         return _RISERVATO.sub("[dato riservato]", super().format(record))
 
 
+class _RegistroLimitato(RotatingFileHandler):
+    """Bound encoded bytes, including an oversized individual event."""
+
+    def format(self, record):
+        testo = super().format(record)
+        if self.maxBytes <= 0:
+            return testo
+        limite = max(0, self.maxBytes - len(self.terminator.encode("utf-8").replace(b"\n", os.linesep.encode())))
+        # Text streams also translate embedded newlines on Windows.
+        dati = testo.replace("\n", os.linesep).encode("utf-8", errors="backslashreplace")
+        if len(dati) <= limite:
+            return testo
+        marca = b" [troncato]"
+        if limite < len(marca):
+            return marca[:limite].decode("ascii")
+        risultato = dati[:limite - len(marca)].decode("utf-8", errors="ignore")
+        if os.linesep != "\n":
+            risultato = risultato.replace(os.linesep, "\n").rstrip("\r")
+        return risultato + marca.decode("ascii")
+
+    def shouldRollover(self, record):
+        if self.stream is None:
+            self.stream = self._open()
+        if self.maxBytes <= 0 or not os.path.isfile(self.baseFilename):
+            return False
+        msg = self.format(record) + self.terminator
+        dimensione = len(msg.replace("\n", os.linesep).encode("utf-8", errors="backslashreplace"))
+        self.stream.seek(0, os.SEEK_END)
+        attuale = self.stream.tell()
+        return attuale > 0 and attuale + dimensione > self.maxBytes
+
+
 def configura_log(percorso, max_bytes=2 * 1024 * 1024, backup_count=3):
     """Registra gli eventi su file e ruota i log quando raggiungono il limite.
 
@@ -42,8 +74,8 @@ def configura_log(percorso, max_bytes=2 * 1024 * 1024, backup_count=3):
         if isinstance(handler, RotatingFileHandler) and handler.baseFilename == percorso:
             return handler
 
-    handler = RotatingFileHandler(
-        percorso, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
+    handler = _RegistroLimitato(
+        percorso, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8", errors="backslashreplace"
     )
     handler.setFormatter(_FormatoProtetto("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(handler)

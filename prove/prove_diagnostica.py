@@ -40,7 +40,30 @@ def prova_riservatezza(cartella):
     print("OK dati riservati oscurati anche nelle eccezioni e nelle copie ruotate")
 
 
+def prova_limite_byte(cartella):
+    percorso = Path(cartella) / "limite.log"
+    logger = logging.getLogger()
+    handler = diagnostica.configura_log(percorso, max_bytes=256, backup_count=3)
+    try:
+        # Multibyte messages and a single giant traceback-like record.
+        for _ in range(10):
+            logger.warning("Unicode %s", "è漢" * 25)
+        logger.error("Errore %s password=%s", "è漢\n" * 1024, "SENTINELLA")
+        logger.info("Evento successivo")
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+    files = list(percorso.parent.glob("limite.log*"))
+    assert 1 < len(files) <= 4
+    assert all(f.stat().st_size <= 256 for f in files)
+    testo = "\n".join(f.read_text(encoding="utf-8") for f in files)
+    assert "[troncato]" in testo and "Evento successivo" in testo
+    assert "SENTINELLA" not in testo
+    print("OK limite byte UTF-8, evento sovradimensionato e oscuramento")
+
+
 def main(cartella):
+    prova_limite_byte(cartella)
     prova_riservatezza(cartella)
     percorso = os.path.join(cartella, "mycinema.log")
     logger = logging.getLogger()

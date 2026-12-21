@@ -723,18 +723,30 @@ def _visibili(nuovi):
     return any(os.path.normcase(os.path.abspath(p)) in noti for p in nuovi)
 
 
-def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info):
+def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info, avanzamento=None):
     """Jellyfin a volte aspetta parecchio prima di leggere i file appena arrivati (soprattutto una serie nuova).
     Dopo un minuto e mezzo controllo: se non li vede, rileggo solo la libreria che li contiene; se ancora niente,
     tutta la libreria. Ritorna True se alla fine li vede."""
+    def esito(stato):
+        if avanzamento:
+            try:
+                avanzamento(stato)
+            except Exception:
+                logging.debug("Jellyfin arrival progress callback", exc_info=True)
+        return stato == "verified"
+
+    esito("waiting")
     for n, attesa in enumerate(attese):
         if stop is not None and stop.wait(attesa):
-            return False
+            return esito("interrupted")
         if stop is None:
             time.sleep(attesa)
+        if stop is not None and stop.is_set():
+            return esito("interrupted")
+        esito("checking")
         try:
             if _visibili(nuovi):
-                return True
+                return esito("verified")
             tok = _token()
             if n == 0:
                 libreria = None
@@ -752,10 +764,12 @@ def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.in
             _aggiorna_ora(tok, stop=stop)
         except Exception:
             logging.exception("controllo arrivo su Jellyfin")
+    if stop is not None and stop.is_set():
+        return esito("interrupted")
     try:
-        return _visibili(nuovi)
+        return esito("verified" if _visibili(nuovi) else "unverified")
     except Exception:
-        return False
+        return esito("unverified")
 
 
 def _aggiorna_ora(token, stop=None):

@@ -1159,3 +1159,24 @@ class ProveCicloVita(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProveAvanzamentoArrivoJellyfin(unittest.TestCase):
+    def test_arrival_progress_requires_visibility(self):
+        progress = mock.Mock()
+        with mock.patch.object(streaming, "_visibili", return_value=False):
+            self.assertFalse(streaming.controlla_arrivo(["episode.mkv"], attese=(), avanzamento=progress))
+        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("unverified")])
+        progress.reset_mock()
+        with mock.patch.object(streaming, "_visibili", return_value=True):
+            self.assertTrue(streaming.controlla_arrivo(["episode.mkv"], attese=(), avanzamento=progress))
+        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("verified")])
+
+    def test_arrival_progress_cancelled_without_query(self):
+        stop = threading.Event()
+        stop.set()
+        progress = mock.Mock()
+        with mock.patch.object(streaming, "_visibili") as visible:
+            self.assertFalse(streaming.controlla_arrivo(["episode.mkv"], stop=stop, attese=(), avanzamento=progress))
+            visible.assert_not_called()
+        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("interrupted")])

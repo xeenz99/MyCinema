@@ -84,3 +84,6 @@
 
 
 - Session 5: added disk reload regression for 75 pending records, revision and verification flag, separate history (`e26b909ad1aff6484c1ab2749a08b5afc2fa9017`). CI pending; this is state reload, not physical app restart. Next: verify CI for this and `2ba1139`, then notification navigation. No release.
+
+
+- Session 5: CI 50777483282, 50781064154 and 50781487574 completed successfully at workflow level; last test correction `1257e84` uses actual `richiede_verifica` field. Notification navigation investigation: ntfy `invia` supports click, `invia_con_pulsanti` does not yet; web Home projects completed history only. Inspect authenticated web routes and extra pages before adding a pending destination; do not expose source paths, credentials or bypass auth. Navigation not implemented. Next: authenticated pending projection and route, regression, then optional click link preserving approval buttons. No physical acceptance yet.

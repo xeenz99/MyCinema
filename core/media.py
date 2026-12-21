@@ -230,6 +230,45 @@ def info(scheda):
                          _data(prossimo.get("airdate"))) if prossimo else None}
 
 
+def lacune_episodi(stagioni, scheda):
+    """Report only internal gaps supported by unambiguous regular provider coordinates."""
+    if not isinstance(scheda, dict) or not scheda.get("id"):
+        return []
+    episodi = (scheda.get("_embedded") or {}).get("episodes") or []
+    verificati, ambigui = {}, set()
+    for e in episodi:
+        st, n = e.get("season"), e.get("number")
+        if type(st) is not int or st <= 0 or type(n) is not int or n <= 0:
+            continue
+        if e.get("type", "regular") != "regular":
+            ambigui.add(st)
+            continue
+        numeri = verificati.setdefault(st, set())
+        if n in numeri:
+            ambigui.add(st)
+        numeri.add(n)
+    out = []
+    for st, locali in sorted(stagioni.items()):
+        if type(st) is not int or st <= 0 or st in ambigui:
+            continue
+        if any(type(n) is not int or n <= 0 for n in locali):
+            continue
+        presenti = sorted(locali)
+        noti = verificati.get(st, set())
+        if len(presenti) < 2 or not set(presenti).issubset(noti):
+            continue
+        for prima, dopo in zip(presenti, presenti[1:]):
+            if dopo - prima <= 1:
+                continue
+            # Do not infer numbering where the provider itself has a gap.
+            if dopo - prima - 1 > len(noti):
+                continue
+            if all(n in noti for n in range(prima + 1, dopo)):
+                out.append({"stagione": st, "dal": prima + 1,
+                            "al": dopo - 1, "numero": dopo - prima - 1})
+    return out
+
+
 def descrivi_serie(nome, stagioni, scheda, anime_locale=False, copie=None):
     """Rigenera i metadati senza cambiare nome della libreria o percorsi."""
     conf = confronta(stagioni, scheda)
@@ -239,6 +278,7 @@ def descrivi_serie(nome, stagioni, scheda, anime_locale=False, copie=None):
     return {"nome": nome, "locale": stagioni, "info": dettagli, "stagioni": conf,
             "mancanti": sum(len(v["mancano"]) for v in conf.values() if v["hai"]),
             "stagioni_assenti": [st for st, v in conf.items() if not v["hai"] and v["totale"]],
+            "lacune_episodi": lacune_episodi(stagioni, scheda),
             "trovata": scheda is not None, "anime": anime, "_scheda": scheda, "copie": copie or {}}
 
 

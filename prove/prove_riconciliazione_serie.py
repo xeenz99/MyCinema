@@ -22,6 +22,29 @@ def scheda(id_tmdb=11, manuale=False, anno="2013"):
             "identificazione_manuale": manuale, "_embedded": {"episodes": episodi}}
 
 
+class ProveLacuneEpisodi(unittest.TestCase):
+    def test_lacuna_interna_verificata(self):
+        dati = scheda()
+        dati["_embedded"]["episodes"] = [
+            {"season": 1, "number": n, "type": "regular"} for n in range(1, 89)]
+        locali = {1: {n: "file" for n in range(1, 88) if not 30 <= n <= 43}}
+        self.assertEqual(media.lacune_episodi(locali, dati),
+                         [{"stagione": 1, "dal": 30, "al": 43, "numero": 14}])
+
+    def test_speciali_stagioni_e_numerazione_incerta(self):
+        dati = scheda()
+        locali = {0: {1: "a", 3: "b"}, 1: {1: "a", 3: "b"},
+                  2: {1: "a", 3: "b"}}
+        self.assertEqual(media.lacune_episodi(locali, dati),
+                         [{"stagione": 1, "dal": 2, "al": 2, "numero": 1}])
+        self.assertEqual(media.lacune_episodi(locali, None), [])
+        self.assertEqual(media.lacune_episodi({1: {1: "a", 99: "b"}}, dati), [])
+        dati["_embedded"]["episodes"][1]["type"] = "special"
+        self.assertEqual(media.lacune_episodi(locali, dati), [])
+        dati["_embedded"]["episodes"].pop(1)
+        self.assertEqual(media.lacune_episodi(locali, dati), [])
+
+
 class ProveRiconciliazione(unittest.TestCase):
     def setUp(self):
         temp = self.enterContext(tempfile.TemporaryDirectory())

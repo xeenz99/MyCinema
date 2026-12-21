@@ -941,13 +941,18 @@ def rinomina_serie(voce, nome):
         catalogo.salva_correzioni(c)
 
 
-def ignora(voce):
+def ignora(voce, *, verifica_revisione=False):
     with _blocco:
         s = stato()
+        if verifica_revisione:
+            corrente = s["da_controllare"].get(voce["sorgente"])
+            if not corrente or not voce.get("revisione") or corrente.get("revisione") != voce["revisione"]:
+                return False
         if voce["sorgente"] not in s["ignorati"]:
             s["ignorati"].append(voce["sorgente"])
         s["da_controllare"].pop(voce["sorgente"], None)
         salva_stato(s)
+        return True
 
 
 def annulla(operazione, stop=None, app=None):

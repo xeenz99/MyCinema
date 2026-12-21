@@ -884,7 +884,7 @@ P.raccolta = () => apri(async () => {
     avviso(tr("raccolta.saved", "Saved"));
   });
   $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente, revisione: d.dubbi[+b.dataset.ok].revisione }));
-  $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente }); P.raccolta(); });
+  $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente, revisione: d.dubbi[+b.dataset.ignora].revisione }); if (ancoraQui("raccolta")) P.raccolta(); });
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];
     const r = await chiedi(tr("raccolta.series_name", "Series name"), esc(v.rel), [{ testo: tr("raccolta.series_name_question", "What is the series called?"), esempio: "e.g. The Last of Us" }]);

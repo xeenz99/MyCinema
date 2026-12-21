@@ -2366,8 +2366,8 @@ class Pagine:
     def a_raccolta_ignora(self, c):
         from core import raccolta
         v = self._voce_dubbia(c.get("sorgente"))
-        if v:
-            raccolta.ignora(v)
+        if not v or not c.get("revisione") or v.get("revisione") != c["revisione"] or not raccolta.ignora(v, verifica_revisione=True):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
         return {"ok": True}
 
     def a_raccolta_nome(self, c):

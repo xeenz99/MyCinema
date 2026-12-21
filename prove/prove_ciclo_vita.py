@@ -48,6 +48,20 @@ class AppFinto:
 
 
 class ProvePendentiRaccolta(unittest.TestCase):
+    def test_atomic_ignore_rejects_replaced_pending_revision(self):
+        old = {"sorgente": "episode.mkv", "revisione": "old"}
+        current = dict(old, revisione="new")
+        state = {"da_controllare": {"episode.mkv": current}, "ignorati": []}
+        with mock.patch.object(raccolta, "stato", return_value=state), \
+                mock.patch.object(raccolta, "salva_stato") as save:
+            self.assertFalse(raccolta.ignora(old, verifica_revisione=True))
+            self.assertEqual(state["da_controllare"]["episode.mkv"], current)
+            self.assertEqual(state["ignorati"], [])
+            save.assert_not_called()
+            self.assertTrue(raccolta.ignora(current, verifica_revisione=True))
+            self.assertEqual(state["da_controllare"], {})
+            save.assert_called_once()
+
     def test_pending_notification_link_requires_safe_enabled_https(self):
         app = mock.Mock()
         app.ui.httpd_tel = True

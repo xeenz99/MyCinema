@@ -111,3 +111,6 @@
 
 
 - Owner approved Beta 24 graphical CI optimization: profile Edge screenshot suite, evaluate dependency-aware functional groups and safe browser reuse, compare coverage/runtime/runner minutes, retain full release checks and mandatory gates. No Beta 23 implementation or CI workflow changes.
+
+
+- CI 50788880363 / 50788886598 passed selected jobs. Atomic batch: web Ignore sends revision, API rejects missing/stale revision, core checks under lock before mutation, regression for replacement race and valid decision. Rename and other callers still need review; CI pending. No merge/release.

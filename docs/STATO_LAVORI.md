@@ -161,3 +161,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50804646514 passed. Series notification batching: added state-compatible pure enqueue and due-selection helpers with per-series inactivity and episode deduplication, plus regression. Not yet wired to acquisition or dispatch; existing notifications unchanged. Next: atomic journal integration, restart-safe dispatch/acknowledgement, configuration and verified completion.
+
+
+- CI 50805779454 passed. Queue canonical newly acquired episodes in the same persisted state transaction as acquisition registration, excluding already-present files. Added reload regression. Dispatch remains disabled; existing notifications unchanged. Next: safe dispatch/acknowledgement and configuration; verify recovery behavior and queue bounds before activation.

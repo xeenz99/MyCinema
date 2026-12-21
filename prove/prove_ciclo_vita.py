@@ -1252,5 +1252,22 @@ class ProveNotificheSerie(unittest.TestCase):
         ready["alpha"]["episodi"].clear()
         self.assertEqual(len(state["notifiche_serie"]["alpha"]["episodi"]), 2)
 
+    def test_registered_episode_queue_survives_reload(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(raccolta, "_file_stato", return_value=os.path.join(directory, "raccolta.json")):
+                state = raccolta.stato(strict=True)
+                entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 2,
+                         "sorgente": "source.mkv", "destinazione": "target.mkv",
+                         "dimensione": 10, "modo": "copia", "nuovo": "target.mkv"}
+                with mock.patch.object(raccolta, "_impronta_temporaneo", side_effect=OSError):
+                    raccolta._registra_acquisizione(state, entry)
+                    raccolta._registra_acquisizione(state, dict(entry, episodio=3, gia_presente=True))
+                raccolta.salva_stato(state)
+                loaded = raccolta.stato(strict=True)
+                self.assertEqual(loaded["notifiche_serie"]["alpha"]["episodi"], [[1, 2]])
+                self.assertEqual(len(loaded["storico"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

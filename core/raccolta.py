@@ -746,6 +746,8 @@ def _registra_acquisizione(s, v):
                          "nuovo": v["nuovo"], "modo": v["modo"],
                          "gia_presente": bool(v.get("gia_presente")), "identita": identita})
     s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
+    if not v.get("gia_presente"):
+        accoda_notifica_serie(s, v)
 
 
 def accoda_notifica_serie(s, v, adesso=None):

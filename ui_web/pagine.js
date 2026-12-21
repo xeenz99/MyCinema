@@ -836,7 +836,7 @@ P.raccolta = () => apri(async () => {
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.gathering", "Collecting…")  : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
-    ${d.jellyfin_arrivo?.state ? `<section class="riquadro" id="jellyfin-arrivo"><div class="r-testa"><h3>${tr("raccolta.jellyfin_progress", "Jellyfin verification")}</h3>${etic(String(d.jellyfin_arrivo.count), "dim")}</div><p class="spiega" role="status">${esc(tr("raccolta.jellyfin_" + d.jellyfin_arrivo.state, "Verification status unavailable"))}</p></section>` : ""}
+    <div id="jellyfin-arrivo-live"></div>
     <section class="riquadro" id="acquisizioni-pendenti"><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
@@ -865,6 +865,27 @@ P.raccolta = () => apri(async () => {
         <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
          : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div></section>
   </div>`;
+  const arrival = $("#jellyfin-arrivo-live");
+  let previousArrival = "";
+  const renderArrival = (v) => {
+    const next = JSON.stringify(v || null);
+    if (next === previousArrival) return;
+    previousArrival = next;
+    arrival.innerHTML = v?.state ? `<section class="riquadro"><div class="r-testa"><h3>${tr("raccolta.jellyfin_progress", "Jellyfin verification")}</h3>${etic(String(v.count), "dim")}</div><p class="spiega" role="status">${esc(tr("raccolta.jellyfin_" + v.state, "Verification status unavailable"))}</p></section>` : "";
+  };
+  renderArrival(d.jellyfin_arrivo);
+  clearTimeout(window.timerPagina);
+  const refreshArrival = async () => {
+    if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
+    try {
+      const current = await pagina("raccolta");
+      if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
+      renderArrival(current.jellyfin_arrivo);
+    } catch (e) { /* retain last known state */ }
+    if (ancoraQui("raccolta") && $("#jellyfin-arrivo-live") === arrival)
+      window.timerPagina = setTimeout(refreshArrival, 10000);
+  };
+  window.timerPagina = setTimeout(refreshArrival, 10000);
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
   $("#b-dest").onclick = async () => {
     const r = await fai("raccolta_destinazione");

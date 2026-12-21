@@ -143,3 +143,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50796134149 passed. Collection web page renders latest Jellyfin verification batch count and translated state, only when available; no fabricated percentage. IT/EN bundled in same commit. Live refresh, fallback, and physical validation remain pending. CI pending.
+
+
+- CI 50796773335 passed. Collection now refreshes only Jellyfin status DOM every 10 seconds while its original page node is active, with route/node guards and no redraw of pending decisions. Reads existing Collection projection; no new Jellyfin requests. Retains last state on request error. Dedicated lightweight projection and DOM regression still to assess; fallback and physical acceptance pending.

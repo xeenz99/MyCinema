@@ -43,10 +43,10 @@ class ProveSelettoreVisuale(unittest.TestCase):
     def test_candidate_reuses_existing_selection(self):
         for paths in ([], [""], ["unknown"], ["ui_web/app.js"],
                       ["ui_web/app.css"], ["core/ui_web.py", "ui_web/app.css"],
-                      ["prove/foto_web.py"], ["android/app/build.gradle"]):
+                      ["prove/foto_web.py"], ["android/app/build.gradle"], ["core/player.py"], ["core/generi.py"], ["core/raccolta.py"]):
             with self.subTest(paths=paths):
                 self.assertEqual(candidato_visuale(paths)["groups"], list(ALL))
-        for paths in (["ROADMAP.md"], ["prove/prove_sintassi.py"], ["core/player.py"]):
+        for paths in (["ROADMAP.md"], ["prove/prove_sintassi.py"]):
             with self.subTest(paths=paths):
                 self.assertEqual(candidato_visuale(paths)["groups"], [])
                 self.assertEqual(piano_visuale(paths)["groups"], list(ALL))
@@ -55,7 +55,7 @@ class ProveSelettoreVisuale(unittest.TestCase):
         plan = piano_mirato(["core/player.py"])
         self.assertEqual(set(plan["modes"]), {
             "player", "home", "schede", "responsive-home", "responsive-schede",
-            "native", "390"})
+            "native", "mutation-collection"})
         self.assertEqual(plan["shared"], ["giro"])
         self.assertFalse(plan["exclusive"])
         self.assertEqual(piano_mirato(["ui_web/app.css"])["modes"], list(ALL))

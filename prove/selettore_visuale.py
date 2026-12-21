@@ -71,15 +71,14 @@ def suggerisci_mirate(paths):
 def piano_mirato(paths):
     """Shadow execution inventory, not permission to exclude mandatory checks.
 
-    Page groups own both responsive widths. Keep the 390 baseline until
-    Collection mutation and other shared obligations have independent modes.
+    Page groups own both responsive widths. Keep the independently validated Collection mutation and native checks.
     """
     targets = suggerisci_mirate(paths)
     if targets == list(ALL):
         return {"modes": list(ALL), "shared": ["giro"], "exclusive": False}
     modes = list(targets)
     modes.extend(f"responsive-{g}" for g in targets if g in GRUPPI_RESPONSIVE)
-    for mode in ("native", "390"):
+    for mode in ("native", "mutation-collection"):
         if mode not in modes:
             modes.append(mode)
     return {"modes": modes, "shared": ["giro"], "exclusive": False}
@@ -94,6 +93,9 @@ def candidato_visuale(paths):
     """
     paths = tuple(paths)
     plan = seleziona(paths)
+    # Production code may have indirect visual consumers absent from the coarse matrix.
+    if any(p.startswith(("core/", "ui/", "ui_web/")) for p in paths if isinstance(p, str)):
+        return {"groups": list(ALL), "reason": "production dependency ownership unproven"}
     if plan["full"] or plan["completa"] or any(plan[g] for g in GRAFICA):
         return {"groups": list(ALL), "reason": "existing CI requires visual checks or full fallback"}
     return {"groups": [], "reason": "existing CI selects no graphical checks"}

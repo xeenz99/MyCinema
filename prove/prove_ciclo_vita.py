@@ -48,6 +48,22 @@ class AppFinto:
 
 
 class ProvePendentiRaccolta(unittest.TestCase):
+    def test_pending_notification_link_requires_safe_enabled_https(self):
+        app = mock.Mock()
+        app.ui.httpd_tel = True
+        settings = {"web_telefono": True, "web_tailscale_https": True}
+        with mock.patch.object(raccolta.impostazioni, "carica", return_value=settings):
+            app.ui.tailscale_stato.return_value = {"nome_https": "https://pc.example.ts.net/"}
+            self.assertEqual(raccolta._link_pendenti_telefono(app),
+                             "https://pc.example.ts.net/#/raccolta")
+            for url in ("http://pc.example.ts.net", "https://user:secret@pc.example.ts.net",
+                        "https://pc.example.ts.net/?pin=1234", "https://pc.example.ts.net/#token"):
+                app.ui.tailscale_stato.return_value = {"nome_https": url}
+                self.assertIsNone(raccolta._link_pendenti_telefono(app))
+            app.ui.tailscale_stato.return_value = {"nome_https": "https://pc.example.ts.net"}
+            settings["web_telefono"] = False
+            self.assertIsNone(raccolta._link_pendenti_telefono(app))
+
     def test_phone_ignore_refreshes_pending_view(self):
         app = AppFinto()
         pagina = WidgetFinto()

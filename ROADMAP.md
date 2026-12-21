@@ -10,13 +10,33 @@ Approved 19 Dec 2026. Rules: [AGENTS.md](AGENTS.md). Actual status/branch/next s
 | beta.21 — released | beta.20 fixes | BUG-20.01–08; no new features/multiprofile. Preserve P1.02/P1.13, P2.04/P2.05 regressions and positive findings. |
 | beta.22 — released, manual session closed with defects | beta.21 fixes | All items below plus confirmed issues from remaining physical tests; no new features. |
 | beta.23 | Corrective physical acceptance | All confirmed beta.22 findings first, including player seek/session, Collection identity/season/pending review, Android notifications/navigation, offline Home, Back/seasons/scroll; genre filter after fixes; official apksigner and safety coverage review. Existing overlapping P2.08/P2.09/P4.05/P2.06/P2.12/P1.08/P1.07 work only where needed for these defects; unrelated scope deferred. |
-| beta.24 | Home 2.0 | Approved design; preserve Continue Watching, next episode, scroll, focus, accessibility, P2.05 regressions. |
-| beta.25 | Calendar/series | P2.10 latency, P2.11 mobile calendar, P4.04 series status; preserve P2.07 published episode count and TMDB registry integrity. |
+| beta.24 — released | Replacement for beta.23 | Same corrective functionality; release notes/version/allowlist only. Home 2.0 moved to beta.25. |
+| beta.25 | Cumulative corrective + Home 2.0 + Calendar/series | Approved scope below; P2.10/P2.11/P4.04, preserve P2.07 and TMDB registry. |
 | beta.26 | Backup/restart/update/TV | P2.13 backup-end flash, P5.05 restart, remaining P1.09 package integrity (official APK verification advanced to beta.23), P1.10 update recovery, P2.01 TV diagnostics, P2.16 TV descriptions; preserve migrations, rollback, backup. |
 | beta.27 | Single-user stabilization | Deferred non-overlapping former beta.23 scope (see corrective sessions), remaining P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07; essential accessibility, guided setup/pairing after remote access protections; cumulative single-user/data protection validation. |
 | beta.28 | Multiprofile | P1.04–06, profile/device-specific P1.07: inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore; preserve general protections. |
 | beta.29 | General stabilization | Cumulative review/test of remaining 1.8.0 risks/requirements: multiprofile, performance, accessibility, security, updates. |
 | 1.8.0 stable | Final review | Independent review, trial period, full gates, explicit user approval. |
+## Beta.25 — approved cumulative scope (21 Dec 2026)
+Beta.24 replaced unpublished beta.23; original tag preserved. Corrective findings first, then Home 2.0 and original beta.25 calendar/series scope in one release. Later numbering unchanged. User-approved scope; priorities proposed.
+| ID | Finding / acceptance | Priority |
+|---|---|---|
+| 24.01 | Home flashes on Continue Watching addition/removal; not reproduced on subsequent automatic update; keep open | P2 |
+| 24.02 | Appena arrivati carousel arrow background artifact switches sides at opposite scroll extremes; arrow navigation, not mouse hover | P2 |
+| 24.03 | Episode progress bar disappears on switching episodes in either direction; actual resume position retained | P2 |
+| 24.04 | Mark season watched button misaligned at half-width desktop | P2 |
+| 24.05 | Non-fullscreen player controls missing at half-width desktop | P1 |
+| 24.06 | Back from series detail loses Home scroll; automatic refresh preserves it | P2 |
+| 24.07 | Other online search results grouped by Film/Anime/Serie TV | P2 |
+| 24.08 | Improve season text/progress contrast against backdrop | P2 |
+| 24.09 | Online seasons not selectable; enable browsing | P2 |
+| 24.10 | Unified selectable season summary, remove duplicate dropdown; expandable long lists, selected state, counts/year/progress; owned and online; consolidate 24.04/08/09 | P2 |
+| 24.11 | Android media notification metadata/artwork/progress and useful controls; Pause/Resume/cleanup already pass; PiP pending | P2 |
+| 24.12 | Offline warning obscured by search bar on Android; check responsive web/PC | P2 |
+| 24.13 | Genre filters in Film/Anime/Serie TV, combinable with existing filters, reset and navigation persistence | P2 |
+Home 2.0: approved design, prominent trending titles, Continue Watching/Resume, efficient desktop layout; preserve focus, scroll, accessibility and P2.05. Calendar P2.10/P2.11 and P4.04 series status; preserve P2.07 published episode count and TMDB registry integrity. Review existing tests before adding isolated GitHub simulations for Collection detection/identity/rename/transfer/collision/undo/interruption/pending recovery/notifications/Home refresh and resource measurements; simulated player error/Retry preserving position. No live library use; CI not physical acceptance.
+Sessions (0/11): 1 player; 2 Home 2.0; 3 carousel/Home navigation; 4 unified seasons/responsive; 5 search/genre; 6 Android notifications/offline; 7 calendar; 8 series status; 9 simulations; 10 integrated review/security/regressions; 11 unchanged release gates/packages/publication. Correct defects before new features; reconcile overlapping IDs, no duplicate work. Model/effort user-selected only.
+
 ## Physical-test priority
 Corrective betas before feature lots; later numbering provisional, no new features until physical resolution. Finish current physical tests before final candidate scope. Security, authentication, package integrity, data isolation, history, credentials and backup take priority in every lot. Gates/testing per AGENTS.md.
 

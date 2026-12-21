@@ -194,3 +194,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 - Measure idle/active CPU, RAM, disk I/O, network and sleep behaviour before changes; compare after on representative Windows SSD/HDD and remote clients.
 - Evaluate path-specific Windows ReadDirectoryChangesW notifications, event deduplication, bounded durable queue, incremental source scans and cached recognition; retain startup/overflow/periodic reconciliation and all transfer safety checks.
 - Reduce redundant Jellyfin requests, adapt transfers to actual disk load, bound caches, avoid unnecessary wakeups and preserve streaming priority. No new Beta23 architecture changes for this audit.
+
+
+- **Beta 24 — Windows notification activation (approved 21/12):** integrate native notification click/deep-link routing with the new notification centre and history, rather than duplicating notification infrastructure in Beta 23. Include Collection navigation and physical Windows acceptance. Not a Beta 23 release blocker.

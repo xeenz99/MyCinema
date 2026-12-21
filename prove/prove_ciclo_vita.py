@@ -1269,5 +1269,21 @@ class ProveNotificheSerie(unittest.TestCase):
                 self.assertEqual(len(loaded["storico"]), 2)
 
 
+    def test_acknowledgement_preserves_newer_group(self):
+        state = {}
+        entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
+        raccolta.accoda_notifica_serie(state, entry, 100)
+        old = raccolta.notifiche_serie_pronte(state, 700)["alpha"]
+        raccolta.accoda_notifica_serie(state, dict(entry, episodio=2), 800)
+        with (mock.patch.object(raccolta, "stato", return_value=state),
+              mock.patch.object(raccolta, "salva_stato") as save):
+            self.assertFalse(raccolta.conferma_notifica_serie("alpha", old))
+            save.assert_not_called()
+            current = raccolta.notifiche_serie_pronte(state, 1400)["alpha"]
+            self.assertTrue(raccolta.conferma_notifica_serie("alpha", current))
+            save.assert_called_once_with(state)
+        self.assertEqual(state["notifiche_serie"], {})
+
+
 if __name__ == "__main__":
     unittest.main()

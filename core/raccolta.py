@@ -777,6 +777,18 @@ def notifiche_serie_pronte(s, adesso=None, attesa=600):
             if v["episodi"] and adesso - v["ultimo"] >= attesa}
 
 
+def conferma_notifica_serie(chiave, gruppo):
+    """Acknowledge only the exact persisted snapshot, never newer arrivals."""
+    with _blocco:
+        s = stato(strict=True)
+        coda = s.get("notifiche_serie", {})
+        if coda.get(chiave) != gruppo:
+            return False
+        del coda[chiave]
+        salva_stato(s)
+        return True
+
+
 def _notifica_acquisizione(v, dopo):
     if dopo is not None:
         try:

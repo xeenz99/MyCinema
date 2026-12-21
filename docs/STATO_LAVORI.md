@@ -164,3 +164,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50805779454 passed. Queue canonical newly acquired episodes in the same persisted state transaction as acquisition registration, excluding already-present files. Added reload regression. Dispatch remains disabled; existing notifications unchanged. Next: safe dispatch/acknowledgement and configuration; verify recovery behavior and queue bounds before activation.
+
+
+- CI 50806506036 passed. User explicitly approved moving Windows notification click navigation to Beta 24 alongside the integrated notification centre; removed as Beta 23 release blocker. Added atomic exact-snapshot acknowledgement helper and regression preserving newer arrivals. Dispatch still disabled; next wire delivery, retry and bounded queue/configuration, verified completion. No release or merge.

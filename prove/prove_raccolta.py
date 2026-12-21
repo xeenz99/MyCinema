@@ -1060,7 +1060,26 @@ def prova_persistenza_identita_handle():
             flush.assert_not_called()
 
 
+def prova_persistenza_spostamento_stesso_disco():
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        da, a = v["sorgente"], v["destinazione"]
+        v["modo"] = "sposta"
+        journal = []
+        with patch.object(raccolta, "_stesso_disco", return_value=True):
+            with patch.object(raccolta.os, "fsync", side_effect=OSError("flush failed")):
+                assert not raccolta.trasferisci(v, log=lambda _: None,
+                                               prepara=lambda *args: journal.append(args))
+            assert not journal and os.path.isfile(da) and not os.path.exists(a)
+            assert raccolta.trasferisci(v, log=lambda _: None,
+                                        prepara=lambda *args: journal.append(args))
+            assert len(journal) == 1 and not os.path.exists(da)
+            with open(a, "rb") as f:
+                assert f.read() == b"video di prova"
+
+
 if __name__ == "__main__":
+    prova_persistenza_spostamento_stesso_disco()
     prova_persistenza_identita_handle()
     prova_persistenza_file_riutilizzati()
     prova_pubblicazione_windows_write_through()
@@ -1098,4 +1117,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("37 prove Raccolta superate")
+    print("38 prove Raccolta superate")

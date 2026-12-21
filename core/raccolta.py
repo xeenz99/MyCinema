@@ -536,6 +536,11 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         if _interrotto(stop) or not _immutato(da, originale):
             return False
         try:
+            if not _persisti_file(da, originale):
+                log(f"  persistenza originale non confermata: {voce['rel']}")
+                return False
+            if _interrotto(stop) or not _immutato(da, originale):
+                return False
             if prepara:
                 prepara(originale, originale)
             if _interrotto(stop) or not _immutato(da, originale):

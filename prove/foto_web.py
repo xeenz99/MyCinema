@@ -18,9 +18,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
 PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
-if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine"):
+from prove.unisci_foto_web import GRUPPI_SCHERMATE, verifica_gruppo_schermate  # noqa: E402
+GRUPPO = PARTE if PARTE in GRUPPI_SCHERMATE else None
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine") and GRUPPO is None:
     raise SystemExit("Parte delle prove web non valida")
 FOTO = PARTE in ("tutto", "schermate", "pagine")
+def foto_gruppo(nome):
+    return FOTO or (GRUPPO is not None and nome in GRUPPI_SCHERMATE[GRUPPO])
+
 FOTO_PLAYER = PARTE in ("tutto", "schermate", "player")
 MISURE_PLAYER = PARTE in ("tutto", "390", "player")
 INIZIO_PROVE = time.monotonic()
@@ -645,7 +650,7 @@ def verifica_chiavi_impostazioni_nel_blocco():
 
 print("browser:", edge)
 
-if FOTO:
+if FOTO or GRUPPO in ("home", "catalogo"):
     # Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
     url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"
     cmd_test_generi = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
@@ -678,8 +683,10 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("29_genere_dramma", "#/genere/Dramma")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
-if FOTO:
+if FOTO or GRUPPO:
     for nome, hash_ in pagine:
+        if not foto_gruppo(nome):
+            continue
         if nome in schede_tv:
             impostazioni.imposta("streaming_scheda", schede_tv[nome])
         dest = os.path.join(USCITA, f"{nome}.png")
@@ -697,6 +704,8 @@ if FOTO:
     # Measure real desktop detail layout, including an online-only title.
     for nome, hash_ in (("serie", f"#/serie/{sid}"), ("film", f"#/film/{fid}"),
                         ("non_posseduto", "#/titolo/serie-4")):
+        if not FOTO and GRUPPO != "schede":
+            continue
         url = base.split("#", 1)[0] + "&misura=1" + hash_
         with tempfile.TemporaryDirectory(prefix="mycinema-scheda-") as profilo:
             cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
@@ -734,6 +743,8 @@ if FOTO:
         ("mobile_impostazioni_backup", "#/impostazioni/backup"),
     ]
     for nome, hash_ in pagine_mobile_impostazioni:
+        if not foto_gruppo(nome):
+            continue
         dest = os.path.join(USCITA, f"{nome}.png")
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
                "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
@@ -747,16 +758,17 @@ if FOTO:
         print(nome, os.path.exists(dest), errori_js[:5])
 
 
-    # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
-    with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
-        impostazioni_tema = json.loads(r.read())
-    if "jellyfin_tema" not in impostazioni_tema:
-        raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
-    esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
+    if FOTO or GRUPPO in ("impostazioni", "tv"):
+        # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
+        with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
+            impostazioni_tema = json.loads(r.read())
+        if "jellyfin_tema" not in impostazioni_tema:
+            raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
+        esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
 
-    # Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
-    esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
-    verifica_impostazioni_dom()
+        # Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
+        esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
+        verifica_impostazioni_dom()
 
     # Verifica responsive su smartphone: Home, scheda serie e scheda film.
     # La larghezza ridotta attiva i breakpoint mobile senza dipendere dallo user-agent.
@@ -768,6 +780,8 @@ if FOTO:
         ("mobile_genere_dramma", "#/genere/Dramma"),
     ]
     for nome, hash_ in pagine_mobile:
+        if not foto_gruppo(nome):
+            continue
         if nome == "mobile_streaming":
             impostazioni.imposta("streaming_scheda", "Ora")
         dest = os.path.join(USCITA, f"{nome}.png")
@@ -1396,6 +1410,8 @@ if FOTO and sys.platform == "win32":
     if mancanti:
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))
 
+if GRUPPO:
+    verifica_gruppo_schermate(esiti, GRUPPO)
 if FOTO_PLAYER:
     verifica_player_js(esiti)
 print(f"Durata prove web {PARTE}: {time.monotonic() - INIZIO_PROVE:.3f}s")

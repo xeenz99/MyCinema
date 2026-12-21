@@ -78,3 +78,6 @@
 - CI 50708371942 (`7599d69`) in progress at last check; 50708495246 (`a635047`) and 50708578780 (`b29f184`) completed successfully at workflow level; job details and timestamps not retrieved. Check once on resume, no early polling.
 - Pending review section and phone refresh implemented; restart and >60-item regressions, notification navigation and physical acceptance remain. PiP sleep protection tracked in roadmap `3f6ddaf` and checkpoint `113d89f`, not implemented or validated.
 - Resume tomorrow: ask whether streaming is active; verify current HEAD and pending CI, complete remaining pending-review regressions and notification navigation, then Jellyfin scan progress and notification batching. Formal progress 3/6; no merge or release. Keep user-selected Sol Instant; no local intervention during streaming.
+
+
+- 2026-12-21: User approved Beta 25 advertising planning only; roadmap commit `545bad9adf7fcba26ff7e4c87646e2e7ae84b700`. No Beta 23 code changes or live ads. Resume Beta 23 session 5 at pending acquisition regressions and notification navigation; check CI for `2ba1139` when due.

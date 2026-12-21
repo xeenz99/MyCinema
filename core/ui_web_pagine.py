@@ -1347,6 +1347,10 @@ class Pagine:
         return self.lavori.avvia("statistiche", "Calcolo le statistiche", fn, silenzioso=silenzioso)
 
     # ------------------------------------------------------------------ raccolta
+    def p_raccolta_arrivo(self, q):
+        from core import streaming
+        return streaming.stato_arrivo()
+
     def p_raccolta(self, q):
         from core import raccolta, streaming
         dest = raccolta.destinazione(cartella_media())

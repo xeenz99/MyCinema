@@ -875,17 +875,19 @@ P.raccolta = () => apri(async () => {
   };
   renderArrival(d.jellyfin_arrivo);
   clearTimeout(window.timerPagina);
+  let activeArrival = ["waiting", "checking"].includes(d.jellyfin_arrivo?.state);
   const refreshArrival = async () => {
     if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
     try {
-      const current = await pagina("raccolta");
+      const current = await pagina("raccolta_arrivo");
       if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) return;
-      renderArrival(current.jellyfin_arrivo);
+      renderArrival(current);
+      activeArrival = ["waiting", "checking"].includes(current?.state);
     } catch (e) { /* retain last known state */ }
-    if (ancoraQui("raccolta") && $("#jellyfin-arrivo-live") === arrival)
+    if (activeArrival && ancoraQui("raccolta") && $("#jellyfin-arrivo-live") === arrival)
       window.timerPagina = setTimeout(refreshArrival, 10000);
   };
-  window.timerPagina = setTimeout(refreshArrival, 10000);
+  if (activeArrival) window.timerPagina = setTimeout(refreshArrival, 10000);
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
   $("#b-dest").onclick = async () => {
     const r = await fai("raccolta_destinazione");

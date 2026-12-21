@@ -146,3 +146,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50796773335 passed. Collection now refreshes only Jellyfin status DOM every 10 seconds while its original page node is active, with route/node guards and no redraw of pending decisions. Reads existing Collection projection; no new Jellyfin requests. Retains last state on request error. Dedicated lightweight projection and DOM regression still to assess; fallback and physical acceptance pending.
+
+
+- CI 50798022803 passed. Collection arrival polling now uses a lightweight status-only projection and runs only while initial/current verification is waiting or checking. Stops on terminal state or navigation. New batches starting while idle page remains open require page refresh or future event integration; no idle polling. Dedicated regression and fallback pending. Beta24 resource audit registered in roadmap, after existing pre-Beta24 gates.

@@ -188,3 +188,9 @@ Owner requires the approved graphical CI optimization and CI field-review improv
 
 ### Approved pre-Beta 24 prerequisite — retire classic desktop UI
 After Beta 23 release and before graphical test optimization/Beta 24 feature development, inventory classic CustomTkinter UI features, startup/fallback paths and shared functional dependencies. Verify parity in the new UI; migrate any missing necessary functions. Provide and physically validate an easily accessible Windows recovery mechanism independent of the failing web UI (restart, diagnostics, safe recovery; preserve data and credentials). Only then remove obsolete classic UI code and exclusive dependencies/tests, retaining or migrating functional/security/regression coverage and shared services. Verify startup, shutdown, tray, installer/update, playback, recovery and supported devices; retain safe rollback. Optimize the remaining test suite after removal, compare against the updated functional baseline and retain mandatory release gates. If parity or recovery is not proven, defer removal and record the blocker. No Beta 23 code/workflow changes. Owner approved this sequence.
+
+
+### Beta 24 — Resource efficiency audit (after pre-Beta24 UI retirement and test optimization gates)
+- Measure idle/active CPU, RAM, disk I/O, network and sleep behaviour before changes; compare after on representative Windows SSD/HDD and remote clients.
+- Evaluate path-specific Windows ReadDirectoryChangesW notifications, event deduplication, bounded durable queue, incremental source scans and cached recognition; retain startup/overflow/periodic reconciliation and all transfer safety checks.
+- Reduce redundant Jellyfin requests, adapt transfers to actual disk load, bound caches, avoid unnecessary wakeups and preserve streaming priority. No new Beta23 architecture changes for this audit.

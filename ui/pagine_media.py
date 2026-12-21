@@ -1770,6 +1770,23 @@ class PaginaRaccolta(ctk.CTkFrame):
         svuota(self.area)
         dest = raccolta.destinazione(cartella_media())
         r = 0
+        # Persistent pending review is independent of recent arrivals.
+        st = raccolta.stato()
+        dubbi = [v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])]
+        f = card(self.area, corner_radius=14)
+        f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
+        r += 1
+        t = ctk.CTkFrame(f, fg_color="transparent")
+        t.pack(fill="x", padx=16, pady=(12, 4))
+        etichetta(t, "Acquisizioni pendenti", TXT, 15, True).pack(side="left")
+        pillola(t, str(len(dubbi)), WARN if dubbi else DIM).pack(side="left", padx=8)
+        etichetta(f, "Non sono sicuro di questi: non li sposto finché non me lo dici tu." if dubbi
+                  else "Nessuna acquisizione in attesa di conferma.", DIM, 12,
+                  anchor="w").pack(anchor="w", padx=16, pady=(0, 6))
+        for v in sorted(dubbi, key=lambda x: x["rel"].lower()):
+            self._riga_dubbio(f, v)
+        ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
+
         # destinazione
         f = card(self.area, corner_radius=14)
         f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
@@ -1812,23 +1829,6 @@ class PaginaRaccolta(ctk.CTkFrame):
         for p in raccolta.suggerite():
             bottone_c(az, f"+ {p}", lambda p=p: (raccolta.aggiungi_cartella(p, "sposta"), self.mostra()),
                 stile="fantasma", width=60).pack(side="left", padx=6)
-
-        # da controllare
-        st = raccolta.stato()
-        dubbi = [v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])]
-        if dubbi:
-            f = card(self.area, corner_radius=14)
-            f.grid(row=r, column=0, sticky="ew", pady=(0, 10))
-            r += 1
-            t = ctk.CTkFrame(f, fg_color="transparent")
-            t.pack(fill="x", padx=16, pady=(12, 4))
-            etichetta(t, "Da controllare", TXT, 15, True).pack(side="left")
-            pillola(t, str(len(dubbi)), WARN).pack(side="left", padx=8)
-            etichetta(f, "Non sono sicuro di questi: non li sposto finché non me lo dici tu.", DIM, 12,
-                      anchor="w").pack(anchor="w", padx=16, pady=(0, 6))
-            for v in sorted(dubbi, key=lambda x: x["rel"].lower())[:60]:
-                self._riga_dubbio(f, v)
-            ctk.CTkFrame(f, height=8, fg_color="transparent").pack()
 
         # ultimi arrivi
         storico = list(reversed(st["storico"]))[:40]

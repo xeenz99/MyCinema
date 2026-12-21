@@ -58,6 +58,25 @@ SCHERMATE_PLAYER = (
 )
 
 
+# Explicit capture ownership; shared changes must use the full suite.
+GRUPPI_SCHERMATE = {
+    "home": ("01_home", "02_home_scorri", "mobile_home"),
+    "catalogo": ("05_elenco_serie", "06_elenco_film", "07_anime", "29_genere_dramma", "mobile_genere_dramma"),
+    "schede": ("03_serie", "04_film", "mobile_serie", "mobile_film"),
+    "strumenti": ("09_da_recuperare", "11_consigliati", "12_statistiche", "13_raccolta", "14_controllo", "19_telefono", "20_anteprima", "21_attivita"),
+    "impostazioni": tuple(n for n in PAGINE_RESPONSIVE + SCHERMATE_EXTRA if "impostazioni_" in n),
+    "calendario_ricerca": ("08_cerca", "10_uscite"),
+    "tv": ("15_tv_ora", "16_tv_configurazione", "17_tv_comodita", "18_tv_fuori_casa", "mobile_streaming"),
+}
+
+
+def verifica_gruppo_schermate(foto, gruppo):
+    attese = set(GRUPPI_SCHERMATE[gruppo])
+    presenti = foto.get("errori_js", {})
+    if set(presenti) != attese or any(not isinstance(v, list) or v for v in presenti.values()):
+        raise ValueError(f"Schermate o controlli JS non validi: {gruppo}")
+
+
 def verifica_schermate_js(foto, includi_player=True):
     """Verifica identità e assenza di errori JS, anche per le due schermate player."""
     controlli_js = foto.get("errori_js", {})

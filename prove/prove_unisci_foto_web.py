@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from prove.unisci_foto_web import unisci, verifica_player_js, verifica_schermate_js
+from prove.unisci_foto_web import (unisci, verifica_player_js, verifica_schermate_js,
+                                  GRUPPI_SCHERMATE, verifica_gruppo_schermate)
 
 
 class ProveUnioneFotoWeb(unittest.TestCase):
@@ -89,6 +90,22 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def scrivi(self, parte, dati):
         (self.cartella / f"risposte-{parte}.json").write_text(json.dumps(dati), encoding="utf-8")
+
+    def test_gruppi_coprono_inventario_senza_duplicati(self):
+        nomi = [n for gruppo in GRUPPI_SCHERMATE.values() for n in gruppo]
+        self.assertEqual(len(nomi), 41)
+        self.assertEqual(set(nomi), set(self.nomi_mobile + self.nomi_extra))
+
+    def test_gruppi_rifiutano_omissioni_sostituzioni_errori(self):
+        for gruppo, nomi in GRUPPI_SCHERMATE.items():
+            with self.subTest(gruppo=gruppo):
+                dati = dict.fromkeys(nomi, [])
+                verifica_gruppo_schermate({"errori_js": dati}, gruppo)
+                for errato in ({k: v for k, v in dati.items() if k != nomi[0]},
+                               dict(dati, estraneo=[]),
+                               dict(dati, **{nomi[0]: ["errore"]})):
+                    with self.assertRaises(ValueError):
+                        verifica_gruppo_schermate({"errori_js": errato}, gruppo)
 
     def test_partizioni_indipendenti_preservano_identita(self):
         foto = self.leggi("schermate")

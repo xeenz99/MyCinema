@@ -22,3 +22,5 @@
 - User approved intelligent video upscaling in Beta 25; full specification saved in ROADMAP.md. Session 0 remains current; final audit before automatic visual selection activation. Upscaling feasibility/implementation after corrective work, before integrated review. No upscaling code yet.
 
 - Wired seven opt-in page groups into foto_web.py; capture identity validator enforced, genre checks retained for Home/catalog, detail measurements for detail, settings structural checks for settings/TV. Native window and full responsive checks remain in legacy modes. No automatic selection or mandatory workflow change. Pending CI and experimental group execution/coverage comparison.
+
+- Mandatory development CI 50880182899 PASS for opt-in runner. Extended independent experiment to all seven groups, exact combined inventory, PNG identities, genre/settings results and desktop detail measure identities. Native window and full responsive checks remain separate. Pending experimental results; no automatic exclusions.

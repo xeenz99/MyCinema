@@ -6,14 +6,15 @@ import subprocess
 import sys
 import time
 
-from unisci_foto_web import verifica_schermate_js, verifica_player_js
+from unisci_foto_web import (verifica_schermate_js, verifica_player_js,
+                              GRUPPI_SCHERMATE, verifica_gruppo_schermate)
 
 
 def main():
     root = Path("risultati/visual-experiment").resolve()
     root.mkdir(parents=True, exist_ok=False)
     reports, times = {}, {}
-    for part in ("schermate", "390", "pagine", "player"):
+    for part in ("schermate", "390", "pagine", "player", *GRUPPI_SCHERMATE):
         dest = root / part
         env = dict(os.environ, MYCINEMA_PARTE_WEB=part,
                    MYCINEMA_MISURE_COMPLETE="1", PYTHONIOENCODING="utf-8")
@@ -47,7 +48,32 @@ def main():
         for key in ("overflowOrizzontale", "elementiFuori", "controlliPiccoli", "testiPiccoli"):
             if measure[key]:
                 raise ValueError(f"Player responsive check failed: {key}")
-    result = {"seconds": times, "page_captures": 41, "player_captures": 2,
+    combined = {}
+    for group, names in GRUPPI_SCHERMATE.items():
+        report = reports[group]
+        verifica_gruppo_schermate(report, group)
+        if set(combined) & set(names):
+            raise ValueError(f"Duplicate capture ownership: {group}")
+        combined.update(report["errori_js"])
+        actual = {p.stem for p in (root / group).glob("*.png")}
+        if actual != set(names):
+            raise ValueError(f"Group capture inventory differs: {group}: {actual ^ set(names)}")
+    if combined != legacy["errori_js"]:
+        raise ValueError("Combined groups differ from legacy capture/JS inventory")
+    for group, keys in {
+        "home": ("prova_js_generi",),
+        "catalogo": ("prova_js_generi",),
+        "impostazioni": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"),
+        "tv": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"),
+    }.items():
+        for key in keys:
+            if reports[group][key] != legacy[key]:
+                raise ValueError(f"Different group assertion: {group}/{key}")
+    if set(reports["schede"]["schede_desktop"]) != set(legacy["schede_desktop"]):
+        raise ValueError("Desktop detail measure inventory differs")
+    savings = {group: round(100 * (1 - times[group] / times["schermate"]), 2)
+               for group in GRUPPI_SCHERMATE}
+    result = {"seconds": times, "group_savings_percent": savings, "page_captures": 41, "player_captures": 2,
               "player_responsive": True,
               "note": "Single sequential sample; no pixel equivalence or billing claim."}
     (root / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

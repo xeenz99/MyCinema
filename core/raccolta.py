@@ -130,7 +130,10 @@ def salva_stato(s):
             json.dump(s, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, percorso)
+        if os.name == "nt":
+            _sposta_windows(tmp, percorso, sostituisci=True)
+        else:
+            os.replace(tmp, percorso)
 
 
 def suggerite():
@@ -381,10 +384,22 @@ def _file_identici(da, a, stop=None, ritmo=None):
     return False
 
 
+def _sposta_windows(da, a, sostituisci=False):
+    """Request write-through without permitting cross-volume copy fallback."""
+    import ctypes
+    from ctypes import wintypes
+    move = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+    move.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
+    move.restype = wintypes.BOOL
+    flags = 0x8 | (0x1 if sostituisci else 0)  # WRITE_THROUGH; optional REPLACE_EXISTING
+    if not move(os.fsdecode(da), os.fsdecode(a), flags):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def _pubblica_senza_sovrascrivere(da, a):
     """Pubblicazione atomica del nome finale, senza sostituire un file concorrente."""
     if os.name == "nt":
-        os.rename(da, a)  # su Windows fallisce se a esiste
+        _sposta_windows(da, a)
     else:
         # POSIX rename può sovrascrivere: link crea invece il nome solo se libero.
         os.link(da, a)

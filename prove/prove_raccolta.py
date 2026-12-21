@@ -975,7 +975,52 @@ def prova_cambio_destinazione_non_interferisce_con_raccolta_attiva():
             imposta.assert_not_called()
 
 
+def prova_pubblicazione_windows_write_through():
+    import ctypes
+    from unittest.mock import Mock
+    move = Mock(return_value=1)
+    dll = Mock(MoveFileExW=move)
+    with patch.object(ctypes, "WinDLL", return_value=dll, create=True):
+        raccolta._sposta_windows("source", "destination")
+        move.assert_called_once_with("source", "destination", 0x8)
+        move.reset_mock()
+        raccolta._sposta_windows("journal.tmp", "journal.json", sostituisci=True)
+        move.assert_called_once_with("journal.tmp", "journal.json", 0x9)
+        move.return_value = 0
+        with patch.object(ctypes, "get_last_error", return_value=183, create=True), \
+                patch.object(ctypes, "WinError", return_value=FileExistsError("collision"), create=True):
+            try:
+                raccolta._sposta_windows("source", "destination")
+            except FileExistsError:
+                pass
+            else:
+                raise AssertionError("Windows publication failure ignored")
+    if os.name == "nt":
+        with tempfile.TemporaryDirectory() as d:
+            da, a = os.path.join(d, "source"), os.path.join(d, "destination")
+            with open(da, "wb") as f:
+                f.write(b"source")
+            with open(a, "wb") as f:
+                f.write(b"existing")
+            try:
+                raccolta._pubblica_senza_sovrascrivere(da, a)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("Existing destination overwritten")
+            with open(da, "rb") as f:
+                assert f.read() == b"source"
+            with open(a, "rb") as f:
+                assert f.read() == b"existing"
+            os.unlink(a)
+            assert raccolta._pubblica_senza_sovrascrivere(da, a)
+            assert not os.path.exists(da)
+            with open(a, "rb") as f:
+                assert f.read() == b"source"
+
+
 if __name__ == "__main__":
+    prova_pubblicazione_windows_write_through()
     prova_conferma_rispetta_stop()
     prova_stop_prima_dello_spostamento()
     prova_stop_durante_copia_preserva_originale_e_parziale()
@@ -1010,4 +1055,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("34 prove Raccolta superate")
+    print("35 prove Raccolta superate")

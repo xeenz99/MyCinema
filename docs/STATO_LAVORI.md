@@ -140,3 +140,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50795615514 passed. Latest targeted Jellyfin arrival batch progress exposed through Collection page projection, generation guard prevents stale worker overwriting newer batch; regression added. Latest batch only, not aggregate, no paths exposed. UI rendering, live refresh and fallback still pending. CI pending.
+
+
+- CI 50796134149 passed. Collection web page renders latest Jellyfin verification batch count and translated state, only when available; no fabricated percentage. IT/EN bundled in same commit. Live refresh, fallback, and physical validation remain pending. CI pending.

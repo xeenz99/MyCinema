@@ -96,6 +96,9 @@ def candidato_visuale(paths):
     # Production code may have indirect visual consumers absent from the coarse matrix.
     if any(p.startswith(("core/", "ui/", "ui_web/")) for p in paths if isinstance(p, str)):
         return {"groups": list(ALL), "reason": "production dependency ownership unproven"}
+    # Only explicitly reviewed non-runtime inputs may skip the extra experiment.
+    if any(p not in {"ROADMAP.md", "prove/prove_sintassi.py"} for p in paths):
+        return {"groups": list(ALL), "reason": "input not independently reviewed"}
     if plan["full"] or plan["completa"] or any(plan[g] for g in GRAFICA):
         return {"groups": list(ALL), "reason": "existing CI requires visual checks or full fallback"}
     return {"groups": [], "reason": "existing CI selects no graphical checks"}
@@ -109,7 +112,7 @@ def main():
     args = parser.parse_args()
     print(json.dumps(piano_visuale_git(args.base, args.head)
                      if args.base or args.head else dict(piano_visuale(args.paths), advisory_targets=suggerisci_mirate(args.paths),
-                               candidate=candidato_visuale(args.paths))))
+                               advisory_execution=piano_mirato(args.paths), candidate=candidato_visuale(args.paths))))
 
 
 if __name__ == "__main__":

@@ -61,6 +61,11 @@ class ProveSelettoreVisuale(unittest.TestCase):
         self.assertEqual(piano_mirato(["ui_web/app.css"])["modes"], list(ALL))
         self.assertIn("responsive-strumenti", piano_mirato(["core/raccolta.py"])["modes"])
 
+    def test_unreviewed_test_and_document_paths_keep_full(self):
+        for path in ("prove/prove_player.py", "docs/MAPPA_PROVE.md", "prove/prove_generi.py"):
+            self.assertEqual(candidato_visuale([path])["groups"], list(ALL))
+        self.assertEqual(candidato_visuale(["ROADMAP.md", "prove/prove_player.py"])["groups"], list(ALL))
+
     def test_fallback(self):
         for paths in ([], [""], ["ui_web/app.js"], ["ui_web/app.css"],
                       ["core/player.py"], ["unknown"], ["prove/foto_web.py"],

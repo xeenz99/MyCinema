@@ -67,6 +67,24 @@ class ProvePendentiRaccolta(unittest.TestCase):
         pagina.mostra.assert_called_once()
 
 
+    def test_stale_phone_decision_does_not_refresh_or_ignore(self):
+        app = AppFinto()
+        pagina = WidgetFinto()
+        pagina.mostra = mock.Mock()
+        app.pagine["raccolta"] = pagina
+        old = {"sorgente": "episode.mkv", "revisione": "old"}
+        current = dict(old, revisione="new")
+        with mock.patch.object(raccolta.impostazioni, "carica", return_value={
+                "racc_da_confermare": {"code": old}}), \
+                mock.patch.object(raccolta.impostazioni, "imposta"), \
+                mock.patch.object(raccolta, "stato", return_value={
+                    "da_controllare": {"episode.mkv": current}}), \
+                mock.patch.object(raccolta, "ignora") as ignora:
+            self.assertEqual(raccolta.gestisci_risposte(["racc:no:code"], app=app), 0)
+        ignora.assert_not_called()
+        self.assertIsNone(pagina.callback)
+
+
 class ProveNuovoTentativoChiusura(unittest.TestCase):
     def prova_arresto(self, secondo_esito, salvataggio=True):
         # Esegue il metodo reale senza importare MyCinema e avviare la migrazione.

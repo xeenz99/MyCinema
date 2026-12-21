@@ -3,7 +3,7 @@ import argparse
 import json
 
 from prove.unisci_foto_web import GRUPPI_SCHERMATE
-from prove.selettore_sviluppo import confronto_web_git, percorsi_git
+from prove.selettore_sviluppo import confronto_web_git, percorsi_git, seleziona, GRAFICA
 
 ALL = tuple(GRUPPI_SCHERMATE) + ("player", "native", "390", "412")
 
@@ -26,10 +26,12 @@ def piano_visuale_git(base, head):
         plan = piano_visuale(paths)
         plan["evidence"] = confronto_web_git(base, head, paths)
         plan["advisory_targets"] = suggerisci_mirate(paths)
+        plan["candidate"] = candidato_visuale(paths)
         return plan
     except Exception:
         return {"groups": list(ALL), "reason": "Git evidence unavailable",
-                "evidence": {}, "advisory_targets": list(ALL)}
+                "evidence": {}, "advisory_targets": list(ALL),
+                "candidate": {"groups": list(ALL), "reason": "Git evidence unavailable"}}
 
 
 # Advisory targets only: existing functional matrix does not prove exclusivity.
@@ -49,6 +51,20 @@ def suggerisci_mirate(paths):
     return [g for g in ALL if g in targets]
 
 
+def candidato_visuale(paths):
+    """Experimental plan: reuse existing audited coarse selection only.
+
+    Never infer exclusive ownership from advisory targets. If the existing
+    selector requires any graphical check, retain every visual partition.
+    A non-visual diff can omit this additional visual run, not existing CI.
+    """
+    paths = tuple(paths)
+    plan = seleziona(paths)
+    if plan["full"] or plan["completa"] or any(plan[g] for g in GRAFICA):
+        return {"groups": list(ALL), "reason": "existing CI requires visual checks or full fallback"}
+    return {"groups": [], "reason": "existing CI selects no graphical checks"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("paths", nargs="*")
@@ -56,7 +72,8 @@ def main():
     parser.add_argument("--head")
     args = parser.parse_args()
     print(json.dumps(piano_visuale_git(args.base, args.head)
-                     if args.base or args.head else dict(piano_visuale(args.paths), advisory_targets=suggerisci_mirate(args.paths))))
+                     if args.base or args.head else dict(piano_visuale(args.paths), advisory_targets=suggerisci_mirate(args.paths),
+                               candidate=candidato_visuale(args.paths))))
 
 
 if __name__ == "__main__":

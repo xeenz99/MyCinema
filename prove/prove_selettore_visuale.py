@@ -1,7 +1,7 @@
 """Safety regressions for the visual shadow plan."""
 import unittest
 from unittest.mock import patch
-from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate
+from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate, candidato_visuale
 
 
 class ProveSelettoreVisuale(unittest.TestCase):
@@ -28,6 +28,17 @@ class ProveSelettoreVisuale(unittest.TestCase):
                          {"player", "home", "schede", "strumenti", "catalogo"})
         self.assertEqual(suggerisci_mirate(["core/player.py", "ui_web/app.js"]), list(ALL))
         self.assertEqual(piano_visuale(["core/player.py"])["groups"], list(ALL))
+
+    def test_candidate_reuses_existing_selection(self):
+        for paths in ([], [""], ["unknown"], ["ui_web/app.js"],
+                      ["ui_web/app.css"], ["core/ui_web.py", "ui_web/app.css"],
+                      ["prove/foto_web.py"], ["android/app/build.gradle"]):
+            with self.subTest(paths=paths):
+                self.assertEqual(candidato_visuale(paths)["groups"], list(ALL))
+        for paths in (["ROADMAP.md"], ["prove/prove_sintassi.py"], ["core/player.py"]):
+            with self.subTest(paths=paths):
+                self.assertEqual(candidato_visuale(paths)["groups"], [])
+                self.assertEqual(piano_visuale(paths)["groups"], list(ALL))
 
     def test_fallback(self):
         for paths in ([], [""], ["ui_web/app.js"], ["ui_web/app.css"],

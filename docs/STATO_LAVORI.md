@@ -108,3 +108,6 @@
 
 
 - CI 50787592494 / 50787624232 passed selected jobs. Summary phone notification now forwards optional safe HTTPS Collection link through App.notifica (5abe874, a709ede). Tray navigation unchanged. New CI and regression/physical acceptance pending. Audit found web ignore and rename actions omit revision checks, unlike confirmation; next inspect atomic core guards and add coordinated API/UI fixes and regressions. No merge/release.
+
+
+- Owner approved Beta 24 graphical CI optimization: profile Edge screenshot suite, evaluate dependency-aware functional groups and safe browser reuse, compare coverage/runtime/runner minutes, retain full release checks and mandatory gates. No Beta 23 implementation or CI workflow changes.

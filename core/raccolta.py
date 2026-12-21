@@ -997,6 +997,24 @@ def annulla(operazione, stop=None, app=None):
 
 
 # --------------------------------------------------------------------------- «da controllare» sul telefono
+def _link_pendenti_telefono(app):
+    """Use only the configured HTTPS phone origin; never include authentication data."""
+    from urllib.parse import urlsplit
+    try:
+        ui = getattr(app, "ui", None)
+        imp = impostazioni.carica()
+        if not (ui and getattr(ui, "httpd_tel", None) and imp.get("web_telefono")
+                and imp.get("web_tailscale_https")):
+            return None
+        url = urlsplit(ui.tailscale_stato().get("nome_https") or "")
+        if (url.scheme != "https" or not url.hostname or url.username or url.password
+                or url.query or url.fragment or url.path not in ("", "/")):
+            return None
+        return "https://" + url.netloc + "/#/raccolta"
+    except Exception:
+        return None
+
+
 def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
     """Per i file «da controllare» manda sul telefono (ntfy) una notifica con «Va bene» e «Lascia stare», una sola
     volta per file e al massimo `massimo` per giro. Restituisce quante ne ha mandate."""
@@ -1011,6 +1029,7 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
               and ancora[v["sorgente"]].get("revisione") == v.get("revisione")
               and not ancora[v["sorgente"]].get("richiede_verifica")}
     gia = {v["sorgente"] for v in attesa.values()}
+    link = _link_pendenti_telefono(app)
     mandate = 0
     for v in dubbi:
         if _interrotto(stop):
@@ -1027,7 +1046,7 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
             f"\n{v.get('motivo', '')}"
         pulsanti = ([(lingua.t("notifica.raccolta.ok"), f"racc:ok:{codice}")] if v.get("nuovo") else []) + \
             [(lingua.t("notifica.raccolta.no"), f"racc:no:{codice}")]
-        notifiche_tel.invia_con_pulsanti(lingua.t("notifica.raccolta.titolo"), testo, pulsanti, stop=stop, app=app)
+        notifiche_tel.invia_con_pulsanti(lingua.t("notifica.raccolta.titolo"), testo, pulsanti, stop=stop, app=app, **({"click": link} if link else {}))
         mandate += 1
     impostazioni.imposta("racc_da_confermare", dict(list(attesa.items())[-100:]))
     return mandate

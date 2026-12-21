@@ -30,3 +30,5 @@
 - Added conservative visual shadow plan skeleton and fallback regression. All production paths currently select all groups, native and both responsive widths; no dependency exclusions claimed. Next integrate audited existing selector evidence and real Git diff cases before final audit. No mandatory workflow edits.
 
 - CI 50885385811 PASS. Visual shadow CLI now reuses existing Git inventory and bounded web anchor evidence; regression for evidence and failure fallback. No exclusive ownership established, full selection retained. CI validation and final audit pending.
+
+- User physical report (PC Beta.24): Appena arrivati flashes when progress bar updates for currently playing film (The Avengers screenshot). Added BUG-24.14 to Beta.25 session 3, related to 24.01 but separate trigger. Root cause unverified; require in-place progress update and no flash/scroll/focus regression. Session 0 remains active.

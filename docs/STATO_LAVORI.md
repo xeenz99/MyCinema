@@ -127,3 +127,7 @@ Owner requires the approved graphical CI optimization and CI field-review improv
 
 
 - CI 50791943552 passed 7 selected jobs. Atomic batch extends revision-checked ignore/rename to classic UI and atomic ignore to phone responses; rejected mutation not counted, regression added and existing mock updated. CI pending. Physical acceptance and remaining scan/notification work still open.
+
+
+### Approved pre-Beta 24 prerequisite — retire classic desktop UI
+After Beta 23 release and before graphical test optimization/Beta 24 feature development, inventory classic CustomTkinter UI features, startup/fallback paths and shared functional dependencies. Verify parity in the new UI; migrate any missing necessary functions. Provide and physically validate an easily accessible Windows recovery mechanism independent of the failing web UI (restart, diagnostics, safe recovery; preserve data and credentials). Only then remove obsolete classic UI code and exclusive dependencies/tests, retaining or migrating functional/security/regression coverage and shared services. Verify startup, shutdown, tray, installer/update, playback, recovery and supported devices; retain safe rollback. Optimize the remaining test suite after removal, compare against the updated functional baseline and retain mandatory release gates. If parity or recovery is not proven, defer removal and record the blocker. No Beta 23 code/workflow changes. Owner approved this sequence.

@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## 1.8.0-beta.23 — candidata non pubblicata
+
+- Player, PiP Windows, Home e schede serie: stabilizzazione del collaudo beta.22 e protezione degli aggiornamenti obsoleti.
+- Raccolta: trasferimenti verificati, pendenti persistenti, diagnostica limitata, numerazioni alternative e feedback Jellyfin.
+- Notifiche per serie persistenti, ritardo configurabile, priorità a completamenti verificati ed errori/conferme, deduplicazione e retry indipendenti.
+- Audit: isolamento dei profili e azioni web, worker/timer coordinati all'arresto, verifiche backup e rollback, apksigner ufficiale nel gate.
+- CI mirate verdi fino a 9127b4c; candidata finale, pacchetti, backup e collaudo fisico da validare. [Audit](docs/BETA23-AUDIT.md), [Cosa provare](NOVITA.md).
+
 ## 1.8.0-beta.22 — candidata non pubblicata
 
 - Player: seek singolo e trascinamento coerenti con il buffer HLS; Riprova conserva la posizione richiesta e lo stato Play/Pausa.

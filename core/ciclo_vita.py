@@ -33,46 +33,73 @@ def programma(widget, evento_chiusura, millisecondi, funzione, valido=None):
 
 
 def programma_timer(app, evento_chiusura, millisecondi, funzione):
-    """Avvia un timer registrato nell'app, così viene cancellato quando MyCinema si chiude."""
+    """Schedule a cancellable timer; track its callback until it returns."""
     if evento_chiusura.is_set():
         return None
+    lavori, blocco = _registro_thread(app)
     timer = None
 
     def esegui():
-        timers = getattr(app, "_timer_lavori", set())
-        timers.discard(timer)
-        if not evento_chiusura.is_set():
+        thread = threading.current_thread()
+        with blocco:
+            timers = getattr(app, "_timer_lavori", set())
+            if timer not in timers:
+                return
+            timers.discard(timer)
+            if evento_chiusura.is_set():
+                return
+            # Transfer admission atomically from the timer set to the worker set.
+            aggiunto = thread not in lavori
+            if aggiunto:
+                lavori.add(thread)
+        try:
             funzione()
+        finally:
+            if aggiunto:
+                with blocco:
+                    lavori.discard(thread)
 
     timer = threading.Timer(millisecondi / 1000, esegui)
     timer.daemon = True
-    timers = getattr(app, "_timer_lavori", None)
-    if timers is None:
-        timers = set()
-        app._timer_lavori = timers
-    if evento_chiusura.is_set():
-        return None
-    timers.add(timer)
+    with blocco:
+        timers = getattr(app, "_timer_lavori", None)
+        if timers is None:
+            timers = set()
+            app._timer_lavori = timers
+        if evento_chiusura.is_set():
+            return None
+        timers.add(timer)
     try:
         timer.start()
     except Exception:
-        timers.discard(timer)
+        with blocco:
+            timers.discard(timer)
         raise
     return timer
 
 
+def annulla_timer_singolo(app, timer):
+    """Cancel one pending timer without racing the callback's admission."""
+    _, blocco = _registro_thread(app)
+    with blocco:
+        getattr(app, "_timer_lavori", set()).discard(timer)
+    timer.cancel()
+
+
 def annulla_timer(app):
-    """Annulla tutti i timer registrati, senza attendere la loro scadenza."""
-    timers = getattr(app, "_timer_lavori", None)
-    if not timers:
-        return 0
-    da_fermare = tuple(timers)
-    timers.clear()
+    """Cancel pending timers; running callbacks remain tracked as workers."""
+    _, blocco = _registro_thread(app)
+    with blocco:
+        timers = getattr(app, "_timer_lavori", None)
+        if not timers:
+            return 0
+        da_fermare = tuple(timers)
+        timers.clear()
     for timer in da_fermare:
         timer.cancel()
     return len(da_fermare)
 
- 
+
 _registro_lock = threading.Lock()
 
 

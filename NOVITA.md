@@ -1,3 +1,38 @@
+# Novità della versione 1.8.0-beta.23
+
+Candidata di stabilizzazione — non pubblicata.
+
+## Correzioni
+
+- Player PC e Android: gestione più prudente di seek, pausa, Riprova e cambio episodio; protezione PiP contro la sospensione del PC durante la riproduzione.
+- Interfaccia: schede più compatte, navigazione indietro, stagioni lunghe, aggiornamento Visto e locandine della Home con identità stabile.
+- Android e web: controlli multimediali, filtri e recupero della Home dopo disconnessione; le risposte obsolete non devono alterare la pagina corrente.
+- Raccolta: verifica di copie e destinazioni, protezione contro sovrascritture e perdita di dati, recupero degli stati interrotti, diagnostica persistente limitata e sezione Acquisizioni pendenti.
+- Serie e anime: riconoscimento di alias, stagioni e numerazioni alternative verificate; segnalazione delle lacune e dei risultati della scansione Jellyfin senza approvare automaticamente i casi ambigui.
+- Notifiche: riepilogo per serie su PC e telefono dopo inattività configurabile (10 minuti predefiniti dall'ultimo episodio); completamenti verificati, errori e conferme immediati; coda persistente e tentativi separati, deduplicazione delle acquisizioni.
+- Sicurezza e affidabilità: controlli su azioni web e profili, arresto coordinato di worker e timer, verifica SHA-256 dei backup pre-beta anche nel ripristino selettivo, protezioni di recupero e rollback, rotazione dei registri in byte reali.
+- Aggiunta al gate di pubblicazione la verifica ufficiale apksigner dell'APK esatto con continuità del certificato. La verifica reale dei pacchetti definitivi è ancora da effettuare.
+
+## Prove automatiche
+
+CI mirate superate per [Home e PiP](https://github.com/xeenz99/MyCinema/actions/runs/50821427937), [notifiche](https://github.com/xeenz99/MyCinema/actions/runs/50825508729), [arresto e profili](https://github.com/xeenz99/MyCinema/actions/runs/50827461138), [backup e diagnostica](https://github.com/xeenz99/MyCinema/actions/runs/50829908454) e [rollback](https://github.com/xeenz99/MyCinema/actions/runs/50831146375). La versione candidata richiede il gate integrale 12/12, pacchetti firmati e verificati, backup separato e collaudo fisico. [Matrice dell'audit](docs/BETA23-AUDIT.md).
+
+## COSA PROVARE
+
+Solo dopo autorizzazione, disponibilità della candidata e backup verificato. Non usare dati o file reali per prove distruttive; eseguire le prove comuni una sola volta, preferibilmente su PC.
+
+1. **PC e Android**: avvio, seek in riproduzione e pausa, Riprova dopo interruzione, cambio episodio, sincronizzazione di Riprendi e Visto con Jellyfin.
+2. **PC**: Home aperta mentre cambia l'avanzamento; nessuno sfarfallio delle miniature, focus e posizione conservati. Controllare tasto Indietro, dettagli con molte stagioni e scorrimento.
+3. **PC**: PiP/minimizzazione durante la riproduzione; il PC non deve sospendersi. Dopo pausa o fine e assenza di altri motivi di mantenimento, verificare il ritorno alla sospensione normale.
+4. **Android (S24)** e **web**: notifiche multimediali normali/PiP, uscita dal player, navigazione/filtri e recupero dopo disconnessione. Non ripetere le prove comuni già superate.
+5. **PC**, usando copie di prova: acquisizione, collisione, annullamento, arresto controllato e ripresa; verificare sezione pendenti, diagnostica, alias e numerazioni ufficiali di Solo Leveling/DAN DA DAN quando disponibili. Non forzare corrispondenze ambigue né redownload.
+6. **PC e telefono**: acquisire più episodi della stessa serie; verificare riepilogo dopo 10 minuti dall'ultimo arrivo, reset dell'attesa, ripristino della coda dopo riavvio controllato, notifica immediata di completamento verificato, conferma o errore. Verificare ricezione fisica e assenza di doppioni normali, anche con una destinazione temporaneamente indisponibile.
+7. **PC**, su copia isolata: backup su volume separato, integrità, ripristino e rollback dalle versioni previste; verifica delle migrazioni e conservazione dei dati. Non ripristinare dati attivi né interferire con Jellyfin senza consenso.
+
+## Problemi noti e limiti
+
+Il collaudo fisico resta aperto, inclusi sfarfallio intermittente, sospensione PiP e ricezione delle notifiche. Metadati assenti o ambigui richiedono revisione. Un'interruzione tra accettazione esterna e conferma persistente della notifica può ancora causare duplicazione; non è dimostrata la durabilità dopo perdita improvvisa di alimentazione. Nessuna nuova funzionalità dei lotti successivi introdotta.
+
 # Novità della versione 1.8.0-beta.22
 
 ## Correzioni

@@ -1171,8 +1171,8 @@ class PianificatoreNotificheSerie:
     def _annulla(self):
         self._generazione += 1
         if self._timer is not None:
-            self._timer.cancel()
-            getattr(self.app, "_timer_lavori", set()).discard(self._timer)
+            from core import ciclo_vita
+            ciclo_vita.annulla_timer_singolo(self.app, self._timer)
             self._timer = None
 
     def chiudi(self):

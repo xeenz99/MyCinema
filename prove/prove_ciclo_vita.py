@@ -830,6 +830,52 @@ class ProveCicloVita(unittest.TestCase):
             timer.esegui_se_attivo()
         self.assertEqual(chiamate, [])
 
+    def test_timer_callback_atteso_durante_arresto(self):
+        app = AppFinto()
+        entrato, sblocca = threading.Event(), threading.Event()
+
+        def callback():
+            entrato.set()
+            sblocca.wait(2)
+
+        timer = programma_timer(app, app._chiusura, 1, callback)
+        try:
+            self.assertTrue(entrato.wait(1))
+            app._chiusura.set()
+            self.assertEqual(annulla_timer(app), 0)
+            self.assertEqual(attendi_thread(app, timeout=0.01), 1)
+        finally:
+            sblocca.set()
+            timer.join(1)
+        self.assertEqual(attendi_thread(app, timeout=0.1), 0)
+
+    def test_timer_annullato_non_puo_ammettere_callback_tardiva(self):
+        from core.ciclo_vita import annulla_timer_singolo
+        app = AppFinto()
+        chiamate = []
+
+        class TimerFinto:
+            def __init__(self, _secondi, funzione):
+                self.funzione = funzione
+            def start(self):
+                pass
+            def cancel(self):
+                pass
+
+        with mock.patch("core.ciclo_vita.threading.Timer", TimerFinto):
+            timer = programma_timer(app, app._chiusura, 5000, lambda: chiamate.append(True))
+            annulla_timer_singolo(app, timer)
+            # Simulate a callback already dispatched by Timer.cancel's race window.
+            timer.funzione()
+            self.assertEqual(chiamate, [])
+            self.assertEqual(attendi_thread(app, timeout=0), 0)
+
+        with mock.patch("core.ciclo_vita.threading.Timer", TimerFinto):
+            timer = programma_timer(app, app._chiusura, 5000, lambda: chiamate.append(True))
+            self.assertEqual(annulla_timer(app), 1)
+            timer.funzione()
+            self.assertEqual(chiamate, [])
+
     def test_timer_non_viene_creato_se_app_chiusa(self):
         app = AppFinto()
         app._chiusura.set()

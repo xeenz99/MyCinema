@@ -3,7 +3,7 @@ import argparse
 import json
 import subprocess
 
-from prove.unisci_foto_web import GRUPPI_SCHERMATE
+from prove.unisci_foto_web import GRUPPI_SCHERMATE, GRUPPI_RESPONSIVE
 from prove.selettore_sviluppo import confronto_web_git, percorsi_git, seleziona, GRAFICA
 
 ALL = tuple(GRUPPI_SCHERMATE) + ("player", "native", "390", "412")
@@ -40,12 +40,14 @@ def piano_visuale_git(base, head):
         plan = piano_visuale(paths)
         plan["evidence"] = confronto_web_git(base, head, paths)
         plan["advisory_targets"] = suggerisci_mirate(paths)
+        plan["advisory_execution"] = piano_mirato(paths)
         plan["candidate"] = (candidato_visuale(paths) if modifiche_ordinarie(base, head, paths)
                              else {"groups": list(ALL), "reason": "non-modification or uncertain Git status"})
         return plan
     except Exception:
         return {"groups": list(ALL), "reason": "Git evidence unavailable",
                 "evidence": {}, "advisory_targets": list(ALL),
+                "advisory_execution": piano_mirato([]),
                 "candidate": {"groups": list(ALL), "reason": "Git evidence unavailable"}}
 
 
@@ -64,6 +66,23 @@ def suggerisci_mirate(paths):
         return list(ALL)
     targets = {g for p in paths for g in TARGETS[p]}
     return [g for g in ALL if g in targets]
+
+
+def piano_mirato(paths):
+    """Shadow execution inventory, not permission to exclude mandatory checks.
+
+    Page groups own both responsive widths. Keep the 390 baseline until
+    Collection mutation and other shared obligations have independent modes.
+    """
+    targets = suggerisci_mirate(paths)
+    if targets == list(ALL):
+        return {"modes": list(ALL), "shared": ["giro"], "exclusive": False}
+    modes = list(targets)
+    modes.extend(f"responsive-{g}" for g in targets if g in GRUPPI_RESPONSIVE)
+    for mode in ("native", "390"):
+        if mode not in modes:
+            modes.append(mode)
+    return {"modes": modes, "shared": ["giro"], "exclusive": False}
 
 
 def candidato_visuale(paths):

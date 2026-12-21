@@ -1,7 +1,7 @@
 """Safety regressions for the visual shadow plan."""
 import unittest
 from unittest.mock import patch
-from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate, candidato_visuale, modifiche_ordinarie
+from prove.selettore_visuale import ALL, piano_visuale, piano_visuale_git, suggerisci_mirate, candidato_visuale, modifiche_ordinarie, piano_mirato
 
 
 class ProveSelettoreVisuale(unittest.TestCase):
@@ -50,6 +50,16 @@ class ProveSelettoreVisuale(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(candidato_visuale(paths)["groups"], [])
                 self.assertEqual(piano_visuale(paths)["groups"], list(ALL))
+
+    def test_advisory_execution_preserves_responsive_and_shared(self):
+        plan = piano_mirato(["core/player.py"])
+        self.assertEqual(set(plan["modes"]), {
+            "player", "home", "schede", "responsive-home", "responsive-schede",
+            "native", "390"})
+        self.assertEqual(plan["shared"], ["giro"])
+        self.assertFalse(plan["exclusive"])
+        self.assertEqual(piano_mirato(["ui_web/app.css"])["modes"], list(ALL))
+        self.assertIn("responsive-strumenti", piano_mirato(["core/raccolta.py"])["modes"])
 
     def test_fallback(self):
         for paths in ([], [""], ["ui_web/app.js"], ["ui_web/app.css"],

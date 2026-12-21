@@ -384,6 +384,21 @@ def _file_identici(da, a, stop=None, ritmo=None):
     return False
 
 
+def _persisti_file(percorso, attesa):
+    """Flush an existing file without truncating it; refuse changed identities."""
+    try:
+        with open(percorso, "r+b" if os.name == "nt" else "rb") as f:
+            def firma():
+                st = os.fstat(f.fileno())
+                return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+            if firma() != attesa:
+                return False
+            os.fsync(f.fileno())
+            return firma() == attesa and _immutato(percorso, attesa)
+    except OSError:
+        return False
+
+
 def _sposta_windows(da, a, sostituisci=False):
     """Request write-through without permitting cross-volume copy fallback."""
     import ctypes
@@ -465,6 +480,9 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
             return False
         if not _file_identici(da, a, stop, ritmo) or not _immutato(da, originale) or not _immutato(a, presente):
             log(f"  file diverso o cambiato, conservato: {voce['rel']}")
+            return False
+        if voce["modo"] == "sposta" and not _persisti_file(a, presente):
+            log(f"  persistenza non confermata, conservato: {voce['rel']}")
             return False
         if prepara:
             prepara(presente, originale)
@@ -564,6 +582,9 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
     if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
         log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
         return _temporaneo_interrotto(tmp)
+    if pronto and not _persisti_file(tmp, verificata):
+        log(f"  persistenza del temporaneo non confermata: {voce['rel']}")
+        return False
     if prepara:
         prepara(verificata, originale)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):

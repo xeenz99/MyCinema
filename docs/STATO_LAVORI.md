@@ -96,3 +96,6 @@
 
 
 - CI 50782950893 failed Windows offline Home fixture (missing helper in extracted JS); removal of Home indicator `3de6170` passed CI 50783395942, no test changes. Existing authenticated Collection page/API identified. Removed 80-entry cap `66c0bc6`, moved pending section before settings, always visible including empty state `2857e2a`. Existing actions retained. CI, targeted regressions, translations, remote path/revision audit and notification navigation pending. Remove temporary Home API count when dedicated view verified. No physical acceptance.
+
+
+- CI 50784874705 and 50784880353 passed all selected jobs. Added IT/EN pending section translations and regression for 100 existing pending records, missing source excluded, revisions retained, confirmation disabled, separate history. New CI not yet verified. Next verify actual test execution, notification navigation and remote revision guards.

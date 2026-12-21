@@ -217,6 +217,84 @@ class ProveRipristino(unittest.TestCase):
         with open(attivo, encoding="utf-8") as f:
             self.assertEqual(f.read(), "attuale")
 
+    def test_recupero_generale_usa_volume_originale_non_preferenze_ripristinate(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            attiva = os.path.join(root, "dati")
+            base = os.path.join(root, "backup-originale")
+            nome = "Sicurezza ripristino prova"
+            file_attivo = self.scrivi(attiva, "stato.json", "nuovo")
+            self.scrivi(os.path.join(base, nome, "MyCinema"), "stato.json", "precedente")
+            staging = tempfile.mkdtemp(prefix=".mycinema-ripristino-", dir=root)
+            self.scrivi(staging, "ripristino.json", json.dumps({
+                "versione": 1, "stato": "applicazione", "sicurezza": nome,
+                "base_sicurezza": base,
+            }))
+            with mock.patch.object(backup, "destinazione", return_value=os.path.join(root, "backup-diverso")) as dest:
+                self.assertEqual(backup.recupera_ripristini_mycinema_interrotti(attiva), [os.path.basename(staging)])
+                dest.assert_not_called()
+            with open(file_attivo, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "precedente")
+            self.assertFalse(os.path.exists(staging))
+
+    def test_recupero_profilo_prepara_entrambe_le_copie_prima_di_eliminare(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            attiva = os.path.join(root, "dati")
+            profilo = os.path.join(attiva, "profili", "secondario")
+            file_attivo = self.scrivi(profilo, "stato.json", "nuovo")
+            cred_attiva = self.scrivi(os.path.join(attiva, "credenziali"), "secondario.dpapi", "nuova")
+            staging = tempfile.mkdtemp(prefix=".mycinema-profilo-", dir=root)
+            self.scrivi(os.path.join(staging, "precedente"), "stato.json", "precedente")
+            self.scrivi(staging, "ripristino.json", json.dumps({
+                "versione": 1, "profilo_id": "secondario", "aveva_profilo": True,
+                "aveva_credenziale": True, "confermato": False,
+            }))
+            with self.assertRaisesRegex(RuntimeError, "credenziali"):
+                backup.recupera_ripristini_profili_interrotti(attiva)
+            with open(file_attivo, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "nuovo")
+            self.scrivi(staging, "credenziale-precedente.dpapi", "precedente")
+            with mock.patch.object(backup.shutil, "copytree", side_effect=OSError("disco pieno")):
+                with self.assertRaisesRegex(RuntimeError, "disco pieno"):
+                    backup.recupera_ripristini_profili_interrotti(attiva)
+            with open(file_attivo, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "nuovo")
+            with open(cred_attiva, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "nuova")
+            self.assertTrue(os.path.isfile(os.path.join(staging, "ripristino.json")))
+            self.assertEqual(backup.recupera_ripristini_profili_interrotti(attiva), ["secondario"])
+            with open(file_attivo, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "precedente")
+            with open(cred_attiva, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "precedente")
+            self.assertFalse(os.path.exists(staging))
+
+    def test_ripristino_profilo_snapshot_pronto_prima_del_journal(self):
+        import json
+        from core import profili
+        backup_profilo = os.path.join(self.cart_backup, "profili", "secondario")
+        self.scrivi(backup_profilo, "stato.json", '{"stato":"nuovo"}')
+        registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+        self.scrivi(self.cart_backup, "profili.json", json.dumps(registro))
+        file_attivo = self.scrivi(os.path.join(self.attiva, "profili", "secondario"),
+                                   "stato.json", '{"stato":"precedente"}')
+        def interrompi(percorso, dati):
+            self.assertFalse(dati["confermato"])
+            snapshot = os.path.join(os.path.dirname(percorso), "precedente", "stato.json")
+            with open(snapshot, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["stato"], "precedente")
+            with open(file_attivo, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["stato"], "precedente")
+            raise OSError("interruzione simulata")
+        with mock.patch.object(profili, "carica", return_value=registro), \
+             mock.patch.object(profili, "_valida"), \
+             mock.patch.object(backup, "_scrivi_journal_ripristino", side_effect=interrompi):
+            with self.assertRaisesRegex(RuntimeError, "interruzione simulata"):
+                backup.ripristina_profilo(os.path.basename(os.path.dirname(self.cart_backup)), "secondario")
+        with open(file_attivo, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["stato"], "precedente")
+
     def test_nome_backup_non_puo_uscire_dalla_cartella(self):
         with self.assertRaisesRegex(RuntimeError, "nome del backup non valido"):
             backup.ripristina_mycinema("../altro")

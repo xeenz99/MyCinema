@@ -753,7 +753,7 @@ def ripristina_mycinema(nome):
     journal = os.path.join(staging_root, "ripristino.json")
     try:
         _scrivi_journal_ripristino(journal, {
-            "versione": 1, "stato": "preparazione", "sicurezza": sicurezza_nome,
+            "versione": 1, "stato": "preparazione", "sicurezza": sicurezza_nome, "base_sicurezza": base,
         })
         _copia_per_ripristino(da, staging)
         _verifica_cartella_ripristino(staging)
@@ -767,18 +767,18 @@ def ripristina_mycinema(nome):
         _verifica_cartella_ripristino(os.path.join(sicurezza, "MyCinema"))
 
         _scrivi_journal_ripristino(journal, {
-            "versione": 1, "stato": "applicazione", "sicurezza": sicurezza_nome,
+            "versione": 1, "stato": "applicazione", "sicurezza": sicurezza_nome, "base_sicurezza": base,
         })
         try:
             _sincronizza_ripristino(staging, attiva)
             _scrivi_journal_ripristino(journal, {
-                "versione": 1, "stato": "confermato", "sicurezza": sicurezza_nome,
+                "versione": 1, "stato": "confermato", "sicurezza": sicurezza_nome, "base_sicurezza": base,
             })
         except Exception as errore_applicazione:
             try:
                 _sincronizza_ripristino(os.path.join(sicurezza, "MyCinema"), attiva)
                 _scrivi_journal_ripristino(journal, {
-                    "versione": 1, "stato": "annullato", "sicurezza": sicurezza_nome,
+                    "versione": 1, "stato": "annullato", "sicurezza": sicurezza_nome, "base_sicurezza": base,
                 })
             except Exception as errore_rollback:
                 mantieni_staging = True
@@ -862,10 +862,14 @@ def recupera_ripristini_mycinema_interrotti(radice_dati=None):
                     or os.path.basename(sicurezza_nome) != sicurezza_nome):
                 raise ValueError("Nome della copia di sicurezza non valido")
             if stato == "applicazione":
-                base_configurata = destinazione()
-                if not base_configurata:
-                    raise RuntimeError("Cartella dei backup non configurata")
+                # Restored preferences may already point at a different backup disk.
+                base_configurata = dati["base_sicurezza"] if "base_sicurezza" in dati else destinazione()
+                if (not isinstance(base_configurata, str) or not base_configurata
+                        or ("base_sicurezza" in dati and not os.path.isabs(base_configurata))):
+                    raise RuntimeError("Cartella originale dei backup non valida")
                 base = os.path.abspath(base_configurata)
+                if _percorsi_sovrapposti(os.path.realpath(base), os.path.realpath(radice_dati)):
+                    raise RuntimeError("Copia di sicurezza sovrapposta ai dati attivi")
                 sicurezza = os.path.abspath(os.path.join(base, sicurezza_nome))
                 if os.path.commonpath([base, sicurezza]) != base or _collegamento_non_sicuro(sicurezza):
                     raise RuntimeError("Percorso della copia di sicurezza non sicuro")
@@ -943,39 +947,46 @@ def recupera_ripristini_profili_interrotti(radice_dati=None):
             if dati.get("confermato") is True:
                 shutil.rmtree(staging_root, ignore_errors=True)
                 continue
-            if dati.get("aveva_profilo"):
-                if os.path.islink(precedente) or not os.path.isdir(precedente):
-                    raise RuntimeError("Copia precedente del profilo mancante o non sicura")
-                _verifica_cartella_ripristino(precedente)
-                ripristino_tmp = destinazione + ".recupero-tmp"
-                if os.path.lexists(destinazione):
-                    if os.path.islink(destinazione):
-                        raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
-                    shutil.rmtree(destinazione)
-                shutil.rmtree(ripristino_tmp, ignore_errors=True)
-                shutil.copytree(precedente, ripristino_tmp)
-                os.replace(ripristino_tmp, destinazione)
-            elif os.path.lexists(destinazione):
-                if os.path.islink(destinazione):
-                    raise RuntimeError("Destinazione profilo inattesa: collegamento simbolico")
-                shutil.rmtree(destinazione)
-            if dati.get("aveva_credenziale"):
-                if (os.path.islink(cred_precedenti) or not os.path.isfile(cred_precedenti)
+            # Validate and stage both previous objects before deleting either active object.
+            ripristino_tmp = destinazione + ".recupero-tmp"
+            cred_tmp = credenziali_attive + ".recupero-tmp"
+            if dati["aveva_credenziale"]:
+                if (_collegamento_non_sicuro(cred_precedenti) or not os.path.isfile(cred_precedenti)
                         or os.path.getsize(cred_precedenti) == 0):
                     raise RuntimeError("Copia precedente delle credenziali mancante o non sicura")
                 os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
-                cred_tmp = credenziali_attive + ".recupero-tmp"
                 shutil.copy2(cred_precedenti, cred_tmp)
-                with open(cred_tmp, "rb") as f:
-                    copia = f.read()
-                with open(cred_precedenti, "rb") as f:
-                    originale = f.read()
-                if copia != originale:
-                    raise RuntimeError("Verifica credenziali recuperate non riuscita")
+                with open(cred_tmp, "rb") as f, open(cred_precedenti, "rb") as originale:
+                    if f.read() != originale.read():
+                        raise RuntimeError("Verifica credenziali recuperate non riuscita")
+
+            conserva_attivo = False
+            if dati["aveva_profilo"]:
+                originale_spostato = os.path.join(staging_root, "originale-spostato")
+                if os.path.lexists(originale_spostato):
+                    precedente = originale_spostato
+                if not os.path.lexists(precedente):
+                    # Legacy journal written before its first rename: both original
+                    # destination and still-unapplied new directory must exist.
+                    nuovo = os.path.join(staging_root, "profilo")
+                    if os.path.isdir(destinazione) and os.path.isdir(nuovo) and not _collegamento_non_sicuro(nuovo):
+                        _verifica_cartella_ripristino(destinazione)
+                        conserva_attivo = True
+                    else:
+                        raise RuntimeError("Copia precedente del profilo mancante")
+                if not conserva_attivo:
+                    _verifica_cartella_ripristino(precedente)
+                    shutil.rmtree(ripristino_tmp, ignore_errors=True)
+                    shutil.copytree(precedente, ripristino_tmp)
+                    _verifica_cartella_ripristino(ripristino_tmp)
+            if not conserva_attivo:
+                if os.path.lexists(destinazione):
+                    shutil.rmtree(destinazione)
+                if dati["aveva_profilo"]:
+                    os.replace(ripristino_tmp, destinazione)
+            if dati["aveva_credenziale"]:
                 os.replace(cred_tmp, credenziali_attive)
             elif os.path.lexists(credenziali_attive):
-                if os.path.islink(credenziali_attive):
-                    raise RuntimeError("Archivio credenziali inatteso: collegamento simbolico")
                 os.remove(credenziali_attive)
             shutil.rmtree(staging_root)
             recuperati.append(profilo_id)
@@ -1097,7 +1108,8 @@ def ripristina_profilo(nome, profilo_id):
     os.makedirs(parent, exist_ok=True)
     staging_root = tempfile.mkdtemp(prefix=".mycinema-profilo-", dir=parent)
     staging_profilo = os.path.join(staging_root, "profilo")
-    vecchio_profilo = os.path.join(staging_root, "precedente")
+    vecchio_profilo = os.path.join(staging_root, "originale-spostato")
+    snapshot_profilo = os.path.join(staging_root, "precedente")
     sicurezza_nome = "Sicurezza ripristino profilo " + profilo_id + " " + dt.datetime.now().strftime("%Y-%m-%d %H.%M.%S.%f")
     sicurezza = os.path.join(base, sicurezza_nome)
     cred_tmp = credenziali_attive + ".ripristino-tmp"
@@ -1125,8 +1137,17 @@ def ripristina_profilo(nome, profilo_id):
         # potrà annullare il ripristino anche dopo uno spegnimento improvviso.
         aveva_profilo = os.path.isdir(destinazione_profilo)
         aveva_credenziale = os.path.isfile(credenziali_attive)
+        if aveva_profilo:
+            # A recoverable snapshot must exist before publishing the pending journal.
+            _copia_per_ripristino(destinazione_profilo, snapshot_profilo)
+            _verifica_cartella_ripristino(snapshot_profilo)
         if aveva_credenziale:
-            shutil.copy2(credenziali_attive, os.path.join(staging_root, "credenziale-precedente.dpapi"))
+            copia_precedente = os.path.join(staging_root, "credenziale-precedente.dpapi")
+            shutil.copy2(credenziali_attive, copia_precedente)
+            with open(copia_precedente, "rb") as f, open(credenziali_attive, "rb") as originale:
+                dati_precedenti = f.read()
+                if not dati_precedenti or dati_precedenti != originale.read():
+                    raise RuntimeError("Copia precedente delle credenziali non valida")
         _scrivi_journal_ripristino(journal, {
             "versione": 1, "profilo_id": profilo_id,
             "aveva_profilo": aveva_profilo,
@@ -1175,13 +1196,15 @@ def ripristina_profilo(nome, profilo_id):
                 shutil.rmtree(destinazione_profilo)
             if spostato_vecchio and os.path.isdir(vecchio_profilo):
                 os.replace(vecchio_profilo, destinazione_profilo)
-            copia_credenziale = os.path.join(sicurezza, "MyCinema", "credenziali", profilo_id + ".dpapi")
-            if os.path.isfile(copia_credenziale):
-                os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
-                shutil.copy2(copia_credenziale, cred_tmp)
-                os.replace(cred_tmp, credenziali_attive)
-            elif credenziale_preparata and os.path.exists(credenziali_attive):
-                os.remove(credenziali_attive)
+            # Do not overwrite an untouched credential from a partial safety copy.
+            if credenziale_preparata:
+                copia_credenziale = os.path.join(staging_root, "credenziale-precedente.dpapi")
+                if aveva_credenziale:
+                    os.makedirs(os.path.dirname(credenziali_attive), exist_ok=True)
+                    shutil.copy2(copia_credenziale, cred_tmp)
+                    os.replace(cred_tmp, credenziali_attive)
+                elif os.path.exists(credenziali_attive):
+                    os.remove(credenziali_attive)
         except Exception as rollback:
             mantieni_staging = True
             raise RuntimeError(

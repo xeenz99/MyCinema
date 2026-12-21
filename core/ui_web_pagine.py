@@ -1352,7 +1352,7 @@ class Pagine:
         dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
-                       key=lambda x: x["rel"].lower())[:80]
+                       key=lambda x: x["rel"].lower())
         storico = list(reversed(st["storico"]))[:40]
         return {"destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
                 "dest_scelta": bool(raccolta.destinazione_scelta()),

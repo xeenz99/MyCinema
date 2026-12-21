@@ -102,3 +102,6 @@
 
 
 - CI 50785976938 / 50786005618 passed selected jobs. Added optional click to actionable ntfy messages (2e63ec6) and Collection route link (eff8423) only for enabled configured HTTPS phone origin, no credentials/query/fragment. Existing buttons unchanged; no link without HTTPS. Added safe URL regression. CI and physical notification/login navigation pending; summary/tray notifications and LAN-only fallback not yet implemented. Next verify CI and actual regression execution, then assess remaining navigation and stale remote decisions.
+
+
+- Owner approved Beta 24 integrated HTTPS and remote access planning; iliadbox, always-on PC/router. Prefer direct TLS subject to actual port/IPv6 and mobile reachability checks; Tailscale fallback, security audit and explicit approval before exposure. ROADMAP.md updated; no Beta 23 code or router changes.

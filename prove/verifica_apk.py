@@ -59,10 +59,9 @@ def leggi_firma(apk):
     if result.returncode != 0:
         raise FirmaNonValida("apksigner: verifica crittografica fallita")
     signers = re.findall(r"^Number of signers:\s*(\d+)\s*$", result.stdout, re.M)
-    impronte = re.findall(r"^Signer #(\d+) certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$",
+    impronte = re.findall(r"^(Signer #\d+|V2 Signer):? certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$",
                           result.stdout, re.M)
-    print(repr(result.stdout), file=sys.stderr)
-    if signers != ["1"] or len(impronte) != 1 or impronte[0][0] != "1":
+    if signers != ["1"] or len(impronte) != 1 or impronte[0][0] not in ("Signer #1", "V2 Signer"):
         raise FirmaNonValida("apksigner: firmatario assente, multiplo o output non riconosciuto")
     if _sha256(apk) != prima:
         raise FirmaNonValida("APK modificato durante la verifica")

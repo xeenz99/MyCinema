@@ -205,6 +205,15 @@ class ProveFirmaAPK(unittest.TestCase):
         self.assertLess(publication.index(guard), publication.index("gh release create"))
         self.assertIn("gh release create $env:GITHUB_REF_NAME $exe $apk", publication)
 
+    def test_formato_apksigner_v2(self):
+        output = self.output.replace("Signer #1 certificate", "V2 Signer: certificate")
+        self.esegui(output=output)
+
+    def test_formato_apksigner_v2_multiplo(self):
+        output = self.output.replace("Signer #1 certificate", "V2 Signer: certificate")
+        with self.assertRaises(verifica_apk.FirmaNonValida):
+            self.esegui(output=output + output)
+
     def test_apk_reale(self):
         # Runs in the APK build job against its actual signed artifact. Test trust
         # is deliberately separate from the immutable trusted release fingerprint.

@@ -87,3 +87,6 @@
 
 
 - Session 5: CI 50777483282, 50781064154 and 50781487574 completed successfully at workflow level; last test correction `1257e84` uses actual `richiede_verifica` field. Notification navigation investigation: ntfy `invia` supports click, `invia_con_pulsanti` does not yet; web Home projects completed history only. Inspect authenticated web routes and extra pages before adding a pending destination; do not expose source paths, credentials or bypass auth. Navigation not implemented. Next: authenticated pending projection and route, regression, then optional click link preserving approval buttons. No physical acceptance yet.
+
+
+- Session 5: backend pending count `8b632c6`, CI 50782138111 success; web Home live count `27cd850198483c096758bdac91b62437d9110400` (hidden offline/unknown, separate from recent arrivals). CI and targeted regressions pending. Next: dedicated authenticated pending route and notification link; no paths exposed. No release.

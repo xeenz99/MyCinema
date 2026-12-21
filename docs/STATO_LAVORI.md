@@ -105,3 +105,6 @@
 
 
 - Owner approved Beta 24 integrated HTTPS and remote access planning; iliadbox, always-on PC/router. Prefer direct TLS subject to actual port/IPv6 and mobile reachability checks; Tailscale fallback, security audit and explicit approval before exposure. ROADMAP.md updated; no Beta 23 code or router changes.
+
+
+- CI 50787592494 / 50787624232 passed selected jobs. Summary phone notification now forwards optional safe HTTPS Collection link through App.notifica (5abe874, a709ede). Tray navigation unchanged. New CI and regression/physical acceptance pending. Audit found web ignore and rename actions omit revision checks, unlike confirmation; next inspect atomic core guards and add coordinated API/UI fixes and regressions. No merge/release.

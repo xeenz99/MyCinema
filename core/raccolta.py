@@ -789,6 +789,23 @@ def conferma_notifica_serie(chiave, gruppo):
         return True
 
 
+def invia_gruppo_serie(chiave, gruppo, invia, stop=None):
+    """Run on a worker; retain pending data if transport rejects or fails."""
+    if stop is not None and stop.is_set():
+        return False
+    episodi = sorted(gruppo["episodi"])
+    testo = ", ".join(f"S{s:02d}E{e:02d}" for s, e in episodi[:10])
+    if len(episodi) > 10:
+        testo += f" e altri {len(episodi) - 10}"
+    try:
+        if not invia(gruppo["serie"], testo):
+            return False
+    except Exception:
+        logging.warning("Raccolta: invio gruppo notifiche non riuscito")
+        return False
+    return conferma_notifica_serie(chiave, gruppo)
+
+
 def _notifica_acquisizione(v, dopo):
     if dopo is not None:
         try:

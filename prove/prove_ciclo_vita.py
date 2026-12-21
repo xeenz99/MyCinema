@@ -1285,5 +1285,21 @@ class ProveNotificheSerie(unittest.TestCase):
         self.assertEqual(state["notifiche_serie"], {})
 
 
+    def test_delivery_failure_keeps_pending_group(self):
+        group = {"serie": "Alpha", "episodi": [[1, 2]], "ultimo": 100}
+        with mock.patch.object(raccolta, "conferma_notifica_serie", return_value=True) as ack:
+            self.assertFalse(raccolta.invia_gruppo_serie("alpha", group, mock.Mock(return_value=False)))
+            self.assertFalse(raccolta.invia_gruppo_serie("alpha", group, mock.Mock(side_effect=OSError)))
+            stop = threading.Event()
+            stop.set()
+            send = mock.Mock(return_value=True)
+            self.assertFalse(raccolta.invia_gruppo_serie("alpha", group, send, stop))
+            send.assert_not_called()
+            ack.assert_not_called()
+            self.assertTrue(raccolta.invia_gruppo_serie("alpha", group, send))
+            send.assert_called_once_with("Alpha", "S01E02")
+            ack.assert_called_once_with("alpha", group)
+
+
 if __name__ == "__main__":
     unittest.main()

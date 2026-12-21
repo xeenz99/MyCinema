@@ -170,3 +170,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - User approved Beta 25 monetization distribution approach: optional isolated module, signed official packages, license/provider review, no invasive anti-tamper; public forks may remove ads. Planning only; no Beta 23 runtime changes or live ads. Windows notification activation remains deferred to Beta 24.
+
+
+- CI 50807163383 passed. Added worker-compatible grouped delivery helper: reject/exception/cancellation retains pending group; acknowledge exact snapshot only after positive transport result. Existing ntfy invia(attendi=True) can confirm server acceptance, not device receipt. Regression covers rejection, failure, cancellation and acceptance. Dispatch scheduling/channel integration still pending; current notifications unchanged.

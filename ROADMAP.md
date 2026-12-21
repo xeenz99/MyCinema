@@ -146,3 +146,9 @@ Retain unrelated prior beta.23 scope (Windows PiP/WebView2 fallback, iPhone full
 - P2 Beta 23 session 4 (user-confirmed): PC Home / Continue Watching episode thumbnail briefly flashes during live progress updates while Jellyfin TV plays. Preserve live synchronization and thumbnail DOM/image identity; update progress only where possible. Root cause unverified. Add targeted regression; physical PC retest first, Android PiP or external TV playback and WebApp external playback to verify separately. Continue session 5 independently.
 
 - Beta 23 Session 5: bounded transfer diagnostics implemented (latest 500 attempts, local state, basename only, no raw errors; completed/failed/interrupted/recovered and in-progress crash marker). Recovery uses existing verified journal only; no new authority to delete or move media. Two added Collection regressions and extended verified recovery regression; CI validation pending. Pending UI, Jellyfin scan feedback and grouped notifications remain open.
+
+
+### Beta 23 — PiP / Windows sleep protection (pending)
+- Verify active picture-in-picture playback prevents automatic PC sleep, including background/minimized app and transition back to normal player.
+- Verify pause, playback end and PiP closure release the playback-specific sleep inhibition when no other valid inhibition remains.
+- Add targeted regressions and physical Windows acceptance; do not interfere with active Jellyfin playback. No implementation or validation claimed yet.

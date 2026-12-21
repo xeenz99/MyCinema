@@ -1157,9 +1157,6 @@ class ProveCicloVita(unittest.TestCase):
         self.assertTrue(processo.terminato)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ProveAvanzamentoArrivoJellyfin(unittest.TestCase):
     def test_arrival_progress_requires_visibility(self):
@@ -1204,3 +1201,14 @@ class ProveStatoArrivoJellyfin(unittest.TestCase):
             self.assertEqual(streaming.stato_arrivo(), {"state": "checking", "count": 3})
             current("verified")
             self.assertEqual(streaming.stato_arrivo(), {"state": "verified", "count": 3})
+
+    def test_arrival_state_is_in_existing_activity_projection(self):
+        from core.ui_web_pagine import Pagine
+        page = mock.Mock()
+        page.lavori.elenco.return_value = []
+        with mock.patch.object(streaming, "stato_arrivo", return_value={"state": "checking", "count": 2}):
+            self.assertEqual(Pagine.p_lavori(page, {}), {"lavori": [], "jellyfin_arrivo": {"state": "checking", "count": 2}})
+
+
+if __name__ == "__main__":
+    unittest.main()

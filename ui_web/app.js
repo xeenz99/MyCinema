@@ -416,12 +416,23 @@ function aggiornaFilaHome(radice, chiave, elementi) {
   contenuto.scrollTo({ top: y, behavior: "instant" });
   firmeFileHome.set(chiave, firma);
 }
+function aggiornaPendentiHome(d, offline = false) {
+  const nodo = $("#pendenti-home");
+  if (!nodo) return;
+  const n = d.acquisizioni_pendenti;
+  nodo.hidden = offline || !Number.isSafeInteger(n) || n < 0;
+  if (!nodo.hidden) {
+    const testo = tr("web.pending_acquisitions", "Acquisizioni pendenti") + ": " + n;
+    if (nodo.textContent !== testo) nodo.textContent = testo;
+  }
+}
 function aggiornaFileHome(d) {
   const chiavi = Object.keys(FILE_HOME);
   const radici = chiavi.map(chiave => $(`#${chiave}-home`));
   const vuoto = $("#vuoto-home");
   if (!vuoto || radici.some(radice => !radice)) return false;
   chiavi.forEach((chiave, i) => aggiornaFilaHome(radici[i], chiave, d[chiave]));
+  aggiornaPendentiHome(d);
   vuoto.hidden = !!(d.serie.length || d.anime.length || d.film.length);
   return true;
 }
@@ -528,9 +539,11 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
+    <section class="avvisi-home" id="pendenti-home" role="status" hidden></section>
     ${Object.entries(FILE_HOME).map(([chiave, disegna]) => `<div id="${chiave}-home" tabindex="-1">${disegna(d[chiave])}</div>`).join("")}
     <div id="vuoto-home" ${d.serie.length || d.anime.length || d.film.length ? "hidden" : ""}><div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div></div>
   </div>`;
+  aggiornaPendentiHome(d, offline);
   if (ev.length) avviaHero(ev);
   collegaFile();
   if (offline) mostraAvvisoHome(true, true);

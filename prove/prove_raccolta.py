@@ -495,6 +495,9 @@ def prova_recupero_dopo_pubblicazione():
                 assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([], [])
                 assert eventi == [v] and len(raccolta.stato()["storico"]) == 1
                 assert not raccolta.stato()["in_attesa"]
+                eventi_diagnostici = raccolta.stato()["diagnostica_trasferimenti"]
+                assert len(eventi_diagnostici) == 1
+                assert eventi_diagnostici[0]["esito"] == "recuperato"
 
 
 def prova_recupero_non_riconosce_destinazione_diversa():
@@ -1078,7 +1081,70 @@ def prova_persistenza_spostamento_stesso_disco():
                 assert f.read() == b"video di prova"
 
 
+def prova_diagnostica_esiti_e_limite():
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v1, v2, v3) = _voci_progresso(d, 3)
+        stop = threading.Event()
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta, "_stesso_disco", return_value=True):
+            assert raccolta.esegui([v1], log=lambda _: None) == [v1]
+            # Real collision: neither existing file is touched.
+            with open(v2["destinazione"], "wb") as f:
+                f.write(b"collisione")
+            assert raccolta.esegui([v2], log=lambda _: None) == []
+            assert os.path.isfile(v2["sorgente"])
+            with open(v2["destinazione"], "rb") as f:
+                assert f.read() == b"collisione"
+
+            def interrompi(fatti, totale):
+                stop.set()
+
+            with patch.object(raccolta, "_stesso_disco", return_value=False):
+                assert raccolta.esegui([v3], log=lambda _: None, stop=stop,
+                                       avanzamento=lambda i, n, f, t: interrompi(f, t)) == []
+            assert os.path.isfile(v3["sorgente"])
+            s = raccolta.stato()
+            eventi = s["diagnostica_trasferimenti"]
+            assert [e["esito"] for e in eventi] == ["completato", "fallito", "interrotto"]
+            assert all(d not in str(e) for e in eventi)
+            assert len(s["storico"]) == 1
+            for i in range(510):
+                raccolta._evento_trasferimento(s, v2, "fallito", "test", str(i))
+            raccolta.salva_stato(s)
+            eventi = raccolta.stato()["diagnostica_trasferimenti"]
+            assert len(eventi) == 500 and eventi[0]["id"] == "10" and eventi[-1]["id"] == "509"
+            assert len(raccolta.stato()["storico"]) == 1
+            # A diagnostic-only write failure cannot prevent a later safe transfer.
+            salva = raccolta.salva_stato
+            def errore_diagnostica(s):
+                if s["diagnostica_trasferimenti"][-1]["esito"] == "in_corso":
+                    raise OSError("diagnostic write failure")
+                salva(s)
+            os.remove(v2["destinazione"])
+            with patch.object(raccolta, "salva_stato", side_effect=errore_diagnostica):
+                assert raccolta.esegui([v2], log=lambda _: None) == [v2]
+            assert not os.path.exists(v2["sorgente"])
+            assert raccolta.stato()["diagnostica_trasferimenti"][-1]["esito"] == "completato"
+
+
+def prova_diagnostica_arresto_prima_del_journal():
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")):
+            # Simulate termination before any verified publication journal exists.
+            raccolta._salva_evento_trasferimento(v, "in_corso", "avviato")
+            assert raccolta._recupera_acquisizioni(lambda _: None) == []
+            assert raccolta._recupera_acquisizioni(lambda _: None) == []
+            s = raccolta.stato()
+            assert len(s["diagnostica_trasferimenti"]) == 1
+            assert s["diagnostica_trasferimenti"][0]["esito"] == "interrotto"
+            assert not s["storico"] and not s["in_attesa"]
+            assert os.path.isfile(v["sorgente"]) and not os.path.exists(v["destinazione"])
+
+
 if __name__ == "__main__":
+    prova_diagnostica_esiti_e_limite()
+    prova_diagnostica_arresto_prima_del_journal()
     prova_persistenza_spostamento_stesso_disco()
     prova_persistenza_identita_handle()
     prova_persistenza_file_riutilizzati()
@@ -1117,4 +1183,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("38 prove Raccolta superate")
+    print("40 prove Raccolta superate")

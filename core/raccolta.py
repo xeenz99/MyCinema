@@ -105,23 +105,36 @@ def _file_stato():
     return percorsi_profili.percorso_personale("raccolta.json")
 
 
-def stato():
+def stato(strict=False):
     with _blocco:
         try:
             with open(_file_stato(), encoding="utf-8") as f:
                 s = json.load(f)
+                if not isinstance(s, dict):
+                    raise ValueError("invalid Collection state")
+        except FileNotFoundError:
+            s = {}
         except (OSError, ValueError):
+            if strict:
+                raise
             s = {}
         s.setdefault("fatti", {})          # {sorgente: {"dest", "dimensione", "quando", "modo"}}  (copiati: non li rifaccio)
         s.setdefault("da_controllare", {})  # {sorgente: voce}
         s.setdefault("ignorati", [])        # sorgenti che hai detto di lasciare stare
         s.setdefault("storico", [])         # ultime operazioni, per vederle e annullarle
         s.setdefault("in_attesa", {})       # pubblicazioni verificate da riconciliare dopo un arresto
+        eventi = s.get("diagnostica_trasferimenti")
+        s["diagnostica_trasferimenti"] = ([e for e in eventi[-500:] if isinstance(e, dict)
+            and isinstance(e.get("id"), str) and e.get("esito") in
+            ("in_corso", "completato", "fallito", "interrotto", "recuperato")]
+            if isinstance(eventi, list) else [])
         return s
 
 
 def salva_stato(s):
     s["storico"] = s["storico"][-500:]
+    if "diagnostica_trasferimenti" in s:
+        s["diagnostica_trasferimenti"] = s["diagnostica_trasferimenti"][-500:]
     with _blocco:
         percorso = _file_stato()
         os.makedirs(os.path.dirname(percorso), exist_ok=True)
@@ -677,13 +690,42 @@ def _pulisci_cartelle(sorg):
             pass
 
 
-def _prepara_acquisizione(v, finale, originale):
+def _evento_trasferimento(s, v, esito, motivo, identificativo=None):
+    """Bounded local diagnostics only; never used to authorize a media operation."""
+    eventi = s.setdefault("diagnostica_trasferimenti", [])
+    identificativo = identificativo or secrets.token_hex(16)
+    # Store only the proposed basename, not complete paths or raw exceptions.
+    nome = str(v.get("nuovo") or v.get("rel") or "").replace("\\", "/").rsplit("/", 1)[-1][:255]
+    voce = {"id": identificativo, "quando": int(time.time()), "nome": nome,
+            "modo": v.get("modo") if v.get("modo") in ("copia", "sposta") else "altro",
+            "esito": esito, "motivo": motivo}
+    eventi[:] = [e for e in eventi if e.get("id") != identificativo]
+    eventi.append(voce)
+    del eventi[:-500]
+    return identificativo
+
+
+def _salva_evento_trasferimento(v, esito, motivo, identificativo=None):
+    """A diagnostic write failure must not change transfer or journal safety."""
+    identificativo = identificativo or secrets.token_hex(16)
+    try:
+        with _blocco:
+            s = stato(strict=True)
+            _evento_trasferimento(s, v, esito, motivo, identificativo)
+            salva_stato(s)
+    except (OSError, ValueError):
+        logging.warning("Raccolta: diagnostica trasferimento non salvata")
+    return identificativo
+
+
+def _prepara_acquisizione(v, finale, originale, diagnostica_id=None):
     """Registra la prova del contenuto/identità prima della pubblicazione o cancellazione.
     Non è un permesso di ritrasferire il file: al riavvio si verifica il filesystem."""
     with _blocco:
         s = stato()
         s.setdefault("in_attesa", {})[v["sorgente"]] = {
-            "voce": dict(v), "finale": list(finale[:4]), "originale": list(originale)}
+            "voce": dict(v), "finale": list(finale[:4]), "originale": list(originale),
+            "diagnostica_id": diagnostica_id}
         salva_stato(s)
 
 
@@ -741,9 +783,22 @@ def _recupera_acquisizioni(log, dopo=None):
             except OSError:
                 continue
             _registra_acquisizione(s, v)
+            _evento_trasferimento(s, v, "recuperato", "pubblicazione_verificata", p.get("diagnostica_id"))
             recuperate.append(v)
+        # Admission guarantees no active Collection transfer during this reconciliation.
+        # An unfinished attempt is diagnostic evidence, not proof of file loss.
+        abbandonate = False
+        for evento in s.get("diagnostica_trasferimenti", []):
+            if evento["esito"] == "in_corso":
+                evento.update(esito="interrotto", motivo="arresto_non_confermato")
+                abbandonate = True
         if recuperate:
             salva_stato(s)
+        elif abbandonate:
+            try:
+                salva_stato(s)
+            except OSError:
+                logging.warning("Raccolta: diagnostica recupero non salvata")
     for v in recuperate:
         log(f"  acquisizione già completata, recupero lo storico: {v['nuovo']}")
         _notifica_acquisizione(v, dopo)
@@ -766,21 +821,34 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
             log("  file non più stabile, lo ricontrollo al prossimo giro")
             continue
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
+        diagnostica_id = _salva_evento_trasferimento(v, "in_corso", "avviato")
         with attivita.lavoro(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
                              f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)") as lav:
             def av(f, t, i=i, lav=lav):
                 attivita.dettaglio(lav, f"{f / max(t, 1):.0%}", frazione=f / max(t, 1))
                 if avanzamento:
                     avanzamento(i, len(voci), f, t)
-            ok = trasferisci(v, log, av, stop=stop, app=app,
-                             prepara=lambda finale, originale: _prepara_acquisizione(v, finale, originale))
+            try:
+                ok = trasferisci(v, log, av, stop=stop, app=app,
+                                 prepara=lambda finale, originale: _prepara_acquisizione(
+                                     v, finale, originale, diagnostica_id))
+            except Exception as exc:
+                interrotto = isinstance(exc, InterruptedError) or _interrotto(stop)
+                _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
+                                           "stop" if interrotto else "eccezione", diagnostica_id)
+                raise
         if ok:
             with _blocco:
                 s = stato()
                 _registra_acquisizione(s, v)
+                _evento_trasferimento(s, v, "completato", "acquisizione_registrata", diagnostica_id)
                 salva_stato(s)
             riuscite.append(v)
             _notifica_acquisizione(v, dopo)
+        else:
+            interrotto = _interrotto(stop)
+            _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
+                                       "stop" if interrotto else "trasferimento_non_completato", diagnostica_id)
     if not _interrotto(stop):
         for sorg in {v["cartella"] for v in riuscite if v["modo"] == "sposta"}:
             _pulisci_cartelle(sorg)

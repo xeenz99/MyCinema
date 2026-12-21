@@ -1866,7 +1866,7 @@ class PaginaRaccolta(ctk.CTkFrame):
         if v.get("tipo") == "episodio":
             bottone_c(dx, "Nome serie…", lambda: self._correggi(v), primario=False, width=110,
                       height=26).pack(side="left", padx=2)
-        bottone_c(dx, "Lascia stare", lambda: (raccolta.ignora(v), self.mostra()), stile="fantasma", width=100,
+        bottone_c(dx, "Lascia stare", lambda: (raccolta.ignora(v, verifica_revisione=True), self.mostra()), stile="fantasma", width=100,
                   height=26).pack(side="left", padx=2)
 
     # ------------------------------------------------------------------ azioni
@@ -1909,8 +1909,10 @@ class PaginaRaccolta(ctk.CTkFrame):
         d = ctk.CTkInputDialog(text=f"Come si chiama la serie?\n{v['rel']}", title="Nome della serie")
         nome = (d.get_input() or "").strip()
         if nome:
-            raccolta.rinomina_serie(v, nome)
-            self.raccogli()
+            if raccolta.rinomina_serie(v, nome, verifica_revisione=True):
+                self.raccogli()
+            else:
+                self.mostra()
 
     def _annulla(self, o):
         from core import raccolta

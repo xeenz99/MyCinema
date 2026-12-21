@@ -124,3 +124,6 @@
 
 ### Sequencing decision — pre-Beta 24 test-system gate
 Owner requires the approved graphical CI optimization and CI field-review improvements to be completed and validated after Beta 23 release, before starting Beta 24 feature development. This supersedes their previous placement within Beta 24. Baseline, dependency-aware selection, atomic related commits, coverage equivalence, reliability, runtime and runner-minute comparison, and final review are required; retain full release gates. If an optimization cannot satisfy the existing safeguards, retain the safe baseline and record the reason before proceeding. No changes to current Beta 23 implementation or workflows in this planning commit.
+
+
+- CI 50791943552 passed 7 selected jobs. Atomic batch extends revision-checked ignore/rename to classic UI and atomic ignore to phone responses; rejected mutation not counted, regression added and existing mock updated. CI pending. Physical acceptance and remaining scan/notification work still open.

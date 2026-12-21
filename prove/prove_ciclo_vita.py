@@ -48,6 +48,22 @@ class AppFinto:
 
 
 class ProvePendentiRaccolta(unittest.TestCase):
+    def test_phone_ignore_rejected_at_mutation_is_not_counted(self):
+        app = AppFinto()
+        pagina = WidgetFinto()
+        pagina.mostra = mock.Mock()
+        app.pagine["raccolta"] = pagina
+        voce = {"sorgente": "episode.mkv", "revisione": "rev"}
+        with (mock.patch.object(raccolta.impostazioni, "carica", return_value={
+                    "racc_da_confermare": {"code": voce}}),
+              mock.patch.object(raccolta.impostazioni, "imposta"),
+              mock.patch.object(raccolta, "stato", return_value={
+                    "da_controllare": {"episode.mkv": voce}}),
+              mock.patch.object(raccolta, "ignora", return_value=False) as ignore):
+            self.assertEqual(raccolta.gestisci_risposte(["racc:no:code"], app=app), 0)
+            ignore.assert_called_once_with(voce, verifica_revisione=True)
+        self.assertIsNone(getattr(pagina, "callback", None))
+
     def test_atomic_rename_rejects_replaced_pending_revision(self):
         old = {"sorgente": "episode.mkv", "rel": "episode.mkv", "revisione": "old"}
         current = dict(old, revisione="new")
@@ -103,9 +119,9 @@ class ProvePendentiRaccolta(unittest.TestCase):
                 mock.patch.object(raccolta.impostazioni, "imposta"), \
                 mock.patch.object(raccolta, "stato", return_value={
                     "da_controllare": {"episode.mkv": voce}}), \
-                mock.patch.object(raccolta, "ignora") as ignora:
+                mock.patch.object(raccolta, "ignora", return_value=True) as ignora:
             self.assertEqual(raccolta.gestisci_risposte(["racc:no:code"], app=app), 1)
-        ignora.assert_called_once_with(voce)
+        ignora.assert_called_once_with(voce, verifica_revisione=True)
         self.assertIsNotNone(pagina.callback)
         pagina.callback()
         pagina.mostra.assert_called_once()

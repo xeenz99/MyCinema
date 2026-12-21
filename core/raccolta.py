@@ -1087,7 +1087,8 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
         if parti[1] == "ok" and v.get("nuovo"):
             da_portare.append(v)
         elif parti[1] == "no":
-            ignora(v)
+            if not ignora(v, verifica_revisione=True):
+                gestite -= 1
     impostazioni.imposta("racc_da_confermare", attesa)
     def aggiorna_pendenti():
         if app is None or _interrotto(stop):

@@ -94,7 +94,8 @@ class GestorePlayer:
         self._chiusure = {}
         self._in_chiusura = False
         self.stop = threading.Event()
-        threading.Thread(target=self._cleanup, daemon=True).start()
+        self._risveglio_cleanup = threading.Event()
+        threading.Thread(target=self._cleanup, daemon=True, name="player-cleanup").start()
 
     @staticmethod
     def _json(metodo, url, token, body=None, device=None):
@@ -787,6 +788,9 @@ class GestorePlayer:
             if self._posizione_corrente(sessione, pos, sequenza):
                 if not pausa:
                     sessione["in_visione"] = time.monotonic()
+                if not sessione.get("avviata") or sessione.get("pausa") != bool(pausa):
+                    sessione["pausa"] = bool(pausa)
+                    self._risveglio_cleanup.set()
                 eventi = []
                 if not sessione.get("avviata"):
                     sessione["avviata"] = True
@@ -804,6 +808,7 @@ class GestorePlayer:
             sessione = self.sessions.pop(sid, None)
             if sessione is None:
                 return False
+            self._risveglio_cleanup.set()
             primo = False
             if self._posizione_corrente(sessione, pos, sequenza):
                 primo = not sessione.get("avviata")
@@ -868,6 +873,15 @@ class GestorePlayer:
                        and ora - s.get("in_visione", 0) <= self.PAUSA_SVEGLIO
                        for s in self.sessions.values())
 
+    def in_riproduzione(self):
+        """Active playback only, independent of fullscreen/PiP/window visibility."""
+        ora = time.monotonic()
+        with self.lock:
+            return any(s.get("avviata") and not s.get("pausa")
+                       and ora - s.get("last", 0) <= self.TTL_SESSIONE
+                       and ora - s.get("in_visione", 0) <= self.PAUSA_SVEGLIO
+                       for s in self.sessions.values())
+
     def _scadi(self, ora):
         with self.lock:
             scadute = [
@@ -879,13 +893,34 @@ class GestorePlayer:
         return len(scadute)
 
     def _cleanup(self):
-        while not self.stop.wait(30):
-            self._scadi(time.monotonic())
+        # Windows execution state belongs to the calling thread. Reuse this
+        # persistent worker so player start/pause/close need not wait for the
+        # slower Jellyfin guardian, and releasing it cannot clear other holds.
+        sveglio = False
+        try:
+            while not self.stop.is_set():
+                self._risveglio_cleanup.clear()
+                self._scadi(time.monotonic())
+                richiesto = self.in_riproduzione()
+                if richiesto:
+                    try:
+                        richiesto = bool(streaming.impostazioni.carica().get("sveglio_streaming", True))
+                    except Exception:
+                        logging.debug("impostazione riposo player", exc_info=True)
+                if richiesto != sveglio:
+                    streaming.tieni_sveglio(richiesto)
+                    sveglio = richiesto
+                if not self.stop.is_set():
+                    self._risveglio_cleanup.wait(30)
+        finally:
+            if sveglio:
+                streaming.tieni_sveglio(False)
 
     def chiudi_tutte(self):
         with self.lock:
             self._in_chiusura = True
             self.stop.set()
+            self._risveglio_cleanup.set()
             vecchie = list(self.sessions.items())
             self.sessions.clear()
             for sid, sessione in vecchie:

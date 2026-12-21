@@ -3457,6 +3457,30 @@ def _stato_leggero():
         return {}
 
 
+def _player_protegge_riposo(app):
+    """Check live player sessions, including PiP and the existing short-pause grace."""
+    try:
+        ui = getattr(app, "ui", None)
+        player = getattr(ui, "_player", None)
+        return player is not None and player.in_uso()
+    except Exception:
+        logging.debug("stato player per il riposo", exc_info=True)
+        return True  # Unknown player state must not authorize automatic sleep.
+
+
+def _programma_sospensione(app, stop):
+    from core import streaming
+    if stop.is_set() or _player_protegge_riposo(app):
+        return
+
+    def sospendi():
+        # Playback may have started since the worker queued this UI callback.
+        if not stop.is_set() and not _player_protegge_riposo(app):
+            streaming.sospendi()
+
+    app.after(0, sospendi)
+
+
 def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo.
 
@@ -3483,7 +3507,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if not r or stato.get("usato"):
             return
         da_quando = adesso - r
-        if streaming.secondi_inattivo() < da_quando - 5 or streaming.qualcuno_su_jellyfin():
+        if (_player_protegge_riposo(app) or streaming.secondi_inattivo() < da_quando - 5
+                or streaming.qualcuno_su_jellyfin()):
             stato["usato"] = True   # qualcuno l'ha usato: da qui vale il riposo normale
             return
         pg = app.pagine.get("raccolta") if hasattr(app.pagine, "get") else None
@@ -3491,7 +3516,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if da_quando >= minuti * 60 and not (pg and pg.lavorando) and not stop.is_set():
             stato["risveglio"] = None
             logging.info("risvegliato e non usato: torno in sospensione")
-            app.after(0, streaming.sospendi)
+            _programma_sospensione(app, stop)
 
     from core import sonno
     sorvegliante = sonno.Guardiano()
@@ -3573,13 +3598,13 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if stop.is_set() or streaming.secondi_inattivo() < minuti * 60:
             return
         from core import attivita as reg, raccolta as rac
-        if reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False):
+        if (reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False)
+                or _player_protegge_riposo(app)):
             return
         # chi usa MyCinema dal telefono (anche solo per sfogliare) o guarda col player non deve trovarsi il PC a riposo
         try:
             ui = getattr(app, "ui", None)
-            if ui is not None and (ui.telefono_attivo(max(minuti, 10) * 60)
-                                   or (getattr(ui, "_player", None) is not None and ui._player.in_uso())):
+            if ui is not None and ui.telefono_attivo(max(minuti, 10) * 60):
                 return
         except Exception:
             logging.debug("telefono/player per il riposo", exc_info=True)
@@ -3590,7 +3615,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         logging.info("PC fermo da %d minuti: lo sospendo", minuti)
         stato["ultimo"] = time.time()
-        app.after(0, streaming.sospendi)
+        _programma_sospensione(app, stop)
 
     def controlla_jellyfin():
         """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo
@@ -3707,13 +3732,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             sessioni = sessioni_precedenti if fotografia is None else fotografia
             elementi = {item for _, item, _ in sessioni}
             ora_guarda = fotografia is None or bool(elementi)
-            try:   # anche il player di MyCinema (telefono, app Android, browser) tiene sveglio il PC
-                ui = getattr(app, "ui", None)
-                gp = getattr(ui, "_player", None) if ui else None
-                if gp is not None and gp.in_uso():
-                    ora_guarda = True
-            except Exception:
-                logging.debug("stato player per il riposo", exc_info=True)
+            ora_guarda = ora_guarda or _player_protegge_riposo(app)
             if ora_guarda:
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
@@ -3781,7 +3800,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando
-                app.after(0, lambda: streaming.tieni_sveglio(guardando))   # va chiamato dal thread principale
+                def aggiorna_riposo():
+                    if not stop.is_set():
+                        streaming.tieni_sveglio(guardando)
+                app.after(0, aggiorna_riposo)   # va chiamato dal thread principale
 
         def lavora():
             try:

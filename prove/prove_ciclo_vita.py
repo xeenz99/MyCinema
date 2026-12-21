@@ -780,6 +780,70 @@ class ProveCicloVita(unittest.TestCase):
         widget.callback()
         self.assertEqual(chiamate, [True])
 
+    def test_sleep_rechecks_live_player_when_callback_runs(self):
+        app = AppFinto()
+        app.ui = mock.Mock()
+        app.ui._player.in_uso.return_value = True
+        with mock.patch.object(streaming, "sospendi") as suspend:
+            pagine_media._programma_sospensione(app, app._chiusura)
+            self.assertIsNone(app.callback)
+            app.ui._player.in_uso.return_value = False
+            pagine_media._programma_sospensione(app, app._chiusura)
+            self.assertIsNotNone(app.callback)
+            app.ui._player.in_uso.return_value = True
+            app.callback()
+            suspend.assert_not_called()
+            app.ui._player.in_uso.return_value = False
+            app.callback()
+            suspend.assert_called_once_with()
+
+    def test_sleep_fails_closed_for_player_error_and_shutdown(self):
+        app = AppFinto()
+        app.ui = mock.Mock()
+        app.ui._player.in_uso.side_effect = RuntimeError("player unavailable")
+        with mock.patch.object(streaming, "sospendi") as suspend:
+            pagine_media._programma_sospensione(app, app._chiusura)
+            self.assertIsNone(app.callback)
+            app.ui._player.in_uso.side_effect = None
+            app.ui._player.in_uso.return_value = False
+            pagine_media._programma_sospensione(app, app._chiusura)
+            app._chiusura.set()
+            app.callback()
+            suspend.assert_not_called()
+
+    def test_return_to_sleep_after_wake_respects_pip(self):
+        app = AppFinto()
+        app.ui = mock.Mock()
+        app.ui._player.in_uso.return_value = False
+        callbacks = []
+        app.after = mock.Mock(side_effect=lambda delay, fn: callbacks.append((delay, fn)))
+        # Stop just before the unrelated archive/streaming reconciliation.
+        class FineCiclo(Exception):
+            pass
+        lavori = []
+        imp = {"torna_a_dormire": True, "torna_a_dormire_min": "1 min", "sospendi_da_solo": False}
+        with (mock.patch("core.sonno.Guardiano", return_value=object()),
+              mock.patch.object(pagine_media.time, "time", return_value=1000) as clock,
+              mock.patch.object(pagine_media.impostazioni, "carica", return_value=imp),
+              mock.patch.object(streaming, "token_disponibile", return_value=False),
+              mock.patch.object(streaming, "secondi_inattivo", return_value=9999),
+              mock.patch.object(streaming, "qualcuno_su_jellyfin", return_value=False),
+              mock.patch.object(streaming, "fotografia_visione", side_effect=FineCiclo),
+              mock.patch("core.riepilogo.da_mandare", return_value=False),
+              mock.patch("core.visti_telefono.gestisci_risposte", return_value=0),
+              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread",
+                                side_effect=lambda app, stop, fn, **kw: lavori.append(fn))):
+            avvia_guardiano_streaming(app, primo=10)
+            def giro(ora):
+                clock.return_value = ora
+                callbacks[-1][1]()
+                with self.assertRaises(FineCiclo):
+                    lavori[-1]()
+            giro(1200)  # wake gap
+            app.ui._player.in_uso.return_value = True
+            giro(1260)  # expired wake deadline, live PiP
+            self.assertFalse(any(delay == 0 for delay, _ in callbacks))
+
     def test_guardiano_non_avvia_lavori_se_app_chiusa(self):
         app = AppFinto()
         with mock.patch("core.sonno.Guardiano", return_value=object()):

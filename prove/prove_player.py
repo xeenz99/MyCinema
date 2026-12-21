@@ -783,6 +783,62 @@ class ProvePlayer(unittest.TestCase):
         )["r"][0]
         self.assertIn(rid_segmento, self.p.sessions[sid]["resources"])
 
+    def test_pip_sleep_state_tracks_ordered_ping_pause_and_close(self):
+        with patch("core.player.threading.Thread"):
+            self.p = GestorePlayer()
+        sid = "4" * 32
+        self.p.sessions[sid] = {"last": 100.0, "pos": 0}
+        with patch("core.player.time.monotonic", return_value=100.0), \
+             patch.object(self.p, "_riporta", return_value=True), \
+             patch.object(self.p, "_in_sottofondo", side_effect=lambda fn, *args: fn(*args)):
+            self.assertFalse(self.p.in_riproduzione())
+            self.p._risveglio_cleanup.clear()
+            self.p.ping(sid, 1, False, sequenza=1)
+            self.assertTrue(self.p.in_riproduzione())
+            self.assertTrue(self.p._risveglio_cleanup.is_set())
+            self.p._risveglio_cleanup.clear()
+            self.p.ping(sid, 2, True, sequenza=2)
+            self.assertFalse(self.p.in_riproduzione())
+            self.assertTrue(self.p.in_uso())  # existing short-pause policy
+            self.assertTrue(self.p._risveglio_cleanup.is_set())
+            self.p._risveglio_cleanup.clear()
+            self.p.ping(sid, 1, False, sequenza=1)
+            self.assertFalse(self.p.in_riproduzione())
+            self.assertFalse(self.p._risveglio_cleanup.is_set())
+            self.p.ping(sid, 3, False, sequenza=3)
+            self.assertTrue(self.p.in_riproduzione())
+            self.p._risveglio_cleanup.clear()
+            self.p.chiudi(sid)
+            self.assertFalse(self.p.in_riproduzione())
+            self.assertTrue(self.p._risveglio_cleanup.is_set())
+
+    def test_player_cleanup_holds_and_releases_sleep_on_its_own_thread(self):
+        with patch("core.player.threading.Thread"):
+            self.p = GestorePlayer()
+        stati = iter([True, True, False, True])
+        def aspetta(_):
+            if richieste.call_count == 4:
+                self.p.stop.set()
+        with patch.object(self.p, "_scadi"), \
+             patch.object(self.p, "in_riproduzione", side_effect=lambda: next(stati)) as richieste, \
+             patch.object(self.p._risveglio_cleanup, "wait", side_effect=aspetta), \
+             patch("core.player.streaming.impostazioni.carica", return_value={"sveglio_streaming": True}), \
+             patch("core.player.streaming.tieni_sveglio") as sveglio:
+            self.p._cleanup()
+        self.assertEqual([x.args for x in sveglio.call_args_list],
+                         [(True,), (False,), (True,), (False,)])
+
+    def test_player_cleanup_respects_disabled_sleep_inhibition(self):
+        with patch("core.player.threading.Thread"):
+            self.p = GestorePlayer()
+        with patch.object(self.p, "_scadi"), \
+             patch.object(self.p, "in_riproduzione", return_value=True), \
+             patch.object(self.p._risveglio_cleanup, "wait", side_effect=lambda _: self.p.stop.set()), \
+             patch("core.player.streaming.impostazioni.carica", return_value={"sveglio_streaming": False}), \
+             patch("core.player.streaming.tieni_sveglio") as sveglio:
+            self.p._cleanup()
+        sveglio.assert_not_called()
+
     def test_ping_rinnova_ttl_oltre_120_secondi(self):
         sid = "4" * 32
         base = "http://127.0.0.1:8096/Videos/id/stream"

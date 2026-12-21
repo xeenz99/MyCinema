@@ -143,15 +143,15 @@ Retain unrelated prior beta.23 scope (Windows PiP/WebView2 fallback, iPhone full
 
 - Session 5: CI 50702757835 failed Windows unit test because extracted JS fixture omitted mostraLacuneSerie; web 390/412/screenshots and giro passed, APK/installer skipped. Include real helper in existing refresh regression and assert warning appears and clears without losing focus/scroll. IT/EN labels shared by classic and web. New CI pending; actual browser/physical warning layout still pending.
 
-- P2 Beta 23 session 4 (user-confirmed): PC Home / Continue Watching episode thumbnail briefly flashes during live progress updates while Jellyfin TV plays. Preserve live synchronization and thumbnail DOM/image identity; update progress only where possible. Code-level row recreation on progress changes corrected with in-place progress/film minute updates and extended browser regression; physical root cause unverified. Mandatory CI pending. Physical PC retest first, Android PiP or external TV playback and WebApp external playback to verify separately.
+- P2 Beta 23 session 4 (user-confirmed): PC Home / Continue Watching episode thumbnail briefly flashes during live progress updates while Jellyfin TV plays. Preserve live synchronization and thumbnail DOM/image identity; update progress only where possible. Code-level row recreation on progress changes corrected with in-place progress/film minute updates and extended browser regression; physical root cause unverified. [Mandatory CI 50819101820](https://github.com/xeenz99/MyCinema/actions/runs/50819101820) passed (7 jobs passed, APK/installer skipped). Physical PC retest first, Android PiP or external TV playback and WebApp external playback to verify separately.
 
 - Beta 23 Session 5: bounded transfer diagnostics implemented (latest 500 attempts, local state, basename only, no raw errors; completed/failed/interrupted/recovered and in-progress crash marker). Recovery uses existing verified journal only; no new authority to delete or move media. Two added Collection regressions and extended verified recovery regression; CI validation pending. Pending UI, Jellyfin scan feedback and grouped notifications remain open.
 
 
-### Beta 23 — PiP / Windows sleep protection (pending)
-- Verify active picture-in-picture playback prevents automatic PC sleep, including background/minimized app and transition back to normal player.
-- Verify pause, playback end and PiP closure release the playback-specific sleep inhibition when no other valid inhibition remains.
-- Add targeted regressions and physical Windows acceptance; do not interfere with active Jellyfin playback. No implementation or validation claimed yet.
+### Beta 23 — PiP / Windows sleep protection (technical implementation; CI and physical acceptance pending)
+- Both automatic suspend paths now check live player sessions, including after-wake inactivity; recheck on UI dispatch and fail closed on unknown state or shutdown.
+- The existing player cleanup worker maintains a separate Windows execution-state hold during active playback, independent of fullscreen/window visibility, waking on accepted play/pause transitions and close. Existing short-pause grace and the streaming wake setting remain unchanged.
+- Six targeted isolated regressions passed; mandatory CI pending. Verify real Windows PiP playback with background/minimized app, pause/end/close, normal player transition and eventual sleep when no other valid inhibition remains. Physical cause and acceptance remain unverified.
 
 
 ### Beta 25 — Advertising and monetization (approved planning)

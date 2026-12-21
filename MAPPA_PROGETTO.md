@@ -7,8 +7,8 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Home, detail, search, navigation | ui_web/app.js; core/ui_web.py; ui/pagine_media.py (underlying media archive) |
 | Other pages, settings, calendar | ui_web/pagine.js; core/ui_web_pagine.py; core/impostazioni.py |
 | Visual/responsive | ui_web/app.css, index.html, app.js, pagine.js; core/cornice_web.py (Win32 window frame) |
-| Playback, seek, HLS, sessions | core/player.py (GestorePlayer, Jellyfin proxy, session cleanup, final-position callback); core/streaming.py; search player handlers in ui_web and core/ui_web.py |
-| Jellyfin/TV, watched/progress | core/streaming.py (Jellyfin API, WOL); core/player.py; core/ui_web.py; core/profili.py |
+| Playback, seek, HLS, sessions | core/player.py (GestorePlayer, Jellyfin proxy, session cleanup, worker-owned playback sleep inhibition, final-position callback); core/streaming.py; search player handlers in ui_web and core/ui_web.py |
+| Jellyfin/TV, watched/progress | core/streaming.py (Jellyfin API, WOL); core/player.py; core/ui_web.py; core/profili.py; ui/pagine_media.py (streaming guardian, guarded automatic suspend) |
 | Raccolta | core/raccolta.py (download detection, verified acquisition, manual review, bounded persistent grouped notifications and completion verification); core/catalogo.py (filename parsing); core/media.py, core/tmdb.py; core/coordinatore.py (heavy-work arbitration, adaptive Raccolta block pacing and Windows disk pressure estimates); core/ui_web_pagine.py, ui/pagine_media.py, ui_web/pagine.js |
 | Library, metadata, recommendations | core/media.py (read-only verified season projection), core/catalogo.py, core/tmdb.py (episodi_pubblicati_per_stagione, verified inventory episode groups), core/archivio_db.py (SQLite metadata cache), core/generi.py |
 | Activity/background load | core/attivita.py (work registry); core/coordinatore.py (atomic lavoro admission, advisory occupato, basso_regime, limite_telefono); MyCinema.py |

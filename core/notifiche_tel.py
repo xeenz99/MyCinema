@@ -107,7 +107,7 @@ def argomento_risposte():
     return argomento() + "-r"
 
 
-def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None):
+def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None, *, click=None):
     """Notifica con fino a 3 pulsanti [(etichetta, risposta)]: toccandone uno il telefono manda la risposta a
     MyCinema (anche fuori casa). Con un solo pulsante, toccarlo toglie anche la notifica."""
     if (stop is not None and stop.is_set()) or not attive():
@@ -117,11 +117,14 @@ def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None):
     def lavora():
         if stop is not None and stop.is_set():
             return
-        dati = json.dumps({"topic": argomento(), "title": titolo, "message": testo, "tags": ["tv"], "priority": 3,
+        msg = {"topic": argomento(), "title": titolo, "message": testo, "tags": ["tv"], "priority": 3,
                            "actions": [{"action": "http", "label": etichetta,
                                         "url": f"{SERVER}/{argomento_risposte()}", "method": "POST",
                                         "body": risposta, "clear": len(pulsanti) == 1}
-                                       for etichetta, risposta in pulsanti]}).encode("utf-8")
+                                       for etichetta, risposta in pulsanti]}
+        if click:
+            msg["click"] = click
+        dati = json.dumps(msg).encode("utf-8")
         req = urllib.request.Request(SERVER, data=dati, method="POST",
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
         if stop is not None and stop.is_set():

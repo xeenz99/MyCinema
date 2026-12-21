@@ -3,4 +3,5 @@
 - Mandatory CI [50906746849](https://github.com/xeenz99/MyCinema/actions/runs/50906746849) and [50906942249](https://github.com/xeenz99/MyCinema/actions/runs/50906942249) passed. Experiment [50906942166](https://github.com/xeenz99/MyCinema/actions/runs/50906942166): same Collection mutation detected, 390 baseline 135.328s vs isolated 36.125s (-73.31%, one sample, not billing).
 - Current batch: advisory plan uses isolated mutation rather than 390 baseline; production paths conservatively retain full experimental candidate until ownership proven. Regression updated; CI pending. Mandatory workflow unchanged.
 - Physical cleanup observation: immediate watched-film deletion not yet confirmed during active transfers; check after completion, reopen 24.15 if persists.
+- Approved Beta25 aspect-ratio controls including adjustable non-linear stretch, independent of upscaling; feasibility and performance checks pending. See ROADMAP.md.
 - Next: verify CI, audit actual dependency ownership and representative diffs, then final audit and activation approval. Sol Immediato; no merge/release/live Jellyfin interference.

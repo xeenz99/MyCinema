@@ -385,16 +385,50 @@ def _file_identici(da, a, stop=None, ritmo=None):
 
 
 def _persisti_file(percorso, attesa):
-    """Flush an existing file without truncating it; refuse changed identities."""
+    """Flush without truncation; compare identities using like-for-like handles."""
     try:
+        if not _immutato(percorso, attesa):
+            return False
         with open(percorso, "r+b" if os.name == "nt" else "rb") as f:
-            def firma():
-                st = os.fstat(f.fileno())
+            def firma(handle):
+                st = os.fstat(handle.fileno())
+                if os.name == "nt":
+                    import ctypes
+                    import msvcrt
+                    from ctypes import wintypes
+                    class Info(ctypes.Structure):
+                        _fields_ = [("attributes", wintypes.DWORD),
+                                    ("creation", wintypes.FILETIME),
+                                    ("access", wintypes.FILETIME),
+                                    ("write", wintypes.FILETIME),
+                                    ("volume", wintypes.DWORD),
+                                    ("size_high", wintypes.DWORD),
+                                    ("size_low", wintypes.DWORD),
+                                    ("links", wintypes.DWORD),
+                                    ("index_high", wintypes.DWORD),
+                                    ("index_low", wintypes.DWORD)]
+                    info = Info()
+                    get = ctypes.WinDLL("kernel32", use_last_error=True).GetFileInformationByHandle
+                    get.argtypes = (wintypes.HANDLE, ctypes.POINTER(Info))
+                    get.restype = wintypes.BOOL
+                    if not get(msvcrt.get_osfhandle(handle.fileno()), ctypes.byref(info)):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    return (info.volume, (info.index_high << 32) | info.index_low,
+                            st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                 return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
-            if firma() != attesa:
+            prima = firma(f)
+            if not prima[1] or prima[2] != attesa[2]:
                 return False
-            os.fsync(f.fileno())
-            return firma() == attesa and _immutato(percorso, attesa)
+            # Windows path stat and descriptor stat can encode file IDs differently.
+            # Compare two independently opened handles, never unlike ID formats.
+            with open(percorso, "rb") as controllo:
+                if firma(controllo) != prima or not _immutato(percorso, attesa):
+                    return False
+                os.fsync(f.fileno())
+                if firma(f) != prima or firma(controllo) != prima:
+                    return False
+            with open(percorso, "rb") as controllo:
+                return firma(controllo) == prima and _immutato(percorso, attesa)
     except OSError:
         return False
 

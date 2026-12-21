@@ -1046,7 +1046,22 @@ def prova_persistenza_file_riutilizzati():
                     assert f.read() == b"video di prova"
 
 
+def prova_persistenza_identita_handle():
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "file")
+        with open(da, "wb") as f:
+            f.write(b"content")
+        attesa = raccolta._impronta(da)
+        assert raccolta._persisti_file(da, attesa)
+        # A stale path identity must fail before any flush.
+        diversa = attesa[:1] + (attesa[1] + 1,) + attesa[2:]
+        with patch.object(raccolta.os, "fsync") as flush:
+            assert not raccolta._persisti_file(da, diversa)
+            flush.assert_not_called()
+
+
 if __name__ == "__main__":
+    prova_persistenza_identita_handle()
     prova_persistenza_file_riutilizzati()
     prova_pubblicazione_windows_write_through()
     prova_conferma_rispetta_stop()
@@ -1083,4 +1098,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("36 prove Raccolta superate")
+    print("37 prove Raccolta superate")

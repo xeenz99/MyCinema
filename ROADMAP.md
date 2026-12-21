@@ -152,3 +152,13 @@ Retain unrelated prior beta.23 scope (Windows PiP/WebView2 fallback, iPhone full
 - Verify active picture-in-picture playback prevents automatic PC sleep, including background/minimized app and transition back to normal player.
 - Verify pause, playback end and PiP closure release the playback-specific sleep inhibition when no other valid inhibition remains.
 - Add targeted regressions and physical Windows acceptance; do not interfere with active Jellyfin playback. No implementation or validation claimed yet.
+
+
+### Beta 25 — Advertising and monetization (approved planning)
+- Evaluate and integrate Android AdMob, web AdSense subject to eligibility, and a compatible Windows provider or direct sponsorship. Provider approval and licensing review are prerequisites for live ads, not guaranteed.
+- Centralized optional advertising configuration; owner exemption; prepare optional ad-free Premium tier. Start with test ads only, live ads disabled by default until approval and acceptance.
+- Discreet Home/catalog banners or clearly labeled native placements only; no interstitials, pre-roll or mid-roll, playback, fullscreen or PiP ads. No interruption of playback or navigation.
+- GDPR/ePrivacy consent, privacy notice, opt-out and applicable provider policies; no credentials, Jellyfin library data, viewing history or file paths shared with advertising providers. Minimize data; review SDK telemetry and permissions before integration.
+- Ads must fail open: normal app operation offline, on provider failure or denied consent. No significant performance regression; asynchronous loading and isolated provider adapters.
+- Required regressions: consent, owner exemption, disabled/test modes, provider failure, navigation, performance, playback/fullscreen/PiP, privacy and cross-platform acceptance. Verify project/content/service licenses and provider eligibility before monetization.
+- Scope: Beta 25 only; no Beta 23 code changes, no live advertising activation without explicit approval.

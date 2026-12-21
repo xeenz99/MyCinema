@@ -382,6 +382,8 @@
   "raccolta.no_sources": "Nessuna cartella: aggiungine una.",
   "raccolta.add_folder": "Aggiungi cartella…",
   "raccolta.review": "Da controllare",
+  "raccolta.pending_acquisitions": "Acquisizioni pendenti",
+  "raccolta.no_pending": "Nessuna acquisizione pendente",
   "raccolta.review_desc": "Non sono sicuro di questi: non li sposto finché non me lo dici tu. Con le notifiche sul telefono accese puoi rispondere anche da lì («Va bene» o «Lascia stare»).",
   "raccolta.accept": "Va bene",
   "raccolta.series_name": "Nome serie…",

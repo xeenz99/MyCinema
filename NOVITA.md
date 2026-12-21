@@ -1,6 +1,6 @@
-# Novità della versione 1.8.0-beta.23
+# Novità della versione 1.8.0-beta.24
 
-Candidata di stabilizzazione — non pubblicata.
+Candidata sostitutiva della beta.23 non pubblicata; nessuna nuova funzionalità.
 
 ## Correzioni
 

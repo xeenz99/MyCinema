@@ -114,3 +114,6 @@
 
 
 - CI 50788880363 / 50788886598 passed selected jobs. Atomic batch: web Ignore sends revision, API rejects missing/stale revision, core checks under lock before mutation, regression for replacement race and valid decision. Rename and other callers still need review; CI pending. No merge/release.
+
+
+- CI 50790830233 passed 7 selected jobs (12:29:40–12:35:23 CET). Atomic batch adds revision guard for web rename under core lock, sends revision from UI, rejects obsolete route after fetch/dialog, and adds stale/valid rename regression. CI pending. Classic and phone callers still require review; no physical acceptance.

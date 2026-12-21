@@ -2374,9 +2374,10 @@ class Pagine:
         from core import raccolta
         v = self._voce_dubbia(c.get("sorgente"))
         nome = str(c.get("nome") or "").strip()
-        if not v or not nome:
-            return {"ok": False}
-        raccolta.rinomina_serie(v, nome)
+        if not v or not nome or not c.get("revisione") or v.get("revisione") != c["revisione"]:
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+        if not raccolta.rinomina_serie(v, nome, verifica_revisione=True):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
         return self.a_raccogli({})
 
     def a_raccolta_annulla(self, c):

@@ -48,6 +48,20 @@ class AppFinto:
 
 
 class ProvePendentiRaccolta(unittest.TestCase):
+    def test_atomic_rename_rejects_replaced_pending_revision(self):
+        old = {"sorgente": "episode.mkv", "rel": "episode.mkv", "revisione": "old"}
+        current = dict(old, revisione="new")
+        with (mock.patch.object(raccolta, "stato", return_value={
+                    "da_controllare": {"episode.mkv": current}}),
+              mock.patch.object(raccolta.catalogo, "analizza", return_value={"serie": "old name"}) as analyze,
+              mock.patch.object(raccolta.catalogo, "correzioni", return_value={"serie": {}}),
+              mock.patch.object(raccolta.catalogo, "salva_correzioni") as save):
+            self.assertFalse(raccolta.rinomina_serie(old, "new name", verifica_revisione=True))
+            analyze.assert_not_called()
+            save.assert_not_called()
+            self.assertTrue(raccolta.rinomina_serie(current, "new name", verifica_revisione=True))
+            save.assert_called_once()
+
     def test_atomic_ignore_rejects_replaced_pending_revision(self):
         old = {"sorgente": "episode.mkv", "revisione": "old"}
         current = dict(old, revisione="new")

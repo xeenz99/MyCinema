@@ -832,6 +832,7 @@ P.statistiche = () => apri(async () => {
 P.raccolta = () => apri(async () => {
   if (!ancoraQui("raccolta")) return;
   const d = await pagina("raccolta");
+  if (!ancoraQui("raccolta")) return;
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.gathering", "Collecting…")  : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
@@ -888,7 +889,7 @@ P.raccolta = () => apri(async () => {
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];
     const r = await chiedi(tr("raccolta.series_name", "Series name"), esc(v.rel), [{ testo: tr("raccolta.series_name_question", "What is the series called?"), esempio: "e.g. The Last of Us" }]);
-    if (r && r[0].trim()) fai("raccolta_nome", { sorgente: v.sorgente, nome: r[0].trim() });
+    if (ancoraQui("raccolta") && r && r[0].trim()) fai("raccolta_nome", { sorgente: v.sorgente, revisione: v.revisione, nome: r[0].trim() });
   });
   $$("[data-annulla]").forEach((b) => b.onclick = async () => {
     const o = d.storico.find((x) => x.i === +b.dataset.annulla);

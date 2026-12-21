@@ -932,13 +932,20 @@ def conferma(voce, stop=None, app=None, dopo=None):
         return esegui([voce], stop=stop, app=app, dopo=dopo)
 
 
-def rinomina_serie(voce, nome):
+def rinomina_serie(voce, nome, *, verifica_revisione=False):
     """Il nome della serie era sbagliato: lo correggo (vale anche per le prossime volte) e ricontrollo."""
-    a = catalogo.analizza(voce["rel"])
-    if a.get("serie"):
-        c = catalogo.correzioni()
-        c["serie"][catalogo.chiave(a["serie"])] = nome
-        catalogo.salva_correzioni(c)
+    with _blocco:
+        if verifica_revisione:
+            corrente = stato()["da_controllare"].get(voce["sorgente"])
+            if not corrente or not voce.get("revisione") or corrente.get("revisione") != voce["revisione"]:
+                return False
+        a = catalogo.analizza(voce["rel"])
+        if a.get("serie"):
+            c = catalogo.correzioni()
+            c["serie"][catalogo.chiave(a["serie"])] = nome
+            catalogo.salva_correzioni(c)
+            return True
+        return False
 
 
 def ignora(voce, *, verifica_revisione=False):

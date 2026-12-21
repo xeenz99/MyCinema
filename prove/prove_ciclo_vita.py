@@ -85,6 +85,24 @@ class ProvePendentiRaccolta(unittest.TestCase):
         self.assertIsNone(pagina.callback)
 
 
+    def test_pending_records_survive_state_reload(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "raccolta.json")
+            with mock.patch.object(raccolta, "_file_stato", return_value=path):
+                state = raccolta.stato(strict=True)
+                pending = {str(i): {"sorgente": str(i), "revisione": "rev-" + str(i),
+                                    "da_verificare": True} for i in range(75)}
+                state["da_controllare"] = pending
+                state["storico"] = [{"nuovo": "completed.mkv"}]
+                raccolta.salva_stato(state)
+                state["da_controllare"].clear()
+                restored = raccolta.stato(strict=True)
+                self.assertEqual(len(restored["da_controllare"]), 75)
+                self.assertEqual(restored["da_controllare"]["74"]["revisione"], "rev-74")
+                self.assertTrue(restored["da_controllare"]["74"]["da_verificare"])
+                self.assertEqual(restored["storico"], [{"nuovo": "completed.mkv"}])
+
     def test_pending_view_displays_more_than_sixty_entries(self):
         pagina = mock.Mock()
         pagina.winfo_exists.return_value = True

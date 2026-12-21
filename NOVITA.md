@@ -21,15 +21,17 @@ CI mirate superate per [Home e PiP](https://github.com/xeenz99/MyCinema/actions/
 
 Solo dopo autorizzazione, disponibilità della candidata e backup verificato. Non usare dati o file reali per prove distruttive; eseguire le prove comuni una sola volta, preferibilmente su PC.
 
-1. **PC e Android**: avvio, seek in riproduzione e pausa, Riprova dopo interruzione, cambio episodio, sincronizzazione di Riprendi e Visto con Jellyfin.
+1. **PC** e **Telefono** (Android): avvio, seek in riproduzione e pausa, Riprova dopo interruzione, cambio episodio, sincronizzazione di Riprendi e Visto con Jellyfin.
 2. **PC**: Home aperta mentre cambia l'avanzamento; nessuno sfarfallio delle miniature, focus e posizione conservati. Controllare tasto Indietro, dettagli con molte stagioni e scorrimento.
 3. **PC**: PiP/minimizzazione durante la riproduzione; il PC non deve sospendersi. Dopo pausa o fine e assenza di altri motivi di mantenimento, verificare il ritorno alla sospensione normale.
-4. **Android (S24)** e **web**: notifiche multimediali normali/PiP, uscita dal player, navigazione/filtri e recupero dopo disconnessione. Non ripetere le prove comuni già superate.
+4. **Telefono** (Android S24) e **web**: notifiche multimediali normali/PiP, uscita dal player, navigazione/filtri e recupero dopo disconnessione. Non ripetere le prove comuni già superate.
 5. **PC**, usando copie di prova: acquisizione, collisione, annullamento, arresto controllato e ripresa; verificare sezione pendenti, diagnostica, alias e numerazioni ufficiali di Solo Leveling/DAN DA DAN quando disponibili. Non forzare corrispondenze ambigue né redownload.
-6. **PC e telefono**: acquisire più episodi della stessa serie; verificare riepilogo dopo 10 minuti dall'ultimo arrivo, reset dell'attesa, ripristino della coda dopo riavvio controllato, notifica immediata di completamento verificato, conferma o errore. Verificare ricezione fisica e assenza di doppioni normali, anche con una destinazione temporaneamente indisponibile.
+6. **PC** e **Telefono**: acquisire più episodi della stessa serie; verificare riepilogo dopo 10 minuti dall'ultimo arrivo, reset dell'attesa, ripristino della coda dopo riavvio controllato, notifica immediata di completamento verificato, conferma o errore. Verificare ricezione fisica e assenza di doppioni normali, anche con una destinazione temporaneamente indisponibile.
 7. **PC**, su copia isolata: backup su volume separato, integrità, ripristino e rollback dalle versioni previste; verifica delle migrazioni e conservazione dei dati. Non ripristinare dati attivi né interferire con Jellyfin senza consenso.
 
-## Problemi noti e limiti
+8. **TV**: verificare la sincronizzazione Jellyfin della posizione di ripresa e dello stato Visto, senza modificare il client TV.
+
+## Problemi noti
 
 Il collaudo fisico resta aperto, inclusi sfarfallio intermittente, sospensione PiP e ricezione delle notifiche. Metadati assenti o ambigui richiedono revisione. Un'interruzione tra accettazione esterna e conferma persistente della notifica può ancora causare duplicazione; non è dimostrata la durabilità dopo perdita improvvisa di alimentazione. Nessuna nuova funzionalità dei lotti successivi introdotta.
 

@@ -117,3 +117,6 @@
 
 
 - CI 50790830233 passed 7 selected jobs (12:29:40–12:35:23 CET). Atomic batch adds revision guard for web rename under core lock, sends revision from UI, rejects obsolete route after fetch/dialog, and adds stale/valid rename regression. CI pending. Classic and phone callers still require review; no physical acceptance.
+
+
+- Owner approved Beta 24 CI field-review improvements: atomic grouping of related code/tests/translations/checkpoint, graphical granularity (existing plan), and measured selector/coverage/runner-minute comparison. Sample: 30 consecutive Beta 23 push runs, 26 success / 4 failure, graphics 12/30; no direct selector failure identified, equivalence not revalidated. Planning only; no workflow changes or new test runs requested.

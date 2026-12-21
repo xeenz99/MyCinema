@@ -36,3 +36,5 @@ A9 inventory: SCRIPT_GRUPPI already subtracts dedicated integration scripts in t
 A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in ae4aa86. Runs full combined, nine isolated module-name unittest workers, and remaining combined in separate subprocesses; compares test ID multisets, skips and expected failures, fails on worker failure or missing modules, reports wall times. Dedicated worker import mode is not exact workflow __main__ execution; line coverage, order effects, failure injection and paired repetitions remain unverified. Run only in isolated audit checkout with test dependencies, no live Jellyfin. Not executed by assistant; pending user Windows validation. No selector/workflow/gate changes; 8/12 overall.
 
 - Internal episode gaps: `core/media.py::lacune_episodi`, `prove/prove_riconciliazione_serie.py::ProveLacuneEpisodi`.
+
+- Episode gap display projection: ProveLacuneEpisodi, detail API and classic/web warning.

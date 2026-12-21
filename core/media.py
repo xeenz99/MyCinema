@@ -319,6 +319,26 @@ def numerazione_visuale(s):
     return reverse
 
 
+def lacune_visuali(s, ordine=None):
+    """Project verified canonical gaps, splitting at display season boundaries."""
+    if s.get("riconciliazione_incerta") or s.get("visti_archiviati"):
+        return []
+    lacune = lacune_episodi(s.get("locale", {}), s.get("_scheda"))
+    ordine = numerazione_visuale(s) if ordine is None else ordine
+    if not ordine:
+        return lacune
+    out = []
+    for riga in lacune:
+        for n in range(riga["dal"], riga["al"] + 1):
+            st, ep = ordine[(riga["stagione"], n)]
+            if out and out[-1]["stagione"] == st and out[-1]["al"] + 1 == ep:
+                out[-1]["al"] = ep
+                out[-1]["numero"] += 1
+            else:
+                out.append({"stagione": st, "dal": ep, "al": ep, "numero": 1})
+    return out
+
+
 def stagioni_visuali(s):
     """Independent view rows for classic UI and compact cards; never replace the inventory."""
     reverse = numerazione_visuale(s)

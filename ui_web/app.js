@@ -773,6 +773,16 @@ function aggiornaComandiSerie(s, precedente, n) {
   aggiornaRiepilogoStagioni(riepilogo, s, n);
   return true;
 }
+function mostraLacuneSerie(s) {
+  const nota = $("#lacune-episodi");
+  if (!nota) return;
+  const righe = s.lacune_episodi || [];
+  nota.hidden = !righe.length;
+  nota.textContent = righe.length ? tr("web.lacune_episodi", "Missing episodes / Episodi mancanti") + ": " +
+    righe.map(r => "S" + String(r.stagione).padStart(2, "0") + " E" + String(r.dal).padStart(2, "0") +
+      (r.al !== r.dal ? "–E" + String(r.al).padStart(2, "0") : "") + " (" + r.numero + ")").join("; ") : "";
+}
+
 async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
   // Un refresh in background non deve sostituire la richiesta di apertura della scheda.
   if (silenziosa && (!SERIE || !$("#stagioni") || !$("#episodi"))) return;
@@ -810,6 +820,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
       if (focus && !focus.hidden) focus.focus({ preventScroll: true });
     }
     mostraRipresaSerie(s);
+    mostraLacuneSerie(s);
     contenuto.scrollTo({ top: y, behavior: "instant" });
     return true;
   }
@@ -832,6 +843,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
+          <p class="nota" id="lacune-episodi" role="status" hidden></p>
           <div class="per-stagione"></div>
           <div class="dove" id="dove"></div>
         </div>
@@ -848,6 +860,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
   disegnaStagioni();
   mostraRipresaSerie(s);
+  mostraLacuneSerie(s);
   extra("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });

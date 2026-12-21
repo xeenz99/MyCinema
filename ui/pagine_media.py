@@ -1071,6 +1071,14 @@ class PaginaLibreria(ctk.CTkFrame):
             mostra_dove(dove, "tv", i["id"], "📺  ")
 
         r = 2
+        lacune = media.lacune_visuali(s)
+        if lacune:
+            testo = "; ".join(f"S{x['stagione']:02d} E{x['dal']:02d}" +
+                              (f"–E{x['al']:02d}" if x["al"] != x["dal"] else "") +
+                              f" ({x['numero']})" for x in lacune)
+            etichetta(self.dx, "Episodi mancanti: " + testo, WARN, 12,
+                      wraplength=760, justify="left").grid(row=r, column=0, sticky="w", pady=4)
+            r += 1
         for st, v in media.stagioni_visuali(s).items():
             coordinate = v.get("coordinate", {})
             if not v["hai"] and not v["arrivo"] and not v["totale"]:

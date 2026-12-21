@@ -31,6 +31,16 @@ class ProveLacuneEpisodi(unittest.TestCase):
         self.assertEqual(media.lacune_episodi(locali, dati),
                          [{"stagione": 1, "dal": 30, "al": 43, "numero": 14}])
 
+    def test_lacuna_attraversa_stagioni_visuali(self):
+        dati = scheda()
+        s = {"locale": {1: {10: "a", 15: "b"}}, "_scheda": dati}
+        ordine = {(1, n): (1, n) if n <= 12 else (2, n - 12) for n in range(1, 26)}
+        self.assertEqual(media.lacune_visuali(s, ordine),
+                         [{"stagione": 1, "dal": 11, "al": 12, "numero": 2},
+                          {"stagione": 2, "dal": 1, "al": 2, "numero": 2}])
+        s["riconciliazione_incerta"] = True
+        self.assertEqual(media.lacune_visuali(s, ordine), [])
+
     def test_speciali_stagioni_e_numerazione_incerta(self):
         dati = scheda()
         locali = {0: {1: "a", 3: "b"}, 1: {1: "a", 3: "b"},

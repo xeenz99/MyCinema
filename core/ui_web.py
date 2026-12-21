@@ -648,6 +648,7 @@ class Dati:
         i = s.get("info") or {}
         result = dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                       i.get("fonte") == "tmdb" else None, url=i.get("url"))
+        result["lacune_episodi"] = [] if archiviata else media.lacune_visuali(s, {})
         if media.numerazione_visuale(s):
             ordine = s["_scheda"]["ordine_visuale"]
             if completa and completa.get("ordine_visuale") and completa["ordine_visuale"] != ordine:
@@ -655,6 +656,7 @@ class Dati:
             visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"))
             if visual:
                 result["visualizzazione_stagioni"] = visual
+                result["lacune_episodi"] = media.lacune_visuali(s)
         return result
 
     # ------------------------------------------------------------------ scheda film

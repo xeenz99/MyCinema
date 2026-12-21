@@ -778,7 +778,7 @@ function mostraLacuneSerie(s) {
   if (!nota) return;
   const righe = s.lacune_episodi || [];
   nota.hidden = !righe.length;
-  nota.textContent = righe.length ? tr("web.lacune_episodi", "Missing episodes / Episodi mancanti") + ": " +
+  nota.textContent = righe.length ? tr("web.lacune_episodi", "Missing episodes") + ": " +
     righe.map(r => "S" + String(r.stagione).padStart(2, "0") + " E" + String(r.dal).padStart(2, "0") +
       (r.al !== r.dal ? "–E" + String(r.al).padStart(2, "0") : "") + " (" + r.numero + ")").join("; ") : "";
 }

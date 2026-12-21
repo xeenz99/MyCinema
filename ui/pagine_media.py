@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 from PIL import Image
 
-from core import catalogo, ciclo_vita, impostazioni, media, sincronizza, tmdb
+from core import catalogo, ciclo_vita, impostazioni, lingua, media, sincronizza, tmdb
 from ui import tema
 from ui.tema import (ACC, BAD, CARD, CARD2, CINEMA, CINEMA_H, CINEMA_SEL, DIM, LINE2, TXT, WARN, bottone, campo, card,
                      etichetta, font, intestazione, pillola, sezione, vuoto)
@@ -1076,7 +1076,7 @@ class PaginaLibreria(ctk.CTkFrame):
             testo = "; ".join(f"S{x['stagione']:02d} E{x['dal']:02d}" +
                               (f"–E{x['al']:02d}" if x["al"] != x["dal"] else "") +
                               f" ({x['numero']})" for x in lacune)
-            etichetta(self.dx, "Episodi mancanti: " + testo, WARN, 12,
+            etichetta(self.dx, lingua.t("web.lacune_episodi", "Episodi mancanti") + ": " + testo, WARN, 12,
                       wraplength=760, justify="left").grid(row=r, column=0, sticky="w", pady=4)
             r += 1
         for st, v in media.stagioni_visuali(s).items():

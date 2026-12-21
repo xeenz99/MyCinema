@@ -1,4 +1,5 @@
 {
+  "web.lacune_episodi": "Missing episodes",
   "updates.invalid_package_origin": "Invalid update package origin.",
   "settings.restart_app": "Restart MyCinema",
   "settings.restart_app_desc": "Close and reopen MyCinema safely.",

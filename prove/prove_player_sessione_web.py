@@ -169,7 +169,7 @@ const avviso = () => {}, aggiornaComandiSerie = () => {contenuto.scrollTop = 0;}
         if not node:
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
-        inizio = app.index("async function paginaSerie(")
+        inizio = app.index("function mostraLacuneSerie(")
         fine = app.index("function disegnaStagioni(", inizio)
         script = """
 const assert = require("node:assert/strict");
@@ -182,11 +182,13 @@ const pulsante = {closest: s => s.startsWith("#episodi") ? episodio : null,
 const document = {activeElement: pulsante};
 const nuovo = {focus: p => {assert(p.preventScroll); focus++;}};
 const scheda = {querySelector: s => {assert.equal(s,"[data-visto]"); return nuovo;}};
-const $ = s => s === '#episodi [data-n="2"]' ? scheda : pronta ? {} : null;
+const nota = {hidden:true, textContent:""};
+const tr = (k, fallback) => k === "web.lacune_episodi" ? "Episodi mancanti" : fallback;
+const $ = s => s === "#lacune-episodi" ? nota : s === '#episodi [data-n="2"]' ? scheda : pronta ? {} : null;
 const rotta = () => ({pagina:"serie", arg:"s"});
 let SERIE = {id:"s", stagioni:[{n:1,episodi:[{n:1},{n:2}]}], prossimo_da_vedere:{st:1,ep:1}};
 let STAGIONE = {id:"s",n:1};
-const risposta = {...SERIE, prossimo_da_vedere:{st:1,ep:2}};
+const risposta = {...SERIE, prossimo_da_vedere:{st:1,ep:2}, lacune_episodi:[{stagione:1,dal:30,al:43,numero:14}]};
 const api = async () => {richieste++; return risposta;};
 const aggiornaComandiSerie = () => true;
 const disegnaStagioni = silenziosa => {assert(silenziosa); ridisegni++;};
@@ -201,9 +203,14 @@ const mostraRipresaSerie = () => {}, sxey = () => "S1E2";
   assert.equal(STAGIONE.n, 1);
   assert.equal(ridisegni, 1);
   assert.equal(focus, 1);
+  assert.equal(nota.hidden, false);
+  assert.equal(nota.textContent, "Episodi mancanti: S01 E30–E43 (14)");
+  risposta.lacune_episodi = [];
   assert(await paginaSerie("s", {silenziosa:true}));
   assert.equal(ridisegni, 1);
   assert.equal(focus, 1);
+  assert.equal(nota.hidden, true);
+  assert.equal(nota.textContent, "");
 })().catch(err => {console.error(err); process.exitCode = 1;});
 """
         esito = subprocess.run([node, "-"], input=script, capture_output=True, text=True,

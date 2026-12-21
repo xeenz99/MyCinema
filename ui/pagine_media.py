@@ -2098,7 +2098,8 @@ def avvia_raccolta_automatica(app, primo_s=90):
             app.after(0, lambda: dopo_raccolta(app, fatti))
         if len(dubbi) > prima:
             app.after(0, lambda: app.notifica("Raccolta: da controllare",
-                                              f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
+                                              f"{len(dubbi) - prima} file nuovi aspettano una conferma",
+                                              click=raccolta._link_pendenti_telefono(app)))
             try:   # sul telefono, con «Va bene» e «Lascia stare»
                 raccolta.avvisa_telefono(dubbi, app=app, stop=app._chiusura)
             except Exception:

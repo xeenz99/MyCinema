@@ -197,3 +197,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - **Beta 24 — Windows notification activation (approved 21/12):** integrate native notification click/deep-link routing with the new notification centre and history, rather than duplicating notification infrastructure in Beta 23. Include Collection navigation and physical Windows acceptance. Not a Beta 23 release blocker.
+
+
+- **Beta 25 — monetization distribution (approved 21/12):** keep the public core usable; evaluate a separate private optional monetization module for official builds only after reviewing repository license, dependency obligations and store/provider terms. Preserve reproducible public builds without private credentials; sign official packages and verify update authenticity. Prepare Premium entitlement validation only where appropriate, owner exemption and privacy-preserving consent. No invasive anti-tamper, mandatory DRM, or degradation of playback, offline use, security or performance. Assume modified clients can remove ads; prioritize official distribution and user value. No live ads, private repository creation or license change until the relevant design and prerequisites are reviewed.

@@ -167,3 +167,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50806506036 passed. User explicitly approved moving Windows notification click navigation to Beta 24 alongside the integrated notification centre; removed as Beta 23 release blocker. Added atomic exact-snapshot acknowledgement helper and regression preserving newer arrivals. Dispatch still disabled; next wire delivery, retry and bounded queue/configuration, verified completion. No release or merge.
+
+
+- User approved Beta 25 monetization distribution approach: optional isolated module, signed official packages, license/provider review, no invasive anti-tamper; public forks may remove ads. Planning only; no Beta 23 runtime changes or live ads. Windows notification activation remains deferred to Beta 24.

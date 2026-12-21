@@ -99,3 +99,6 @@
 
 
 - CI 50784874705 and 50784880353 passed all selected jobs. Added IT/EN pending section translations and regression for 100 existing pending records, missing source excluded, revisions retained, confirmation disabled, separate history. New CI not yet verified. Next verify actual test execution, notification navigation and remote revision guards.
+
+
+- CI 50785976938 / 50786005618 passed selected jobs. Added optional click to actionable ntfy messages (2e63ec6) and Collection route link (eff8423) only for enabled configured HTTPS phone origin, no credentials/query/fragment. Existing buttons unchanged; no link without HTTPS. Added safe URL regression. CI and physical notification/login navigation pending; summary/tray notifications and LAN-only fallback not yet implemented. Next verify CI and actual regression execution, then assess remaining navigation and stale remote decisions.

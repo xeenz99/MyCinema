@@ -70,6 +70,26 @@ GRUPPI_SCHERMATE = {
 }
 
 
+GRUPPI_RESPONSIVE = {
+    gruppo: tuple(n for n in nomi if n in PAGINE_RESPONSIVE)
+    + (("30_serie_lunga",) if gruppo == "schede" else ())
+    for gruppo, nomi in GRUPPI_SCHERMATE.items()
+}
+
+
+def verifica_gruppo_responsive(report, gruppo):
+    attese = {f"{nome}@{width}" for nome in GRUPPI_RESPONSIVE[gruppo]
+              for width in (390, 412)}
+    misure = report.get("responsive_mobile", {})
+    if set(misure) != attese:
+        raise ValueError(f"Responsive inventory differs: {gruppo}")
+    for key, data in misure.items():
+        if (data.get("errore") or data["viewport"]["larghezza"] != int(key.rsplit("@", 1)[1])
+                or any(data[k] for k in ("overflowOrizzontale", "elementiFuori",
+                                         "controlliPiccoli", "testiPiccoli"))):
+            raise ValueError(f"Invalid responsive measure: {key}")
+
+
 def verifica_gruppo_schermate(foto, gruppo):
     attese = set(GRUPPI_SCHERMATE[gruppo])
     presenti = foto.get("errori_js", {})

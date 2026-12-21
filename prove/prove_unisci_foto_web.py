@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 from prove.unisci_foto_web import (unisci, verifica_player_js, verifica_schermate_js,
-                                  GRUPPI_SCHERMATE, verifica_gruppo_schermate)
+                                  GRUPPI_SCHERMATE, verifica_gruppo_schermate,
+                                  GRUPPI_RESPONSIVE, verifica_gruppo_responsive)
 
 
 class ProveUnioneFotoWeb(unittest.TestCase):
@@ -90,6 +91,24 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def scrivi(self, parte, dati):
         (self.cartella / f"risposte-{parte}.json").write_text(json.dumps(dati), encoding="utf-8")
+
+    def test_responsive_groups_preserve_both_widths(self):
+        names = [n for group in GRUPPI_RESPONSIVE.values() for n in group]
+        self.assertEqual(len(names), 30)
+        self.assertEqual(set(names), set(self.nomi_mobile + ["30_serie_lunga"]))
+        for group, names in GRUPPI_RESPONSIVE.items():
+            measures = {f"{n}@{w}": {"viewport": {"larghezza": w},
+                        "overflowOrizzontale": False, "elementiFuori": [],
+                        "controlliPiccoli": [], "testiPiccoli": []}
+                        for n in names for w in (390, 412)}
+            verifica_gruppo_responsive({"responsive_mobile": measures}, group)
+            key = next(iter(measures))
+            with self.assertRaises(ValueError):
+                verifica_gruppo_responsive({"responsive_mobile": {
+                    k: v for k, v in measures.items() if k != key}}, group)
+            measures[key]["overflowOrizzontale"] = True
+            with self.assertRaises(ValueError):
+                verifica_gruppo_responsive({"responsive_mobile": measures}, group)
 
     def test_gruppi_coprono_inventario_senza_duplicati(self):
         nomi = [n for gruppo in GRUPPI_SCHERMATE.values() for n in gruppo]

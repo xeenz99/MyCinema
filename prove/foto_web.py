@@ -18,9 +18,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
 PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
-from prove.unisci_foto_web import GRUPPI_SCHERMATE, verifica_gruppo_schermate  # noqa: E402
+from prove.unisci_foto_web import GRUPPI_SCHERMATE, verifica_gruppo_schermate, GRUPPI_RESPONSIVE, verifica_gruppo_responsive  # noqa: E402
 GRUPPO = PARTE if PARTE in GRUPPI_SCHERMATE else None
-if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native") and GRUPPO is None:
+RESP_GROUP = PARTE.removeprefix("responsive-") if PARTE.startswith("responsive-") else None
+if RESP_GROUP is not None and RESP_GROUP not in GRUPPI_RESPONSIVE:
+    raise SystemExit("Gruppo responsive non valido")
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native") and GRUPPO is None and RESP_GROUP is None:
     raise SystemExit("Parte delle prove web non valida")
 FOTO = PARTE in ("tutto", "schermate", "pagine")
 def foto_gruppo(nome):
@@ -30,7 +33,7 @@ FOTO_NATIVE = FOTO or PARTE == "native"
 FOTO_PLAYER = PARTE in ("tutto", "schermate", "player")
 MISURE_PLAYER = PARTE in ("tutto", "390", "player")
 INIZIO_PROVE = time.monotonic()
-MISURE = PARTE in ("tutto", "390", "412")
+MISURE = PARTE in ("tutto", "390", "412") or RESP_GROUP is not None
 MISURE_390 = PARTE in ("tutto", "390")
 RAPPORTO = "risposte.json" if PARTE == "tutto" else f"risposte-{PARTE}.json"
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
@@ -860,10 +863,12 @@ if MISURE:
                     prossimo_da_vedere={"st": 17, "ep": 1}, prossimo=None, tmdb=None)
     srv.dati.serie = serie_con_stagioni
     pagine.append(("30_serie_lunga", f"#/serie/{id_serie_lunga}"))
-    dimensioni_mobile = [(390, 844)] if MISURE_390 else []
-    if PARTE == "412" or (PARTE == "tutto" and os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1"):
+    dimensioni_mobile = [(390, 844)] if MISURE_390 or RESP_GROUP else []
+    if RESP_GROUP or PARTE == "412" or (PARTE == "tutto" and os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1"):
         dimensioni_mobile.append((412, 915))
     for nome, hash_ in pagine:
+        if RESP_GROUP and nome not in GRUPPI_RESPONSIVE[RESP_GROUP]:
+            continue
         if nome in schede_tv:
             impostazioni.imposta("streaming_scheda", schede_tv[nome])
         for larghezza, altezza in dimensioni_mobile:
@@ -965,6 +970,8 @@ if MISURE:
     srv.dati.extra = extra_originale
     srv.dati.serie = serie_originale
     pagine.pop()
+    if RESP_GROUP:
+        verifica_gruppo_responsive(esiti, RESP_GROUP)
 
 if MISURE_PLAYER:
     # Audit del player a 390 px: controlli, testi e bordi devono restare interamente visibili.

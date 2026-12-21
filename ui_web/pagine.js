@@ -835,6 +835,12 @@ P.raccolta = () => apri(async () => {
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.gathering", "Collecting…")  : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
+    <section class="riquadro" id="acquisizioni-pendenti"><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
+      <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
+      <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
+        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
+        <div class="fine">${v.nuovo && v.confermabile !== false ? bp(TICK + tr("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+          ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
     <section class="riquadro"><h3>${tr("raccolta.where_to", "Destination")}</h3>
       <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
       <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
@@ -851,12 +857,6 @@ P.raccolta = () => apri(async () => {
       <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
         ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
     </section>
-    ${d.dubbi.length ? `<section class="riquadro"><div class="r-testa"><h3>${tr("raccolta.review", "Needs review")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
-      <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
-      <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
-        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
-        <div class="fine">${v.nuovo && v.confermabile !== false ? bp(TICK + tr("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
-          ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("")}</div></section>` : ""}
     <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
       <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o) => `<div class="riga"><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
         <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>

@@ -1210,5 +1210,30 @@ class ProveStatoArrivoJellyfin(unittest.TestCase):
             self.assertEqual(Pagine.p_lavori(page, {}), {"lavori": [], "jellyfin_arrivo": {"state": "checking", "count": 2}})
 
 
+    def test_fallback_verification_does_not_request_duplicate_refresh(self):
+        progress = mock.Mock()
+        with (mock.patch.object(streaming, "_visibili", side_effect=[False, True]),
+              mock.patch.object(streaming.time, "sleep"),
+              mock.patch.object(streaming, "_richiesta") as request,
+              mock.patch.object(streaming, "_aggiorna_ora") as refresh):
+            self.assertTrue(streaming.controlla_arrivo(["episode.mkv"], attese=(0,), avanzamento=progress, solo_verifica=True))
+        request.assert_not_called()
+        refresh.assert_not_called()
+        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("checking"), mock.call("verified")])
+
+    def test_targeted_failure_starts_verification_with_existing_refresh(self):
+        with (mock.patch.object(streaming, "token_attivo", return_value="test"),
+              mock.patch.object(streaming, "in_esecuzione", return_value=True),
+              mock.patch.object(streaming, "_richiesta", side_effect=RuntimeError("test")),
+              mock.patch.object(streaming, "_refresh", {"ultimo": 0, "timer": object()}),
+              mock.patch.object(streaming, "_arrivo_progress", {"generation": 0, "state": None, "count": 0}),
+              mock.patch.object(streaming.threading, "Thread") as thread,
+              mock.patch.object(streaming, "_aggiorna_ora") as refresh):
+            streaming.aggiorna_librerie([("episode.mkv", "Created")])
+            self.assertEqual(streaming.stato_arrivo(), {"state": "waiting", "count": 1})
+        self.assertTrue(thread.call_args.kwargs["kwargs"]["solo_verifica"])
+        thread.return_value.start.assert_called_once()
+        refresh.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

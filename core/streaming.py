@@ -744,7 +744,7 @@ def _inizia_arrivo(count):
     return update
 
 
-def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info, avanzamento=None):
+def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.info, avanzamento=None, solo_verifica=False):
     """Jellyfin a volte aspetta parecchio prima di leggere i file appena arrivati (soprattutto una serie nuova).
     Dopo un minuto e mezzo controllo: se non li vede, rileggo solo la libreria che li contiene; se ancora niente,
     tutta la libreria. Ritorna True se alla fine li vede."""
@@ -768,6 +768,8 @@ def controlla_arrivo(nuovi, stop=None, attese=ARRIVO_CONTROLLI_S, log=logging.in
         try:
             if _visibili(nuovi):
                 return esito("verified")
+            if solo_verifica:
+                continue
             tok = _token()
             if n == 0:
                 libreria = None
@@ -816,6 +818,7 @@ def aggiorna_librerie(percorsi=None, stop=None):
     token = token_attivo()
     if not token or not in_esecuzione():
         return
+    nuovi = []
     if percorsi:
         if stop is not None and stop.is_set():
             return
@@ -843,8 +846,12 @@ def aggiorna_librerie(percorsi=None, stop=None):
             logging.info("Jellyfin: aggiornamento mirato non riuscito, rileggo tutta la libreria")
     if stop is not None and stop.is_set():
         return
+    if nuovi:
+        threading.Thread(target=controlla_arrivo, args=(nuovi,),
+                         kwargs={"stop": stop, "avanzamento": _inizia_arrivo(len(nuovi)), "solo_verifica": True},
+                         daemon=True, name="jellyfin-arrivo").start()
     if _refresh["timer"] is not None:
-        return   # ce n'è già una in attesa: basta quella
+        return   # ce n\'è già una in attesa: basta quella
     attesa = REFRESH_MIN_S - (time.time() - _refresh["ultimo"])
     if attesa <= 0:
         _aggiorna_ora(token, stop=stop)

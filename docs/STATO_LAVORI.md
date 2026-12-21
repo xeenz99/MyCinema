@@ -155,3 +155,6 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 
 
 - CI 50800824536 passed. Found three recent arrival regression classes below unittest.main(), so direct script invocation could omit them. Moved main guard to end and added existing activity projection regression. Previous green runs do not establish execution of these cases. Verify new CI and test evidence before further arrival changes.
+
+
+- CI 50802286727 passed; Windows logs confirm all five arrival regressions and 82 lifecycle tests executed successfully. Targeted Jellyfin update failure now starts visibility-only verification alongside existing throttled full refresh, including already queued refresh. No additional refresh requests from this verification. Two regressions added; CI and physical acceptance pending.

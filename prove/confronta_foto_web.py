@@ -6,12 +6,20 @@ import subprocess
 import sys
 import time
 
-from unisci_foto_web import (
-    PAGINE_RESPONSIVE, SCHERMATE_EXTRA, SCHERMATE_PLAYER,
-    GRUPPI_SCHERMATE, GRUPPI_RESPONSIVE, verifica_schermate_js,
-    verifica_player_js, verifica_gruppo_schermate, verifica_gruppo_responsive,
-    errori_controlli_genere,
-)
+if __package__:
+    from .unisci_foto_web import (
+        PAGINE_RESPONSIVE, SCHERMATE_EXTRA, SCHERMATE_PLAYER,
+        GRUPPI_SCHERMATE, GRUPPI_RESPONSIVE, verifica_schermate_js,
+        verifica_player_js, verifica_gruppo_schermate, verifica_gruppo_responsive,
+        errori_controlli_genere,
+    )
+else:
+    from unisci_foto_web import (
+        PAGINE_RESPONSIVE, SCHERMATE_EXTRA, SCHERMATE_PLAYER,
+        GRUPPI_SCHERMATE, GRUPPI_RESPONSIVE, verifica_schermate_js,
+        verifica_player_js, verifica_gruppo_schermate, verifica_gruppo_responsive,
+        errori_controlli_genere,
+    )
 
 BASELINE = ("schermate", "390", "412")
 PARTITIONS = (*GRUPPI_SCHERMATE, "player", "native",

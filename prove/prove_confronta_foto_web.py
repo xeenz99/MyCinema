@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import confronta_foto_web as comparison
+from prove import confronta_foto_web as comparison
 
 
 class CompareReports(unittest.TestCase):

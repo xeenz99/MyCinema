@@ -1,3 +1,12 @@
+# Active checkpoint — beta.23 release recovery (21 Dec 2026)
+
+- Main candidate `b5f7b7921c4001cbca8891dba0acc78984f2c0be`: fast-forward merged; mandatory [push CI 50846406268](https://github.com/xeenz99/MyCinema/actions/runs/50846406268) and [full CI 50846687071](https://github.com/xeenz99/MyCinema/actions/runs/50846687071) each 12/12 successful. Other push checks 50846406090, 50846406176, 50846406404 successful. Both full-run package artifacts present with archive digests; exact release package verification not completed. Official real APK regression passed. Allowlist approved and updated; V2 signer output regression fixed.
+- User confirmed fresh backup and authorized prerelease; physical acceptance deferred until after publication, deeper security audit deferred to beta.24. Backup contents not independently inspected this time. No open issues returned by GitHub search.
+- Tag `v1.8.0-beta.23` points to original candidate; [release CI 50848389623](https://github.com/xeenz99/MyCinema/actions/runs/50848389623) failed before publication on required device labels in NOVITA.md. Notes corrected on main in `d4466e47a2e83bdd7150e71e1caad6822a0dacc9`, including exact PC/Telefono/TV labels and Problemi noti heading. Existing tag untouched. No gate changes. No release claimed.
+- Next: resolve immutable failed tag/version conflict with user; a new version/tag requires explicit approval and exact-commit mandatory push/full validation. Notes-only commits do not trigger prove.yml push path filter. Do not bypass gates or rewrite tag. Keep Sol Immediato. No Jellyfin interference.
+
+## Historical checkpoint (superseded release status)
+
 # Active checkpoint — beta.23 final audit batch 6 (21 Dec 2026)
 
 - Branch: `chatgpt/beta23-correzioni`; base `40b5a2cd8754b12747a9f8d47388f74b3d33d59f`; last verified code parent `9127b4c0702277dd45010fa8f2b77adfc0fa21db`. Published beta.22 unchanged; candidate source version 1.8.0-beta.23. Batch 6 closes reviewed coordination paths with timer admission/cancellation fix and candidate notes; new CI pending.

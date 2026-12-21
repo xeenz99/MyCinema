@@ -24,7 +24,6 @@ Beta.24 replaced unpublished beta.23; original tag preserved. Corrective finding
 |---|---|---|
 | 24.01 | Home flashes on Continue Watching addition/removal; not reproduced on subsequent automatic update; keep open | P2 |
 | 24.14 | PC Home / Appena arrivati: visible flash when playback progress bar updates for currently playing film (The Avengers reported); related to 24.01 but distinct trigger. Update progress in place without rebuilding cards/carousel; preserve scroll/focus; regression for repeated progress updates. Session 3, coordinate with Home 2.0. | P2 |
-| 24.15 | Watched movie cleanup: The Avengers (2012) marked watched in Jellyfin and MyCinema, file still present. Verify configured cleanup eligibility, trigger, delay, scheduler, active playback locks and deletion errors; fix confirmed defect and add isolated synthetic-file regressions for eligible completion, exclusions, active playback and retry. Never delete live media during tests. Session 9, before release. | P1 |
 | 24.02 | Appena arrivati carousel arrow background artifact switches sides at opposite scroll extremes; arrow navigation, not mouse hover | P2 |
 | 24.03 | Episode progress bar disappears on switching episodes in either direction; actual resume position retained | P2 |
 | 24.04 | Mark season watched button misaligned at half-width desktop | P2 |

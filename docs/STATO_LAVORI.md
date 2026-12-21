@@ -1,3 +1,11 @@
+# Active checkpoint — beta.24 published (2026-12-21)
+
+- Release: [v1.8.0-beta.24](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.24), candidate `198ed809fb370e318097af5a9c9d2ab307c91429` on main. Replacement for unpublished beta.23; original tag preserved. Only release notes, allowlist and version changed.
+- Mandatory [full push CI 50849081725](https://github.com/xeenz99/MyCinema/actions/runs/50849081725): 12/12 successful. [Release CI 50852712080](https://github.com/xeenz99/MyCinema/actions/runs/50852712080): verification and publication both successful. Release log confirms official apksigner and pinned beta.22 certificate; APK SHA-256 `10ab15bdd7ceeef22fc2844e8657ed2939b61a3275d3f481df50410ebe0bf502`. User confirmed backup before release; no independent fresh backup inspection. No gate weakened.
+- Pending: physical acceptance PC/Android/web and TV sync, shared tests once; deferred deeper security audit after corrective release. No installation or Jellyfin interference without consent. Next: user-authorized physical collaudo using NOVITA.md; record off-test bugs and resume unfinished test. Local worktree not accessible. Preserve Sol Immediato.
+
+## Prior release recovery record
+
 # Active checkpoint — beta.23 release recovery (21 Dec 2026)
 
 - Main candidate `b5f7b7921c4001cbca8891dba0acc78984f2c0be`: fast-forward merged; mandatory [push CI 50846406268](https://github.com/xeenz99/MyCinema/actions/runs/50846406268) and [full CI 50846687071](https://github.com/xeenz99/MyCinema/actions/runs/50846687071) each 12/12 successful. Other push checks 50846406090, 50846406176, 50846406404 successful. Both full-run package artifacts present with archive digests; exact release package verification not completed. Official real APK regression passed. Allowlist approved and updated; V2 signer output regression fixed.

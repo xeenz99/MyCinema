@@ -510,6 +510,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
         sbloccati = False
         confermati = False
         for v in attivita.get("visti", []):
+            data_visione = (v.get("ultima_visione") if _revisione_storico(d) and _istante(v.get("ultima_visione")) is not None else v.get("data")) or "jellyfin"
             if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
                 serie = nome_serie(v)
                 k, e = catalogo.chiave(serie), _ep(v["stagione"], v["episodio"])
@@ -520,14 +521,14 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                 sbloccati = sbloccati or sbloccato
                 voce = d["serie"].setdefault(k, {"nome": serie, "episodi": {}})
                 if e not in voce["episodi"]:
-                    voce["episodi"][e] = v.get("data") or "jellyfin"
+                    voce["episodi"][e] = data_visione
                     nuovi += 1
                 elif sbloccato:
                     nuovi += 1
                 for chiave in {catalogo.chiave(n) for n in nomi}:
                     nota = (d["serie"].get(chiave) or {}).get("episodi", {})
                     if nota.get(e) in DA_MANO:
-                        nota[e] = v.get("data") or "jellyfin"
+                        nota[e] = data_visione
                         confermati = True
             elif v["tipo"] == "film":
                 k = catalogo.chiave(v["titolo"])
@@ -542,10 +543,10 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                     del d["reset_film"][k]
                     sbloccati = True
                 if k not in d["film"]:
-                    d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data") or "jellyfin"}
+                    d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": data_visione}
                     nuovi += 1
                 elif d["film"][k].get("data") in DA_MANO:
-                    d["film"][k]["data"] = v.get("data") or "jellyfin"
+                    d["film"][k]["data"] = data_visione
                     confermati = True
         conflitto_prima = d.get("conflitto_inventario", False)
         tolti = _tolti_da_jellyfin(d, attivita, indice)

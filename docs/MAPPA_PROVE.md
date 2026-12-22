@@ -91,3 +91,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Q25.07 generated browser clip decode baseline alone and concurrent memory copy, frame/drop/wait/stall counters; pending CI; actual concurrent disk/network streaming remains open.
 
 - Q25.07 concurrent temporary disk copy worker during generated browser playback; SHA256 verified, pending CI.
+
+- Q25.07 disk workload CI 51037993185 failed before fixture execution due to local import shadowing; corrected module imports, validation pending.

@@ -1,6 +1,7 @@
 """Schermate della nuova grafica (prova su GitHub): una libreria finta, il server interno e Edge senza finestra
 che fotografa ogni pagina. Uso: python prove/foto_web.py cartella_uscita"""
 import glob
+import hashlib
 import html
 import json
 import os
@@ -13,6 +14,8 @@ import threading
 import time
 import traceback
 import urllib.request
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
@@ -802,12 +805,6 @@ def verifica_impostazioni_dom():
         esiti["q25_cambio_lingua"] = cambio
         # Q25.07: actual browser video decode, isolated generated clip.
         # Baseline only: no arbitrary performance thresholds or live media.
-        import threading
-        import hashlib
-        import time
-        import tempfile
-        from pathlib import Path
-        from concurrent.futures import ThreadPoolExecutor
         with tempfile.TemporaryDirectory(prefix="q25-video-copy-") as directory:
             source = Path(directory) / "source.bin"
             target = Path(directory) / "target.bin"

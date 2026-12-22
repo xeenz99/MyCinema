@@ -259,9 +259,13 @@ def prova_rivalidazione_prima_di_ogni_file():
                 mock.patch.object(pulizia_visti, "salva"):
             liberati, falliti = pulizia_visti.cancella(voci, False, cartella, verifica=verifica)
         assert controlli == [str(a), str(b)]
-        assert liberati == 7 and not a.exists()
+        if os.name == "nt":
+            assert liberati == 0 and a.read_bytes() == b"fixture"
+            assert len(falliti) == 2
+        else:
+            assert liberati == 7 and not a.exists()
+            assert len(falliti) == 1 and falliti[0][0] == voci[1]
         assert b.read_bytes() == b"fixture"
-        assert len(falliti) == 1 and falliti[0][0] == voci[1]
 
 
 def prova_file_sostituito_non_cancellato():
@@ -295,7 +299,10 @@ def prova_compagni_non_verificati_restano():
         with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti, "salva"):
             liberati, falliti = pulizia_visti.cancella([voce], False, cartella,
                                                        verifica=lambda v: nullcontext(True))
-        assert liberati == 5 and not falliti and not p.exists()
+        if os.name == "nt":
+            assert liberati == 0 and len(falliti) == 1 and p.read_bytes() == b"video"
+        else:
+            assert liberati == 5 and not falliti and not p.exists()
         assert s.read_bytes() == b"sub"
     assert not pulizia_visti._data_verificabile("jellyfin")
     assert not pulizia_visti._data_verificabile(None)
@@ -318,7 +325,31 @@ def prova_residui_storico_revisionato_conservati():
         assert p.read_bytes() == b"nuovo sottotitolo"
 
 
+def prova_isolamento_handle_windows():
+    if os.name != "nt":
+        return
+    import json
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / "film.mkv"
+        p.write_bytes(b"originale")
+        identita = pulizia_visti.identita_file(p)
+        q = Path(pulizia_visti._isola_windows(str(p), identita))
+        assert not p.exists() and q.read_bytes() == b"originale"
+        manifesto = json.loads((q.parent / "manifesto.json").read_text(encoding="utf-8"))
+        assert manifesto["origine"] == str(p)
+        p.write_bytes(b"sostituto")
+        try:
+            pulizia_visti._isola_windows(str(p), identita)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Handle obsoleto accettato")
+        assert p.read_bytes() == b"sostituto" and q.read_bytes() == b"originale"
+
+
 if __name__ == "__main__":
+    prova_isolamento_handle_windows()
     prova_residui_storico_revisionato_conservati()
     prova_compagni_non_verificati_restano()
     prova_file_sostituito_non_cancellato()

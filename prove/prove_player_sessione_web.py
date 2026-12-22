@@ -988,6 +988,7 @@ window.addEventListener("load", async () => { try {
         app = (web / "app.js").read_text(encoding="utf-8")
         a = app.index("const VOCI_PRINCIPALI = new Set(")
         codice = app[a:app.index("if (!contenitoreMisuraMobile()) setInterval(aggiornaStato", a)]
+        codice += app[app.index("function sistemaStato("):app.index("async function aggiornaStato(")]
         interno = (web / "index.html").read_text(encoding="utf-8")
         interno = interno.replace('<link rel="stylesheet" href="/app.css">', "<style>" + (web / "app.css").read_text(encoding="utf-8") + "</style>")
         self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
@@ -1046,11 +1047,23 @@ window.addEventListener("load", async () => {
       if (!$("#foglio-altro").hidden || document.activeElement !== altro) errori.push("Esc non chiude o perde il fuoco");
     }
     if (document.documentElement.scrollWidth > innerWidth) errori.push("scorrimento orizzontale");
+    // The Jellyfin status is either fully readable or a dot with its name kept for tooltips: never half a word.
+    $("#stato").innerHTML = '<span class="pillola pillola-jellyfin ok" title="Jellyfin acceso"><span class="punto"></span><span class="pillola-testo">Jellyfin acceso</span></span>';
+    sistemaStato();
+    const stato = $("#stato").getBoundingClientRect();
+    if (stato.width) {
+      const pillola = $(".pillola-jellyfin").getBoundingClientRect(), punto = $(".pillola-jellyfin .punto").getBoundingClientRect();
+      if (pillola.right > stato.right + 1 || punto.width < 6 || punto.right > stato.right) errori.push("stato di Jellyfin tagliato");
+      if (innerWidth >= 1400 && $("#stato").classList.contains("stretto")) errori.push("stato di Jellyfin senza nome con spazio disponibile");
+      if ($(".cerca-veloce").getBoundingClientRect().width < 100) errori.push("ricerca troppo stretta con Jellyfin");
+      const campana = $("#campana").getBoundingClientRect();
+      if (pillola.right > campana.left + 1) errori.push("Jellyfin sotto la campanella");
+    }
   } catch (e) { errori.push(String(e)); }
   parent.postMessage({larghezza: innerWidth, errori}, "*");
 });
 </script>""")
-        larghezze = [1920, 1440, 1381, 1200, 1101, 1000, 861, 860, 641, 640, 390]
+        larghezze = [1920, 1440, 1424, 1400, 1381, 1300, 1200, 1101, 1000, 861, 860, 641, 640, 390]
         pagina = ('<!doctype html><meta charset="utf-8"><pre id="esito">NON ESEGUITO</pre><script>const esiti={};'
                   'addEventListener("message",e=>{esiti[e.data.larghezza]=e.data.errori;'
                   'document.querySelector("#esito").textContent="ESITO"+JSON.stringify(esiti)+"FINE";});</script>'

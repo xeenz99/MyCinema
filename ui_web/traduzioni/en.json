@@ -1084,6 +1084,7 @@
   "web.genre_reset_filters": "Reset filters",
   "web.genre_discover": "Discover",
   "web.genre_no_other_titles": "No other titles found for this genre.",
+  "web.season_count_one": "1 season",
   "web.season_count": "{count} seasons",
   "web.all_seasons": "All seasons ({count})",
   "web.fewer_seasons": "Show fewer seasons",

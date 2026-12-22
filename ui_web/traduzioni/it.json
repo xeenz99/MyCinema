@@ -1084,6 +1084,7 @@
   "web.genre_reset_filters": "Azzera filtri",
   "web.genre_discover": "Da scoprire",
   "web.genre_no_other_titles": "Nessun altro titolo trovato per questo genere.",
+  "web.season_count_one": "1 stagione",
   "web.season_count": "{count} stagioni",
   "web.all_seasons": "Tutte le stagioni ({count})",
   "web.fewer_seasons": "Mostra meno stagioni",

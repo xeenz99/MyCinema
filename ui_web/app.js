@@ -240,7 +240,7 @@ function metaTitolo(t) {
   if (t.voto) parti.push(`<span class="voto"><span class="voto-stella">★</span><span>${esc(t.voto)}</span></span>`);
   if (t.anno) parti.push(`<span>${esc(t.anno)}</span>`);
   const nSt = Array.isArray(t.stagioni) ? t.stagioni.length : t.stagioni;
-  if (t.tipo !== "film" && nSt) parti.push(`<span>${tr("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
+  if (t.tipo !== "film" && nSt) parti.push(`<span>${nSt === 1 ? tr("web.season_count_one", "1 season") : tr("web.season_count", "{count} seasons").replace("{count}", nSt)}</span>`);
   if (t.rete) parti.push(`<span>${esc(t.rete)}</span>`);
   if (t.durata) parti.push(`<span>${Math.floor(t.durata / 60) ? Math.floor(t.durata / 60) + " h " : ""}${t.durata % 60} min</span>`);
   for (const g of (t.generi || []).slice(0, 3)) parti.push(`<a class="chip" href="#/genere/${encodeURIComponent(g)}" aria-label="${tr("web.see_all_titles_for", "See all titles for {genre}").replace("{genre}", esc(g))}">${esc(g)}</a>`);
@@ -3489,6 +3489,13 @@ async function sincronizzaLingua(codice) {
 
 // ------------------------------------------------------------------ stato in alto
 let richiestaStato = false;
+/* Se lo stato non ci sta intero, di Jellyfin resta il pallino colorato: il nome è nel suggerimento e per i lettori di schermo. */
+function sistemaStato() {
+  const stato = $("#stato");
+  if (!stato) return;
+  stato.classList.remove("stretto");
+  if (stato.scrollWidth > stato.clientWidth + 1) stato.classList.add("stretto");
+}
 async function aggiornaStato() {
   if (richiestaStato) return;
   richiestaStato = true;
@@ -3498,7 +3505,8 @@ async function aggiornaStato() {
     const parti = [];
     for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
-    parti.push(`<span class="pillola ${s.jellyfin ? "ok" : ""}"><span class="punto"></span>${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}</span>`);
+    const jellyfin = `${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}`;
+    parti.push(`<span class="pillola pillola-jellyfin ${s.jellyfin ? "ok" : ""}" title="${esc(jellyfin)}"><span class="punto"></span><span class="pillola-testo">${jellyfin}</span></span>`);
     const html = parti.join("");
     if ($("#stato").dataset.html !== html) {   // ridisegno solo se cambia (niente lampeggi)
       $("#stato").dataset.html = html;
@@ -3507,6 +3515,7 @@ async function aggiornaStato() {
     }
     window.segnaCampana?.(s.notifiche);
     if (window.controllaAvvisoAggiornamento) controllaAvvisoAggiornamento(s.aggiornamento);
+    sistemaStato();   // per ultimo: conta anche l'avviso di aggiornamento
   } catch (e) { /* il programma si sta chiudendo o non risponde */ }
   finally { richiestaStato = false; }
 }
@@ -3927,6 +3936,7 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 if (!contenitoreMisuraMobile()) setInterval(aggiornaStato, 8000);
+if (window.ResizeObserver) new ResizeObserver(sistemaStato).observe($("#testata"));
 let ultimaRevisioneVisione = null, richiestaVisione = false;
 async function controllaVisione() {
   if (document.hidden || PLAYER || richiestaVisione || !["home", "serie"].includes(rotta().pagina)) return;

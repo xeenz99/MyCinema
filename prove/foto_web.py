@@ -829,6 +829,25 @@ def verifica_impostazioni_dom():
                     v for fase in ("conDati", "senzaDati") for v in (fuori_linea.get(fase) or {"assente": False}).values()), fuori_linea
         finally:
             invia_frame(ws, json.dumps({"id": 210, "method": "Emulation.clearDeviceMetricsOverride"}))
+        # Owner finding on beta.25: posters keep 2:3 and the featured backdrop shows most of its height, top included.
+        try:
+            for larghezza, altezza in ((390, 844), (1000, 700), (1440, 900), (1920, 1019)):
+                invia_frame(ws, json.dumps({"id": 218, "method": "Emulation.setDeviceMetricsOverride",
+                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
+                misure = cdp_eval(ws, 219, """(async () => {
+                  for(let i=0;i<160 && !($('.hero-slide.attiva .hero-img') && $('.card-continua > .imm'));i++) await new Promise(ok=>setTimeout(ok,50));
+                  const img=$('.hero-slide.attiva .hero-img'), era=img.classList.contains('locandina');
+                  img.classList.remove('locandina');
+                  const r=img.getBoundingClientRect(), hero=$('.hero').getBoundingClientRect(), y=parseFloat(getComputedStyle(img).backgroundPositionY);
+                  const intera=Math.max(r.height, r.width*9/16);
+                  const esito={larghezza:innerWidth, vista:r.height/intera, sopra:(intera-r.height)*y/100/intera, bordo:Math.abs(r.right-hero.right),
+                    copertine:$$('.card-continua > .imm').map(e=>{const q=e.getBoundingClientRect(); return q.height/q.width;})};
+                  img.classList.toggle('locandina', era); return esito;
+                })()""")
+                assert misure["larghezza"] == larghezza and misure["copertine"] and all(1.47 <= x <= 1.53 for x in misure["copertine"]), misure
+                assert larghezza == 390 or (misure["vista"] >= .6 and misure["sopra"] <= .06 and misure["bordo"] <= 2), misure
+        finally:
+            invia_frame(ws, json.dumps({"id": 220, "method": "Emulation.clearDeviceMetricsOverride"}))
         # 24.09: online seasons are selectable, read only; a late answer never replaces the current season.
         online = cdp_eval(ws, 204, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

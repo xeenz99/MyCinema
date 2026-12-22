@@ -320,12 +320,14 @@ def _isola_windows(percorso, identita, *, ripristino=None):
                 os.fsync(f.fileno())
         else:
             destinazione = os.path.abspath(ripristino)
+        if os.path.lexists(destinazione):
+            raise FileExistsError(destinazione)
         nome = destinazione.encode("utf-16-le")
         class Rinomina(ctypes.Structure):
-            _fields_ = [("ReplaceIfExists", wintypes.BOOL), ("RootDirectory", wintypes.HANDLE),
+            _fields_ = [("ReplaceIfExists", ctypes.c_ubyte), ("RootDirectory", wintypes.HANDLE),
                         ("FileNameLength", wintypes.DWORD), ("FileName", ctypes.c_wchar * 1)]
         offset = Rinomina.FileName.offset
-        buf = ctypes.create_string_buffer(max(ctypes.sizeof(Rinomina), offset + len(nome)))
+        buf = ctypes.create_string_buffer(max(ctypes.sizeof(Rinomina), offset + len(nome) + 2))
         info = Rinomina.from_buffer(buf)
         info.ReplaceIfExists = False
         info.RootDirectory = None

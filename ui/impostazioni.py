@@ -108,6 +108,8 @@ class PaginaImpostazioni(ctk.CTkFrame):
         interruttore(dx, "", self.cestino, command=lambda: impostazioni.imposta("pulizia_cestino",
                                                                              self.cestino.get())).pack()
 
+        bottone(dx, "Gestisci quarantena", self._gestisci_quarantena, primario=False, width=170).pack(pady=(6, 0))
+
         sezione(area, "Aggiornamenti").grid(row=9, column=0, sticky="w", pady=(14, 4))
         dx = riquadro(10, f"Versione {VERSIONE}", f"Gli aggiornamenti arrivano da github.com/{aggiornamenti.repo() or '…'} "
                                                  "e si installano da soli dopo la tua conferma.")
@@ -152,6 +154,51 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "Apri pagina", lambda: webbrowser.open(f"https://github.com/{aggiornamenti.repo()}"),
                 primario=False, width=120).pack()
 
+
+    def _gestisci_quarantena(self):
+        from tkinter import messagebox
+        from core import pulizia_visti
+        from ui.pagine_media import cartella_media
+        w = ctk.CTkToplevel(self.app)
+        w.title("Quarantena MyCinema")
+        w.geometry("700x480")
+        w.transient(self.app)
+        area = ctk.CTkScrollableFrame(w)
+        area.pack(fill="both", expand=True, padx=12, pady=12)
+
+        def mostra():
+            for figlio in area.winfo_children():
+                figlio.destroy()
+            radice = cartella_media()
+            voci = pulizia_visti.inventario_quarantena_windows(radice) if radice else []
+            totale = sum(v.get("dimensione", 0) for v in voci)
+            etichetta(area, "Spazio occupato verificato: " + pulizia_visti.gb(totale), TXT, 14).pack(anchor="w")
+            for voce in voci:
+                riga = ctk.CTkFrame(area)
+                riga.pack(fill="x", pady=4)
+                etichetta(riga, voce.get("origine", voce["cartella"]), TXT, 12, wraplength=480).pack(anchor="w")
+                if not voce["verificata"]:
+                    etichetta(riga, "Voce non verificabile: nessuna operazione consentita", DIM, 12).pack(anchor="w")
+                    continue
+                bottone(riga, "Ripristina", lambda v=voce: azione(v, False), width=110).pack(side="left", padx=4)
+                bottone(riga, "Elimina definitivamente", lambda v=voce: azione(v, True), width=180).pack(side="left", padx=4)
+
+        def azione(voce, elimina):
+            if not messagebox.askyesno("Quarantena MyCinema",
+                    ("Eliminare definitivamente? " if elimina else "Ripristinare? ") + voce["origine"],
+                    parent=w, default="no"):
+                return
+            try:
+                if elimina:
+                    liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True)
+                    messagebox.showinfo("MyCinema", "Spazio liberato: " + pulizia_visti.gb(liberati), parent=w)
+                else:
+                    pulizia_visti.recupera_quarantena_windows(voce["cartella"])
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                messagebox.showerror("MyCinema", str(exc), parent=w)
+            mostra()
+
+        mostra()
 
     def _aggiorna_menu_profili(self, selezionato=None):
         from core import profili

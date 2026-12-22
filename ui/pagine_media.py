@@ -1656,7 +1656,8 @@ def cancella_in_automatico(app, stop=None):
 
 def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import identificazioni, pulizia_visti, streaming
+    from core import identificazioni, pulizia_visti, streaming, visti, profili
+    from contextlib import contextmanager
     if stop is not None and stop.is_set():
         return
     imp = impostazioni.carica()
@@ -1673,6 +1674,10 @@ def _cancella_in_automatico(app, stop=None):
         return
     app._pulizia_in_attesa = False
     try:
+        contesto = profili.contesto_attivo()
+        storico = visti.carica(rigorosa=True)
+        if storico.get("conflitto_inventario"):
+            return
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
                                                          subito=imp.get("cancella_finiti") == "subito")
@@ -1689,8 +1694,23 @@ def _cancella_in_automatico(app, stop=None):
     # La preferenza potrebbe essere cambiata mentre il disco veniva letto.
     if not impostazioni.carica().get("auto_cancella", True):
         return
+    @contextmanager
+    def verifica(voce):
+        with profili.mantieni_attivo(), visti._blocco:
+            try:
+                ammessa = (profili.contesto_attivo() == contesto
+                           and visti.carica(rigorosa=True) == storico
+                           and not storico.get("conflitto_inventario")
+                           and impostazioni.carica().get("auto_cancella", True)
+                           and not getattr(app, "guardando", False)
+                           and not getattr(app, "gioco", False))
+            except (OSError, ValueError, RuntimeError, TypeError):
+                ammessa = False
+            yield ammessa
+
     liberati, falliti = pulizia_visti.cancella(
-        voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info, stop=stop)
+        voci, imp.get("pulizia_cestino", True), cartella_media(), logging.info, stop=stop,
+        verifica=verifica)
     if stop is not None and stop.is_set():
         return
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]

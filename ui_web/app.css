@@ -2237,4 +2237,4 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .freccia.sx, .freccia.dx { background: none; }
 .freccia svg { box-sizing: content-box; width: 24px; height: 24px; padding: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(7, 7, 11, .8); }
 .freccia:hover svg { background: #26262f; }
-.scorri.senza-animazione > .card { animation: none; }
+.pagina.senza-animazione, .scorri.senza-animazione > .card, .griglia.senza-animazione > .card { animation: none; }

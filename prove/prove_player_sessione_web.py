@@ -787,12 +787,15 @@ window.addEventListener("load", async () => { try {
   scorri.scrollTo({left:300, behavior:"instant"});
   prima[3].focus({preventScroll:true});
   contenuto.scrollTo({top:260, behavior:"instant"});
+  const x0 = scorri.scrollLeft, y0 = contenuto.scrollTop;   // scroll snapping may adjust the requested values
+  verifica(x0 > 100 && y0 > 100 && document.activeElement === prima[3], "condizioni iniziali: " + [x0, y0]);
   let mutazioni = 0;
   const spia = new MutationObserver(m => mutazioni += m.filter(x => [...x.addedNodes, ...x.removedNodes].some(n => n.nodeName === "IMG" || n.classList?.contains("card"))).length);
   spia.observe(document.body, {childList:true, subtree:true});
   const intatto = m => {
     verifica($(".fila", nuovi) === riga && schede(nuovi).filter(c => prima.includes(c)).length >= 13, m + ": schede ricreate");
-    verifica(document.activeElement === prima[3] && scorri.scrollLeft === 300 && contenuto.scrollTop === 260, m + ": fuoco o posizione persi");
+    verifica(document.activeElement === prima[3], m + ": fuoco perso");
+    verifica(Math.abs(scorri.scrollLeft - x0) <= 2 && contenuto.scrollTop === y0, m + ": posizione persa " + [x0, scorri.scrollLeft, y0, contenuto.scrollTop]);
     verifica(schede(nuovi).every(c => getComputedStyle(c).animationName === "none"), m + ": animazione riavviata");
   };
   // Repeated progress of the film being played, including the first one that creates the bar.
@@ -811,7 +814,7 @@ window.addEventListener("load", async () => { try {
   elenco = [film(99), ...elenco.slice(0, 13)];
   aggiornaFilaHome(nuovi, "nuovi", elenco);
   verifica(schede(nuovi).length === 14 && schede(nuovi)[0].textContent.includes("Film 99") && schede(nuovi)[4] === prima[3] && !prima[13].isConnected, "arrivo e uscita errati");
-  verifica(document.activeElement === prima[3] && contenuto.scrollTop === 260, "arrivo: fuoco o pagina persi");
+  verifica(document.activeElement === prima[3] && contenuto.scrollTop === y0, "arrivo: fuoco o pagina persi");
   verifica(getComputedStyle(schede(nuovi)[5]).animationName === "none", "arrivo: animazione riavviata");
   aggiornaFilaHome(nuovi, "nuovi", [elenco[2], elenco[0], elenco[1]]);
   verifica(schede(nuovi).map(c => $(".titolo", c).textContent).join() === "Film 1,Film 99,Film 0" && $(".conta", nuovi).textContent === "3", "ordine o conteggio errati");
@@ -891,13 +894,14 @@ window.addEventListener("load", async () => { try {
   verifica($(".cc-etichetta",serie).textContent === "Resume 14:32" && $(".cc-etichetta",film).textContent === "Resume 1:02:03", "minuto di ripresa errato");
   verifica($(".cc-ep b",serie).textContent === "60%" && $(".cc-serie b",serie).textContent === "34%" && !$(".cc-serie",film), "avanzamenti errati");
   verifica(!$(".t b",serie), "titolo non protetto");
+  document.getAnimations().forEach(a => a.finish());   // the entry animation scales the card
   // Geometry: artwork beside the text, every action fully inside the card and reachable.
   for (const card of [serie, film]) {
     const c = card.getBoundingClientRect(), i = $(".imm",card).getBoundingClientRect(), t = $(".cc-corpo",card).getBoundingClientRect();
     verifica(i.right <= t.left + 1 && i.height >= c.height - 4 && i.width > 80, "copertina non affiancata");
     for (const b of $$("button",card)) {
       const r = b.getBoundingClientRect(), sotto = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
-      verifica(r.width >= 40 && r.height >= 40 && r.left >= t.left && r.right <= c.right && r.bottom <= c.bottom && b.contains(sotto), "pulsante tagliato o coperto: " + b.className);
+      verifica(r.width >= 40 && r.height >= 40 && r.left >= t.left && r.right <= c.right && r.bottom <= c.bottom && b.contains(sotto), "pulsante tagliato o coperto: " + [b.className, r.left, r.top, r.width, r.height, c.right, c.bottom, t.left, sotto?.className]);
     }
   }
   // Progress and minute update in place.

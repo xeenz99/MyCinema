@@ -457,6 +457,38 @@ const FILE_HOME = {
 };
 let refreshHomeInCorso = false;
 const firmeFileHome = new Map();
+function aggiornaFilaHome(radice, chiave, elementi) {
+  const firma = JSON.stringify(elementi);
+  if (firma === firmeFileHome.get(chiave)) return;
+  if (chiave === "continua" && aggiornaSoloAvanzamentoContinua(radice, elementi, firmeFileHome.get(chiave))) {
+    firmeFileHome.set(chiave, firma);
+    return;
+  }
+  const y = contenuto.scrollTop;
+  const x = $(".scorri", radice)?.scrollLeft || 0;
+  const attivo = document.activeElement;
+  const avevaFocus = radice.contains(attivo);
+  const ancora = avevaFocus && attivo.getAttribute("href");
+  const comando = avevaFocus && attivo.getAttribute("data-guarda");
+  const menu = avevaFocus && attivo.dataset?.menuContinua && JSON.parse(attivo.dataset.menuContinua).link;
+  const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
+    : attivo.classList.contains("dx") ? ".freccia.dx" : "");
+  $(".fila", radice)?._scollegaFila?.();
+  const firmaPrima = firmeFileHome.get(chiave);
+  if (!firmaPrima || !elementi?.length || !riconciliaFila(radice, () => FILE_HOME[chiave](JSON.parse(firmaPrima)), () => FILE_HOME[chiave](elementi)))
+    radice.innerHTML = FILE_HOME[chiave](elementi);
+  collegaFile(radice);
+  const scorrimento = $(".scorri", radice);
+  if (scorrimento) scorrimento.scrollTo({ left: x, behavior: "instant" });
+  if (avevaFocus && !(attivo.isConnected && document.activeElement === attivo)) {
+    const nuovo = $$("a[href], button[data-guarda]", radice).find(el =>
+      (ancora && el.getAttribute("href") === ancora) || (comando && el.getAttribute("data-guarda") === comando));
+    const altro = menu && $$("[data-menu-continua]", radice).find(el => JSON.parse(el.dataset.menuContinua).link === menu);
+    (nuovo || altro || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
+  }
+  contenuto.scrollTo({ top: y, behavior: "instant" });
+  firmeFileHome.set(chiave, firma);
+}
 // ---- aggiornamento di una riga senza ricrearla: restano le stesse schede, cambia solo ciò che è diverso.
 // Si confrontano il disegno di prima e quello nuovo, così le modifiche fatte dal vivo (copertina di ripiego,
 // filtro, scheda in attesa) non vengono scambiate per dati cambiati.
@@ -511,38 +543,6 @@ function riconciliaFila(radice, disegnaPrima, disegnaDopo) {
     else if (fDopo) $(".fila-intestazione", riga)?.after(fDopo);
   }
   return true;
-}
-function aggiornaFilaHome(radice, chiave, elementi) {
-  const firma = JSON.stringify(elementi);
-  if (firma === firmeFileHome.get(chiave)) return;
-  if (chiave === "continua" && aggiornaSoloAvanzamentoContinua(radice, elementi, firmeFileHome.get(chiave))) {
-    firmeFileHome.set(chiave, firma);
-    return;
-  }
-  const y = contenuto.scrollTop;
-  const x = $(".scorri", radice)?.scrollLeft || 0;
-  const attivo = document.activeElement;
-  const avevaFocus = radice.contains(attivo);
-  const ancora = avevaFocus && attivo.getAttribute("href");
-  const comando = avevaFocus && attivo.getAttribute("data-guarda");
-  const menu = avevaFocus && attivo.dataset?.menuContinua && JSON.parse(attivo.dataset.menuContinua).link;
-  const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
-    : attivo.classList.contains("dx") ? ".freccia.dx" : "");
-  $(".fila", radice)?._scollegaFila?.();
-  const firmaPrima = firmeFileHome.get(chiave);
-  if (!firmaPrima || !elementi?.length || !riconciliaFila(radice, () => FILE_HOME[chiave](JSON.parse(firmaPrima)), () => FILE_HOME[chiave](elementi)))
-    radice.innerHTML = FILE_HOME[chiave](elementi);
-  collegaFile(radice);
-  const scorrimento = $(".scorri", radice);
-  if (scorrimento) scorrimento.scrollTo({ left: x, behavior: "instant" });
-  if (avevaFocus && !(attivo.isConnected && document.activeElement === attivo)) {
-    const nuovo = $$("a[href], button[data-guarda]", radice).find(el =>
-      (ancora && el.getAttribute("href") === ancora) || (comando && el.getAttribute("data-guarda") === comando));
-    const altro = menu && $$("[data-menu-continua]", radice).find(el => JSON.parse(el.dataset.menuContinua).link === menu);
-    (nuovo || altro || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
-  }
-  contenuto.scrollTo({ top: y, behavior: "instant" });
-  firmeFileHome.set(chiave, firma);
 }
 // Live position updates must not recreate cards or reload decoded thumbnails.
 function aggiornaSoloAvanzamentoContinua(radice, elementi, firmaPrima) {
@@ -3419,20 +3419,34 @@ function errorePagina(e) {
     <a class="b b-vetro b-piccolo" href="#/home">${tr("web.back_home", "Back to home")}</a></div></div>`;
 }
 // «Indietro» da una scheda riporta dov'eri, anche dentro le righe; scegliendo la pagina dal menu si parte dall'alto.
-let POSIZIONE_RITORNO = null, SCELTA_DAL_MENU = false;
-function ricordaPosizione(hash) {
-  POSIZIONE_RITORNO = { hash, y: contenuto.scrollTop, righe: $$(".scorri", contenuto).map(s => [s.closest("[id$='-home'], .scopri-home")?.id, s.scrollLeft]).filter(([id, x]) => id && x) };
+// Il riferimento è la scheda aperta, non i pixel: sopra possono comparire o sparire avvisi e righe.
+let POSIZIONE_RITORNO = null, SCELTA_DAL_MENU = false, ULTIMO_LINK = null;
+const rigaDi = el => el.closest("[id$='-home'], .scopri-home")?.id || "";
+function ricordaPosizione(hash, scheda) {
+  const link = ULTIMO_LINK?.isConnected && ULTIMO_LINK.getAttribute("href") === scheda ? ULTIMO_LINK : null;
+  POSIZIONE_RITORNO = { hash, scheda, y: contenuto.scrollTop, riga: link ? rigaDi(link) : "", sopra: link ? link.getBoundingClientRect().top : null,
+    righe: $$(".scorri", contenuto).map(s => [rigaDi(s), s.scrollLeft]).filter(([id, x]) => id && x) };
 }
-function ritrovaPosizione(hash, scheda) {
+function ritrovaPosizione(hash) {
   const p = POSIZIONE_RITORNO;
   POSIZIONE_RITORNO = null;
   if (!p || p.hash !== hash) return false;
+  // Le animazioni di ingresso sposterebbero le misure, e rivederle tornando indietro è solo un lampeggio.
+  $$(".pagina, .scorri, .griglia", contenuto).forEach(el => el.classList.add("senza-animazione"));
   for (const [id, x] of p.righe) $("#" + id + " .scorri")?.scrollTo({ left: x, behavior: "instant" });
-  $$("a[href]", contenuto).find(a => a.getAttribute("href") === scheda && a.tabIndex >= 0)?.focus({ preventScroll: true });
   contenuto.scrollTo({ top: p.y, behavior: "instant" });
+  const link = p.sopra === null ? null : $$("a[href]", contenuto).find(a => a.getAttribute("href") === p.scheda && a.tabIndex >= 0 && rigaDi(a) === p.riga);
+  if (link) {
+    link.focus({ preventScroll: true });
+    contenuto.scrollTo({ top: contenuto.scrollTop + link.getBoundingClientRect().top - p.sopra, behavior: "instant" });
+  }
   return true;
 }
-document.addEventListener("click", ev => { SCELTA_DAL_MENU = ev.target instanceof Element && !!ev.target.closest("#barra a, #foglio-altro a"); }, true);
+document.addEventListener("click", ev => {
+  const link = ev.target instanceof Element ? ev.target.closest("a[href]") : null;
+  SCELTA_DAL_MENU = !!link?.closest("#barra, #foglio-altro");
+  if (link && contenuto.contains(link)) ULTIMO_LINK = link.tabIndex >= 0 ? link : $$("a[href]", link.closest(".card") || link).find(a => a.tabIndex >= 0) || link;
+}, true);
 
 async function vai({ ridisegna = false } = {}) {
   PAGINA_T = Date.now();
@@ -3455,7 +3469,7 @@ async function vai({ ridisegna = false } = {}) {
   const daDettaglio = /^#\/(film|serie|titolo|persona)\//.test(precedente);
   if (dettaglio && !daDettaglio) {
     ritornoDettaglio = precedente;
-    if (!ridisegna) ricordaPosizione(precedente);
+    if (!ridisegna) ricordaPosizione(precedente, hash);
   }
   const riprendiPosizione = !dettaglio && daDettaglio && !SCELTA_DAL_MENU;
   SCELTA_DAL_MENU = false;
@@ -3504,7 +3518,7 @@ async function vai({ ridisegna = false } = {}) {
   else if (pagina === "genere") await paginaGenere(arg.split("?")[0]);
   else await paginaHome();
   if (location.hash !== hash || REVISIONE_ROTTA !== revisione || stessoGenere) return;
-  if (riprendiPosizione && ritrovaPosizione(hash || "#/home", precedente)) return;
+  if (riprendiPosizione && ritrovaPosizione(hash || "#/home")) return;
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
   if (titolo && !ridisegna) {

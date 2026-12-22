@@ -683,22 +683,23 @@ def verifica_impostazioni_dom():
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await pausa(50); } throw new Error("attesa scaduta: "+nome); };
           const casa=()=>attendi(()=>location.hash==='#/home' && $('#film-home .card') && $('.hero h1'),'home');
           const scheda=()=>attendi(()=>$('.scheda-indietro') && $('.scheda-info h1'),'scheda');
-          const alto=()=>Math.round(contenuto.scrollTop);
+          const alto=()=>Math.round(contenuto.scrollTop), dove=href=>{const a=$$('#scopri-libreria a.card').find(x=>x.getAttribute('href')===href).getBoundingClientRect(); return [Math.round(a.top),Math.round(a.left)];};
           const prepara=async ()=>{
+            const riga=await attendi(()=>$('#scopri-libreria .scorri'),'libreria');
             await pausa(700);
-            const riga=$('#film-home .scorri'); riga.style.width='420px';
-            riga.scrollTo({left:150,behavior:'instant'});
-            contenuto.scrollTo({top:900,behavior:'instant'});
-            await pausa(60);
-            const link=$$('#film-home a.card[href^="#/film/"]').at(-1);
-            return {y:alto(), href:link.getAttribute('href'), link};
+            riga.scrollTo({left:200,behavior:'instant'});
+            contenuto.scrollTo({top:contenuto.scrollTop+riga.getBoundingClientRect().top-innerHeight/3,behavior:'instant'});
+            await pausa(400);
+            const link=$$('a.card',riga).find(a=>{const r=a.getBoundingClientRect(); return r.left>200 && r.right<innerWidth-80;});
+            const href=link.getAttribute('href');
+            return {punto:dove(href), href, link, scorso:alto()};
           };
           try {
             location.hash='#/home'; await casa();
             for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()]]){
               const p=await prepara(); p.link.click(); await scheda(); esito[nome+'Scheda']=alto();
               torna(); await casa(); await pausa(400);
-              esito[nome]=[p.y,alto(),document.activeElement?.getAttribute('href')===p.href];
+              esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
             }
             const p=await prepara(); p.link.click(); await scheda();
             $('#barra a[data-pagina="home"]').click(); await casa(); await pausa(400);
@@ -721,8 +722,8 @@ def verifica_impostazioni_dom():
         print("Home return and bell:", json.dumps(ritorno))
         assert ritorno and not ritorno.get("errore"), ritorno
         for modo in ("pulsante", "cronologia"):
-            prima, dopo, fuoco = ritorno[modo]
-            assert prima > 300 and abs(prima - dopo) <= 2 and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
+            scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
+            assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
         assert ritorno["menu"] == 0, ritorno
         assert ritorno["voci"] >= 2 and ritorno["dentro"] and ritorno["nuovePrima"] and not ritorno["nuoveDopo"], ritorno
         assert ritorno["chiusa"] and ritorno["portaAlCalendario"], ritorno

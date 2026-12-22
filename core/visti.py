@@ -74,7 +74,17 @@ def _valida_struttura_storico(d):
             or any(not isinstance(v, dict) for v in d.get("tolti_quando", {}).values())):
         raise ValueError("Registro personale dei visti non valido.")
 
-    if any(not isinstance(v, dict) for v in d.get("reset_film", {}).values()):
+    def episodio_valido(e):
+        return isinstance(e, str) and re.fullmatch(r"-?\d+x-?\d+", e) is not None
+
+    if (any(not episodio_valido(e) or not isinstance(data, str)
+            for v in d.get("serie", {}).values() for e, data in v.get("episodi", {}).items())
+            or any(not episodio_valido(e) for v in d.get("tolti", {}).values() for e in v)
+            or any(not episodio_valido(e) or not isinstance(data, str)
+                   for v in d.get("tolti_quando", {}).values() for e, data in v.items())):
+        raise ValueError("Registro episodi non valido.")
+    if any(not isinstance(v, dict) or not isinstance(v.get("quando"), str)
+           for v in d.get("reset_film", {}).values()):
         raise ValueError("Registro reset film non valido.")
 
 
@@ -128,6 +138,9 @@ def attiva_storico_indipendente(profilo_id=None):
                 raise ValueError("Registro indipendente non valido.")
         if remoto is not None:
             _valida_struttura_storico(remoto)
+            if any(not isinstance(v.get("nome"), str) or not isinstance(v.get("data"), str)
+                   for v in remoto["film"].values()):
+                raise ValueError("Registro film indipendente non valido.")
         try:
             locale = _carica_locale(profilo_id, rigorosa=True)
             _revisione_storico(locale)
@@ -137,7 +150,7 @@ def attiva_storico_indipendente(profilo_id=None):
             locale = None
         if remoto is not None:
             nuovo = remoto if locale is None else _scegli_storico(locale, remoto)
-            if nuovo is not remoto:
+            if nuovo != remoto:
                 raise ValueError("Registro indipendente arretrato: verifica necessaria.")
         else:
             if _revisione_storico(locale):

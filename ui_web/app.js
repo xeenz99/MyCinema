@@ -2441,7 +2441,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Telefono in orizzontale (schermo basso): i comandi stanno sopra il video e si nascondono da soli.
   // La classe ha effetto solo con la regola CSS per schermi bassi; sul PC non cambia niente.
   let timerComandi = null, eraNascosto = false;
-  const sovrapposti = () => matchMedia("(max-height: 560px), (min-width: 641px) and (pointer: fine)").matches || PC_PIENO;   // comandi sopra il video
+  const sovrapposti = () => matchMedia("(max-height: 560px), (min-width: 641px) and (pointer: fine)").matches || PC_PIENO
+    || (root.classList.contains("player-pc") && matchMedia("(pointer: fine)").matches);   // comandi sopra il video
   const mostraComandi = () => {
     root.classList.remove("comandi-nascosti");
     clearTimeout(timerComandi);

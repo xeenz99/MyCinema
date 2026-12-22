@@ -1914,6 +1914,15 @@ body.pc-pieno .player-web:not(.mini) .player-comandi, .player-web.player-pc:not(
     bottom: calc(var(--altezza-comandi, 112px) + 10px);
   }
 }
+/* Finestra stretta sul PC: il pannello sta sopra i comandi (anche su più righe) e il volume resta disponibile. */
+@media (min-height: 561px) {
+  .player-web.player-pc:not(.mini) .player-pannello { position: absolute; width: min(340px, calc(100% - 28px));
+    bottom: calc(var(--altezza-comandi, 112px) + 10px); max-height: calc(100% - var(--altezza-comandi, 112px) - 84px); overflow-y: auto; }
+  .player-web.player-pc:not(.mini) .player-volume { display: inline-flex; }
+}
+@media (max-width: 600px) and (min-height: 561px) {
+  .player-web.player-pc:not(.mini) .player-volume { order: 6; }
+}
 body.pc-pieno .player-web .player-comandi, body.pc-pieno .player-web .player-titolo, body.pc-pieno .player-web .player-chiudi,
 body.pc-pieno .player-web .player-riduci { transition: opacity .25s; }
 body.pc-pieno .player-web.comandi-nascosti .player-comandi, body.pc-pieno .player-web.comandi-nascosti .player-titolo,

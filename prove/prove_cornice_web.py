@@ -36,6 +36,17 @@ class ProveCornice(unittest.TestCase):
         cornice.schermo_intero.side_effect = None
         self.assertFalse(self.api.schermo_intero(True))
 
+    def test_finestra_affiancabile_a_meta_schermo(self):
+        """24.05: the minimum width must fit half of a Full HD monitor at 150% scaling."""
+        from core import ui_web
+        webview = Mock()
+        with patch.dict(sys.modules, {"webview": webview}):
+            ui_web.finestra("http://127.0.0.1/")
+        larghezza, altezza = webview.create_window.call_args.kwargs["min_size"]
+        self.assertLessEqual(larghezza, 1920 / 2 / 1.5)
+        self.assertGreaterEqual(larghezza, 390)   # smallest width covered by the responsive checks
+        self.assertGreater(altezza, 560)          # keep the full-height control layout
+
     def test_trascinamento_conserva_il_punto_iniziale(self):
         coda = []
         self.api._ui = coda.append

@@ -661,6 +661,95 @@ window.addEventListener("load", async () => { try {
                                        encoding="utf-8", errors="replace", timeout=60)
         self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout, risultato.stdout[-3000:])
 
+    def test_comandi_player_pc_visibili_a_mezza_larghezza_dom_reale(self):
+        """24.05: actual markup and CSS, one iframe viewport per width; controls and panel must be reachable."""
+        import glob
+        import json
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        web = Path(__file__).resolve().parents[1] / "ui_web"
+        app = (web / "app.js").read_text(encoding="utf-8")
+        icone = app[app.index("const PIC = {"):]
+        icone = icone[:icone.index("\n};") + 3]
+        a = app.index('  root.innerHTML = `\n    <button type="button" class="player-chiudi"')
+        struttura = app[a:app.index("  document.body.appendChild(root);", a)]
+        b = app.index('  const comandi = $(".player-comandi", root);')
+        misure = app[b:app.index("  const fmt = ", b)]
+        interno = ('<!doctype html><meta charset="utf-8"><style>' + (web / "app.css").read_text(encoding="utf-8")
+                   + "</style><script>\n" + """
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const tr = (k,f) => f, esc = x => String(x);
+""" + icone + """
+window.addEventListener("load", async () => {
+  const errori = [], nome = "Serie con un titolo piuttosto lungo · S01E02", stato = {};
+  const root = document.createElement("section");
+  root.className = "player-web player-pc";
+""" + struttura + """
+  document.body.appendChild(root);
+""" + misure + """
+  const raggiungibile = (el, etichetta) => {
+    if (!el || !el.getClientRects().length) return errori.push(etichetta + ": assente");
+    const r = el.getBoundingClientRect();
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+      return errori.push(etichetta + ": fuori vista");
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || !(hit === el || el.contains(hit) || hit.contains(el) && hit.matches("label")))
+      errori.push(etichetta + ": coperto da " + (hit && hit.className));
+  };
+  const assesta = () => new Promise(ok => setTimeout(ok, 60));
+  try {
+    $('.player-comandi [data-azione="successivo"]', root).hidden = false;
+    $('.player-comandi [data-azione="pip"]', root).hidden = false;
+    $("[data-player-tempo]", root).textContent = "1:02:03 / 2:04:05";
+    await assesta(); misuraComandi();
+    for (const n of ["play","indietro","barra","avanti","volume","ingranaggio","pip","schermo","successivo"])
+      raggiungibile($(`.player-comandi [data-azione="${n}"]`, root), n);
+    raggiungibile($("[data-player-tempo]", root), "tempo");
+    raggiungibile($(".player-chiudi", root), "chiudi");
+    raggiungibile($(".player-riduci", root), "riduci");
+    const pannello = $(".player-pannello", root);
+    $("[data-player-audio-wrap]", root).hidden = false;
+    $("[data-player-sottotitoli-wrap]", root).hidden = false;
+    pannello.hidden = false;
+    await assesta();
+    const p = pannello.getBoundingClientRect(), c = comandi.getBoundingClientRect();
+    if (p.top < 0 || p.left < 0 || p.right > innerWidth || p.bottom > c.top) errori.push("pannello fuori posto");
+    for (const el of $$("select, input, .player-pannello-voce", pannello)) {
+      el.scrollIntoView({block:"nearest"});
+      raggiungibile(el, "pannello " + (el.dataset.azione || Object.keys(el.dataset)[0]));
+    }
+    if (root.scrollTop) errori.push("il player scorre");
+    // Negative control: the same check must detect a covered control.
+    const prima = errori.length;
+    $(".player-video", root).style.cssText = "position:fixed;inset:0;z-index:99";
+    raggiungibile($('.player-comandi [data-azione="play"]', root), "controllo");
+    if (errori.length !== prima + 1) errori.push("controllo negativo inefficace"); else errori.pop();
+  } catch (e) { errori.push(String(e)); }
+  stato.osservatoreComandi?.disconnect();
+  parent.postMessage({larghezza: innerWidth, errori}, "*");
+});
+</script><body></body>""")
+        larghezze = [1440, 960, 768, 641, 624, 600, 500]
+        pagina = ('<!doctype html><meta charset="utf-8"><pre id="esito">NON ESEGUITO</pre><script>const esiti={};'
+                  'addEventListener("message",e=>{esiti[e.data.larghezza]=e.data.errori;'
+                  'document.querySelector("#esito").textContent="ESITO"+JSON.stringify(esiti)+"FINE";});</script>'
+                  + "".join(f'<iframe src="interno.html" style="display:block;border:0;width:{n}px;height:680px"></iframe>'
+                            for n in larghezze))
+        with tempfile.TemporaryDirectory() as cartella:
+            (Path(cartella) / "interno.html").write_text(interno, encoding="utf-8")
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--window-size=1500,5200", "--virtual-time-budget=8000",
+                                        f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                        "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=90)
+        self.assertIn('id="esito">ESITO', risultato.stdout, risultato.stdout[-1500:] + risultato.stderr[-1500:])
+        esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
+        self.assertEqual(esiti, {str(n): [] for n in larghezze})
+
     def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):
         node = shutil.which("node")
         if not node:

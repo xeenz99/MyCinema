@@ -1562,7 +1562,9 @@ def finestra(indirizzo):
     from core import cornice_web
     api = cornice_web.ApiFinestra()
     try:
-        w = webview.create_window(TITOLO_FINESTRA, indirizzo, width=1440, height=900, min_size=(1000, 640),
+        # 640 = metà di un monitor Full HD al 150%: con un minimo più largo la finestra affiancata
+        # sborda dal monitor e porta fuori vista i comandi di destra del player.
+        w = webview.create_window(TITOLO_FINESTRA, indirizzo, width=1440, height=900, min_size=(640, 640),
                                   background_color="#07070b", text_select=False, js_api=api)
 
         def integra():

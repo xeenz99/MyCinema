@@ -1,10 +1,15 @@
-# Active checkpoint — beta.25 sessions 0 to 8 closed in CI, session 9 part 1 of 3 closed
+# Active checkpoint — beta.25 sessions 0 to 8 closed in CI, session 9 parts 1 and 2 of 3 closed
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `0d7a83a`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
-- **Goal:** session 9 Collection and cleanup, part 1 deletion safety and history (F25.01, F25.04).
+- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `8769811`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Goal:** session 9 Collection and cleanup, part 2 identification and activity (24.16, Q25.02).
 
 ## Completed
+- Session 9 part 2 `8769811`:
+  - 24.16: release tags were already removed; the cause was the joined "Italian - English" name searched and compared as a single title. When the whole name has no match and the year is known, both halves must be exact names (or registered alternatives) of one single film of that year. Twins, missing or different year, unknown second half and two films in one name stay "to check". The shared first part written once ("Captain America - Il primo Vendicatore - The First Avenger") is supported.
+  - The library then shows the official title. Watched marks stored under the file name keep counting through a read-only alias, for every profile, without rewriting history; automatic deletion does not use the alias.
+  - Q25.02 progress: copy 0-60%, verification re-read 60-98%, conclusion 98%. The split is a fixed estimate, not a time forecast.
+  - Q25.02 rows: jobs opened inside another job on the same thread know their parent; Activity shows the innermost one. Independent jobs and every distinct error stay visible; the same error travelling outwards is shown once. A transfer that did not complete is no longer listed as successful and gives its reason, also in the job notice.
 - Session 9 part 1 `0d7a83a`:
   - F25.04 history conflict: the plain confirmation cleared the flag but the next Jellyfin reading raised it again, leaving cleanup suspended for good. The contradicted titles are now stored and listed, and the owner decides (PC only, revision and profile checked): keep them watched and mark them in Jellyfin, or remove them as a dated manual unwatch. If Jellyfin does not receive the mark, deletion is suspended again.
   - Rewatching: Jellyfin drops "watched" when a video restarts, with a newer date. It is no longer a conflict, the title stays watched and is excluded from automatic cleanup and suggestions until finished again.
@@ -29,6 +34,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
+- Session 9 part 2 full suite [51177390247](https://github.com/xeenz99/MyCinema/actions/runs/51177390247) on `8769811`: all jobs green at the first run, Android/installer skipped; new identification, Collection and Edge regressions found in the logs. The old Q25.02 diagnostics became assertions; the false-ok snapshot was replaced by a real nested job. TMDB answers are synthetic: the real provider was not queried for these titles.
 - Session 9 part 1 full suite [51173881158](https://github.com/xeenz99/MyCinema/actions/runs/51173881158) on `0d7a83a`: all jobs green, Android/installer skipped; new history, cleanup and dialog regressions found in the logs. Run [51172132863](https://github.com/xeenz99/MyCinema/actions/runs/51172132863) was dispatched by mistake on the previous documentation commit and is not evidence for this part.
 - Session 8 full suite [51169449805](https://github.com/xeenz99/MyCinema/actions/runs/51169449805) on `fac0554`: all jobs green at the first run, Android/installer skipped. Unit suite run locally before dispatch as a diagnostic (tkinter modules unavailable there).
 - Session 7 full suite [51166073427](https://github.com/xeenz99/MyCinema/actions/runs/51166073427) on `0fd6ed2`: all jobs green, Android/installer skipped. First run [51163535853](https://github.com/xeenz99/MyCinema/actions/runs/51163535853) failed one Windows test that searched the source for the old counting expression; replaced by the new expression plus a check of the number shown on screen. Edge covers late recommendations, postponed episode, midnight, immediate reopening and phone layout on the real application with synthetic data.
@@ -49,6 +55,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 
 ## Pending, already allocated to existing sessions (not certified by CI)
 - Physical acceptance: Windows restore recovery, independent backup disk, native/device checks, real Jellyfin `.ignore` behaviour. Keep automatic deletion disabled on the owner PC until accepted.
+- 24.16/Q25.02 physical check: the real Hulk file recognized with its artwork and one card; one row and a bar that waits for the end during a real Collection move between disks. A move inside the same disk is immediate and has no bar.
 - F25.01/F25.04 physical check: real quarantine restore, real Jellyfin conflict and rewatch (Jellyfin behaviour on restart taken from its known semantics, not observed on the owner server). Processed quarantine folders remain listed as unverifiable. No unattended purge. Keep automatic deletion disabled on the owner PC until accepted.
 - Libraries reached through junctions, mounted folders or reparse-tagged cloud folders are refused by quarantine (fail-closed).
 - 24.05 physical acceptance: confirm on the owner PC that all controls are visible with the window snapped to either half; the off-monitor cause is inferred from code, not observed. The integrated title bar at 640 px is not covered by CI.
@@ -67,4 +74,4 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - None for session 9. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 9 part 2: 24.16 Hulk identification with release tags and Q25.02 (progress at 100% while still finalizing, one row per transfer). Then part 3: 24.17 quality replacement and duplicates, off by default. F25.12 only if a residual gap is found. No release.
+Session 9 part 3: 24.17 quality replacement and duplicates, off by default. F25.12 only if a residual gap is found. Then session 10 integrated review and session 11 release gates. No release.

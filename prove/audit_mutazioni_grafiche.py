@@ -7,7 +7,7 @@ import sys
 import time
 
 CASES = {
-    "impostazioni": ("responsive-impostazioni", ".impostazioni-tab { min-height:1px !important; height:1px !important; padding:0 !important; }", "Layout mobile non superato (22_impostazioni_generale@"),
+    "impostazioni": ("responsive-impostazioni", ".impostazioni-tab { min-height:1px !important; height:1px !important; padding:0 !important; }", "Impostazioni: schede troppo piccole o non utilizzabili"),
     "shared": ("responsive-home", ".pagina { min-width:900px !important; }", "Layout mobile non superato (01_home@"),
     "home": ("responsive-home", "#nuovi-home .badge-coppia > .badge { display:none !important; }", "Layout mobile non superato (01_home@"),
     "catalogo": ("responsive-catalogo", ".pagina-genere .chip-generi button { display:none !important; }", "Layout mobile non superato (29_genere_dramma@"),

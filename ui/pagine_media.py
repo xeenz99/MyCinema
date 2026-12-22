@@ -1726,7 +1726,7 @@ def _cancella_in_automatico(app, stop=None):
         if stop is not None and stop.is_set():
             return
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
-        dove = "nel Cestino" if imp.get("pulizia_cestino", True) else "eliminati"
+        dove = "in quarantena" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
                               archivio(app).carica()) if stop is None or not stop.is_set() else None)
 

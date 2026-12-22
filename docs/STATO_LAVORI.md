@@ -49,3 +49,9 @@ Supersedes earlier scheduling of Q25/F25 across later sessions: complete the tes
 - Owner decision: after F25.10/11 safety validation, measure SHA-256 overhead under Q25.06 (CPU/RAM/disk I/O and redundant reads) and Q25.07 (transfer throughput and streaming priority). Optimize only with equivalent integrity/ownership checks and regression evidence; no duplicate group, no weakened gate or continuous hashing. Preserve Jellyfin priority.
 
 - F25.10/11: ownership verification now fails closed on remote hash communication errors and cancellation. CI validation and race review remain pending; no claim of closure.
+
+## Beta 25 — Real PC acceptance observations (22 Dec)
+- F25.01: owner confirms Avengers was automatically removed together with Iron Man; Avengers had been watched several hours earlier, Iron Man had just finished. Automatic removal observed, immediate timing not validated. Investigate deferred cleanup and re-evaluation triggers; do not assume causality. Isolated regression: previously watched pending movie must be re-evaluated without finishing another title.
+- Q25.02 / Collection progress: manual confirmation of The Incredible Hulk (2008), 4.9 GB, showed 100% while still running at 47–57 seconds, completed around one minute. Distinguish byte completion from finalization and terminal success; test delayed finalization and failure after bytes complete.
+- Q25.02 / activity presentation: same confirmation displayed three concurrent rows (Collection move, Collection confirmation, UI move). Investigate parent/child correlation and group related rows without hiding independent tasks or errors. Reuse existing groups, no new group count. Ordinary fixes after session 0 test preparation.
+- Related observation: manual confirmation initially refused while phone synchronization was active; owner temporarily disabled automatic sync. Test safe queue/priority behavior under existing coordinator scenarios; no live Jellyfin interference.

@@ -520,6 +520,107 @@ class ProveIdentificazione(unittest.TestCase):
                          (sid, "Titolo corretto", "1998", 5))
         self.assertEqual(visto.call_args.args[1], film[0])
 
+
+    def test_hulk_post_collection_approval_and_jellyfin_history(self):
+        # Post-approval snapshot: Collection approval alone is not a TMDB ID.
+        # Keep a real synthetic file, but never access the owner's library.
+        import copy
+        titolo = "L'incredibile Hulk - The Incredible Hulk"
+        canonico = "L'incredibile Hulk"
+        percorso = self.radice / (titolo + " (2008).mkv")
+        percorso.write_bytes(b"synthetic film bytes")
+        locale = (titolo, 2008, str(percorso))
+        a = SimpleNamespace(analisi=[], film=[locale], in_corso=False)
+        dati = Dati(SimpleNamespace(archivio_media=a))
+        dati._archivio_quando = float("inf")  # no background network lookup
+        storia = {"serie": {}, "film": {}, "tolti": {}}
+        cache = {"serie": {}, "film": {}, "non_trovati": []}
+        poster = "https://example.test/fixture-hulk.jpg"
+        item = {"Id": "fixture-jellyfin", "Type": "Movie", "Name": canonico,
+                "ProductionYear": 2008, "Path": str(percorso),
+                "UserData": {"Played": True, "LastPlayedDate": "2026-12-22T01:00:00Z"}}
+
+        def salva_cache(d):
+            cache.clear()
+            cache.update(copy.deepcopy(d))
+
+        with (patch.object(visti, "carica", return_value=storia),
+              patch.object(visti, "salva"),
+              patch.object(archivio, "carica", side_effect=lambda: copy.deepcopy(cache)),
+              patch.object(archivio, "salva", side_effect=salva_cache)):
+            prima = dati._film_breve(*locale, {}, storia)
+            self.assertFalse(prima["visto"])
+            self.assertIsNone(prima["poster"])
+            self.assertEqual(dati._non_piu_sul_pc(a, [], {}, storia)["film"], [])
+
+            # Jellyfin reports the canonical name for the very same local path.
+            voce = streaming._voce(item)
+            self.assertEqual(voce["percorso"], str(percorso))
+            self.assertEqual(visti.unisci_jellyfin({"visti": [voce]}), 1)
+            cache["film"][catalogo.chiave(canonico)] = archivio.scheda_film(
+                canonico, 2008, {"id": 1001, "immagine": poster})
+            breve = dati._film_breve(*locale, {}, storia)
+            ex = dati._non_piu_sul_pc(a, [], {}, storia)["film"]
+            # Desired-state reproduction for the ordinary correction: do not
+            # encode the observed duplicate as expected behaviour.
+            print("Hulk unverified approval:",
+                  {"single_card": not ex, "watched": breve["visto"],
+                   "poster": bool(breve["poster"]), "local_file": percorso.is_file()})
+            self.assertEqual(dati._trova_film(prima["id"]), locale)
+            self.assertTrue(visti.film_visto(storia, canonico))
+            self.assertEqual(percorso.read_bytes(), b"synthetic film bytes")
+
+    def test_hulk_verified_path_keeps_poster_history_and_distinct_film(self):
+        import copy
+        titolo = "L'incredibile Hulk - The Incredible Hulk"
+        canonico = "L'incredibile Hulk"
+        percorso = self.radice / (titolo + " (2008).mkv")
+        percorso.write_bytes(b"synthetic original")
+        locale = (titolo, 2008, str(percorso))
+        a = SimpleNamespace(analisi=[], film=[locale], in_corso=False)
+        dati = Dati(SimpleNamespace(archivio_media=a))
+        dati._archivio_quando = float("inf")
+        # A verified path association is distinct from approval of a filename.
+        identificazioni.salva("film", str(percorso), 1001, titolo, 2008)
+        metadati = {"id": 1001, "titolo": canonico, "anno": "2008",
+                    "immagine": "https://example.test/fixture-hulk.jpg",
+                    "identificazione_manuale": True}
+        info = {str(percorso): metadati}
+        storia = {"serie": {}, "film": {}, "tolti": {}}
+        cache = {"serie": {}, "film": {}, "non_trovati": []}
+
+        def salva_cache(d):
+            cache.clear()
+            cache.update(copy.deepcopy(d))
+
+        def jellyfin(nome, anno, path, item_id):
+            return streaming._voce({"Id": item_id, "Type": "Movie", "Name": nome,
+                                   "ProductionYear": anno, "Path": str(path),
+                                   "UserData": {"Played": True, "LastPlayedDate": "2026-12-22T01:00:00Z"}})
+
+        with (patch.object(visti, "carica", return_value=storia),
+              patch.object(visti, "salva"),
+              patch.object(archivio, "carica", side_effect=lambda: copy.deepcopy(cache)),
+              patch.object(archivio, "salva", side_effect=salva_cache)):
+            altro = jellyfin("Hulk", 2003, self.radice / "other.mkv", "other")
+            self.assertEqual(visti.unisci_jellyfin({"visti": [altro]}), 1)
+            self.assertFalse(dati._film_breve(*locale, info, storia)["visto"])
+            vista = jellyfin(canonico, 2008, percorso, "fixture")
+            self.assertEqual(vista["titolo"], titolo)
+            self.assertEqual(vista["percorso"], str(percorso))
+            self.assertEqual(visti.unisci_jellyfin({"visti": [vista]}), 1)
+            self.assertEqual(visti.unisci_jellyfin({"visti": [vista]}), 0)
+            breve = dati._film_breve(*locale, info, storia)
+            self.assertEqual(breve["titolo"], canonico)
+            self.assertEqual(breve["tmdb"], 1001)
+            self.assertTrue(breve["poster"])
+            self.assertTrue(breve["visto"])
+            self.assertEqual(dati._trova_film(breve["id"]), locale)
+            ex = dati._non_piu_sul_pc(a, [], info, storia)["film"]
+            self.assertEqual([x["titolo"] for x in ex], ["Hulk"])
+            self.assertEqual(percorso.read_bytes(), b"synthetic original")
+            self.assertEqual(len(storia["film"]), 2)
+
     def test_metadati_archivio_non_riusano_locandina_e_totale_di_altra_serie(self):
         precedente = {"serie": {"titolo": {"tmdb": 1, "totale": 70, "immagine": "vecchia"}}, "film": {}}
         corretta = {"tmdb": 2, "totale": 24, "immagine": None, "identificazione_manuale": True}

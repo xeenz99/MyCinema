@@ -145,6 +145,81 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.f(app)
         self.pulizia.da_cancellare_in_automatico.assert_called_once()
 
+
+    def test_f25_01_guardiano_riprende_senza_nuovo_titolo(self):
+        # Execute the real nested guardian branch, not merely a source string.
+        import threading
+        from core import streaming
+        ramo, = [n for n in ast.walk(funzione("avvia_guardiano_streaming"))
+                 if isinstance(n, ast.If) and "_pulizia_in_attesa" in ast.unparse(n.test)]
+        stop = threading.Event()
+        app = SimpleNamespace(guardando=True, after=MagicMock())
+        film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
+        self.preferenze["cancella_finiti"] = "subito"
+        self.pulizia.da_cancellare_in_automatico.return_value = [film]
+        self.pulizia.cancella.return_value = (1, [])
+        self.f(app)
+        self.assertTrue(app._pulizia_in_attesa)
+        ciclo = compile(ast.Module(body=[ramo], type_ignores=[]), "guardiano", "exec")
+        contesto = {"app": app, "modo": "guarda", "stop": stop, "logging": logging,
+                    "cancella_in_automatico": self.f}
+        with patch.object(streaming, "aggiorna_librerie") as aggiorna:
+            exec(ciclo, contesto)
+            self.pulizia.cancella.assert_not_called()
+            app.guardando = False
+            contesto["modo"] = None
+            stop.set()
+            exec(ciclo, contesto)
+            self.pulizia.cancella.assert_not_called()
+            stop.clear()
+            exec(ciclo, contesto)
+            self.assertFalse(app._pulizia_in_attesa)
+            self.pulizia.cancella.assert_called_once()
+            self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+            aggiorna.assert_called_once_with([(film["percorso"], "Deleted")])
+            exec(ciclo, contesto)
+            self.pulizia.cancella.assert_called_once()
+
+    def test_f25_01_preferenza_web_rivalutazione_senza_nuova_visione(self):
+        # Exercise the actual settings action in isolation. Detect whether
+        # changing the setting alone arms the existing guardian retry.
+        sorgente = ast.parse((RADICE / "core" / "ui_web_pagine.py").read_text(encoding="utf-8"))
+        classe = next(n for n in sorgente.body if isinstance(n, ast.ClassDef) and n.name == "Pagine")
+        metodo = next(n for n in classe.body if isinstance(n, ast.FunctionDef) and n.name == "a_imposta")
+        imposta = MagicMock(side_effect=lambda k, v: self.preferenze.update({k: v}))
+        spazio = {"impostazioni": SimpleNamespace(imposta=imposta, carica=lambda: dict(self.preferenze))}
+        exec(compile(ast.Module(body=[metodo], type_ignores=[]), "impostazioni_web", "exec"), spazio)
+        app = SimpleNamespace(guardando=False, after=MagicMock(), _pulizia_in_attesa=False)
+        pagina = SimpleNamespace(app=app)
+        film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
+        self.pulizia.da_cancellare_in_automatico.side_effect = (
+            lambda cartella, avanti, subito=False: [film] if subito else [])
+        self.pulizia.cancella.return_value = (1, [])
+        self.f(app)
+        self.pulizia.cancella.assert_not_called()
+        self.assertEqual(spazio["a_imposta"](pagina, {"chiave": "cancella_finiti", "valore": "subito"}),
+                         {"ok": True})
+        imposta.assert_called_once_with("cancella_finiti", "subito")
+        self.assertEqual(self.preferenze["cancella_finiti"], "subito")
+        # Give the real guardian a free-PC cycle, without a new watched title.
+        from core import streaming
+        import threading
+        ramo, = [n for n in ast.walk(funzione("avvia_guardiano_streaming"))
+                 if isinstance(n, ast.If) and "_pulizia_in_attesa" in ast.unparse(n.test)]
+        ciclo = compile(ast.Module(body=[ramo], type_ignores=[]), "guardiano", "exec")
+        pending = app._pulizia_in_attesa
+        with patch.object(streaming, "aggiorna_librerie"):
+            exec(ciclo, {"app": app, "modo": None, "stop": threading.Event(),
+                         "logging": logging, "cancella_in_automatico": self.f})
+        # Ordinary defect evidence, not a passing assertion of automatic retry.
+        print("F25.01 preference change scheduling:",
+              {"pending": pending, "scheduled": app.after.called,
+               "reevaluated": self.pulizia.da_cancellare_in_automatico.call_count > 1,
+               "cleanup": self.pulizia.cancella.called})
+        if self.pulizia.cancella.called:
+            self.pulizia.cancella.assert_called_once()
+            self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+
     def test_il_guardiano_la_fa_partire(self):
         sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")
         self.assertIn('if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)

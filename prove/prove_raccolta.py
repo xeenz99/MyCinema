@@ -1397,7 +1397,45 @@ sys.exit(74)
             assert os.listdir(dest) == [os.path.basename(v["destinazione"])]
 
 
+
+def prova_f25_02_dimensione_non_dimostra_qualita():
+    # A bigger or smaller version is not evidence of equivalent streams,
+    # edition or a safe upgrade. Existing collision protection must hold.
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest = os.path.join(d, "download"), os.path.join(d, "libreria")
+        os.makedirs(sorg)
+        os.makedirs(dest)
+        rel = "Film fixture (2008).mkv"
+        da, a = os.path.join(sorg, rel), os.path.join(dest, rel)
+        originale = b"original video and unique tracks"
+        with open(a, "wb") as f:
+            f.write(originale)
+        v = {"rel": rel, "originale": rel, "nuovo": rel, "tipo": "film",
+             "stato": raccolta.media.SICURO, "motivo": ""}
+        for candidato in (b"short", b"different edition" * 100):
+            with open(da, "wb") as f:
+                f.write(candidato)
+            with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg}]), \
+                    patch.object(raccolta, "nuovi", return_value={sorg: {rel: (len(candidato), da)}}), \
+                    patch.object(raccolta.media, "verifica_nomi", return_value=[v]), \
+                    patch.object(raccolta.catalogo, "correzioni", return_value={"conferma": set()}), \
+                    patch.object(raccolta.tmdb, "attivo", return_value=True), \
+                    patch.object(raccolta.tmdb, "cerca_film", return_value={"id": 1001}), \
+                    patch.object(raccolta.tmdb, "dettagli_film", return_value={"durata": 120}), \
+                    patch.object(raccolta.analisi_video, "durata_minuti", return_value=120):
+                pronti, dubbi = raccolta.esamina(dest, {"fatti": {}, "ignorati": []})
+            assert not pronti and len(dubbi) == 1
+            assert dubbi[0]["stato"] == raccolta.media.CONTROLLARE
+            assert not dubbi[0].get("gia_presente")
+            assert not raccolta.trasferisci(dubbi[0], log=lambda _: None)
+            with open(a, "rb") as f:
+                assert f.read() == originale
+            with open(da, "rb") as f:
+                assert f.read() == candidato
+
+
 if __name__ == "__main__":
+    prova_f25_02_dimensione_non_dimostra_qualita()
     prova_arresto_improvviso_dopo_pubblicazione()
     prova_arresto_improvviso_copia_e_prepubblicazione()
     prova_snapshot_finalizzazione_attivita()
@@ -1445,4 +1483,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("47 prove Raccolta superate")
+    print("48 prove Raccolta superate")

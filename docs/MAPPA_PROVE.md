@@ -56,3 +56,7 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.01: `prove_pulizia_rimandata.py` covers cleanup preference change during playback, protected candidate exclusion, identification-move blocking and explicit retry, and disabling cleanup during scan. Automatic scheduling/resumption still pending; CI validation pending.
 
 - F25.01 additional archive/identification-lock busy tests: no deletion while blocked, explicit retry, diagnostic pending flag; automatic resumption not established.
+
+- Hulk post-Collection fixture: `prove_identificazione_tmdb.py` exercises Jellyfin movie path conversion, watched history, live/archive card projection and verified manual TMDB association; diagnostic for unverified bilingual duplicate, positive verified association and separate 2003 film. Synthetic bytes only.
+- F25.01: `prove_pulizia_rimandata.py` executes the real guardian retry branch (active, stopped, resumed, repeated cycle) and the actual web preference action followed by a free-PC guardian cycle; preference-triggered automatic retry remains diagnostic.
+- F25.02: `prove_raccolta.py` checks different-sized colliding films with same mocked TMDB identity/duration remain pending and both byte sequences survive direct transfer attempts; actual stream/edition comparison pending.

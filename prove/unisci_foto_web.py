@@ -205,8 +205,13 @@ def errori_controlli_impostazioni(dati):
     return []
 
 
-def errori_controlli_raggiungibili(dati):
+def errori_controlli_raggiungibili(dati, nome=None):
     errori = []
+    misure = dati.get('misurePixel', {})
+    richiesti = {"03_serie": {".scheda-indietro": 1, ".scheda-info .azioni .b": 1}, "04_film": {".scheda-indietro": 1, ".scheda-info .azioni .b": 1}, "30_serie_lunga": {".scheda-indietro": 1, ".scheda-info .azioni .b": 1}, "11_consigliati": {".schede button": 3}}
+    for selettore, minimo in richiesti.get(nome, {}).items():
+        if len(misure.get(selettore, [])) < minimo:
+            errori.append(f"Controllo richiesto assente: {selettore}")
     for selettore in (".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button"):
         for controllo in dati.get("misurePixel", {}).get(selettore, []):
             if controllo.get("utilizzabile") is True and (

@@ -896,7 +896,7 @@ if MISURE:
             errori = []
             if "impostazioni_" in nome:
                 errori.extend(errori_controlli_impostazioni(dati))
-            errori.extend(errori_controlli_raggiungibili(dati))
+            errori.extend(errori_controlli_raggiungibili(dati, nome))
             if dati["overflowOrizzontale"]: errori.append("overflow orizzontale")
             if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
             if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")

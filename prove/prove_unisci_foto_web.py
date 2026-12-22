@@ -293,6 +293,12 @@ class ProveControlliImpostazioni(unittest.TestCase):
 
 
 class ProveRaggiungibilita(unittest.TestCase):
+    def test_required_inventory(self):
+        from prove.unisci_foto_web import errori_controlli_raggiungibili
+        self.assertTrue(errori_controlli_raggiungibili({}, "03_serie"))
+        self.assertTrue(errori_controlli_raggiungibili({}, "11_consigliati"))
+        self.assertFalse(errori_controlli_raggiungibili({}, "01_home"))
+
     def test_partial_overlay(self):
         from prove.unisci_foto_web import errori_controlli_raggiungibili
         control = {"utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5}

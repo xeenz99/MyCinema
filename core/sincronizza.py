@@ -7,6 +7,8 @@
 """
 
 import collections
+import hashlib
+import re
 import json
 import os
 import posixpath
@@ -83,9 +85,38 @@ def _file_registro(seriale, cartella_tel):
 def copiati_prima(seriale, cartella_tel):
     try:
         with open(_file_registro(seriale, cartella_tel), encoding="utf-8") as f:
-            return set(json.load(f))
+            dati = json.load(f)
+            return set(dati) if isinstance(dati, (list, dict)) else set()
     except Exception:
         return set()
+
+
+def _impronte_registro(seriale, cartella_tel):
+    try:
+        with open(_file_registro(seriale, cartella_tel), encoding="utf-8") as f:
+            dati = json.load(f)
+        return {k: v for k, v in dati.items()
+                if isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v)} if isinstance(dati, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _sha_locale(percorso, stop):
+    h = hashlib.sha256()
+    with open(percorso, "rb") as f:
+        while True:
+            if stop.is_set():
+                raise InterruptedError("Verifica interrotta")
+            dati = f.read(1024 * 1024)
+            if not dati:
+                return h.hexdigest()
+            h.update(dati)
+
+
+def _sha_remota(seriale, percorso, stop):
+    out = android.shell(f"sha256sum {q(percorso)}", seriale, timeout=1800, stop=stop)
+    parti = out.split()
+    return parti[0] if parti and re.fullmatch(r"[0-9a-f]{64}", parti[0]) else None
 
 
 def _salva_copiati(seriale, cartella_tel, insieme):
@@ -94,7 +125,7 @@ def _salva_copiati(seriale, cartella_tel, insieme):
     temporaneo = percorso + ".tmp"
     try:
         with open(temporaneo, "w", encoding="utf-8") as f:
-            json.dump(sorted(insieme), f, ensure_ascii=False)
+            json.dump(insieme if isinstance(insieme, dict) else sorted(insieme), f, ensure_ascii=False, sort_keys=True)
             f.flush()
             os.fsync(f.fileno())
         os.replace(temporaneo, percorso)
@@ -261,7 +292,14 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     if stop.is_set():
         raise InterruptedError("Sincronizzazione interrotta durante la scansione remota.")
     tel_id = android.id_stabile(seriale, stop=stop)  # uguale via cavo e via Wi-Fi
-    nostri = copiati_prima(tel_id, cartella_tel)
+    impronte = _impronte_registro(tel_id, cartella_tel)
+    nostri = set(impronte)
+    def salva_registro():
+        _salva_copiati(tel_id, cartella_tel, impronte)
+
+    def proprieta(rel):
+        attesa = impronte.get(rel)
+        return bool(attesa and _sha_remota(seriale, cartella_tel + '/' + rel, stop) == attesa)
     tutti_pc = list(locali)
     ordine = None
     if prossimi:   # sul telefono solo i prossimi episodi da vedere e i film non visti
@@ -288,15 +326,16 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
         if stop.is_set():
             break
-        if not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+        if not proprieta(rel) or not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
             log(f"  ! cancellazione non confermata: {rel}")
             continue
         visti_tolti += 1
         nostri.discard(rel)
+        impronte.pop(rel, None)
         remoti.pop(rel, None)
         log(f"  – già visto, tolto dal telefono: {rel}")
     if visti_via:
-        _salva_copiati(tel_id, cartella_tel, nostri)
+        salva_registro()
 
     # Size alone cannot establish identity. Copy the actual source instead of
     # renaming a potentially unrelated remote file.
@@ -400,17 +439,21 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 if _dimensione_remota(strada, temp, stop=stop) != dim:
                     raise RuntimeError("Copia incompleta sul telefono")
                 # adb può terminare senza restituire l'errore del comando remoto.
+                impronta = _sha_locale(locale, stop)
+                if _sha_remota(strada, temp, stop) != impronta:
+                    raise RuntimeError("Impronta della copia non verificata")
                 # Never overwrite a destination that appeared after the scan.
                 # Existing managed paths retain the previous replacement behavior.
                 comando = (f"mv -f {q(temp)} {q(finale)} && echo completato"
-                           if rel in nostri and rel in remoti else
+                           if rel in nostri and rel in remoti and proprieta(rel) else
                            f"mv -n {q(temp)} {q(finale)} && [ ! -e {q(temp)} ] && echo completato")
                 esito = android.shell(comando, strada, stop=stop)
                 if esito.strip() != "completato":
                     raise RuntimeError("Il telefono non ha confermato il salvataggio")
                 with blocco:
                     nostri.add(rel)
-                    _salva_copiati(tel_id, cartella_tel, nostri)
+                    impronte[rel] = impronta
+                    salva_registro()
                     copiati += 1
                     fatti_byte += dim
                     per_strada[strada] += dim
@@ -464,13 +507,14 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     for rel in da_togliere if not stop.is_set() and copiati == len(da_copiare) and not non_ci_stanno and not collisioni else []:
         if stop.is_set():
             break
-        if not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+        if not proprieta(rel) or not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
             log(f"  ! cancellazione non confermata: {rel}")
             continue
         nostri.discard(rel)
+        impronte.pop(rel, None)
         tolti += 1
         log(f"  – tolto dal telefono: {rel}")
-    _salva_copiati(tel_id, cartella_tel, nostri)
+    salva_registro()
 
     # avvisa Android (galleria, VLC…) che ci sono file nuovi
     android.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {q('file://' + cartella_tel)}",

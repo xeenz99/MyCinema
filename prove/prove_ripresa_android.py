@@ -11,6 +11,8 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.remoti = {"esterno.part": 4, "prova.bin.part": 7}
         self.comandi = []
         self.registro = set()
+        self.impronte = {}
+        self.hash = 'a' * 64
         self.conferma = True
 
         def sostituisci(modulo, nome, **opzioni):
@@ -21,7 +23,13 @@ class ProveRipresaAndroid(unittest.TestCase):
         sostituisci(sincronizza, "elenco_locale", return_value={"prova.bin": (8, "sorgente")})
         sostituisci(sincronizza, "elenco_remoto", return_value=self.remoti)
         sostituisci(sincronizza, "copiati_prima", return_value=self.registro)
-        sostituisci(sincronizza, "_salva_copiati")
+        sostituisci(sincronizza, "_impronte_registro", return_value=self.impronte)
+        sostituisci(sincronizza, "_sha_locale", return_value=self.hash)
+        self.sha_remota = sostituisci(sincronizza, "_sha_remota", return_value=self.hash)
+        def salva(seriale, cartella, dati):
+            self.registro.clear()
+            self.registro.update(dati)
+        sostituisci(sincronizza, "_salva_copiati", side_effect=salva)
         sostituisci(sincronizza, "_limite", return_value=None)
         sostituisci(sincronizza.android, "id_stabile", return_value="simulato")
         sostituisci(sincronizza.android, "shell", side_effect=self.comando)
@@ -71,6 +79,7 @@ class ProveRipresaAndroid(unittest.TestCase):
         dim = 1024 * 1024
         self.remoti["altro.bin"] = dim
         self.registro.add("altro.bin")
+        self.impronte["altro.bin"] = self.hash
         self.dimensione.return_value = dim
         with patch.object(sincronizza, "elenco_locale", return_value={"prova.bin": (dim, "sorgente")}):
             self.copia.side_effect = OSError("copy failed")
@@ -84,6 +93,7 @@ class ProveRipresaAndroid(unittest.TestCase):
     def test_unconfirmed_mirror_deletion_preserves_registry(self):
         self.remoti["vecchio.bin"] = 8
         self.registro.add("vecchio.bin")
+        self.impronte["vecchio.bin"] = self.hash
         with patch.object(sincronizza, "elenco_locale", return_value={}):
             result = self.avvia()
         self.assertEqual(result["tolti"], 0)
@@ -93,6 +103,7 @@ class ProveRipresaAndroid(unittest.TestCase):
     def test_confirmed_mirror_deletion_updates_registry(self):
         self.remoti["vecchio.bin"] = 8
         self.registro.add("vecchio.bin")
+        self.impronte["vecchio.bin"] = self.hash
         def shell(cmd, *args, **kwargs):
             if cmd.startswith("rm -f '/prova/vecchio.bin'"):
                 self.remoti.pop("vecchio.bin")
@@ -116,6 +127,7 @@ class ProveRipresaAndroid(unittest.TestCase):
         from core import telefono_scelta
         self.remoti.update({"prova.bin": 8, "privato.bin": 8})
         self.registro.add("prova.bin")
+        self.impronte["prova.bin"] = self.hash
         with patch.object(telefono_scelta, "da_togliere", return_value=["prova.bin", "privato.bin"]):
             result = self.avvia(togli_visti=True)
         self.assertEqual(result["tolti"], 0)
@@ -127,6 +139,7 @@ class ProveRipresaAndroid(unittest.TestCase):
         from core import telefono_scelta
         self.remoti["prova.bin"] = 4
         self.registro.add("prova.bin")
+        self.impronte["prova.bin"] = self.hash
         def shell(cmd, *args, **kwargs):
             if cmd.startswith("rm -f '/prova/prova.bin'"):
                 self.remoti.pop("prova.bin")
@@ -138,6 +151,29 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertEqual(result["tolti"], 1)
         self.assertNotIn("prova.bin", self.registro)
         self.copia.assert_not_called()
+
+    def test_manual_replacement_preserved(self):
+        self.remoti["vecchio.bin"] = 8
+        self.impronte["vecchio.bin"] = self.hash
+        self.registro.add("vecchio.bin")
+        self.sha_remota.return_value = "b" * 64
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            self.assertEqual(self.avvia()["tolti"], 0)
+        self.assertIn("vecchio.bin", self.registro)
+        self.assertFalse(any(cmd.startswith("rm ") for cmd in self.comandi))
+
+    def test_legacy_path_not_authorized(self):
+        self.remoti["vecchio.bin"] = 8
+        self.registro.add("vecchio.bin")
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            self.assertEqual(self.avvia()["tolti"], 0)
+        self.assertFalse(any(cmd.startswith("rm ") for cmd in self.comandi))
+
+    def test_wrong_copy_hash_not_published(self):
+        self.sha_remota.return_value = "b" * 64
+        self.assertEqual(self.avvia()["copiati"], 0)
+        self.assertFalse(any(cmd.startswith("mv ") for cmd in self.comandi))
+        self.assertFalse(self.impronte)
 
 if __name__ == "__main__":
     unittest.main()

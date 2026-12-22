@@ -299,7 +299,12 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
 
     def proprieta(rel):
         attesa = impronte.get(rel)
-        return bool(attesa and _sha_remota(seriale, cartella_tel + '/' + rel, stop) == attesa)
+        if not attesa or stop.is_set():
+            return False
+        try:
+            return _sha_remota(seriale, cartella_tel + '/' + rel, stop) == attesa
+        except (OSError, RuntimeError):
+            return False
     tutti_pc = list(locali)
     ordine = None
     if prossimi:   # sul telefono solo i prossimi episodi da vedere e i film non visti

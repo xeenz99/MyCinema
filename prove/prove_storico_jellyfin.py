@@ -646,6 +646,19 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.b = visti.profili.crea("Fixture B", "b", "b")["id"]
         visti.profili.imposta_attivo(self.a)
 
+    def test_ripresa_film_identita_ambigua(self):
+        visti.segna_film("Film fixture", True, 2008,
+                         data="2026-12-22T09:00:00Z")
+        voce = {"tipo": "film", "titolo": "Film fixture",
+                "ultima_visione": "2026-12-22T08:00:00Z"}
+        self.assertFalse(visti.ripresa_ammessa(voce))
+        self.assertFalse(visti.ripresa_ammessa(dict(voce, anno=2008)))
+        self.assertTrue(visti.ripresa_ammessa(dict(voce, anno=2018)))
+        self.assertTrue(visti.ripresa_ammessa(dict(voce, anno=2008,
+                              ultima_visione="2026-12-22T10:00:00Z")))
+        visti.segna_film("Film fixture", False, 2008)
+        self.assertFalse(visti.ripresa_ammessa(voce))
+
     def test_ripristino_windows_simulato_storico_e_inventario(self):
         from pathlib import Path
         from core import catalogo, pulizia_visti

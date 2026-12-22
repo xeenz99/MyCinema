@@ -63,3 +63,6 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 
 - F25.01: guardian cycles with actual Collection/phone coordinator reservations and subsequent release, diagnostic scheduling flags; pending cleanup disabled before retry must perform no deletion.
 - F25.02: real generated MKV collision fixtures (downgrade, missing audio language, different edition tag) inspected via ffprobe; both files must survive. Explicit skip if ffmpeg/ffprobe missing; application stream comparison not yet implemented.
+
+- F25.03: `prove_passaggio_episodio.py` integrates real seek destination, audio handler, failed close/retry with same position/sequence, next episode and detached-player completion (simulated network/media).
+- F25.04: `prove_storico_jellyfin.py` combines actual activity import and history merge across server unavailable, incomplete NextUp and complete recovery; pending manual mark and canonical resume checked. CI pending.

@@ -117,6 +117,52 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertTrue(all(c.kwargs["rigoroso"] for c in elementi.call_args_list))
                 non_visti.assert_not_called()
 
+    def test_f25_04_riavvio_con_marcatura_locale_pendente(self):
+        from types import SimpleNamespace
+        from ui.pagine_media import Archivio
+        manuale = {"serie": {"animediprova": {"nome": "Anime di prova",
+                                             "episodi": {"1x1": "manuale"}}},
+                   "film": {}, "tolti": {}}
+        ghost = streaming._voce(episodio("vecchia-ripresa", False))
+        prima = {"continua": [ghost], "prossimi": [], "visti": []}
+        archivio = SimpleNamespace(attivita=prima)
+        confermato = dict(episodio("nuovo-visto", True), IndexNumber=2)
+        ripresa = dict(episodio("nuova-ripresa", False), IndexNumber=3,
+                       UserData={"Played": False, "PlaybackPositionTicks": 470000000})
+        non_confermato = streaming._voce(episodio("manuale-pendente", False))
+        with patch.object(streaming.profili, "contesto_attivo", return_value=("profilo-di-prova", 1)), \
+                patch.object(streaming, "in_esecuzione", return_value=False) as online, \
+                patch.object(streaming, "_stati_visione",
+                             return_value=[streaming._voce(confermato)]) as inventario, \
+                patch.object(streaming, "_non_visti", return_value=[non_confermato]), \
+                patch.object(visti, "carica", return_value=manuale), \
+                patch.object(visti, "salva") as salva:
+            self.assertEqual(Archivio._leggi_jellyfin(archivio), 0)
+            self.assertIs(archivio.attivita, prima)
+            inventario.assert_not_called()
+            salva.assert_not_called()
+            online.return_value = True
+            # Server is back, but NextUp is not ready yet: do not publish partial data.
+            with patch.object(identificazioni, "progressi_da_ripristinare", return_value=[]), \
+                    patch.object(streaming, "_elementi",
+                              side_effect=[[ripresa], RuntimeError("NextUp unavailable")]):
+                self.assertEqual(Archivio._leggi_jellyfin(archivio, solo_lettura=True), 0)
+            self.assertIs(archivio.attivita, prima)
+            salva.assert_not_called()
+            self.assertEqual(manuale["serie"]["animediprova"]["episodi"], {"1x1": "manuale"})
+            # Full inventory, resume and next-up now agree. The unacknowledged
+            # manual mark must survive and the stale resume must disappear.
+            with patch.object(identificazioni, "progressi_da_ripristinare", return_value=[]), \
+                    patch.object(streaming, "_elementi", side_effect=[[ripresa], [], [ripresa], []]):
+                self.assertEqual(Archivio._leggi_jellyfin(archivio, solo_lettura=True), 1)
+                self.assertEqual(Archivio._leggi_jellyfin(archivio, solo_lettura=True), 0)
+            episodi = manuale["serie"]["animediprova"]["episodi"]
+            self.assertEqual(episodi, {"1x1": "manuale", "1x2": "jellyfin"})
+            self.assertEqual([v["id"] for v in archivio.attivita["continua"]], ["nuova-ripresa"])
+            self.assertEqual(archivio.attivita["continua"][0]["posizione_s"], 47)
+            self.assertEqual(archivio.attivita["continua"][0]["episodio"], 3)
+            salva.assert_called_once()
+
     def test_archivio_non_pubblica_attivita_se_il_registro_non_si_salva(self):
         from types import SimpleNamespace
         from ui.pagine_media import Archivio

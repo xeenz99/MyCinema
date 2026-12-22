@@ -16,9 +16,9 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
-- Session 2 selective [51138405593](https://github.com/xeenz99/MyCinema/actions/runs/51138405593) on `7430393`: piano, windows, giro (real Windows window), web 390/412/schermate, risultati green; Android/installer skipped. Eleven new regressions confirmed in the Windows log. Earlier red runs of this session: test slices including new code, one fixture focus artefact and an incomplete card geometry check, now asserted; no existing assertion weakened.
+- Session 2 full suite [51140118657](https://github.com/xeenz99/MyCinema/actions/runs/51140118657) on `c1e6842` (code `7430393`): piano, windows, giro (real Windows window), web 390/412/schermate, risultati green; Android/installer skipped. New session 1 and 2 regressions confirmed in the Windows log. The last selective run [51138405593](https://github.com/xeenz99/MyCinema/actions/runs/51138405593) covered only the final diff, so it is not cumulative evidence. Earlier red runs: test slices including new code, one fixture focus artefact; no existing assertion weakened.
 - Local rendering was used only to look at the design with synthetic data, not as acceptance.
-- Session 1 selective [51123231121](https://github.com/xeenz99/MyCinema/actions/runs/51123231121) on `e4bebfd`: piano, windows, giro, web 390/412/schermate, risultati green; Android/installer skipped. Windows log confirms the three new regressions and existing F25.03 executed. New regressions were not run against the previous code. No full suite on session 1 yet: required at integrated review.
+- Session 1 selective [51123231121](https://github.com/xeenz99/MyCinema/actions/runs/51123231121) on `e4bebfd`: piano, windows, giro, web 390/412/schermate, risultati green; Android/installer skipped. Windows log confirms the three new regressions and existing F25.03 executed. New regressions were not run against the previous code. Superseded by the session 2 full suite.
 - Selective [51118980641](https://github.com/xeenz99/MyCinema/actions/runs/51118980641) and full [51120889864](https://github.com/xeenz99/MyCinema/actions/runs/51120889864), both on `e9a43f4`: piano, windows, giro, web 390/412/schermate, risultati green; Android and installer skipped (release branch only).
 - Windows executes the real ancestor rename race with positive control, junction refusal, isolation/restore/delete and collisions. Web job executes authorization, stale/rounded identity and preference regressions; Edge executes the dialog fixture.
 - Local runs before the owner's CI-only instruction were diagnostic, not acceptance evidence. Owner rule: official tests run on GitHub Actions only.
@@ -35,4 +35,4 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - None for session 3. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 3 carousel/Home navigation: 24.01, 24.14, 24.02 and 24.06 on the new Home; add the bell browser regression. Full CI before integrated review. No release.
+Session 3 carousel/Home navigation: 24.01, 24.14, 24.02 and 24.06 on the new Home; add the bell browser regression. No release.

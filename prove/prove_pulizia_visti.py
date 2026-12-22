@@ -413,6 +413,13 @@ def prova_svuotamento_quarantena_esplicito():
         inventario = pulizia_visti.inventario_quarantena_windows(cartella)
         assert len(inventario) == 1 and inventario[0]["verificata"]
         assert inventario[0]["dimensione"] == 7
+        try:
+            pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=True, attesa=("altra voce", inventario[0]["identita"]))
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Conferma obsoleta accettata")
+        assert q.read_bytes() == b"fixture"
         for conferma in (False, None, 1):
             try:
                 pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=conferma)

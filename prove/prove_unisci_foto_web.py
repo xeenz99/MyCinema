@@ -292,5 +292,14 @@ class ProveControlliImpostazioni(unittest.TestCase):
                 self.assertTrue(errors([dict(tabs[0], **fault)] + tabs[1:]))
 
 
+class ProveRaggiungibilita(unittest.TestCase):
+    def test_partial_overlay(self):
+        from prove.unisci_foto_web import errori_controlli_raggiungibili
+        control = {"utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5}
+        data = {"misurePixel": {".scheda-indietro": [control]}}
+        self.assertFalse(errori_controlli_raggiungibili(data))
+        control["puntiHit"][1] = False
+        self.assertTrue(errori_controlli_raggiungibili(data))
+
 if __name__ == "__main__":
     unittest.main()

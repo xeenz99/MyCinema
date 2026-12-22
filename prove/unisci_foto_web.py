@@ -203,3 +203,14 @@ def errori_controlli_impostazioni(dati):
     if any(t.get("raggiungibile") is not True or t.get("puntiHit") != [True] * 5 for t in tabs):
         return ["Impostazioni: schede coperte o non raggiungibili"]
     return []
+
+
+def errori_controlli_raggiungibili(dati):
+    errori = []
+    for selettore in (".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button"):
+        for controllo in dati.get("misurePixel", {}).get(selettore, []):
+            if controllo.get("utilizzabile") is True and (
+                controllo.get("raggiungibile") is not True or controllo.get("puntiHit") != [True] * 5
+            ):
+                errori.append(f"Controllo coperto o non raggiungibile: {selettore}")
+    return errori

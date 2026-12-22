@@ -93,8 +93,8 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 
 ## Blockers/unknowns
 - Verified backup on a separate disk is an owner action on the PC, required before the tag.
-- Approved for beta.25 in `ROADMAP.md` but never allocated to sessions 0-11, so NOT included: video upscaling, picture-format modes, monetization feasibility. Owner decides the target version.
+- Video upscaling, picture-format modes and monetization feasibility were never allocated to sessions 0-11: moved to beta.26 by owner decision (23 Dec).
 - Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Check both runs and the two packages on the main commit; confirm the backup with the owner; create tag `v1.8.0-beta.25`; verify the published files; record the result on the operational branch.
+Gates passed on `afb67e0` (main): push run [51191298293](https://github.com/xeenz99/MyCinema/actions/runs/51191298293) and complete run [51191303202](https://github.com/xeenz99/MyCinema/actions/runs/51191303202), 12/12 jobs each, installer, signed APK, upgrades from 1.7.9, 1.7.14 and beta.24. Do not add commits to main before the tag. Confirm the backup with the owner; create tag `v1.8.0-beta.25`; verify the published files; record the result on the operational branch.

@@ -2234,7 +2234,8 @@ html, body { touch-action: pan-x pan-y; }
   #barra .voci > a span, #barra-altro span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   #testata { left: calc(var(--fine-menu, 360px) + 10px); padding-right: 14px; gap: 10px; }
 }
-@media (min-width: 641px) and (max-width: 860px) { .stato { display: none; } .cerca-veloce { min-width: 100px; } }
+@media (min-width: 641px) and (max-width: 1200px) { .cerca-veloce { min-width: 100px; } }
+@media (min-width: 641px) and (max-width: 860px) { .stato { display: none; } }
 @media (min-width: 641px) and (max-width: 760px) { #barra .logo { display: none; } }
 
 /* ---------------------------------------------------------------- campanella */

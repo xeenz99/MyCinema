@@ -363,6 +363,27 @@ def _verifica_quarantena_windows(cartella):
     return origine, destinazione, attuale
 
 
+def inventario_quarantena_windows(libreria):
+    """Elenca anche le voci non verificabili, senza modificare alcun file."""
+    if os.name != "nt":
+        return []
+    out = []
+    for radice, dirs, _ in os.walk(libreria, followlinks=False):
+        for nome in list(dirs):
+            if not nome.casefold().startswith(".mycinema-quarantena-"):
+                continue
+            dirs.remove(nome)
+            cartella = os.path.join(radice, nome)
+            voce = {"cartella": cartella, "verificata": False}
+            try:
+                origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+                voce.update(origine=origine, dimensione=attuale[2], verificata=True)
+            except (OSError, ValueError, TypeError, KeyError):
+                pass
+            out.append(voce)
+    return out
+
+
 def recupera_quarantena_windows(cartella):
     origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
     return _isola_windows(destinazione, attuale, ripristino=origine)

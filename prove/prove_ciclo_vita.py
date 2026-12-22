@@ -167,7 +167,7 @@ class ProvePendentiRaccolta(unittest.TestCase):
         from core import ui_web_pagine
         pending = {str(i): {"sorgente": str(i), "rel": str(i),
                            "revisione": "rev-" + str(i)} for i in range(101)}
-        page = mock.Mock()
+        page = mock.Mock(doppioni=None)
         page.lavori.in_corso.return_value = False
         with (mock.patch.object(raccolta, "stato", return_value={
                     "da_controllare": pending, "storico": [{"nuovo": "completed.mkv"}]}),

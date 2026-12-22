@@ -809,8 +809,12 @@ def verifica_impostazioni_dom():
                     location.hash='#/home'; await attendi(()=>location.hash==='#/home' && $('#film-home .card') && $('.hero h1'),'home');
                     const esito={larghezza:innerWidth};
                     for(const mantieni of [true,false]){
-                      mostraAvvisoHome(true,mantieni); contenuto.scrollTo({top:0,behavior:'instant'});
-                      await new Promise(ok=>setTimeout(ok,100));
+                      // The fixture server is online: a Home reply still in flight correctly removes the notice. Show it again.
+                      for(let i=0;i<20;i++){
+                        mostraAvvisoHome(true,mantieni); contenuto.scrollTo({top:0,behavior:'instant'});
+                        await new Promise(ok=>setTimeout(ok,100));
+                        if($('#home-connessione') && (!mantieni || $('.hero'))) break;
+                      }
                       const a=$('#home-connessione'), limite=Math.max($('#cerca-input').getBoundingClientRect().bottom,innerWidth>640?$('#barra').getBoundingClientRect().bottom:0);
                       const visibile=e=>{ const r=e.getBoundingClientRect(); return r.top>=limite && r.bottom<=innerHeight &&
                         [[.5,.5],[.1,.2],[.9,.8]].every(([x,y])=>e.contains(document.elementFromPoint(r.left+r.width*x,r.top+r.height*y))); };

@@ -718,5 +718,33 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.assertEqual(locale.read_bytes(), prima[0])
 
 
+
+    def test_audit_scritture_e_data_film(self):
+        from pathlib import Path
+        from copy import deepcopy
+        from core import catalogo
+        corrente = visti.carica()
+        copia = Path(visti._registro_indipendente(self.a))
+        locale = Path(visti._file())
+        prima = locale.read_bytes(), copia.read_bytes()
+        senza = deepcopy(corrente)
+        senza.pop("revisione_storico")
+        with self.assertRaises(ValueError):
+            visti.salva(senza)
+        alterato = deepcopy(corrente)
+        alterato["film"]["x"] = {"nome": "X", "data": None}
+        with self.assertRaises(ValueError):
+            visti.salva(alterato)
+        with self.assertRaises(ValueError):
+            visti.copia_storico_indipendente(alterato)
+        self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+        self.assertEqual(visti.copia_storico_indipendente(corrente), str(copia))
+        visti.unisci_jellyfin({"visti": [{"tipo": "film", "titolo": "Fixture",
+                                         "anno": 2008, "data": None}]})
+        self.assertEqual(visti.carica()["film"][catalogo.chiave("Fixture")]["data"], "jellyfin")
+        with self.assertRaises(ValueError):
+            visti.copia_storico_indipendente(corrente)
+
+
 if __name__ == "__main__":
     unittest.main()

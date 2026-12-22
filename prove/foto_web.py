@@ -621,6 +621,27 @@ def verifica_impostazioni_dom():
         assert clic.get("hash") == "#/impostazioni/generale" and clic.get("generaleRipristinata"), f"Hash/pannello non aggiornati: {clic}"
         assert clic.get("messaggioVuoto") and clic.get("schedeRipristinate"), f"Ricerca vuota o reset ricerca non funzionante: {clic}"
         assert clic.get("indietro") == "#/impostazioni/backup" and clic.get("backupDopoIndietro") and clic.get("stessoNodoDopoIndietro"), f"Indietro non ripristina la sezione senza rerender: {clic}"
+        # Q25.05: actual browser Tab traversal, without activating any action.
+        cdp_eval(ws, 70, """(() => {
+          document.querySelector('#cerca-impostazione').focus();
+          return true;
+        })()""")
+        percorso_focus = []
+        for passo in range(18):
+            for tipo in ("keyDown", "keyUp"):
+                invia_frame(ws, json.dumps({"id": 71, "method": "Input.dispatchKeyEvent",
+                    "params": {"type": tipo, "key": "Tab", "code": "Tab",
+                               "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9}}))
+            focus = cdp_eval(ws, 72, """(() => {
+              const e = document.activeElement;
+              return {sezione:e.dataset.sezione || "", id:e.id,
+                nascosto:!!e.closest('[hidden], [inert]'),
+                disabilitato:!!e.disabled};
+            })()""")
+            assert focus and not focus["nascosto"] and not focus["disabilitato"], focus
+            percorso_focus.append(focus)
+        print("Q25.05 keyboard traversal:", json.dumps(percorso_focus))
+        esiti["q25_tastiera"] = percorso_focus
         # Q25.04: reuse this live browser, resizing the same document via CDP.
         ridimensionamenti = []
         try:

@@ -62,7 +62,54 @@ def prova_limite_byte(cartella):
     print("OK limite byte UTF-8, evento sovradimensionato e oscuramento")
 
 
+def prova_lettura_danneggiata(cartella):
+    percorso = Path(cartella) / "danneggiato.log"
+    percorso.write_text(
+        "2026-12-14 09:30:00,000 ERROR Jellyfin\n"
+        "2026-99-14 09:31:00,000 WARNING malformed\n"
+        "2026-12-14 09:32:00,000 WARNING SQLite password=SENTINELLA\n",
+        encoding="utf-8")
+    eventi = diagnostica.errori_recenti(percorso)
+    assert any(e["livello"] == "ERROR" for e in eventi), eventi
+    assert "SENTINELLA" not in str(eventi)
+    print("F25.15 valid_after_malformed=", any(
+        e["livello"] == "WARNING" for e in eventi), flush=True)
+    assert diagnostica.errori_recenti(Path(cartella) / "missing.log") == []
+    logger = logging.getLogger()
+    handler = diagnostica.configura_log(percorso, max_bytes=256, backup_count=2)
+    try:
+        assert diagnostica.configura_log(percorso) is handler
+        assert logger.handlers.count(handler) == 1
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        barriera = threading.Barrier(2)
+        def scrivi():
+            barriera.wait(timeout=5)
+            for i in range(40):
+                logger.warning("SQLite %s password=SENTINELLA", i)
+        def leggi():
+            barriera.wait(timeout=5)
+            for _ in range(40):
+                assert "SENTINELLA" not in str(diagnostica.errori_recenti(percorso))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            lavori = [pool.submit(scrivi), pool.submit(leggi)]
+            for lavoro in lavori:
+                lavoro.result(timeout=20)
+        logger.warning("SQLite ultimo evento")
+        handler.flush()
+        assert diagnostica.errori_recenti(percorso)
+        files = list(percorso.parent.glob("danneggiato.log*"))
+        assert len(files) <= 3
+        assert all(f.stat().st_size <= 256 for f in files)
+        # The original synthetic malformed file is replaced by rotation.
+        assert all("SENTINELLA" not in f.read_text(encoding="utf-8") for f in files)
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+
+
 def main(cartella):
+    prova_lettura_danneggiata(cartella)
     prova_limite_byte(cartella)
     prova_riservatezza(cartella)
     percorso = os.path.join(cartella, "mycinema.log")

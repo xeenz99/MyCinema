@@ -75,3 +75,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.09 consigli: dismissed preference survives refreshed provider snapshot. F25.12 ripresa_android: dual-link failure and USB recovery with exact payload and registry assertions. Execution pending.
 
 - F25.13 `prove_launcher.py`: real synthetic process failure and fallback via launcher.main, profile export, original archive backup and second launch. F25.14 `prove_cornice_web.py`: synthetic Win32 monitor geometry/fullscreen placement round-trip and stale-target diagnostics. Execution pending; real installed Windows and physical DPI/monitor acceptance separate.
+
+- F25.15: prove_diagnostica malformed timestamp diagnostic, missing log, duplicate handler and concurrent rotation/read. Q25.05: foto_web actual CDP Tab traversal in settings. Execution pending; modal focus return, clipping and contrast remain open.

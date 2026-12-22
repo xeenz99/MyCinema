@@ -315,8 +315,7 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     tolti = 0
     # A revisioned completion survives an undated negative inventory. Jellyfin
     # does not supply an authoritative unwatch event with this snapshot.
-    if _revisione_storico(d):
-        return 0
+    protetto = bool(_revisione_storico(d))
     visti_jellyfin, film_visti = set(), set()
     for voce in attivita.get("visti", []):
         if voce["tipo"] == "episodio" and voce.get("stagione") is not None and voce.get("episodio") is not None:
@@ -334,8 +333,11 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
             for chiave in {catalogo.chiave(n) for n in nomi}:
                 voce = d["serie"].get(chiave)
                 if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
-                    del voce["episodi"][e]
-                    tolti += 1
+                    if protetto:
+                        d["conflitto_inventario"] = True
+                    else:
+                        del voce["episodi"][e]
+                        tolti += 1
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
             if k not in film_visti and k in d["film"] and d["film"][k].get("data") not in DA_MANO:
@@ -344,8 +346,11 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
                 if anno_storico is not None and (
                         anno_inventario is None or str(anno_storico) != str(anno_inventario)):
                     continue
-                del d["film"][k]
-                tolti += 1
+                if protetto:
+                    d["conflitto_inventario"] = True
+                else:
+                    del d["film"][k]
+                    tolti += 1
     return tolti
 
 
@@ -499,8 +504,9 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                 elif d["film"][k].get("data") in DA_MANO:
                     d["film"][k]["data"] = v.get("data") or "jellyfin"
                     confermati = True
+        conflitto_prima = d.get("conflitto_inventario", False)
         tolti = _tolti_da_jellyfin(d, attivita, indice)
-        if nuovi or tolti or sbloccati or migrati or confermati:   # niente scritture sul disco se non è cambiato niente
+        if nuovi or tolti or sbloccati or migrati or confermati or d.get("conflitto_inventario", False) != conflitto_prima:   # niente scritture sul disco se non è cambiato niente
             if profilo_id is None:
                 salva(d)
             elif valida():

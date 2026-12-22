@@ -391,7 +391,29 @@ def prova_cestino_non_ripiega_su_eliminazione():
             ricicla.assert_not_called()
 
 
+def prova_svuotamento_quarantena_esplicito():
+    if os.name != "nt":
+        return
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / "film.mkv"
+        p.write_bytes(b"fixture")
+        q = Path(pulizia_visti._isola_windows(str(p), pulizia_visti.identita_file(str(p))))
+        assert (q.parent / ".ignore").is_file()
+        for conferma in (False, None, 1):
+            try:
+                pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=conferma)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Svuotamento senza conferma")
+            assert q.read_bytes() == b"fixture"
+        assert pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=True) == 7
+        assert not q.exists()
+
+
 if __name__ == "__main__":
+    prova_svuotamento_quarantena_esplicito()
     prova_cestino_non_ripiega_su_eliminazione()
     prova_isolamento_handle_windows()
     prova_residui_storico_revisionato_conservati()

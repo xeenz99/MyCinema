@@ -144,7 +144,21 @@ const ICONE = {
   errore: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   altro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.4" stroke-linecap="round"/></svg>',
-  scopri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/></svg>',
+  scopri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-p" d="m11 3.5 2 5.5 5.5 2-5.5 2-2 5.5L9 13l-5.5-2L9 9z"/><path d="M18.5 15.5v5M16 18h5"/></svg>',
+  m_serie: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="ico-p" x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="m8 3.5 4 4 4-4"/><path d="M10.4 11.3v4.9l4.2-2.45z" fill="currentColor"/></svg>',
+  m_anime: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 4.8c3.4 1.5 15 1.5 18.4 0M5 10h14M7.5 6v14.5M16.5 6v14.5M12 6v4"/></svg>',
+  m_film: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="ico-p" x="3" y="10" width="18" height="10.5" rx="2"/><path d="M3.2 10 2.8 7.2 19.6 3l.8 3.2L5.2 10M8.2 5.9l2.7 2.6M13.3 4.6 16 7.2"/></svg>',
+  m_calendario: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="ico-p" x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.3 14.7h.01M12 14.7h.01M15.7 14.7h.01" stroke-width="2.6"/></svg>',
+  m_arrivi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8.3 8.7 12 12.4l3.7-3.7"/><path class="ico-p" d="M4 14.5h4l1.5 2.5h5l1.5-2.5h4v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>',
+  m_tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5.5M3 12.5A6.5 6.5 0 0 1 9.5 19M3 16a3 3 0 0 1 3 3"/></svg>',
+  m_scudo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-p" d="m12 3 7.5 2.8v5.6c0 4.6-3.2 8-7.5 9.6-4.3-1.6-7.5-5-7.5-9.6V5.8z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/></svg>',
+  m_riprendi: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ico-p" cx="12" cy="12" r="9"/><path d="M10 8.3v7.4l6-3.7z" fill="currentColor"/></svg>',
+  m_fiamma: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-p" d="M12 21c-3.9 0-6.7-2.7-6.7-6.4 0-3 1.9-4.7 3.2-6.5.6 1.3 1.2 2 2.1 2.5C10.4 7.5 11.5 4.6 14 3c.1 2.6 1.3 3.9 2.6 5.4 1.2 1.5 2.1 3.3 2.1 6.2 0 3.7-2.8 6.4-6.7 6.4z"/><path d="M12 21c-1.7 0-2.9-1.2-2.9-2.9 0-1.5 1.2-2.5 2.9-4.3 1.7 1.8 2.9 2.8 2.9 4.3 0 1.7-1.2 2.9-2.9 2.9z"/></svg>',
+  m_cuore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-p" d="M12 20.3C7 16.8 3.3 13.5 3.3 9.3c0-2.7 2-4.8 4.5-4.8 1.7 0 3.3.9 4.2 2.5.9-1.6 2.5-2.5 4.2-2.5 2.5 0 4.5 2.1 4.5 4.8 0 4.2-3.7 7.5-8.7 11z"/></svg>',
+  m_visto: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ico-p" cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8 5.3-6"/></svg>',
+  m_dacapo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5v5h5"/><path d="M5 10a8 8 0 1 1-.8 4.5"/></svg>',
+  m_prossimo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ico-p" d="M5 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/></svg>',
+  m_info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ico-p" cx="12" cy="12" r="9"/><path d="M12 11.2v5M12 7.9h.01"/></svg>',
   apri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
 };
 
@@ -407,7 +421,7 @@ function scheletroHome() {
 }
 function filaContinuaHome(elementi) {
   return fila(tr("web.continua_guardare", "Continua a guardare"), elementi, cardContinua,
-    { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato"), icona: ICONE.play,
+    { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato"), icona: ICONE.m_riprendi,
       filtri: filtriHome("continua", elementi) });
 }
 // Filtri delle righe della Home: compaiono solo se c'è davvero qualcosa da dividere.
@@ -435,11 +449,11 @@ function applicaStatoFila(radice, riga) {
 
 const FILE_HOME = {
   continua: filaContinuaHome,
-  uscita: elementi => fila(tr("web.in_uscita", "In uscita"), elementi, t => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") }),
-  nuovi: elementi => fila(tr("web.appena_arrivati", "Appena arrivati"), elementi, t => cardTitolo(t, { nuovo: true }), { descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") }),
-  serie: elementi => fila(tr("menu.serie_tv", "Serie TV"), elementi, t => cardTitolo(t), { tutti: "#/elenco/serie", descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") }),
-  anime: elementi => fila(tr("menu.anime", "Anime"), elementi, t => cardTitolo(t), { tutti: "#/elenco/anime", descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") }),
-  film: elementi => fila(tr("menu.film", "Film"), elementi, t => cardTitolo(t), { tutti: "#/elenco/film", descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })
+  uscita: elementi => fila(tr("web.in_uscita", "In uscita"), elementi, t => cardTitolo(t, { uscita: true }), { tutti: "#/uscite", icona: ICONE.m_calendario, descrizione: tr("web.prossime_novita", "Le prossime novità in arrivo") }),
+  nuovi: elementi => fila(tr("web.appena_arrivati", "Appena arrivati"), elementi, t => cardTitolo(t, { nuovo: true }), { icona: ICONE.m_arrivi, descrizione: tr("web.ultimi_aggiunti", "Gli ultimi titoli aggiunti alla libreria") }),
+  serie: elementi => fila(tr("menu.serie_tv", "Serie TV"), elementi, t => cardTitolo(t), { tutti: "#/elenco/serie", icona: ICONE.m_serie, descrizione: tr("web.esplora_serie", "Esplora tutte le serie disponibili") }),
+  anime: elementi => fila(tr("menu.anime", "Anime"), elementi, t => cardTitolo(t), { tutti: "#/elenco/anime", icona: ICONE.m_anime, descrizione: tr("web.animazione_storie", "Animazione e storie da scoprire") }),
+  film: elementi => fila(tr("menu.film", "Film"), elementi, t => cardTitolo(t), { tutti: "#/elenco/film", icona: ICONE.m_film, descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })
 };
 let refreshHomeInCorso = false;
 const firmeFileHome = new Map();
@@ -731,8 +745,8 @@ function avviaHero(ev) {
 let SCOPRI = null, giroScopri = 0;
 const FILE_SCOPRI = {
   consigliati: v => fila(tr("home.for_you", "Recommended for you"), v, cardScopri, { icona: ICONE.scopri, filtri: filtriHome("consigliati", v), tutti: "#/consigliati" }),
-  online: v => fila(tr("home.trending_online", "Popular online"), v, cardScopri, { descrizione: tr("home.trending_online_desc", "The most followed titles this week that are not on your PC") }),
-  libreria: v => fila(tr("home.trending_library", "Popular in your library"), v, t => cardTitolo(t), { descrizione: tr("home.trending_library_desc", "This week’s trending titles you already have, then the top rated") }),
+  online: v => fila(tr("home.trending_online", "Popular online"), v, cardScopri, { icona: ICONE.m_fiamma, descrizione: tr("home.trending_online_desc", "The most followed titles this week that are not on your PC") }),
+  libreria: v => fila(tr("home.trending_library", "Popular in your library"), v, t => cardTitolo(t), { icona: ICONE.m_cuore, descrizione: tr("home.trending_library_desc", "This week’s trending titles you already have, then the top rated") }),
 };
 function htmlScopri() {
   return Object.keys(FILE_SCOPRI).map(k => `<div id="scopri-${k}" class="scopri-home" tabindex="-1">${SCOPRI ? FILE_SCOPRI[k](SCOPRI[k] || []) : ""}</div>`).join("");
@@ -780,13 +794,13 @@ function vociMenuScheda(m) {
   const prossimo = m.successivo;
   const nomeProssimo = prossimo && sxey(prossimo.st_visuale ?? prossimo.st, prossimo.ep_visuale ?? prossimo.ep);
   return [
-    { testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
-    m.puoi_guardare && { testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
-    m.puoi_guardare && { testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
-    prossimo && { testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
+    { icona: ICONE.m_visto, testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
+    m.puoi_guardare && { icona: ICONE.m_dacapo, testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
+    m.puoi_guardare && { icona: ICONE.m_tv, testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
+    prossimo && { icona: ICONE.m_prossimo, testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
       fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
-    m.puoi_guardare && !TELEFONO && { testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
-    { testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
+    m.puoi_guardare && !TELEFONO && { icona: ICONE.m_scudo, testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
+    { icona: ICONE.m_info, testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
   ].filter(Boolean);
 }
 function apriMenuScheda(bottone) {
@@ -797,7 +811,7 @@ function apriMenuScheda(bottone) {
   const el = document.createElement("div");
   el.id = "menu-scheda"; el.className = "menu-scheda";
   el.setAttribute("role", "menu"); el.setAttribute("aria-label", m.titolo);
-  el.innerHTML = voci.map((v, i) => `<button type="button" tabindex="-1" data-i="${i}" ${v.spunta === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${v.spunta}"`}><span>${esc(v.testo)}</span>${v.spunta ? ICONE.spunta : ""}</button>`).join("");
+  el.innerHTML = voci.map((v, i) => `<button type="button" tabindex="-1" data-i="${i}" ${v.spunta === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${v.spunta}"`}>${v.icona}<span>${esc(v.testo)}</span>${v.spunta ? ICONE.spunta : ""}</button>`).join("");
   document.body.appendChild(el);
   const r = bottone.getBoundingClientRect(), q = el.getBoundingClientRect();
   el.style.left = Math.max(8, Math.min(innerWidth - q.width - 8, r.right - q.width)) + "px";

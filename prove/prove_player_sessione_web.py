@@ -921,16 +921,20 @@ window.addEventListener("load", async () => {
     if (!pc && zone[0].top < innerHeight / 2) errori.push("menu del telefono non in basso");
     if ($(".cerca-veloce").getBoundingClientRect().width < 100) errori.push("ricerca troppo stretta");
     if (altro.classList.contains("attiva") === pc) errori.push("sezione attiva segnalata nel posto sbagliato");
+    for (const k of $$("#barra a[data-pagina]")) if (!k.querySelector("svg *")) errori.push(k.dataset.pagina + ": senza icona");
     for (const k of attese) if (!$(`#barra a[data-pagina="${k}"]`).textContent.trim()) errori.push(k + ": senza nome");
-    altro.click(); await attesa();
+    altro.click();
+    // Read focus at once: the other iframes of this fixture take it away as soon as they run.
+    const fuocoNelPannello = $("#foglio-altro").contains(document.activeElement);
+    await attesa();
     const pannello = $$("#foglio-altro a").filter(x => x.getClientRects().length).map(x => x.dataset.paginaFoglio);
     const tutte = $$("#barra a[data-pagina]").map(x => x.dataset.pagina);
     if ([...new Set(attese.concat(pannello))].length !== new Set(tutte).size || !pannello.includes("impostazioni")) errori.push("pagine irraggiungibili: " + pannello);
     if (pc) {
       const r = $(".foglio-corpo").getBoundingClientRect();
       if (r.left < 0 || r.right > innerWidth || r.top < 60 || r.bottom > innerHeight) errori.push("pannello fuori vista");
-      if (!$("#foglio-altro").contains(document.activeElement)) errori.push("fuoco non nel pannello");
-      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}));
+      if (!fuocoNelPannello) errori.push("fuoco non nel pannello");
+      $("#foglio-altro a").dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}));
       if (!$("#foglio-altro").hidden || document.activeElement !== altro) errori.push("Esc non chiude o perde il fuoco");
     }
     if (document.documentElement.scrollWidth > innerWidth) errori.push("scorrimento orizzontale");

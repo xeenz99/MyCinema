@@ -1656,7 +1656,7 @@ def cancella_in_automatico(app, stop=None):
 
 def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import identificazioni, pulizia_visti, streaming, visti, profili
+    from core import identificazioni, pulizia_visti, streaming, visti, profili, backup, android
     from contextlib import contextmanager
     if stop is not None and stop.is_set():
         return
@@ -1677,6 +1677,9 @@ def _cancella_in_automatico(app, stop=None):
         contesto = profili.contesto_attivo()
         storico = visti.carica(rigorosa=True)
         if storico.get("conflitto_inventario"):
+            return
+        if backup.indipendenza_fisica(android.cartella_dati(), backup.destinazione()) is not True:
+            logging.warning("Pulizia automatica sospesa: disco backup non indipendente o non verificato")
             return
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
@@ -1703,6 +1706,7 @@ def _cancella_in_automatico(app, stop=None):
                 ammessa = (profili.contesto_attivo() == contesto
                            and visti.carica(rigorosa=True) == storico
                            and not storico.get("conflitto_inventario")
+                           and identificazioni.percorso_canonico(voce["percorso"]) not in identificazioni.percorsi_protetti()
                            and impostazioni.carica().get("auto_cancella", True)
                            and not getattr(app, "guardando", False)
                            and not getattr(app, "gioco", False))

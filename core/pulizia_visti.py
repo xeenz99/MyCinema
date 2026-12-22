@@ -325,7 +325,11 @@ def residui_serie_finite(cartella):
         return []
     riconciliate = {catalogo.chiave(n) for g in gruppi.values() for n in g["nomi"]}
     tieni = {os.path.normcase(p) for p in stato()["tieni"]}
-    d = visti.carica()
+    try:
+        d = visti.carica(rigorosa=True)
+    except (OSError, ValueError, RuntimeError, TypeError):
+        logging.warning("Pulizia residui sospesa: storico non verificabile")
+        return []
     viste = {k for k, v in (d.get("serie") or {}).items() if (v or {}).get("episodi")}
     out = []
     for gruppo in (catalogo.CARTELLA_SERIE, catalogo.CARTELLA_ANIME, "Serie"):
@@ -404,7 +408,11 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             bool(pendenti) and identificazioni.percorso_canonico(percorso) in pendenti)
 
     dormivi = sonno.titoli_recenti()
-    d = visti.carica()
+    try:
+        d = visti.carica(rigorosa=True)
+    except (OSError, ValueError, RuntimeError, TypeError):
+        logging.warning("Pulizia automatica sospesa: storico non verificabile")
+        return []
     riconciliate = {n for g in gruppi.values() for n in g["nomi"]}
     serie, _ = media.libreria(cartella)
     out = []

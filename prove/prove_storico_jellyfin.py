@@ -798,21 +798,24 @@ class ProveRegistroIndipendente(unittest.TestCase):
         from ui import pagine_media
         from types import SimpleNamespace
         from unittest.mock import patch
-        for cambio in ("reset", "profilo"):
+        for cambio in ("reset", "profilo", "cestino"):
             visti.profili.imposta_attivo(self.a)
             visti.segna_film("Film fixture", True, 2008)
             p = self.root / (cambio + ".mkv")
             p.write_bytes(b"fixture")
             voce = {"percorso": str(p), "titolo": "Film fixture"}
+            preferenze = {"auto_cancella": True, "pulizia_cestino": False}
             def candidati(*args, **kwargs):
                 if cambio == "reset":
                     visti.segna_film("Film fixture", False, 2008)
-                else:
+                elif cambio == "profilo":
                     visti.profili.imposta_attivo(self.b)
+                else:
+                    preferenze["pulizia_cestino"] = True
                 return [voce]
             with patch.object(backup, "indipendenza_fisica", return_value=True), \
                  patch.object(pagine_media, "cartella_media", return_value=str(self.root)), \
-                 patch.object(pagine_media.impostazioni, "carica", return_value={"auto_cancella": True, "pulizia_cestino": False}), \
+                 patch.object(pagine_media.impostazioni, "carica", side_effect=lambda: dict(preferenze)), \
                  patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
                  patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \
                  patch.object(identificazioni, "percorsi_protetti", return_value=set()), \

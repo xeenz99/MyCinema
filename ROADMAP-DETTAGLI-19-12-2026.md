@@ -129,7 +129,7 @@ Priorità A (storico/dati), B (multiprofilo), C (sicurezza/aggiornamenti), D (pl
 | P2.13 | Flash fine backup | E | Rinviata alla beta.21, incompleta: 61e279e; aggiornamento del solo esito backup; test Node locale verde. |
 | P2.14 | Menu Altro Android tagliato | E | Rinviata alla beta.21, incompleta: 61e279e; foglio Altro con viewport dinamica e offset barra. Android fisico pendente. |
 | P2.15 | Filtri e pulsanti mobile | E | Incompleta: 61e279e; dimensioni e wrapping filtri/pulsanti. Unificata con BUG-21.02 e assegnata integralmente alla beta.22. Verifica 390/412 e reale pendente. |
-| P4.04 | Stato delle tue serie | E | Rinviata alla beta.21, incompleta: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. |
+| P4.04 | Stato delle tue serie | E | Rinviata alla beta.21, incompleta: 61e279e; stato produttivo distinto dalla visione, griglia e progresso; test locali verdi. Beta.25 sessione 8: stato unico dalle date reali in `fac0554`, CI [51169449805](https://github.com/xeenz99/MyCinema/actions/runs/51169449805); riscontro sulla libreria reale pendente. |
 | P4.05 | Player PC uniforme | D | Rinviata alla beta.21, incompleta: d141e1b; layout sovrapposto uniforme e auto-hide; prova PC fisica/CI pendente. |
 | P5.05 | Riavvia MyCinema | E | Rinviata alla beta.21, incompleta: 61e279e; riavvio PC protetto, duplicati e verifica al momento dell'arresto; test locali verdi. |
 

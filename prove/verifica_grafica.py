@@ -80,9 +80,10 @@ def verifica_locandine(pagina, uscita, nome):
     assert prima.locator(".pronti-pc").inner_text() == "12 da vedere sul PC"
     imm = prima.locator(".imm").bounding_box()
     assert badge.bounding_box()["y"] >= imm["y"] + imm["height"]
+    # catalogue not loaded here: the last labels are the built-in fallbacks
     stati = pagina.locator(".stato-visione").all_text_contents()
     for testo, atteso in zip(stati, ["Non iniziato", "In visione", "Completato", "In visione",
-                                    "Completato", "In visione", "In pari", "In pari", "Completato"], strict=True):
+                                    "Completato", "In visione", "Caught up", "Caught up", "Completato"], strict=True):
         assert atteso in testo, (testo, atteso)
     assert pagina.locator(".stato-pc.assente").count() == 2
     assert pagina.locator(".stato-pc.parziale").count() == 1

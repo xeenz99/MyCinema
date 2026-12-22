@@ -1,10 +1,11 @@
-# Active checkpoint — beta.25 sessions 0 to 7 closed in CI, session 8 next
+# Active checkpoint — beta.25 sessions 0 to 8 closed in CI, session 9 next
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `0fd6ed2`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
-- **Goal:** session 7 calendar: P2.10, P2.11 and the calendar part of F25.05.
+- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `fac0554`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Goal:** session 8 series status: P4.04 and the status part of F25.05.
 
 ## Completed
+- Session 8 `fac0554`: one series status (ongoing, waiting for new episodes, ended, canceled, in preparation, unknown) computed in `core/media.py` from the provider status and real episode dates, without extra requests, used by calendar, details, lists and search in both languages. Providers say "returning" also between seasons: without a dated next episode and with the last one older than 21 days the show is waiting. Watch progress stays separate: a canceled show fully watched is completed, an ongoing one is "caught up" on its card too. Calendar status section grouped by status, nearest date first. Published counts and TMDB registry (P2.07) untouched. Undated announced episodes no longer risk an error in the calendar.
 - Session 7 `d9f761a`, `0fd6ed2`: calendar opens with the last data received in this app run and never waits for recommendations; updates change only what differs, keeping artwork, focus and scroll (P2.10). Phone days with nothing are narrow and single titles take one column, so several days fit; day buttons at least 44 px (P2.11). Dates: owned-series episodes airing today now appear in the "Today" cell; an analysis made before midnight no longer loses episodes that aired since; day distance uses the viewer calendar; an open page rolls over at midnight; the 30-day window is no longer cut by the 60-item limit when one series is daily.
 - Session 6 `0677b20` (24.11): Android media notification shows title, episode, artwork, duration and position with system seek, opens the app when tapped, and offers next episode when one exists. On Android 13+ the system draws buttons from the playback state and ignores rewind/fast forward, so 10 s back/forward are now custom actions (platform behaviour, not observed on the owner phone). Artwork is fetched only from the image endpoint of the configured PC, without redirects, because the request carries the session cookie. New bridge messages are optional: old app with new PC and new app with old PC keep the previous behaviour. Browser lock screen metadata now follows the automatic next episode.
 - Session 6 (24.12): the "PC not responding" notice was the first page element but kept the negative margin meant for notices below the hero, so it started under the search bar on phones and under the top menu on PC. Now below both.
@@ -23,6 +24,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
+- Session 8 full suite [51169449805](https://github.com/xeenz99/MyCinema/actions/runs/51169449805) on `fac0554`: all jobs green at the first run, Android/installer skipped. Unit suite run locally before dispatch as a diagnostic (tkinter modules unavailable there).
 - Session 7 full suite [51166073427](https://github.com/xeenz99/MyCinema/actions/runs/51166073427) on `0fd6ed2`: all jobs green, Android/installer skipped. First run [51163535853](https://github.com/xeenz99/MyCinema/actions/runs/51163535853) failed one Windows test that searched the source for the old counting expression; replaced by the new expression plus a check of the number shown on screen. Edge covers late recommendations, postponed episode, midnight, immediate reopening and phone layout on the real application with synthetic data.
 - Session 6 on `0677b20`: full suite [51159234513](https://github.com/xeenz99/MyCinema/actions/runs/51159234513) all jobs green; separate APK build [51159228608](https://github.com/xeenz99/MyCinema/actions/runs/51159228608) green (compile, sign, apksigner regression), artifact not published. Notice position verified in Edge at 390, 412, 720 and 1440 px; a local diagnostic run without the fix failed at 390 px. The notification itself has no automated device test.
 - Targeted runs measured (session question by the owner): Windows 112–187 s against 355 s in full, web and giro jobs unchanged because `app.js`/`app.css` select every web group; total wall time about the same (6–7 min, dominated by web screenshots). Practice: full run once at session end, targeted runs for intermediate or server-only corrections. No selector or workflow change.
@@ -45,6 +47,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Libraries reached through junctions, mounted folders or reparse-tagged cloud folders are refused by quarantine (fail-closed).
 - 24.05 physical acceptance: confirm on the owner PC that all controls are visible with the window snapped to either half; the off-monitor cause is inferred from code, not observed. The integrated title bar at 640 px is not covered by CI.
 - 24.03: Jellyfin resume requests are limited to the 12 most recent items per profile, so older partial episodes beyond that limit have no bar.
+- Session 8 physical check: status of the real library. The 21-day threshold is a choice, not provider data.
 - Session 7 physical check: opening time and swipe on the owner phone with the real library. P4.04 status part of F25.05 belongs to session 8. Undated announced episodes are still not listed.
 - Test system, owner decision 22 Dec: keep it as is now, fix later. Proposal on record: run the seven visual groups in parallel without excluding any (needs a `prove.yml` change and explicit approval); automatic exclusion stays suspended.
 - `prove.prove_accessibilita_web/prove.json` is a generated report committed long ago by mistake; harmless, removal to be decided in the integrated review.
@@ -55,7 +58,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Session 2: trending rows require a TMDB key. A restarted title keeps its old Jellyfin position until the player reports the new one. Real artwork, TV hand-off and undo need a physical check. "Continua a guardare" has no "Vedi tutto" link.
 
 ## Blockers/unknowns
-- None for session 8. Local PC/worktree not accessed. No unpublished commits.
+- None for session 9. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 8 series status: P4.04 and the status part of F25.05, preserving the P2.07 published episode count and TMDB registry integrity. No release.
+Session 9 Collection simulations: 24.16 Hulk identification, 24.17 quality upgrade and duplicate cleanup, F25.01 deletion safety, Q25.02 progress and grouped activity, F25.04 history after restore, F25.12. Order by priority and split in batches; deletion and replacement stay off by default. No release.

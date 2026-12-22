@@ -829,5 +829,25 @@ class ProveRegistroIndipendente(unittest.TestCase):
             visti.risolvi_conflitto_inventario(conferma=True, contesto=contesto)
 
 
+    def test_autorizzazione_web_verifica_storico(self):
+        from core.ui_web_pagine import Pagine
+        pagina = object.__new__(Pagine)
+        visti.segna("Serie fixture", 1, 1, data="2026-12-22T09:00:00Z")
+        visti.unisci_jellyfin({"non_visti": [{"tipo": "episodio", "serie": "Serie fixture",
+                                             "stagione": 1, "episodio": 1}]})
+        d = visti.carica()
+        self.assertTrue(d["conflitto_inventario"])
+        richiesta = {"azione": "verifica_storico", "conferma": True,
+                     "revisione": d["revisione_storico"],
+                     "contesto": list(visti.profili.contesto_attivo())}
+        for modifica in ({"_remoto": True}, {"conferma": False}, {"conferma": 1},
+                         {"revisione": -1}, {"revisione": True}, {"contesto": []}):
+            self.assertFalse(pagina.fai(dict(richiesta, **modifica))["ok"])
+            self.assertEqual(visti.carica(), d)
+        self.assertTrue(pagina.fai(richiesta)["ok"])
+        self.assertFalse(visti.carica().get("conflitto_inventario", False))
+        self.assertFalse(pagina.fai(richiesta)["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

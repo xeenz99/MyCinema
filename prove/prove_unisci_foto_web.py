@@ -299,6 +299,31 @@ class ProveRaggiungibilita(unittest.TestCase):
         self.assertTrue(errori_controlli_raggiungibili({}, "11_consigliati"))
         self.assertFalse(errori_controlli_raggiungibili({}, "01_home"))
 
+    def test_catalog_filter_inventory_and_enabled_state(self):
+        from prove.unisci_foto_web import errori_controlli_raggiungibili
+        keys = ["tutti", "da_vedere", "visti"]
+        def errors(values):
+            return errori_controlli_raggiungibili({"misurePixel": {".filtri button": values}}, "06_elenco_film")
+        controls = [dict(chiaveFiltro=k, utilizzabile=True, raggiungibile=True, puntiHit=[True]*5) for k in keys]
+        self.assertFalse(errors(controls))
+        self.assertFalse(errors(controls + [dict(controls[0], chiaveFiltro=k) for k in ("sul_pc", "ex")]))
+        self.assertTrue(errors(controls[:-1]))
+        self.assertTrue(errors(controls[:-1] + [dict(controls[0])]))
+        self.assertTrue(errors([dict(controls[0], utilizzabile=False)] + controls[1:]))
+        self.assertTrue(errors(controls + [dict(controls[0], chiaveFiltro="sul_pc")]))
+        self.assertTrue(errors([dict(controls[0], puntiHit=None)] + controls[1:]))
+
+    def test_genre_chip_partial_overlay_and_disabled(self):
+        from prove.unisci_foto_web import errori_controlli_raggiungibili
+        control = {"utilizzabile": True, "raggiungibile": True, "puntiHit": [True]*5}
+        def errors(chips):
+            return errori_controlli_raggiungibili({"misurePixel": {".filtri button": [control],
+                ".chip-generi button": chips}}, "29_genere_dramma")
+        self.assertFalse(errors([control]))
+        self.assertTrue(errors([]))
+        self.assertTrue(errors([dict(control, utilizzabile=False)]))
+        self.assertTrue(errors([dict(control, puntiHit=[True, False, True, True, True])]))
+
     def test_partial_overlay(self):
         from prove.unisci_foto_web import errori_controlli_raggiungibili
         control = {"utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5}

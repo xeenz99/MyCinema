@@ -212,7 +212,23 @@ def errori_controlli_raggiungibili(dati, nome=None):
     for selettore, minimo in richiesti.get(nome, {}).items():
         if len(misure.get(selettore, [])) < minimo:
             errori.append(f"Controllo richiesto assente: {selettore}")
-    for selettore in (".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button"):
+    cataloghi = {"05_elenco_serie": {"tutti", "in_corso", "da_iniziare", "finite", "mancano"},
+                 "06_elenco_film": {"tutti", "da_vedere", "visti"},
+                 "07_anime": {"tutti", "in_corso", "da_iniziare", "finite", "mancano"}}
+    if nome in cataloghi:
+        filtri = misure.get(".filtri button", [])
+        chiavi = [x.get("chiaveFiltro") for x in filtri]
+        richieste = cataloghi[nome]
+        if (len(chiavi) != len(set(chiavi)) or
+                set(chiavi) not in (richieste, richieste | {"sul_pc", "ex"})):
+            errori.append("Inventario filtri catalogo incompleto o duplicato")
+        if any(x.get("utilizzabile") is not True for x in filtri):
+            errori.append("Filtro catalogo non utilizzabile")
+    if nome == "29_genere_dramma":
+        for selettore in (".filtri button", ".chip-generi button"):
+            if not misure.get(selettore) or any(x.get("utilizzabile") is not True for x in misure[selettore]):
+                errori.append(f"Filtro genere assente o non utilizzabile: {selettore}")
+    for selettore in (".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button", ".chip-generi button"):
         for controllo in dati.get("misurePixel", {}).get(selettore, []):
             if controllo.get("utilizzabile") is True and (
                 controllo.get("raggiungibile") is not True or controllo.get("puntiHit") != [True] * 5

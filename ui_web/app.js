@@ -3552,7 +3552,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
       ".schede button", ".scheda-info .azioni .b", ".impostazioni-tab"];
     // Measure five points on selected controls; restore scroll after hit-testing.
-    const controlliHit = new Set([".impostazioni-tab", ".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button"]);
+    const controlliHit = new Set([".impostazioni-tab", ".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button", ".chip-generi button"]);
     const raggiungibile = (el) => {
       const posizioni = [];
       for (let n = el.parentElement; n; n = n.parentElement)
@@ -3577,6 +3577,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
           sinistra: Math.round(r.left * 10) / 10, destra: Math.round(r.right * 10) / 10,
           sopra: Math.round(r.top * 10) / 10, sotto: Math.round(r.bottom * 10) / 10,
           font: getComputedStyle(el).fontSize,
+          chiaveFiltro: el.getAttribute("data-filtro"),
           puntiHit,
           raggiungibile: puntiHit === null ? null : puntiHit.every(Boolean),
           utilizzabile: !el.disabled && !el.closest("[inert]") && getComputedStyle(el).pointerEvents !== "none" &&

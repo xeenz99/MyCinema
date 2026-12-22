@@ -632,20 +632,43 @@ def verifica_impostazioni_dom():
               if (url === "/api/guarda") { richieste++; await attesa; return {ok:false, errore:"fixture"}; }
               return originale(url, ...args);
             };
+            document.querySelector("#cerca-impostazione")?.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
             await guardaSu({}, "Fixture");
             const b = document.querySelector("#modale-corpo .dispositivo");
             if (!b) return {errore:"dispositivo assente"};
+            const punti = el => {
+              const r = el.getBoundingClientRect();
+              return [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]].map(([x,y]) => {
+                const hit = document.elementFromPoint(r.left+r.width*x,r.top+r.height*y);
+                return !!hit && (hit===el || el.contains(hit));
+              });
+            };
+            const pulito = punti(b);
             const r = b.getBoundingClientRect();
-            const hit = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-            const raggiungibile = !!hit && (hit===b || b.contains(hit));
+            const copertura = document.createElement("div");
+            Object.assign(copertura.style, {position:"fixed", zIndex:"2147483647",
+              left:(r.left+r.width*.15)+"px", top:(r.top+r.height*.15)+"px",
+              width:(r.width*.2)+"px", height:(r.height*.2)+"px", pointerEvents:"auto"});
+            document.body.append(copertura);
+            let mutato;
+            try { mutato = punti(b); } finally { copertura.remove(); }
+            const ripristinato = punti(b);
+            const sfondo = document.querySelector("#cerca-impostazione");
+            const sr = sfondo?.getBoundingClientRect();
+            const hitSfondo = sr && document.elementFromPoint(sr.left+sr.width/2,sr.top+sr.height/2);
+            const sfondoBloccato = !!hitSfondo && document.querySelector("#modale").contains(hitSfondo);
+            const raggiungibile = pulito.every(Boolean);
             b.click(); b.click();
             const durante = richieste;
             libera();
             await new Promise(ok=>setTimeout(ok,50));
-            return {raggiungibile, richieste:durante, chiusa:document.querySelector("#modale").hidden};
+            return {raggiungibile, pulito, mutato, ripristinato, sfondoBloccato, richieste:durante, chiusa:document.querySelector("#modale").hidden};
           } finally { libera(); api = originale; chiudiModale(); }
         })()""")
         assert interazioni and interazioni.get("raggiungibile") and interazioni.get("chiusa"), f"Modale Guarda su non accessibile: {interazioni}"
+        assert interazioni.get("pulito") == [True] * 5 and interazioni.get("ripristinato") == [True] * 5, f"Modal hit-test clean/restored: {interazioni}"
+        assert interazioni.get("mutato") == [True, False, True, True, True], f"Modal partial overlay negative control: {interazioni}"
+        assert interazioni.get("sfondoBloccato"), f"Modal background not blocked: {interazioni}"
         # Record known ordinary defect without changing the mandatory gate in session 0.
         esiti["q25_guarda_su"] = interazioni
         print("Q25.02 Guarda su synthetic duplicate requests:", interazioni)
@@ -667,9 +690,9 @@ def verifica_impostazioni_dom():
             attivo("Telefono: Fixture C indipendente", 0.4, "40%")
           ];
           let snapshot, richieste = 0;
-          const render = async (in_corso, finiti = []) => {
+          const render = async (in_corso, finiti = [], disco_in_corso = false) => {
             snapshot = {in_corso, finiti, attese:[], guardando:false,
-              basso_regime:false, disco:null, disco_in_corso:false};
+              basso_regime:false, disco:null, disco_in_corso};
             await P.attivita();
             clearTimeout(window.timerPagina);
             const sezioni = document.querySelectorAll("#att-corpo section.riquadro");
@@ -682,7 +705,9 @@ def verifica_impostazioni_dom():
               successo:!!r.querySelector(".etic.ok"),
               visibile:r.getClientRects().length > 0 && getComputedStyle(r).visibility !== "hidden"
             }));
-            return {attivi:leggi(sezioni[0]), finiti:leggi(sezioni[2])};
+            const disco = document.querySelector("#b-disco");
+            return {attivi:leggi(sezioni[0]), finiti:leggi(sezioni[2]), discoDisabilitato:disco?.disabled,
+              discoVisibile:!!disco && disco.getClientRects().length > 0};
           };
           try {
             api = async (url, ...args) => {
@@ -694,7 +719,7 @@ def verifica_impostazioni_dom():
             const copia = await render([...correlati, ...indipendenti]);
             const finalizzazione = await render([
               {...correlati[0], frazione:1, dettaglio:"100%"}, ...correlati.slice(1), ...indipendenti
-            ]);
+            ], [], true);
             const errore = await render(indipendenti, [
               finito(correlati[0].testo, false, "errore fixture pubblicazione"),
               finito("Fixture D riuscita", true)
@@ -707,6 +732,9 @@ def verifica_impostazioni_dom():
             const riusciti = conta(errore.finiti, "Fixture D");
             return {
               richieste, copia, finalizzazione, errore, falsoOk,
+              discoStatoCorretto:[copia, finalizzazione, errore, falsoOk].every(s => s.discoVisibile) &&
+                copia.discoDisabilitato === false && finalizzazione.discoDisabilitato === true &&
+                errore.discoDisabilitato === false && falsoOk.discoDisabilitato === false,
               indipendentiConservati:[copia, finalizzazione, errore, falsoOk].every(s =>
                 ["Fixture B", "Fixture C"].every(n => {
                   const r = conta(s.attivi,n); return r.length === 1 && r[0].visibile;
@@ -730,7 +758,7 @@ def verifica_impostazioni_dom():
         })()""")
         assert attivita_dom and attivita_dom.get("richieste") == 4, f"Activity fixture not rendered: {attivita_dom}"
         for controllo in ("indipendentiConservati", "copiaVisibile", "nessunSuccessoPrematuro",
-                           "erroreEsplicito", "successoEsplicito"):
+                           "erroreEsplicito", "successoEsplicito", "discoStatoCorretto"):
             assert attivita_dom.get(controllo), f"Activity DOM {controllo}: {attivita_dom}"
         esiti["q25_attivita_dom"] = attivita_dom
         print("Q25.02 activity DOM diagnostic:", json.dumps(attivita_dom, ensure_ascii=False))

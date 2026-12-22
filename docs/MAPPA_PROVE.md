@@ -48,3 +48,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.10/11: prove_ripresa_android adds equal-size unrelated remote file, failed replacement preservation and confirmed/unconfirmed mirror deletion cases; CI pending, watched deletion coverage pending.
 
 - Q25.02: `foto_web.py::verifica_impostazioni_dom` exercises actual `P.attivita` on isolated API snapshots: independent activities, progress, explicit errors/success, known premature full bar, duplicate rows and false-ok diagnostics. Edge execution pending.
+
+- Q25.01: responsive catalog filter identity/enabled inventory and genre-chip five-point hit checks in foto_web/unisci_foto_web/prove_unisci_foto_web; existing Edge modal fixture clean/partial-overlay/restored and background interception; disk-check button state in activity snapshot. Actual browser CI pending.

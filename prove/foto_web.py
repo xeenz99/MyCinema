@@ -499,10 +499,9 @@ def verifica_impostazioni_dom():
             testa = bytes((0x80 | opcode, 0x80 | 127)) + struct.pack("!Q", n)
         sock.sendall(testa + maschera + bytes(v ^ maschera[i % 4] for i, v in enumerate(dati)))
 
-    def cdp_eval(sock, identificativo, espressione, gesto=False):
-        invia_frame(sock, json.dumps({"id": identificativo, "method": "Runtime.evaluate",
-                                      "params": {"expression": espressione, "returnByValue": True,
-                                                 "awaitPromise": True, "userGesture": gesto}}))
+    def cdp_comando(sock, identificativo, metodo, parametri=None):
+        invia_frame(sock, json.dumps({"id": identificativo, "method": metodo,
+                                      "params": parametri or {}}))
         while True:
             op, dati = ricevi_frame(sock)
             if op == 9:
@@ -515,10 +514,15 @@ def verifica_impostazioni_dom():
                 continue
             if "error" in msg:
                 raise RuntimeError(msg["error"])
-            risultato = msg.get("result", {}).get("result", {})
-            if msg.get("result", {}).get("exceptionDetails"):
-                raise AssertionError(msg["result"]["exceptionDetails"])
-            return risultato.get("value")
+            return msg.get("result", {})
+
+    def cdp_eval(sock, identificativo, espressione, gesto=False):
+        risposta = cdp_comando(sock, identificativo, "Runtime.evaluate",
+                               {"expression": espressione, "returnByValue": True,
+                                "awaitPromise": True, "userGesture": gesto})
+        if risposta.get("exceptionDetails"):
+            raise AssertionError(risposta["exceptionDetails"])
+        return risposta.get("result", {}).get("value")
 
     try:
         attivo = os.path.join(profilo, "DevToolsActivePort")
@@ -629,9 +633,9 @@ def verifica_impostazioni_dom():
         percorso_focus = []
         for passo in range(18):
             for tipo in ("keyDown", "keyUp"):
-                invia_frame(ws, json.dumps({"id": 71, "method": "Input.dispatchKeyEvent",
-                    "params": {"type": tipo, "key": "Tab", "code": "Tab",
-                               "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9}}))
+                cdp_comando(ws, 71, "Input.dispatchKeyEvent",
+                            {"type": tipo, "key": "Tab", "code": "Tab",
+                             "windowsVirtualKeyCode": 9, "nativeVirtualKeyCode": 9})
             focus = cdp_eval(ws, 72, """(() => {
               const e = document.activeElement;
               return {sezione:e.dataset.sezione || "", id:e.id,
@@ -642,6 +646,16 @@ def verifica_impostazioni_dom():
             percorso_focus.append(focus)
         print("Q25.05 keyboard traversal:", json.dumps(percorso_focus))
         esiti["q25_tastiera"] = percorso_focus
+        assert {f["sezione"] for f in percorso_focus} >= {
+            "generale", "visione", "pulizia", "notifiche", "telefono", "profili", "backup"
+        }, percorso_focus
+        # End the keyboard fixture in the document, not in browser chrome.
+        cdp_comando(ws, 73, "Page.bringToFront")
+        assert cdp_eval(ws, 74, """(() => {
+          const input = document.querySelector('#cerca-impostazione');
+          input.focus();
+          return document.activeElement === input && document.hasFocus();
+        })()"""), "Settings keyboard fixture did not restore document focus"
         # Q25.04: reuse this live browser, resizing the same document via CDP.
         ridimensionamenti = []
         try:
@@ -880,29 +894,80 @@ def verifica_impostazioni_dom():
         esiti["q25_catalogo_dom"] = catalogo
         print("Q25.04 catalog DOM:", json.dumps(catalogo))
         # Actual browser fullscreen transitions with the existing media-free player preview.
+        # Bring the page to the foreground after keyboard/resize fixtures. A real
+        # CDP mouse click supplies fresh browser activation for each transition.
+        cdp_comando(ws, 95, "Page.bringToFront")
         pieno = cdp_eval(ws, 93, """(async () => {
           await apriPlayer({film:"anteprima"}, "Q25 fullscreen fixture", 0, true);
           const root = document.querySelector("#player-web");
           if (!root || !PLAYER || PLAYER.root !== root) throw new Error("Preview player missing");
+          const b = root.querySelector('[data-azione="schermo"]');
+          if (!b) throw new Error("Fullscreen control missing");
           window.__q25Player = root;
-          return !!root.querySelector('[data-azione="schermo"]');
+          window.__q25Fullscreen = {click:[], eventi:[], errori:[]};
+          b.addEventListener("click", e => {
+            window.__q25Fullscreen.click.push({trusted:e.isTrusted,
+              activation:navigator.userActivation.isActive, focus:document.hasFocus()});
+          }, true);
+          document.addEventListener("fullscreenchange", () => {
+            window.__q25Fullscreen.eventi.push(document.fullscreenElement === root);
+          });
+          document.addEventListener("fullscreenerror", e => {
+            window.__q25Fullscreen.errori.push({target:e.target.id || e.target.nodeName,
+              focus:document.hasFocus(), enabled:document.fullscreenEnabled});
+          });
+          return {focus:document.hasFocus(), enabled:document.fullscreenEnabled,
+            iniziale:!!document.fullscreenElement, appFullscreen:appSchermoIntero(),
+            cornice:!!cornicePc(), visibilita:document.visibilityState};
         })()""")
-        assert pieno, "Fullscreen control missing"
+        print("Q25.04 fullscreen initial:", json.dumps(pieno))
+        assert pieno and pieno["focus"] and pieno["enabled"] and not pieno["iniziale"], pieno
+        assert not pieno["appFullscreen"] and not pieno["cornice"], pieno
         transizioni = []
-        for atteso in (True, False, True, False):
-            fase = cdp_eval(ws, 94, """(async () => {
+        for passo, atteso in enumerate((True, False, True, False), 1):
+            # Recompute geometry after every transition; fullscreen changes viewport.
+            punto = cdp_eval(ws, 96, """(() => {
               const root = window.__q25Player;
-              const prima = document.fullscreenElement === root;
-              root.querySelector('[data-azione="schermo"]').click();
+              const b = root.querySelector('[data-azione="schermo"]');
+              const r = b.getBoundingClientRect();
+              const x = r.left + r.width/2, y = r.top + r.height/2;
+              const hit = document.elementFromPoint(x,y);
+              return {x,y, raggiungibile:!!hit && (hit===b || b.contains(hit)),
+                prima:document.fullscreenElement === root, focus:document.hasFocus(),
+                attivo:!b.disabled, viewport:[innerWidth,innerHeight],
+                hit:hit?.tagName, hitAzione:hit?.closest('[data-azione]')?.dataset.azione};
+            })()""")
+            assert punto and punto["raggiungibile"] and punto["attivo"] and punto["focus"], (passo, punto)
+            assert punto["prima"] is not atteso, (passo, punto)
+            coordinate = {"x": punto["x"], "y": punto["y"]}
+            cdp_comando(ws, 97, "Input.dispatchMouseEvent", {"type": "mouseMoved", **coordinate})
+            cdp_comando(ws, 98, "Input.dispatchMouseEvent",
+                        {"type": "mousePressed", "button": "left", "buttons": 1, "clickCount": 1, **coordinate})
+            cdp_comando(ws, 99, "Input.dispatchMouseEvent",
+                        {"type": "mouseReleased", "button": "left", "buttons": 0, "clickCount": 1, **coordinate})
+            fase = cdp_eval(ws, 94, """(async () => {
+              const root = window.__q25Player, d = window.__q25Fullscreen;
+              const passo = """ + str(passo) + """;
+              const atteso = """ + json.dumps(atteso) + """;
               const limite = performance.now() + 3000;
-              while ((document.fullscreenElement === root) === prima && performance.now() < limite)
+              while ((document.fullscreenElement === root) !== atteso || d.eventi.length < passo) {
+                if (d.errori.length || performance.now() >= limite) break;
                 await new Promise(ok => setTimeout(ok, 50));
+              }
               const barra = root.querySelector('[data-azione="barra"]');
-              return {pieno:document.fullscreenElement === root, nessunAltro:!document.fullscreenElement || document.fullscreenElement === root,
+              return {passo, atteso, pieno:document.fullscreenElement === root,
+                nessunAltro:!document.fullscreenElement || document.fullscreenElement === root,
                 stessoPlayer:!!PLAYER && PLAYER.root === root && root.isConnected,
-                barra:!!barra && barra.getBoundingClientRect().width>0};
-            })()""", gesto=True)
+                barra:!!barra && barra.getBoundingClientRect().width>0,
+                click:d.click.slice(), eventi:d.eventi.slice(), errori:d.errori.slice(),
+                focus:document.hasFocus(), enabled:document.fullscreenEnabled,
+                appFullscreen:appSchermoIntero(), viewport:[innerWidth,innerHeight]};
+            })()""")
+            print("Q25.04 fullscreen phase:", json.dumps({"prima": punto, "dopo": fase}))
             assert fase and fase["pieno"] == atteso and fase["nessunAltro"] and fase["stessoPlayer"] and fase["barra"], fase
+            assert not fase["errori"] and fase["eventi"] == [True, False, True, False][:passo], fase
+            assert len(fase["click"]) == passo and all(
+                c["trusted"] and c["activation"] and c["focus"] for c in fase["click"]), fase
             transizioni.append(fase)
         esiti["q25_fullscreen_dom"] = transizioni
         print("Q25.04 fullscreen DOM:", json.dumps(transizioni))

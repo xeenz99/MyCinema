@@ -52,7 +52,7 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Q25.01: responsive catalog filter identity/enabled inventory and genre-chip five-point hit checks in foto_web/unisci_foto_web/prove_unisci_foto_web; existing Edge modal fixture clean/partial-overlay/restored and background interception; disk-check button state in activity snapshot. Actual browser CI pending.
 
 - Q25.03: prove_raccolta.py::prova_arresto_improvviso_copia_e_prepubblicazione, subprocess exit and retry; CI pending.
-- Q25.04: `foto_web.py::verifica_impostazioni_dom` covers same-document resize without overflow, empty/large film catalog with long labels and absent poster placeholders, filter/reset counts and repeated browser fullscreen on preview; actual Edge execution pending, native/Android acceptance separate.
+- Q25.04: `foto_web.py::verifica_impostazioni_dom` covers same-document resize without overflow, empty/large film catalog with long labels and absent poster placeholders, filter/reset counts and repeated browser fullscreen on preview; CI 50956887882 passed these browser checks; 51028784563 failed a fullscreen entry. Real CDP mouse input, hit-test, per-phase browser activation/change/error evidence and the four original state/player/seek assertions retained; revalidation pending, native/Android acceptance separate.
 - F25.01: `prove_pulizia_rimandata.py` covers cleanup preference change during playback, protected candidate exclusion, identification-move blocking and explicit retry, and disabling cleanup during scan. Automatic scheduling/resumption still pending; CI validation pending.
 
 - F25.01 additional archive/identification-lock busy tests: no deletion while blocked, explicit retry, diagnostic pending flag; automatic resumption not established.
@@ -76,4 +76,4 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 
 - F25.13 `prove_launcher.py`: real synthetic process failure and fallback via launcher.main, profile export, original archive backup and second launch. F25.14 `prove_cornice_web.py`: synthetic Win32 monitor geometry/fullscreen placement round-trip and stale-target diagnostics. Execution pending; real installed Windows and physical DPI/monitor acceptance separate.
 
-- F25.15: prove_diagnostica malformed timestamp diagnostic, missing log, duplicate handler and concurrent rotation/read. Q25.05: foto_web actual CDP Tab traversal in settings. Execution pending; modal focus return, clipping and contrast remain open.
+- F25.15: prove_diagnostica malformed timestamp diagnostic, missing log, duplicate handler and concurrent rotation/read. Q25.05: foto_web actual acknowledged CDP Tab traversal in settings; CI 51028784563 reached seven sections with no hidden/disabled focused controls. Seven-section inventory asserted, document focus restored; revalidation pending. Modal focus return, clipping and contrast remain open.

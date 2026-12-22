@@ -246,7 +246,8 @@ def prova_rivalidazione_prima_di_ogni_file():
         a, b = [Path(cartella) / nome for nome in ("a.mkv", "b.mkv")]
         for p in (a, b):
             p.write_bytes(b"fixture")
-        voci = [{"percorso": str(p), "titolo": p.name} for p in (a, b)]
+        voci = [{"percorso": str(p), "titolo": p.name,
+                 "identita_file": pulizia_visti.identita_file(p)} for p in (a, b)]
         controlli = []
 
         @contextmanager

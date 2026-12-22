@@ -400,6 +400,12 @@ def prova_svuotamento_quarantena_esplicito():
         p.write_bytes(b"fixture")
         q = Path(pulizia_visti._isola_windows(str(p), pulizia_visti.identita_file(str(p))))
         assert (q.parent / ".ignore").is_file()
+        from core.sincronizza import elenco_locale
+        assert not elenco_locale(cartella)
+        assert not elenco_locale(str(q.parent))
+        inventario = pulizia_visti.inventario_quarantena_windows(cartella)
+        assert len(inventario) == 1 and inventario[0]["verificata"]
+        assert inventario[0]["dimensione"] == 7
         for conferma in (False, None, 1):
             try:
                 pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=conferma)
@@ -410,6 +416,7 @@ def prova_svuotamento_quarantena_esplicito():
             assert q.read_bytes() == b"fixture"
         assert pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=True) == 7
         assert not q.exists()
+        assert not pulizia_visti.inventario_quarantena_windows(cartella)[0]["verificata"]
 
 
 if __name__ == "__main__":

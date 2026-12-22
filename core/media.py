@@ -520,7 +520,11 @@ def uscite(analisi, giorni_passati=14, oggi=None):
                 if data and (oggi - data).days <= giorni_passati:
                     recenti.append((data, s["nome"], st, n, titolo))
             for n, titolo, data in v["arrivo"]:
-                arrivo.append((data, s["nome"], st, n, titolo))
+                # L'analisi può essere di ieri: passata la mezzanotte un episodio «in arrivo» è uscito.
+                if data > oggi:
+                    arrivo.append((data, s["nome"], st, n, titolo))
+                elif n not in v["hai"] and (oggi - data).days <= giorni_passati:
+                    recenti.append((data, s["nome"], st, n, titolo))
     return sorted(recenti, reverse=True), sorted(arrivo)
 
 

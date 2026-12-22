@@ -828,6 +828,7 @@ body { font-size: 15.5px; }
 .g-testa:focus-visible, .g-voce:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; border-radius: 6px; }
 .g-testa span { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); font-weight: 700; }
 .g-testa b { font-size: 22px; font-family: var(--font-titoli); }
+.g-testa small { font-size: 13px; color: var(--tenue); }
 .g-voci { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
 .g-voce { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; color: var(--testo); text-decoration: none; transition: transform .2s; }
 .g-voce:hover { transform: translateY(-2px); }
@@ -2056,6 +2057,12 @@ html, body { touch-action: pan-x pan-y; }
   .foglio-griglia :is(a, .foglio-voce) { min-width: 0; overflow-wrap: anywhere; }
   .g-testa { background: rgba(255,255,255,.07); border-radius: 9px; }
   .giorno { min-height: 0; }
+  /* Un giorno vuoto non occupa uno schermo: nella stessa striscia si vedono più giorni. */
+  .calendario { scroll-snap-type: x proximity; scrollbar-width: none; }
+  .giorno.singolo { flex-basis: 130px; }
+  .giorno.singolo .g-voci { grid-template-columns: minmax(0, 1fr); }
+  .giorno.libero { flex-basis: 66px; padding: 10px 6px; }
+  .g-testa { min-height: 48px; }
   .calendario { align-items: flex-start; }
   .g-etichetta { position: static; align-self: flex-start; max-width: 100%; padding: 2px 4px; font-size: 12px; overflow-wrap: anywhere; }
   .g-voce { max-width: 100%; }

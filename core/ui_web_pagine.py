@@ -1009,6 +1009,10 @@ class Pagine:
             return {"pronta": False}
         recenti, arrivo = media.uscite(a.analisi, giorni_passati=30)
         per_nome = {s["nome"]: s for s in a.analisi}
+        oggi = dt.date.today()
+        # Il calendario copre 30 giorni per intero: una serie quotidiana non deve far sparire le altre.
+        vicini = sum(1 for x in arrivo if (x[0] - oggi).days <= 30)
+        arrivo = arrivo[:max(60, min(vicini, 300))]
 
         def voce(data, serie, st, n, nome):
             s = per_nome.get(serie) or {}
@@ -1026,7 +1030,9 @@ class Pagine:
                     "settimana": "lun mar mer gio ven sab dom".split()[data.weekday()] if data else "",
                     "seguita": bool((per_nome.get(serie) or {}).get("n_visti")),
                     "voce": voce, "in_lista": da_vedere.contiene(voce)}
-        return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo[:60]],
+        return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo],
+                # già tra gli usciti che non hai, ma nel calendario la casella «Oggi» deve mostrarli
+                "oggi": [voce(*x) for x in recenti if x[0] == oggi],
                 "attesa": [self._serie_mini(s) for s in a.analisi
                            if (s.get("info") or {}).get("stato") == "In attesa di rinnovo"],
                 "concluse": [self._serie_mini(s) for s in a.analisi

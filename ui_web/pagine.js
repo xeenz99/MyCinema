@@ -538,19 +538,48 @@ async function giornoUscite(data, mie, conConsigli, giaDisponibili = null) {
   if (conConsigli && !giaDisponibili) await carica();
 }
 function pagina_api(nome, extra) { return pagina(nome, extra); }
-let firmaUscite = null;
+let firmaUscite = null, HTML_USCITE = "";
 let richiestaUscite = 0;
+let USCITE_PRIMA = null;   // ultimi dati ricevuti: riaprendo il calendario si vedono subito, poi si aggiornano
 P.uscite = (silenziosa = false) => apri(async () => {
   if (!ancoraQui("uscite")) return;
-  const richiesta = ++richiestaUscite;
+  const richiesta = ++richiestaUscite, valida = () => ancoraQui("uscite") && richiesta === richiestaUscite;
   clearTimeout(window.timerPagina);
-  const [d, ex] = await Promise.all([pagina("uscite"), pagina("uscite_extra").catch(() => ({ attivo: false }))]);
-  if (!ancoraQui("uscite") || richiesta !== richiestaUscite) return;
-  const firma = JSON.stringify([d, ex]);
-  if (silenziosa && firma === firmaUscite && $(".pagina-uscite")) {
-    if (!d.pronta || (ex.attivo && ex.tmdb && !ex.pronta)) window.timerPagina = setTimeout(() => P.uscite(true), 1000);
-    return;
-  }
+  const aggiorna = async (sulPosto) => {
+    const locali = pagina("uscite");
+    // I consigli non trattengono le tue serie: se tardano arrivano dopo, nelle loro caselle.
+    // «inViaggio»: la risposta sta arrivando, un altro controllo periodico la scarterebbe.
+    const noti = USCITE_PRIMA && !USCITE_PRIMA[1].inViaggio ? USCITE_PRIMA[1] : null;
+    const consigli = pagina("uscite_extra").catch(() => noti || { attivo: false });
+    const d = await locali;
+    const pronti = await Promise.race([consigli, new Promise((ok) => setTimeout(() => ok(null), 200))]);
+    if (!valida()) return;
+    disegnaUscite(d, pronti || { ...(noti || { attivo: true, tmdb: true, pronta: false }), inViaggio: true }, sulPosto);
+    if (pronti) return;
+    const dopo = consigli.then((ex) => { if (valida()) disegnaUscite(d, ex, true); });
+    if (silenziosa) await dopo;
+  };
+  if (silenziosa) return aggiorna(true);
+  // La pagina è pronta appena si vede: chi naviga rimette subito focus e posizione, senza rubarli più tardi.
+  if (USCITE_PRIMA) { disegnaUscite(...USCITE_PRIMA, false); aggiorna(true).catch(() => {}); return; }
+  contenuto.innerHTML = attesaUscite();
+  await aggiorna(false);
+});
+const attesaUscite = () => `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), "", "", tr("menu.scopri", "Discover"))}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
+// Dal telefono alla finestra larga cambia quante locandine entrano in una casella.
+window.matchMedia("(max-width: 640px)").addEventListener?.("change", () => { if (ancoraQui("uscite") && USCITE_PRIMA) disegnaUscite(...USCITE_PRIMA, true); });
+function disegnaUscite(d, ex, silenziosa) {
+  clearTimeout(window.timerPagina);
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  // PC: una locandina grande per giorno (7 colonne: due affiancate sarebbero minuscole); telefono: due in fila
+  const perCasella = window.matchMedia("(max-width: 640px)").matches ? 2 : 1;
+  const inAttesa = !d.senza_cartella && (!d.pronta || (ex.attivo && ex.tmdb && !ex.pronta && !ex.inViaggio));
+  // A pagina aperta il giorno cambia a mezzanotte, anche se dal PC non arriva niente di nuovo.
+  const domani = new Date(oggi); domani.setDate(domani.getDate() + 1);
+  window.timerPagina = setTimeout(() => P.uscite(true), inAttesa ? 1000 : domani - new Date() + 2000);
+  if (d.pronta) USCITE_PRIMA = [d, ex];
+  const firma = JSON.stringify([d, ex, oggi.getTime(), perCasella]);
+  if (silenziosa && firma === firmaUscite && $(".pagina-uscite")) return;
   firmaUscite = firma;
   const scrollPrima = contenuto.scrollTop;
   const calendarioPrima = $(".calendario")?.scrollLeft || 0;
@@ -559,19 +588,17 @@ P.uscite = (silenziosa = false) => apri(async () => {
       <span class="testo-op">${tr("page.extra_toggle", "Recommended upcoming titles")}</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
   const extra = ex.attivo && ex.pronta ? ex.voci : [];
   if (d.senza_cartella) return paginaSenzaCartella(tr("menu.uscite", "Upcoming"));
-  if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.uscite", "Upcoming"), "", "", tr("menu.scopri", "Discover"))}${attendi(tr("page.controllo_uscite", "Controllo le uscite delle tue serie…"))}</div>`;
-    window.timerPagina = setTimeout(() => P.uscite(true), 1000);
-    return;
-  }
-  // calendario dei prossimi 14 giorni
-  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  if (!d.pronta) { contenuto.innerHTML = attesaUscite(); return; }
+  // calendario dei prossimi 30 giorni
   const giorni = Array.from({ length: 30 }, (_, k) => { const g = new Date(oggi); g.setDate(g.getDate() + k); return g; });
   const iso = (g) => `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, "0")}-${String(g.getDate()).padStart(2, "0")}`;
   const locale = document.documentElement.lang === "en" ? "en-US" : "it-IT";
   const nomiG = giorni.slice(0, 7).map(g => g.toLocaleDateString(locale, { weekday: "short" }));
+  // I giorni si contano dal calendario di chi guarda: il PC può avere un altro fuso o essere fermo a ieri.
+  for (const x of d.arrivo) x.giorni = x.iso ? Math.round((new Date(x.iso + "T12:00") - oggi) / 864e5 - .5) : null;
+  const inArrivo = d.arrivo.filter((x) => x.giorni == null || x.giorni >= 0);
   const perGiorno = {};
-  for (const x of d.arrivo) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
+  for (const x of [...(d.oggi || []), ...inArrivo]) if (x.iso) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(x);
   for (const x of extra) (perGiorno[x.iso] = perGiorno[x.iso] || []).push(Object.assign({ extra: true }, x));
   for (const k in perGiorno) perGiorno[k].sort((a, b) => (a.extra ? 1 : 0) - (b.extra ? 1 : 0));
   const codice = (x) => x.tipo === "film" ? tr("web.film", "Movie") : (x.st && x.ep ? sxey(x.st, x.ep) : tr("page.nuovo", "New"));
@@ -587,13 +614,11 @@ P.uscite = (silenziosa = false) => apri(async () => {
         <span class="g-poster">${immagine(x.poster, nome)}</span>${etichetta ? `<span class="g-etichetta">${esc(etichetta)}</span>` : ""}
         <span class="g-titolo">${esc(nome)}</span><span class="g-meta">${esc(meta)}</span></a>`;
   };
-  // PC: una locandina grande per giorno (7 colonne: due affiancate sarebbero minuscole); telefono: due in fila
-  const perCasella = window.matchMedia("(max-width: 640px)").matches ? 2 : 1;
   const calendario = `<div class="calendario">${giorni.map((g, k) => {
     const voci = perGiorno[iso(g)] || [];
-    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}">
+    return `<div class="giorno ${k === 0 ? "oggi" : ""} ${voci.some((x) => !x.extra) ? "pieno" : ""}${!voci.length ? " libero" : voci.length === 1 ? " singolo" : ""}">
       <button class="g-testa" type="button" data-apri-giorno="${iso(g)}" aria-label="${tr("web.open_releases_on", "Open releases for {date}, {count} titles").replace("{date}", g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "long", day: "numeric", month: "long" })).replace("{count}", voci.length)}">
-        <span>${k === 0 ? tr("stats.today", "Today") : k === 1 ? tr("page.tomorrow", "Tomorrow") : g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "short" })}</span><b>${g.getDate()}</b></button>
+        <span>${k === 0 ? tr("stats.today", "Today") : k === 1 ? tr("page.tomorrow", "Tomorrow") : g.toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { weekday: "short" })}</span><b>${g.getDate()}${g.getDate() === 1 ? ` <small>${g.toLocaleDateString(locale, { month: "short" })}</small>` : ""}</b></button>
       <div class="g-voci">${voci.slice(0, perCasella).map(vocCal).join("")}${voci.length > perCasella ? `<button type="button" class="g-altri" data-apri-giorno="${iso(g)}" aria-label="${tr("web.more_titles_on", "More {count} titles on day {day}").replace("{count}", voci.length - perCasella).replace("{day}", g.getDate())}">+${voci.length - perCasella}</button>` : ""}</div></div>`;
   }).join("")}</div>`;
   // in arrivo, per gruppi
@@ -603,7 +628,7 @@ P.uscite = (silenziosa = false) => apri(async () => {
       <span class="uscita-data"><b>${x.giorno ?? "?"}</b><small>${esc(x.mese || "")}</small></span>${miniPoster(x.poster, x.serie)}
       <div class="corpo"><div class="t">${esc(x.serie)} <span class="ep-cod">${sxey(x.st, x.ep)}</span></div><div class="s">${esc(x.titolo || "Titolo non ancora annunciato")}</div></div>
       <div class="fine">${x.giorni != null ? `<span class="conto">${x.giorni === 0 ? tr("stats.today", "Today") : x.giorni === 1 ? tr("page.tomorrow", "Tomorrow") : tr("page.in_days", "in {count} days").replace("{count}", x.giorni)}</span>` : ""}</div></a>`;
-  const arrivo = gruppi.map(([t, f]) => { const v = d.arrivo.filter(f); return v.length ? `<div class="gruppo-titolo">${t}<span class="etic">${v.length}</span></div><div class="righe">${v.map(riga).join("")}</div>` : ""; }).join("");
+  const arrivo = gruppi.map(([t, f]) => { const v = inArrivo.filter(f); return v.length ? `<div class="gruppo-titolo">${t}<span class="etic">${v.length}</span></div><div class="righe">${v.map(riga).join("")}</div>` : ""; }).join("");
   // usciti e non li hai: schede grandi
   const usciti = d.recenti.map((x, i) => `<article class="uscito">
       <a href="#/serie/${encodeURIComponent(x.id)}" class="u-img">${immagine(x.sfondo || x.poster, x.serie)}<span class="u-quando">${esc(x.quando)}</span></a>
@@ -615,9 +640,9 @@ P.uscite = (silenziosa = false) => apri(async () => {
     <span class="mini-serie-info"><b>${esc(x.titolo)}</b><small>${esc(x.produzione || "")} · ${esc(statiVisione[x.visione] || "")}</small>
     <span class="barra-vista" role="progressbar" aria-label="${esc(statiVisione[x.visione] || "")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}"><i style="width:${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}%"></i></span>
     <small>${x.visti || 0}${x.totale ? "/" + x.totale : ""} ${tr("web.watched_lower", "watched")}</small></span></a>`).join("")}</div>`;
-  sfondoApp(((d.arrivo[0] || d.recenti[0]) || {}).poster);
+  sfondoApp(((inArrivo[0] || d.recenti[0]) || {}).poster);
   const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
-    <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.filter((x) => x.giorni != null && x.giorni < 30).length), "info")}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
+    <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0)), "info")}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? `<div class="mini-vuoto">${tr("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>` : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? `<div class="mini-vuoto">${tr("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>` : ""}
       ${calendario}${extra.length ? `<div class="leggenda-cal"><span class="g-mia"></span>${tr("page.my_series", "Your shows")} <b class="g-legenda-tag">${tr("page.for_you", "For you")}</b>${tr("menu.consigliati", "Recommended")} <b class="g-legenda-tag">${tr("page.popular", "Popular")}</b>${tr("page.other_series", "Other shows")} <b class="g-legenda-tag">${tr("page.al_cinema", "In cinemas")}</b>${tr("menu.film", "Movies")}</div>` : ""}</section>
@@ -632,23 +657,24 @@ P.uscite = (silenziosa = false) => apri(async () => {
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + tr("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
       : `<section class="riquadro"><div class="r-testa"><h3>${tr("page.released_missing", "Released but not in your library")}</h3>${etic(tr("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${tr("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
-    <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", d.arrivo.length), "info")}</div>
+    <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", inArrivo.length), "info")}</div>
       ${arrivo || `<div class="mini-vuoto">${tr("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
     ${(d.serie_stato || []).length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>${mini(d.serie_stato)}</section>` : ""}
   </div>`;
   const attuale = $(".pagina-uscite");
   if (silenziosa && attuale) {
-    const nuovo = document.createElement("template");
-    nuovo.innerHTML = html;
-    attuale.innerHTML = nuovo.content.firstElementChild.innerHTML;
+    // Stesse caselle e stesse copertine: cambia solo ciò che è diverso, senza lampeggi e senza perdere il focus.
+    const modello = (testo) => { const t = document.createElement("template"); t.innerHTML = testo; return t.content.firstElementChild; };
+    unisciNodo(attuale, modello(HTML_USCITE), modello(html));
     contenuto.scrollTo({top: scrollPrima, behavior: "instant"});
     $(".calendario")?.scrollTo({left: calendarioPrima, behavior: "instant"});
   } else contenuto.innerHTML = html;
-  $("#sw-extra").addEventListener("change", () => setTimeout(P.uscite, 300));
+  HTML_USCITE = html;
+  $("#sw-extra").onchange = () => setTimeout(() => P.uscite(true), 300);
   const apriGiorno = (data) => giornoUscite(data, (perGiorno[data] || []).filter((x) => !x.extra),
     ex.attivo && ex.tmdb, ex.pronta ? (perGiorno[data] || []).filter(x => x.extra) : null);
   $$("[data-apri-giorno]").forEach((b) => {
-    b.addEventListener("click", () => apriGiorno(b.dataset.apriGiorno));
+    b.onclick = () => apriGiorno(b.dataset.apriGiorno);
   });
   $$("[data-extra-lista]").forEach((b) => b.onclick = async () => {
     const x = extra[+b.dataset.extraLista];
@@ -656,7 +682,6 @@ P.uscite = (silenziosa = false) => apri(async () => {
     x.in_lista = true; b.outerHTML = `<span class="badge visto">${tr("page.in_lista", "In list")}</span>`;
     avviso(tr("web.aggiunto_lista", "{title} added to “To Catch Up”").replace("{title}", x.titolo));
   });
-  if (ex.attivo && ex.tmdb && !ex.pronta) window.timerPagina = setTimeout(() => P.uscite(true), 1000);
   $("#b-agg").onclick = async () => { await fai("aggiorna_libreria"); avviso(tr("web.refresh_library_releases", "Refreshing the library and releases")); HOME = null; P.uscite(true); };
   $$("[data-rec]").forEach((b) => b.onclick = async () => {
     const x = d.recenti[+b.dataset.rec];
@@ -667,9 +692,9 @@ P.uscite = (silenziosa = false) => apri(async () => {
   const tutti = $("#b-rec-tutti");
   if (tutti) tutti.onclick = async () => {
     const r = await fai("lista_aggiungi", { voci: d.recenti.filter((x) => !x.in_lista).map((x) => x.voce) });
-    avviso(tr("web.episodes_added_to_catchup", "{count} episodes added to To Catch Up").replace("{count}", r.n || 0)); P.uscite();
+    avviso(tr("web.episodes_added_to_catchup", "{count} episodes added to To Catch Up").replace("{count}", r.n || 0)); P.uscite(true);
   };
-});
+}
 function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
     <div class="vuoto"><h2>${tr("web.choose_media_folder_title", "Choose your movies and TV folder")}</h2>${tr("web.choose_media_folder_description", "MyCinema recognises shows, seasons and episodes even when filenames are messy.")}<br><br>

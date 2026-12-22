@@ -727,6 +727,69 @@ def verifica_impostazioni_dom():
             ("film", ["Altro film online", "Secondo film online"]), ("anime", ["Anime online"]), ("serie", ["Titolo online"])], ricerca
         assert sorted(ricerca["inviati"]) == sorted(ricerca["ordine"]) and ricerca["inviati"] == ricerca["ordine"], ricerca
         assert all(ricerca.get(x) for x in ("filtrati", "altroLibero", "permane", "azzerato")), ricerca
+        # P2.10/P2.11/F25.05: calendar opens without waiting for recommendations, updates in place and survives midnight.
+        try:
+            for larghezza, altezza in ((390, 844), (1440, 900)):
+                invia_frame(ws, json.dumps({"id": 211, "method": "Emulation.setDeviceMetricsOverride",
+                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
+                calendario = cdp_eval(ws, 212, """(async () => {
+                  const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,25)); } throw new Error("attesa scaduta: "+nome); };
+                  const paginaPrima=pagina, DataVera=Date, esito={larghezza:innerWidth};
+                  const iso=n=>{ const g=new Date(); g.setHours(12,0,0,0); g.setDate(g.getDate()+n); return `${g.getFullYear()}-${String(g.getMonth()+1).padStart(2,'0')}-${String(g.getDate()).padStart(2,'0')}`; };
+                  const mia=(serie,ep,n)=>({id:serie.toLowerCase(),serie,st:1,ep,titolo:'T'+ep,iso:iso(n),giorni:n,giorno:Number(iso(n).slice(-2)),mese:'',poster:null});
+                  const consiglio={tipo:'film',tmdb:9,titolo:'Consiglio',iso:iso(4),motivo:'Al cinema',link:'#/titolo/film-9',poster:null,voce:{},in_lista:false};
+                  const base={pronta:true,recenti:[],serie_stato:[],oggi:[mia('Oggi',1,0)],arrivo:[mia('Domani',2,1),mia('Dopo',3,3)]};
+                  let d=base, liberaConsigli, chiamate=0, richiesti=0;
+                  const casella=n=>$(`.giorno:has([data-apri-giorno="${iso(n)}"])`), titoli=n=>$$('.g-titolo',casella(n)).map(x=>x.textContent);
+                  try {
+                    if(location.hash!=='#/home') location.hash='#/home';
+                    await attendi(()=>!$('.pagina-uscite') && $('.hero h1'),'home prima del calendario');
+                    USCITE_PRIMA=null;
+                    pagina=async (nome,q)=>{ if(nome==='uscite'){ chiamate++; return JSON.parse(JSON.stringify(d)); }
+                      if(nome==='uscite_extra'){ richiesti++; await new Promise(ok=>liberaConsigli=ok); return {attivo:true,tmdb:true,pronta:true,voci:[consiglio]}; } return paginaPrima(nome,q); };
+                    location.hash='#/uscite';
+                    await attendi(()=>$('.pagina-uscite .calendario'),'calendario senza consigli');
+                    esito.subito=titoli(0).join()==='Oggi' && titoli(1).join()==='Domani' && !document.body.innerText.includes('Consiglio');
+                    const cella=casella(1), voce=$('.g-voce',cella), striscia=$('.calendario');
+                    $('.g-testa',cella).focus({preventScroll:true}); contenuto.scrollTo({top:60,behavior:'instant'}); striscia.scrollLeft=40;
+                    const scorri=[contenuto.scrollTop,striscia.scrollLeft];
+                    await new Promise(ok=>setTimeout(ok,1300));   // slow answer: periodic polling must not discard it
+                    esito.unaRichiesta=richiesti===1;
+                    liberaConsigli(); await attendi(()=>$$('.g-titolo').some(x=>x.textContent==='Consiglio'),'consigli arrivati');
+                    esito.stessiNodi=cella===casella(1) && voce===$('.g-voce',casella(1)) && striscia===$('.calendario') && document.activeElement===$('.g-testa',cella);
+                    esito.posizione=JSON.stringify(scorri)===JSON.stringify([contenuto.scrollTop,striscia.scrollLeft]);
+                    // rinvio: l'episodio cambia giorno e non resta nel vecchio
+                    d={...base,arrivo:[mia('Domani',2,1),mia('Dopo',3,5)]};
+                    const agg=P.uscite(true); await new Promise(ok=>setTimeout(ok,30)); liberaConsigli(); await agg;
+                    esito.rinvio=!titoli(3).includes('Dopo') && titoli(5).includes('Dopo') && $$('.g-titolo').filter(x=>x.textContent==='Dopo').length===1;
+                    // mezzanotte con dati ancora di ieri
+                    const ieri=iso(0), domani=iso(1);
+                    window.Date=class extends DataVera { constructor(...a){ super(...(a.length?a:[DataVera.now()+864e5])); } static now(){ return DataVera.now()+864e5; } };
+                    const notte=P.uscite(true); await new Promise(ok=>setTimeout(ok,30)); liberaConsigli(); await notte;
+                    esito.mezzanotte=$('.giorno.oggi [data-apri-giorno]').dataset.apriGiorno===domani && $('.giorno.oggi .g-titolo').textContent==='Domani' && !$(`[data-apri-giorno="${ieri}"]`);
+                    window.Date=DataVera;
+                    // riapertura immediata, prima di qualunque risposta
+                    location.hash='#/da_recuperare'; await attendi(()=>location.hash==='#/da_recuperare' && !$('.pagina-uscite'),'altra pagina');
+                    pagina=async (nome,q)=>nome==='uscite' ? new Promise(()=>{}) : paginaPrima(nome,q);
+                    location.hash='#/uscite'; await attendi(()=>$('.pagina-uscite .calendario'),'riapertura');
+                    esito.riapre=titoli(1).join()==='Domani';
+                    if(innerWidth<=640){
+                      const s=$('.calendario'); s.scrollLeft=0; const r=s.getBoundingClientRect();
+                      esito.giorniVisibili=$$('.giorno').filter(g=>g.getBoundingClientRect().right<=r.right+1).length;
+                      esito.tocco=$$('.g-testa').every(b=>{const x=b.getBoundingClientRect(); return x.height>=44 && x.width>=44;});
+                      esito.dentro=document.documentElement.scrollWidth<=innerWidth+1;
+                    }
+                    return esito;
+                  } catch(e) { return {errore:String(e), esito}; } finally { window.Date=DataVera; pagina=paginaPrima; USCITE_PRIMA=null; location.hash='#/home';
+                    for(let i=0;i<120 && !($('#film-home .card') && $('.hero h1'));i++) await new Promise(ok=>setTimeout(ok,50));
+                    await new Promise(ok=>setTimeout(ok,800)); }
+                })()""")
+                assert calendario.get("larghezza") == larghezza and all(calendario.get(x) for x in (
+                    "subito", "unaRichiesta", "stessiNodi", "posizione", "rinvio", "mezzanotte", "riapre")), calendario
+                if larghezza == 390:
+                    assert calendario["giorniVisibili"] >= 2 and calendario["tocco"] and calendario["dentro"], calendario
+        finally:
+            invia_frame(ws, json.dumps({"id": 213, "method": "Emulation.clearDeviceMetricsOverride"}))
         # 24.12: the "PC not responding" notice starts below the fixed search bar and covers nothing, with or without cached rows.
         try:
             for larghezza, altezza in ((390, 844), (412, 915), (720, 800), (1440, 900)):

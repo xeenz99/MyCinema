@@ -276,6 +276,7 @@ const $$ = () => [];
 const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
 const IC = {aggiorna:"",piu:""}, TICK = "";
 const bp = () => "", testa = () => "", etic = () => "", immagine = () => "", miniPoster = () => "";
+const attendi = x => x, setTimeout = (fn, ms) => ms < 1000 ? global.setTimeout(fn, ms) : 0, clearTimeout = () => {};
 const sfondoApp = () => {}, ancoraQui = () => true, apri = fn => fn();
 function pagina(nome) { return new Promise(resolve=>richieste.push({nome,resolve})); }
 """ + js[a:b] + """
@@ -311,6 +312,43 @@ function rispondi(indice, offset) {
                                            env={**os.environ, "TZ": zona},
                                            capture_output=True, text=True, timeout=15)
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+    def test_f25_05_mezzanotte_con_analisi_di_ieri(self):
+        import datetime as dt
+        from core import media
+        ieri = dt.date(2026, 12, 22)
+        scheda = {"_embedded": {"episodes": [
+            {"season": 1, "number": n, "name": f"E{n}", "airdate": (ieri + dt.timedelta(days=g)).isoformat()}
+            for n, g in ((1, -1), (2, 0), (3, 1), (4, 1), (5, 2))]}}
+        locali = {1: {1: "a.mkv", 4: "anticipato.mkv"}}
+        vecchia = [{"nome": "Serie", "stagioni": media.confronta(locali, scheda, ieri)}]
+        for scarto in range(4):   # la stessa analisi, letta nei giorni dopo, vale come una appena fatta
+            oggi = ieri + dt.timedelta(days=scarto)
+            nuova = [{"nome": "Serie", "stagioni": media.confronta(locali, scheda, oggi)}]
+            with self.subTest(scarto=scarto):
+                self.assertEqual(media.uscite(vecchia, 30, oggi), media.uscite(nuova, 30, oggi))
+        recenti, arrivo = media.uscite(vecchia, 30, ieri + dt.timedelta(days=1))
+        self.assertEqual([x[3] for x in recenti], [3, 2])
+        self.assertEqual([x[3] for x in arrivo], [5])
+
+    def test_calendario_mostra_oggi_e_non_taglia_i_30_giorni(self):
+        import datetime as dt
+        from types import SimpleNamespace
+        oggi = dt.date.today()
+        giorno = lambda n: oggi + dt.timedelta(days=n)
+        quotidiana = {"nome": "Quotidiana", "stagioni": {1: {"hai": [], "mancano": [(1, "Oggi", oggi), (0, "Ieri", giorno(-1))],
+                      "arrivo": [(n + k * 100, "x", giorno(n)) for n in range(1, 29) for k in range(3)]}}}
+        altra = {"nome": "Altra", "stagioni": {1: {"hai": [], "mancano": [], "arrivo": [(7, "Finale", giorno(29)), (8, "Oltre", giorno(90))]}}}
+        pagina = ui_web_pagine.Pagine.__new__(ui_web_pagine.Pagine)
+        pagina.dati = SimpleNamespace(arc=lambda: SimpleNamespace(analisi=[quotidiana, altra]))
+        pagina._serie_mini = lambda s: {}
+        with mock.patch.object(ui_web_pagine, "cartella_media", return_value=str(Path(__file__).parent)), \
+                mock.patch("core.da_vedere.contiene", return_value=False):
+            r = pagina.p_uscite({})
+        self.assertEqual([(x["serie"], x["ep"], x["giorni"]) for x in r["oggi"]], [("Quotidiana", 1, 0)])
+        self.assertEqual([x["ep"] for x in r["recenti"]], [1, 0])
+        self.assertIn(("Altra", 7), [(x["serie"], x["ep"]) for x in r["arrivo"]])
+        self.assertEqual(len(r["arrivo"]), 28 * 3 + 1)
 
     def test_spento(self):
         with mock.patch("core.impostazioni.carica", return_value={"uscite_extra": False}):

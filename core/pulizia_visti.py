@@ -352,6 +352,9 @@ def residui_serie_finite(cartella):
     except (OSError, ValueError, RuntimeError, TypeError):
         logging.warning("Pulizia residui sospesa: storico non verificabile")
         return []
+    # Uno storico di visione non dimostra la proprietà dei residui né che la serie sia completa.
+    if d.get("revisione_storico"):
+        return []
     viste = {k for k, v in (d.get("serie") or {}).items() if (v or {}).get("episodi")}
     out = []
     for gruppo in (catalogo.CARTELLA_SERIE, catalogo.CARTELLA_ANIME, "Serie"):

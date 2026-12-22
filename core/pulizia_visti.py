@@ -252,6 +252,15 @@ def _compagni(percorso):
     return out
 
 
+def identita_file(percorso):
+    """Impronta del file locale: non segue collegamenti simbolici."""
+    import stat
+    s = os.stat(percorso, follow_symlinks=False)
+    if not stat.S_ISREG(s.st_mode) or not s.st_ino:
+        raise OSError("Identità file non verificabile")
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []
@@ -268,6 +277,9 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
             with verifica(v) if verifica else nullcontext(True) as ammessa:
                 if not ammessa:
                     raise OSError("Storico o profilo cambiato: cancellazione sospesa")
+                if verifica and v.get("identita_file") is not None:
+                    if identita_file(percorso) != v["identita_file"]:
+                        raise OSError("File sostituito: cancellazione sospesa")
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
                 if cestino and os.name == "nt":

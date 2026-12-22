@@ -771,5 +771,23 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.assertEqual(locale.read_bytes(), locale_prima)
 
 
+
+    def test_inventario_negativo_ripristinato_conserva_storico(self):
+        from core import catalogo, pulizia_visti
+        visti.segna_film("Fixture", True, 2008, data="2026-12-22")
+        visti.segna("Serie fixture", 1, 1, data="2026-12-22")
+        negativo = {"non_visti": [{"tipo": "film", "titolo": "Fixture", "anno": 2008},
+                                  {"tipo": "episodio", "serie": "Serie fixture",
+                                   "stagione": 1, "episodio": 1}]}
+        visti.unisci_jellyfin(negativo)
+        d = visti.carica()
+        self.assertIn(catalogo.chiave("Fixture"), d["film"])
+        self.assertIn((1, 1), visti.episodi_visti(d, "Serie fixture"))
+        self.assertTrue(d["conflitto_inventario"])
+        self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.root), subito=True), [])
+        visti.segna_film("Fixture", False, 2008)
+        self.assertNotIn(catalogo.chiave("Fixture"), visti.carica()["film"])
+
+
 if __name__ == "__main__":
     unittest.main()

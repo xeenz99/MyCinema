@@ -239,7 +239,32 @@ def prova_storico_non_verificabile_blocca_pulizia():
             inventario.assert_not_called()
 
 
+def prova_rivalidazione_prima_di_ogni_file():
+    from contextlib import contextmanager
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        a, b = [Path(cartella) / nome for nome in ("a.mkv", "b.mkv")]
+        for p in (a, b):
+            p.write_bytes(b"fixture")
+        voci = [{"percorso": str(p), "titolo": p.name} for p in (a, b)]
+        controlli = []
+
+        @contextmanager
+        def verifica(v):
+            controlli.append(v["percorso"])
+            yield len(controlli) == 1
+
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+                mock.patch.object(pulizia_visti, "salva"):
+            liberati, falliti = pulizia_visti.cancella(voci, False, cartella, verifica=verifica)
+        assert controlli == [str(a), str(b)]
+        assert liberati == 7 and not a.exists()
+        assert b.read_bytes() == b"fixture"
+        assert len(falliti) == 1 and falliti[0][0] == voci[1]
+
+
 if __name__ == "__main__":
+    prova_rivalidazione_prima_di_ogni_file()
     prova_storico_non_verificabile_blocca_pulizia()
     prova_f25_01_ripristino_identita_film()
     prova_soglia_predefinita_un_episodio()

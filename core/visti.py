@@ -60,7 +60,6 @@ def carica(profilo_id=None, *, rigorosa=False):
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
-    d.setdefault("reset_film", {})
     return d
 
 
@@ -411,9 +410,9 @@ def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
             raise ValueError("Identità film ambigua.")
         if visto:
             d["film"][k] = {"nome": titolo, "anno": anno, "data": data}
-            d["reset_film"].pop(k, None)
+            d.get("reset_film", {}).pop(k, None)
         else:
-            d["reset_film"][k] = {"anno": anno if anno is not None else (precedente or {}).get("anno"),
+            d.setdefault("reset_film", {})[k] = {"anno": anno if anno is not None else (precedente or {}).get("anno"),
                                   "quando": datetime.now(timezone.utc).isoformat()}
             d["film"].pop(k, None)
         salva(d)

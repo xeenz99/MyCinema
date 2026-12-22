@@ -1,4 +1,4 @@
-# Active checkpoint — beta.25 sessions 0 to 10 closed in CI
+# Active checkpoint — beta.25 published, physical acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 - **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `7d0ec4d`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
@@ -91,10 +91,14 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Authorized: merge to the main branch, beta.25 entry in `pubblica-beta.yml`, removal of `visual-experiment.yml`, publication after green gates. No gate or check changed.
 - Version 1.8.0-beta.25. The branch is merged fast-forward; both the push run and the complete run on the same main commit are required by the release workflow.
 
+- **Published 23 Dec 2026 (00:19 Rome)**: prerelease [v1.8.0-beta.25](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.25) on `afb67e0` (main), release workflow [51196010806](https://github.com/xeenz99/MyCinema/actions/runs/51196010806) green, installer and signed APK attached.
+- Gates on `afb67e0`: push run [51191298293](https://github.com/xeenz99/MyCinema/actions/runs/51191298293) and complete run [51191303202](https://github.com/xeenz99/MyCinema/actions/runs/51191303202), 12/12 jobs each; upgrades from 1.7.9, 1.7.14 and beta.24.
+- Backup reported done by the owner, not independently verified. Tag created outside this session, which cannot push tags.
+
 ## Blockers/unknowns
-- Verified backup on a separate disk is an owner action on the PC, required before the tag.
-- Video upscaling, picture-format modes and monetization feasibility were never allocated to sessions 0-11: moved to beta.26 by owner decision (23 Dec).
-- Local PC/worktree not accessed. No unpublished commits.
+- Physical acceptance not started: checklist in `NOVITA.md`. Automatic cleanup and automatic best copy stay off until accepted.
+- The operational branch is ahead of main by documentation commits only.
+- Local PC/worktree not accessed.
 
 ## Next action
-Gates passed on `afb67e0` (main): push run [51191298293](https://github.com/xeenz99/MyCinema/actions/runs/51191298293) and complete run [51191303202](https://github.com/xeenz99/MyCinema/actions/runs/51191303202), 12/12 jobs each, installer, signed APK, upgrades from 1.7.9, 1.7.14 and beta.24. Do not add commits to main before the tag. Confirm the backup with the owner; create tag `v1.8.0-beta.25`; verify the published files; record the result on the operational branch.
+Collect the owner's results for the `NOVITA.md` checklist, fix confirmed defects, then plan beta.26 (manual backup during playback, load priorities, upscaling and picture formats, monetization feasibility, test-system rework).

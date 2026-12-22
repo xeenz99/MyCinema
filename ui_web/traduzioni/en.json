@@ -1227,5 +1227,10 @@
   "identificazione.rinomina_fallita": "Metadata saved. The move failed. If the recovery button appears, use it before trying again.",
   "identificazione.conferma_richiesta": "Review the preview and confirm the rename.",
   "identificazione.progressi_in_attesa": "Names updated. Jellyfin will restore playback progress after indexing.",
-  "identificazione.conflitto_serie": "Use “Correct identification” to verify the title. The entries have different release years."
+  "identificazione.conflitto_serie": "Use “Correct identification” to verify the title. The entries have different release years.",
+  "settings.history_review": "Review watch history",
+  "settings.history_review_conflict": "Automatic cleanup suspended: conflicting Jellyfin data.",
+  "settings.history_review_clear": "No recorded conflict.",
+  "settings.history_review_error": "History unavailable or changed. Reload and retry.",
+  "settings.history_review_confirm": "Have you checked the history and files in Jellyfin and MyCinema? Confirm only after checking."
 }

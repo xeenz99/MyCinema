@@ -649,6 +649,93 @@ def verifica_impostazioni_dom():
         # Record known ordinary defect without changing the mandatory gate in session 0.
         esiti["q25_guarda_su"] = interazioni
         print("Q25.02 Guarda su synthetic duplicate requests:", interazioni)
+        # Exercise the actual activity renderer with isolated API snapshots. Known
+        # presentation defects are recorded separately from mandatory positive controls.
+        attivita_dom = cdp_eval(ws, 5, """(async () => {
+          const originale = api, hash = location.hash;
+          const attivo = (testo, frazione, dettaglio = "", origine = "Attività di sistema") =>
+            ({testo, frazione, dettaglio, origine, da:"5 s"});
+          const finito = (testo, ok, esito = "ok") =>
+            ({testo, ok, esito, ora:"12:00", durata:"6 s", origine:"Attività di sistema"});
+          const correlati = [
+            attivo("Raccolta: Fixture A trasferimento", 0.5, "50%"),
+            attivo("Raccolta: Fixture A conferma", null),
+            attivo("Fixture A spostamento UI", null, "", "Operazione MyCinema")
+          ];
+          const indipendenti = [
+            attivo("Raccolta: Fixture B indipendente", 0.25, "25%"),
+            attivo("Telefono: Fixture C indipendente", 0.4, "40%")
+          ];
+          let snapshot, richieste = 0;
+          const render = async (in_corso, finiti = []) => {
+            snapshot = {in_corso, finiti, attese:[], guardando:false,
+              basso_regime:false, disco:null, disco_in_corso:false};
+            await P.attivita();
+            clearTimeout(window.timerPagina);
+            const sezioni = document.querySelectorAll("#att-corpo section.riquadro");
+            if (sezioni.length !== 4) throw Error("Activity sections missing");
+            const leggi = (sezione) => [...sezione.querySelectorAll(".riga")].map(r => ({
+              testo:r.querySelector(".t")?.textContent || "",
+              dettaglio:r.querySelector(".s")?.textContent || "",
+              barra:r.querySelector(".barra-av i")?.style.width || null,
+              errore:!!r.querySelector(".etic.bad"),
+              successo:!!r.querySelector(".etic.ok"),
+              visibile:r.getClientRects().length > 0 && getComputedStyle(r).visibility !== "hidden"
+            }));
+            return {attivi:leggi(sezioni[0]), finiti:leggi(sezioni[2])};
+          };
+          try {
+            api = async (url, ...args) => {
+              if (url === "/api/pagina?nome=attivita") { richieste++; return snapshot; }
+              return originale(url, ...args);
+            };
+            // Avoid navigation-event races; P.attivita is the real route renderer.
+            history.replaceState(history.state, "", "#/attivita");
+            const copia = await render([...correlati, ...indipendenti]);
+            const finalizzazione = await render([
+              {...correlati[0], frazione:1, dettaglio:"100%"}, ...correlati.slice(1), ...indipendenti
+            ]);
+            const errore = await render(indipendenti, [
+              finito(correlati[0].testo, false, "errore fixture pubblicazione"),
+              finito("Fixture D riuscita", true)
+            ]);
+            // Reproduce the observed upstream false-ok snapshot, not a real transfer.
+            const falsoOk = await render(indipendenti, correlati.map(v => finito(v.testo, true)));
+            const conta = (righe, nome) => righe.filter(r => r.testo.includes(nome));
+            const trasferimento = conta(finalizzazione.attivi, "Fixture A trasferimento")[0];
+            const errori = conta(errore.finiti, "Fixture A");
+            const riusciti = conta(errore.finiti, "Fixture D");
+            return {
+              richieste, copia, finalizzazione, errore, falsoOk,
+              indipendentiConservati:[copia, finalizzazione, errore, falsoOk].every(s =>
+                ["Fixture B", "Fixture C"].every(n => {
+                  const r = conta(s.attivi,n); return r.length === 1 && r[0].visibile;
+                })),
+              copiaVisibile:conta(copia.attivi,"Fixture A trasferimento").some(r => r.visibile && r.barra === "50%"),
+              nessunSuccessoPrematuro:conta(finalizzazione.finiti,"Fixture A").length === 0,
+              erroreEsplicito:errori.length === 1 && errori[0].visibile && errori[0].errore &&
+                !errori[0].successo && errori[0].dettaglio.includes("errore fixture pubblicazione"),
+              successoEsplicito:riusciti.length === 1 && riusciti[0].visibile && riusciti[0].successo && !riusciti[0].errore,
+              difetti:{
+                barraCompletaPrimaDiPubblicazione:trasferimento?.barra === "100%",
+                righeCorrelate:conta(finalizzazione.attivi,"Fixture A").length,
+                successiDaSnapshotFalsoOk:conta(falsoOk.finiti,"Fixture A").filter(r => r.successo).length
+              }
+            };
+          } finally {
+            clearTimeout(window.timerPagina);
+            api = originale;
+            history.replaceState(history.state, "", hash);
+          }
+        })()""")
+        assert attivita_dom and attivita_dom.get("richieste") == 4, f"Activity fixture not rendered: {attivita_dom}"
+        for controllo in ("indipendentiConservati", "copiaVisibile", "nessunSuccessoPrematuro",
+                           "erroreEsplicito", "successoEsplicito"):
+            assert attivita_dom.get(controllo), f"Activity DOM {controllo}: {attivita_dom}"
+        esiti["q25_attivita_dom"] = attivita_dom
+        print("Q25.02 activity DOM diagnostic:", json.dumps(attivita_dom, ensure_ascii=False))
+        # The diagnostic input lacks correlation/outcome metadata: record the
+        # defects, do not assert that the current incorrect behavior is desirable.
         esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:

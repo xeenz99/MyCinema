@@ -68,6 +68,49 @@ class ProveRipresaAndroid(unittest.TestCase):
             self.assertNotIn("esterno.part", comando)
             self.assertNotIn("prova.bin.part", comando)
 
+    def test_f25_12_wifi_lost_requeues_on_usb(self):
+        import threading
+        import shlex
+        payloads = {"large": b"abcdefgh", "small": b"xyz"}
+        pending, published, attempts = {}, {}, []
+        barrier = threading.Barrier(2, timeout=5)
+        def push(serial, local, remote, **kwargs):
+            attempts.append((serial, local))
+            if len(attempts) <= 2:
+                barrier.wait()
+            if serial == "wifi":
+                raise OSError("synthetic link loss")
+            pending[remote] = payloads[local]
+        def shell(cmd, serial, **kwargs):
+            if "mv -n " in cmd:
+                words = shlex.split(cmd.split("mv -n ", 1)[1])
+                temp, final = words[:2]
+                self.assertNotIn(final, published)
+                published[final] = pending.pop(temp)
+                return "completato"
+            return ""
+        def digest(serial, remote, stop):
+            return hashlib.sha256(pending[remote]).hexdigest()
+        self.copia.side_effect = push
+        with patch.object(sincronizza, "elenco_locale", return_value={
+                "large.bin": (8, "large"), "small.bin": (3, "small")}), \
+             patch.object(sincronizza, "elenco_remoto", return_value={}), \
+             patch.object(sincronizza.android, "shell", side_effect=shell), \
+             patch.object(sincronizza, "_dimensione_remota",
+                          side_effect=lambda serial, remote, **kw: len(pending[remote])), \
+             patch.object(sincronizza, "_sha_locale",
+                          side_effect=lambda local, stop: hashlib.sha256(payloads[local]).hexdigest()), \
+             patch.object(sincronizza, "_sha_remota", side_effect=digest):
+            result = self.avvia(seriali_extra=["wifi"])
+        self.assertEqual(result["copiati"], 2)
+        self.assertEqual(result["byte"], 11)
+        self.assertEqual(published, {"/prova/large.bin": payloads["large"],
+                                     "/prova/small.bin": payloads["small"]})
+        self.assertCountEqual(attempts, [("simulato", "large"), ("wifi", "small"),
+                                         ("simulato", "small")])
+        self.assertEqual(self.registro, {"large.bin", "small.bin"})
+        self.assertFalse(pending)
+
     def test_copia_corta_non_sostituisce_il_file(self):
         self.dimensione.return_value = 7
         self.assertEqual(self.avvia()["copiati"], 0)

@@ -149,6 +149,14 @@ class ProveScartati(unittest.TestCase):
         self.assertEqual([c["titolo"] for c in d["consigli"]["serie"]], [2])
         self.assertEqual(len(d["righe"][0]["voci"]), 4)
         self.assertEqual(d["scartati"], 1)
+        # A fresh provider snapshot still contains the dismissed title.
+        risultato["serie"] = [v(2), v(1), v(3)]
+        with patch("core.da_vedere.contiene", return_value=False):
+            aggiornato = P.p_consigliati(pag, {})
+            self.assertEqual([c["chiave"] for c in aggiornato["consigli"]["serie"]],
+                             ["tv:2", "tv:3"])
+            self.assertEqual(aggiornato["scartati"], 1)
+        risultato["serie"] = [v(1), v(2)]
         P.a_consigli_ripristina(pag, {})
         with patch("core.da_vedere.contiene", return_value=False):
             self.assertEqual(len(P.p_consigliati(pag, {})["consigli"]["serie"]), 2)

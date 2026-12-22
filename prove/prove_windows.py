@@ -67,6 +67,10 @@ def _():
     fatti = migrazione.da_devicedesk()
     imp = impostazioni.carica()
     assert imp["tmdb_chiave"] == "abc" and imp["cartella_media"] == "E:/FILM" and "modo" not in imp, imp
+    # La configurazione migrata conserva E:/FILM, ma il runner non possiede E:.
+    # Usa una destinazione reale isolata per il registro, senza disattivare la protezione.
+    imp["backup_cartella"] = os.path.join(base, "backup-prova")
+    impostazioni.salva(imp)
     assert visti.episodi_visti(visti.carica(), "X") == {(1, 1)}
     assert aggiornamenti.repo() == "xeenz99/MyCinema", aggiornamenti.repo()   # gli aggiornamenti restano di MyCinema
     assert migrazione.da_devicedesk() == [], "la seconda volta non deve rifare niente"

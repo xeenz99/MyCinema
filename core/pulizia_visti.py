@@ -280,7 +280,7 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                         raise OSError("File sostituito: cancellazione sospesa")
                 if stop is not None and stop.is_set():
                     raise OSError("Arresto richiesto")
-                tutti = [percorso] + [x for x in _compagni(percorso) if os.path.exists(x)]
+                tutti = [percorso] + ([] if verifica else [x for x in _compagni(percorso) if os.path.exists(x)])
                 dim = sum(os.path.getsize(x) for x in tutti)
                 if verifica and v.get("identita_file") is not None and identita_file(percorso) != v["identita_file"]:
                     raise OSError("File sostituito: cancellazione sospesa")
@@ -399,6 +399,17 @@ def gb(byte):
 
 
 # --------------------------------------------------------------------------- cancellazione automatica
+def _data_verificabile(data):
+    import datetime as dt
+    if data in visti.DA_MANO:
+        return True
+    try:
+        dt.date.fromisoformat(str(data or "")[:10])
+        return True
+    except ValueError:
+        return False
+
+
 def _dal_giorno_dopo(data):
     """Visto in un giorno precedente a oggi (o segnato a mano/senza data: vale subito)."""
     import datetime as dt
@@ -456,7 +467,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             dopo = ordine[i + 1:i + 1 + avanti]
             if len(dopo) < avanti or not all(x in gia for x in dopo):
                 continue
-            if not subito and not _dal_giorno_dopo(date_ep.get(f"{st}x{ep}")):
+            if (d.get("revisione_storico") and not _data_verificabile(date_ep.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date_ep.get(f"{st}x{ep}"))):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
@@ -474,7 +485,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
                 if protetto(p) or titolo in dormivi or not os.path.exists(p):
                     continue
-                if not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}")):
+                if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                             "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "serie finita"})
@@ -492,6 +503,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         chiave = catalogo.chiave(titolo)
         v = d["film"].get(chiave)
         if not v or protetto(p) or not os.path.exists(p):
+            continue
+        if d.get("revisione_storico") and not _data_verificabile(v.get("data")):
             continue
         anno_visto = v.get("anno")
         if len(per_titolo[chiave]) != 1 or (

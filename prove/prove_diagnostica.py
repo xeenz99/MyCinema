@@ -83,6 +83,10 @@ def prova_lettura_danneggiata(cartella):
         assert logger.handlers.count(handler) == 1
         import threading
         from concurrent.futures import ThreadPoolExecutor
+        errori_rotazione = []
+        def errore_emit(record):
+            errori_rotazione.append(sys.exc_info()[0])
+        handler.handleError = errore_emit
         barriera = threading.Barrier(2)
         def scrivi():
             barriera.wait(timeout=5)
@@ -98,6 +102,9 @@ def prova_lettura_danneggiata(cartella):
                 lavoro.result(timeout=20)
         logger.warning("SQLite ultimo evento")
         handler.flush()
+        assert not errori_rotazione, errori_rotazione
+        assert "SQLite ultimo evento" in percorso.read_text(encoding="utf-8")
+        print("F25.15 concurrent rotation: zero emit errors", flush=True)
         assert diagnostica.errori_recenti(percorso)
         files = list(percorso.parent.glob("danneggiato.log*"))
         assert len(files) <= 3

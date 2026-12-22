@@ -4,6 +4,7 @@ import datetime as dt
 import logging
 import os
 import re
+from contextlib import ExitStack
 from logging.handlers import RotatingFileHandler
 
 
@@ -92,43 +93,52 @@ def errori_recenti(percorso=None, limite=8):
     candidati = [percorso] + [percorso + f".{i}" for i in range(1, 4)]
     eventi = []
     schema = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ (WARNING|ERROR|CRITICAL) (.*)$")
-    for file_log in reversed(candidati):
-        try:
-            with open(file_log, "r", encoding="utf-8", errors="replace") as f:
-                for riga in f:
-                    m = schema.match(riga.rstrip())
-                    if not m:
-                        continue
-                    data, livello, messaggio = m.groups()
-                    testo = messaggio.lower()
-                    if any(x in testo for x in ("jellyfin", "streaming", "http", "urlopen", "connection", "timeout")):
-                        descrizione = "Connessione a un servizio non riuscita."
-                        suggerimento = "Controlla che Jellyfin sia avviato e che il PC sia connesso alla rete."
-                    elif any(x in testo for x in ("sqlite", "database", "integrity", "locked", "disk i/o")):
-                        descrizione = "Problema durante la lettura o il salvataggio dell'archivio."
-                        suggerimento = "Verifica lo spazio libero e l'integrità del backup; evita di chiudere MyCinema durante il salvataggio."
-                    elif any(x in testo for x in ("permission", "access denied", "winerror 5", "autorizz")):
-                        descrizione = "Windows ha impedito l'accesso a un file o a una risorsa."
-                        suggerimento = "Controlla i permessi della cartella e che il file non sia bloccato da un altro programma."
-                    elif any(x in testo for x in ("adb", "android", "device")):
-                        descrizione = "Problema nella comunicazione con un dispositivo Android."
-                        suggerimento = "Ricollega il dispositivo, verifica il debug USB e riprova."
-                    elif any(x in testo for x in ("locandina", "poster", "tmdb", "immagine")):
-                        descrizione = "Non è stato possibile recuperare un'immagine o una locandina."
-                        suggerimento = "Controlla la connessione Internet; puoi riprovare più tardi."
-                    else:
-                        descrizione = "MyCinema ha registrato un'operazione non riuscita."
-                        suggerimento = "Riprova l'operazione. Se il problema continua, conserva il registro per l'assistenza."
-                    try:
-                        quando = dt.datetime.strptime(data, "%Y-%m-%d %H:%M:%S")
-                        ordine = quando.timestamp()
-                    except (ValueError, OverflowError, OSError):
-                        continue
-                    eventi.append({"quando": quando.strftime("%d/%m/%Y %H:%M"), "livello": livello,
-                                   "descrizione": descrizione, "suggerimento": suggerimento,
-                                   "_ordine": ordine})
-        except (OSError, ValueError):
+    # Snapshot while holding the same lock used by emit/rollover.
+    # Release it before parsing, with all file handles closed.
+    righe = []
+    with ExitStack() as stack:
+        for handler in tuple(logging.getLogger().handlers):
+            if isinstance(handler, RotatingFileHandler) and handler.baseFilename == percorso:
+                handler.acquire()
+                stack.callback(handler.release)
+        for file_log in reversed(candidati):
+            try:
+                with open(file_log, "r", encoding="utf-8", errors="replace") as f:
+                    righe.extend(f)
+            except OSError:
+                continue
+    for riga in righe:
+        m = schema.match(riga.rstrip())
+        if not m:
             continue
+        data, livello, messaggio = m.groups()
+        testo = messaggio.lower()
+        if any(x in testo for x in ("jellyfin", "streaming", "http", "urlopen", "connection", "timeout")):
+            descrizione = "Connessione a un servizio non riuscita."
+            suggerimento = "Controlla che Jellyfin sia avviato e che il PC sia connesso alla rete."
+        elif any(x in testo for x in ("sqlite", "database", "integrity", "locked", "disk i/o")):
+            descrizione = "Problema durante la lettura o il salvataggio dell'archivio."
+            suggerimento = "Verifica lo spazio libero e l'integrità del backup; evita di chiudere MyCinema durante il salvataggio."
+        elif any(x in testo for x in ("permission", "access denied", "winerror 5", "autorizz")):
+            descrizione = "Windows ha impedito l'accesso a un file o a una risorsa."
+            suggerimento = "Controlla i permessi della cartella e che il file non sia bloccato da un altro programma."
+        elif any(x in testo for x in ("adb", "android", "device")):
+            descrizione = "Problema nella comunicazione con un dispositivo Android."
+            suggerimento = "Ricollega il dispositivo, verifica il debug USB e riprova."
+        elif any(x in testo for x in ("locandina", "poster", "tmdb", "immagine")):
+            descrizione = "Non è stato possibile recuperare un'immagine o una locandina."
+            suggerimento = "Controlla la connessione Internet; puoi riprovare più tardi."
+        else:
+            descrizione = "MyCinema ha registrato un'operazione non riuscita."
+            suggerimento = "Riprova l'operazione. Se il problema continua, conserva il registro per l'assistenza."
+        try:
+            quando = dt.datetime.strptime(data, "%Y-%m-%d %H:%M:%S")
+            ordine = quando.timestamp()
+        except (ValueError, OverflowError, OSError):
+            continue
+        eventi.append({"quando": quando.strftime("%d/%m/%Y %H:%M"), "livello": livello,
+                       "descrizione": descrizione, "suggerimento": suggerimento,
+                       "_ordine": ordine})
     eventi.sort(key=lambda x: x["_ordine"], reverse=True)
     risultato, visti = [], set()
     for evento in eventi:

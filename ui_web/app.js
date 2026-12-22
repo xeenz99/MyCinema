@@ -248,11 +248,19 @@ function metaTitolo(t) {
 }
 
 // ------------------------------------------------------------------ schede (card)
+// Stato della serie (non quanto ne hai visto): il codice arriva dal PC, il nome segue la lingua.
+function nomeProduzione(codice) {
+  return { in_corso: tr("web.series_status_ongoing", "Ongoing"), attesa: tr("web.series_status_waiting", "Waiting for new episodes"),
+    conclusa: tr("web.series_status_ended", "Ended"), cancellata: tr("web.series_status_canceled", "Canceled"),
+    preparazione: tr("web.series_status_preparing", "In preparation") }[codice] || "";
+}
 function statoVisione(t) {
   const film = t.tipo === "film";
   const finito = film ? t.visto : t.totale > 0 && t.visti >= t.totale;
   const iniziato = t.visti > 0 || t.percentuale > 0 || t.in_riproduzione;
-  const [classe, testo] = finito ? ["completo", tr("web.completed_state", "Completato")] :
+  // Hai visto tutto quello che è uscito, ma la serie continua: sei in pari, non l'hai finita.
+  const continua = !film && ["in_corso", "attesa", "preparazione"].includes(t.produzione);
+  const [classe, testo] = finito ? ["completo", continua ? tr("calendar.caught_up", "Caught up") : tr("web.completed_state", "Completato")] :
     iniziato ? ["iniziato", tr("web.watching", "In visione")] : ["iniziale", tr("web.not_started", "Non iniziato")];
   return `<div class="stato-visione ${classe}"><span aria-hidden="true">${finito ? "✓" : iniziato ? "▶" : "○"}</span>${testo}</div>`;
 }
@@ -1209,7 +1217,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
         <div class="scheda-poster">${immagine(s.poster, s.titolo)}</div>
         <div class="scheda-info">
           <a href="${esc(ritornoDettaglio)}" class="b b-vetro b-piccolo scheda-indietro">${ICONE.indietro}${tr("web.indietro", "Back")}</a>
-          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${s.stato ? " · " + esc(s.stato) : ""}${s.ex ? " · " + tr("web.non_piu_pc", "Non più sul PC") : ""}</div>
+          <div class="tipo">${s.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows")}${nomeProduzione(s.produzione) ? " · " + esc(nomeProduzione(s.produzione)) : ""}${s.ex ? " · " + tr("web.non_piu_pc", "Non più sul PC") : ""}</div>
           <h1>${esc(s.titolo)}</h1>
           ${metaTitolo(s)}
           <p class="trama">${esc(s.trama || "")}</p>
@@ -1794,7 +1802,7 @@ function cerca(tutti, q) {
       const a = attori.findIndex((x) => x.includes(p));
       if (a >= 0) { punti += 2; perche = "con " + t.attori[a]; return true; }
       if (generi.some((g) => g.includes(p))) { punti += 1; return true; }
-      if (norm(t.rete).includes(p) || norm(t.stato).includes(p)) { punti += 1; return true; }
+      if (norm(t.rete).includes(p) || norm(t.stato).includes(p) || (t.produzione && norm(nomeProduzione(t.produzione)).includes(p))) { punti += 1; return true; }
       return false;
     });
     if (tutte) risultati.push({ t, punti, perche });

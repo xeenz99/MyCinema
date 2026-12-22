@@ -680,6 +680,7 @@ class Pagine:
                 d.update(tipo="anime" if tmdb._anime(r) else "serie", titolo=r.get("name") or r.get("original_name") or "",
                          originale=r.get("original_name") or "", anno=(r.get("first_air_date") or "")[:4],
                          rete=reti[0]["name"] if reti else "", stato=tmdb.STATI.get(r.get("status"), r.get("status") or ""),
+                         date_uscita=[(r.get(k) or {}).get("air_date") or "" for k in ("next_episode_to_air", "last_episode_to_air")],
                          episodi_totali=sum(pubblicati.values()) if pubblicati is not None else 0,
                          stagioni=[{"n": x["season_number"], "nome": x.get("name") or f"Stagione {x['season_number']}",
                                     "episodi": pubblicati.get(x["season_number"], 0) if pubblicati is not None else 0,
@@ -727,6 +728,8 @@ class Pagine:
             for x in d["stagioni"]:
                 x["episodi"] = max(x["episodi"], x["visti"])
             d["visti"] = sum(x["visti"] for x in d["stagioni"])
+            from core import media
+            d["produzione"] = media.codice_produzione(d["stato"], *map(media._data, d.pop("date_uscita")))
             d["episodi_totali"] = max(d["episodi_totali"], d["visti"])
         return d
 
@@ -1011,7 +1014,7 @@ class Pagine:
         per_nome = {s["nome"]: s for s in a.analisi}
         oggi = dt.date.today()
         # Il calendario copre 30 giorni per intero: una serie quotidiana non deve far sparire le altre.
-        vicini = sum(1 for x in arrivo if (x[0] - oggi).days <= 30)
+        vicini = sum(1 for x in arrivo if x[0] and (x[0] - oggi).days <= 30)
         arrivo = arrivo[:max(60, min(vicini, 300))]
 
         def voce(data, serie, st, n, nome):
@@ -1033,12 +1036,6 @@ class Pagine:
         return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo],
                 # già tra gli usciti che non hai, ma nel calendario la casella «Oggi» deve mostrarli
                 "oggi": [voce(*x) for x in recenti if x[0] == oggi],
-                "attesa": [self._serie_mini(s) for s in a.analisi
-                           if (s.get("info") or {}).get("stato") == "In attesa di rinnovo"],
-                "concluse": [self._serie_mini(s) for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "Conclusa"],
-                "in_corso": [self._serie_mini(s) for s in a.analisi
-                             if (s.get("info") or {}).get("stato") == "In corso"],
                 "serie_stato": [self._serie_mini(s) for s in a.analisi]}
 
     # ------------------------------------------------------------------ uscite: anche quello che non hai
@@ -1240,18 +1237,19 @@ class Pagine:
         return {"quando": time.time(), "voci": voci, "testo": f"Uscite: {len(voci)} titoli che non hai"}
 
     def _serie_mini(self, s):
-        i = s.get("info") or {}
+        """Stato della serie e stato della tua visione: due cose diverse, mai dedotte l'una dall'altra."""
+        from core import media
         breve = self.dati._serie_breve(s)
         visti, totale = breve["visti"], breve["totale"]
-        produzione = i.get("stato") or ""
+        produzione, prossima = media.produzione_serie(s)
         if not visti:
             visione = "non_iniziata"
         elif s.get("trovata") and totale and visti >= totale:
-            visione = "completata" if produzione == "Conclusa" else "in_pari"
+            visione = "completata" if produzione in ("conclusa", "cancellata") else "in_pari"
         else:
             visione = "in_visione"
-        return {"titolo": breve["titolo"], "id": breve["id"], "poster": breve["poster"],
-                "produzione": produzione, "visione": visione, "visti": visti, "totale": totale}
+        return {"titolo": breve["titolo"], "id": breve["id"], "poster": breve["poster"], "produzione": produzione,
+                "prossima": prossima.isoformat() if prossima else None, "visione": visione, "visti": visti, "totale": totale}
 
     # ------------------------------------------------------------------ consigliati
     def p_consigliati(self, q):

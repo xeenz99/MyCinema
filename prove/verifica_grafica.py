@@ -61,11 +61,14 @@ def verifica_locandine(pagina, uscita, nome):
           mancanti:84, disponibili_da_vedere:12, visti:0};
         const anime = {tipo:'anime', id:'sakamoto', titolo:'Sakamoto Days', voto:8.1,
           episodi:22, totale:22, visti:9, per_stagione:[{n:1, totale:22, hai:22, visti:9}]};
+        const vista = {...anime, visti:22, per_stagione:[{n:1,totale:22,hai:22,visti:22}]};
         const libri = [serie, anime,
           {...anime, id:'completa',visti:22,per_stagione:[{n:1,totale:22,hai:22,visti:22}]},
           {...anime, id:'assente',episodi:0, ex:true},
           {...anime, id:'finita',episodi:0, ex:true,visti:22},
-          {id:'film',tipo:'film', titolo:'Un film', anno:2025, percentuale:35, voto:7.8}];
+          {id:'film',tipo:'film', titolo:'Un film', anno:2025, percentuale:35, voto:7.8},
+          {...vista, id:'pari', produzione:'in_corso'}, {...vista, id:'ferma', produzione:'attesa'},
+          {...vista, id:'conclusa', produzione:'conclusa'}];
         document.body.innerHTML = '<main class="pagina-elenco" style="padding:16px"><div class="griglia">' +
           libri.map(t=>cardTitolo(t)).join('') + '</div></main>';
     }""")
@@ -79,7 +82,7 @@ def verifica_locandine(pagina, uscita, nome):
     assert badge.bounding_box()["y"] >= imm["y"] + imm["height"]
     stati = pagina.locator(".stato-visione").all_text_contents()
     for testo, atteso in zip(stati, ["Non iniziato", "In visione", "Completato", "In visione",
-                                    "Completato", "In visione"], strict=True):
+                                    "Completato", "In visione", "In pari", "In pari", "Completato"], strict=True):
         assert atteso in testo, (testo, atteso)
     assert pagina.locator(".stato-pc.assente").count() == 2
     assert pagina.locator(".stato-pc.parziale").count() == 1

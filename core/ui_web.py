@@ -162,7 +162,7 @@ class Dati:
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                 "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi")),
-                "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
+                "rete": i.get("rete") or "", "stato": i.get("stato") or "", "produzione": media.produzione_serie(s)[0], "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,

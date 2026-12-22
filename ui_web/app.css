@@ -2034,7 +2034,7 @@ html, body { touch-action: pan-x pan-y; }
 .player-web.in-errore .player-comandi { visibility: hidden; pointer-events: none; }
 
 /* Stato produttivo e progressi personali in una scheda uniforme. */
-.pagina-uscite .mini-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.pagina-uscite .mini-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
 .pagina-uscite .mini-serie { align-items: flex-start; padding: 10px; }
 .mini-serie-info { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .mini-serie-info b { font-size: 13px; overflow-wrap: anywhere; }

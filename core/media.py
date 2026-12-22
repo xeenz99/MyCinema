@@ -509,6 +509,45 @@ def applica_visti(analisi, d=None):
     return analisi
 
 
+# --------------------------------------------------------------------------- stato produttivo
+GIORNI_ANCORA_IN_ONDA = 21   # tra due episodi settimanali con una settimana di pausa la serie è ancora «in corso»
+PRODUZIONE = {"In corso": "in_corso", "Conclusa": "conclusa", "Cancellata": "cancellata", "In attesa di rinnovo": "attesa",
+              "In produzione": "preparazione", "In sviluppo": "preparazione", "Annunciata": "preparazione",
+              "Episodio pilota": "preparazione"}
+
+
+def codice_produzione(stato, prossima=None, ultima=None, oggi=None):
+    """Stato della serie, indipendente da quanto ne hai visto: in_corso, attesa, conclusa, cancellata, preparazione
+    o "" se non si sa. I fornitori dicono «in corso» anche tra una stagione e l'altra: senza un prossimo episodio
+    con una data, e con l'ultimo uscito da settimane, la serie è in attesa di nuovi episodi."""
+    codice = PRODUZIONE.get(str(stato or "").strip(), "")
+    oggi = oggi or dt.date.today()
+    if prossima and prossima > oggi:
+        # una data futura vale più di uno stato non ancora aggiornato (tranne per una serie chiusa)
+        return codice if codice in ("conclusa", "cancellata") else "in_corso"
+    if codice == "in_corso" and ultima and (oggi - ultima).days > GIORNI_ANCORA_IN_ONDA:
+        return "attesa"
+    return codice
+
+
+def produzione_serie(s, oggi=None):
+    """(codice, data del prossimo episodio o None) dai soli dati già letti: nessuna richiesta online."""
+    oggi = oggi or dt.date.today()
+    i = s.get("info") or {}
+    date = {_data(e.get("airdate")) for e in (((s.get("_scheda") or {}).get("_embedded") or {}).get("episodes") or [])
+            if e.get("type", "regular") == "regular" and e.get("season")}
+    for st, v in (s.get("stagioni") or {}).items():
+        if st:
+            date.update(riga[2] for campo in ("arrivo", "mancano", "visti_senza_file") for riga in v.get(campo) or [] if len(riga) > 2)
+    prossimo = i.get("prossimo")
+    if prossimo:
+        date.add(prossimo[3])
+    date.discard(None)
+    prossima = min((d for d in date if d > oggi), default=None)
+    ultima = max((d for d in date if d <= oggi), default=None)
+    return codice_produzione(i.get("stato"), prossima, ultima, oggi), prossima
+
+
 # --------------------------------------------------------------------------- uscite
 def uscite(analisi, giorni_passati=14, oggi=None):
     """(usciti di recente che non hai, in arrivo) su tutte le serie della libreria."""
@@ -521,11 +560,12 @@ def uscite(analisi, giorni_passati=14, oggi=None):
                     recenti.append((data, s["nome"], st, n, titolo))
             for n, titolo, data in v["arrivo"]:
                 # L'analisi può essere di ieri: passata la mezzanotte un episodio «in arrivo» è uscito.
-                if data > oggi:
+                if data is None or data > oggi:
                     arrivo.append((data, s["nome"], st, n, titolo))
                 elif n not in v["hai"] and (oggi - data).days <= giorni_passati:
                     recenti.append((data, s["nome"], st, n, titolo))
-    return sorted(recenti, reverse=True), sorted(arrivo)
+    # annunciati senza data: in fondo
+    return sorted(recenti, reverse=True), sorted(arrivo, key=lambda x: (x[0] is None, x[0] or oggi, *x[1:4]))
 
 
 # --------------------------------------------------------------------------- consigli

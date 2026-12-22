@@ -636,10 +636,18 @@ function disegnaUscite(d, ex, silenziosa) {
         <div class="u-az">${x.in_lista ? bp(TICK + tr("web.in_list", "In list"), "disabled", "piccolo") : bp(IC.piu + tr("web.to_catch_up", "To catch up"), `data-rec="${i}"`, "piccolo primario")}</div></div></article>`).join("");
   const statiVisione = {non_iniziata: tr("calendar.not_started", "Not started"), in_visione: tr("calendar.in_progress", "In progress"),
     in_pari: tr("calendar.caught_up", "Caught up"), completata: tr("calendar.completed", "Completed")};
+  const percento = (x) => x.totale ? Math.min(100, Math.round(100 * x.visti / x.totale)) : 0;
   const mini = (v) => `<div class="mini-fila">${v.map(x => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}
-    <span class="mini-serie-info"><b>${esc(x.titolo)}</b><small>${esc(x.produzione || "")} · ${esc(statiVisione[x.visione] || "")}</small>
-    <span class="barra-vista" role="progressbar" aria-label="${esc(statiVisione[x.visione] || "")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}"><i style="width:${x.totale ? Math.min(100, Math.round(100*x.visti/x.totale)) : 0}%"></i></span>
+    <span class="mini-serie-info"><b>${esc(x.titolo)}</b><small>${esc([statiVisione[x.visione], x.prossima && x.prossima >= iso(oggi) ? tr("calendar.next_on", "next on {date}").replace("{date}", new Date(x.prossima + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" })) : "", x.produzione === "cancellata" ? nomeProduzione(x.produzione) : ""].filter(Boolean).join(" · "))}</small>
+    <span class="barra-vista" role="progressbar" aria-label="${esc(statiVisione[x.visione] || "")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percento(x)}"><i style="width:${percento(x)}%"></i></span>
     <small>${x.visti || 0}${x.totale ? "/" + x.totale : ""} ${tr("web.watched_lower", "watched")}</small></span></a>`).join("")}</div>`;
+  // Per stato della serie; dentro, prima quelle che stai guardando. Chi ha una data vicina viene prima.
+  const ordineVisione = ["in_visione", "in_pari", "non_iniziata", "completata"];
+  const gruppiStato = [["in_corso"], ["attesa"], ["preparazione"], ["conclusa", "cancellata"], [""]].map((codici) => {
+    const v = (d.serie_stato || []).filter((x) => codici.includes(x.produzione || "")).sort((a, b) =>
+      (a.prossima || "9999").localeCompare(b.prossima || "9999") || ordineVisione.indexOf(a.visione) - ordineVisione.indexOf(b.visione) || a.titolo.localeCompare(b.titolo));
+    return v.length ? `<div class="gruppo-stato" data-stato="${codici[0]}"><div class="gruppo-titolo">${nomeProduzione(codici[0]) || tr("web.series_status_unknown", "Status not available")}<span class="etic">${v.length}</span></div>${mini(v)}</div>` : "";
+  }).join("");
   sfondoApp(((inArrivo[0] || d.recenti[0]) || {}).poster);
   const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
     <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0)), "info")}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
@@ -659,7 +667,7 @@ function disegnaUscite(d, ex, silenziosa) {
       : `<section class="riquadro"><div class="r-testa"><h3>${tr("page.released_missing", "Released but not in your library")}</h3>${etic(tr("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${tr("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
     <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", inArrivo.length), "info")}</div>
       ${arrivo || `<div class="mini-vuoto">${tr("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
-    ${(d.serie_stato || []).length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>${mini(d.serie_stato)}</section>` : ""}
+    ${(d.serie_stato || []).length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>${gruppiStato}</section>` : ""}
   </div>`;
   const attuale = $(".pagina-uscite");
   if (silenziosa && attuale) {
@@ -1811,15 +1819,7 @@ P.titolo = (rif) => apri(async () => {
   const film = t.tipo === "film";
   const nomeTipo = film ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows");
   const stato = film ? (t.visto ? tr("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? tr("web.watched_lower_f", "watched") : (t.visti ? tr("web.episodes_watched_count", "{count} episodes watched").replace("{count}", t.visti) : ""));
-  const statiSerie = {
-    "In corso": tr("web.series_status_ongoing", "Ongoing"),
-    "Conclusa": tr("web.series_status_ended", "Ended"),
-    "Cancellata": tr("web.series_status_canceled", "Canceled"),
-    "In produzione": tr("web.series_status_in_production", "In production"),
-    "Annunciata": tr("web.series_status_planned", "Planned"),
-    "Episodio pilota": tr("web.series_status_pilot", "Pilot")
-  };
-  const statoSerie = t.stato ? (statiSerie[t.stato] || t.stato) : "";
+  const statoSerie = film ? "" : nomeProduzione(t.produzione);
   const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`
     : `<button type="button" class="b b-primario" id="b-titolo-lista" aria-pressed="${!!t.in_lista}">${testoListaTitolo(t)}</button>`;

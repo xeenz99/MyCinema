@@ -37,7 +37,7 @@ class ProveLocandine(unittest.TestCase):
         from core import tmdb, visti
         from core.ui_web_pagine import Pagine
         domani = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
-        scheda = {"id": 7, "name": "Serie online", "original_name": "Online", "first_air_date": "2020-01-01",
+        scheda = {"id": 7, "name": "Serie online", "original_name": "Online", "first_air_date": "2020-01-01", "status": "Returning Series",
                   "last_episode_to_air": {"air_date": "2020-01-02", "season_number": 2, "episode_number": 2},
                   "seasons": [{"season_number": n, "episode_count": 3, "air_date": "2020-01-01"} for n in (1, 2)]}
 
@@ -64,6 +64,7 @@ class ProveLocandine(unittest.TestCase):
                 if risposta:   # another season's answer is never shown as the requested one
                     self.assertIn("errore", r)
                     continue
+                self.assertEqual(pagine.p_titolo({"id": ["serie-7"]})["produzione"], "attesa")   # last aired in 2020
                 self.assertEqual([(e["n"], e["visto"], e["arrivo"], e["hai"], e["trama"]) for e in r["episodi"]],
                                  [(1, True, False, False, "Plot"), (2, False, False, False, "Plot"), (3, False, True, False, "Plot")])
                 self.assertTrue(r["episodi"][0]["immagine"].startswith("/img?u="))
@@ -137,6 +138,49 @@ class ProveLocandine(unittest.TestCase):
         self.assertEqual(Pagine._serie_mini(pag, serie)["visione"], "completata")
         serie["stagioni"][1]["visti"].clear()
         self.assertEqual(Pagine._serie_mini(pag, serie)["visione"], "non_iniziata")
+
+    def test_serie_cancellata_vista_tutta_e_completata(self):
+        from core.ui_web_pagine import Pagine
+        serie = {"nome": "Chiusa", "trovata": True, "info": {"stato": "Cancellata"}, "locale": {1: {}},
+                 "stagioni": {1: {"totale": 2, "visti": [1, 2], "arrivo": [], "mancano": []}}}
+        voce = Pagine._serie_mini(SimpleNamespace(dati=Dati(None)), serie)
+        self.assertEqual((voce["produzione"], voce["visione"]), ("cancellata", "completata"))
+        serie["info"]["stato"] = "In corso"
+        self.assertEqual(Pagine._serie_mini(SimpleNamespace(dati=Dati(None)), serie)["visione"], "in_pari")
+        serie["info"] = {}
+        voce = Pagine._serie_mini(SimpleNamespace(dati=Dati(None)), serie)
+        self.assertEqual((voce["produzione"], voce["prossima"]), ("", None))   # unknown is never guessed
+
+    def test_f25_05_stato_produttivo_da_date_reali(self):
+        oggi = datetime.date(2026, 12, 22)
+        fra = lambda n: oggi + datetime.timedelta(days=n)
+        casi = [("In corso", fra(5), fra(-2), "in_corso"), ("In corso", None, fra(-21), "in_corso"),
+                ("In corso", None, fra(-22), "attesa"), ("In corso", None, None, "in_corso"),
+                ("In corso", oggi, fra(-400), "attesa"),            # not future: an old "next" date proves nothing
+                ("In attesa di rinnovo", None, fra(-3), "attesa"), ("In attesa di rinnovo", fra(9), None, "in_corso"),
+                ("Annunciata", None, None, "preparazione"), ("In produzione", fra(30), None, "in_corso"),
+                ("Conclusa", fra(3), None, "conclusa"), ("Cancellata", None, fra(-1), "cancellata"),
+                ("Stato mai visto", None, fra(-1), ""), (None, None, None, "")]
+        for stato, prossima, ultima, atteso in casi:
+            with self.subTest(stato=stato, prossima=prossima, ultima=ultima):
+                self.assertEqual(media.codice_produzione(stato, prossima, ultima, oggi), atteso)
+
+        def serie(date, prossimo=None):
+            scheda = {"_embedded": {"episodes": [{"season": 1, "number": n, "airdate": d and d.isoformat()} for n, d in enumerate(date, 1)]
+                      + [{"season": 0, "number": 1, "airdate": fra(4).isoformat()}]}}   # a special is not a new season
+            return {"nome": "S", "info": {"stato": "In corso", "prossimo": prossimo}, "_scheda": scheda,
+                    "stagioni": media.confronta({1: {1: "a"}}, scheda, oggi)}
+        self.assertEqual(media.produzione_serie(serie([fra(-300), None]), oggi), ("attesa", None))
+        self.assertEqual(media.produzione_serie(serie([fra(-300), fra(8)]), oggi), ("in_corso", fra(8)))
+        self.assertEqual(media.produzione_serie(serie([fra(-300), fra(40)]), oggi), ("in_corso", fra(40)))   # postponed
+        self.assertEqual(media.produzione_serie(serie([fra(-300)], (2, 1, "", fra(-1))), oggi), ("in_corso", None))
+        self.assertEqual(media.produzione_serie({"nome": "S"}, oggi), ("", None))
+
+    def test_annunciati_senza_data_in_fondo_senza_errori(self):
+        oggi = datetime.date(2026, 12, 22)
+        serie = [{"nome": n, "stagioni": {1: {"hai": [], "mancano": [], "arrivo": [(2, None, None), (1, "x", oggi + datetime.timedelta(days=g))]}}}
+                 for n, g in (("B", 3), ("A", 9))]
+        self.assertEqual([(x[1], x[3]) for x in media.uscite(serie, 30, oggi)[1]], [("B", 1), ("A", 1), ("A", 2), ("B", 2)])
 
     def test_sakamoto_days_storico_dopo_la_rimozione(self):
         chiave = catalogo.chiave("Sakamoto Days")

@@ -738,7 +738,9 @@ def verifica_impostazioni_dom():
                   const iso=n=>{ const g=new Date(); g.setHours(12,0,0,0); g.setDate(g.getDate()+n); return `${g.getFullYear()}-${String(g.getMonth()+1).padStart(2,'0')}-${String(g.getDate()).padStart(2,'0')}`; };
                   const mia=(serie,ep,n)=>({id:serie.toLowerCase(),serie,st:1,ep,titolo:'T'+ep,iso:iso(n),giorni:n,giorno:Number(iso(n).slice(-2)),mese:'',poster:null});
                   const consiglio={tipo:'film',tmdb:9,titolo:'Consiglio',iso:iso(4),motivo:'Al cinema',link:'#/titolo/film-9',poster:null,voce:{},in_lista:false};
-                  const base={pronta:true,recenti:[],serie_stato:[],oggi:[mia('Oggi',1,0)],arrivo:[mia('Domani',2,1),mia('Dopo',3,3),mia('Ultimo',4,29),mia('Oltre',5,30)]};
+                  const st=(titolo,produzione,visione,prossima=null)=>({titolo,id:titolo.toLowerCase(),poster:null,produzione,visione,prossima,visti:1,totale:2});
+                  const base={pronta:true,recenti:[],serie_stato:[st('Zeta','conclusa','completata'),st('Ignota','','non_iniziata'),st('Ferma','attesa','in_pari'),
+                    st('Tardi','in_corso','in_visione',iso(9)),st('Presto','in_corso','non_iniziata',iso(2)),st('Chiusa','cancellata','in_visione'),st('SenzaData','in_corso','in_visione')],oggi:[mia('Oggi',1,0)],arrivo:[mia('Domani',2,1),mia('Dopo',3,3),mia('Ultimo',4,29),mia('Oltre',5,30)]};
                   let d=base, liberaConsigli, chiamate=0, richiesti=0;
                   const casella=n=>$(`.giorno:has([data-apri-giorno="${iso(n)}"])`), titoli=n=>$$('.g-titolo',casella(n)).map(x=>x.textContent);
                   try {
@@ -751,6 +753,9 @@ def verifica_impostazioni_dom():
                     await attendi(()=>$('.pagina-uscite .calendario'),'calendario senza consigli');
                     esito.subito=titoli(0).join()==='Oggi' && titoli(1).join()==='Domani' && !document.body.innerText.includes('Consiglio');
                     esito.conteggio=/(^|\\D)4 /.test($('.pagina-uscite .r-testa .etic').textContent);   // today + three upcoming, not the one after 30 days
+                    esito.stati=$$('.gruppo-stato').map(g=>[g.dataset.stato,$$('.mini-serie b',g).map(x=>x.textContent).join()].join(':')).join(' ');
+                    esito.testi=$$('.gruppo-stato .gruppo-titolo').every(x=>x.textContent.trim().length>1) && !/undefined|null/.test($('.gruppo-stato').parentElement.textContent)
+                      && $$('.gruppo-stato[data-stato=in_corso] small')[0].textContent.includes(String(Number(iso(2).slice(-2))));
                     const cella=casella(1), voce=$('.g-voce',cella), striscia=$('.calendario');
                     $('.g-testa',cella).focus({preventScroll:true}); contenuto.scrollTo({top:60,behavior:'instant'}); striscia.scrollLeft=40;
                     const scorri=[contenuto.scrollTop,striscia.scrollLeft];
@@ -786,7 +791,8 @@ def verifica_impostazioni_dom():
                     await new Promise(ok=>setTimeout(ok,800)); }
                 })()""")
                 assert calendario.get("larghezza") == larghezza and all(calendario.get(x) for x in (
-                    "subito", "conteggio", "unaRichiesta", "stessiNodi", "posizione", "rinvio", "mezzanotte", "riapre")), calendario
+                    "subito", "conteggio", "unaRichiesta", "stessiNodi", "posizione", "rinvio", "mezzanotte", "riapre", "testi")), calendario
+                assert calendario["stati"] == "in_corso:Presto,Tardi,SenzaData attesa:Ferma conclusa:Chiusa,Zeta :Ignota", calendario
                 if larghezza == 390:
                     assert calendario["giorniVisibili"] >= 2 and calendario["tocco"] and calendario["dentro"], calendario
         finally:

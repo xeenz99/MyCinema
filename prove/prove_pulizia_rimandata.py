@@ -24,7 +24,8 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.pulizia.da_cancellare_in_automatico.return_value = []
         self.pulizia.residui_serie_finite.return_value = []
         import core
-        from core import identificazioni
+        from core import identificazioni, backup
+        self.enterContext(patch.object(backup, "indipendenza_fisica", return_value=True))
         import core.pulizia_visti
         self.enterContext(patch.dict(sys.modules, {"core.pulizia_visti": self.pulizia}))
         self.enterContext(patch.object(core, "pulizia_visti", self.pulizia))

@@ -327,6 +327,8 @@ def residui_serie_finite(cartella):
     tieni = {os.path.normcase(p) for p in stato()["tieni"]}
     try:
         d = visti.carica(rigorosa=True)
+        if d.get("conflitto_inventario"):
+            return []
     except (OSError, ValueError, RuntimeError, TypeError):
         logging.warning("Pulizia residui sospesa: storico non verificabile")
         return []
@@ -410,6 +412,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     dormivi = sonno.titoli_recenti()
     try:
         d = visti.carica(rigorosa=True)
+        if d.get("conflitto_inventario"):
+            return []
     except (OSError, ValueError, RuntimeError, TypeError):
         logging.warning("Pulizia automatica sospesa: storico non verificabile")
         return []

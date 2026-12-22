@@ -1,10 +1,11 @@
-# Active checkpoint — beta.25 sessions 0 to 4 closed in CI, session 5 next
+# Active checkpoint — beta.25 sessions 0 to 5 closed in CI, session 6 next
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `2905990`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
-- **Goal:** session 4 series detail: 24.10 with 24.04, 24.08, 24.09, compact header, backdrop report.
+- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `eaab801`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Goal:** session 5 search and genre: 24.07 and 24.13.
 
 ## Completed
+- Session 5 `eaab801`: online search titles split into Film, Anime and Serie TV with counts, relevance order kept inside each group and list buttons bound to the original result (24.07). Film/Anime/Serie TV lists gain genre chips with counts, combinable with each other and with the status filter, dead ends disabled, one reset, selection kept while navigating but not after restarting the app; a genre no longer present is dropped instead of hiding everything (24.13). Library titles no longer lose genres beyond the third (series) or fourth (films), which hid them from genre pages.
 - Session 4 `501b65c`, `2905990`: one season selector for owned and online series (24.10): each tile is summary and button, with year, counts, progress and selected state; more than four seasons become a strip expandable to a bounded grid, no dropdown. Season command aligned at half width and beside the seasons on wide windows (24.04); solid tiles, at least 4.5:1 text contrast measured (24.08). Online seasons selectable through the read-only `titolo_stagione` page (24.09), with English fallback, stale-answer guard and retry. Season rows removed from the header; phone poster beside the title. Next airing date kept in the header.
 - Backdrop report (Dragon Ball Super): the adaptive high-resolution backdrop already shipped in beta.23 (`4eb525d`); no code change in this session. Source size for that title not verified from here (provider unreachable). Images are capped at 2560 px, so a 4K screen still upscales them.
 - Session 3 `5f5092c`, `61a7916`: Home rows reconcile previous and new markup, so progress, arrivals and removals keep the same cards, images, focus and scroll (24.01, 24.14); arrow shading replaced by a round button and no longer kept by a mouse click (24.02, cause inferred from CSS); returning from a detail, by button or browser history, restores the opened card to the same screen position and focus, while choosing the page from the menu starts at the top (24.06, also lists).
@@ -19,6 +20,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
+- Session 5 full suite [51155801667](https://github.com/xeenz99/MyCinema/actions/runs/51155801667) on `eaab801`: all jobs green, Android/installer skipped; automatic duplicate run avoided with `[skip ci]`. Edge exercised grouped results, list additions, genre filter, section change and reset on the real application with synthetic provider data.
 - Session 4 full suite [51152423339](https://github.com/xeenz99/MyCinema/actions/runs/51152423339) on `2905990`: all jobs green, Android/installer skipped. First full run [51150470564](https://github.com/xeenz99/MyCinema/actions/runs/51150470564) failed the three web jobs: the measuring harness did not know the new horizontal strip, and my layout check assumed at most four seasons while CI gets five from the provider. Harness exemption limited to the closed strip; the open grid is still measured.
 - Session 4 test changes: assertions on the removed dropdown/details were replaced by equivalent ones on the new selector, not dropped.
 - Correction to session 3: the automatic push run [51145957634](https://github.com/xeenz99/MyCinema/actions/runs/51145957634) on the same `61a7916` was red and had not been reported. Only web 390 failed, in the mutation check, whose page returned no measurement; the full run on the same commit passed that job. Cause not established, probably a page-load timeout; the check now reports the page error instead of a KeyError.
@@ -37,12 +39,13 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Libraries reached through junctions, mounted folders or reparse-tagged cloud folders are refused by quarantine (fail-closed).
 - 24.05 physical acceptance: confirm on the owner PC that all controls are visible with the window snapped to either half; the off-monitor cause is inferred from code, not observed. The integrated title bar at 640 px is not covered by CI.
 - 24.03: Jellyfin resume requests are limited to the 12 most recent items per profile, so older partial episodes beyond that limit have no bar.
+- Session 5 physical check: real online search and genre filters on the owner library. TMDB returns at most 20 mixed results per search, so a type may be missing from the groups.
 - Session 4 physical check: Dragon Ball Super backdrop full screen, seasons with real artwork on PC and phone. Online episodes cannot be marked watched from their page (unchanged scope).
 - Session 3: an empty row that appears or disappears still changes the page height; physical check of flashes during real playback pending.
 - Session 2: trending rows require a TMDB key. A restarted title keeps its old Jellyfin position until the player reports the new one. Real artwork, TV hand-off and undo need a physical check. "Continua a guardare" has no "Vedi tutto" link.
 
 ## Blockers/unknowns
-- None for session 5. Local PC/worktree not accessed. No unpublished commits.
+- None for session 6. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 5 search and genre (24.07 grouped online results and the items allocated in ROADMAP). No release.
+Session 6 Android notifications/offline: 24.11 media notification metadata, artwork, progress and controls; 24.12 offline warning hidden by the search bar, checking web and PC too. Android jobs are skipped on this branch, so define how the APK is compiled and tested without a release. No release.

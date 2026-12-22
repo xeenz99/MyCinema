@@ -199,6 +199,19 @@ class Dati:
         a = self.arc()
         return next(((t, an, p) for t, an, p in a.film or [] if self._id_film(t, an) == fid), None)
 
+    def copertina(self, tipo, ident):
+        """Locandina per notifica e schermata di blocco. Facoltativa: non deve mai impedire la riproduzione."""
+        try:
+            if tipo == "film":
+                from core import media
+                f = self._trova_film(ident)
+                return _img((getattr(media.analizza_libreria, "film_info", {}).get(f[2]) or {}).get("immagine")) if f else None
+            s = self._trova_serie(ident)
+            return _img((s.get("info") or {}).get("immagine")) if s else None
+        except Exception:
+            logging.exception("copertina del player")
+            return None
+
     # ------------------------------------------------------------------ home
     @staticmethod
     def _episodio_successivo(s, st, ep):
@@ -1437,7 +1450,7 @@ class Server:
                                 arg("bitrate"), audio=arg("audio"), posizione=arg("posizione"),
                                 access_suffix=suffix,
                             )
-                            return self._manda(200, info)
+                            return self._manda(200, dict(info, copertina=server.dati.copertina(arg("tipo"), arg("id"))))
                         if percorso == "/api/video/flusso":
                             return self._manda_video(
                                 player.apri(arg("sid"), range_header=self.headers.get("Range"))

@@ -2253,8 +2253,33 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     video.currentTime = seek.relativo;
     return false;
   };
-  let ultimoStatoMedia = 0;
+  let ultimoStatoMedia = 0, infoMedia = "", tempoNativo = null;
+  // Titolo, episodio, copertina e prossimo episodio per la notifica dell'app e la schermata di blocco del browser.
+  function aggiornaInfoMedia() {
+    if (stato.chiuso) return;
+    const [titolo, episodio = ""] = String(stato.nome || "MyCinema").split(/ · (?=S\d+E\d+$)/);
+    const copertina = stato.info?.copertina || "";
+    const info = JSON.stringify({ t: titolo.slice(0, 200), s: episodio, i: copertina, n: !!stato.prossimo });
+    if (info === infoMedia) return;
+    infoMedia = info;
+    android("mediaInfo", info);
+    if ("mediaSession" in navigator) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: titolo, artist: episodio || "MyCinema",
+        artwork: copertina ? [{ src: conChiave(copertina), sizes: "342x513", type: "image/jpeg" }] : [] }); } catch (e) { /* niente */ }
+    }
+  }
+  // La barra della notifica avanza da sola: si avvisa solo quando cambia davvero (pausa, salto, velocità, attesa).
+  function aggiornaTempoNativo(durata, posizione) {
+    if (!ANDROID || stato.chiuso || stato.inSeek || !(durata > 0)) return;
+    const ferma = video.paused || video.ended || video.seeking || video.readyState < 3;
+    const v = ferma ? 0 : video.playbackRate || 1, ora = Date.now();
+    const atteso = tempoNativo && tempoNativo.p + (ora - tempoNativo.ora) / 1000 * tempoNativo.v;
+    if (tempoNativo && tempoNativo.v === v && tempoNativo.d === durata && Math.abs(atteso - posizione) < 2) return;
+    tempoNativo = { p: posizione, d: durata, v, ora };
+    android("mediaTempo", JSON.stringify([Math.max(0, Math.round(posizione * 1000)), Math.round(durata * 1000), v]));
+  }
   function aggiornaSessioneMedia(durata, posizione) {
+    aggiornaTempoNativo(durata, posizione);
     if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
     const ora = Date.now();
     if (ora - ultimoStatoMedia < 1000) return;
@@ -2265,7 +2290,6 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     } catch (e) { /* niente */ }
   }
   if ("mediaSession" in navigator) {
-    try { navigator.mediaSession.metadata = new MediaMetadata({ title: nome || "MyCinema", artist: "MyCinema" }); } catch (e) { /* niente */ }
     const azione = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* non supportata */ } };
     azione("play", () => video.play().catch(() => {}));
     azione("pause", () => video.pause());
@@ -2274,6 +2298,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     azione("nexttrack", () => { if (stato.prossimo) { stato.prossimoAnnullato = false; vaiAlProssimo(); } });
     azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
   }
+  aggiornaInfoMedia();
   stato.comando = (cmd) => {
     if (stato.mostraBarraPip && root.classList.contains("in-pip")) stato.mostraBarraPip(3);
     if (cmd === "indietro") saltaDi(-10);
@@ -2282,6 +2307,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (cmd === "pause") { if (!video.paused) video.pause(); }
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
     else if (cmd === "sigla") { const b = $("[data-salta]", root); if (b && !b.hidden) b.click(); }
+    else if (/^vai:\d{1,6}$/.test(cmd)) vaiAlSecondo(Number(cmd.slice(4)));
     else if (cmd === "prossimo") { stato.prossimoAnnullato = false; vaiAlProssimo(); }
   };
   const aggiornaStatoNativo = () => {
@@ -2291,7 +2317,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Dopo lo sgancio (src tolto) il video torna a 0: quella posizione non va salvata, altrimenti Riprova riparte dall'inizio.
   video.addEventListener("timeupdate", () => { if (stato.sid && stato.riproduzioneIniziata && !stato.inSeek && !video.seeking && video.currentSrc && video.readyState >= 1) stato.posizione = stato.offset + video.currentTime; aggiornaTempo(); });
   video.addEventListener("durationchange", aggiornaTempo);
-  for (const ev of ["loadeddata", "canplay", "playing", "emptied"]) video.addEventListener(ev, aggiornaTempo);
+  for (const ev of ["loadeddata", "canplay", "playing", "emptied", "play", "pause", "ended", "seeked", "waiting", "ratechange"]) video.addEventListener(ev, aggiornaTempo);
   video.addEventListener("error", () => {
     if (!stato.chiuso && stato.sid && video.error) messaggioPlayerErrore(tr("web.video_non_disponibile", "The video is no longer available or the session has expired. Press Retry to continue from the same position."));
   });
@@ -2443,6 +2469,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;
       titoloPlayer.textContent = stato.nome;
+      aggiornaInfoMedia();
       stato.posizione = posizioneAvvioPlayer(posizione, info);
       stato.offset = 0;   // si decide in loadedmetadata, quando la durata del flusso è nota
       impostaTracce(info);
@@ -2482,6 +2509,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       nascondiProssimo();
       stato.prossimo = info.prossimo && dati.serie ? info.prossimo : null;
       stato.prossimoAnnullato = false;
+      aggiornaInfoMedia();
       video.addEventListener("loadedmetadata", () => {
         if (!corrente()) return;
         const da = posizioneAvvioPlayer(posizione, info);

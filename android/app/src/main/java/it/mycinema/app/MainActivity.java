@@ -23,11 +23,14 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Rational;
@@ -51,13 +54,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.URL;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
@@ -90,6 +97,16 @@ public class MainActivity extends Activity {
     private boolean attivitaVisibile = false;
     private MediaSession sessioneMedia;
     private String identitaMedia;
+    // What the page says about the current title; UI thread only. Older PCs never send it.
+    private String mediaTitolo, mediaSottotitolo, mediaCopertinaUrl;
+    private boolean mediaProssimo = false;
+    private Bitmap mediaCopertina;
+    private long mediaPosizione = 0, mediaDurata = 0, mediaQuando = 0;
+    private float mediaVelocita = 0f;
+    private String metadatiInviati;
+    private final ExecutorService scaricaCopertine = Executors.newSingleThreadExecutor();
+    private static final int LIMITE_MESSAGGIO = 256, LIMITE_MESSAGGIO_MEDIA = 2048;
+    private static final int LIMITE_COPERTINA = 4 * 1024 * 1024, LATO_COPERTINA = 512;
     private static final String AZIONE_MEDIA = "it.mycinema.app.COMANDO_MEDIA";
     private static final String SCHEMA_MEDIA = "mycinema-media";
     private static final String CANALE_MEDIA = "mycinema_media_pip";
@@ -117,7 +134,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context c, Intent i) {
             if (!AZIONE_MEDIA.equals(i.getAction()) || i.getData() == null) return;
-            String cmd = NotificaMedia.comando(identitaMedia, i.getData().getSchemeSpecificPart(), i.getStringExtra("cmd"));
+            String cmd = NotificaMedia.comando(identitaMedia, i.getData().getSchemeSpecificPart(), i.getStringExtra("cmd"), mediaProssimo);
             if (cmd != null) comandoMedia(sessioneMedia, cmd);
         }
     };
@@ -450,8 +467,107 @@ public class MainActivity extends Activity {
 
     private void comandoMedia(MediaSession sessione, String comando) {
         if (sessione == null || sessioneMedia != sessione || !mediaConsentiti()
-                || NotificaMedia.comando(identitaMedia, identitaMedia, comando) == null) return;
+                || NotificaMedia.comando(identitaMedia, identitaMedia, comando, mediaProssimo) == null) return;
         web.evaluateJavascript("window.mycinemaComando&&window.mycinemaComando('" + comando + "')", null);
+    }
+
+    private void spostaMedia(MediaSession sessione, long posizione) {
+        String comando = NotificaMedia.vai(posizione, mediaDurata);
+        if (comando == null || sessione == null || sessioneMedia != sessione || !mediaConsentiti()) return;
+        web.evaluateJavascript("window.mycinemaComando&&window.mycinemaComando('" + comando + "')", null);
+    }
+
+    private void dimenticaMedia() {
+        mediaTitolo = mediaSottotitolo = mediaCopertinaUrl = null;
+        mediaCopertina = null;
+        mediaProssimo = false;
+        mediaPosizione = mediaDurata = mediaQuando = 0;
+        mediaVelocita = 0f;
+    }
+
+    private void caricaCopertina(String url) {
+        if (java.util.Objects.equals(url, mediaCopertinaUrl)) return;
+        mediaCopertinaUrl = url;
+        mediaCopertina = null;
+        if (url == null) return;
+        String cookie = CookieManager.getInstance().getCookie(url);
+        try {
+            scaricaCopertine.execute(() -> {
+                Bitmap immagine = scaricaImmagine(url, cookie);
+                if (immagine != null) runOnUiThread(() -> {
+                    if (!url.equals(mediaCopertinaUrl)) return;   // another title in the meantime
+                    mediaCopertina = immagine;
+                    aggiornaSessioneMedia();
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException errore) { /* activity closing */ }
+    }
+
+    private static Bitmap scaricaImmagine(String url, String cookie) {
+        HttpURLConnection connessione = null;
+        try {
+            connessione = (HttpURLConnection) new URL(url).openConnection();
+            connessione.setInstanceFollowRedirects(false);
+            connessione.setConnectTimeout(8000);
+            connessione.setReadTimeout(8000);
+            if (cookie != null) connessione.setRequestProperty("Cookie", cookie);
+            if (connessione.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            try (InputStream flusso = connessione.getInputStream()) {
+                byte[] blocco = new byte[16384];
+                int letti;
+                while ((letti = flusso.read(blocco)) != -1) {
+                    if (buffer.size() + letti > LIMITE_COPERTINA) return null;
+                    buffer.write(blocco, 0, letti);
+                }
+            }
+            byte[] dati = buffer.toByteArray();
+            BitmapFactory.Options opzioni = new BitmapFactory.Options();
+            opzioni.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(dati, 0, dati.length, opzioni);
+            if (opzioni.outWidth <= 0 || opzioni.outHeight <= 0) return null;
+            opzioni.inSampleSize = NotificaMedia.riduzione(opzioni.outWidth, opzioni.outHeight, LATO_COPERTINA);
+            opzioni.inJustDecodeBounds = false;
+            return BitmapFactory.decodeByteArray(dati, 0, dati.length, opzioni);
+        } catch (IOException | RuntimeException errore) {
+            return null;   // artwork is optional: controls keep working
+        } finally {
+            if (connessione != null) connessione.disconnect();
+        }
+    }
+
+    private PendingIntent apriDaNotifica() {
+        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(this, 20, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private void aggiornaMetadati() {
+        String titolo = mediaTitolo != null ? mediaTitolo : "MyCinema";
+        String firma = titolo + "\n" + mediaSottotitolo + "\n" + mediaDurata + "\n" + System.identityHashCode(mediaCopertina);
+        if (firma.equals(metadatiInviati)) return;
+        MediaMetadata.Builder dati = new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, titolo)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, mediaSottotitolo != null ? mediaSottotitolo : "MyCinema");
+        if (mediaDurata > 0) dati.putLong(MediaMetadata.METADATA_KEY_DURATION, mediaDurata);
+        if (mediaCopertina != null) dati.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, mediaCopertina);
+        sessioneMedia.setMetadata(dati.build());
+        metadatiInviati = firma;
+    }
+
+    private PlaybackState statoMedia() {
+        boolean tempo = mediaDurata > 0;
+        long azioni = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_FAST_FORWARD
+                | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_PLAY_PAUSE;
+        if (tempo) azioni |= PlaybackState.ACTION_SEEK_TO;
+        if (mediaProssimo) azioni |= PlaybackState.ACTION_SKIP_TO_NEXT;
+        int stato = !inRiproduzione ? PlaybackState.STATE_PAUSED
+                : tempo && mediaVelocita <= 0f ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PLAYING;
+        PlaybackState.Builder b = new PlaybackState.Builder().setActions(azioni)
+                // Android 13+ draws the buttons from here and ignores rewind and fast forward: they need custom actions.
+                .addCustomAction("indietro", testo(R.string.back_10), R.drawable.pip_indietro)
+                .addCustomAction("avanti", testo(R.string.next_10), R.drawable.pip_avanti);
+        if (tempo) b.setState(stato, mediaPosizione, stato == PlaybackState.STATE_PLAYING ? mediaVelocita : 0f, mediaQuando);
+        else b.setState(stato, PlaybackState.PLAYBACK_POSITION_UNKNOWN, inRiproduzione ? 1f : 0f);
+        return b.build();
     }
 
     private RemoteAction pulsanteMedia(int icona, String nome, String cmd, int codice) {
@@ -479,29 +595,30 @@ public class MainActivity extends Activity {
                     @Override public void onPause() { comandoMedia(nuova, "pause"); }
                     @Override public void onFastForward() { comandoMedia(nuova, "avanti"); }
                     @Override public void onRewind() { comandoMedia(nuova, "indietro"); }
+                    @Override public void onSkipToNext() { comandoMedia(nuova, "prossimo"); }
+                    @Override public void onCustomAction(String azione, Bundle extra) { comandoMedia(nuova, azione); }
+                    @Override public void onSeekTo(long posizione) { spostaMedia(nuova, posizione); }
                 }, new Handler(Looper.getMainLooper()));
-                nuova.setMetadata(new MediaMetadata.Builder()
-                        .putString(MediaMetadata.METADATA_KEY_TITLE, "MyCinema").build());
+                nuova.setSessionActivity(apriDaNotifica());
+                metadatiInviati = null;
                 nuova.setActive(true);
             }
-            sessioneMedia.setPlaybackState(new PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                            | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND
-                            | PlaybackState.ACTION_PLAY_PAUSE)
-                    .setState(inRiproduzione ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                            PlaybackState.PLAYBACK_POSITION_UNKNOWN, inRiproduzione ? 1f : 0f)
-                    .build());
+            aggiornaMetadati();
+            sessioneMedia.setPlaybackState(statoMedia());
             RemoteAction indietro = pulsanteMedia(R.drawable.pip_indietro, testo(R.string.back_10), "indietro", 11);
             RemoteAction pausa = pulsanteMedia(inRiproduzione ? R.drawable.pip_pausa : R.drawable.pip_play,
                     testo(inRiproduzione ? R.string.pause : R.string.resume), inRiproduzione ? "pause" : "play",
                     inRiproduzione ? 12 : 14);
             RemoteAction avanti = pulsanteMedia(R.drawable.pip_avanti, testo(R.string.next_10), "avanti", 13);
             Notification.Builder notifica = new Notification.Builder(this, CANALE_MEDIA)
-                    .setSmallIcon(R.drawable.pip_play).setContentTitle("MyCinema")
+                    .setSmallIcon(R.drawable.pip_play).setContentTitle(mediaTitolo != null ? mediaTitolo : "MyCinema")
+                    .setContentText(mediaSottotitolo).setLargeIcon(mediaCopertina).setContentIntent(apriDaNotifica())
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true)
                     .setOngoing(inRiproduzione)
                     .setStyle(new Notification.MediaStyle().setMediaSession(sessioneMedia.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
-            for (RemoteAction azione : new RemoteAction[] {indietro, pausa, avanti}) {
+            List<RemoteAction> azioni = new ArrayList<>(java.util.Arrays.asList(indietro, pausa, avanti));
+            if (mediaProssimo) azioni.add(pulsanteMedia(R.drawable.pip_prossimo, testo(R.string.next_episode), "prossimo", 15));
+            for (RemoteAction azione : azioni) {
                 notifica.addAction(new Notification.Action.Builder(azione.getIcon(), azione.getTitle(), azione.getActionIntent()).build());
             }
             gestore.notify(NOTIFICA_MEDIA, notifica.build());
@@ -573,7 +690,7 @@ public class MainActivity extends Activity {
                            != NavigazioneWeb.Destinazione.INTERNA
                         || messaggio.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
                 String testo = messaggio.getData();
-                if (testo == null || testo.length() > 256) return;
+                if (testo == null || testo.length() > (testo.startsWith("[\"mediaInfo\",") ? LIMITE_MESSAGGIO_MEDIA : LIMITE_MESSAGGIO)) return;
                 try {
                     JSONArray comando = new JSONArray(testo);
                     if (comando.length() < 1 || comando.length() > 2 || !(comando.opt(0) instanceof String)) return;
@@ -607,7 +724,7 @@ public class MainActivity extends Activity {
                     case "schermoAcceso": schermoAcceso(si); break;
                     case "schermoIntero": schermoIntero(si); break;
                     case "videoInCorso": videoInCorso(si); break;
-                    case "playerAttivo": runOnUiThread(() -> { playerAttivoEsplicito = true; playerAttivo = si; if (!si) inRiproduzione = false; aggiornaSessioneMedia(); }); break;
+                    case "playerAttivo": runOnUiThread(() -> { playerAttivoEsplicito = true; playerAttivo = si; if (!si) inRiproduzione = false; dimenticaMedia(); aggiornaSessioneMedia(); }); break;
                     case "rotazioneLibera": rotazioneLibera(si); break;
                     case "statoRiproduzione": statoRiproduzione(si); break;
                 }
@@ -621,6 +738,8 @@ public class MainActivity extends Activity {
                 switch (nome) {
                     case "linguaInterfaccia": linguaInterfaccia(testo); break;
                     case "azioniPip": azioniPip(testo); break;
+                    case "mediaInfo": mediaInfo(testo); break;
+                    case "mediaTempo": mediaTempo(testo); break;
                     case "memorizzaSveglia": memorizzaSveglia(testo); break;
                 }
             } else if (valore == null) {
@@ -630,6 +749,41 @@ public class MainActivity extends Activity {
                     case "cambiaIndirizzo": cambiaIndirizzo(); break;
                 }
             }
+        }
+
+        void mediaInfo(String testo) {
+            try {
+                JSONObject dati = new JSONObject(testo);
+                String titolo = NotificaMedia.testo(dati.optString("t")), sotto = NotificaMedia.testo(dati.optString("s"));
+                String copertina = NotificaMedia.copertina(NavigazioneWeb.origine(prefs.getString(CHIAVE_INDIRIZZO, null)), dati.optString("i"));
+                boolean prossimo = dati.optBoolean("n");
+                runOnUiThread(() -> {
+                    if (!playerAttivo) return;
+                    mediaTitolo = titolo;
+                    mediaSottotitolo = sotto;
+                    mediaProssimo = prossimo;
+                    caricaCopertina(copertina);
+                    aggiornaSessioneMedia();
+                });
+            } catch (JSONException errore) { /* messaggio non valido */ }
+        }
+
+        /** [position ms, duration ms, speed]; sent only on changes, the system advances the bar by itself. */
+        void mediaTempo(String testo) {
+            try {
+                JSONArray dati = new JSONArray(testo);
+                long posizione = dati.getLong(0), durata = dati.getLong(1);
+                double velocita = dati.getDouble(2);
+                if (posizione < 0 || durata <= 0 || !(velocita >= 0 && velocita <= 4)) return;
+                runOnUiThread(() -> {
+                    if (!playerAttivo) return;
+                    mediaDurata = durata;
+                    mediaPosizione = Math.min(posizione, durata);
+                    mediaVelocita = (float) velocita;
+                    mediaQuando = SystemClock.elapsedRealtime();
+                    aggiornaSessioneMedia();
+                });
+            } catch (JSONException errore) { /* messaggio non valido */ }
         }
 
         void linguaInterfaccia(String codice) {
@@ -801,6 +955,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         chiudiSessioneMedia();
+        scaricaCopertine.shutdownNow();
         try { unregisterReceiver(comandiPip); } catch (Exception e) { /* niente */ }
         try { unregisterReceiver(comandiMedia); } catch (Exception e) { /* niente */ }
         if (web != null) {

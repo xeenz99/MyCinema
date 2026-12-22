@@ -21,7 +21,7 @@
     },
   };
   for (const nome of ["linguaInterfaccia", "luminosita", "schermoAcceso", "schermoIntero",
-    "videoInCorso", "playerAttivo", "rotazioneLibera", "azioniPip", "statoRiproduzione", "sveglia", "memorizzaSveglia",
+    "videoInCorso", "playerAttivo", "rotazioneLibera", "azioniPip", "statoRiproduzione", "mediaInfo", "mediaTempo", "sveglia", "memorizzaSveglia",
     "pip", "cambiaIndirizzo"]) {
     ponte[nome] = (...argomenti) => invia(nome, ...argomenti);
   }

@@ -727,6 +727,33 @@ def verifica_impostazioni_dom():
             ("film", ["Altro film online", "Secondo film online"]), ("anime", ["Anime online"]), ("serie", ["Titolo online"])], ricerca
         assert sorted(ricerca["inviati"]) == sorted(ricerca["ordine"]) and ricerca["inviati"] == ricerca["ordine"], ricerca
         assert all(ricerca.get(x) for x in ("filtrati", "altroLibero", "permane", "azzerato")), ricerca
+        # 24.12: the "PC not responding" notice starts below the fixed search bar and covers nothing, with or without cached rows.
+        try:
+            for larghezza, altezza in ((390, 844), (412, 915), (720, 800), (1440, 900)):
+                invia_frame(ws, json.dumps({"id": 208, "method": "Emulation.setDeviceMetricsOverride",
+                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
+                fuori_linea = cdp_eval(ws, 209, """(async () => {
+                  const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
+                  try {
+                    location.hash='#/home'; await attendi(()=>location.hash==='#/home' && $('#film-home .card') && $('.hero h1'),'home');
+                    const esito={larghezza:innerWidth};
+                    for(const mantieni of [true,false]){
+                      mostraAvvisoHome(true,mantieni); contenuto.scrollTo({top:0,behavior:'instant'});
+                      await new Promise(ok=>setTimeout(ok,100));
+                      const a=$('#home-connessione'), limite=Math.max($('#cerca-input').getBoundingClientRect().bottom,innerWidth>640?$('#barra').getBoundingClientRect().bottom:0);
+                      const visibile=e=>{ const r=e.getBoundingClientRect(); return r.top>=limite && r.bottom<=innerHeight &&
+                        [[.5,.5],[.1,.2],[.9,.8]].every(([x,y])=>e.contains(document.elementFromPoint(r.left+r.width*x,r.top+r.height*y))); };
+                      const hero=$('.hero'), sotto=a.getBoundingClientRect();
+                      esito[mantieni?'conDati':'senzaDati']={testo:[...a.querySelectorAll('p')].every(visibile), pulsante:visibile($('button',a)),
+                        vicino:sotto.top-limite<=48, ordine:!mantieni || hero.getBoundingClientRect().top>=sotto.bottom};
+                    }
+                    return esito;
+                  } catch(e) { return {errore:String(e)}; } finally { HOME=null; await paginaHome(); }
+                })()""")
+                assert fuori_linea.get("larghezza") == larghezza and all(
+                    v for fase in ("conDati", "senzaDati") for v in (fuori_linea.get(fase) or {"assente": False}).values()), fuori_linea
+        finally:
+            invia_frame(ws, json.dumps({"id": 210, "method": "Emulation.clearDeviceMetricsOverride"}))
         # 24.09: online seasons are selectable, read only; a late answer never replaces the current season.
         online = cdp_eval(ws, 204, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

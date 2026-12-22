@@ -2026,5 +2026,54 @@ assert.deepEqual(calls, [["statoRiproduzione", false], ["schermoAcceso", false],
         risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
 
+    def test_notifica_nativa_titolo_copertina_e_tempo_solo_quando_cambiano(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        inizio = app.index("  let ultimoStatoMedia = 0")
+        media = app[inizio:app.index('  if ("mediaSession" in navigator) {\n    const azione', inizio)]
+        comando = app[app.index("  stato.comando = (cmd) => {"):]
+        comando = comando[:comando.index("\n  };") + 5]
+        script = """
+const assert = require("node:assert/strict");
+let ora = 1000, inviati = [], salti = [];
+const Date = {now: () => ora}, ANDROID = {}, android = (nome, testo) => inviati.push([nome, JSON.parse(testo)]);
+const conChiave = u => u + "&t=k";
+class MediaMetadata { constructor(d) { Object.assign(this, d); } }
+const nav = {mediaSession: {setPositionState() {}}};
+Object.defineProperty(globalThis, "navigator", {value: nav, configurable: true});
+const root = {classList: {contains: () => false}}, video = {paused:false, ended:false, seeking:false, readyState:4, playbackRate:1};
+const stato = {nome:"Serie · con punto · S01E05", chiuso:false, info:null, prossimo:null};
+const saltaDi = () => {}, vaiAlSecondo = s => salti.push(s), vaiAlProssimo = () => salti.push("prossimo");
+""" + media + comando + """
+aggiornaInfoMedia(); aggiornaInfoMedia();
+assert.deepEqual(inviati, [["mediaInfo", {t:"Serie · con punto", s:"S01E05", i:"", n:false}]]);
+inviati = [];
+stato.info = {copertina:"/img?u=a"}; stato.prossimo = {st:1, ep:6}; aggiornaInfoMedia();
+assert.deepEqual(inviati, [["mediaInfo", {t:"Serie · con punto", s:"S01E05", i:"/img?u=a", n:true}]]);
+assert.equal(nav.mediaSession.metadata.artwork[0].src, "/img?u=a&t=k");
+// Automatic next episode: the browser lock screen used to keep the first episode title.
+stato.nome = "Serie · S01E06"; stato.prossimo = null; aggiornaInfoMedia();
+assert.equal(nav.mediaSession.metadata.artist, "S01E06");
+stato.nome = "Un film"; aggiornaInfoMedia();
+assert.deepEqual(inviati.at(-1)[1], {t:"Un film", s:"", i:"/img?u=a", n:false});
+inviati = [];
+const passa = (s, p) => { ora += s * 1000; aggiornaSessioneMedia(600, p); };
+aggiornaSessioneMedia(0, 0); assert.equal(inviati.length, 0);          // unknown duration
+passa(0, 100); for (let i = 1; i <= 60; i++) passa(1, 100 + i);         // one minute of normal playback
+assert.deepEqual(inviati, [["mediaTempo", [100000, 600000, 1]]]);
+passa(1, 300); assert.deepEqual(inviati.at(-1), ["mediaTempo", [300000, 600000, 1]]);
+video.paused = true; passa(0.2, 300); passa(50, 300);
+assert.deepEqual(inviati.at(-1), ["mediaTempo", [300000, 600000, 0]]); assert.equal(inviati.length, 3);
+stato.inSeek = true; passa(1, 450); assert.equal(inviati.length, 3);    // drag preview is not a position
+stato.inSeek = false; stato.chiuso = true; passa(1, 450); aggiornaInfoMedia(); assert.equal(inviati.length, 3);
+stato.comando("vai:83"); stato.comando("vai:-1"); stato.comando("vai:1e9"); stato.comando("vai:9999999"); stato.comando("prossimo");
+assert.deepEqual(salti, [83, "prossimo"]);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -171,6 +171,7 @@ class ProvaNavigazione {
         if not javac or not java:
             self.skipTest("JDK non disponibile")
         sorgente = Path(QUI).parent / "android/app/src/main/java/it/mycinema/app/NotificaMedia.java"
+        navigazione = sorgente.with_name("NavigazioneWeb.java")
         with tempfile.TemporaryDirectory() as cartella:
             prova = Path(cartella) / "ProvaNotificaMedia.java"
             prova.write_text("""
@@ -195,13 +196,52 @@ class ProvaNotificaMedia {
         verifica(NotificaMedia.comando("new", "new", "pausa") == null); // not a toggle
         verifica(NotificaMedia.comando("new", "new", "prossimo") == null);
         verifica(NotificaMedia.comando("new", "new", null) == null);
+        // Next episode only while the page announces one, still bound to the session.
+        verifica("prossimo".equals(NotificaMedia.comando("new", "new", "prossimo", true)));
+        verifica(NotificaMedia.comando("new", "old", "prossimo", true) == null);
+        verifica(NotificaMedia.comando("new", "new", "prossimo", false) == null);
+        verifica(NotificaMedia.comando("new", "new", "vai:10", true) == null); // seek has its own validated path
+        // System progress bar.
+        verifica("vai:83".equals(NotificaMedia.vai(83999, 100000)));
+        verifica("vai:100".equals(NotificaMedia.vai(Long.MAX_VALUE, 100000)));
+        verifica("vai:0".equals(NotificaMedia.vai(0, 100000)));
+        verifica(NotificaMedia.vai(-1, 100000) == null);
+        verifica(NotificaMedia.vai(5000, 0) == null);
+        // Artwork: only the image endpoint of the configured PC, because the request carries the session cookie.
+        String pc = "https://pc.example.ts.net:443", ok = "/img?u=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw342%2Fa.jpg";
+        verifica((pc + ok).equals(NotificaMedia.copertina(pc, ok)));
+        for (String cattiva : new String[]{"", "//evil.test/img?u=a", "https://evil.test/img?u=a", "@evil.test/img?u=a",
+                ".evil.test/img?u=a", "/api/stato", "/img?u=a&t=b", "/img?u=a#b", "/img?u=a\\n", "/img/../api?u=a", "/img?u=" + "a".repeat(2000)})
+            verifica(NotificaMedia.copertina(pc, cattiva) == null);
+        verifica(NotificaMedia.copertina(null, ok) == null && NotificaMedia.copertina(pc, null) == null);
+        verifica("Titolo \u00e8 qui".equals(NotificaMedia.testo("  Titolo \u00e8\\n\\tqui ")));
+        verifica(NotificaMedia.testo(" \\n ") == null && NotificaMedia.testo(null) == null);
+        verifica(NotificaMedia.testo("x".repeat(500)).length() == 200);
+        verifica(NotificaMedia.riduzione(342, 513, 512) == 1 && NotificaMedia.riduzione(2000, 3000, 512) == 4);
     }
 }
 """, encoding="utf-8")
-            for comando in ([javac, "-d", cartella, str(sorgente), str(prova)],
+            for comando in ([javac, "-encoding", "utf-8", "-d", cartella, str(sorgente), str(navigazione), str(prova)],
                             [java, "-cp", cartella, "it.mycinema.app.ProvaNotificaMedia"]):
                 risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
+
+    def test_ogni_funzione_del_ponte_ha_il_suo_comando_nativo(self):
+        import re
+        base = Path(QUI).parent / "android/app/src/main"
+        ponte = (base / "assets/ponte_web.js").read_text(encoding="utf-8")
+        nativo = (base / "java/it/mycinema/app/MainActivity.java").read_text(encoding="utf-8")
+        nomi = re.findall(r'"(\w+)"', ponte[ponte.index("for (const nome of ["):ponte.index("]) {")])
+        self.assertIn("mediaInfo", nomi)
+        self.assertIn("mediaTempo", nomi)
+        for nome in nomi:
+            self.assertTrue(f'case "{nome}":' in nativo or f'"{nome}".equals(nome)' in nativo, nome)
+        # Android 13+ ignores rewind/fast forward and notification buttons: they must exist as custom actions.
+        for azione in ("indietro", "avanti"):
+            self.assertIn(f'.addCustomAction("{azione}"', nativo)
+        self.assertIn("ACTION_SEEK_TO", nativo)
+        self.assertIn("setInstanceFollowRedirects(false)", nativo)
 
 
 class ProcessoFinto:

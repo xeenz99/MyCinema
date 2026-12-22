@@ -74,6 +74,19 @@ class ProveLocandine(unittest.TestCase):
                     self.assertIn("errore", pagine.p_titolo_stagione({"id": [rif], "st": [st]}))
                 self.assertEqual(len(richieste), prima)   # invalid input never reaches the provider
 
+    def test_copertina_del_player_facoltativa(self):
+        dati = Dati(None)
+        serie = {"nome": "Serie", "info": {"immagine": "https://image.tmdb.org/t/p/w342/s.jpg"}}
+        arc = SimpleNamespace(analisi=[serie], film=[("Film", 2020, "/f.mkv")])
+        with patch.object(dati, "arc", return_value=arc, create=True), \
+                patch.object(media.analizza_libreria, "film_info", {"/f.mkv": {"immagine": "https://image.tmdb.org/t/p/w342/f.jpg"}}, create=True):
+            self.assertIn("s.jpg", dati.copertina("episodio", dati._id_serie(serie)))
+            self.assertIn("f.jpg", dati.copertina("film", dati._id_film("Film", 2020)))
+            self.assertIsNone(dati.copertina("film", "assente"))
+            self.assertIsNone(dati.copertina("episodio", "assente"))
+        with patch.object(dati, "arc", side_effect=RuntimeError("libreria in aggiornamento"), create=True), self.assertLogs(level="ERROR"):
+            self.assertIsNone(dati.copertina("film", "x"))   # playback must start anyway
+
     def test_dexter_84_assenti_e_12_disponibili_non_visti(self):
         locali = {1: {n: "campione" for n in range(1, 13)}}
         episodi = [{"season": st, "number": ep, "airdate": "2012-01-01"}

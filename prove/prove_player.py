@@ -945,6 +945,7 @@ class ProvePlayer(unittest.TestCase):
         server = Server.__new__(Server)
         server.chiave = "chiave-locale"
         server.app = server.dati = server.pagine = object()
+        server.dati = SimpleNamespace(copertina=lambda tipo, ident: f"/img?u={tipo}-{ident}")
         server.httpd = server.httpd_tel = server._thread_server = None
         server.porta = server.finestra = None
         server._player = PlayerFinto()
@@ -959,6 +960,7 @@ class ProvePlayer(unittest.TestCase):
                 root + "/api/video/info?id=x&tipo=film&audio=2&posizione=17.25&t=chiave-locale", timeout=5
             ) as risposta:
                 info = json.loads(risposta.read().decode())
+            self.assertEqual(info["copertina"], "/img?u=film-x")
             self.assertEqual(server._player.audio, "2")
             self.assertEqual(server._player.posizione, "17.25")
             self.assertIn("t=chiave-locale", info["flusso"])

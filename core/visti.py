@@ -37,6 +37,30 @@ def _registro_indipendente(profilo_id):
 
 
 def carica(profilo_id=None, *, rigorosa=False):
+    with profili.mantieni_attivo(), _blocco:
+        locale = _carica_locale(profilo_id, rigorosa=rigorosa)
+        if not _revisione_storico(locale):
+            # Legacy snapshots remain unchanged until explicit enrollment.
+            return locale
+        percorso = _registro_indipendente(profilo_id)
+        if percorso is None:
+            return locale
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                remoto = json.load(f)
+        except FileNotFoundError:
+            return locale
+        if not isinstance(remoto, dict) or any(not isinstance(remoto.get(k), dict)
+                for k in ("serie", "film", "tolti")):
+            raise ValueError("Registro indipendente non valido.")
+        scelto = _scegli_storico(locale, remoto)
+        if scelto is remoto:
+            destinazione = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
+            _scrivi_atomico(destinazione, remoto)
+        return scelto
+
+
+def _carica_locale(profilo_id=None, *, rigorosa=False):
     percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
     try:
         with open(percorso, encoding="utf-8") as f:
@@ -105,7 +129,19 @@ def copia_storico_indipendente(d, profilo_id=None):
 def salva(d, profilo_id=None):
     with profili.mantieni_attivo(), _blocco:
         percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
-        _scrivi_atomico(percorso, d)
+        if _revisione_storico(d):
+            indipendente = _registro_indipendente(profilo_id)
+            if indipendente is None:
+                raise RuntimeError("Registro indipendente non disponibile.")
+            corrente = carica(profilo_id, rigorosa=True)
+            if _revisione_storico(corrente) != _revisione_storico(d):
+                raise ValueError("Modifica storico basata su revisione obsoleta.")
+            nuovo = dict(d, revisione_storico=_revisione_storico(d) + 1)
+            _scrivi_atomico(indipendente, nuovo)
+            _scrivi_atomico(percorso, nuovo)
+            d["revisione_storico"] = nuovo["revisione_storico"]
+        else:
+            _scrivi_atomico(percorso, d)
 
 
 def _ep(st, ep):

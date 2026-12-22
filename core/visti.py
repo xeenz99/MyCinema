@@ -40,7 +40,10 @@ def carica(profilo_id=None, *, rigorosa=False):
     with profili.mantieni_attivo(), _blocco:
         percorso = _registro_indipendente(profilo_id)
         if percorso is None:
-            return _carica_locale(profilo_id, rigorosa=rigorosa)
+            locale = _carica_locale(profilo_id, rigorosa=rigorosa)
+            if _revisione_storico(locale):
+                raise RuntimeError("Registro indipendente non disponibile.")
+            return locale
         return attiva_storico_indipendente(profilo_id)
 
 
@@ -175,7 +178,19 @@ def copia_storico_indipendente(d, profilo_id=None):
 def salva(d, profilo_id=None):
     with profili.mantieni_attivo(), _blocco:
         percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
-        if _revisione_storico(d):
+        revisione = _revisione_storico(d)
+        if not revisione:
+            locale = _carica_locale(profilo_id, rigorosa=True)
+            if _revisione_storico(locale):
+                raise ValueError("Modifica storico priva di revisione.")
+            indipendente = _registro_indipendente(profilo_id)
+            if indipendente is not None:
+                corrente = attiva_storico_indipendente(profilo_id)
+                if _revisione_storico(corrente) != 1 or locale != {k: v for k, v in corrente.items() if k != "revisione_storico"}:
+                    raise ValueError("Modifica storico priva di revisione.")
+                d = dict(d, revisione_storico=1)
+                revisione = 1
+        if revisione:
             indipendente = _registro_indipendente(profilo_id)
             if indipendente is None:
                 raise RuntimeError("Registro indipendente non disponibile.")

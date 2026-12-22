@@ -1227,5 +1227,10 @@
   "identificazione.rinomina_fallita": "Metadati salvati. Lo spostamento non è riuscito. Se compare il pulsante di ripristino, usalo prima di riprovare.",
   "identificazione.conferma_richiesta": "Conferma la rinomina dopo aver controllato l’anteprima.",
   "identificazione.progressi_in_attesa": "Nomi aggiornati. Jellyfin riaggancerà i progressi dopo l’indicizzazione.",
-  "identificazione.conflitto_serie": "Verifica l’identificazione con «Correggi identificazione»: le schede hanno anni di uscita diversi."
+  "identificazione.conflitto_serie": "Verifica l’identificazione con «Correggi identificazione»: le schede hanno anni di uscita diversi.",
+  "settings.history_review": "Verifica storico",
+  "settings.history_review_conflict": "Cancellazione automatica sospesa: dati Jellyfin contraddittori.",
+  "settings.history_review_clear": "Nessun conflitto registrato.",
+  "settings.history_review_error": "Storico non verificabile o cambiato. Ricarica e riprova.",
+  "settings.history_review_confirm": "Hai verificato lo storico e i file in Jellyfin e MyCinema? Conferma solo dopo il controllo."
 }

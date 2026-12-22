@@ -28,13 +28,13 @@ Beta.24 replaced unpublished beta.23; original tag preserved. Corrective finding
 | 24.17 | Collection/library automatic movie quality upgrade and duplicate cleanup. Identify same movie reliably (TMDB identity/year, edition/cut, duration); inspect actual media streams, resolution, source, codec/bitrate, HDR, audio languages/tracks and subtitles, not filename or size alone. Configurable automatic replacement, conservative ranking; retain both or request confirmation when ambiguous, distinct editions or unique tracks would be lost. Verify complete playable superior file, successful transfer and library reconciliation, preserve metadata/watch state; never remove active/protected files. Use recoverable trash where supported, rollback/retry and diagnostic history; no destructive fallback if verification fails. Synthetic regressions for upgrade, downgrade, equal/ambiguous quality, unique tracks, failed transfer, active playback and concurrent operations. Session 9, before release. | P1 |
 | 24.02 | Appena arrivati carousel arrow background artifact switches sides at opposite scroll extremes; arrow navigation, not mouse hover | P2 |
 | 24.03 | Episode progress bar disappears on switching episodes in either direction; actual resume position retained. Fixed in `b58b8c1`, CI green, physical check pending | P2 |
-| 24.04 | Mark season watched button misaligned at half-width desktop | P2 |
+| 24.04 | Mark season watched button misaligned at half-width desktop. Corrected in `2905990`, CI [51152423339](https://github.com/xeenz99/MyCinema/actions/runs/51152423339); physical check pending | P2 |
 | 24.05 | Non-fullscreen player controls missing at half-width desktop. Corrected in `e4bebfd`, CI green; inferred cause, physical check pending | P1 |
 | 24.06 | Back from series detail loses Home scroll; automatic refresh preserves it | P2 |
 | 24.07 | Other online search results grouped by Film/Anime/Serie TV | P2 |
-| 24.08 | Improve season text/progress contrast against backdrop | P2 |
-| 24.09 | Online seasons not selectable; enable browsing | P2 |
-| 24.10 | Unified selectable season summary, remove duplicate dropdown; expandable long lists, selected state, counts/year/progress; owned and online; consolidate 24.04/08/09 | P2 |
+| 24.08 | Improve season text/progress contrast against backdrop. Corrected in `2905990`, CI [51152423339](https://github.com/xeenz99/MyCinema/actions/runs/51152423339); physical check pending | P2 |
+| 24.09 | Online seasons not selectable; enable browsing. Corrected in `2905990`, CI [51152423339](https://github.com/xeenz99/MyCinema/actions/runs/51152423339); physical check pending | P2 |
+| 24.10 | Unified selectable season summary, remove duplicate dropdown; expandable long lists, selected state, counts/year/progress; owned and online; consolidate 24.04/08/09. Corrected in `2905990`, CI [51152423339](https://github.com/xeenz99/MyCinema/actions/runs/51152423339); physical check pending | P2 |
 | 24.11 | Android media notification metadata/artwork/progress and useful controls; Pause/Resume/cleanup already pass; PiP pending | P2 |
 | 24.12 | Offline warning obscured by search bar on Android; check responsive web/PC | P2 |
 | 24.13 | Genre filters in Film/Anime/Serie TV, combinable with existing filters, reset and navigation persistence | P2 |
@@ -58,7 +58,7 @@ Corrective work first; reconcile with existing IDs, no duplicate implementation.
 
 - User follow-up (desktop Dragon Ball Super screenshot): excessive empty space above poster. Session 4: compact responsive film/series detail header, align poster/title/metadata/description/actions, reduce vertical gaps and redundant presentation without removing information, expose more episodes above fold; preserve 2:3 poster, touch targets, accessibility, scroll and background readability. Desktop first, verify Android/web and owned/unowned details, short/long titles and seasons. Consolidate with BUG-21.02/P2.15 and BUG-21.06; no separate redesign duplicate.
 
-- Session 4 additional user report: Dragon Ball Super detail backdrop appears pixelated at full-screen desktop size. Inspect actual image source dimensions, provider variants, cache and CSS scaling; select viewport/DPR-appropriate high-resolution backdrop when available, preserve aspect ratio, avoid unnecessary upscaling and excessive mobile bandwidth, retain readable overlay and safe fallback. Verify desktop maximized/fullscreen and responsive layouts with representative titles; root cause not yet established. Consolidate with existing detail-header work.
+- Session 4 additional user report: Dragon Ball Super detail backdrop appears pixelated at full-screen desktop size. Inspect actual image source dimensions, provider variants, cache and CSS scaling; select viewport/DPR-appropriate high-resolution backdrop when available, preserve aspect ratio, avoid unnecessary upscaling and excessive mobile bandwidth, retain readable overlay and safe fallback. Verify desktop maximized/fullscreen and responsive layouts with representative titles; root cause not yet established. Consolidate with existing detail-header work. Status 22 Dec: adaptive backdrop shipped in beta.23 (`4eb525d`), not yet confirmed by the owner on this title; 2560 px cap remains on 4K screens.
 
 ## Beta.22 — issue index
 | ID | Goal |

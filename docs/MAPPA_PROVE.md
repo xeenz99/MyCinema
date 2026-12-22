@@ -42,3 +42,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Experimental paired CSS mutations: `prove/audit_mutazioni_grafiche.py` compares legacy 390 and targeted responsive groups with baseline/mutant/restored controls; settings and shared page width cases added, previous five cases retained in script. No mandatory gate changes.
 
 - Settings responsive regression: explicit seven visible usable tabs, minimum 40px, including scrollable menu; negative report fixtures in prove_unisci_foto_web.py. Overlay interception not yet covered.
+
+- Settings tabs: center-point hit-testing after scroll into view, scroll restoration, negative report fixture and isolated overlay mutation. CI validation pending; not exhaustive hit-area coverage.

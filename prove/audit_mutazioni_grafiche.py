@@ -7,6 +7,7 @@ import sys
 import time
 
 CASES = {
+    "overlay": ("responsive-impostazioni", ".impostazioni-tab { position:relative !important; } .impostazioni-menu::after { content:'' !important; position:fixed !important; inset:0 !important; z-index:2147483647 !important; pointer-events:auto !important; }", "Impostazioni: schede coperte o non raggiungibili"),
     "impostazioni": ("responsive-impostazioni", ".impostazioni-tab { min-height:1px !important; height:1px !important; padding:0 !important; }", "Impostazioni: schede troppo piccole o non utilizzabili"),
     "shared": ("responsive-home", ".pagina { min-width:900px !important; }", "Layout mobile non superato (01_home@"),
     "home": ("responsive-home", "#nuovi-home .badge-coppia > .badge { display:none !important; }", "Layout mobile non superato (01_home@"),

@@ -286,11 +286,11 @@ if __name__ == "__main__":
 class ProveControlliImpostazioni(unittest.TestCase):
     def test_schede(self):
         from prove.unisci_foto_web import errori_controlli_impostazioni
-        tabs = [{"altezza": 40, "larghezza": 80, "utilizzabile": True} for _ in range(7)]
+        tabs = [{"altezza": 40, "larghezza": 80, "utilizzabile": True, "raggiungibile": True} for _ in range(7)]
         def errors(items):
             return errori_controlli_impostazioni({"misurePixel": {".impostazioni-tab": items}})
         self.assertFalse(errors(tabs))
         self.assertTrue(errors(tabs[:-1]))
-        for fault in ({"altezza": 1}, {"larghezza": 1}, {"utilizzabile": False}):
+        for fault in ({"altezza": 1}, {"larghezza": 1}, {"utilizzabile": False}, {"raggiungibile": False}):
             with self.subTest(fault=fault):
                 self.assertTrue(errors([dict(tabs[0], **fault)] + tabs[1:]))

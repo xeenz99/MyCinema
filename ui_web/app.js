@@ -3551,6 +3551,21 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       "#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info", ".scheda-sfondo", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
       ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
       ".schede button", ".scheda-info .azioni .b", ".impostazioni-tab"];
+    // Test only required settings tabs; restore scroll positions after hit-testing.
+    const raggiungibile = (el) => {
+      const posizioni = [];
+      for (let n = el.parentElement; n; n = n.parentElement)
+        posizioni.push([n, n.scrollLeft, n.scrollTop]);
+      try {
+        el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        return !!hit && (hit === el || el.contains(hit));
+      } finally {
+        for (const [n, x, y] of posizioni) { n.scrollLeft = x; n.scrollTop = y; }
+      }
+    };
     const misurePixel = {};
     for (const selettore of selettoriMisurati) {
       misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {
@@ -3559,6 +3574,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
           sinistra: Math.round(r.left * 10) / 10, destra: Math.round(r.right * 10) / 10,
           sopra: Math.round(r.top * 10) / 10, sotto: Math.round(r.bottom * 10) / 10,
           font: getComputedStyle(el).fontSize,
+          raggiungibile: selettore !== ".impostazioni-tab" || raggiungibile(el),
           utilizzabile: !el.disabled && !el.closest("[inert]") && getComputedStyle(el).pointerEvents !== "none" &&
             !Array.from((function*(){ for(let n=el;n;n=n.parentElement) yield n; })()).some(n => Number(getComputedStyle(n).opacity) === 0) };
       });

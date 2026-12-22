@@ -312,6 +312,10 @@ def _isola_windows(percorso, identita, *, ripristino=None):
             raise OSError("Reparse point non ammesso")
         if ripristino is None:
             cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
+            # Jellyfin ignora le directory contenenti .ignore.
+            with open(os.path.join(cartella, ".ignore"), "xb") as f:
+                f.flush()
+                os.fsync(f.fileno())
             destinazione = os.path.join(cartella, os.path.basename(percorso))
             with open(os.path.join(cartella, "manifesto.json"), "x", encoding="utf-8") as f:
                 json.dump({"origine": percorso, "destinazione": destinazione,
@@ -340,7 +344,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
         os.close(fd)
 
 
-def recupera_quarantena_windows(cartella):
+def _verifica_quarantena_windows(cartella):
     """Ripristino esplicito, senza sovrascrivere un file apparso nel frattempo."""
     if os.name != "nt":
         raise OSError("Recupero disponibile solo su Windows")
@@ -356,7 +360,21 @@ def recupera_quarantena_windows(cartella):
     attuale = identita_file(destinazione)
     if attuale[:4] != tuple(m["identita"])[:4]:
         raise OSError("File in quarantena non corrispondente")
+    return origine, destinazione, attuale
+
+
+def recupera_quarantena_windows(cartella):
+    origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
     return _isola_windows(destinazione, attuale, ripristino=origine)
+
+
+def svuota_voce_quarantena_windows(cartella, *, conferma=False):
+    """Elimina una sola voce verificata, esclusivamente su conferma esplicita."""
+    if conferma is not True:
+        raise ValueError("Conferma esplicita necessaria")
+    _, destinazione, attuale = _verifica_quarantena_windows(cartella)
+    _elimina_windows_verificato(destinazione, attuale)
+    return attuale[2]
 
 
 def _elimina_windows_verificato(percorso, identita):

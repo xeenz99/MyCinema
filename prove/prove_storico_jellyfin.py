@@ -634,5 +634,60 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
         self.assertEqual(streaming.profili.id_attivo(), self.a)
 
 
+
+class ProveRegistroIndipendente(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        import tempfile
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch("core.android.cartella_dati", return_value=str(self.root / "dati")))
+        self.enterContext(patch("core.backup.destinazione", return_value=str(self.root / "backup")))
+        self.a = visti.profili.crea("Fixture A", "a", "a")["id"]
+        self.b = visti.profili.crea("Fixture B", "b", "b")["id"]
+        visti.profili.imposta_attivo(self.a)
+
+    def test_recupero_rollback_reset_e_isolamento(self):
+        from pathlib import Path
+        from core import catalogo
+        locale = Path(visti._file())
+        visti.segna_film("Fixture", True, 2008)
+        vecchio = locale.read_bytes()
+        visti.segna_film("Fixture", False, 2008)
+        atteso = visti.carica()
+        copia = Path(visti._registro_indipendente(self.a))
+        originale = copia.read_bytes()
+        altro = visti.carica(self.b)
+        self.assertNotEqual(copia, Path(visti._registro_indipendente(self.b)))
+        for contenuto in (vecchio, b'{"serie":', None):
+            with self.subTest(contenuto=contenuto):
+                if contenuto is None:
+                    locale.unlink()
+                else:
+                    locale.write_bytes(contenuto)
+                self.assertEqual(visti.carica(), atteso)
+                self.assertEqual(locale.read_bytes(), originale)
+                self.assertEqual(copia.read_bytes(), originale)
+                self.assertEqual(visti.carica(self.b), altro)
+        self.assertNotIn(catalogo.chiave("Fixture"), atteso["film"])
+        self.assertIn(catalogo.chiave("Fixture"), atteso["reset_film"])
+
+    def test_copia_indipendente_invalida_non_sovrascritta(self):
+        from pathlib import Path
+        import json
+        atteso = visti.carica()
+        locale = Path(visti._file())
+        prima = locale.read_bytes()
+        copia = Path(visti._registro_indipendente(self.a))
+        for dati in (b'{"serie":', json.dumps(dict(atteso, film={"x": []})).encode(),
+                     json.dumps(dict(atteso, revisione_storico=True)).encode(),
+                     json.dumps(dict(atteso, film={"x": {"data": "manuale"}})).encode()):
+            with self.subTest(dati=dati):
+                copia.write_bytes(dati)
+                with self.assertRaises(ValueError):
+                    visti.carica()
+                self.assertEqual(copia.read_bytes(), dati)
+                self.assertEqual(locale.read_bytes(), prima)
+
+
 if __name__ == "__main__":
     unittest.main()

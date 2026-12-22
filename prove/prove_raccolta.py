@@ -1506,7 +1506,29 @@ def prova_f25_02_tracce_edizioni_reali():
         print("F25.02 stream/edition fixture: 3 verified collisions preserved")
 
 
+def prova_f25_02_ripristino_registro_collisione_film():
+    # Simulate a restored pre-acquisition journal with both files still present.
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest, (v,) = _voci_progresso(d, 1)
+        da, a = Path(v["sorgente"]), Path(v["destinazione"])
+        a.parent.mkdir(parents=True, exist_ok=True)
+        originale = da.read_bytes()
+        diverso = bytes(b ^ 255 for b in originale)
+        assert diverso != originale and len(diverso) == len(originale)
+        a.write_bytes(diverso)
+        os.utime(a, ns=(da.stat().st_atime_ns, da.stat().st_mtime_ns))
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), patch.object(raccolta, "_stesso_disco", return_value=True):
+            for _ in range(2):
+                assert not raccolta.trasferisci(v, log=lambda _: None)
+                assert da.read_bytes() == originale
+                assert a.read_bytes() == diverso
+                assert not raccolta.stato()["fatti"]
+        print("F25.02 restored journal: equal-size different files preserved twice", flush=True)
+
+
 if __name__ == "__main__":
+    prova_f25_02_ripristino_registro_collisione_film()
     prova_f25_02_tracce_edizioni_reali()
     prova_f25_02_dimensione_non_dimostra_qualita()
     prova_arresto_improvviso_dopo_pubblicazione()
@@ -1556,4 +1578,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("48 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")
+    print("49 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")

@@ -182,7 +182,33 @@ def prova_subito_cancella_finale_e_film_visti_oggi():
     return "«Subito»: finale e film visti oggi cancellati subito; «Il giorno dopo»: aspettano"
 
 
+def prova_f25_01_ripristino_identita_film():
+    from core import identificazioni, sonno, catalogo
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        vecchio = Path(cartella) / "Film fixture (2008).mkv"
+        nuovo = Path(cartella) / "Film fixture (2025).mkv"
+        vecchio.write_bytes(b"old edition")
+        nuovo.write_bytes(b"new unrelated film")
+        storico = {"serie": {}, "film": {catalogo.chiave("Film fixture"):
+                   {"nome": "Film fixture", "anno": 2008, "data": "2026-01-01"}}}
+        inventario = ({}, [("Film fixture", 2008, str(vecchio)),
+                          ("Film fixture", 2025, str(nuovo))])
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti.media, "libreria", return_value=inventario), mock.patch.object(pulizia_visti.visti, "carica", return_value=storico), mock.patch.object(sonno, "titoli_recenti", return_value=set()), mock.patch.object(identificazioni, "gruppi_serie", return_value={}), mock.patch.object(identificazioni, "estendi_percorsi_da_tenere", return_value=set()), mock.patch.object(identificazioni, "percorsi_protetti", return_value=set()) as protetti:
+            candidati = pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
+            print("F25.01 restored identity: unrelated year eligible=",
+                  str(nuovo) in {v["percorso"] for v in candidati}, flush=True)
+            # Known ambiguity is diagnostic until corrected; explicit protection
+            # must already prevent either file from becoming a deletion candidate.
+            protetti.return_value = {identificazioni.percorso_canonico(str(p))
+                                      for p in (vecchio, nuovo)}
+            assert not pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
+            assert vecchio.read_bytes() == b"old edition"
+            assert nuovo.read_bytes() == b"new unrelated film"
+
+
 if __name__ == "__main__":
+    prova_f25_01_ripristino_identita_film()
     prova_soglia_predefinita_un_episodio()
     prova_soglia_personalizzata()
     prova_rispetta_file_da_tenere()
@@ -195,4 +221,4 @@ if __name__ == "__main__":
     prova_serie_non_finita_l_ultimo_resta()
     prova_episodi_visti_oggi_restano_fino_a_domani()
     prova_subito_cancella_finale_e_film_visti_oggi()
-    print("12 prove pulizia automatica e arresto sicuro superate")
+    print("13 prove pulizia automatica e arresto sicuro superate")

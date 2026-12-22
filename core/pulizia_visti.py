@@ -268,10 +268,8 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
         if stop is not None and stop.is_set():
             break
         percorso = v["percorso"]
-        if not os.path.exists(percorso):
-            continue   # già andato via insieme a un altro (es. sottotitolo dello stesso episodio)
-        tutti = [percorso] + [x for x in _compagni(percorso) if os.path.exists(x)]
-        dim = sum(os.path.getsize(x) for x in tutti if os.path.exists(x))
+        if not verifica and not os.path.exists(percorso):
+            continue   # già andato via insieme a un altro
         try:
             from contextlib import nullcontext
             with verifica(v) if verifica else nullcontext(True) as ammessa:
@@ -280,6 +278,12 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                 if verifica and v.get("identita_file") is not None:
                     if identita_file(percorso) != v["identita_file"]:
                         raise OSError("File sostituito: cancellazione sospesa")
+                if stop is not None and stop.is_set():
+                    raise OSError("Arresto richiesto")
+                tutti = [percorso] + [x for x in _compagni(percorso) if os.path.exists(x)]
+                dim = sum(os.path.getsize(x) for x in tutti)
+                if verifica and v.get("identita_file") is not None and identita_file(percorso) != v["identita_file"]:
+                    raise OSError("File sostituito: cancellazione sospesa")
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
                 if cestino and os.name == "nt":

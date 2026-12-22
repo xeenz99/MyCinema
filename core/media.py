@@ -481,6 +481,8 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
         film_it.append((titolo, anno, percorso, f))
     film = [(t, a, p) for t, a, p, _ in film_it]
     analizza_libreria.film_info = {p: f for _, _, p, f in film_it if f}
+    from core import visti
+    visti.imposta_nomi_doppi((f["titolo"], f["nome_doppio"]) for _, _, _, f in film_it if f and f.get("nome_doppio"))
     if tmdb_attivo:
         tmdb.salva_cache()
     return out, film

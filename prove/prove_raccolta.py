@@ -1293,10 +1293,70 @@ def prova_snapshot_finalizzazione_attivita():
             assert not attive
             assert raccolta.stato()["diagnostica_trasferimenti"][-1]["esito"] == "fallito"
             assert os.path.isfile(v["sorgente"])
-            # Diagnostic evidence of the current presentation, not a desired-state gate.
-            print("Q25.02 snapshot:", [(x["testo"], x["dettaglio"], x.get("frazione")) for x in osservati])
-            print("Q25.02 activity outcomes:", [(x["testo"], x["esito"]) for x in finite])
+            assert all((x.get("frazione") or 0) < 1 for x in osservati), osservati
+            righe = attivita.raggruppa(osservati)
+            assert len(righe) == 1 and righe[0]["testo"].startswith("Raccolta: sposto"), righe
+            righe = attivita.raggruppa(finite)
+            assert len(righe) == 1 and righe[0]["esito"].startswith("non completato"), righe
 
+
+def prova_avanzamento_reale_non_finisce_prima_della_pubblicazione():
+    from core import attivita
+    from collections import deque
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        passi, originale = [], attivita.dettaglio
+
+        def dettaglio(i, testo, frazione=None):
+            assert not os.path.exists(v["destinazione"])
+            passi.append((testo, frazione))
+            originale(i, testo, frazione)
+        with patch.object(attivita, "_in_corso", {}), patch.object(attivita, "_finiti", deque(maxlen=30)), \
+                patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                patch.object(raccolta, "_stesso_disco", return_value=False), \
+                patch.object(attivita, "dettaglio", side_effect=dettaglio):
+            assert raccolta.esegui([v], log=lambda _: None) == [v]
+            frazioni = [f for _, f in passi]
+            assert frazioni == sorted(frazioni) and frazioni[-1] < 1, passi
+            assert [t.split(":")[0] for t, _ in passi] == ["copia", "controllo della copia", "concludo"], passi
+            assert [x["esito"] for x in attivita.adesso()[1]] == ["ok"]
+
+
+def prova_attivita_una_riga_errori_e_lavori_indipendenti():
+    from core import attivita
+    from core.ui_web_pagine import Lavori
+    from collections import deque
+
+    def giro(fn):
+        with patch.object(attivita, "_in_corso", {}), patch.object(attivita, "_finiti", deque(maxlen=30)):
+            lavori = Lavori()
+            assert lavori.avvia("raccolta", "Sposto il file", fn)
+            fine = time.time() + 5
+            while lavori.in_corso("raccolta") and time.time() < fine:
+                time.sleep(0.01)
+            return [(x["testo"], x["esito"]) for x in attivita.raggruppa(attivita.adesso()[1] + lavori.storico())]
+
+    def interno(errore=None, fuori=None, altro=False):
+        def fn(log):
+            with attivita.lavoro("Raccolta: conferma file"), attivita.lavoro("Raccolta: sposto A"):
+                if altro:   # un altro thread non fa parte di questa operazione, anche se parte adesso
+                    t = threading.Thread(target=lambda: attivita.finisci(attivita.inizia("Backup del giorno")))
+                    t.start()
+                    t.join()
+                if errore:
+                    raise OSError(errore)
+            if fuori:
+                raise OSError(fuori)
+        return fn
+    assert giro(interno()) == [("Raccolta: sposto A", "ok")]
+    assert sorted(giro(interno(altro=True))) == [("Backup del giorno", "ok"), ("Raccolta: sposto A", "ok")]
+    assert giro(interno("disco pieno")) == [("Raccolta: sposto A", "errore: disco pieno")]
+    # un errore nato dopo, fuori dal trasferimento riuscito, non si nasconde
+    assert giro(interno(fuori="registro")) == [("Raccolta: sposto A", "ok"), ("Non riuscito: registro", "errore")]
+    # l'avanzamento scritto dall'operazione esterna resta visibile sull'unica riga
+    padre = {"id": 1, "padre": None, "testo": "giro", "dettaglio": "3 di 9", "frazione": 0.3}
+    assert attivita.raggruppa([{"id": 2, "padre": 1, "testo": "file", "dettaglio": ""}, padre]) == [
+        {"id": 2, "padre": 1, "testo": "file", "dettaglio": "3 di 9", "frazione": 0.3}]
 
 
 def prova_arresto_improvviso_copia_e_prepubblicazione():
@@ -1534,6 +1594,8 @@ if __name__ == "__main__":
     prova_arresto_improvviso_dopo_pubblicazione()
     prova_arresto_improvviso_copia_e_prepubblicazione()
     prova_snapshot_finalizzazione_attivita()
+    prova_avanzamento_reale_non_finisce_prima_della_pubblicazione()
+    prova_attivita_una_riga_errori_e_lavori_indipendenti()
     prova_conferme_simultanee()
     prova_finalizzazione_errore_riprova_e_duplicato()
     prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
@@ -1578,4 +1640,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("49 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")
+    print("51 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")

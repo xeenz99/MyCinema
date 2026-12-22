@@ -17,10 +17,55 @@ _in_corso = {}                 # id -> {"testo", "inizio", "dettaglio"}
 _finiti = deque(maxlen=30)     # {"testo", "inizio", "fine", "esito"}
 
 
+_filo = threading.local()
+
+
+def _pila():
+    """Lavori aperti da questo thread, dal più esterno: solo questi sono davvero uno dentro l'altro."""
+    if not hasattr(_filo, "pila"):
+        _filo.pila = []
+    return _filo.pila
+
+
+@contextlib.contextmanager
+def dentro(identificativo):
+    """I lavori avviati qui dentro, nello stesso thread, fanno parte di questa operazione."""
+    _pila().append(identificativo)
+    try:
+        yield
+    finally:
+        _pila().pop()
+
+
+def raggruppa(voci):
+    """Una riga per ogni cosa che succede: un'operazione che ne contiene un'altra lascia mostrare quella più
+    precisa. Restano visibili i lavori indipendenti e ogni errore; solo lo stesso errore, che risale
+    dall'operazione interna a quelle che la contengono, non si ripete."""
+    padri = {v.get("padre") for v in voci if v.get("padre") is not None}
+    per_id = {v["id"]: v for v in voci if v.get("id") is not None}
+    fuori = []
+    for v in voci:
+        if v.get("id") in padri and (v.get("esito") in (None, "ok") or v.get("ripetuto")):
+            continue
+        v, sopra = dict(v), per_id.get(v.get("padre"))
+        while sopra and not v.get("dettaglio") and v.get("frazione") is None:   # l'avanzamento può averlo quella esterna
+            v.update(dettaglio=sopra.get("dettaglio") or "", frazione=sopra.get("frazione"))
+            sopra = per_id.get(sopra.get("padre"))
+        fuori.append(v)
+    return fuori
+
+
+def gia_segnalato(exc):
+    """True se questo stesso errore è già stato scritto da un'operazione più interna; da ora in poi lo è."""
+    prima = bool(getattr(exc, "_mycinema_segnalato", False))
+    exc._mycinema_segnalato = True
+    return prima
+
+
 def inizia(testo):
     with _blocco:
         i = next(_contatore)
-        _in_corso[i] = {"testo": testo, "inizio": time.time(), "dettaglio": "", "ultimo_progresso": time.monotonic()}
+        _in_corso[i] = {"id": i, "padre": _pila()[-1] if _pila() else None, "testo": testo, "inizio": time.time(), "dettaglio": "", "ultimo_progresso": time.monotonic()}
         return i
 
 
@@ -36,11 +81,20 @@ def dettaglio(i, testo, frazione=None):
                 _in_corso[i]["frazione"] = max(0.0, min(1.0, float(frazione)))
 
 
-def finisci(i, esito="ok"):
+def non_riuscito(i, motivo):
+    """Il lavoro arriva in fondo senza eccezioni ma non ha fatto quello che doveva."""
+    with _blocco:
+        if i in _in_corso:
+            _in_corso[i]["non_riuscito"] = str(motivo)
+
+
+def finisci(i, esito="ok", ripetuto=False):
     with _blocco:
         v = _in_corso.pop(i, None)
         if v:
-            _finiti.appendleft({"testo": v["testo"], "inizio": v["inizio"], "fine": time.time(), "esito": esito})
+            if esito == "ok" and v.get("non_riuscito"):
+                esito = v["non_riuscito"]
+            _finiti.appendleft({"id": v["id"], "padre": v["padre"], "ripetuto": ripetuto, "testo": v["testo"], "inizio": v["inizio"], "fine": time.time(), "esito": esito})
 
 
 # lavori che pesano su disco e rete (stesso elenco di coordinatore.PESANTI)
@@ -87,17 +141,18 @@ def _modalita_sfondo(attiva):
 @contextlib.contextmanager
 def lavoro(testo):
     i = inizia(testo)
-    esito = "ok"
+    esito, ripetuto = "ok", False
     sfondo = str(testo).startswith(IN_SFONDO) and _modalita_sfondo(True)
     try:
-        yield i
+        with dentro(i):
+            yield i
     except Exception as exc:
-        esito = f"errore: {exc}"
+        esito, ripetuto = f"errore: {exc}", gia_segnalato(exc)
         raise
     finally:
         if sfondo:
             _modalita_sfondo(False)
-        finisci(i, esito)
+        finisci(i, esito, ripetuto)
 
 
 def adesso():

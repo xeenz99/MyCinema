@@ -658,6 +658,75 @@ class ProveIdentificazione(unittest.TestCase):
             self.assertEqual(tmdb.film_per_rinomina("Omonimo", 2002)["id"], 31)
             self.assertIsNone(tmdb.film_per_rinomina("Omonimo", 2021))
 
+    # -------------------------------------------------- 24.16: nome in due lingue
+    HULK = {"id": 1001, "title": "L'incredibile Hulk", "original_title": "The Incredible Hulk", "release_date": "2008-06-12"}
+
+    @staticmethod
+    def _tmdb_finto(film, alternativi=None):
+        """Come il sito vero: il nome doppio intero non trova niente, le singole parti sì."""
+        def chiama(percorso, **p):
+            if percorso == "/search/movie":
+                k = tmdb._nome_identificazione(p["query"])
+                return {"results": [f for f in film if any(k in tmdb._nome_identificazione(f[c]) for c in
+                                                           ("title", "original_title"))]}
+            if percorso.endswith("/alternative_titles"):
+                return {"titles": [{"title": t} for t in (alternativi or {}).get(int(percorso.split("/")[2]), [])]}
+            return next((dict(f, genres=[]) for f in film if percorso == f"/movie/{f['id']}"), None)
+        return chiama
+
+    def test_film_con_nome_in_due_lingue_e_sigle_di_rilascio(self):
+        altro = {"id": 1002, "title": "Hulk", "original_title": "Hulk", "release_date": "2003-06-19"}
+        cap = {"id": 1003, "title": "Captain America - Il primo Vendicatore",
+               "original_title": "Captain America: The First Avenger", "release_date": "2011-07-22"}
+        with patch.object(tmdb, "chiama", side_effect=self._tmdb_finto([self.HULK, altro, cap])):
+            for nome, atteso in (
+                    ("L'Incredibile Hulk - The Incredible Hulk (2008) 2160p H265 DV HDR10 ITA ENG AC3 DTS-HD MA 5.1 Sub Ita.mkv", 1001),
+                    ("The Incredible Hulk - L'Incredibile Hulk (2008) [1080p x264 AC3].mkv", 1001),
+                    ("Captain America - Il primo Vendicatore - The First Avenger (2011) 2160p HEVC HDR.mkv", 1003)):
+                a = catalogo.analizza(nome)
+                with self.subTest(nome=nome):
+                    self.assertEqual(tmdb.cerca_film(a["titolo"], a["anno"])["id"], atteso)
+                    self.assertEqual(tmdb.film_per_rinomina(a["titolo"], a["anno"])["id"], atteso)
+
+    def test_nome_doppio_non_indovina(self):
+        gemello = dict(self.HULK, id=1009)
+        doppio = "L'Incredibile Hulk - The Incredible Hulk"
+        casi = (("due film diversi con gli stessi nomi", [self.HULK, gemello], doppio, 2008),
+                ("anno diverso", [self.HULK], doppio, 2003),
+                ("anno mancante", [self.HULK], doppio, None),
+                ("seconda parte sconosciuta", [self.HULK], "L'Incredibile Hulk - Scene tagliate", 2008),
+                ("due film in un file", [self.HULK, dict(self.HULK, id=5, title="Iron Man", original_title="Iron Man")],
+                 "Iron Man - L'Incredibile Hulk", 2008))
+        for perche, film, titolo, anno in casi:
+            with self.subTest(perche), patch.object(tmdb, "chiama", side_effect=self._tmdb_finto(film)):
+                self.assertIsNone(tmdb.cerca_film(titolo, anno))
+                self.assertIsNone(tmdb.film_per_rinomina(titolo, anno))
+
+    def test_nome_doppio_conserva_i_visti_scritti_col_nome_del_file(self):
+        import copy
+        doppio = "L'Incredibile Hulk - The Incredible Hulk"
+        percorso = str(self.radice / (doppio + " (2008).mkv"))
+        storia = {"serie": {}, "film": {catalogo.chiave(doppio): {"nome": doppio, "anno": 2008, "data": "manuale"}}, "tolti": {}}
+        prima = copy.deepcopy(storia)
+        self.addCleanup(visti.imposta_nomi_doppi, ())
+        with (patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "salva_cache"),
+              patch.object(tmdb, "chiama", side_effect=self._tmdb_finto([self.HULK])),
+              patch.object(media.analizza_libreria, "film_info", {}, create=True),
+              patch.object(media, "libreria", return_value=({}, [(doppio, 2008, percorso)])),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache"),
+              patch.object(visti, "carica", return_value=storia), patch.object(visti, "salva"),
+              patch.object(archivio, "carica", return_value={"serie": {}, "film": {}, "non_trovati": []})):
+            _, film = media.analizza_libreria(str(self.radice))
+            self.assertEqual(film, [("L'incredibile Hulk", 2008, percorso)])
+            dati = Dati(SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=film, in_corso=False)))
+            breve = dati._film_breve(*film[0], media.analizza_libreria.film_info, storia)
+            self.assertEqual((breve["tmdb"], breve["visto"]), (1001, True))
+            self.assertEqual(storia, prima)
+            # una scheda sola: il vecchio nome non ricompare tra i titoli tolti dal PC
+            self.assertEqual(archivio.non_piu_sul_pc(storia, *archivio.presenti([], film)), ([], []))
+            visti.segna_film(film[0][0], False, 2008)
+            self.assertFalse(visti.film_visto(storia, film[0][0]))
+
     def test_ricerca_manuale_per_id_e_anno_mostra_stagioni(self):
         film = ("Titolo", 2013, str(self.radice / "Titolo (2013).mp4"))
         app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=[film]))

@@ -670,8 +670,28 @@ def quanti_per_serie(d=None):
     return {k: len(v.get("episodi", {})) for k, v in d["serie"].items()}
 
 
+_nomi_doppi = {}   # chiave del titolo ufficiale -> chiavi dei nomi «italiano - inglese» dello stesso file
+
+
+def imposta_nomi_doppi(coppie):
+    """Film riconosciuti da un nome in due lingue: lo storico scritto col nome del file continua a valere.
+    Non riscrive niente: lo storico di ogni profilo resta com'è."""
+    global _nomi_doppi
+    nuovi = {}
+    for titolo, nome_file in coppie:
+        k, altro = catalogo.chiave(titolo), catalogo.chiave(nome_file)
+        if k != altro:
+            nuovi.setdefault(k, set()).add(altro)
+    _nomi_doppi = nuovi
+
+
+def chiavi_film(titolo):
+    k = catalogo.chiave(titolo)
+    return {k} | _nomi_doppi.get(k, set())
+
+
 def film_visto(d, titolo):
-    return catalogo.chiave(titolo) in d["film"]
+    return any(k in d["film"] for k in chiavi_film(titolo))
 
 
 def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
@@ -687,7 +707,8 @@ def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
         else:
             d.setdefault("reset_film", {})[k] = {"anno": anno if anno is not None else (precedente or {}).get("anno"),
                                   "quando": datetime.now(timezone.utc).isoformat()}
-            d["film"].pop(k, None)
+            for nome in chiavi_film(titolo):
+                d["film"].pop(nome, None)
         salva(d)
 
 

@@ -247,9 +247,9 @@ def completa_da_tmdb(serie, film, log=logging.info):
 
 def presenti(analisi, film):
     """Chiavi di quello che è ora nella libreria (nome della cartella e nome ufficiale)."""
-    from core import media
+    from core import media, visti
     ks = {k for s in analisi or [] for k in media.chiavi_serie(s)}
-    kf = {catalogo.chiave(t) for t, _, _ in film or []}
+    kf = {k for t, _, _ in film or [] for k in visti.chiavi_film(t)}
     return ks, kf
 
 

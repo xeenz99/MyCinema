@@ -3414,7 +3414,7 @@ class PaginaAttivita(ctk.CTkFrame):
         if not self.winfo_exists():
             return
         ora = time.time()
-        in_corso, finiti = attivita.adesso()
+        in_corso, finiti = (attivita.raggruppa(v) for v in attivita.adesso())
         self._riquadro(0, "In corso", [(f"⏳ {v['testo']} — da {attivita.durata(ora - v['inizio'])}"
                                         + (f"  ·  {v['dettaglio']}" if v["dettaglio"] else ""), CINEMA)
                                        for v in in_corso] or [("Niente: MyCinema è a riposo ✓", ACC)])

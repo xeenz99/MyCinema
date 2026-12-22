@@ -525,6 +525,30 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     }
 
 
+RE_DUE_TITOLI = re.compile(r"\s+(?:[-–—|]|a\.?k\.?a\.?)\s+", re.I)
+
+
+def _film_bilingue(titolo, anno):
+    """«L'incredibile Hulk - The Incredible Hulk»: lo stesso film scritto in due lingue.
+    Vale solo se un unico film di quell'anno si chiama in tutti e due i modi; due film diversi nello stesso
+    nome, o un sottotitolo che TMDB non conosce, restano da controllare."""
+    if not anno:
+        return None
+    parti = [p.strip() for p in RE_DUE_TITOLI.split(str(titolo or "")) if p.strip()]
+    trovati = {}
+    for i in range(1, len(parti)):
+        sinistra, destra = " - ".join(parti[:i]), " - ".join(parti[i:])
+        # la parte comune si scrive spesso una volta sola: «Captain America - Il primo Vendicatore - The First Avenger»
+        secondi = {_nome_identificazione(destra)} | ({_nome_identificazione(parti[0] + destra)} if i > 1 else set())
+        primo = _nome_identificazione(sinistra)
+        if not primo or "" in secondi or primo in secondi:
+            continue
+        for v in risultati_identificazione("movie", sinistra, anno, esatto=True):
+            if v["anno"] == str(anno) and primo in v["nomi"] and secondi & v["nomi"]:
+                trovati[v["id"]] = v
+    return next(iter(trovati.values())) if len(trovati) == 1 else None
+
+
 def cerca_film(titolo, anno=None):
     """Film su TMDB: {id, titolo (italiano), originale, anno, trama, locandina, voto, generi, anime, url} o None."""
     parametri = {"query": titolo}
@@ -535,7 +559,12 @@ def cerca_film(titolo, anno=None):
     esatti = {r["id"]: r for r in ris if r.get("id")
               and k and k in (_nome_identificazione(r.get("title")), _nome_identificazione(r.get("original_title")))
               and (not anno or (r.get("release_date") or "")[:4] == str(anno))}
-    return _film(next(iter(esatti.values()))) if len(esatti) == 1 else None
+    if len(esatti) == 1:
+        return _film(next(iter(esatti.values())))
+    doppio = None if esatti else _film_bilingue(titolo, anno)
+    trovato = film_per_id(doppio["id"]) if doppio else None
+    # il nome del file resta agganciato: con quello può essere già stato segnato come visto
+    return dict(trovato, nome_doppio=titolo) if trovato else None
 
 
 
@@ -544,7 +573,9 @@ def film_per_rinomina(titolo, anno):
     k = _nome_identificazione(titolo)
     esatti = [v for v in risultati_identificazione("movie", titolo, anno, esatto=True)
               if k in v["nomi"] and v["anno"] == str(anno)]
-    return esatti[0] if len(esatti) == 1 else None
+    if len(esatti) == 1:
+        return esatti[0]
+    return None if esatti else _film_bilingue(titolo, anno)
 
 def film_per_id(id_tmdb):
     """Metadati completi del film associato, compresi generi e sfondo."""

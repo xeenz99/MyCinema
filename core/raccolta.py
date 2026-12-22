@@ -385,7 +385,7 @@ def _ritmo(da, a, app, stop):
     return coordinatore.RitmoRaccolta(da, a, app, stop)
 
 
-def _file_identici(da, a, stop=None, ritmo=None):
+def _file_identici(da, a, stop=None, ritmo=None, letti=None):
     """Confronta anche i byte, non solo il peso; fallisce se i file cambiano."""
     try:
         prima, altra = _impronta(da), _impronta(a)
@@ -402,6 +402,8 @@ def _file_identici(da, a, stop=None, ritmo=None):
                     return False
                 if ritmo is not None and blocco:
                     ritmo.dopo(len(blocco), len(altro), 0, time.monotonic() - inizio)
+                if letti and blocco:
+                    letti(fi.tell(), prima[2])
                 if not blocco:
                     return not _interrotto(stop) and _immutato(da, prima) and _immutato(a, altra)
     except OSError:
@@ -512,7 +514,7 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
-def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None):
+def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None, fase=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
     if _interrotto(stop):
@@ -643,7 +645,8 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         verificata = _impronta_temporaneo(tmp)
     except OSError:
         return False
-    if not _file_identici(da, tmp, stop, ritmo) or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
+    if not _file_identici(da, tmp, stop, ritmo, letti=(lambda f, t: fase("verifica", f, t)) if fase else None) \
+            or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
         log(f"  copia non verificata o originale cambiato, conservato: {voce['rel']}")
         return _temporaneo_interrotto(tmp)
     if pronto and not _persisti_file(tmp, verificata):
@@ -651,6 +654,8 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         return False
     if prepara:
         prepara(verificata, originale)
+    if fase:
+        fase("conclusione", 1, 1)
     # il file appena scritto a volte è tenuto aperto per qualche secondo (antivirus, indicizzazione di Windows):
     # riprovo a rinominarlo per un paio di minuti; se non ci riesco lo lascio pronto per il giro dopo
     for tentativo in range(60):
@@ -1323,6 +1328,17 @@ def _recupera_acquisizioni(log, dopo=None, app=None):
     return recuperate
 
 
+PASSI = {"copia": (0.0, 0.6, "copia"), "verifica": (0.6, 0.98, "controllo della copia"), "conclusione": (0.98, 0.98, "concludo")}
+
+
+def _passo(nome, frazione):
+    """(testo, avanzamento complessivo): i byte copiati non sono la fine, dopo c'è la rilettura di tutto il file.
+    Il 100% non si mostra mai mentre il lavoro è aperto."""
+    da, a, testo = PASSI[nome]
+    frazione = max(0.0, min(1.0, frazione))
+    return (testo if da == a else f"{testo}: {frazione:.0%}"), da + (a - da) * frazione
+
+
 def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, dopo=None):
     """Trasferisce le voci sicure, registrando ogni successo prima di passare al successivo."""
     riuscite = []
@@ -1344,14 +1360,26 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
         diagnostica_id = _salva_evento_trasferimento(v, "in_corso", "avviato")
         with attivita.lavoro(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "
                              f"{os.path.basename(v['nuovo'])} ({v['dimensione'] / 1024**3:.1f} GB)") as lav:
-            def av(f, t, i=i, lav=lav):
-                attivita.dettaglio(lav, f"{f / max(t, 1):.0%}", frazione=f / max(t, 1))
+            motivo = []
+
+            def scrivi(testo, v=v, motivo=motivo):
+                motivo[:] = [str(testo).strip().removesuffix(f": {v['rel']}")]
+                log(testo)
+
+            def fase(nome, f, t, lav=lav):
+                attivita.dettaglio(lav, *_passo(nome, f / max(t, 1)))
+
+            def av(f, t, i=i):
+                fase("copia", f, t)
                 if avanzamento:
                     avanzamento(i, len(voci), f, t)
             try:
-                ok = trasferisci(v, log, av, stop=stop, app=app,
+                ok = trasferisci(v, scrivi, av, stop=stop, app=app,
                                  prepara=lambda finale, originale: _prepara_acquisizione(
-                                     v, finale, originale, diagnostica_id))
+                                     v, finale, originale, diagnostica_id), fase=fase)
+                if not ok:
+                    attivita.non_riuscito(lav, "interrotto" if _interrotto(stop) else
+                                          "non completato" + (f": {motivo[0]}" if motivo else ""))
             except Exception as exc:
                 interrotto = isinstance(exc, InterruptedError) or _interrotto(stop)
                 _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
@@ -1430,7 +1458,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
 
 
 # --------------------------------------------------------------------------- scelte sui file da controllare
-def conferma(voce, stop=None, app=None, dopo=None):
+def conferma(voce, stop=None, app=None, dopo=None, log=print):
     """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
     if _interrotto(stop):
         return []
@@ -1449,7 +1477,7 @@ def conferma(voce, stop=None, app=None, dopo=None):
         c = catalogo.correzioni()
         c["conferma"].add(voce["rel"])
         catalogo.salva_correzioni(c)
-        return esegui([voce], stop=stop, app=app, dopo=dopo)
+        return esegui([voce], log, stop=stop, app=app, dopo=dopo)
 
 
 def rinomina_serie(voce, nome, *, verifica_revisione=False):

@@ -9,6 +9,7 @@ import datetime as dt
 from collections import OrderedDict, deque
 import hashlib
 import hmac
+import itertools
 import json
 import logging
 import os
@@ -346,6 +347,8 @@ class Lavori:
         self._storico = deque(maxlen=30)
         self._blocco = threading.RLock()
 
+    _numeri = itertools.count(1)
+
     def in_corso(self, chiave):
         with self._blocco:
             v = self._v.get(chiave)
@@ -359,7 +362,7 @@ class Lavori:
             v = self._v.get(chiave)
             if v and v["fine"] is None:
                 return False
-            voce = {"chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(),
+            voce = {"id": f"op-{next(self._numeri)}", "chiave": chiave, "titolo": titolo, "testo": titolo + "…", "inizio": time.time(),
                     "fine": None, "esito": None, "risultato": None, "frazione": None,
                     "silenzioso": silenzioso}
             self._v[chiave] = voce
@@ -370,9 +373,11 @@ class Lavori:
                 voce["frazione"] = frazione
 
         def lavora():
+            from core import attivita
             esito = "ok"
             try:
-                r = fn(log)
+                with attivita.dentro(voce["id"]):
+                    r = fn(log)
                 with self._blocco:
                     voce["risultato"] = r
                     voce["esito"] = esito
@@ -389,12 +394,13 @@ class Lavori:
                 logging.exception("lavoro %s", chiave)
                 with self._blocco:
                     voce["esito"] = esito
+                    voce["ripetuto"] = attivita.gia_segnalato(exc)
                     voce["testo"] = f"Non riuscito: {exc}"
             finally:
                 with self._blocco:
                     voce["fine"] = time.time()
                     self._storico.appendleft({
-                        "chiave": chiave, "titolo": titolo, "testo": voce["testo"],
+                        "id": voce["id"], "ripetuto": voce.get("ripetuto", False), "chiave": chiave, "titolo": titolo, "testo": voce["testo"],
                         "inizio": voce["inizio"], "fine": voce["fine"], "esito": esito,
                         "silenzioso": silenzioso,
                     })
@@ -424,7 +430,7 @@ class Lavori:
     def elenco(self):
         ora = time.time()
         with self._blocco:
-            return [{k: v[k] for k in ("chiave", "titolo", "testo", "esito", "frazione")} | {
+            return [{k: v[k] for k in ("id", "chiave", "titolo", "testo", "esito", "frazione")} | {
                 "attivo": v["fine"] is None, "da": int(ora - v["inizio"]),
                 "silenzioso": v.get("silenzioso", False)}
                 for v in self._v.values() if v["fine"] is None or ora - v["fine"] < 8]
@@ -1574,20 +1580,23 @@ class Pagine:
                       "fermano e ripartono quando hai finito")
         attivi_uniti = [
             {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
-             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema", "frazione": v.get("frazione")}
+             "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema", "frazione": v.get("frazione"),
+             "id": v["id"], "padre": v["padre"]}
             for v in in_corso
         ] + [
             {"testo": v["titolo"], "da": attivita.durata(v["da"]),
              "dettaglio": v["testo"] if v["testo"] != v["titolo"] else "",
              "origine": "Operazione MyCinema",
-             "frazione": v.get("frazione")}
+             "frazione": v.get("frazione"), "id": v["id"]}
             for v in lavori_attivi
         ]
         finiti_uniti = [
             {"fine": v["fine"], "inizio": v["inizio"], "testo": v["testo"],
-             "esito": v["esito"], "origine": "Attività di sistema"}
+             "esito": v["esito"], "origine": "Attività di sistema", "id": v["id"], "padre": v["padre"], "ripetuto": v["ripetuto"]}
             for v in finiti
         ] + lavori_finiti
+        # Spostare un file era tre righe (il pulsante, il turno, il trasferimento): è una cosa sola.
+        attivi_uniti, finiti_uniti = attivita.raggruppa(attivi_uniti), attivita.raggruppa(finiti_uniti)
         finiti_uniti.sort(key=lambda v: v["fine"], reverse=True)
         return {"in_corso": attivi_uniti,
                 "attese": attese, "guardando": guardando, "basso_regime": coordinatore_basso(),
@@ -2517,7 +2526,25 @@ class Pagine:
             return {"ok": False, "errore": "Non c'è più"}
         if v.get("revisione") != c.get("revisione") or not raccolta.confermabile(v, raccolta.destinazione(cartella_media())):
             return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
-        return self._raccogli(lambda log, dopo: raccolta.conferma(v, stop=getattr(self.app, "_chiusura", None), app=self.app, dopo=dopo), "Sposto il file")
+
+        def sposta(log, dopo):
+            from core import attivita
+            righe, stop = [], getattr(self.app, "_chiusura", None)
+
+            def scrivi(testo):
+                righe.append(str(testo).strip())
+                log(testo)
+            fatti = raccolta.conferma(v, stop=stop, app=self.app, dopo=dopo, log=scrivi)
+            if not fatti and not (stop is not None and stop.is_set()):
+                # «Niente di nuovo da portare» qui sembrerebbe un successo
+                partito = bool(righe) and righe[0].startswith(("Sposto ", "Copio "))
+                motivo = righe[-1] if len(righe) > partito else "il file non è stato spostato"
+                errore = RuntimeError(motivo)
+                if partito:
+                    attivita.gia_segnalato(errore)   # la riga del trasferimento dice già perché
+                raise errore
+            return fatti
+        return self._raccogli(sposta, "Sposto il file")
 
     def a_raccolta_ignora(self, c):
         from core import raccolta

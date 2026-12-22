@@ -1345,11 +1345,7 @@ def verifica_impostazioni_dom():
             ({testo, frazione, dettaglio, origine, da:"5 s"});
           const finito = (testo, ok, esito = "ok") =>
             ({testo, ok, esito, ora:"12:00", durata:"6 s", origine:"Attività di sistema"});
-          const correlati = [
-            attivo("Raccolta: Fixture A trasferimento", 0.5, "50%"),
-            attivo("Raccolta: Fixture A conferma", null),
-            attivo("Fixture A spostamento UI", null, "", "Operazione MyCinema")
-          ];
+          const correlati = [attivo("Raccolta: Fixture A trasferimento", 0.5, "50%")];
           const indipendenti = [
             attivo("Raccolta: Fixture B indipendente", 0.25, "25%"),
             attivo("Telefono: Fixture C indipendente", 0.4, "40%")
@@ -1383,24 +1379,22 @@ def verifica_impostazioni_dom():
             history.replaceState(history.state, "", "#/attivita");
             const copia = await render([...correlati, ...indipendenti]);
             const finalizzazione = await render([
-              {...correlati[0], frazione:1, dettaglio:"100%"}, ...correlati.slice(1), ...indipendenti
+              {...correlati[0], frazione:0.98, dettaglio:"concludo"}, ...indipendenti
             ], [], true);
             const errore = await render(indipendenti, [
               finito(correlati[0].testo, false, "errore fixture pubblicazione"),
               finito("Fixture D riuscita", true)
             ]);
-            // Reproduce the observed upstream false-ok snapshot, not a real transfer.
-            const falsoOk = await render(indipendenti, correlati.map(v => finito(v.testo, true)));
             const conta = (righe, nome) => righe.filter(r => r.testo.includes(nome));
             const trasferimento = conta(finalizzazione.attivi, "Fixture A trasferimento")[0];
             const errori = conta(errore.finiti, "Fixture A");
             const riusciti = conta(errore.finiti, "Fixture D");
             return {
-              richieste, copia, finalizzazione, errore, falsoOk,
-              discoStatoCorretto:[copia, finalizzazione, errore, falsoOk].every(s => s.discoVisibile) &&
+              richieste, copia, finalizzazione, errore,
+              discoStatoCorretto:[copia, finalizzazione, errore].every(s => s.discoVisibile) &&
                 copia.discoDisabilitato === false && finalizzazione.discoDisabilitato === true &&
-                errore.discoDisabilitato === false && falsoOk.discoDisabilitato === false,
-              indipendentiConservati:[copia, finalizzazione, errore, falsoOk].every(s =>
+                errore.discoDisabilitato === false,
+              indipendentiConservati:[copia, finalizzazione, errore].every(s =>
                 ["Fixture B", "Fixture C"].every(n => {
                   const r = conta(s.attivi,n); return r.length === 1 && r[0].visibile;
                 })),
@@ -1409,11 +1403,7 @@ def verifica_impostazioni_dom():
               erroreEsplicito:errori.length === 1 && errori[0].visibile && errori[0].errore &&
                 !errori[0].successo && errori[0].dettaglio.includes("errore fixture pubblicazione"),
               successoEsplicito:riusciti.length === 1 && riusciti[0].visibile && riusciti[0].successo && !riusciti[0].errore,
-              difetti:{
-                barraCompletaPrimaDiPubblicazione:trasferimento?.barra === "100%",
-                righeCorrelate:conta(finalizzazione.attivi,"Fixture A").length,
-                successiDaSnapshotFalsoOk:conta(falsoOk.finiti,"Fixture A").filter(r => r.successo).length
-              }
+              conclusioneNonCompleta:trasferimento?.barra === "98%" && trasferimento.dettaglio.includes("concludo")
             };
           } finally {
             clearTimeout(window.timerPagina);
@@ -1421,14 +1411,41 @@ def verifica_impostazioni_dom():
             history.replaceState(history.state, "", hash);
           }
         })()""")
-        assert attivita_dom and attivita_dom.get("richieste") == 4, f"Activity fixture not rendered: {attivita_dom}"
+        assert attivita_dom and attivita_dom.get("richieste") == 3, f"Activity fixture not rendered: {attivita_dom}"
         for controllo in ("indipendentiConservati", "copiaVisibile", "nessunSuccessoPrematuro",
-                           "erroreEsplicito", "successoEsplicito", "discoStatoCorretto"):
+                           "erroreEsplicito", "successoEsplicito", "discoStatoCorretto", "conclusioneNonCompleta"):
             assert attivita_dom.get(controllo), f"Activity DOM {controllo}: {attivita_dom}"
         esiti["q25_attivita_dom"] = attivita_dom
         print("Q25.02 activity DOM diagnostic:", json.dumps(attivita_dom, ensure_ascii=False))
-        # The diagnostic input lacks correlation/outcome metadata: record the
-        # defects, do not assert that the current incorrect behavior is desirable.
+        # Same page fed by the real registry: button, admission and transfer are one row, before and after a failure.
+        aperto, chiudi = threading.Event(), threading.Event()
+
+        def lavoro_annidato(log):
+            with attivita.lavoro("Raccolta: Fixture E conferma"), attivita.lavoro("Raccolta: Fixture E trasferimento") as lav:
+                attivita.dettaglio(lav, *raccolta._passo("copia", 1))
+                aperto.set()
+                chiudi.wait(60)
+                raise OSError("Fixture E disco pieno")
+        righe_e = """(async () => {
+          const d = await api("/api/pagina?nome=attivita");
+          return [d.in_corso, d.finiti].map(l => l.filter(v => (v.testo + v.esito).includes("Fixture E"))
+            .map(v => ({testo:v.testo, frazione:v.frazione, ok:v.ok, esito:v.esito})));
+        })()"""
+        assert srv.pagine.lavori.avvia("q25_e", "Fixture E pulsante", lavoro_annidato)
+        try:
+            assert aperto.wait(10)
+            durante = cdp_eval(ws, 215, righe_e)
+        finally:
+            chiudi.set()
+        for _ in range(100):
+            if not srv.pagine.lavori.in_corso("q25_e"):
+                break
+            time.sleep(.05)
+        dopo_e = cdp_eval(ws, 216, righe_e)
+        assert [len(x) for x in durante] == [1, 0] and durante[0][0]["testo"] == "Raccolta: Fixture E trasferimento" \
+            and durante[0][0]["frazione"] < 1, durante
+        assert [len(x) for x in dopo_e] == [0, 1] and not dopo_e[1][0]["ok"] and "disco pieno" in dopo_e[1][0]["esito"], dopo_e
+        print("Q25.02 one row per transfer:", json.dumps([durante, dopo_e], ensure_ascii=False))
         # Q25.04: real catalog renderer, isolated snapshots from the existing fake library.
         catalogo = []
         try:

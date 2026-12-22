@@ -116,6 +116,34 @@ def _scegli_storico(locale, indipendente):
     return indipendente if b > a else locale
 
 
+def attiva_storico_indipendente(profilo_id=None):
+    """Enroll an existing profile without replacing an independent snapshot."""
+    with profili.mantieni_attivo(), _blocco:
+        percorso = _registro_indipendente(profilo_id)
+        if percorso is None:
+            raise RuntimeError("Backup storico non configurato.")
+        locale = _carica_locale(profilo_id, rigorosa=True)
+        destinazione = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                remoto = json.load(f)
+        except FileNotFoundError:
+            remoto = None
+        if remoto is not None:
+            if not isinstance(remoto, dict) or not _revisione_storico(remoto):
+                raise ValueError("Registro indipendente non valido.")
+            if any(not isinstance(remoto.get(k), dict) for k in ("serie", "film", "tolti")):
+                raise ValueError("Registro indipendente non valido.")
+            nuovo = _scegli_storico(locale, remoto)
+            if nuovo is not remoto:
+                raise ValueError("Registro indipendente arretrato: verifica necessaria.")
+        else:
+            nuovo = dict(locale, revisione_storico=max(1, _revisione_storico(locale)))
+            _scrivi_atomico(percorso, nuovo)
+        _scrivi_atomico(destinazione, nuovo)
+        return nuovo
+
+
 def copia_storico_indipendente(d, profilo_id=None):
     """Persist a profile snapshot independently; callers must reconcile before replacing it."""
     with profili.mantieni_attivo(), _blocco:

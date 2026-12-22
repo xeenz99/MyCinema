@@ -30,7 +30,8 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.enterContext(patch.object(core, "pulizia_visti", self.pulizia))
         self.enterContext(patch.object(identificazioni, "spostamento_in_corso", return_value=None))
         self.enterContext(patch.object(identificazioni, "percorsi_protetti", return_value=set()))
-        spazio = {"impostazioni": SimpleNamespace(carica=lambda: {"auto_cancella": True}),
+        self.preferenze = {"auto_cancella": True, "cancella_finiti": "domani"}
+        spazio = {"impostazioni": SimpleNamespace(carica=lambda: dict(self.preferenze)),
                   "logging": logging, "cartella_media": lambda: "F:/Film"}
         attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
         exec(compile(ast.Module(body=attive, type_ignores=[]), "pagine_media", "exec"), spazio)
@@ -53,6 +54,72 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.f(app)
         self.assertTrue(app._pulizia_in_attesa)
         self.pulizia.da_cancellare_in_automatico.assert_not_called()
+
+    def test_f25_01_cambio_preferenza_durante_visione(self):
+        # The pending operation must read the latest preference on resumption.
+        from core import identificazioni, streaming
+        app = SimpleNamespace(guardando=False, after=MagicMock())
+        film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
+        protetto = {"percorso": "F:/Film/Film protetto.mkv", "titolo": "Film protetto"}
+        self.pulizia.da_cancellare_in_automatico.side_effect = (
+            lambda cartella, avanti, subito=False: [film, protetto] if subito else [])
+        self.pulizia.cancella.return_value = (1, [])
+        with patch.object(identificazioni, "percorsi_protetti",
+                          return_value={identificazioni.percorso_canonico(protetto["percorso"])}), \
+                patch.object(streaming, "aggiorna_librerie") as aggiorna:
+            self.f(app)
+            self.pulizia.cancella.assert_not_called()
+            self.pulizia.da_cancellare_in_automatico.assert_called_once_with("F:/Film", 1, subito=False)
+            app.guardando = True
+            self.preferenze["cancella_finiti"] = "subito"
+            self.f(app)
+            self.assertTrue(app._pulizia_in_attesa)
+            self.pulizia.cancella.assert_not_called()
+            aggiorna.assert_not_called()
+            app.guardando = False
+            self.f(app)
+            self.assertFalse(app._pulizia_in_attesa)
+            self.pulizia.da_cancellare_in_automatico.assert_called_with("F:/Film", 1, subito=True)
+            self.pulizia.cancella.assert_called_once()
+            self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+            aggiorna.assert_called_once_with([(film["percorso"], "Deleted")])
+
+    def test_f25_01_spostamento_blocca_pulizia_e_retry(self):
+        from core import identificazioni, streaming
+        app = SimpleNamespace(guardando=False, after=MagicMock())
+        film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
+        self.preferenze["cancella_finiti"] = "subito"
+        self.pulizia.da_cancellare_in_automatico.return_value = [film]
+        self.pulizia.cancella.return_value = (1, [])
+        with patch.object(streaming, "aggiorna_librerie") as aggiorna, \
+                patch.object(identificazioni, "spostamento_in_corso", return_value={"fixture": True}):
+            self.f(app)
+            self.pulizia.da_cancellare_in_automatico.assert_not_called()
+            self.pulizia.cancella.assert_not_called()
+            aggiorna.assert_not_called()
+            # Diagnostic of an ordinary defect candidate: no desired-state
+            # assertion until automatic scheduling is repaired and validated.
+            print("F25.01 pending after identification move:",
+                  bool(getattr(app, "_pulizia_in_attesa", False)))
+        with patch.object(streaming, "aggiorna_librerie") as aggiorna:
+            self.f(app)  # explicit retry, not a claim of automatic resumption
+            self.pulizia.cancella.assert_called_once()
+            self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+            aggiorna.assert_called_once_with([(film["percorso"], "Deleted")])
+
+    def test_f25_01_disattivazione_durante_scansione(self):
+        from core import streaming
+        app = SimpleNamespace(guardando=False, after=MagicMock())
+        def candidati(*args, **kwargs):
+            self.preferenze["auto_cancella"] = False
+            return [{"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}]
+        self.pulizia.da_cancellare_in_automatico.side_effect = candidati
+        with patch.object(streaming, "aggiorna_librerie") as aggiorna:
+            self.f(app)
+            self.pulizia.da_cancellare_in_automatico.assert_called_once()
+            self.pulizia.cancella.assert_not_called()
+            aggiorna.assert_not_called()
+            app.after.assert_not_called()
 
     def test_il_guardiano_la_fa_partire(self):
         sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")

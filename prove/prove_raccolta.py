@@ -1194,7 +1194,40 @@ def prova_corruzione_dopo_verifica_preserva_originale():
             assert os.path.isfile(v["sorgente"]) and not os.path.exists(v["destinazione"])
 
 
+def prova_finalizzazione_errore_riprova_e_duplicato():
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "film.mkv")
+        a = os.path.join(d, "dest", "film.mkv")
+        contenuto = b"fixture finalizzazione"
+        with open(da, "wb") as f:
+            f.write(contenuto)
+        v = _voce(da, a)
+        progressi = []
+        def progresso(fatti, totale):
+            progressi.append((fatti, totale))
+            if fatti == totale:
+                assert os.path.isfile(da)
+                assert not os.path.exists(a)
+        with patch.object(raccolta, "_stesso_disco", return_value=False):
+            with patch.object(raccolta, "_pubblica_senza_sovrascrivere", return_value=False):
+                assert not raccolta.trasferisci(v, avanzamento=progresso)
+            assert progressi[-1] == (len(contenuto), len(contenuto))
+            assert os.path.isfile(da) and not os.path.exists(a)
+            tmp = a + ".dd_parziale"
+            with open(tmp, "rb") as f:
+                assert f.read() == contenuto
+            passato = time.time() - 180
+            os.utime(tmp, (passato, passato))
+            assert raccolta.trasferisci(v)
+            assert not raccolta.trasferisci(v)
+            assert not os.path.exists(da) and not os.path.exists(tmp)
+            assert os.listdir(os.path.dirname(a)) == ["film.mkv"]
+            with open(a, "rb") as f:
+                assert f.read() == contenuto
+
+
 if __name__ == "__main__":
+    prova_finalizzazione_errore_riprova_e_duplicato()
     prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
     prova_corruzione_dopo_verifica_preserva_originale()
     prova_diagnostica_esiti_e_limite()
@@ -1237,4 +1270,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("42 prove Raccolta superate")
+    print("43 prove Raccolta superate")

@@ -789,5 +789,25 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.assertNotIn(catalogo.chiave("Fixture"), visti.carica()["film"])
 
 
+
+    def test_riprese_obsolete_e_conferma_conflitto(self):
+        visti.segna_film("Fixture", True, 2008, data="2026-12-22T09:00:00Z")
+        voce = {"tipo": "film", "titolo": "Fixture", "anno": 2008,
+                "posizione_s": 900, "ultima_visione": "2026-12-22T08:00:00Z"}
+        self.assertEqual(visti.voci_continua({"continua": [voce]}), [])
+        nuova = dict(voce, ultima_visione="2026-12-22T10:00:00Z")
+        self.assertEqual(visti.voci_continua({"continua": [nuova]}), [nuova])
+        visti.unisci_jellyfin({"non_visti": [voce]})
+        self.assertTrue(visti.carica()["conflitto_inventario"])
+        with self.assertRaises(ValueError):
+            visti.risolvi_conflitto_inventario()
+        self.assertTrue(visti.carica()["conflitto_inventario"])
+        self.assertTrue(visti.risolvi_conflitto_inventario(conferma=True))
+        self.assertFalse(visti.carica().get("conflitto_inventario"))
+        self.assertFalse(visti.risolvi_conflitto_inventario(conferma=True))
+        visti.unisci_jellyfin({"non_visti": [voce]})
+        self.assertTrue(visti.carica()["conflitto_inventario"])
+
+
 if __name__ == "__main__":
     unittest.main()

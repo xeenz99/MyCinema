@@ -382,11 +382,18 @@ def prova_cestino_non_ripiega_su_eliminazione():
              mock.patch.object(pulizia_visti, "salva"), \
              mock.patch.object(pulizia_visti, "_elimina_windows_verificato") as elimina, \
              mock.patch.object(pulizia_visti, "_nel_cestino") as ricicla:
-            for scelta in (True, None, 0, "false"):
+            for scelta in (None, 0, "false"):
                 liberati, falliti = pulizia_visti.cancella([voce], scelta, cartella,
                                                            verifica=lambda v: nullcontext(True))
                 assert liberati == 0 and len(falliti) == 1
                 assert p.read_bytes() == b"fixture"
+            liberati, falliti = pulizia_visti.cancella([voce], True, cartella,
+                                                       verifica=lambda v: nullcontext(True))
+            assert liberati == 0 and not falliti and not p.exists()
+            inventario = pulizia_visti.inventario_quarantena_windows(cartella)
+            assert len(inventario) == 1 and inventario[0]["verificata"]
+            pulizia_visti.recupera_quarantena_windows(inventario[0]["cartella"])
+            assert p.read_bytes() == b"fixture"
             elimina.assert_not_called()
             ricicla.assert_not_called()
 

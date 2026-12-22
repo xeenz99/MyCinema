@@ -281,7 +281,28 @@ def prova_file_sostituito_non_cancellato():
         assert p.read_bytes() == b"nuovo film"
 
 
+def prova_compagni_non_verificati_restano():
+    from contextlib import nullcontext
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / "film.mkv"
+        s = p.with_suffix(".srt")
+        p.write_bytes(b"video")
+        s.write_bytes(b"sub")
+        voce = {"percorso": str(p), "titolo": p.name,
+                "identita_file": pulizia_visti.identita_file(p)}
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti, "salva"):
+            liberati, falliti = pulizia_visti.cancella([voce], False, cartella,
+                                                       verifica=lambda v: nullcontext(True))
+        assert liberati == 5 and not falliti and not p.exists()
+        assert s.read_bytes() == b"sub"
+    assert not pulizia_visti._data_verificabile("jellyfin")
+    assert not pulizia_visti._data_verificabile(None)
+    assert pulizia_visti._data_verificabile("2026-12-22T09:00:00Z")
+
+
 if __name__ == "__main__":
+    prova_compagni_non_verificati_restano()
     prova_file_sostituito_non_cancellato()
     prova_rivalidazione_prima_di_ogni_file()
     prova_storico_non_verificabile_blocca_pulizia()

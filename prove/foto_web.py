@@ -621,6 +621,29 @@ def verifica_impostazioni_dom():
         assert clic.get("hash") == "#/impostazioni/generale" and clic.get("generaleRipristinata"), f"Hash/pannello non aggiornati: {clic}"
         assert clic.get("messaggioVuoto") and clic.get("schedeRipristinate"), f"Ricerca vuota o reset ricerca non funzionante: {clic}"
         assert clic.get("indietro") == "#/impostazioni/backup" and clic.get("backupDopoIndietro") and clic.get("stessoNodoDopoIndietro"), f"Indietro non ripristina la sezione senza rerender: {clic}"
+        # Q25.04: reuse this live browser, resizing the same document via CDP.
+        ridimensionamenti = []
+        try:
+            for larghezza, altezza in ((390, 844), (412, 915), (1440, 900)):
+                invia_frame(ws, json.dumps({"id": 80, "method": "Emulation.setDeviceMetricsOverride",
+                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
+                misura = cdp_eval(ws, 81, """(async () => {
+                  await new Promise(ok => setTimeout(ok, 250));
+                  const menu = document.querySelector('.impostazioni-menu');
+                  const input = document.querySelector('#cerca-impostazione');
+                  return {larghezza:innerWidth, altezza:innerHeight,
+                    overflow:document.documentElement.scrollWidth > innerWidth + 1,
+                    menu:!!menu && menu.getClientRects().length > 0,
+                    stessoInput:!!input && input === window.__inputPrima,
+                    hash:location.hash};
+                })()""")
+                assert misura and misura["larghezza"] == larghezza and misura["altezza"] == altezza, misura
+                assert misura["menu"] and misura["stessoInput"], misura
+                ridimensionamenti.append(misura)
+        finally:
+            invia_frame(ws, json.dumps({"id": 82, "method": "Emulation.clearDeviceMetricsOverride"}))
+        esiti["q25_ridimensionamento"] = ridimensionamenti
+        print("Q25.04 dynamic resize:", json.dumps(ridimensionamenti))
         # Synthetic device API only: never forward a playback request.
         interazioni = cdp_eval(ws, 4, """(async () => {
           const originale = api;
@@ -764,29 +787,6 @@ def verifica_impostazioni_dom():
         print("Q25.02 activity DOM diagnostic:", json.dumps(attivita_dom, ensure_ascii=False))
         # The diagnostic input lacks correlation/outcome metadata: record the
         # defects, do not assert that the current incorrect behavior is desirable.
-        # Q25.04: reuse this live browser, resizing the same document via CDP.
-        ridimensionamenti = []
-        try:
-            for larghezza, altezza in ((390, 844), (412, 915), (1440, 900)):
-                invia_frame(ws, json.dumps({"id": 80, "method": "Emulation.setDeviceMetricsOverride",
-                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
-                misura = cdp_eval(ws, 81, """(async () => {
-                  await new Promise(ok => setTimeout(ok, 250));
-                  const menu = document.querySelector('.impostazioni-menu');
-                  const input = document.querySelector('#cerca-impostazione');
-                  return {larghezza:innerWidth, altezza:innerHeight,
-                    overflow:document.documentElement.scrollWidth > innerWidth + 1,
-                    menu:!!menu && menu.getClientRects().length > 0,
-                    stessoInput:!!input && input === window.__inputPrima,
-                    hash:location.hash};
-                })()""")
-                assert misura and misura["larghezza"] == larghezza and misura["altezza"] == altezza, misura
-                assert misura["menu"] and misura["stessoInput"], misura
-                ridimensionamenti.append(misura)
-        finally:
-            invia_frame(ws, json.dumps({"id": 82, "method": "Emulation.clearDeviceMetricsOverride"}))
-        esiti["q25_ridimensionamento"] = ridimensionamenti
-        print("Q25.04 dynamic resize:", json.dumps(ridimensionamenti))
         esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:

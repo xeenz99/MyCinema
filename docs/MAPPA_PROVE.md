@@ -48,6 +48,7 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.10/11: prove_ripresa_android adds equal-size unrelated remote file, failed replacement preservation and confirmed/unconfirmed mirror deletion cases; CI pending, watched deletion coverage pending.
 
 - Q25.02: `foto_web.py::verifica_impostazioni_dom` exercises actual `P.attivita` on isolated API snapshots: independent activities, conclusion below 100%, explicit errors/success; then a nested job on the real registry must be one row while running and one after failing. `prove_raccolta.py`: `prova_avanzamento_reale_non_finisce_prima_della_pubblicazione`, `prova_attivita_una_riga_errori_e_lavori_indipendenti`, `prova_snapshot_finalizzazione_attivita` (now a gate).
+- `prove_callback_errori.py`: error variables captured before delayed callbacks, whole application.
 - 24.17: `prove_qualita.py` comparison rules on synthetic stream data; replacement, rollback, interruption, undo, duplicates, truncated file, protection and playback on real ffmpeg clips. Windows uses the real quarantine; elsewhere a stand-in with the same manifest. `foto_web.py::verifica_impostazioni_dom` drives the Collection page.
 - 24.16: `prove_identificazione_tmdb.py` bilingual names with release tags, refused ambiguities, watched marks kept under the file name.
 

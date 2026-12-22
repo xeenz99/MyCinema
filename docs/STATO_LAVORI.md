@@ -1,10 +1,18 @@
-# Active checkpoint — beta.25 sessions 0 to 9 closed in CI
+# Active checkpoint — beta.25 sessions 0 to 10 closed in CI
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `e611761`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
-- **Goal:** session 9 Collection and cleanup, closed. Next: session 10 integrated review.
+- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `7d0ec4d`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Goal:** session 10 integrated review, closed. Next: session 11 release gates, only with explicit authorization.
 
 ## Completed
+- Session 10 `7d0ec4d`, integrated review of the beta.25 diff:
+  - Six native error callbacks used the `except` variable after Python had cleared it, so the message never appeared (Jellyfin devices, send to TV, move playback, skip-intro check, Wi-Fi pairing, manual update). Fixed; `prove_callback_errori.py` scans the whole application.
+  - Identity correction with Jellyfin absent or stopped called an undefined function; it now proceeds when Jellyfin is not installed and refuses when it is installed but unreadable.
+  - Replaced movies (24.17) could look new and unwatched to Jellyfin, removing their watched mark or raising a false conflict. The path recorded by the Collection is now enough to keep it.
+  - F25.12 low space: priority order, 1 GB reserve and untouched registry below it, now covered. Undated device identity mismatch stays covered by the existing ownership tests.
+  - Settings, history, Collection journal and kept files written by beta.24 code read by this code and back, on synthetic data (local diagnostic). The official installer migration and rollback jobs run only in the release gate.
+  - Owner-authorized cleanup: generated report, screenshots and archived or superseded documents, unused functions, styles, imports and 15 texts per language. Everything stays in Git history at `01246d2`. No branch, tag, workflow or history removed. Kept on purpose: `docs/REVISIONE_PER_CLAUDE.md` (read by the release workflow).
+  - `NOVITA.md` and `CHANGELOG.md` have the beta.25 section and the single physical checklist. `core/versione.py` still says beta.24: the bump belongs to session 11.
 - Session 9 part 3 `db497ac`, `e611761` (24.17, F25.02), movies only:
   - `core/qualita.py` compares real streams: resolution, HDR/Dolby Vision, bitrate weighted by codec, audio languages, channels, lossless and commentary tracks, subtitles, duration, framing, interlacing, edition words in the original download name. "Better" needs a clear gain and no loss; anything else is "doubtful" and both copies stay. Thresholds (1.5x bitrate, 1 minute, 5% framing) are choices, not provider data.
   - Automatic mode `raccolta_migliora` is off by default and enabled only on the PC after a confirmation. It also needs one TMDB identity, a file that decodes at start, middle and end, no protection, no pending rename and nobody watching.
@@ -40,6 +48,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
+- Session 10 full suite [51188757191](https://github.com/xeenz99/MyCinema/actions/runs/51188757191) on `7d0ec4d`: all jobs green at the first run, Android/installer skipped; the four new regressions found in the Windows log.
 - Session 9 part 3 full suite [51185274688](https://github.com/xeenz99/MyCinema/actions/runs/51185274688) on `e611761`: all jobs green, Android/installer skipped; the 15 new tests ran on Windows with real ffmpeg clips and the real quarantine. First run [51183397237](https://github.com/xeenz99/MyCinema/actions/runs/51183397237) on `db497ac` failed two jobs: a mocked Collection page without the new field, and an existing offline-notice check where a late Home reply removed the notice. Fixture completed; the notice is shown again when that happens, measurements unchanged.
 - Correction to part 2: in run 51177390247 the phone privacy check skipped the Activity and Jobs pages, because a fixture lacked the new job id. Fixed here, 30 pages out of 30 checked, and skipping them now fails.
 - Session 9 part 2 full suite [51177390247](https://github.com/xeenz99/MyCinema/actions/runs/51177390247) on `8769811`: all jobs green at the first run, Android/installer skipped; new identification, Collection and Edge regressions found in the logs. The old Q25.02 diagnostics became assertions; the false-ok snapshot was replaced by a real nested job. TMDB answers are synthetic: the real provider was not queried for these titles.
@@ -72,7 +81,6 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Session 8 physical check: status of the real library. The 21-day threshold is a choice, not provider data.
 - Session 7 physical check: opening time and swipe on the owner phone with the real library. P4.04 status part of F25.05 belongs to session 8. Undated announced episodes are still not listed.
 - Test system, owner decision 22 Dec: keep it as is now, fix later. Proposal on record: run the seven visual groups in parallel without excluding any (needs a `prove.yml` change and explicit approval); automatic exclusion stays suspended.
-- `prove.prove_accessibilita_web/prove.json` is a generated report committed long ago by mistake; harmless, removal to be decided in the integrated review.
 - Session 6 physical check on the owner phone, needs beta.25 on both PC and app: notification title, artwork, bar, seek, 10 s and next buttons, return from PiP, lock screen; offline notice with the PC off. F25.07 device lifecycle (network loss and return, revoked access) stays physical.
 - Session 5 physical check: real online search and genre filters on the owner library. TMDB returns at most 20 mixed results per search, so a type may be missing from the groups.
 - Session 4 physical check: Dragon Ball Super backdrop full screen, seasons with real artwork on PC and phone. Online episodes cannot be marked watched from their page (unchanged scope).
@@ -80,7 +88,10 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Session 2: trending rows require a TMDB key. A restarted title keeps its old Jellyfin position until the player reports the new one. Real artwork, TV hand-off and undo need a physical check. "Continua a guardare" has no "Vedi tutto" link.
 
 ## Blockers/unknowns
-- None. Local PC/worktree not accessed. No unpublished commits.
+- `pubblica-beta.yml` accepts 1.8.0 betas only up to beta.24: publishing beta.25 needs one entry added to that list (workflow edit, owner approval required).
+- The release gate reads runs on `hardening/stabilita-1.7.x`: the operational branch must be merged there first (owner approval required).
+- `visual-experiment.yml` looks like a finished experiment; left in place because workflow removal needs explicit approval.
+- Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 10: integrated review (security, regressions, documentation, tracked `prove.json`, pending physical checks). Then session 11 release gates, only with explicit authorization. No release.
+Session 11, only after explicit authorization: ask whether anything must be added, version bump, approved workflow entry, merge to main branch, full 12/12 gate with installer, APK, migrations and rollback, verified backup on a separate disk, then tag and prerelease.

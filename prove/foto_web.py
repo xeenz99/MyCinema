@@ -610,7 +610,7 @@ def verifica_impostazioni_dom():
           try {
             pagina=async (...args)=>{
               const d=await paginaPrima(...args);
-              return args[0]==='impostazioni' ? {...d,verifica_storico:{conflitto:true,revisione:17,contesto:['fixture',2]}} : d;
+              return args[0]==='impostazioni' ? {...d,backup_indipendenza_fisica:false,verifica_storico:{conflitto:true,revisione:17,contesto:['fixture',2]}} : d;
             };
             fai=async (...args)=>{chiamate.push(args);return {ok:false};};
             conferma=async ()=>accetta;
@@ -621,7 +621,7 @@ def verifica_impostazioni_dom():
             const annullato=chiamate.length===0;
             accetta=true;
             await b.onclick();
-            return {annullato,chiamate,riabilitato:!b.disabled};
+            return {annullato,chiamate,riabilitato:!b.disabled, discoVisibile:document.querySelector('[data-pannello="backup"]')?.innerText.includes(tr('settings.backup_disk_same')) || document.body.innerText.includes(tr('settings.backup_disk_same'))};
           } finally {
             pagina=paginaPrima; fai=faiPrima; conferma=confermaPrima;
             await P.impostazioni('backup');
@@ -629,6 +629,7 @@ def verifica_impostazioni_dom():
         })()""")
         assert storico_interazione and storico_interazione.get("annullato"), storico_interazione
         assert storico_interazione.get("riabilitato"), storico_interazione
+        assert storico_interazione.get("discoVisibile"), storico_interazione
         assert storico_interazione.get("chiamate") == [["verifica_storico", {
             "conferma": True, "revisione": 17, "contesto": ["fixture", 2]}]], storico_interazione
         clic = cdp_eval(ws, 3, """(async () => {

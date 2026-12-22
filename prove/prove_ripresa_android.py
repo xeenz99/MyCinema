@@ -38,7 +38,7 @@ class ProveRipresaAndroid(unittest.TestCase):
 
     def comando(self, comando, *args, **kwargs):
         self.comandi.append(comando)
-        if comando.startswith("mv ") and self.conferma:
+        if "mv " in comando and self.conferma:
             self.remoti["prova.bin"] = 8
             return "completato"
         return ""
@@ -66,7 +66,7 @@ class ProveRipresaAndroid(unittest.TestCase):
     def test_copia_corta_non_sostituisce_il_file(self):
         self.dimensione.return_value = 7
         self.assertEqual(self.avvia()["copiati"], 0)
-        self.assertFalse(any(c.startswith("mv ") for c in self.comandi))
+        self.assertFalse(any("mv " in c for c in self.comandi))
         self.assertFalse(self.registro)
 
     def test_senza_conferma_non_registra_il_successo(self):
@@ -98,14 +98,14 @@ class ProveRipresaAndroid(unittest.TestCase):
             result = self.avvia()
         self.assertEqual(result["tolti"], 0)
         self.assertIn("vecchio.bin", self.registro)
-        self.assertTrue(any(cmd.startswith("rm -f '/prova/vecchio.bin'") for cmd in self.comandi))
+        self.assertTrue(any("rm -f '/prova/vecchio.bin'" in cmd for cmd in self.comandi))
 
     def test_confirmed_mirror_deletion_updates_registry(self):
         self.remoti["vecchio.bin"] = 8
         self.registro.add("vecchio.bin")
         self.impronte["vecchio.bin"] = self.hash
         def shell(cmd, *args, **kwargs):
-            if cmd.startswith("rm -f '/prova/vecchio.bin'"):
+            if "rm -f '/prova/vecchio.bin'" in cmd:
                 self.remoti.pop("vecchio.bin")
                 return "rimosso"
             return self.comando(cmd, *args, **kwargs)
@@ -141,7 +141,7 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.registro.add("prova.bin")
         self.impronte["prova.bin"] = self.hash
         def shell(cmd, *args, **kwargs):
-            if cmd.startswith("rm -f '/prova/prova.bin'"):
+            if "rm -f '/prova/prova.bin'" in cmd:
                 self.remoti.pop("prova.bin")
                 return "rimosso"
             return self.comando(cmd, *args, **kwargs)
@@ -172,7 +172,7 @@ class ProveRipresaAndroid(unittest.TestCase):
     def test_wrong_copy_hash_not_published(self):
         self.sha_remota.return_value = "b" * 64
         self.assertEqual(self.avvia()["copiati"], 0)
-        self.assertFalse(any(cmd.startswith("mv ") for cmd in self.comandi))
+        self.assertFalse(any("mv " in cmd for cmd in self.comandi))
         self.assertFalse(self.impronte)
 
     def test_hash_communication_error_preserves_file(self):
@@ -203,6 +203,18 @@ class ProveRipresaAndroid(unittest.TestCase):
         with patch.object(sincronizza, "elenco_locale", return_value={}):
             with patch.object(sincronizza, "_rimuovi_confermato", side_effect=OSError("disconnected")):
                 self.assertEqual(self.avvia()["tolti"], 0)
+        self.assertIn("vecchio.bin", self.registro)
+
+    def test_remote_guard_rejects_late_replacement(self):
+        self.remoti["vecchio.bin"] = 8
+        self.impronte["vecchio.bin"] = self.hash
+        self.registro.add("vecchio.bin")
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            self.assertEqual(self.avvia()["tolti"], 0)
+        cmd = next(c for c in self.comandi if "rm -f '/prova/vecchio.bin'" in c)
+        self.assertIn("sha256sum", cmd)
+        self.assertIn(self.hash, cmd)
+        self.assertLess(cmd.index("sha256sum"), cmd.index("rm -f"))
         self.assertIn("vecchio.bin", self.registro)
 
 if __name__ == "__main__":

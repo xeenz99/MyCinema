@@ -261,11 +261,19 @@ def _push(seriale, locale, remoto, timeout, stop=None):
         raise RuntimeError((r.stderr or r.stdout).strip()[-300:] or "copia non riuscita")
 
 
-def _rimuovi_confermato(seriale, percorso, stop):
+def _guardia_impronta(percorso, attesa):
+    if not isinstance(attesa, str) or not re.fullmatch(r"[0-9a-f]{64}", attesa):
+        raise ValueError("Impronta non valida")
+    p = q(percorso)
+    return (f"[ -f {p} ] && [ ! -L {p} ] && "
+            f'h=$(sha256sum {p}) && [ "${{h%% *}}" = {q(attesa)} ]')
+
+
+def _rimuovi_confermato(seriale, percorso, stop, attesa):
     # ADB may return no remote exit status. Require explicit success and absence.
     p = q(percorso)
-    esito = android.shell(f"rm -f {p} && [ ! -e {p} ] && [ ! -L {p} ] && echo rimosso",
-                          seriale, stop=stop)
+    esito = android.shell(f"{_guardia_impronta(percorso, attesa)} && rm -f {p} && [ ! -e {p} ] && [ ! -L {p} ] && echo rimosso",
+                          seriale, timeout=1800, stop=stop)
     return esito.strip() == "rimosso"
 
 
@@ -301,7 +309,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         if not proprieta(rel):
             return False
         try:
-            return _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop)
+            return _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop, impronte[rel])
         except (OSError, RuntimeError):
             return False
 
@@ -459,10 +467,10 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                     raise RuntimeError("Impronta della copia non verificata")
                 # Never overwrite a destination that appeared after the scan.
                 # Existing managed paths retain the previous replacement behavior.
-                comando = (f"mv -f {q(temp)} {q(finale)} && echo completato"
+                comando = (f"{_guardia_impronta(finale, impronte[rel])} && mv -f {q(temp)} {q(finale)} && echo completato"
                            if rel in nostri and rel in remoti and proprieta(rel) else
-                           f"mv -n {q(temp)} {q(finale)} && [ ! -e {q(temp)} ] && echo completato")
-                esito = android.shell(comando, strada, stop=stop)
+                           f"[ ! -d {q(finale)} ] && [ ! -L {q(finale)} ] && mv -n {q(temp)} {q(finale)} && [ ! -e {q(temp)} ] && [ -f {q(finale)} ] && echo completato")
+                esito = android.shell(comando, strada, timeout=1800, stop=stop)
                 if esito.strip() != "completato":
                     raise RuntimeError("Il telefono non ha confermato il salvataggio")
                 with blocco:

@@ -1308,7 +1308,7 @@ P.anteprima = () => apri(async () => {
 // ================================================================== Impostazioni
 P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if (!ancoraQui("impostazioni")) return;
-  const d = await pagina("impostazioni", {sezione: sezioneIniziale});
+  const d = await pagina("impostazioni", "&sezione=" + encodeURIComponent(sezioneIniziale));
   const sez = (titolo, html, id = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}</h3><div style="margin-top:8px">${html}</div></section>`;
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;

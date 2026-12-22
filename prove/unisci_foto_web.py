@@ -212,6 +212,8 @@ def errori_controlli_raggiungibili(dati, nome=None):
     for selettore, minimo in richiesti.get(nome, {}).items():
         if len(misure.get(selettore, [])) < minimo:
             errori.append(f"Controllo richiesto assente: {selettore}")
+        elif sum(x.get("utilizzabile") is True for x in misure[selettore]) < minimo:
+            errori.append(f"Controllo richiesto non utilizzabile: {selettore}")
     cataloghi = {"05_elenco_serie": {"tutti", "in_corso", "da_iniziare", "finite", "mancano"},
                  "06_elenco_film": {"tutti", "da_vedere", "visti"},
                  "07_anime": {"tutti", "in_corso", "da_iniziare", "finite", "mancano"}}

@@ -119,10 +119,14 @@ def errori_recenti(percorso=None, limite=8):
                     else:
                         descrizione = "MyCinema ha registrato un'operazione non riuscita."
                         suggerimento = "Riprova l'operazione. Se il problema continua, conserva il registro per l'assistenza."
-                    quando = dt.datetime.strptime(data, "%Y-%m-%d %H:%M:%S")
+                    try:
+                        quando = dt.datetime.strptime(data, "%Y-%m-%d %H:%M:%S")
+                        ordine = quando.timestamp()
+                    except (ValueError, OverflowError, OSError):
+                        continue
                     eventi.append({"quando": quando.strftime("%d/%m/%Y %H:%M"), "livello": livello,
                                    "descrizione": descrizione, "suggerimento": suggerimento,
-                                   "_ordine": quando.timestamp()})
+                                   "_ordine": ordine})
         except (OSError, ValueError):
             continue
     eventi.sort(key=lambda x: x["_ordine"], reverse=True)

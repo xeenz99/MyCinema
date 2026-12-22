@@ -92,6 +92,21 @@ class ProveUnioneFotoWeb(unittest.TestCase):
     def scrivi(self, parte, dati):
         (self.cartella / f"risposte-{parte}.json").write_text(json.dumps(dati), encoding="utf-8")
 
+    def test_q25_required_controls_disabled_or_covered(self):
+        from prove.unisci_foto_web import errori_controlli_raggiungibili
+        good = {"utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5}
+        for name in ("03_serie", "04_film", "30_serie_lunga"):
+            data = {"misurePixel": {".scheda-indietro": [dict(good)],
+                                    ".scheda-info .azioni .b": [dict(good)]}}
+            self.assertEqual(errori_controlli_raggiungibili(data, name), [])
+            for selector in data["misurePixel"]:
+                for mutation in ({"utilizzabile": False},
+                                 {"puntiHit": [True, True, False, True, True]}):
+                    original = data["misurePixel"][selector]
+                    data["misurePixel"][selector] = [dict(good, **mutation)]
+                    self.assertTrue(errori_controlli_raggiungibili(data, name))
+                    data["misurePixel"][selector] = original
+
     def test_responsive_groups_preserve_both_widths(self):
         names = [n for group in GRUPPI_RESPONSIVE.values() for n in group]
         self.assertEqual(len(names), 30)

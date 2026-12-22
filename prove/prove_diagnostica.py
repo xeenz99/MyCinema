@@ -72,8 +72,9 @@ def prova_lettura_danneggiata(cartella):
     eventi = diagnostica.errori_recenti(percorso)
     assert any(e["livello"] == "ERROR" for e in eventi), eventi
     assert "SENTINELLA" not in str(eventi)
-    print("F25.15 valid_after_malformed=", any(
-        e["livello"] == "WARNING" for e in eventi), flush=True)
+    assert any(e["livello"] == "WARNING" and "archivio" in e["descrizione"].lower()
+               for e in eventi), eventi
+    print("F25.15 valid_after_malformed=True", flush=True)
     assert diagnostica.errori_recenti(Path(cartella) / "missing.log") == []
     logger = logging.getLogger()
     handler = diagnostica.configura_log(percorso, max_bytes=256, backup_count=2)

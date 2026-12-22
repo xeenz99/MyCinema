@@ -117,6 +117,29 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertTrue(all(c.kwargs["rigoroso"] for c in elementi.call_args_list))
                 non_visti.assert_not_called()
 
+    def test_f25_04_reset_film_persistente_rifiuta_conferme_vecchie(self):
+        import tempfile
+        import os
+        from core import catalogo
+        titolo = "Film fixture reset"
+        k = catalogo.chiave(titolo)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(visti, "_file", return_value=os.path.join(tmp, "visti.json")):
+            visti.segna_film(titolo, True, 2008)
+            visti.segna_film(titolo, False, 2008)
+            self.assertNotIn(k, visti.carica()["film"])
+            self.assertEqual(visti.carica()["reset_film"][k]["anno"], 2008)
+            voce = {"tipo": "film", "titolo": titolo, "anno": 2008,
+                    "ultima_visione": "2000-01-01T00:00:00+00:00"}
+            self.assertEqual(visti.unisci_jellyfin({"visti": [voce]}), 0)
+            self.assertNotIn(k, visti.carica()["film"])
+            voce["ultima_visione"] = "2099-01-01T00:00:00+00:00"
+            voce["anno"] = 2010
+            self.assertEqual(visti.unisci_jellyfin({"visti": [voce]}), 0)
+            voce["anno"] = 2008
+            self.assertEqual(visti.unisci_jellyfin({"visti": [voce]}), 1)
+            self.assertIn(k, visti.carica()["film"])
+            self.assertNotIn(k, visti.carica().get("reset_film", {}))
+
     def test_f25_04_non_visto_film_omonimo_non_cancella_storico(self):
         from core import catalogo
         from copy import deepcopy

@@ -85,3 +85,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - CI 51034279975 confirms Q25.05 Italian clipping/solid contrast and Q25.06/07 synthetic baselines; repeated settings navigation metrics added, pending CI. English and actual playback remain open.
 
 - Q25.05 English label geometry stress fixture (not actual catalog switching), pending CI.
+
+- Q25.05 actual catalog loader and bilingual settings rendering fixture, pending CI.

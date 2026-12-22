@@ -762,6 +762,45 @@ def verifica_impostazioni_dom():
         assert bilingue and len(bilingue)==7 and not any(x["clipped"] for x in bilingue), bilingue
         print("Q25.05 English geometry fixture:", json.dumps(bilingue))
         esiti["q25_inglese_fixture"] = bilingue
+        # Exercise the actual language loader and renderer with real catalog files,
+        # intercepting only the active-catalog endpoint in this isolated browser.
+        cambio = cdp_eval(ws, 84, """(async () => {
+          const originalFetch=window.fetch;
+          const originalLang=LINGUA_WEB;
+          const originalCatalog=CATALOGO_WEB;
+          const results=[];
+          try {
+            for(const lang of ['en','it']) {
+              const response=await originalFetch('/traduzioni/'+lang+'.json',{cache:'no-store'});
+              if(!response.ok) throw Error('Catalog unavailable '+lang);
+              const catalog=await response.json();
+              window.fetch=(url,options)=>String(url)==='/traduzioni/attiva.json'
+                ? Promise.resolve(new Response(JSON.stringify({...catalog,__lingua__:lang}),
+                    {headers:{'Content-Type':'application/json'}}))
+                : originalFetch(url,options);
+              await sincronizzaLingua(lang);
+              const tabs=[...document.querySelectorAll('.impostazioni-menu [data-sezione]')];
+              results.push({lang:document.documentElement.lang,expected:lang,
+                tabs:tabs.map(e=>({section:e.dataset.sezione,text:e.textContent.trim(),
+                  clipped:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1}))});
+            }
+          } finally {
+            window.fetch=originalFetch;
+            CATALOGO_WEB=originalCatalog;
+            LINGUA_WEB=originalLang;
+            document.documentElement.lang=originalLang;
+            await vai({ridisegna:true});
+            window.__inputPrima=document.querySelector('#cerca-impostazione');
+          }
+          return results;
+        })()""")
+        assert cambio and len(cambio)==2, cambio
+        assert all(x["lang"]==x["expected"] and len(x["tabs"])==7
+                   and not any(t["clipped"] for t in x["tabs"]) for x in cambio), cambio
+        assert cambio[0]["tabs"] != cambio[1]["tabs"], cambio
+        print("Q25.05 actual catalog rendering:", json.dumps(cambio))
+        esiti["q25_cambio_lingua"] = cambio
+
 
 
 

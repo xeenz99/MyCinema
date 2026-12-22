@@ -352,6 +352,29 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "Ripristina solo un profilo…", self._backup_ripristina_profilo,
                 primario=False, width=190, height=28).pack(pady=(5, 0))
 
+        bottone(dx, "Verifica storico…", self._verifica_storico, primario=False,
+                width=190, height=28).pack(pady=(5, 0))
+
+    def _verifica_storico(self):
+        from tkinter import messagebox
+        from core import visti, profili
+        try:
+            contesto = profili.contesto_attivo()
+            d = visti.carica(rigorosa=True)
+            if not d.get("conflitto_inventario"):
+                return messagebox.showinfo("MyCinema", "Nessun conflitto dello storico registrato.")
+            if not messagebox.askyesno(
+                    "MyCinema", "La cancellazione automatica è sospesa per dati Jellyfin contraddittori.\n\n"
+                    "Controlla lo storico e i file in Jellyfin e MyCinema. "
+                    "Hai completato la verifica e vuoi riabilitare la cancellazione automatica?",
+                    default="no"):
+                return
+            visti.risolvi_conflitto_inventario(conferma=True,
+                                              revisione=d["revisione_storico"], contesto=contesto)
+            messagebox.showinfo("MyCinema", "Conferma registrata. Un nuovo conflitto sospenderà nuovamente la pulizia.")
+        except Exception as exc:
+            messagebox.showerror("MyCinema", f"Verifica storico non riuscita: {exc}")
+
     def _backup_ora(self):
         from core import attivita, backup, coordinatore
         self.app.stato("Faccio il backup…")

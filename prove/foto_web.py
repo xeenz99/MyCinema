@@ -656,6 +656,32 @@ def verifica_impostazioni_dom():
           input.focus();
           return document.activeElement === input && document.hasFocus();
         })()"""), "Settings keyboard fixture did not restore document focus"
+        # Q25.05: measure rendered text and theme tokens, not screenshot existence.
+        accessibilita = cdp_eval(ws, 75, """(() => {
+          const root = getComputedStyle(document.documentElement);
+          const rgb = name => root.getPropertyValue(name).trim().match(/^#[0-9a-f]{6}$/i)?.[0];
+          const lum = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255)
+            .map(v => v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+            .reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+          const fondo = rgb('--fondo');
+          const contrasto = {};
+          for (const nome of ['--testo','--tenue','--debole']) {
+            const colore = rgb(nome);
+            if (!fondo || !colore) throw Error('Theme token missing: '+nome);
+            const a=lum(fondo), b=lum(colore);
+            contrasto[nome]=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+          }
+          const testi = [...document.querySelectorAll('.impostazioni-menu [data-sezione]')]
+            .filter(e=>e.getClientRects().length).map(e=>({
+              sezione:e.dataset.sezione, testo:e.textContent.trim(),
+              tagliato:e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1
+            }));
+          return {lingua:document.documentElement.lang, contrasto, testi};
+        })()""")
+        assert accessibilita and accessibilita["testi"], accessibilita
+        assert all(v >= 4.5 for v in accessibilita["contrasto"].values()), accessibilita
+        print("Q25.05 theme and current-language clipping:", json.dumps(accessibilita))
+        esiti["q25_accessibilita"] = accessibilita
         # Q25.04: reuse this live browser, resizing the same document via CDP.
         ridimensionamenti = []
         try:
@@ -691,6 +717,8 @@ def verifica_impostazioni_dom():
               return originale(url, ...args);
             };
             document.querySelector("#cerca-impostazione")?.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
+            const origineFocus = document.querySelector("#cerca-impostazione");
+            origineFocus.focus();
             await guardaSu({}, "Fixture");
             const b = document.querySelector("#modale-corpo .dispositivo");
             if (!b) return {errore:"dispositivo assente"};
@@ -720,7 +748,7 @@ def verifica_impostazioni_dom():
             const durante = richieste;
             libera();
             await new Promise(ok=>setTimeout(ok,50));
-            return {raggiungibile, pulito, mutato, ripristinato, sfondoBloccato, richieste:durante, chiusa:document.querySelector("#modale").hidden};
+            return {focusRipristinato:document.activeElement===origineFocus, raggiungibile, pulito, mutato, ripristinato, sfondoBloccato, richieste:durante, chiusa:document.querySelector("#modale").hidden};
           } finally { libera(); api = originale; chiudiModale(); }
         })()""")
         assert interazioni and interazioni.get("raggiungibile") and interazioni.get("chiusa"), f"Modale Guarda su non accessibile: {interazioni}"

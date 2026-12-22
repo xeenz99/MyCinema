@@ -1708,6 +1708,7 @@ def _cancella_in_automatico(app, stop=None):
                            and not storico.get("conflitto_inventario")
                            and identificazioni.percorso_canonico(voce["percorso"]) not in identificazioni.percorsi_protetti()
                            and impostazioni.carica().get("auto_cancella", True)
+                           and impostazioni.carica().get("pulizia_cestino", True) is imp.get("pulizia_cestino", True)
                            and not getattr(app, "guardando", False)
                            and not getattr(app, "gioco", False))
             except (OSError, ValueError, RuntimeError, TypeError):

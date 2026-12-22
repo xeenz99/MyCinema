@@ -261,7 +261,7 @@ def identita_file(percorso):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
-def _isola_windows(percorso, identita):
+def _isola_windows(percorso, identita, *, ripristino=None):
     """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni.
     La quarantena conserva nome e directory originali nel manifesto.
     Non invia ancora al Cestino: il recupero deve restare possibile.
@@ -293,13 +293,16 @@ def _isola_windows(percorso, identita):
             raise OSError("Identità handle diversa")
         if getattr(s, "st_file_attributes", 0) & 0x400:
             raise OSError("Reparse point non ammesso")
-        cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
-        destinazione = os.path.join(cartella, os.path.basename(percorso))
-        with open(os.path.join(cartella, "manifesto.json"), "x", encoding="utf-8") as f:
-            json.dump({"origine": percorso, "destinazione": destinazione,
-                       "identita": list(identita)}, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
+        if ripristino is None:
+            cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
+            destinazione = os.path.join(cartella, os.path.basename(percorso))
+            with open(os.path.join(cartella, "manifesto.json"), "x", encoding="utf-8") as f:
+                json.dump({"origine": percorso, "destinazione": destinazione,
+                           "identita": list(identita)}, f, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+        else:
+            destinazione = os.path.abspath(ripristino)
         nome = destinazione.encode("utf-16-le")
         class Rinomina(ctypes.Structure):
             _fields_ = [("ReplaceIfExists", wintypes.BOOL), ("RootDirectory", wintypes.HANDLE),
@@ -337,9 +340,7 @@ def recupera_quarantena_windows(cartella):
     attuale = identita_file(destinazione)
     if attuale[:4] != tuple(m["identita"])[:4]:
         raise OSError("File in quarantena non corrispondente")
-    # Su Windows rename non sostituisce una destinazione esistente.
-    os.rename(destinazione, origine)
-    return origine
+    return _isola_windows(destinazione, attuale, ripristino=origine)
 
 
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):

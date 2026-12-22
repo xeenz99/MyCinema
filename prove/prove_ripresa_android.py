@@ -175,5 +175,35 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertFalse(any(cmd.startswith("mv ") for cmd in self.comandi))
         self.assertFalse(self.impronte)
 
+    def test_hash_communication_error_preserves_file(self):
+        self.remoti["vecchio.bin"] = 8
+        self.impronte["vecchio.bin"] = self.hash
+        self.registro.add("vecchio.bin")
+        self.sha_remota.side_effect = OSError("disconnected")
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            self.assertEqual(self.avvia()["tolti"], 0)
+        self.assertIn("vecchio.bin", self.registro)
+        self.assertFalse(any(cmd.startswith("rm ") for cmd in self.comandi))
+
+    def test_failed_managed_replacement_not_reported_as_copy(self):
+        self.remoti["prova.bin"] = 4
+        self.impronte["prova.bin"] = self.hash
+        self.registro.add("prova.bin")
+        self.conferma = False
+        result = self.avvia()
+        self.assertEqual(result["copiati"], 0)
+        self.assertEqual(result["copiati_rel"], [])
+        self.assertEqual(result["copiati_info"], [])
+        self.assertIn("prova.bin", self.registro)
+
+    def test_delete_communication_error_preserves_registry(self):
+        self.remoti["vecchio.bin"] = 8
+        self.impronte["vecchio.bin"] = self.hash
+        self.registro.add("vecchio.bin")
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            with patch.object(sincronizza, "_rimuovi_confermato", side_effect=OSError("disconnected")):
+                self.assertEqual(self.avvia()["tolti"], 0)
+        self.assertIn("vecchio.bin", self.registro)
+
 if __name__ == "__main__":
     unittest.main()

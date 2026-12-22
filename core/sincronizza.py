@@ -297,6 +297,14 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     def salva_registro():
         _salva_copiati(tel_id, cartella_tel, impronte)
 
+    def rimuovi(rel):
+        if not proprieta(rel):
+            return False
+        try:
+            return _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop)
+        except (OSError, RuntimeError):
+            return False
+
     def proprieta(rel):
         attesa = impronte.get(rel)
         if not attesa or stop.is_set():
@@ -331,13 +339,14 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
         if stop.is_set():
             break
-        if not proprieta(rel) or not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+        if not rimuovi(rel):
             log(f"  ! cancellazione non confermata: {rel}")
             continue
         visti_tolti += 1
         nostri.discard(rel)
         impronte.pop(rel, None)
         remoti.pop(rel, None)
+        salva_registro()
         log(f"  – già visto, tolto dal telefono: {rel}")
     if visti_via:
         salva_registro()
@@ -388,6 +397,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
         log(f"Uso insieme cavo e Wi-Fi: {len(strade)} copie alla volta.")
     coda = collections.deque(sorted(da_copiare, key=lambda r: -locali[r][0]))   # prima i più grandi
     blocco = threading.Lock()
+    pubblicati = set()
     in_corso = {}            # rel -> (strada, percorso .part sul telefono)
     per_strada = {s: 0 for s in strade}
     tutti_finiti = threading.Event()
@@ -459,6 +469,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                     nostri.add(rel)
                     impronte[rel] = impronta
                     salva_registro()
+                    pubblicati.add(rel)
                     copiati += 1
                     fatti_byte += dim
                     per_strada[strada] += dim
@@ -512,11 +523,12 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     for rel in da_togliere if not stop.is_set() and copiati == len(da_copiare) and not non_ci_stanno and not collisioni else []:
         if stop.is_set():
             break
-        if not proprieta(rel) or not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+        if not rimuovi(rel):
             log(f"  ! cancellazione non confermata: {rel}")
             continue
         nostri.discard(rel)
         impronte.pop(rel, None)
+        salva_registro()
         tolti += 1
         log(f"  – tolto dal telefono: {rel}")
     salva_registro()
@@ -528,8 +540,8 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     tolti += visti_tolti
     log(f"Sincronizzazione completata: {copiati} copiati, {tolti} tolti.")
     return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte, "non_ci_stanno": non_ci_stanno,
-            "copiati_rel": [r for r in da_copiare if r in nostri],
-            "copiati_info": [(r, locali[r][1]) for r in da_copiare if r in nostri]}
+            "copiati_rel": [r for r in da_copiare if r in pubblicati],
+            "copiati_info": [(r, locali[r][1]) for r in da_copiare if r in pubblicati]}
 
 
 def spazio_libero(seriale, cartella_tel, stop=None):

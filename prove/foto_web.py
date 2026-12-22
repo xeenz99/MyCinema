@@ -621,6 +621,34 @@ def verifica_impostazioni_dom():
         assert clic.get("hash") == "#/impostazioni/generale" and clic.get("generaleRipristinata"), f"Hash/pannello non aggiornati: {clic}"
         assert clic.get("messaggioVuoto") and clic.get("schedeRipristinate"), f"Ricerca vuota o reset ricerca non funzionante: {clic}"
         assert clic.get("indietro") == "#/impostazioni/backup" and clic.get("backupDopoIndietro") and clic.get("stessoNodoDopoIndietro"), f"Indietro non ripristina la sezione senza rerender: {clic}"
+        # Synthetic device API only: never forward a playback request.
+        interazioni = cdp_eval(ws, 4, """(async () => {
+          const originale = api;
+          let richieste = 0, libera;
+          const attesa = new Promise(ok => { libera = ok; });
+          try {
+            api = async (url, ...args) => {
+              if (url === "/api/dispositivi") return {dispositivi:[{nome:"Fixture", sessione:"fixture"}]};
+              if (url === "/api/guarda") { richieste++; await attesa; return {ok:false, errore:"fixture"}; }
+              return originale(url, ...args);
+            };
+            await guardaSu({}, "Fixture");
+            const b = document.querySelector("#modale-corpo .dispositivo");
+            if (!b) return {errore:"dispositivo assente"};
+            const r = b.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            const raggiungibile = !!hit && (hit===b || b.contains(hit));
+            b.click(); b.click();
+            const durante = richieste;
+            libera();
+            await new Promise(ok=>setTimeout(ok,50));
+            return {raggiungibile, richieste:durante, chiusa:document.querySelector("#modale").hidden};
+          } finally { libera(); api = originale; chiudiModale(); }
+        })()""")
+        assert interazioni and interazioni.get("raggiungibile") and interazioni.get("chiusa"), f"Modale Guarda su non accessibile: {interazioni}"
+        # Record known ordinary defect without changing the mandatory gate in session 0.
+        esiti["q25_guarda_su"] = interazioni
+        print("Q25.02 Guarda su synthetic duplicate requests:", interazioni)
         esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:

@@ -296,6 +296,56 @@ class ProveProcessiVeri(Base):
                           + textwrap.dedent(corpo), encoding="utf-8")
         return [sys.executable, str(script)]
 
+    def test_ripiego_con_processi_reali_conserva_archivi_e_ripartenza(self):
+        """F25.13: launcher recovery after a synthetic pre-readiness process failure."""
+        self.versioni("2.0", "1.0")
+        launcher.scrivi_manifest(self.manifest, "2.0", "1.0")
+        dati = launcher.cartella_dati()
+        profilo = dati / "profili" / "principale"
+        profilo.mkdir(parents=True)
+        (dati / "profili.json").write_text(json.dumps({
+            "profili": [{"id": "principale", "dati_migrati": True}]
+        }), encoding="utf-8")
+        originale = b'{"sentinella": "archivio precedente"}'
+        corrente = b'{"sentinella": "profilo corrente"}'
+        (dati / "visti.json").write_bytes(originale)
+        (profilo / "visti.json").write_bytes(corrente)
+        fallimento = self.programma("raise SystemExit(3)\n")
+        riuscita = self.programma(
+            "from pathlib import Path\n"
+            f"assert Path({str(dati / 'visti.json')!r}).read_bytes() == {corrente!r}\n"
+            "assert sys.argv[1:] == ['--sfondo']\n"
+            "segnala('pronto')\n"
+        )
+        avviate = []
+
+        def esegui(exe, argomenti, ambiente_extra=None):
+            versione = exe.parent.name
+            avviate.append((versione, ambiente_extra or {}))
+            comando = fallimento if versione == "2.0" else riuscita
+            return launcher._avvia_e_attendi(
+                [*comando, *argomenti], exe.parent, ambiente_extra, timeout=10
+            )
+
+        with patch.object(launcher, "radice_installazione", return_value=self.radice), \
+             patch.object(launcher, "_esegui", side_effect=esegui), \
+             patch.object(launcher.sys, "argv", ["MyCinemaLauncher.exe", "--sfondo"]):
+            self.assertEqual(launcher.main(), 0)
+            self.assertEqual(launcher.main(), 0)
+        self.assertEqual(avviate, [
+            ("2.0", {}), ("1.0", {launcher.ENV_RIPIEGO: "2.0"}), ("1.0", {})
+        ])
+        self.assertEqual(launcher.leggi_manifest(self.manifest), ("1.0", "2.0"))
+        self.assertIn("2.0", launcher.leggi_fallite())
+        self.assertEqual((profilo / "visti.json").read_bytes(), corrente)
+        self.assertEqual((dati / "visti.json").read_bytes(), corrente)
+        copie = list(dati.glob("prima del ritorno */visti.json"))
+        self.assertEqual(len(copie), 1)
+        self.assertEqual(copie[0].read_bytes(), originale)
+        segno = json.loads((dati / launcher.SEGNO_RITORNO).read_text(encoding="utf-8"))
+        self.assertEqual((segno["da"], segno["a"]), ("2.0", "1.0"))
+        self.assertFalse((dati / "visti.json.nuovo").exists())
+
     def test_pronto(self):
         p, esito = launcher._avvia_e_attendi(self.programma("segnala('pronto 2.0')\ntime.sleep(0.3)\n"),
                                              self.tmp.name, timeout=10)

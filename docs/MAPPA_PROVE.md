@@ -73,3 +73,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.07: sicurezza_ui_web reconnect with revoked cookie, GET/POST denied. F25.08: backup post-preflight ENOSPC and previous backup preservation. Execution pending.
 
 - F25.09 consigli: dismissed preference survives refreshed provider snapshot. F25.12 ripresa_android: dual-link failure and USB recovery with exact payload and registry assertions. Execution pending.
+
+- F25.13 `prove_launcher.py`: real synthetic process failure and fallback via launcher.main, profile export, original archive backup and second launch. F25.14 `prove_cornice_web.py`: synthetic Win32 monitor geometry/fullscreen placement round-trip and stale-target diagnostics. Execution pending; real installed Windows and physical DPI/monitor acceptance separate.

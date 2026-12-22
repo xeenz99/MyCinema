@@ -646,6 +646,38 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.b = visti.profili.crea("Fixture B", "b", "b")["id"]
         visti.profili.imposta_attivo(self.a)
 
+    def test_ripristino_windows_simulato_storico_e_inventario(self):
+        from pathlib import Path
+        from core import catalogo, pulizia_visti
+        locale = Path(visti._file())
+        visti.segna_film("Iron Man fixture", True, 2008,
+                         data="2026-12-22T09:00:00Z")
+        visti.segna_film("Hulk fixture", True, 2008)
+        precedente = locale.read_bytes()
+        visti.segna_film("Hulk fixture", False, 2008)
+        visti.segna_film("Captain fixture", True, 2011,
+                         data="2026-12-22T10:00:00Z")
+        atteso = visti.carica(rigorosa=True)
+        copia = Path(visti._registro_indipendente(self.a))
+        indipendente = copia.read_bytes()
+        locale.write_bytes(precedente)
+        self.assertEqual(visti.carica(rigorosa=True), atteso)
+        self.assertEqual(locale.read_bytes(), indipendente)
+        self.assertEqual(copia.read_bytes(), indipendente)
+        visti.unisci_jellyfin({"non_visti": [
+            {"tipo": "film", "titolo": "Iron Man fixture", "anno": 2008},
+            {"tipo": "film", "titolo": "Captain fixture", "anno": 2011}]})
+        corrente = visti.carica(rigorosa=True)
+        self.assertIn(catalogo.chiave("Iron Man fixture"), corrente["film"])
+        self.assertIn(catalogo.chiave("Captain fixture"), corrente["film"])
+        self.assertNotIn(catalogo.chiave("Hulk fixture"), corrente["film"])
+        self.assertIn(catalogo.chiave("Hulk fixture"), corrente["reset_film"])
+        self.assertTrue(corrente.get("conflitto_inventario"))
+        video = self.root / "Iron Man fixture.mkv"
+        video.write_bytes(b"fixture")
+        self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.root), subito=True), [])
+        self.assertEqual(video.read_bytes(), b"fixture")
+
     def test_recupero_rollback_reset_e_isolamento(self):
         from pathlib import Path
         from core import catalogo

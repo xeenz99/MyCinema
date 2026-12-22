@@ -559,6 +559,7 @@ class Pagine:
         self.app = app
         self.dati = dati
         self.lavori = Lavori(app)
+        self.doppioni = None   # ultimo elenco dei film in più copie, chiesto dalla pagina Raccolta
         self.controllo = None          # risultati di «Controllo file»
         self.disco = None              # chi usa il disco
         self.analisi_spazio = None     # ultima analisi dello spazio multimediale
@@ -1499,7 +1500,15 @@ class Pagine:
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
                        key=lambda x: x["rel"].lower())
         storico = list(reversed(st["storico"]))[:40]
-        return {"destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
+        doppioni = None
+        if not q.get("_remoto") and self.doppioni is not None:
+            doppioni = [{"titolo": g["titolo"], "anno": g["anno"], "copie": [
+                {"percorso": x["percorso"], "peso": gb(x["dimensione"]), "descrizione": x["descrizione"], "motivi": x["motivi"],
+                 "superata": bool(x["superata_da"]), "identita": [str(n) for n in x["identita"] or []]} for x in g["copie"]]}
+                for g in self.doppioni]
+        return {"migliora": impostazioni.carica().get("raccolta_migliora") is True, "doppioni": doppioni,
+                "doppioni_in_corso": self.lavori.in_corso("doppioni"),
+                "destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
                 "dest_scelta": bool(raccolta.destinazione_scelta()),
                 "auto": impostazioni.carica().get("raccolta_auto", True),
                 "cartelle": [{"percorso": c["percorso"], "esiste": os.path.isdir(c["percorso"]),
@@ -1507,7 +1516,11 @@ class Pagine:
                 "suggerite": raccolta.suggerite(),
                 "dubbi": [{"sorgente": v["sorgente"], "rel": v["rel"], "nuovo": v.get("nuovo"),
                            "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio",
-                           "confermabile": raccolta.confermabile(v, dest), "revisione": v.get("revisione")} for v in dubbi],
+                           "confermabile": raccolta.confermabile(v, dest)
+                           and not (v.get("sostituisce") and os.path.lexists(v["destinazione"])),
+                           "sostituisce": {k: v["sostituisce"][k] for k in ("esito", "nuova", "attuale")}
+                           if v.get("sostituisce") and raccolta.confermabile(v, dest) else None,
+                           "revisione": v.get("revisione")} for v in dubbi],
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo"),
                              "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
@@ -2251,7 +2264,7 @@ class Pagine:
     # ------------------------------------------------------------------ generali
     def a_imposta(self, c):
         """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
-        permesse = {"raccolta_auto", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
+        permesse = {"raccolta_auto", "raccolta_migliora", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
@@ -2272,6 +2285,8 @@ class Pagine:
             if minuti is None:
                 return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
             v = "Mai" if not minuti else f"{minuti} min"
+        if k == "raccolta_migliora" and type(v) is not bool:
+            return {"ok": False, "errore": "impostazione sconosciuta"}
         impostazioni.imposta(k, v)
         if k == "riposo_min":
             from core import streaming
@@ -2546,6 +2561,58 @@ class Pagine:
             return fatti
         return self._raccogli(sposta, "Sposto il file")
 
+    def a_raccolta_sostituisci(self, c):
+        """Solo dal PC e su conferma: la copia nuova prende il posto di quella in libreria, che va in quarantena."""
+        from core import raccolta
+        v = self._voce_dubbia(c.get("sorgente"))
+        if (c.get("_remoto") or c.get("conferma") is not True or not v or not v.get("sostituisce")
+                or not c.get("revisione") or v.get("revisione") != c["revisione"]):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+
+        def sostituisci(log, dopo):
+            righe = []
+
+            def scrivi(testo):
+                righe.append(str(testo).strip())
+                log(testo)
+            stop = getattr(self.app, "_chiusura", None)
+            fatti = raccolta.sostituisci(v, stop=stop, app=self.app, dopo=dopo, log=scrivi)
+            if not fatti and not (stop is not None and stop.is_set()):
+                raise RuntimeError(righe[-1] if righe else "la copia attuale è rimasta al suo posto")
+            return fatti
+        return self._raccogli(sostituisci, "Sostituisco il film")
+
+    def a_doppioni(self, c):
+        from core import qualita, raccolta
+        dest = raccolta.destinazione(cartella_media())
+        if c.get("_remoto") or not dest or not os.path.isdir(dest):
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
+
+        def fn(log):
+            self.doppioni = qualita.doppioni(dest, getattr(self.app, "_chiusura", None), log)
+            return f"Film in più copie: {len(self.doppioni)}"
+        return self._job("doppioni", "Cerco i film doppi", fn)
+
+    def a_doppione_togli(self, c):
+        """Solo dal PC: una copia alla volta, esattamente quella mostrata, e solo se ne resta un'altra che funziona."""
+        from core import coordinatore, qualita
+        if c.get("_remoto") or c.get("conferma") is not True:
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        gruppo = next((g for g in self.doppioni or [] if any(x["percorso"] == c.get("percorso") for x in g["copie"])), None)
+        copia = next((x for x in gruppo["copie"] if x["percorso"] == c["percorso"]), None) if gruppo else None
+        if not copia or not copia["identita"] or [str(n) for n in copia["identita"]] != c.get("identita"):
+            return {"ok": False, "errore": "La lista è cambiata: riprova"}
+
+        def fn(log):
+            stop = getattr(self.app, "_chiusura", None)
+            with coordinatore.lavoro("Raccolta: doppione in quarantena", self.app, stop):
+                qualita.togli_copia(copia, [x for x in gruppo["copie"] if x is not copia], self.app, stop)
+            gruppo["copie"].remove(copia)
+            self.doppioni = [g for g in self.doppioni if len(g["copie"]) > 1]
+            self.app.after(0, lambda: self.dati.arc().carica())
+            return f"In quarantena: {os.path.basename(copia['percorso'])}"
+        return self._job("doppioni", "Metto da parte un doppione", fn)
+
     def a_raccolta_ignora(self, c):
         from core import raccolta
         v = self._voce_dubbia(c.get("sorgente"))
@@ -2576,11 +2643,11 @@ class Pagine:
                 or contesto != profili.contesto_attivo()):
             return {"ok": False, "errore": "La lista è cambiata: riprova"}
         try:
-            raccolta.annulla(storico[i], stop=getattr(self.app, "_chiusura", None), app=self.app)
+            nota = raccolta.annulla(storico[i], stop=getattr(self.app, "_chiusura", None), app=self.app)
         except OSError as exc:
             return {"ok": False, "errore": f"Non riesco a rimetterlo a posto: {exc}"}
         self.app.after(0, lambda: self.dati.arc().carica())
-        return {"ok": True}
+        return {"ok": True, **({"avviso": nota} if nota else {})}
 
     # ------------------------------------------------------------------ controllo file
     def _voci_controllo(self, percorsi):

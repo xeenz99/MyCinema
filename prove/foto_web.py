@@ -411,7 +411,7 @@ if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film"
             for k, g in enumerate(("serie", "anime", "film"))}
     _ris["righe"] = [{"sorgente": "Breaking Bad", "gruppo": "serie", "voci": _ris["serie"][5:15]},
                      {"sorgente": "Dark", "gruppo": "serie", "voci": _ris["serie"][10:20]}]
-    srv.pagine.lavori._v["consigli"] = {"chiave": "consigli", "titolo": "Cerco i consigli", "testo": "", "inizio": time.time(),
+    srv.pagine.lavori._v["consigli"] = {"id": "op-prova", "chiave": "consigli", "titolo": "Cerco i consigli", "testo": "", "inizio": time.time(),
                                         "fine": time.time(), "esito": "ok", "risultato": _ris, "frazione": None,
                                         "silenzioso": True}
 # titoli del momento finti (stessa forma di tmdb.tendenze): vetrina e righe «Popolari» senza internet
@@ -456,6 +456,7 @@ if os.name == "nt":
 _esposte = {n: t for n, t in _remote.items() if t}
 assert not _esposte, f"dati del PC esposti al telefono: {_esposte}"
 assert len(_remote) >= 15, f"troppe pagine saltate: {_saltate}"
+assert not {"attivita", "lavori", "raccolta"} & set(_saltate), f"pagine del telefono saltate: {_saltate}"
 
 with open(os.path.join(USCITA, RAPPORTO), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=1, ensure_ascii=False, default=str)
@@ -1446,6 +1447,43 @@ def verifica_impostazioni_dom():
             and durante[0][0]["frazione"] < 1, durante
         assert [len(x) for x in dopo_e] == [0, 1] and not dopo_e[1][0]["ok"] and "disco pieno" in dopo_e[1][0]["esito"], dopo_e
         print("Q25.02 one row per transfer:", json.dumps([durante, dopo_e], ensure_ascii=False))
+        # 24.17: real Collection page. Off by default, every destructive choice confirmed, exact item sent.
+        esito_q = cdp_eval(ws, 217, """(async () => {
+          const hash = location.hash, vera = pagina, veraFai = fai, attendi = (ms) => new Promise(r => setTimeout(r, ms));
+          const inviate = [];
+          const copia = (nome, superata, motivi) => ({percorso:"E:\\\\FILM\\\\Film\\\\" + nome + " con un nome davvero molto lungo per il telefono.mkv",
+            peso:"8,1 GB", descrizione:"1080p · H264 · audio ita 5.1", superata, motivi, identita:["18446744073709551615", nome]});
+          try {
+            const reale = await vera("raccolta");
+            const base = {...reale, dubbi:[
+                {sorgente:"s1", rel:"Film.2008.2160p.mkv", nuovo:"Film/Film (2008).mkv", motivo:"quella nuova è migliore", episodio:false,
+                 confermabile:false, revisione:"r1", sostituisce:{esito:"migliore", nuova:"2160p HDR", attuale:"1080p"}},
+                {sorgente:"s2", rel:"Altro.mkv", nuovo:"Film/Altro (2008).mkv", motivo:"dubbio", episodio:false, confermabile:true, revisione:"r2", sostituisce:null}],
+              doppioni:[{titolo:"Film", anno:2008, copie:[copia("A", false, ["sembrano edizioni diverse"]), copia("B", true, [])]}]};
+            window.fai = fai = async (azione, dati) => { inviate.push([azione, dati]); return {ok:true}; };
+            pagina = async (nome, ...r) => nome === "raccolta" ? base : vera(nome, ...r);
+            history.replaceState(history.state, "", "#/raccolta");
+            await P.raccolta();
+            const premi = async (sel, si) => { $(sel).click(); await attendi(60); $(si ? "#c-si" : "#c-no").click(); await attendi(60); };
+            const spento = !reale.migliora && !$("#c-migliora").checked;
+            await premi("#c-migliora", false);
+            const annullato = !$("#c-migliora").checked && !inviate.length;
+            await premi("#c-migliora", true);
+            await premi("[data-sostituisci]", false);
+            await premi("[data-sostituisci]", true);
+            await premi('[data-copia="1"]', true);
+            const larga = [...document.querySelectorAll("#copia-migliore, #acquisizioni-pendenti")].some(e => e.scrollWidth > e.clientWidth + 1);
+            return {spento, annullato, larga, inviate, sostituisci:$$("[data-sostituisci]").length, accetta:$$("[data-ok]").length,
+              copie:$$("[data-doppione]").length, tasti:[...$$("#copia-migliore button, #acquisizioni-pendenti button")].map(b => b.textContent.trim())};
+          } finally { pagina = vera; window.fai = fai = veraFai; history.replaceState(history.state, "", hash); }
+        })()""")
+        assert esito_q["spento"] and esito_q["annullato"] and not esito_q["larga"], esito_q
+        assert (esito_q["sostituisci"], esito_q["accetta"], esito_q["copie"]) == (1, 1, 2), esito_q
+        assert [x[0] for x in esito_q["inviate"]] == ["imposta", "raccolta_sostituisci", "doppione_togli"], esito_q
+        assert esito_q["inviate"][0][1] == {"chiave": "raccolta_migliora", "valore": True}, esito_q
+        assert esito_q["inviate"][1][1] == {"sorgente": "s1", "revisione": "r1", "conferma": True}, esito_q
+        assert esito_q["inviate"][2][1]["identita"] == ["18446744073709551615", "B"] and esito_q["inviate"][2][1]["conferma"], esito_q
+        print("24.17 Collection page:", json.dumps(esito_q["tasti"], ensure_ascii=False))
         # Q25.04: real catalog renderer, isolated snapshots from the existing fake library.
         catalogo = []
         try:

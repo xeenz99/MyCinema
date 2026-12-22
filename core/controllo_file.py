@@ -53,10 +53,13 @@ def leggi(percorso):
     for s in dati.get("streams", []):
         tipo = s.get("codec_type")
         tag = {k.lower(): v for k, v in (s.get("tags") or {}).items()}
-        voce = {"indice": s.get("index"), "codec": (s.get("codec_name") or "").lower(),
+        bit = s.get("bit_rate") or next((v for k, v in tag.items() if k == "bps" or k.startswith("bps-")), None)
+        voce = {"bitrate": int(bit) if str(bit or "").isdigit() else None, "indice": s.get("index"), "codec": (s.get("codec_name") or "").lower(),
                 "lingua": (tag.get("language") or "").lower(), "titolo": tag.get("title") or ""}
         if tipo == "video" and out["video"] is None and not (s.get("disposition") or {}).get("attached_pic"):
-            voce.update(profilo=s.get("profile") or "", livello=s.get("level"), larghezza=s.get("width"),
+            voce.update(trasferimento=(s.get("color_transfer") or "").lower(),
+                        interlacciato=s.get("field_order") in ("tt", "bb", "tb", "bt"),
+                        profilo=s.get("profile") or "", livello=s.get("level"), larghezza=s.get("width"),
                         altezza=s.get("height"),
                         dolby_vision=any("dovi" in json.dumps(x).lower() or "dolby vision" in json.dumps(x).lower()
                                          for x in s.get("side_data_list") or []),
@@ -64,11 +67,14 @@ def leggi(percorso):
                                          if x.get("dv_profile") is not None), None))
             out["video"] = voce
         elif tipo == "audio":
-            voce.update(canali=s.get("channels"), profilo=(s.get("profile") or ""))
+            voce.update(canali=s.get("channels"), commento=bool((s.get("disposition") or {}).get("comment")), profilo=(s.get("profile") or ""))
             out["audio"].append(voce)
         elif tipo == "subtitle":
             voce.update(forzati=bool((s.get("disposition") or {}).get("forced")))
             out["sottotitoli"].append(voce)
+    contenitore = dati.get("format", {})
+    out["titolo"] = next((v for k, v in (contenitore.get("tags") or {}).items() if k.lower() == "title"), "")
+    out["bitrate"] = int(contenitore["bit_rate"]) if str(contenitore.get("bit_rate") or "").isdigit() else None
     try:
         out["durata"] = float(dati.get("format", {}).get("duration")) / 60
     except (TypeError, ValueError):

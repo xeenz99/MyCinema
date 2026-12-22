@@ -19,7 +19,8 @@ import stat
 import threading
 import time
 
-from core import attivita, analisi_video, android, catalogo, impostazioni, media, tmdb, percorsi_profili
+from core import (attivita, analisi_video, android, catalogo, identificazioni, impostazioni, media, percorsi_profili,
+                  pulizia_visti, qualita, tmdb)
 
 # file ancora in scaricamento (qBittorrent, browser, uTorrent, Transmission…)
 IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".partial", ".opdownload", ".dd_parziale")
@@ -125,7 +126,8 @@ def stato(strict=False, *, percorso=None):
             # Missing fields are valid for legacy/new state; malformed existing
             # fields must not be interpreted as an empty journal or queue.
             for chiave, tipo in (("fatti", dict), ("da_controllare", dict), ("ignorati", list),
-                                ("storico", list), ("in_attesa", dict), ("notifiche_serie", dict)):
+                                ("storico", list), ("in_attesa", dict), ("notifiche_serie", dict),
+                                ("sostituzioni", dict)):
                 if chiave in s and not isinstance(s[chiave], tipo):
                     raise ValueError("invalid Collection state field: " + chiave)
             _valida_coda_notifiche(s.get("notifiche_serie", {}))
@@ -306,8 +308,119 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
                     voce["gia_presente"] = True
                 else:
                     voce.update(stato=media.CONTROLLARE, motivo="c'è già un file con lo stesso nome (ma diverso)")
+                    if v["tipo"] == "film" and not v.get("sottotitolo"):
+                        _valuta_sostituzione(voce, v, trovato, destinazione, app, stop)
+            elif (voce["stato"] == media.SICURO and v["tipo"] == "film" and not v.get("sottotitolo") and trovato
+                    and qualita.automatica()):
+                _valuta_sostituzione(voce, v, trovato, destinazione, app, stop)
             (pronti if voce["stato"] == media.SICURO else dubbi).append(voce)
     return pronti, dubbi
+
+
+def _valuta_sostituzione(voce, v, trovato, destinazione, app=None, stop=None):
+    """Il film c'è già: è la stessa cosa, migliore o peggiore? Senza un sì netto il file resta da controllare."""
+    id_tmdb = (trovato or {}).get("id")
+    copie = qualita.altre_copie(destinazione, voce["destinazione"], id_tmdb)
+    if not copie:
+        return
+    voce["stato"] = media.CONTROLLARE
+    if len(copie) > 1:
+        voce["motivo"] = "di questo film ci sono già più copie in libreria: guarda i doppioni"
+        return
+    vecchio = copie[0]
+    try:
+        identita = list(pulizia_visti.identita_file(vecchio))
+        nuova = qualita.scheda(voce["sorgente"], [v.get("originale"), voce["rel"]])
+        attuale = qualita.scheda(vecchio, qualita.nomi_originali(vecchio))
+    except Exception:
+        logging.warning("Raccolta: confronto tra le copie non riuscito")
+        voce["motivo"] = "il film c'è già e non riesco a confrontare le due copie"
+        return
+    esito, motivi = qualita.confronta(nuova, attuale)
+    noti = qualita._identificativi().get(identificazioni.percorso_canonico(vecchio))
+    if id_tmdb and noti and noti != id_tmdb:
+        esito, motivi = qualita.DUBBIO, ["il nome è lo stesso ma sembrano due film diversi"]
+    if not os.path.lexists(voce["destinazione"]) and identificazioni.leggi("film", vecchio):
+        esito, motivi = qualita.DUBBIO, ["la copia attuale l'hai identificata tu a mano"]
+    voce["sostituisce"] = {"percorso": vecchio, "identita": identita, "esito": esito,
+                           "nuova": qualita.descrivi(nuova), "attuale": qualita.descrivi(attuale)}
+    testo = {qualita.MIGLIORE: "il film c'è già, quella nuova è migliore: ", qualita.PEGGIORE: "il film c'è già: ",
+             qualita.UGUALE: "il film c'è già: ", qualita.DUBBIO: "il film c'è già e non so quale tenere: "}[esito]
+    voce["motivo"] = testo + "; ".join(motivi)
+    if esito != qualita.MIGLIORE or not qualita.automatica() or not id_tmdb:
+        return
+    ostacolo = qualita.vietato(vecchio, app) or qualita.riproducibile(voce["sorgente"], nuova.get("durata"), stop)
+    if ostacolo:
+        voce["motivo"] += f" · per ora la lascio qui: {ostacolo}"
+        return
+    voce.update(stato=media.SICURO)
+    voce["sostituisce"]["autorizzata"] = "automatica"
+
+
+def _togli_sostituzione(destinazione):
+    with _blocco:
+        s = stato(strict=True)
+        if s.setdefault("sostituzioni", {}).pop(destinazione, None) is not None:
+            salva_stato(s)
+
+
+def _libera_destinazione(v, app=None):
+    """Da chiamare quando la copia nuova è pronta e verificata: mette da parte quella attuale e ritorna come
+    rimetterla. Il registro si scrive prima, così dopo un arresto improvviso la copia attuale torna al suo posto."""
+    vecchio = v["sostituisce"]
+    p, dest = vecchio["percorso"], v["destinazione"]
+    if vecchio.get("autorizzata") == "automatica" and not qualita.automatica():
+        raise OSError("la sostituzione automatica è stata spenta")
+    ostacolo = qualita.vietato(p, app)
+    if ostacolo:
+        raise OSError(ostacolo)
+    if list(pulizia_visti.identita_file(p)) != list(vecchio["identita"]):
+        raise OSError("la copia in libreria è cambiata: la ricontrollo")
+    with _blocco:
+        s = stato(strict=True)
+        s.setdefault("sostituzioni", {})[dest] = {"origine": p, "sorgente": v["sorgente"], "cartella": None}
+        salva_stato(s)
+    try:
+        cartella = qualita.metti_da_parte(p, vecchio["identita"])
+    except BaseException:
+        _togli_sostituzione(dest)
+        raise
+
+    def rimetti():
+        v.pop("sostituito", None)
+        qualita.rimetti(cartella)
+        _togli_sostituzione(dest)
+    v["sostituito"] = {"origine": p, "cartella": cartella}
+    try:
+        with _blocco:
+            s = stato(strict=True)
+            s.setdefault("sostituzioni", {}).setdefault(dest, {"origine": p, "sorgente": v["sorgente"]})["cartella"] = cartella
+            salva_stato(s)
+    except BaseException:
+        rimetti()
+        raise
+    return rimetti
+
+
+def _recupera_sostituzioni(log):
+    """Dopo un arresto a metà: se il film è rimasto senza nessuna delle due copie, quella di prima torna al suo posto."""
+    for dest, j in list(stato(strict=True).get("sostituzioni", {}).items()):
+        try:
+            if os.path.lexists(dest):
+                if not os.path.lexists(j["sorgente"]):
+                    _togli_sostituzione(dest)
+                continue
+            if not os.path.isdir(os.path.dirname(j["origine"])):
+                continue   # disco scollegato: non so niente
+            if not os.path.lexists(j["origine"]):
+                cartella = j.get("cartella") or qualita.cerca_quarantena(j["origine"])
+                if not cartella:
+                    continue
+                qualita.rimetti(cartella)
+                log(f"  sostituzione interrotta, rimessa la copia di prima: {os.path.basename(j['origine'])}")
+            _togli_sostituzione(dest)
+        except (OSError, ValueError, KeyError, TypeError):
+            logging.exception("Raccolta: recupero di una sostituzione")
 
 
 def _durata(minuti):
@@ -514,9 +627,22 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
-def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None, fase=None):
+def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None, fase=None, libera=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
+
+    def pubblica(sorgente):
+        """libera() toglie di mezzo la copia attuale solo adesso, a file nuovo pronto; se non va, la rimette."""
+        rimetti = libera() if libera else None
+        try:
+            fatto = _pubblica_senza_sovrascrivere(sorgente, a)
+        except BaseException:
+            if rimetti:
+                rimetti()
+            raise
+        if not fatto and rimetti:
+            rimetti()
+        return fatto
     if _interrotto(stop):
         return False
     try:
@@ -555,7 +681,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
             except OSError:
                 return False
         return True
-    if os.path.lexists(a):
+    if os.path.lexists(a) and not (libera and _stessa_destinazione(a, voce["sostituisce"]["percorso"])):
         log(f"  destinazione già presente, conservati entrambi: {voce['rel']}")
         return False
     os.makedirs(os.path.dirname(a), exist_ok=True)
@@ -572,7 +698,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
                 prepara(originale, originale)
             if _interrotto(stop) or not _immutato(da, originale):
                 return False
-            return _pubblica_senza_sovrascrivere(da, a)
+            return pubblica(da)
         except OSError as exc:
             log(f"  saltato ({exc.strerror or exc}): {voce['rel']}")
             return False
@@ -662,13 +788,16 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         if _interrotto(stop) or not _immutato(da, originale) or not _temporaneo_immutato(tmp, verificata):
             return _temporaneo_interrotto(tmp)
         try:
-            if not _pubblica_senza_sovrascrivere(tmp, a):
+            if not pubblica(tmp):
                 return False
             break
         except FileExistsError:
             log(f"  destinazione comparsa durante la copia, conservati entrambi: {voce['rel']}")
             return _temporaneo_interrotto(tmp)
-        except OSError:
+        except OSError as exc:
+            if libera:
+                log(f"  sostituzione non riuscita, tengo la copia attuale ({exc.strerror or exc}): {voce['rel']}")
+                return _temporaneo_interrotto(tmp)
             if os.path.lexists(a):
                 log(f"  destinazione comparsa durante la copia, conservati entrambi: {voce['rel']}")
                 return False
@@ -762,6 +891,10 @@ def _registra_acquisizione(s, v):
     s["storico"].append({"quando": quando, "da": v["sorgente"], "a": v["destinazione"],
                          "nuovo": v["nuovo"], "modo": v["modo"],
                          "gia_presente": bool(v.get("gia_presente")), "identita": identita})
+    messa_da_parte = v.get("sostituito") or s.get("sostituzioni", {}).get(v["destinazione"]) or {}
+    if messa_da_parte.get("cartella"):
+        s["storico"][-1]["sostituito"] = {k: messa_da_parte[k] for k in ("origine", "cartella")}
+    s.get("sostituzioni", {}).pop(v["destinazione"], None)
     s.setdefault("in_attesa", {}).pop(v["sorgente"], None)
     if not v.get("gia_presente") and accoda_notifica_serie(s, v):
         # Bounded by existing history retention; survives queue acknowledgement.
@@ -1376,7 +1509,9 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
             try:
                 ok = trasferisci(v, scrivi, av, stop=stop, app=app,
                                  prepara=lambda finale, originale: _prepara_acquisizione(
-                                     v, finale, originale, diagnostica_id), fase=fase)
+                                     v, finale, originale, diagnostica_id), fase=fase,
+                                 **({"libera": lambda: _libera_destinazione(v, app)}
+                                    if (v.get("sostituisce") or {}).get("autorizzata") else {}))
                 if not ok:
                     attivita.non_riuscito(lav, "interrotto" if _interrotto(stop) else
                                           "non completato" + (f": {motivo[0]}" if motivo else ""))
@@ -1389,7 +1524,8 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
             with _blocco:
                 s = stato(strict=True)
                 _registra_acquisizione(s, v)
-                _evento_trasferimento(s, v, "completato", "acquisizione_registrata", diagnostica_id)
+                _evento_trasferimento(s, v, "completato", "sostituita_copia_peggiore" if v.get("sostituito")
+                                      else "acquisizione_registrata", diagnostica_id)
                 salva_stato(s)
             riuscite.append(v)
             _notifica_acquisizione(v, dopo, app)
@@ -1431,6 +1567,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
     riusciti = _recupera_acquisizioni(log, dopo, app)
+    _recupera_sostituzioni(log)
     s = stato(strict=True)
     try:
         pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
@@ -1452,6 +1589,11 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
         s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
         salva_stato(s)
     riusciti.extend(esegui(pronti, log, avanzamento, stop=stop, adesso=adesso, app=app, dopo=dopo))
+    if qualita.automatica() and not _interrotto(stop):
+        try:
+            sistema_doppioni(destinazione, log, stop, app)
+        except Exception:
+            logging.exception("Raccolta: doppioni dei film")
     if riusciti:
         log(f"Raccolti {len(riusciti)} file in {destinazione}.")
     return riusciti, list(stato()["da_controllare"].values())
@@ -1478,6 +1620,46 @@ def conferma(voce, stop=None, app=None, dopo=None, log=print):
         c["conferma"].add(voce["rel"])
         catalogo.salva_correzioni(c)
         return esegui([voce], log, stop=stop, app=app, dopo=dopo)
+
+
+def sostituisci(voce, stop=None, app=None, dopo=None, log=print):
+    """Scelta della persona su un film che c'è già: la copia nuova prende il posto di quella attuale, che va in
+    quarantena. La prova di riproduzione serve sempre: un file rovinato non sostituisce niente."""
+    if _interrotto(stop):
+        return []
+    from core import coordinatore
+    with coordinatore.lavoro("Raccolta: sostituisco un film", app, stop), _in_corso:
+        with _blocco:
+            corrente = stato(strict=True)["da_controllare"].get(voce.get("sorgente"))
+            if corrente != voce or not voce.get("sostituisce") or not confermabile(voce, _destinazione_attuale()):
+                raise OSError("La proposta è cambiata: ricontrolla il file prima di confermare")
+        ostacolo = qualita.vietato(voce["sostituisce"]["percorso"], app) or qualita.riproducibile(voce["sorgente"], stop=stop)
+        if ostacolo:
+            raise OSError(ostacolo)
+        v = dict(voce, sostituisce=dict(voce["sostituisce"], autorizzata="a mano"))
+        return esegui([v], log, stop=stop, app=app, dopo=dopo)
+
+
+def sistema_doppioni(destinazione, log=print, stop=None, app=None):
+    """Film presenti in più copie: mette in quarantena solo quelle nettamente superate da un'altra."""
+    tolte = []
+    for g in qualita.doppioni(destinazione, stop):
+        for c in g["copie"]:
+            if _interrotto(stop) or not qualita.automatica():
+                return tolte
+            if not c["superata_da"]:
+                continue
+            with attivita.lavoro(f"Raccolta: doppione di {g['titolo']} ({g['anno']})") as lav:
+                try:
+                    qualita.togli_copia(c, [x for x in g["copie"] if x["percorso"] == c["superata_da"]], app, stop)
+                    tolte.append(c["percorso"])
+                    log(f"Doppione in quarantena: {os.path.basename(c['percorso'])}")
+                except OSError as exc:
+                    attivita.non_riuscito(lav, f"non completato: {exc}")
+    archivio = getattr(app, "archivio_media", None)
+    if tolte and archivio is not None:
+        app.after(0, archivio.carica)
+    return tolte
 
 
 def rinomina_serie(voce, nome, *, verifica_revisione=False):
@@ -1554,6 +1736,14 @@ def annulla(operazione, stop=None, app=None):
         if operazione["da"] not in s["ignorati"]:
             s["ignorati"].append(operazione["da"])
         salva_stato(s)
+        prima_copia = operazione.get("sostituito")
+        if prima_copia:   # la copia nuova è tornata nei download: rimetto quella di prima
+            try:
+                qualita.rimetti(prima_copia["cartella"])
+            except (OSError, ValueError, KeyError, TypeError):
+                logging.exception("Raccolta: copia precedente non ripristinata")
+                return "La copia di prima è ancora in quarantena: ripristinala da Impostazioni › Pulizia e spazio."
+    return ""
 
 
 # --------------------------------------------------------------------------- «da controllare» sul telefono

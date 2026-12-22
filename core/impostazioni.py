@@ -20,6 +20,7 @@ PREDEFINITE = {
     "sfondo": True,                # chiudendo la finestra resta l'icona vicino all'orologio
     "notifiche": True,
     "raccolta_notifiche_attesa_s": 600,
+    "raccolta_migliora": False,    # film: tieni da solo la copia nettamente migliore (l'altra va in quarantena)
     "barra_classica": False,       # usa la barra del titolo di Windows invece di quella integrata
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
     "mentre_guardi": "basso",     # lavori pesanti mentre guardi: "basso" (a basso regime) o "pausa"

@@ -907,9 +907,15 @@ P.raccolta = () => apri(async () => {
     <section class="riquadro" id="acquisizioni-pendenti"><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
-        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div></div>
-        <div class="fine">${v.nuovo && v.confermabile !== false ? bp(TICK + tr("raccolta.accept", "Accept"), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div>${v.sostituisce ? `<div class="s">${tr("raccolta.copy_new", "New")}: ${esc(v.sostituisce.nuova)}</div><div class="s">${tr("raccolta.copy_current", "In library")}: ${esc(v.sostituisce.attuale)}</div>` : ""}</div>
+        <div class="fine">${v.sostituisce && !TELEFONO ? bp(tr("raccolta.replace", "Replace…"), `data-sostituisci="${i}"`, v.sostituisce.esito === "migliore" ? "primario piccolo" : "piccolo") : ""}${v.nuovo && v.confermabile !== false ? bp(TICK + (v.sostituisce ? tr("raccolta.keep_both", "Keep both") : tr("raccolta.accept", "Accept")), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
           ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
+    ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
+      <label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>
+      <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
+      ${d.doppioni ? `<div class="righe" id="elenco-doppioni" style="margin-top:12px">${d.doppioni.map((g, i) => `<div class="riga riga-gruppo" style="align-items:flex-start"><div class="corpo"><div class="t">${esc(g.titolo)} (${esc(g.anno)})</div>
+        ${g.copie.map((c, j) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px"><div style="flex:1 1 260px;min-width:0"><div class="s mono" style="overflow-wrap:anywhere">${esc(c.percorso)}</div><div class="s">${esc(c.descrizione)} · ${esc(c.peso)}</div>
+          ${c.superata ? `<div class="s acc">${tr("raccolta.duplicate_worse", "outclassed by the other copy")}</div>` : c.motivi.length ? `<div class="s warn">${esc(c.motivi.join("; "))}</div>` : ""}</div>${c.identita.length ? bp(tr("raccolta.duplicate_remove", "Move to quarantine"), `data-doppione="${i}" data-copia="${j}"`, "piccolo") : ""}</div>`).join("")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.duplicates_none", "No movie has more than one copy.")}</div>`}</div>` : ""}</section>`}
     <section class="riquadro"><h3>${tr("raccolta.where_to", "Destination")}</h3>
       <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
       <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
@@ -969,6 +975,22 @@ P.raccolta = () => apri(async () => {
     avviso(tr("raccolta.saved", "Saved"));
   });
   $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente, revisione: d.dubbi[+b.dataset.ok].revisione }));
+  $$("[data-sostituisci]").forEach((b) => b.onclick = async () => {
+    const v = d.dubbi[+b.dataset.sostituisci];
+    if (await conferma(tr("raccolta.replace_confirm", "Put the new copy in place of the one in the library? The current one goes to quarantine and can be restored."), tr("raccolta.replace", "Replace…"))) fai("raccolta_sostituisci", { sorgente: v.sorgente, revisione: v.revisione, conferma: true });
+  });
+  if ($("#c-migliora")) $("#c-migliora").onchange = async (e) => {
+    const casella = e.target;
+    // accenderla vuol dire spostare file senza chiedere: lo dico prima
+    if (casella.checked && !await conferma(tr("raccolta.best_on_confirm", "From now on the worse copy of a movie goes to quarantine by itself, without asking. Turn on?"), tr("raccolta.best_on", "Turn on"))) { casella.checked = false; return; }
+    const r = await fai("imposta", { chiave: "raccolta_migliora", valore: casella.checked });
+    if (r.ok) avviso(tr("raccolta.saved", "Saved")); else casella.checked = !casella.checked;
+  };
+  if ($("#b-doppioni")) $("#b-doppioni").onclick = () => fai("doppioni").then(() => P.raccolta());
+  $$("[data-doppione]").forEach((b) => b.onclick = async () => {
+    const c = d.doppioni[+b.dataset.doppione].copie[+b.dataset.copia];
+    if (await conferma(tr("raccolta.duplicate_confirm", "Move {file} to quarantine? You can restore it from Manage quarantine.").replace("{file}", () => c.percorso), tr("raccolta.duplicate_remove", "Move to quarantine"))) fai("doppione_togli", { percorso: c.percorso, identita: c.identita, conferma: true });
+  });
   $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente, revisione: d.dubbi[+b.dataset.ignora].revisione }); if (ancoraQui("raccolta")) P.raccolta(); });
   $$("[data-nome]").forEach((b) => b.onclick = async () => {
     const v = d.dubbi[+b.dataset.nome];
@@ -979,7 +1001,7 @@ P.raccolta = () => apri(async () => {
     const o = d.storico.find((x) => x.i === +b.dataset.annulla);
     if (!o || !ancoraQui("raccolta")) return;
     const r = await fai("raccolta_annulla", { i: o.i, nuovo: o.nuovo, revisione: o.revisione });
-    if (r.ok) { avviso(tr("raccolta.undone", "Undone: {name}").replace("{name}", o.nuovo)); HOME = null; P.raccolta(); }
+    if (r.ok) { avviso(r.avviso || tr("raccolta.undone", "Undone: {name}").replace("{name}", o.nuovo), r.avviso ? "errore" : undefined); HOME = null; P.raccolta(); }
   });
 });
 

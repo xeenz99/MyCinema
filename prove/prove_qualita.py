@@ -1,0 +1,358 @@
+"""24.17: copia migliore e doppioni dei film. Video veri generati con ffmpeg; niente libreria né rete reali."""
+import copy
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core import catalogo, controllo_file, identificazioni, impostazioni, media, pulizia_visti, qualita, raccolta, streaming, tmdb  # noqa: E402
+from core.ui_web_pagine import Pagine  # noqa: E402
+
+FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
+
+
+def traccia(lingua="ita", codec="ac3", canali=6, **k):
+    return {"lingua": lingua, "codec": codec, "canali": canali, "titolo": "", "profilo": "", "bitrate": 640_000, **k}
+
+
+def info(w=1920, h=800, mb=8, codec="h264", audio=None, sub=(), durata=112, edizioni=(), **video):
+    return {"video": {"codec": codec, "larghezza": w, "altezza": h, "bitrate": int(mb * 1e6), "trasferimento": "", **video},
+            "audio": [traccia(), traccia("eng")] if audio is None else audio,
+            "sottotitoli": [{"lingua": s, "codec": "subrip", "forzati": False} for s in sub],
+            "durata": durata, "bitrate": None, "edizioni": list(edizioni), "scadente": False, "esterni": 0}
+
+
+HDR = {"trasferimento": "smpte2084"}
+
+
+class ProveConfronto(unittest.TestCase):
+    def esito(self, nuovo, vecchio, atteso, parola=None):
+        esito, motivi = qualita.confronta(nuovo, vecchio)
+        self.assertEqual(esito, atteso, motivi)
+        self.assertTrue(motivi)
+        if parola:
+            self.assertIn(parola, " ".join(motivi))
+
+    def test_migliore_solo_se_netto_e_simmetrico(self):
+        uhd = info(3840, 1600, 24, "hevc", **HDR)
+        self.esito(uhd, info(), qualita.MIGLIORE)
+        self.esito(info(), uhd, qualita.PEGGIORE)
+        self.esito(info(mb=16), info(mb=8), qualita.MIGLIORE)
+        self.esito(info(mb=8), info(mb=16), qualita.PEGGIORE)
+        self.esito(info(mb=9), info(mb=8), qualita.UGUALE)
+        self.esito(info(), info(), qualita.UGUALE)
+        # HEVC a metà peso vale quanto H.264: il peso da solo non decide
+        self.esito(info(mb=5, codec="hevc"), info(mb=8), qualita.UGUALE)
+
+    def test_finti_miglioramenti(self):
+        self.esito(info(3840, 1600, 3, "hevc"), info(mb=12), qualita.DUBBIO)          # ingrandito e compressissimo
+        self.esito(info(3840, 1600, 24, "hevc"), info(**HDR), qualita.DUBBIO)         # più risoluzione, meno HDR
+        self.esito(dict(info(3840, 1600, 24), scadente=True), info(), qualita.DUBBIO, "cinema")
+        self.esito(info(3840, 1600, 24, "hevc", dolby_vision=True, dv_profilo=5), info(), qualita.DUBBIO, "profilo 5")
+        self.esito(info(3840, 1600, 24, "sconosciuto"), info(), qualita.DUBBIO)
+        self.esito(info(interlacciato=True, mb=30), info(), qualita.DUBBIO, "interlacciata")
+
+    def test_non_si_perde_niente(self):
+        def uhd(**k):
+            return info(3840, 1600, 24, "hevc", **k)
+        self.esito(uhd(audio=[traccia("eng")]), info(), qualita.DUBBIO, "audio ita")
+        self.esito(uhd(audio=[traccia(canali=2), traccia("eng")]), info(), qualita.DUBBIO, "più ricca")
+        self.esito(uhd(), info(audio=[traccia(codec="truehd")]), qualita.DUBBIO, "più ricca")
+        self.esito(uhd(audio=[traccia(codec="dts"), traccia("eng")]), info(), qualita.DUBBIO, "TV")
+        self.esito(uhd(audio=[traccia("und"), traccia("eng")]), info(), qualita.DUBBIO, "lingua")
+        self.esito(uhd(), info(audio=[traccia(), traccia("eng", commento=True)]), qualita.DUBBIO, "commento")
+        self.esito(uhd(), info(sub=["ita"]), qualita.DUBBIO, "sottotitoli ita")
+        self.esito(uhd(sub=["ita", "eng"]), info(sub=["ita"]), qualita.MIGLIORE)
+        self.esito(uhd(), dict(info(), esterni=1), qualita.DUBBIO, "separati")
+
+    def test_edizioni_montaggi_e_file_illeggibili(self):
+        uhd = info(3840, 1600, 24, "hevc")
+        self.esito(dict(uhd, edizioni=["estesa"]), info(), qualita.DUBBIO, "edizioni")
+        self.esito(uhd, info(durata=135), qualita.DUBBIO, "montaggio")
+        self.esito(info(3840, 2160, 24, "hevc"), info(), qualita.DUBBIO, "inquadratura")
+        for rotto in (dict(info(), video=None), dict(info(), audio=[]), dict(info(), durata=None), {}):
+            self.esito(rotto, info(), qualita.DUBBIO)
+            if rotto.get("audio") != []:
+                self.esito(info(), rotto, qualita.DUBBIO)
+
+    def test_edizione_dal_nome_dopo_l_anno(self):
+        vuoto = {"video": None, "audio": [], "sottotitoli": [], "durata": None, "titolo": ""}
+        with patch.object(controllo_file, "leggi", return_value=vuoto):
+            for nome, edizioni, scadente in (("Film (2008) Extended Cut 2160p.mkv", ["estesa"], False),
+                                             ("The.Final.Cut.2004.1080p.mkv", [], False), ("Film.2008.HDTS.x264.mkv", [], True),
+                                             ("Film.2008.Directors.Cut.IMAX.mkv", ["imax", "regista"], False)):
+                s = qualita.scheda(nome)
+                self.assertEqual((s["edizioni"], s["scadente"]), (edizioni, scadente), nome)
+            self.assertEqual(qualita.scheda("Film (2008).mkv", ["Film.2008.EXTENDED.mkv"])["edizioni"], ["estesa"])
+
+
+def _isola_finta(percorso, identita):
+    """Fuori da Windows: stessa cartella, stesso manifesto e stessa verifica, senza le chiamate di sistema."""
+    if tuple(identita) != pulizia_visti.identita_file(percorso):
+        raise OSError("Identità diversa")
+    cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
+    dest = os.path.join(cartella, os.path.basename(percorso))
+    Path(cartella, ".ignore").touch()
+    Path(cartella, "manifesto.json").write_text(json.dumps({"origine": percorso, "destinazione": dest,
+                                                             "identita": list(identita)}), encoding="utf-8")
+    os.rename(percorso, dest)
+    return cartella
+
+
+def _recupera_finta(cartella, **_):
+    m = json.loads(Path(cartella, "manifesto.json").read_text(encoding="utf-8"))
+    if os.path.lexists(m["origine"]):
+        raise FileExistsError(m["origine"])
+    os.rename(m["destinazione"], m["origine"])
+
+
+@unittest.skipUnless(FFMPEG and FFPROBE, "ffmpeg/ffprobe non disponibili")
+class ProveSostituzione(unittest.TestCase):
+    TITOLO = "Film Prova (2008)"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.campioni = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.campioni.cleanup)
+        cls.modelli = {}
+        for nome, size, lingue in (("grande", "1280x720", ("ita", "eng")), ("piccolo", "640x360", ("ita", "eng")),
+                                   ("solo_eng", "1280x720", ("eng",))):
+            p = os.path.join(cls.campioni.name, nome + ".mkv")
+            cmd = [FFMPEG, "-nostdin", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}:r=12:d=24"]
+            for i in range(len(lingue)):
+                cmd += ["-f", "lavfi", "-i", f"sine=frequency={440 + 110 * i}:duration=24"]
+            cmd += ["-map", "0:v:0"]
+            for i, lingua in enumerate(lingue):
+                cmd += ["-map", f"{i + 1}:a:0", f"-metadata:s:a:{i}", f"language={lingua}"]
+            subprocess.run([*cmd, "-c:v", "mpeg4", "-q:v", "3", "-c:a", "ac3", "-b:a", "96k", p], check=True, capture_output=True,
+                           timeout=120)
+            cls.modelli[nome] = p
+
+    def setUp(self):
+        self.pile = ExitStack()
+        self.addCleanup(self.pile.close)
+        # percorso lungo: su Windows la cartella temporanea può avere il nome breve
+        base = os.path.realpath(self.pile.enter_context(tempfile.TemporaryDirectory()))
+        self.sorg, self.lib = os.path.join(base, "download"), os.path.join(base, "libreria")
+        self.film = os.path.join(self.lib, "Film")
+        os.makedirs(self.sorg)
+        os.makedirs(self.film)
+        self.opzioni = {"raccolta_migliora": True}
+        self.app = SimpleNamespace(guardando=False)
+        for p in (patch.object(impostazioni, "carica", side_effect=lambda: dict(self.opzioni)),
+                  patch.object(raccolta, "_file_stato", return_value=os.path.join(base, "raccolta.json")),
+                  patch.object(pulizia_visti, "_file_stato", return_value=os.path.join(base, "pulizia.json")),
+                  patch.object(raccolta, "cartelle", return_value=[{"percorso": self.sorg, "modo": "sposta"}]),
+                  patch.object(raccolta, "_destinazione_attuale", return_value=self.lib),
+                  patch.object(raccolta, "_ritmo", return_value=None),
+                  patch.object(raccolta, "controlla_contenuto", return_value=""),
+                  patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "salva_cache"),
+                  patch.object(tmdb, "cerca_film", return_value={"id": 1001}),
+                  patch.object(tmdb, "film_per_rinomina", return_value={"id": 1001, "titolo": "Film Prova", "anno": "2008"}),
+                  patch.object(catalogo, "correzioni", return_value={"conferma": set(), "escludi": set(), "serie": {}, "nomi": {}}),
+                  patch.object(catalogo, "salva_correzioni"),
+                  patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache"),
+                  patch.object(media.analizza_libreria, "film_info", {}, create=True),
+                  patch.object(identificazioni, "leggi", return_value=None),
+                  patch.object(identificazioni, "percorsi_protetti", return_value=set()),
+                  patch.object(identificazioni, "estendi_percorsi_da_tenere", side_effect=set),
+                  patch.object(streaming, "sta_guardando", return_value=False),
+                  patch.object(controllo_file, "_strumento", side_effect=shutil.which)):
+            self.pile.enter_context(p)
+        if os.name != "nt":
+            self.pile.enter_context(patch.object(qualita, "metti_da_parte", side_effect=_isola_finta))
+            self.pile.enter_context(patch.object(pulizia_visti, "recupera_quarantena_windows", side_effect=_recupera_finta))
+
+    def metti(self, modello, percorso):
+        shutil.copyfile(self.modelli[modello], percorso)
+        passato = time.time() - 3600
+        os.utime(percorso, (passato, passato))
+        return percorso
+
+    def prepara(self, nuovo="grande", vecchio="piccolo", est=".mkv"):
+        a = self.metti(vecchio, os.path.join(self.film, self.TITOLO + est))
+        da = self.metti(nuovo, os.path.join(self.sorg, "Film.Prova.2008.1080p.WEB.x264.mkv"))
+        return da, a
+
+    def giro(self):
+        righe = []
+        fatti, dubbi = raccolta.raccogli(self.lib, righe.append, app=self.app)
+        return fatti, dubbi, righe
+
+    def peso(self, modello):
+        return os.path.getsize(self.modelli[modello])
+
+    def quarantena(self):
+        return [os.path.join(r, n) for r, _, nomi in os.walk(self.lib) if ".mycinema-quarantena-" in r
+                for n in nomi if n.endswith((".mkv", ".mp4"))]
+
+    def test_sostituisce_conserva_e_annulla(self):
+        for stesso_disco in (True, False):
+            with self.subTest(stesso_disco=stesso_disco), patch.object(raccolta, "_stesso_disco", return_value=stesso_disco):
+                da, a = self.prepara()
+                fatti, _, righe = self.giro()
+                self.assertEqual(len(fatti), 1, righe)
+                self.assertFalse(os.path.exists(da))
+                self.assertEqual(os.path.getsize(a), self.peso("grande"))
+                self.assertEqual([os.path.getsize(p) for p in self.quarantena()], [self.peso("piccolo")])
+                s = raccolta.stato(strict=True)
+                self.assertFalse(s["sostituzioni"])
+                self.assertEqual(s["diagnostica_trasferimenti"][-1]["motivo"], "sostituita_copia_peggiore")
+                self.assertEqual(raccolta.annulla(s["storico"][-1]), "")
+                self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso("grande"), self.peso("piccolo")))
+                self.assertEqual(self.quarantena(), [])
+                os.remove(raccolta._file_stato())
+
+    def test_spento_o_dubbio_restano_entrambe(self):
+        for perche, nuovo, vecchio, acceso, esito in (
+                ("spento", "grande", "piccolo", False, qualita.MIGLIORE), ("peggiore", "piccolo", "grande", True, qualita.PEGGIORE),
+                ("lingua persa", "solo_eng", "piccolo", True, qualita.DUBBIO)):
+            with self.subTest(perche):
+                self.opzioni["raccolta_migliora"] = acceso
+                da, a = self.prepara(nuovo, vecchio)
+                fatti, dubbi, _ = self.giro()
+                self.assertEqual((fatti, len(dubbi)), ([], 1))
+                self.assertEqual(dubbi[0]["sostituisce"]["esito"], esito, dubbi[0]["motivo"])
+                self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso(nuovo), self.peso(vecchio)))
+                self.assertEqual(self.quarantena(), [])
+                # il «va bene» normale (anche dal telefono) non sostituisce mai
+                self.assertEqual(raccolta.conferma(dubbi[0], app=self.app, log=lambda _: None), [])
+                self.assertEqual(os.path.getsize(a), self.peso(vecchio))
+
+    def test_non_tocca_file_protetti_o_mentre_guardi(self):
+        da, a = self.prepara()
+        pulizia_visti.tieni([a])
+        _, dubbi, _ = self.giro()
+        self.assertIn("scelto di tenere", dubbi[0]["motivo"])
+        pulizia_visti.non_tenere([a])
+        with patch.object(streaming, "sta_guardando", return_value=True):
+            _, dubbi, _ = self.giro()
+            self.assertIn("stai guardando", dubbi[0]["motivo"])
+        # comincia a guardare dopo la decisione: la copia attuale non si muove
+        with patch.object(qualita, "vietato", side_effect=["", "stai guardando qualcosa: riprovo dopo"]):
+            fatti, _, righe = self.giro()
+        self.assertEqual(fatti, [])
+        self.assertTrue(any("stai guardando" in r for r in righe), righe)
+        self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso("grande"), self.peso("piccolo")))
+
+    def test_file_troncato_non_sostituisce(self):
+        da, a = self.prepara()
+        with open(da, "r+b") as f:
+            f.truncate(self.peso("grande") // 2)
+        os.utime(da, (time.time() - 3600,) * 2)
+        fatti, dubbi, _ = self.giro()
+        self.assertEqual(fatti, [])
+        self.assertEqual(os.path.getsize(a), self.peso("piccolo"))
+        self.assertTrue(os.path.exists(da) and dubbi and not self.quarantena())
+        self.assertTrue(qualita.riproducibile(da))
+        self.assertEqual(qualita.riproducibile(a), "")
+
+    def test_pubblicazione_fallita_rimette_la_copia_attuale(self):
+        for stesso_disco in (True, False):
+            for guasto in ({"side_effect": OSError("disco pieno")}, {"return_value": False}):
+                with self.subTest(stesso_disco=stesso_disco, guasto=guasto), \
+                        patch.object(raccolta, "_stesso_disco", return_value=stesso_disco), \
+                        patch.object(raccolta, "_pubblica_senza_sovrascrivere", **guasto):
+                    da, a = self.prepara()
+                    fatti, _, _ = self.giro()
+                    self.assertEqual(fatti, [])
+                    self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso("grande"), self.peso("piccolo")))
+                    self.assertEqual(self.quarantena(), [])
+                    self.assertFalse(raccolta.stato(strict=True)["sostituzioni"])
+        # nessun residuo impedisce di riprovare
+        self.assertEqual(len(self.giro()[0]), 1)
+        self.assertEqual(os.path.getsize(a), self.peso("grande"))
+
+    def test_arresto_a_meta_rimette_la_copia_di_prima(self):
+        class Spento(BaseException):
+            pass
+        da, a = self.prepara()
+
+        def spegni(*_):
+            raise Spento
+        # come se il processo sparisse: né la pubblicazione né il ripristino vengono eseguiti
+        with patch.object(raccolta, "_pubblica_senza_sovrascrivere", side_effect=spegni), \
+                patch.object(qualita, "rimetti", side_effect=spegni), self.assertRaises(Spento):
+            self.giro()
+        self.assertFalse(os.path.exists(a))
+        self.assertTrue(raccolta.stato(strict=True)["sostituzioni"])
+        self.opzioni["raccolta_migliora"] = False
+        self.giro()
+        self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso("grande"), self.peso("piccolo")))
+        self.assertFalse(raccolta.stato(strict=True)["sostituzioni"])
+
+    def test_scelta_a_mano_e_proposta_cambiata(self):
+        self.opzioni["raccolta_migliora"] = False
+        da, a = self.prepara("solo_eng")
+        _, (voce,), _ = self.giro()
+        vecchia = copy.deepcopy(voce)
+        vecchia["revisione"] = "altra"
+        with self.assertRaises(OSError):
+            raccolta.sostituisci(vecchia, app=self.app)
+        self.metti("solo_eng", a)   # la copia in libreria è cambiata dopo aver mostrato la proposta
+        os.utime(a, None)
+        self.assertEqual(raccolta.sostituisci(voce, app=self.app, log=lambda _: None), [])
+        self.assertTrue(os.path.exists(da) and os.path.exists(a) and not self.quarantena())
+        self.metti("piccolo", a)
+        _, (voce,), _ = self.giro()
+        self.assertEqual(len(raccolta.sostituisci(voce, app=self.app, log=lambda _: None)), 1)
+        self.assertEqual(os.path.getsize(a), self.peso("solo_eng"))
+        self.assertEqual([os.path.getsize(p) for p in self.quarantena()], [self.peso("piccolo")])
+
+    def test_altra_estensione_e_doppioni(self):
+        da, a = self.prepara(est=".mp4")   # stesso film, contenitore diverso: non deve nascere un doppione
+        self.assertEqual(len(self.giro()[0]), 1)
+        nuovo = os.path.join(self.film, self.TITOLO + ".mkv")
+        self.assertFalse(os.path.exists(a))
+        self.assertEqual(os.path.getsize(nuovo), self.peso("grande"))
+        self.metti("piccolo", a)
+        diverso = self.metti("piccolo", os.path.join(self.film, "Altro Film (2008).mkv"))
+        terzo = self.metti("solo_eng", os.path.join(self.film, "Film Prova (2008).avi"))
+        self.opzioni["raccolta_migliora"] = False
+        (g,) = qualita.doppioni(self.lib)
+        self.assertEqual({os.path.basename(c["percorso"]): bool(c["superata_da"]) for c in g["copie"]},
+                         {"Film Prova (2008).mkv": False, "Film Prova (2008).mp4": True, "Film Prova (2008).avi": False})
+        self.assertEqual(raccolta.sistema_doppioni(self.lib, app=self.app, log=lambda _: None), [])
+        self.assertTrue(os.path.exists(a))
+        self.opzioni["raccolta_migliora"] = True
+        self.assertEqual(raccolta.sistema_doppioni(self.lib, app=self.app, log=lambda _: None), [a])
+        self.assertTrue(all(os.path.exists(p) for p in (nuovo, diverso, terzo)) and not os.path.exists(a))
+
+    def test_doppione_a_mano_solo_se_resta_una_copia_buona(self):
+        a = self.metti("piccolo", os.path.join(self.film, self.TITOLO + ".mp4"))
+        b = self.metti("grande", os.path.join(self.film, self.TITOLO + ".mkv"))
+        (g,) = qualita.doppioni(self.lib)
+        copia, altra = (next(c for c in g["copie"] if c["percorso"] == p) for p in (a, b))
+        with open(b, "r+b") as f:
+            f.truncate(5000)
+        with self.assertRaises(OSError):
+            qualita.togli_copia(copia, [altra], self.app)
+        self.assertTrue(os.path.exists(a))
+
+    def test_azioni_web_solo_dal_pc_e_confermate(self):
+        pag = Pagine(self.app, SimpleNamespace())
+        for azione in ("raccolta_sostituisci", "doppioni", "doppione_togli"):
+            self.assertFalse(pag.fai({"azione": azione, "conferma": True, "_remoto": True})["ok"])
+        self.assertFalse(pag.fai({"azione": "imposta", "chiave": "raccolta_migliora", "valore": True, "_remoto": True})["ok"])
+        self.assertFalse(pag.fai({"azione": "imposta", "chiave": "raccolta_migliora", "valore": "si"})["ok"])
+        self.assertIs(impostazioni.PREDEFINITE["raccolta_migliora"], False)
+        self.opzioni["raccolta_migliora"] = False
+        da, a = self.prepara()
+        _, (voce,), _ = self.giro()
+        self.assertFalse(pag.a_raccolta_sostituisci({"sorgente": da, "revisione": voce["revisione"]})["ok"])
+        self.assertFalse(pag.a_raccolta_sostituisci({"sorgente": da, "revisione": "x", "conferma": True})["ok"])
+        self.assertEqual(os.path.getsize(a), self.peso("piccolo"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -313,6 +313,10 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
     if indice is None:
         indice = identificazioni.indice_gruppi_serie()
     tolti = 0
+    # A revisioned completion survives an undated negative inventory. Jellyfin
+    # does not supply an authoritative unwatch event with this snapshot.
+    if _revisione_storico(d):
+        return 0
     visti_jellyfin, film_visti = set(), set()
     for voce in attivita.get("visti", []):
         if voce["tipo"] == "episodio" and voce.get("stagione") is not None and voce.get("episodio") is not None:

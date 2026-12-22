@@ -200,6 +200,6 @@ def errori_controlli_impostazioni(dati):
         return ["Impostazioni: sette schede visibili richieste"]
     if any(t.get("altezza", 0) < 40 or t.get("larghezza", 0) < 40 or t.get("utilizzabile") is not True for t in tabs):
         return ["Impostazioni: schede troppo piccole o non utilizzabili"]
-    if any(t.get("raggiungibile") is not True for t in tabs):
+    if any(t.get("raggiungibile") is not True or t.get("puntiHit") != [True] * 5 for t in tabs):
         return ["Impostazioni: schede coperte o non raggiungibili"]
     return []

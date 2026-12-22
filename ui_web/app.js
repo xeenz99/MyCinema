@@ -3551,7 +3551,8 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       "#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info", ".scheda-sfondo", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
       ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
       ".schede button", ".scheda-info .azioni .b", ".impostazioni-tab"];
-    // Test only required settings tabs; restore scroll positions after hit-testing.
+    // Measure five points on selected controls; restore scroll after hit-testing.
+    const controlliHit = new Set([".impostazioni-tab", ".schede button", ".scheda-info .azioni .b", ".scheda-indietro", ".filtri button"]);
     const raggiungibile = (el) => {
       const posizioni = [];
       for (let n = el.parentElement; n; n = n.parentElement)
@@ -3559,9 +3560,10 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       try {
         el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
         const r = el.getBoundingClientRect();
-        const x = r.left + r.width / 2, y = r.top + r.height / 2;
-        const hit = document.elementFromPoint(x, y);
-        return !!hit && (hit === el || el.contains(hit));
+        return [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]].map(([fx,fy]) => {
+          const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+          return !!hit && (hit === el || el.contains(hit));
+        });
       } finally {
         for (const [n, x, y] of posizioni) { n.scrollLeft = x; n.scrollTop = y; }
       }
@@ -3570,11 +3572,13 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
     for (const selettore of selettoriMisurati) {
       misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {
         const r = el.getBoundingClientRect();
+        const puntiHit = controlliHit.has(selettore) ? raggiungibile(el) : null;
         return { larghezza: Math.round(r.width * 10) / 10, altezza: Math.round(r.height * 10) / 10,
           sinistra: Math.round(r.left * 10) / 10, destra: Math.round(r.right * 10) / 10,
           sopra: Math.round(r.top * 10) / 10, sotto: Math.round(r.bottom * 10) / 10,
           font: getComputedStyle(el).fontSize,
-          raggiungibile: selettore !== ".impostazioni-tab" || raggiungibile(el),
+          puntiHit,
+          raggiungibile: puntiHit === null ? null : puntiHit.every(Boolean),
           utilizzabile: !el.disabled && !el.closest("[inert]") && getComputedStyle(el).pointerEvents !== "none" &&
             !Array.from((function*(){ for(let n=el;n;n=n.parentElement) yield n; })()).some(n => Number(getComputedStyle(n).opacity) === 0) };
       });

@@ -1682,6 +1682,8 @@ def _cancella_in_automatico(app, stop=None):
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
                                                          subito=imp.get("cancella_finiti") == "subito")
         voci += pulizia_visti.residui_serie_finite(cartella_media())
+        for voce in voci:
+            voce['identita_file'] = pulizia_visti.identita_file(voce['percorso'])
     except Exception:
         if stop is None or not stop.is_set():
             logging.exception("cancellazione automatica")

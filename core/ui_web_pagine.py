@@ -2249,8 +2249,8 @@ class Pagine:
         from core import pulizia_visti, streaming
         scelti = set(c.get("percorsi") or [])
         voci = [v for v in pulizia_visti.candidati(cartella_media()) if v["percorso"] in scelti]
-        cestino = bool(c.get("cestino", True))
-        impostazioni.imposta("pulizia_cestino", cestino)
+        # Scelta valida solo per questa richiesta: «pulizia_cestino» governa la quarantena automatica.
+        cestino = c.get("cestino", True) is not False
 
         def fn(log):
             log(f"Cancello {len(voci)} file")
@@ -3392,6 +3392,53 @@ class Pagine:
         except (OSError, ValueError, RuntimeError, TypeError):
             return {"ok": False, "errore": lingua.t("settings.history_review_error")}
         return {"ok": True}
+
+    @staticmethod
+    def _quarantena_web(voce):
+        """Voce mostrata: identità come testo, perché JavaScript arrotonda gli interi oltre 2^53."""
+        verificata = voce.get("verificata") is True
+        return {"cartella": voce["cartella"], "verificata": verificata,
+                "origine": voce["origine"] if verificata else "",
+                "peso": gb(voce["dimensione"]) if verificata else "",
+                "identita": [str(x) for x in voce["identita"]] if verificata else []}
+
+    def a_quarantena_elenco(self, c):
+        """Solo dal PC: contiene percorsi locali e precede operazioni distruttive."""
+        from core import pulizia_visti
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        radice = cartella_media()
+        voci = pulizia_visti.inventario_quarantena_windows(radice) if radice else []
+        return {"ok": True, "voci": [self._quarantena_web(v) for v in voci],
+                "totale": gb(sum(v.get("dimensione", 0) for v in voci if v.get("verificata") is True))}
+
+    def a_quarantena_voce(self, c):
+        """Ripristina o elimina una sola voce, esattamente quella mostrata e confermata."""
+        from core import lingua, pulizia_visti
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        rifiuto = {"ok": False, "errore": lingua.t("settings.quarantine_error")}
+        operazione, radice = c.get("operazione"), cartella_media()
+        if c.get("conferma") is not True or operazione not in ("ripristina", "elimina") or not radice:
+            return rifiuto
+        try:
+            # La cartella ricevuta serve solo a scegliere una voce dell'inventario appena riletto.
+            voce = next((v for v in pulizia_visti.inventario_quarantena_windows(radice)
+                         if v.get("verificata") is True and v["cartella"] == c.get("cartella")), None)
+            if voce is None:
+                return rifiuto
+            mostrata = self._quarantena_web(voce)
+            if mostrata["origine"] != c.get("origine") or mostrata["identita"] != c.get("identita"):
+                return rifiuto
+            attesa = (voce["origine"], voce["identita"])
+            if operazione == "elimina":
+                liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=attesa)
+                return {"ok": True, "liberati": gb(liberati)}
+            pulizia_visti.recupera_quarantena_windows(voce["cartella"], attesa=attesa)
+            return {"ok": True}
+        except (OSError, ValueError, TypeError, KeyError):
+            logging.exception("Quarantena: operazione rifiutata")
+            return rifiuto
 
     def a_backup_ora(self, c):
         from core import attivita, backup, coordinatore

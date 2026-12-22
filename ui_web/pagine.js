@@ -413,6 +413,25 @@ function finestraPulizia(p) {
   };
 }
 
+// Solo sul PC: una voce alla volta, con l'identità mostrata rimandata tale e quale al programma.
+async function finestraQuarantena() {
+  const r = await fai("quarantena_elenco");
+  if (!r.ok) return;
+  const righe = r.voci.map((v, i) => `<div class="opzione" style="cursor:default;align-items:center;flex-wrap:wrap"><span class="testo-op" style="overflow-wrap:anywhere">${esc(v.verificata ? v.origine : v.cartella)}<small>${v.verificata ? esc(v.peso) : esc(tr("settings.quarantine_unverified", "Item cannot be verified: no operation allowed"))}</small></span>
+    ${v.verificata ? bp(esc(tr("settings.quarantine_restore", "Restore")), `data-quarantena="ripristina" data-i="${i}"`, "piccolo") + bp(esc(tr("settings.quarantine_delete", "Delete permanently")), `data-quarantena="elimina" data-i="${i}"`, "piccolo") : ""}</div>`).join("");
+  apriModale(tr("settings.quarantine_manage", "Manage quarantine"), `<p class="nota">${esc(tr("settings.quarantine_total", "Verified space used: {size}").replace("{size}", r.totale))}</p>
+    <div id="quarantena-voci">${righe || `<div class="vuoto" style="padding:20px 0">${esc(tr("settings.quarantine_empty", "Quarantine is empty."))}</div>`}</div>`, true);
+  $$("#quarantena-voci [data-quarantena]").forEach((b) => b.onclick = async () => {
+    const v = r.voci[+b.dataset.i], elimina = b.dataset.quarantena === "elimina";
+    const domanda = elimina ? tr("settings.quarantine_delete_confirm", "Permanently delete {file}? It cannot be recovered.") : tr("settings.quarantine_restore_confirm", "Restore {file}?");
+    if (await conferma(domanda.replace("{file}", () => v.origine), elimina ? tr("settings.quarantine_delete", "Delete permanently") : tr("settings.quarantine_restore", "Restore"))) {
+      const esito = await fai("quarantena_voce", { operazione: b.dataset.quarantena, conferma: true, cartella: v.cartella, origine: v.origine, identita: v.identita });
+      if (esito.ok) avviso(elimina ? tr("settings.quarantine_deleted", "Space freed: {size}").replace("{size}", esito.liberati) : tr("settings.quarantine_restored", "Video restored"));
+    }
+    await finestraQuarantena();
+  });
+}
+
 // ================================================================== Da recuperare
 P.da_recuperare = () => apri(async () => {
   if (!ancoraQui("da_recuperare")) return;
@@ -1338,7 +1357,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
-    + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Nel Cestino"), tr("settings.cestino_desc","Acceso: si possono recuperare, ma lo spazio torna libero solo quando svuoti il Cestino. Spento: eliminati subito.")));
+    + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc","Acceso: i video rimossi automaticamente restano recuperabili. Lo spazio si libera solo eliminandoli dalla quarantena. Spento: eliminazione definitiva."))
+    + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Ripristina o elimina definitivamente un video alla volta."), bp(tr("settings.quarantine_manage","Gestisci quarantena"), 'id="b-quarantena"', "piccolo"))));
   const notificheWindows = sez(tr("settings.notifiche_windows","Notifiche di Windows"),
     interr("notifiche", d.notifiche, tr("settings.notifiche_windows","Notifiche di Windows"), tr("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
       + (d.icona ? "" : ` <span style="color:var(--attenzione)">${tr("settings.icona_non_disponibile","L&#39;icona vicino all&#39;orologio non è disponibile in questa installazione.")}</span>`)));
@@ -1479,6 +1499,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       if (r.ok) P.impostazioni("backup");
     } finally { verificaStoricoBtn.disabled = false; }
   };
+  if ($("#b-quarantena")) $("#b-quarantena").onclick = finestraQuarantena;
   const riavvia = $("#b-riavvia-mycinema");
   if (riavvia) riavvia.onclick = async () => {
     if (!(await conferma(tr("settings.restart_app_confirm", "Restart MyCinema now?")))) return;

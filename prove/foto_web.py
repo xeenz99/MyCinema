@@ -632,6 +632,43 @@ def verifica_impostazioni_dom():
         assert storico_interazione.get("discoVisibile"), storico_interazione
         assert storico_interazione.get("chiamate") == [["verifica_storico", {
             "conferma": True, "revisione": 17, "contesto": ["fixture", 2]}]], storico_interazione
+        # Quarantine dialog: synthetic entries only, no real action reaches the server.
+        quarantena = cdp_eval(ws, 202, """(async () => {
+          const faiPrima=fai, confermaPrima=conferma, chiamate=[];
+          let accetta=false;
+          const voce={cartella:'D:/m/.mycinema-quarantena-a',origine:'D:/m/<b>film</b>.mkv',peso:'7 MB',verificata:true,
+            identita:['3','9223372036854775809','7','1766422800123456789','1766422800123456791']};
+          try {
+            fai=async (azione,dati={})=>{
+              if(azione==='quarantena_elenco') return {ok:true,totale:'7 MB',voci:[voce,{cartella:'D:/m/.mycinema-quarantena-b',verificata:false,identita:[]}]};
+              chiamate.push([azione,dati]); return {ok:false};
+            };
+            conferma=async ()=>accetta;
+            await P.impostazioni('pulizia');
+            const b=document.querySelector('#b-quarantena');
+            if(!b) return {errore:'pulsante quarantena assente'};
+            const etichetta=document.querySelector('[data-imposta="pulizia_cestino"]').closest('label').innerText || document.querySelector('[data-imposta="pulizia_cestino"]').closest('label').textContent;
+            await b.onclick();
+            const bottoni=()=>[...document.querySelectorAll('#quarantena-voci [data-quarantena]')];
+            const visibili=bottoni().length===2 && bottoni().every(x=>x.getClientRects().length>0);
+            const sicuro=!document.querySelector('#quarantena-voci b');
+            await bottoni()[1].onclick();
+            const annullato=chiamate.length===0;
+            accetta=true;
+            await bottoni()[1].onclick();
+            await bottoni()[0].onclick();
+            return {visibili,sicuro,annullato,chiamate,identita:voce.identita,
+              semantica:etichetta.includes(tr('settings.cestino')) && !/Cestino|Recycle/.test(etichetta)};
+          } finally {
+            fai=faiPrima; conferma=confermaPrima; chiudiModale();
+            await P.impostazioni('backup');
+          }
+        })()""")
+        assert quarantena and quarantena.get("visibili") and quarantena.get("sicuro"), quarantena
+        assert quarantena.get("annullato") and quarantena.get("semantica"), quarantena
+        assert [(a, d["operazione"], d["conferma"], d["identita"]) for a, d in quarantena["chiamate"]] == [
+            ("quarantena_voce", "elimina", True, quarantena["identita"]),
+            ("quarantena_voce", "ripristina", True, quarantena["identita"])], quarantena
         clic = cdp_eval(ws, 3, """(async () => {
           const input=document.querySelector('#cerca-impostazione');
           if(!input) return {errore:'input ricerca assente'};

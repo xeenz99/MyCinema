@@ -1580,8 +1580,7 @@ class FinestraPulizia(ctk.CTkToplevel):
         sotto.pack(fill="x", padx=20, pady=(0, 14))
         self.cestino = ctk.BooleanVar(value=impostazioni.carica().get("pulizia_cestino", True))
         ctk.CTkCheckBox(sotto, text="Nel Cestino (si possono recuperare)", variable=self.cestino, fg_color=CINEMA,
-                        hover_color=CINEMA_H, border_color=LINE2, text_color=TXT, font=font(12),
-                        command=lambda: impostazioni.imposta("pulizia_cestino", self.cestino.get())).pack(side="left")
+                        hover_color=CINEMA_H, border_color=LINE2, text_color=TXT, font=font(12)).pack(side="left")
         self.b_canc = bottone_c(sotto, "Cancella", self.cancella, width=170)
         self.b_canc.pack(side="right")
         bottone_c(sotto, "Tienili, non chiedere più", self.tieni, primario=False, width=190).pack(side="right", padx=8)

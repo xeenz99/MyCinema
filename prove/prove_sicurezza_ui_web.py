@@ -614,7 +614,69 @@ def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
     return "PIN remoto via loopback, header proxy non falsificabili dalla LAN, Origin ts.net e cookie Secure"
 
 
+def prova_quarantena_solo_dal_pc_e_voce_mostrata():
+    """Quarantena dal desktop web: mai dal telefono, conferma esplicita e identità intera oltre 2^53."""
+    import json
+    from core import pulizia_visti
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    identita = (3, 2 ** 63 + 1, 7, 1766422800123456789, 1766422800123456791)
+    verificata = {"cartella": "D:/media/.mycinema-quarantena-a", "origine": "D:/media/film.mkv",
+                  "dimensione": 7, "identita": identita, "verificata": True}
+    irrisolta = {"cartella": "D:/media/.mycinema-quarantena-b", "verificata": False}
+    assert not {"quarantena_elenco", "quarantena_voce"} & Pagine.DAL_TELEFONO
+    with patch("core.ui_web_pagine.cartella_media", return_value="D:/media"), \
+         patch.object(pulizia_visti, "inventario_quarantena_windows", return_value=[verificata, irrisolta]) as inventario, \
+         patch.object(pulizia_visti, "recupera_quarantena_windows") as recupera, \
+         patch.object(pulizia_visti, "svuota_voce_quarantena_windows", return_value=7) as svuota:
+        for azione in ("quarantena_elenco", "quarantena_voce"):
+            assert not Pagine.fai(p, {"azione": azione, "_remoto": True})["ok"]
+            assert not getattr(p, "a_" + azione)({"_remoto": True})["ok"]   # seconda barriera nel gestore
+        inventario.assert_not_called()
+        elenco = json.loads(json.dumps(Pagine.fai(p, {"azione": "quarantena_elenco"})))
+        assert elenco["ok"] and [v["verificata"] for v in elenco["voci"]] == [True, False]
+        voce = elenco["voci"][0]
+        assert voce["identita"] == [str(x) for x in identita]
+        richiesta = {"azione": "quarantena_voce", "operazione": "elimina", "conferma": True,
+                     **{k: voce[k] for k in ("cartella", "origine", "identita")}}
+        vicina = [str(x) for x in identita[:3]] + [str(identita[3] + 1), str(identita[4])]
+        for modifica in ({"conferma": False}, {"conferma": 1}, {"conferma": None}, {"operazione": "svuota"},
+                         {"operazione": None}, {"cartella": irrisolta["cartella"]}, {"cartella": "D:/altro"},
+                         {"origine": "D:/media/altro.mkv"}, {"identita": vicina}, {"identita": []},
+                         {"identita": list(identita)}):
+            assert not Pagine.fai(p, dict(richiesta, **modifica))["ok"], modifica
+        recupera.assert_not_called()
+        svuota.assert_not_called()
+        attesa = (verificata["origine"], identita)
+        assert Pagine.fai(p, richiesta)["ok"]
+        svuota.assert_called_once_with(verificata["cartella"], conferma=True, attesa=attesa)
+        recupera.assert_not_called()
+        assert Pagine.fai(p, dict(richiesta, operazione="ripristina"))["ok"]
+        recupera.assert_called_once_with(verificata["cartella"], attesa=attesa)
+        svuota.side_effect = OSError("D:/segreto cambiato")
+        r = Pagine.fai(p, richiesta)
+        assert not r["ok"] and "segreto" not in r["errore"]
+    return "quarantena: solo dal PC, solo la voce mostrata e confermata"
+
+
+def prova_scelta_manuale_non_cambia_pulizia_automatica():
+    """Eliminare a mano senza Cestino non deve rendere definitiva anche la pulizia automatica."""
+    from core import pulizia_visti
+    from core.ui_web_pagine import Pagine
+    p = object.__new__(Pagine)
+    p._job = lambda chiave, titolo, fn, poi=None: {"ok": True}
+    with patch("core.ui_web_pagine.cartella_media", return_value="D:/media"), \
+         patch.object(pulizia_visti, "candidati", return_value=[]), \
+         patch("core.ui_web_pagine.impostazioni.imposta") as imposta:
+        for scelta in (True, False):
+            assert Pagine.fai(p, {"azione": "pulizia_cancella", "percorsi": [], "cestino": scelta})["ok"]
+        imposta.assert_not_called()
+    return "pulizia manuale: preferenza automatica invariata"
+
+
 if __name__ == "__main__":
+    print("OK", prova_quarantena_solo_dal_pc_e_voce_mostrata())
+    print("OK", prova_scelta_manuale_non_cambia_pulizia_automatica())
     print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
     print("OK", prova_proxy_tailscale_fidato_solo_su_loopback_telefono())
     print("OK", prova_server_solo_locale_e_chiave())

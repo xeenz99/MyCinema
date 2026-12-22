@@ -1272,5 +1272,11 @@
   "home.mark_failed": "{title}: not saved, try again",
   "home.watch_episode": "Watch {episode}",
   "home.resume_episode": "Resume {episode}",
-  "home.add_to_catch_up": "Add to To Catch Up"
+  "home.add_to_catch_up": "Add to To Catch Up",
+  "home.bell": "Notifications",
+  "home.bell_new": "Notifications, {count} new",
+  "home.bell_unread": "New",
+  "home.bell_empty": "No notifications yet. New arrivals, releases and alerts will appear here.",
+  "home.bell_error": "Notifications unavailable. Try again.",
+  "home.just_now": "Just now"
 }

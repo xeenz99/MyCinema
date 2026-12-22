@@ -95,6 +95,7 @@ _registra(STORICO,
     "core/visti_telefono.py", "prove/prove_visti_telefono.py", "core/statistiche.py",
     "prove/prove_statistiche.py", "prove/prove_riposo_minuti.py")
 _registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py", "core/sonno.py",
+    "core/notifiche_recenti.py", "prove/prove_notifiche_recenti.py",
     "core/attivita.py", "core/osserva.py", "core/pc_leggero.py", "core/coordinatore.py",
     "prove/prove_basso_regime.py", "core/sincronia_sub.py", "core/sottotitoli.py",
     "prove/prove_sottotitoli.py")

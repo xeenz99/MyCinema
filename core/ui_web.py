@@ -818,7 +818,12 @@ class Dati:
                     "jellyfin": jf and bool(streaming.token_disponibile()),
                     "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
                     "caricamento": bool(a.in_corso)}
-        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva())
+        from core import notifiche_recenti
+        try:
+            nuove = notifiche_recenti.non_lette()
+        except Exception:
+            nuove = 0
+        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove)
 
     def richiedi_libreria_episodio(self, ident):
         """Un tentativo su un titolo noto ma non più disponibile richiede una nuova lettura."""

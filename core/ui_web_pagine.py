@@ -1251,6 +1251,17 @@ class Pagine:
                 righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
         return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati)}
 
+    def p_notifiche(self, q):
+        from core import notifiche_recenti
+        return {"voci": notifiche_recenti.elenco()}
+
+    def a_notifiche_lette(self, c):
+        from core import notifiche_recenti
+        try:
+            return {"ok": True, "n": notifiche_recenti.segna_lette(c.get("fino"))}
+        except (OSError, ValueError):
+            return {"ok": False, "errore": "Dati non validi"}
+
     def _aggiorna_tendenze(self):
         """Rilegge le tendenze al massimo ogni 6 ore (10 minuti dopo un errore). True mentre lavora."""
         from core import lingua, tmdb
@@ -2165,7 +2176,7 @@ class Pagine:
         "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_ignora", "controlla",
         "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla", "tel_chiedi_visti",
         "tel_avvia", "tel_ferma", "tel_differenze", "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
-        "esito_riavvio_letto", "imposta", "consigli_scarta", "consigli_ripristina",
+        "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",

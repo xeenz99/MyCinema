@@ -903,7 +903,8 @@ window.addEventListener("load", async () => {
   };
   try {
     if (pc) { document.body.classList.add("cornice"); $("#comandi-finestra").hidden = false; }
-    $("#stato").innerHTML = '<span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
+    $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola live"><span class="punto"></span>Una serie dal titolo davvero molto lungo S01E01 · Samsung TV del salotto</span><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
+    $("#campana-nuove").hidden = false; $("#campana-nuove").textContent = "9+";
     menuTelefono();
     $('#barra a[data-pagina="uscite"]').classList.add("attiva");
     segnaAltro();
@@ -912,13 +913,15 @@ window.addEventListener("load", async () => {
     const visibili = $$("#barra .voci a[data-pagina]").filter(x => x.getClientRects().length).map(x => x.dataset.pagina);
     if (visibili.slice().sort().join() !== attese.slice().sort().join()) errori.push("voci: " + visibili);
     const altro = $("#barra-altro");
-    const zone = attese.map(k => vede($(`#barra a[data-pagina="${k}"]`), k)).concat([vede(altro, "altro"), vede($(".cerca-veloce"), "ricerca")]);
+    const zone = attese.map(k => vede($(`#barra a[data-pagina="${k}"]`), k)).concat([vede(altro, "altro"), vede($(".cerca-veloce"), "ricerca"), vede($("#campana"), "campana")]);
     if (pc) for (const id of ["cf-riduci","cf-ingrandisci","cf-chiudi"]) zone.push(vede($("#" + id), id));
     zone.forEach((r, i) => zone.slice(i + 1).forEach(q => {
       if (r && q && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) errori.push("sovrapposti " + i);
     }));
     if (pc && zone.some(r => r && r.top > 66)) errori.push("menu non in alto");
     if (!pc && zone[0].top < innerHeight / 2) errori.push("menu del telefono non in basso");
+    const casella = $(".cerca-veloce").getBoundingClientRect(), campo = $("#cerca-input").getBoundingClientRect();
+    if (campo.right > casella.right) errori.push("testo della ricerca fuori dal riquadro");
     if ($(".cerca-veloce").getBoundingClientRect().width < 100) errori.push("ricerca troppo stretta");
     if (altro.classList.contains("attiva") === pc) errori.push("sezione attiva segnalata nel posto sbagliato");
     for (const k of $$("#barra a[data-pagina]")) if (!k.querySelector("svg *")) errori.push(k.dataset.pagina + ": senza icona");

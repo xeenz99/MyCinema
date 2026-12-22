@@ -2171,8 +2171,13 @@ html, body { touch-action: pan-x pan-y; }
     background: linear-gradient(90deg, var(--accento), var(--accento-2)); box-shadow: none; }
   #testata { left: calc(var(--fine-menu, 820px) + 16px); right: 0; height: var(--alta); z-index: 31; padding: 0 28px 0 0; transition: none; }
   #testata.scura { background: none; }
-  .cerca-veloce { flex: 0 1 300px; width: auto; min-width: 0; margin-left: auto; height: 42px; }
-  .stato { margin-left: 0; flex: none; }
+  .cerca-veloce { flex: 0 1 300px; width: auto; min-width: 100px; margin-left: auto; height: 42px; overflow: hidden; }
+  .cerca-veloce input { min-width: 0; width: 100%; text-overflow: ellipsis; }
+  /* Con molti avvisi si accorcia lo stato: ricerca, campanella e pulsanti della finestra restano liberi. */
+  .stato { margin-left: 0; flex: 0 1000 auto; min-width: 0; overflow: hidden; }
+  .stato .pillola { flex: none; white-space: nowrap; }
+  .stato .pillola.live { display: block; flex: 0 1 auto; min-width: 60px; max-width: 240px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; }
+  .stato .pillola.live .punto { display: inline-block; margin-right: 8px; vertical-align: middle; }
   body.cornice #testata { padding-right: 160px; }
   .hero { margin-top: 82px; }
 
@@ -2203,3 +2208,27 @@ html, body { touch-action: pan-x pan-y; }
   #testata { left: calc(var(--fine-menu, 360px) + 10px); padding-right: 14px; gap: 10px; }
 }
 @media (min-width: 641px) and (max-width: 860px) { .stato { display: none; } }
+@media (min-width: 641px) and (max-width: 760px) { #barra .logo { display: none; } }
+
+/* ---------------------------------------------------------------- campanella */
+#campana { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--testo); cursor: pointer; }
+#campana:hover, #campana[aria-expanded="true"] { background: rgba(255, 255, 255, .1); }
+#campana[aria-expanded="true"] .ico-p { fill: currentColor; fill-opacity: .26; }
+#campana svg { width: 24px; height: 24px; }
+#campana-nuove { position: absolute; top: 3px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #c2410c; border: 2px solid var(--fondo); color: #fff; font-size: 12px; font-weight: 800; line-height: 15px; text-align: center; }
+#campana-nuove[hidden] { display: none; }
+#pannello-notifiche { position: fixed; z-index: 890; top: 72px; right: 28px; width: min(400px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 96px)); display: flex; flex-direction: column; border-radius: 18px;
+  background: #15151d; border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 24px 70px rgba(0, 0, 0, .7); outline: none; }
+@media (min-width: 641px) { body.cornice #pannello-notifiche { right: 150px; } }
+#pannello-notifiche h2 { margin: 0; padding: 16px 18px 10px; font-size: 18px; }
+.notifiche-corpo { overflow-y: auto; padding: 0 8px 10px; }
+.notifica { display: flex; gap: 12px; padding: 12px 10px; border-radius: 12px; color: var(--testo); text-decoration: none; }
+a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08); }
+.notifica-icona { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: rgba(255, 255, 255, .07); color: var(--tenue); }
+.notifica.nuova .notifica-icona { background: rgba(255, 122, 61, .18); color: var(--accento); }
+.notifica-testi { min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.4; color: var(--tenue); overflow-wrap: anywhere; }
+.notifica-testi b { color: var(--testo); font-size: 14.5px; }
+.notifica-testi small { font-size: 12px; color: var(--debole); }
+.notifica-testi em { font-style: normal; font-weight: 750; color: var(--accento); }
+.notifiche-vuote { margin: 0; padding: 18px 12px 24px; color: var(--tenue); font-size: 14px; line-height: 1.5; text-align: center; }
+@media (max-width: 640px) { #pannello-notifiche { top: calc(66px + env(safe-area-inset-top, 0px)); right: 12px; max-height: calc(100dvh - 160px); } }

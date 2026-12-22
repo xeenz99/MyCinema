@@ -3338,10 +3338,65 @@ async function aggiornaStato() {
       $$("#stato > :not(#pill-agg)").forEach((x) => x.remove());
       $("#stato").insertAdjacentHTML("beforeend", html);
     }
+    window.segnaCampana?.(s.notifiche);
     if (window.controllaAvvisoAggiornamento) controllaAvvisoAggiornamento(s.aggiornamento);
   } catch (e) { /* il programma si sta chiudendo o non risponde */ }
   finally { richiestaStato = false; }
 }
+
+// ------------------------------------------------------------------ campanella
+let NOTIFICHE_APERTE = null;
+function segnaCampana(nuove) {
+  const b = $("#campana"), n = $("#campana-nuove");
+  if (!b || !n) return;
+  const quante = Math.max(0, Number(nuove) || 0);
+  n.hidden = !quante;
+  n.textContent = quante > 9 ? "9+" : String(quante);
+  b.setAttribute("aria-label", quante ? tr("home.bell_new", "Notifications, {count} new").replace("{count}", quante) : tr("home.bell", "Notifications"));
+}
+function quandoNotifica(secondi) {
+  const minuti = Math.round((Date.now() / 1000 - secondi) / 60);
+  if (minuti < 1) return tr("home.just_now", "Just now");
+  const f = new Intl.RelativeTimeFormat(LINGUA_WEB === "en" ? "en" : "it", { numeric: "auto" });
+  return minuti < 60 ? f.format(-minuti, "minute") : minuti < 1440 ? f.format(-Math.round(minuti / 60), "hour") : f.format(-Math.round(minuti / 1440), "day");
+}
+const ICONE_NOTIFICHE = { uscite: "m_calendario", home: "m_arrivi", raccolta: "m_arrivi", telefono: "tel", streaming: "m_tv", impostazioni: "m_scudo" };
+function chiudiNotifiche(fuoco = false) {
+  if (!NOTIFICHE_APERTE) return;
+  NOTIFICHE_APERTE.ascolti.abort(); NOTIFICHE_APERTE.el.remove();
+  NOTIFICHE_APERTE = null;
+  $("#campana").setAttribute("aria-expanded", "false");
+  if (fuoco) $("#campana").focus({ preventScroll: true });
+}
+async function apriNotifiche() {
+  if (NOTIFICHE_APERTE) return chiudiNotifiche(true);
+  const el = document.createElement("div"), ascolti = new AbortController(), opz = { signal: ascolti.signal };
+  el.id = "pannello-notifiche"; el.tabIndex = -1;
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-label", tr("home.bell", "Notifications"));
+  el.innerHTML = `<h2>${esc(tr("home.bell", "Notifications"))}</h2><div class="notifiche-corpo"><div class="rotella" style="width:26px;height:26px;margin:22px auto"></div></div>`;
+  document.body.appendChild(el);
+  NOTIFICHE_APERTE = { el, ascolti };
+  $("#campana").setAttribute("aria-expanded", "true");
+  el.focus({ preventScroll: true });
+  document.addEventListener("pointerdown", ev => { if (!el.contains(ev.target) && !$("#campana").contains(ev.target)) chiudiNotifiche(); }, opz);
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.preventDefault(); chiudiNotifiche(true); } }, opz);
+  window.addEventListener("hashchange", () => chiudiNotifiche(), opz);
+  const corpo = $(".notifiche-corpo", el);
+  let voci;
+  try { voci = (await api("/api/pagina?nome=notifiche")).voci || []; }
+  catch (e) { corpo.innerHTML = `<p class="notifiche-vuote" role="alert">${esc(tr("home.bell_error", "Notifications unavailable. Try again."))}</p>`; return; }
+  if (NOTIFICHE_APERTE?.el !== el) return;
+  corpo.innerHTML = voci.length ? voci.map(v => {
+    const dentro = `<span class="notifica-icona">${ICONE[ICONE_NOTIFICHE[v.pagina.split("/")[0]]] || ICONE.info}</span><span class="notifica-testi"><b>${esc(v.titolo)}</b><span>${esc(v.testo)}</span><small>${v.letta ? "" : `<em>${esc(tr("home.bell_unread", "New"))}</em> · `}${esc(quandoNotifica(v.quando))}</small></span>`;
+    return v.pagina ? `<a class="notifica${v.letta ? "" : " nuova"}" href="#/${esc(v.pagina)}">${dentro}</a>` : `<div class="notifica${v.letta ? "" : " nuova"}">${dentro}</div>`;
+  }).join("") : `<p class="notifiche-vuote">${esc(tr("home.bell_empty", "No notifications yet. New arrivals, releases and alerts will appear here."))}</p>`;
+  // Il collegamento alla pagina già aperta non cambia indirizzo: il pannello va chiuso comunque.
+  corpo.addEventListener("click", ev => { if (ev.target.closest("a")) chiudiNotifiche(); }, opz);
+  if (!voci.some(v => !v.letta)) return;
+  const r = await fai("notifiche_lette", { fino: Math.max(...voci.map(v => v.id)) });
+  if (r.ok) segnaCampana(0);
+}
+$("#campana")?.addEventListener("click", apriNotifiche);
 
 // ------------------------------------------------------------------ navigazione
 function rotta() {

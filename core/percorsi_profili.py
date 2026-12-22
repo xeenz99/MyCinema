@@ -15,7 +15,8 @@ from core import android, profili
 
 def percorso_personale(nome_file, profilo_id=None):
     ammesso = nome_file in {"visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json",
-                            "tel_da_confermare.json", "preferenze.json", "raccolta.json", "sincronizza.json"}
+                            "tel_da_confermare.json", "preferenze.json", "raccolta.json", "sincronizza.json",
+                            "notifiche.json"}
     ammesso = ammesso or bool(re.fullmatch(r"sync_[A-Za-z0-9_-]{1,240}\.json", nome_file))
     if not ammesso:
         raise ValueError("File personale non ammesso.")

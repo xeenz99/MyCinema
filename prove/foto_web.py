@@ -404,6 +404,9 @@ srv.dati.tendenze = [{"id": 5000 + n, "tipo": "film" if n % 2 else "serie", "nom
                       "trama": "Il titolo più seguito della settimana.", "voto": 8.1, "anime": n % 4 == 2, "url": None,
                       "generi": ["Dramma"], "immagine": None,
                       "sfondo": "https://image.tmdb.org/t/p/w1280/finto.jpg"} for n in range(8)]
+from core import notifiche_recenti as _nr  # noqa: E402
+_nr.registra("Raccolta: da controllare", "1 file nuovo aspetta una conferma")
+_nr.registra("Nuovi episodi usciti", "Dark S02E03; Frieren S01E07")
 # ---- telefono: le pagine VERE, chiamate come dal telefono, non devono lasciar uscire segreti o percorsi del PC.
 # Metto valori «trappola» dove le pagine li leggono davvero; prima controllo che sul PC compaiano (altrimenti
 # la prova passerebbe a vuoto), poi che dal telefono non ci siano. Su Windows anche i percorsi della libreria.

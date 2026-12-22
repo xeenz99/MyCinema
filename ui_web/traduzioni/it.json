@@ -1272,5 +1272,11 @@
   "home.mark_failed": "{title}: non salvato, riprova",
   "home.watch_episode": "Guarda {episode}",
   "home.resume_episode": "Riprendi {episode}",
-  "home.add_to_catch_up": "Aggiungi a Da recuperare"
+  "home.add_to_catch_up": "Aggiungi a Da recuperare",
+  "home.bell": "Notifiche",
+  "home.bell_new": "Notifiche, {count} nuove",
+  "home.bell_unread": "Nuova",
+  "home.bell_empty": "Ancora nessuna notifica. Qui troverai nuovi arrivi, uscite e avvisi.",
+  "home.bell_error": "Notifiche non disponibili. Riprova.",
+  "home.just_now": "Adesso"
 }

@@ -809,6 +809,8 @@ class App(ctk.CTk):
             with profili.mantieni_attivo(profilo_notifiche) as attivo:
                 if not attivo or self._chiusura.is_set():
                     return False
+                from core import notifiche_recenti
+                notifiche_recenti.annota(titolo, testo, pagina="home")   # anche con le notifiche di Windows spente
                 if not impostazioni.carica().get("notifiche", True):
                     return True  # disabled channel is not a failed delivery
                 return bool(self.icona and self.icona.attiva and self.icona.notifica(titolo, testo))
@@ -1039,7 +1041,8 @@ class App(ctk.CTk):
     # ---------------------------------------------------------------- sottofondo e notifiche
     def notifica(self, titolo, testo, *, click=None):
         self.stato(f"{titolo}: {testo}")
-        from core import notifiche_tel
+        from core import notifiche_recenti, notifiche_tel
+        notifiche_recenti.annota(titolo, testo)
         notifiche_tel.invia(titolo, testo, stop=self._chiusura, app=self, **({"click": click} if click else {}))   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)

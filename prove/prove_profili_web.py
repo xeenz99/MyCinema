@@ -104,6 +104,66 @@ class ProveProfiliWeb(unittest.TestCase):
         P.a_esito_riavvio_letto(pag, {})
         self.assertIsNone(impostazioni.carica().get("esito_riavvio"))
 
+    def test_f25_06_azione_salvataggio_fallito_e_retry(self):
+        impostazioni.imposta("sfondo", True)
+        percorso = Path(impostazioni._file())
+        originale = percorso.read_bytes()
+        sostituisci = os.replace
+
+        def fallisce_solo_pubblicazione(src, dst):
+            if Path(dst) == percorso:
+                raise OSError("synthetic disk failure")
+            return sostituisci(src, dst)
+
+        richiesta = {"chiave": "sfondo", "valore": False}
+        with patch.object(impostazioni.os, "replace", side_effect=fallisce_solo_pubblicazione):
+            # The HTTP boundary converts an exception to failure; no successful
+            # action response may be generated when publication fails.
+            with self.assertRaisesRegex(OSError, "synthetic disk failure"):
+                P.a_imposta(None, richiesta)
+        self.assertEqual(percorso.read_bytes(), originale)
+        self.assertFalse(Path(str(percorso) + ".tmp").exists())
+        impostazioni._cache.update({"firma": None, "dati": None})
+        self.assertTrue(impostazioni.carica()["sfondo"])
+        self.assertTrue(P.a_imposta(None, richiesta)["ok"])
+        impostazioni._cache.update({"firma": None, "dati": None})
+        self.assertFalse(impostazioni.carica()["sfondo"])
+
+    def test_f25_06_revoca_concorrente_con_preferenze(self):
+        import concurrent.futures
+        import threading
+        impostazioni.imposta("sfondo", True)
+        impostazioni.aggiorna_sessioni_web(lambda _: {"revocata": {"scadenza": 100}})
+        vecchio = impostazioni.carica()
+        partenza = threading.Barrier(2, timeout=5)
+
+        def cambia_preferenza():
+            partenza.wait()
+            return P.a_imposta(None, {"chiave": "sfondo", "valore": False})
+
+        def revoca():
+            partenza.wait()
+            return impostazioni.aggiorna_sessioni_web(lambda _: {"nuova": {"scadenza": 200}})
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            azione = pool.submit(cambia_preferenza)
+            sessioni = pool.submit(revoca)
+            self.assertTrue(azione.result(timeout=10)["ok"])
+            sessioni.result(timeout=10)
+        impostazioni._cache.update({"firma": None, "dati": None})
+        salvate = impostazioni.carica()
+        self.assertFalse(salvate["sfondo"])
+        self.assertEqual(salvate["web_sessioni"], {"nuova": {"scadenza": 200}})
+        # A retry from the earlier settings snapshot cannot restore a revoked session.
+        vecchio["sfondo"] = False
+        vecchio["tema"] = "Chiaro"
+        impostazioni.salva(vecchio)
+        impostazioni._cache.update({"firma": None, "dati": None})
+        salvate = impostazioni.carica()
+        self.assertEqual(salvate["tema"], "Chiaro")
+        self.assertFalse(salvate["sfondo"])
+        self.assertEqual(salvate["web_sessioni"], {"nuova": {"scadenza": 200}})
+
     def test_migrazione_senza_cartella_backup(self):
         pag, passi = self.pagine()
         from core import backup

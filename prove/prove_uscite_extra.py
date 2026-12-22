@@ -226,6 +226,92 @@ function apriModale(t, h) { html = h; }
         self.assertEqual(per_titolo.get("Serie inglese"), "Popolare")
         self.assertEqual(per_titolo.get("Anime giapponese"), "Anime in onda")
 
+    def test_f25_05_rinvio_data_mancante_e_duplicati(self):
+        serie = self._dettaglio(61, "Serie rinviata", episodio=7)
+        assente = self._dettaglio(62, "Data assente")
+        assente["next_episode_to_air"]["air_date"] = None
+        oggi = self._dettaglio(63, "Oggi")
+        oggi["next_episode_to_air"]["air_date"] = fra(0)
+        limite = self._dettaglio(64, "Ultimo giorno")
+        limite["next_episode_to_air"]["air_date"] = fra(30)
+        fuori = self._dettaglio(65, "Fuori finestra")
+        fuori["next_episode_to_air"]["air_date"] = fra(31)
+        ieri = self._dettaglio(66, "Ieri")
+        ieri["next_episode_to_air"]["air_date"] = fra(-1)
+        dati = [serie, serie, assente, oggi, limite, fuori, ieri]
+        prima = self._calcola(dati, consigli=(61, 61))
+        self.assertEqual([(v["tmdb"], v["iso"]) for v in prima],
+                         [(63, fra(0)), (61, fra(2)), (64, fra(30))])
+        serie["next_episode_to_air"]["air_date"] = fra(8)
+        dopo = self._calcola(dati, consigli=(61, 61))
+        rinviata = [v for v in dopo if v["tmdb"] == 61]
+        self.assertEqual(len(rinviata), 1)
+        self.assertEqual((rinviata[0]["iso"], rinviata[0]["st"], rinviata[0]["ep"]),
+                         (fra(8), 1, 7))
+        self.assertNotIn(fra(2), [v["iso"] for v in dopo])
+        serie["next_episode_to_air"].pop("air_date")
+        self.assertEqual([v["tmdb"] for v in self._calcola(dati)], [63, 64])
+
+    def test_f25_05_refresh_fuori_ordine_e_giorno_locale(self):
+        import os
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parents[1] / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        a = js.index("let firmaUscite")
+        b = js.index("function paginaSenzaCartella", a)
+        script = """
+const assert = require("node:assert/strict");
+const DataReale = Date;
+global.Date = class extends DataReale {
+  constructor(...args) { super(...(args.length ? args : ["2026-12-22T10:05:00Z"])); }
+};
+const P = {}, richieste = [], contenuto = {innerHTML:"",scrollTop:0};
+const window = {matchMedia:()=>({matches:false})};
+const document = {documentElement:{lang:"en"}};
+const $ = () => ({addEventListener(){}});
+const $$ = () => [];
+const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
+const IC = {aggiorna:"",piu:""}, TICK = "";
+const bp = () => "", testa = () => "", etic = () => "", immagine = () => "", miniPoster = () => "";
+const sfondoApp = () => {}, ancoraQui = () => true, apri = fn => fn();
+function pagina(nome) { return new Promise(resolve=>richieste.push({nome,resolve})); }
+""" + js[a:b] + """
+function giorno(offset) {
+  const d = new Date();
+  d.setHours(0,0,0,0); d.setDate(d.getDate()+offset);
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+const voce = (offset) => ({id:"serie-61", serie:"Serie rinviata", st:1, ep:7,
+  titolo:"Episodio", iso:giorno(offset), giorni:offset, giorno:Number(giorno(offset).slice(-2))});
+function rispondi(indice, offset) {
+  richieste[indice].resolve({pronta:true,arrivo:[voce(offset)],recenti:[],serie_stato:[]});
+  richieste[indice+1].resolve({attivo:false});
+}
+(async()=>{
+  assert.equal(giorno(0), process.env.TZ === "Pacific/Honolulu" ? "2026-12-22" : "2026-12-23");
+  const vecchia=P.uscite(), nuova=P.uscite();
+  rispondi(2,8); await nuova;
+  const html=contenuto.innerHTML;
+  assert(html.includes('data-apri-giorno="'+giorno(8)+'"'));
+  const celle=html.split('<div class="giorno ');
+  const schede=celle.filter(c=>c.includes('class="g-titolo">Serie rinviata'));
+  assert.equal(schede.length,1);
+  assert(schede[0].includes('data-apri-giorno="'+giorno(8)+'"'));
+  assert(schede[0].includes("S1E7"));
+  rispondi(0,2); await vecchia;
+  assert.equal(contenuto.innerHTML,html);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        for zona in ("Pacific/Honolulu", "Pacific/Kiritimati"):
+            with self.subTest(zona=zona):
+                risultato = subprocess.run([node, "-e", script],
+                                           env={**os.environ, "TZ": zona},
+                                           capture_output=True, text=True, timeout=15)
+                self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_spento(self):
         with mock.patch("core.impostazioni.carica", return_value={"uscite_extra": False}):
             self.assertEqual(ui_web_pagine.Pagine.p_uscite_extra(None, {}), {"attivo": False})

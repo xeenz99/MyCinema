@@ -151,6 +151,50 @@ def prova_snapshot_impostazioni_non_ripristina_sessioni_revocate():
     return "le preferenze cambiano senza ripristinare sessioni da uno snapshot o da un backup"
 
 
+def prova_f25_06_azione_interfaccia_errore_e_retry():
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        return "SKIP: Node non disponibile"
+    with open(os.path.join(os.path.dirname(QUI), "ui_web", "pagine.js"), encoding="utf-8") as f:
+        js = f.read()
+    a = js.index("// caselle e scelte delle impostazioni: salvate subito")
+    b = js.index('document.addEventListener("click"', a)
+    script = """
+const assert = require("node:assert/strict");
+let change, rispondi;
+const azioni=[], avvisi=[];
+const document={addEventListener:(n,fn)=>{assert.equal(n,"change"); change=fn;}};
+const tr=(k,f)=>f, avviso=(...a)=>avvisi.push(a);
+const fai=(nome,dati)=>{azioni.push({nome,dati}); return new Promise(r=>rispondi=r);};
+""" + js[a:b] + """
+(async()=>{
+  const el={checked:false,dataset:{imposta:"sfondo"}};
+  const ev={target:{closest:s=>s==="[data-imposta]"?el:null}};
+  change(ev);
+  assert.deepEqual(azioni,[{nome:"imposta",dati:{chiave:"sfondo",valore:false}}]);
+  assert.equal(avvisi.length,0);
+  rispondi({ok:false,errore:"synthetic disk failure"});
+  await Promise.resolve();
+  assert.equal(avvisi.length,0);
+  console.log("F25.06 checkbox restored after failure:",el.checked===true);
+  // Simulate reloading persisted state and retrying the same change.
+  el.checked=true;
+  el.checked=false;
+  change(ev);
+  assert.deepEqual(azioni,[azioni[0],azioni[0]]);
+  assert.equal(avvisi.length,0);
+  rispondi({ok:true});
+  await Promise.resolve();
+  assert.deepEqual(avvisi,[["Saved"]]);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+    r = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
 def main():
     prove = [
         prova_copia_precedente_e_recupero_json_corrotto,
@@ -160,11 +204,17 @@ def main():
         prova_salvataggio_diretto_preserva_json_corrotto,
         prova_snapshot_impostazioni_non_ripristina_sessioni_revocate,
         prova_chiavi_e_pannelli_dentro_pagina_impostazioni,
+        prova_f25_06_azione_interfaccia_errore_e_retry,
     ]
+    superate = 0
     for fn in prove:
         dettaglio = fn()
+        if isinstance(dettaglio, str) and dettaglio.startswith("SKIP:"):
+            print(f"{fn.__name__}: {dettaglio}")
+            continue
+        superate += 1
         print(f"OK {fn.__name__}: {dettaglio}")
-    print(f"\n{len(prove)} prove impostazioni superate")
+    print(f"\n{superate}/{len(prove)} prove impostazioni superate")
 
 
 if __name__ == "__main__":

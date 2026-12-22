@@ -153,6 +153,21 @@ def prova_telefono_solo_con_sessione_del_pin():
     h.path = "/api/fai"
     h.do_POST()
     assert ricevuti == [{"_remoto": True}]       # Pagine applica l'elenco DAL_TELEFONO
+    # Reconnect with the same cookie after access is revoked: neither a
+    # cached page refresh nor a queued media action may reach the backend.
+    server._sessione_ok = lambda cookie: (cookie or "") in sessioni_valide
+    sessioni_valide.clear()
+    prima_get, prima_post = list(chiamate), list(ricevuti)
+    h.path = "/api/stato"
+    h.do_GET()
+    assert risposte[-1][0] == 403
+    h.path = "/api/fai"
+    corpo = b'{"azione":"riproduci"}'
+    h.headers["Content-Length"] = str(len(corpo))
+    h.rfile = io.BytesIO(corpo)
+    h.do_POST()
+    assert risposte[-1][0] == 403
+    assert chiamate == prima_get and ricevuti == prima_post
     return "telefono: solo sessione del PIN, errori = accesso negato, azioni marcate remote"
 
 

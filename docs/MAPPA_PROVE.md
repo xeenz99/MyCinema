@@ -69,3 +69,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 
 - F25.05: `prove_uscite_extra.py` covers provider date changes/missing dates/window edges and duplicate recommendations, plus real calendar JS reverse-order responses at fixed local dates in two time zones.
 - F25.06: `prove_profili_web.py` checks injected atomic publication failure/retry and concurrent preference/session revocation; `prove_impostazioni.py` exercises the real UI change handler for failure/retry, logging checkbox rollback as diagnostic. Backend CI pending.
+
+- F25.07: sicurezza_ui_web reconnect with revoked cookie, GET/POST denied. F25.08: backup post-preflight ENOSPC and previous backup preservation. Execution pending.

@@ -796,6 +796,33 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                     backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
                 copia.assert_not_called()
 
+    def test_f25_08_spazio_esaurito_dopo_preflight(self):
+        import errno
+        with tempfile.TemporaryDirectory() as base:
+            src = Path(base, "dati")
+            dst = Path(base, "backup")
+            src.mkdir()
+            (src / "stato.json").write_text("{}", encoding="utf-8")
+            with mock.patch.object(backup.android, "cartella_dati", return_value=str(src)), \
+                 mock.patch.object(backup, "destinazione", return_value=str(dst)), \
+                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
+                 mock.patch.object(backup, "_valida_volume_backup_beta"):
+                precedente = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
+                prima = {str(p.relative_to(dst)): p.read_bytes()
+                         for p in dst.rglob("*") if p.is_file()}
+                self.assertTrue(prima)
+                spazio = type("Spazio", (), {"total": 10**12, "used": 0, "free": 10**12})()
+                with mock.patch.object(backup.shutil, "disk_usage", return_value=spazio), \
+                     mock.patch.object(backup, "_copia_cartella",
+                                       side_effect=OSError(errno.ENOSPC, "synthetic disk full")) as copia:
+                    with self.assertRaises((OSError, RuntimeError)):
+                        backup.fai_pre_beta("1.7.8", "1.8.0-beta.2", log=lambda *_: None)
+                    copia.assert_called()
+                self.assertEqual({str(p.relative_to(dst)): p.read_bytes()
+                                  for p in dst.rglob("*") if p.is_file()}, prima)
+                self.assertEqual(len(backup.elenco()), 1)
+                self.assertEqual((src / "stato.json").read_text(encoding="utf-8"), "{}")
+
     def test_ripristino_backup_beta_verifica_hash_prima_di_toccare_dati_attivi(self):
         with tempfile.TemporaryDirectory() as base:
             destinazione = os.path.join(base, "backup")

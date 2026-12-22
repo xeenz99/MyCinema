@@ -124,13 +124,6 @@ def cartella_dati(profilo_id=None):
     return percorso
 
 
-def percorso_dati(nome_file, profilo_id=None):
-    """Restituisce il percorso di un file personale, senza consentire percorsi arbitrari."""
-    if not isinstance(nome_file, str) or not nome_file or os.path.basename(nome_file) != nome_file:
-        raise ValueError("Nome file profilo non valido.")
-    return os.path.join(cartella_dati(profilo_id), nome_file)
-
-
 def elenco():
     return carica()["profili"]
 

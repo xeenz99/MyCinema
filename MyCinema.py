@@ -355,7 +355,7 @@ class PaginaSincronizza(ctk.CTkFrame):
                     ciclo_vita.programma(w, stop, 0, lambda: (esito.configure(text="✓ Collegato via Wi-Fi!", text_color=ACC),
                                            w.after(1500, w.destroy)))
                 except Exception as exc:
-                    ciclo_vita.programma(w, stop, 0, lambda: esito.configure(text=f"Errore: {exc}", text_color=BAD))
+                    ciclo_vita.programma(w, stop, 0, lambda exc=exc: esito.configure(text=f"Errore: {exc}", text_color=BAD))
             ciclo_vita.avvia_thread(self.app, stop, lavora, nome="associa-telefono-wifi")
         bottone(w, "Associa e collega", vai, width=200).pack(pady=(0, 16))
 
@@ -837,7 +837,7 @@ class App(ctk.CTk):
             try:
                 if self._chiusura.is_set():
                     return
-                from core import attivita, impostazioni as _imp, streaming as _st
+                from core import attivita, streaming as _st
                 if not _st.token_disponibile():
                     return
                 with coordinatore.lavoro("Jellyfin: controllo dove sono le sigle", self, self._chiusura) as lav:
@@ -1453,7 +1453,7 @@ class App(ctk.CTk):
                     self._avvia_aggiornamento(cmd)
                 except Exception as exc:
                     logging.exception("aggiornamento")
-                    self.after(0, lambda: (stato.configure(text=f"Errore: {exc}", text_color=BAD),
+                    self.after(0, lambda exc=exc: (stato.configure(text=f"Errore: {exc}", text_color=BAD),
                                            b_si.configure(state="normal", text="Riprova")))
             ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="installazione-manuale")
 

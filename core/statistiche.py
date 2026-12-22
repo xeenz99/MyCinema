@@ -5,7 +5,7 @@ import datetime as dt
 import os
 import shutil
 
-from core import catalogo, visti
+from core import visti
 
 
 def _dimensioni(cartella):

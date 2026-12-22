@@ -5,7 +5,6 @@ import logging
 import os
 import posixpath
 import re
-import secrets
 import threading
 import time
 import urllib.error

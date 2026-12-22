@@ -1,5 +1,6 @@
 """Pagina Impostazioni."""
 
+import logging
 import os
 import subprocess
 import sys
@@ -429,7 +430,8 @@ class PaginaImpostazioni(ctk.CTkFrame):
             visti.risolvi_conflitto_inventario(conferma=True,
                                               revisione=d["revisione_storico"], contesto=contesto)
             messagebox.showinfo("MyCinema", lingua.t("settings.history_review_clear"))
-        except Exception as exc:
+        except Exception:
+            logging.exception("verifica dello storico")
             messagebox.showerror("MyCinema", lingua.t("settings.history_review_error"))
 
     def _backup_ora(self):

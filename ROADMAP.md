@@ -147,7 +147,7 @@ Retain unrelated prior beta.23 scope (Windows PiP/WebView2 fallback, iPhone full
 - [P2.16 TV descriptions](ROADMAP-DETTAGLI-19-12-2026.md#p216--descrizioni-episodi-jellyfin-leggibili-su-tv-intervento-aggiuntivo).
 - [Stable requirements/user decisions](ROADMAP-DETTAGLI-19-12-2026.md#necessario-per-la-180-stabile), including guided setup, multiprofile, simultaneous playback.
 - [Validated development test selection](ROADMAP-DETTAGLI-19-12-2026.md#selezione-delle-prove-di-sviluppo---completata-18122026).
-- [History through beta.19](docs/archivio/ROADMAP-fino-a-beta19.md).
+- [History through beta.19](https://github.com/xeenz99/MyCinema/blob/01246d2c8d50733cd30ee12f5c1ec0431df0ce4c/docs/archivio/ROADMAP-fino-a-beta19.md).
 
 - Session 3 technical closure: [mandatory Android APK CI 50690518638](https://github.com/xeenz99/MyCinema/actions/runs/50690518638) SUCCESS on 5fb3434 (documentation-only successor to b39752a). Compilation, signing step and artifact upload passed; MyCinema-Android artifact 17391752806 exists. Official final apksigner verification and physical acceptance remain pending. Next V: session 4, compact detail header/back button and backdrop quality; then seasons, watched scroll and alternate numbering presentation. No merge or release.
 

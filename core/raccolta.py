@@ -19,7 +19,7 @@ import stat
 import threading
 import time
 
-from core import (attivita, analisi_video, android, catalogo, identificazioni, impostazioni, media, percorsi_profili,
+from core import (attivita, analisi_video, catalogo, identificazioni, impostazioni, media, percorsi_profili,
                   pulizia_visti, qualita, tmdb)
 
 # file ancora in scaricamento (qBittorrent, browser, uTorrent, Transmission…)

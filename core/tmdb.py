@@ -20,7 +20,6 @@ API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
 DURATA = 12 * 3600
 DURATA_VERIFICA = 3600  # Refresh missing metadata at most hourly, not on every observer tick.
-LINGUA = "it-IT"
 
 
 def episodi_pubblicati_per_stagione(scheda, oggi=None):
@@ -137,10 +136,6 @@ def prova_chiave(k):
         return chiama("/configuration", durata=0, k=k.strip(), language="en-US") is not None
     except RuntimeError:
         return False
-
-
-def _norm(s):
-    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
 
 def _anime(d):

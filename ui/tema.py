@@ -21,10 +21,8 @@ PRIM = ("#d9481f", "#ff7a45")       # colore del marchio (arancione cinema): pul
 PRIM_H = ("#bf3d17", "#f2672f")
 PRIM_T = ("#ffffff", "#ffffff")     # testo sui pulsanti principali
 ACC = ("#13996a", "#3ddc97")        # verde: tutto bene / da tenere
-ACC_H = ("#0f8058", "#2fbf81")
 WARN = ("#c7700f", "#ffb347")
 BAD = ("#d93b41", "#ff6b6b")
-CARD_SEL = ("#e9ecff", "#1b2140")   # elemento selezionato
 CINEMA = ("#d9481f", "#ff7a45")     # colore della parte «Cinema» (film, serie e anime)
 CINEMA_H = ("#bf3d17", "#f2672f")
 CINEMA_SEL = ("#fdeee8", "#2a1a14")
@@ -124,13 +122,6 @@ def campo(master, **kw):
     return ctk.CTkEntry(master, **kw)
 
 
-def casella(master, testo, variabile, colore_on=PRIM, **kw):
-    return ctk.CTkCheckBox(master, text=testo, variable=variabile, font=kw.pop("font", font(12)),
-                           fg_color=colore_on, hover_color=colore_on, checkmark_color="#ffffff",
-                           border_color=LINE2, text_color=TXT, corner_radius=5,
-                           checkbox_width=kw.pop("checkbox_width", 19), checkbox_height=kw.pop("checkbox_height", 19), **kw)
-
-
 def interruttore(master, testo, variabile, **kw):
     kw.setdefault("switch_width", 46)
     kw.setdefault("switch_height", 24)
@@ -204,22 +195,6 @@ def intestazione(master, titolo, sottotitolo=None, icona=None):
     return Intestazione(master, titolo, sottotitolo, icona)
 
 
-def riga_esito(master, colore_esito, titolo, testo="", destra=None, wrap=720):
-    """Riquadro di un controllo: pallino colorato, titolo, spiegazione. Restituisce (riquadro, colonna_destra)."""
-    f = card(master, corner_radius=12)
-    ctk.CTkFrame(f, width=10, height=10, corner_radius=5, fg_color=colore_esito).pack(side="left", padx=(16, 12))
-    t = ctk.CTkFrame(f, fg_color="transparent")
-    t.pack(side="left", fill="x", expand=True, pady=10)
-    ctk.CTkLabel(t, text=titolo, font=font(13, True), text_color=TXT, anchor="w", justify="left",
-                 wraplength=wrap).pack(anchor="w")
-    if testo:
-        ctk.CTkLabel(t, text=testo, font=font(12), text_color=DIM, anchor="w", wraplength=wrap,
-                     justify="left").pack(anchor="w")
-    dx = ctk.CTkFrame(f, fg_color="transparent", width=1, height=1)
-    dx.pack(side="right", padx=12)
-    return f, dx
-
-
 def vuoto(master, icona, titolo, testo=""):
     """Stato vuoto al centro di un'area: icona grande, titolo, spiegazione."""
     f = ctk.CTkFrame(master, fg_color="transparent")
@@ -231,99 +206,8 @@ def vuoto(master, icona, titolo, testo=""):
     return f
 
 
-def tessera(master, titolo, valore, sotto="", c=None):
-    """Riquadro con un numero grande (es. «Libero 120 GB»)."""
-    f = card(master)
-    ctk.CTkLabel(f, text=titolo, font=font(12), text_color=DIM, anchor="w").pack(anchor="w", padx=16, pady=(12, 0))
-    v = ctk.CTkLabel(f, text=valore, font=font(21, True), text_color=c or TXT, anchor="w")
-    v.pack(anchor="w", padx=16)
-    s = ctk.CTkLabel(f, text=sotto, font=font(11), text_color=DIM, anchor="w")
-    s.pack(anchor="w", padx=16, pady=(0, 12))
-    f.valore, f.sotto = v, s
-    return f
-
-
 def colore_voto(voto):
     return ACC if voto >= 75 else WARN if voto >= 50 else BAD
-
-
-class Anello(ctk.CTkCanvas):
-    """Punteggio dentro un anello che si riempie (0-100)."""
-
-    def __init__(self, master, voto=0, lato=104, spessore=9, sottotitolo="su 100"):
-        super().__init__(master, width=lato, height=lato, highlightthickness=0, bd=0)
-        self.lato, self.spessore, self.voto, self.sottotitolo = lato, spessore, voto, sottotitolo
-        self._sfondo = CARD
-        al_cambio_tema(self.ridisegna)
-        self.ridisegna()
-
-    def imposta(self, voto, sfondo=None):
-        self.voto = voto
-        if sfondo is not None:
-            self._sfondo = sfondo
-        self.ridisegna()
-
-    def ridisegna(self):
-        if not self.winfo_exists():
-            return
-        self.delete("all")
-        l, s = self.lato, self.spessore
-        self.configure(bg=colore(self._sfondo))
-        c = colore(colore_voto(self.voto))
-        self.create_oval(s, s, l - s, l - s, outline=colore(CARD2), width=s)
-        if self.voto > 0:
-            self.create_arc(s, s, l - s, l - s, start=90, extent=-3.6 * min(self.voto, 99.9),
-                            style="arc", outline=c, width=s)
-        self.create_text(l / 2, l / 2 - 6, text=str(self.voto), fill=c, font=(FAMIGLIA, int(l * .24), "bold"))
-        self.create_text(l / 2, l / 2 + l * .19, text=self.sottotitolo, fill=colore(DIM), font=(FAMIGLIA, 9))
-
-
-class Grafico(ctk.CTkCanvas):
-    """Grafico a linee degli ultimi valori (temperature, carico). serie: {nome: (colore, [valori])}."""
-
-    def __init__(self, master, altezza=170, massimo=100, unita="", **kw):
-        super().__init__(master, height=altezza, highlightthickness=0, bd=0, **kw)
-        self.massimo, self.unita, self.serie = massimo, unita, {}
-        self.bind("<Configure>", lambda e: self.ridisegna())
-        al_cambio_tema(self.ridisegna)
-
-    def imposta(self, serie, massimo=None):
-        self.serie = serie
-        if massimo:
-            self.massimo = massimo
-        self.ridisegna()
-
-    def ridisegna(self):
-        if not self.winfo_exists():
-            return
-        self.delete("all")
-        self.configure(bg=colore(CARD))
-        w, h = max(self.winfo_width(), 50), max(self.winfo_height(), 50)
-        sx, dx, su, giu = 40, 10, 10, 18
-        for i in range(5):
-            y = su + (h - su - giu) * i / 4
-            self.create_line(sx, y, w - dx, y, fill=colore(LINE))
-            self.create_text(sx - 8, y, text=f"{self.massimo * (4 - i) / 4:.0f}", anchor="e",
-                             fill=colore(DIM), font=(FAMIGLIA, 8))
-        self.create_text(w - dx, h - 4, text="adesso", anchor="se", fill=colore(DIM), font=(FAMIGLIA, 8))
-        self.create_text(sx, h - 4, text="5 minuti fa", anchor="sw", fill=colore(DIM), font=(FAMIGLIA, 8))
-        punti_max = 150
-        for nome, (c, valori) in self.serie.items():
-            v = [x for x in valori[-punti_max:]]
-            if len(v) < 2:
-                continue
-            passo = (w - sx - dx) / (punti_max - 1)
-            x0 = w - dx - passo * (len(v) - 1)
-            pts = []
-            for i, val in enumerate(v):
-                if val is None:
-                    continue
-                y = su + (h - su - giu) * (1 - min(max(val, 0), self.massimo) / self.massimo)
-                pts += [x0 + passo * i, y]
-            if len(pts) >= 4:
-                area = [pts[0], h - giu] + pts + [pts[-2], h - giu]
-                self.create_polygon(*area, fill=colore(tinta(c, .14)), outline="")
-                self.create_line(*pts, fill=colore(c), width=2, smooth=True)
 
 
 def suggerimento(widget, testo_fn, ritardo=450):

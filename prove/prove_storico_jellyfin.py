@@ -65,6 +65,33 @@ class ProveStoricoJellyfin(unittest.TestCase):
             self.assertEqual(streaming.visti_ai_titoli_di_coda(attivita), 0)
             richiesta.assert_not_called()
 
+    def test_film_sostituito_resta_visto_se_jellyfin_lo_crede_nuovo(self):
+        import json
+        import os
+        import tempfile
+        from core import catalogo, raccolta
+        with tempfile.TemporaryDirectory() as d:
+            nuovo, altro = os.path.join(d, "Film (2008).mkv"), os.path.join(d, "Altro (2009).mkv")
+            stato = os.path.join(d, "raccolta.json")
+            with open(stato, "w", encoding="utf-8") as f:
+                json.dump({"storico": [{"a": nuovo, "sostituito": {"origine": "x", "cartella": "y"}}, {"a": altro}]}, f)
+
+            def giro(percorso, titolo, anno, revisione=None):
+                k = catalogo.chiave(titolo)
+                dati = {"serie": {}, "film": {k: {"nome": titolo, "anno": anno, "data": "2026-12-01"}}, "tolti": {}}
+                if revisione:
+                    dati["revisione_storico"] = revisione
+                visti._tolti_da_jellyfin(dati, {"visti": [], "non_visti": [
+                    {"tipo": "film", "titolo": titolo, "anno": anno, "percorso": percorso, "ultima_visione": None}]}, {})
+                return k in dati["film"], bool(dati.get("conflitto_inventario"))
+            with patch.object(raccolta, "_file_stato", return_value=stato):
+                self.assertEqual(giro(nuovo, "Film", 2008), (True, False))
+                self.assertEqual(giro(nuovo, "Film", 2008, 1), (True, False))
+                self.assertEqual(giro(altro, "Altro", 2009), (False, False))   # tolto davvero da Jellyfin: come prima
+                with open(stato, "w", encoding="utf-8") as f:
+                    f.write("rovinato")
+                self.assertEqual(giro(nuovo, "Film", 2008), (False, False))
+
     def test_rilettura_dopo_marcatura_soltanto_se_jellyfin_conferma(self):
         from unittest.mock import Mock
         from types import SimpleNamespace

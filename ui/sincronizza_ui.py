@@ -11,7 +11,7 @@ import customtkinter as ctk
 from core import catalogo, ciclo_vita, sincronizza
 from core.ciclo_vita import programma
 from ui import tema
-from ui.tema import ACC, CARD, CARD2, DIM, LINE2, PRIM, TXT, WARN, bottone, campo, card, etichetta, font, sezione
+from ui.tema import ACC, CARD, CARD2, DIM, LINE2, PRIM, TXT, WARN, bottone, campo, etichetta, font
 
 APP = "MyCinema"
 RADICE = "/sdcard"

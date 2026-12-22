@@ -16,9 +16,8 @@ import urllib.request
 import zipfile
 
 URL_PLATFORM_TOOLS = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
-CARTELLE_FOTO = ["/sdcard/DCIM", "/sdcard/Pictures", "/sdcard/Movies",
-                 "/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images",
-                 "/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video"]
+
+
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -323,24 +322,6 @@ def diagnostica(seriale, log=print):
 
 
 # =========================================================================== importazione foto
-def importa_foto(seriale, destinazione, log=print):
-    """Copia DCIM, Pictures, Movies e i media di WhatsApp nella cartella scelta."""
-    os.makedirs(destinazione, exist_ok=True)
-    copiate = 0
-    for cartella in CARTELLE_FOTO:
-        esiste = shell(f'[ -d "{cartella}" ] && echo si', seriale).strip() == "si"
-        if not esiste:
-            continue
-        log(f"Copio {cartella} … (può richiedere parecchi minuti)")
-        out = adb("pull", "-a", cartella, destinazione, seriale=seriale, timeout=6 * 3600)
-        m = re.search(r"(\d+) files? pulled", out)
-        n = int(m.group(1)) if m else 0
-        copiate += n
-        log(f"  {n} file copiati")
-    log(f"Importazione completata: {copiate} file in {destinazione}")
-    return copiate
-
-
 # =========================================================================== collegamento Wi-Fi (debug wireless)
 def id_stabile(seriale, stop=None):
     """Lo stesso telefono ha un seriale diverso via cavo e via Wi-Fi: questo invece non cambia."""

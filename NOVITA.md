@@ -1,4 +1,53 @@
-# Novità della versione 1.8.0-beta.24
+# Novità della versione 1.8.0-beta.25
+
+## Novità
+
+- **Home rinnovata:** titoli del momento in apertura, "Continua a guardare" con il punto esatto di ripresa, menu in alto sul PC, icone nuove. Le schede non lampeggiano quando cambia qualcosa.
+- **Campanella:** conserva le ultime notifiche, anche quelle già sparite da Windows o dal telefono.
+- **Menu dei tre puntini:** segna come visto con Annulla, ricomincia, guarda sulla TV, episodio successivo, proteggi dalla pulizia.
+- **Stagioni:** un solo selettore, con avanzamento, anno e numero di episodi, anche per le serie che non hai.
+- **Ricerca e generi:** risultati online divisi in Film, Anime e Serie TV; filtri per genere nelle tre sezioni.
+- **Calendario:** si apre subito, serie divise per stato (in corso, in attesa, concluse), più giorni visibili sul telefono.
+- **Telefono:** la notifica di riproduzione mostra titolo, copertina e barra, con avanti, indietro ed episodio successivo.
+- **Raccolta, film che hai già:** confronto tra le due copie, "Sostituisci…", ricerca dei doppioni. La scelta automatica è spenta finché non la accendi.
+- **Quarantena:** i video tolti si ripristinano o si eliminano uno alla volta dalle Impostazioni.
+
+## Correzioni
+
+- Pulizia automatica più prudente: non tocca un film ripristinato, protetto o che stai riguardando.
+- Il conflitto tra i visti di MyCinema e Jellyfin si risolve scegliendo cosa tenere, e non torna da solo.
+- I film con il nome in due lingue, come "L'Incredibile Hulk - The Incredible Hulk", vengono riconosciuti.
+- Attività: una riga per ogni trasferimento, barra che arriva in fondo solo a lavoro finito, errori non più segnati come riusciti.
+- La finestra affiancata a metà schermo mostra tutti i comandi del player.
+- L'avviso "Il PC non risponde" non finisce più sotto la barra di ricerca.
+- Nella grafica classica gli errori di collegamento a Jellyfin e al telefono ora mostrano il messaggio giusto.
+- La rinomina di un titolo corretto a mano non si blocca più se Jellyfin non è installato.
+
+## COSA PROVARE
+
+Tieni spente la pulizia automatica e la scelta automatica della copia migliore finché non hai finito questo elenco.
+
+1. **PC**: apri la Home e guarda qualcosa per qualche minuto. Al ritorno la scheda deve avere il punto giusto, senza lampeggi e nella stessa posizione.
+2. **PC**: affianca la finestra a sinistra e a destra e controlla che i comandi del player si vedano tutti.
+3. **PC**: apri una serie con molte stagioni, cambia stagione, usa i tre puntini e poi Annulla.
+4. **PC**: in Raccolta controlla che Hulk venga riconosciuto e resti una scheda sola. Sposta un file da un disco all'altro: una riga sola in Attività.
+5. **PC**: premi "Cerca doppioni", confronta i due file di Captain America, mettine uno in quarantena e poi ripristinalo da Impostazioni › Pulizia e spazio.
+6. **PC**: sostituisci un film con "Sostituisci…", poi annulla dall'elenco degli ultimi arrivi. Jellyfin deve mostrare un solo film, ancora visto.
+7. **PC**: ricomincia un film già visto e chiudilo a metà. Deve restare visto e non comparire tra quelli da cancellare.
+8. **PC**: apri il Calendario e controlla lo stato delle serie che segui.
+9. **Telefono**: durante la riproduzione usa la notifica e la schermata di blocco: titolo, copertina, barra, 10 secondi, episodio successivo, ritorno dal riquadro.
+10. **Telefono**: apri il Calendario e scorri i giorni. Poi spegni il PC e guarda dove compare l'avviso.
+11. **TV**: controlla che visti e punto di ripresa siano gli stessi di MyCinema.
+
+## Problemi noti
+
+- La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Il confronto tra copie vale solo per i film, non per gli episodi.
+- Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
+- "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
+- La ricerca online mostra al massimo 20 risultati alla volta.
+
+## Novità della versione 1.8.0-beta.24
 
 Candidata sostitutiva della beta.23 non pubblicata; nessuna nuova funzionalità.
 
@@ -35,7 +84,7 @@ Solo dopo autorizzazione, disponibilità della candidata e backup verificato. No
 
 Il collaudo fisico resta aperto, inclusi sfarfallio intermittente, sospensione PiP e ricezione delle notifiche. Metadati assenti o ambigui richiedono revisione. Un'interruzione tra accettazione esterna e conferma persistente della notifica può ancora causare duplicazione; non è dimostrata la durabilità dopo perdita improvvisa di alimentazione. Nessuna nuova funzionalità dei lotti successivi introdotta.
 
-# Novità della versione 1.8.0-beta.22
+## Novità della versione 1.8.0-beta.22
 
 ## Correzioni
 
@@ -223,7 +272,7 @@ Il caso domestico intermittente di seek/ripresa e il recupero dei visti di L’a
 
 ---
 
-# Novità della versione 1.8.0-beta.16
+## Novità della versione 1.8.0-beta.16
 
 ## Novità
 

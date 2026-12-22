@@ -390,7 +390,6 @@ def _isola_windows_bloccato(percorso, identita, *, ripristino=None):
     La quarantena conserva nome e directory originali nel manifesto.
     Non invia ancora al Cestino: il recupero deve restare possibile.
     """
-    import msvcrt
     import tempfile
     from ctypes import wintypes
     k = ctypes.WinDLL("kernel32", use_last_error=True)

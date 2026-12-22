@@ -122,8 +122,3 @@ def accedi(stop=None):
             except OSError:
                 pass
         lettore.join(timeout=1)
-
-
-def indirizzo_jellyfin(porta=8096):
-    s = stato()
-    return f"http://{s['ip']}:{porta}" if s.get("ip") else None

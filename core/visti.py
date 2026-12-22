@@ -342,6 +342,18 @@ def in_corso_di_nuovo(d, nome, st=None, ep=None):
     return _ep(st, ep) in (rivisti.get("serie") or {}).get(k, [])
 
 
+def _film_sostituiti():
+    """Percorsi dei film che la Raccolta ha cambiato con una copia migliore. Jellyfin può vederli come film nuovi,
+    mai guardati: non è una smentita. Letto senza il blocco della Raccolta, che si scrive in modo atomico."""
+    from core import raccolta
+    try:
+        with open(raccolta._file_stato(), encoding="utf-8") as f:
+            storico = json.load(f).get("storico") or []
+        return {os.path.normcase(os.path.abspath(o["a"])) for o in storico if o.get("sostituito") and o.get("a")}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return set()
+
+
 def _tolti_da_jellyfin(d, attivita, indice=None):
     """Toglie i visti che Jellyfin ora segna «da vedere» (li hai tolti dalla TV o dal telefono).
     Solo quelli arrivati da Jellyfin: quelli segnati a mano restano. Restituisce quanti ne ha tolti."""
@@ -391,6 +403,9 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
             if k not in film_visti and k in d["film"] and d["film"][k].get("data") not in DA_MANO:
+                if (_istante(v.get("ultima_visione")) is None and v.get("percorso")
+                        and os.path.normcase(os.path.abspath(v["percorso"])) in _film_sostituiti()):
+                    continue
                 anno_storico = d["film"][k].get("anno")
                 anno_inventario = v.get("anno")
                 if anno_storico is not None and (
@@ -662,12 +677,6 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
             else:
                 return 0
         return nuovi
-
-
-def quanti_per_serie(d=None):
-    """{chiave serie: numero di episodi visti} (serve ai consigli: pesa di più quello che guardi davvero)."""
-    d = d or carica()
-    return {k: len(v.get("episodi", {})) for k, v in d["serie"].items()}
 
 
 _nomi_doppi = {}   # chiave del titolo ufficiale -> chiavi dei nomi «italiano - inglese» dello stesso file

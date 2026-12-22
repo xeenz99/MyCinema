@@ -433,7 +433,7 @@ def guarda_su(app, percorso, widget=None):
         try:
             disp = streaming.dispositivi_jellyfin()
         except Exception as exc:
-            return app.after(0, lambda: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
+            return app.after(0, lambda exc=exc: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
         app.after(0, lambda: _menu_dispositivi(app, disp, percorso, widget))
     ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="riproduzione-su-dispositivo")
 
@@ -451,7 +451,7 @@ def _menu_dispositivi(app, disp, percorso, widget):
                 streaming.riproduci_su(d["sessione"], percorso)
                 app.stato(f"▶ Parte su {d['nome']}: {os.path.basename(percorso)}")
             except Exception as exc:
-                app.after(0, lambda: messagebox.showerror(APP, f"Non sono riuscito ad avviarlo: {exc}"))
+                app.after(0, lambda exc=exc: messagebox.showerror(APP, f"Non sono riuscito ad avviarlo: {exc}"))
         ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="avvio-su-dispositivo")
     menu = tk.Menu(app, tearoff=0)
     for d in disp:
@@ -653,7 +653,7 @@ class PaginaLibreria(ctk.CTkFrame):
             try:
                 disp = [d for d in streaming.dispositivi_jellyfin() if d["sessione"] != x["sessione"]]
             except Exception as exc:
-                return self.after(0, lambda: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
+                return self.after(0, lambda exc=exc: messagebox.showinfo(APP, f"Jellyfin non risponde: {exc}"))
 
             def menu():
                 if not disp:
@@ -3041,7 +3041,7 @@ class PaginaStreaming(ctk.CTkFrame):
 
     # ------------------------------------------------------------------ Fuori casa (Tailscale)
     def _mostra_fuori(self, st):
-        from core import fuori_casa, streaming
+        from core import streaming
         self._dove = self.aree["Fuori casa"]
         fc = st.get("tailscale") or {}
         etichetta(self._dove, "Guarda i tuoi film dal telefono anche fuori casa, come se fossi nel Wi-Fi di casa. Si usa "
@@ -3251,7 +3251,7 @@ class PaginaStreaming(ctk.CTkFrame):
             except InterruptedError:
                 return
             except Exception as exc:
-                ciclo_vita.programma(fin, stop, 0, lambda: stato.configure(text=f"Non riesco a leggerlo: {exc}"))
+                ciclo_vita.programma(fin, stop, 0, lambda exc=exc: stato.configure(text=f"Non riesco a leggerlo: {exc}"))
         ciclo_vita.avvia_thread(self.app, stop, lavora, nome="leggi-precisione-sigle")
 
     def extra(self):

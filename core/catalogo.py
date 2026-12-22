@@ -11,7 +11,6 @@ I sottotitoli seguono il loro video (anche con la lingua: .ita.srt). I file non 
 import collections
 import json
 import os
-import posixpath
 import re
 
 VIDEO = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".ts", ".webm", ".mpg", ".mpeg", ".flv", ".3gp"}
@@ -104,15 +103,6 @@ def _sicuro(nome):
 def stagione_da_cartella(nome):
     m = RE_CARTELLA_STAGIONE.search(_spazi(nome))
     return int(m.group(1)) if m else None
-
-
-def nome_da_cartella_stagione(nome):
-    """«Breaking Bad S02» -> «Breaking Bad»; «Stagione 2» -> ''."""
-    t = _spazi(_togli_parentesi(nome))
-    m = RE_CARTELLA_STAGIONE.search(t)
-    if m:
-        t = t[:m.start()]
-    return pulisci(t)
 
 
 def analizza(rel):
@@ -244,7 +234,6 @@ def _scrivi_json_atomico(percorso, dati):
 
 
 def salva_correzioni(c):
-    import json
     _scrivi_json_atomico(_file_correzioni(),
                          {"serie": c["serie"], "escludi": sorted(c["escludi"]),
                           "conferma": sorted(c["conferma"])})
@@ -390,22 +379,6 @@ def controlla_online(nomi_serie):
     return out
 
 
-def riassunto(mappa):
-    """Per l'anteprima: {serie: {stagione: n_episodi}}, n_film, n_invariati."""
-    serie = collections.defaultdict(collections.Counter)
-    film = invariati = 0
-    for vecchio, nuovo in mappa.items():
-        parti = nuovo.split("/")
-        if vecchio == nuovo:
-            invariati += 1
-        elif parti[0] in (CARTELLA_SERIE, CARTELLA_ANIME) and len(parti) >= 4:
-            if os.path.splitext(parti[-1])[1].lower() in VIDEO:
-                serie[parti[1]][parti[2]] += 1
-        elif parti[0] == CARTELLA_FILM and os.path.splitext(parti[-1])[1].lower() in VIDEO:
-            film += 1
-    return {k: dict(sorted(v.items())) for k, v in sorted(serie.items())}, film, invariati
-
-
 def applica_a_locali(locali, titoli=True, cartella=None, online=False):
     """Trasforma l'elenco dei file del PC ({rel: (dim, percorso)}) con i nomi nuovi, per la sincronizzazione.
     Usa solo i nomi verificati («sicuri» o confermati): i file dubbi mantengono il loro nome."""
@@ -500,7 +473,3 @@ def annulla_riordino(cartella, log=print):
     log(f"Rimessi {n} file com'erano." + (f" {len(bloccati)} file sono aperti in un altro programma: chiudilo e "
                                           "premi di nuovo «Annulla il riordino del PC»." if bloccati else ""))
     return n
-
-
-def posix_join(*parti):
-    return posixpath.join(*parti)

@@ -1,5 +1,12 @@
 # Registro delle modifiche
 
+## 1.8.0-beta.25 — in preparazione
+
+- Home, stagioni, ricerca, generi, calendario e notifica del telefono rinnovati; campanella e menu delle schede.
+- Raccolta: confronto delle copie di un film, sostituzione recuperabile, doppioni, nomi in due lingue, una riga per trasferimento.
+- Sicurezza dei dati: quarantena gestibile, protezione dei film ripristinati o riguardati, conflitti dello storico risolvibili.
+- Tolti codice, stili, testi e documenti non più usati. [Cosa provare](NOVITA.md).
+
 ## 1.8.0-beta.23 — candidata non pubblicata
 
 - Player, PiP Windows, Home e schede serie: stabilizzazione del collaudo beta.22 e protezione degli aggiornamenti obsoleti.

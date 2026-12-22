@@ -111,6 +111,32 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertEqual(self.registro, {"large.bin", "small.bin"})
         self.assertFalse(pending)
 
+    def test_f25_12_poco_spazio_copia_prima_le_priorita_e_lascia_la_riserva(self):
+        gb = 1024 ** 3
+        file = {"grande.bin": (6, "g"), "dopo.bin": (5, "d"), "prossimo.bin": (5, "p"), "piccolo.bin": (2, "s")}
+        ordine = ["prossimo.bin", "grande.bin", "dopo.bin", "piccolo.bin"]
+        righe = []
+
+        def giro(libero):
+            self.copia.reset_mock()
+            self.registro.clear()
+            righe.clear()
+            with patch.object(sincronizza, "elenco_locale", return_value=file), \
+                 patch.object(sincronizza, "elenco_remoto", return_value={}), \
+                 patch.object(sincronizza, "spazio_libero", return_value=libero), \
+                 patch("core.telefono_scelta.scegli", return_value=(set(file), ordine)), \
+                 patch.object(sincronizza, "_dimensione_remota", side_effect=OSError("fine prova")):
+                r = sincronizza.sincronizza("simulato", "pc", "/prova", log=righe.append, controlla_altrove=False,
+                                            prossimi=3)
+            return r["non_ci_stanno"], {c.args[1] for c in self.copia.call_args_list}
+        # 8 byte oltre la riserva di 1 GB: il prossimo da vedere (5) e il piccolo (2); mai i più grandi per primi
+        self.assertEqual(giro(gb + 8), (["grande.bin", "dopo.bin"], {"p", "s"}))
+        self.assertTrue(any("grande.bin" in r and "spazio" in r for r in righe), righe)
+        # sotto la riserva non parte nessuna copia e il registro non cambia
+        self.assertEqual(giro(gb), (["prossimo.bin", "grande.bin", "dopo.bin", "piccolo.bin"], set()))
+        self.assertFalse(self.registro)
+        self.assertEqual(giro(gb + 18)[0], [])
+
     def test_copia_corta_non_sostituisce_il_file(self):
         self.dimensione.return_value = 7
         self.assertEqual(self.avvia()["copiati"], 0)

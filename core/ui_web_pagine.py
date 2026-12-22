@@ -1645,7 +1645,6 @@ class Pagine:
         except Exception:
             logging.exception("lettura risorse Centro controllo server")
             risorse = None
-        imp = impostazioni.carica()
         token_configurato = bool(streaming.token_disponibile())
         diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
         rete = _riepilogo_rete(self.streaming_stato)
@@ -1669,7 +1668,6 @@ class Pagine:
 
         def fn(log):
             log("Controllo PC, Jellyfin e scheda di rete")
-            imp = impostazioni.carica()
             tok = streaming.token_attivo()
 
             def leggero():
@@ -3049,7 +3047,7 @@ class Pagine:
             vecchia = impostazioni.carica().get("tel_chiedi_visto", True)
             impostazioni.imposta("tel_chiedi_visto", True)
             try:
-                n = visti_telefono.chiedi(da_chiedere)
+                visti_telefono.chiedi(da_chiedere)
             finally:
                 impostazioni.imposta("tel_chiedi_visto", vecchia)
             return (f"Inviate le notifiche per {len(da_chiedere)} video: quando ne finisci uno tocca il suo «✓»."

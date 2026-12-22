@@ -2,8 +2,6 @@
 stesso); mentre guardi qualcosa MyCinema la ferma e la fa ripartire dopo."""
 import logging
 
-from core import impostazioni
-
 OGNI_ORE_SCANSIONE = 6               # Jellyfin: scansione completa della libreria ogni 6 ore
 _ORA = 36_000_000_000                # un'ora in «tick» di Jellyfin
 

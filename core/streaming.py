@@ -1045,15 +1045,6 @@ def schermo_intero_attivo():
         return False
 
 
-def pacchetto_risveglio(mac, broadcast="255.255.255.255"):
-    """Manda il «pacchetto magico» che accende/sveglia un PC (per provare da un altro PC)."""
-    m = bytes.fromhex(mac.replace("-", "").replace(":", ""))
-    dati = b"\xff" * 6 + m * 16
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        s.sendto(dati, (broadcast, 9))
-
-
 # --------------------------------------------------------------------------- Jellyfin: cosa hai guardato
 def _id_utente(token):
     """Verifica l’account Jellyfin del profilo che ha avviato la richiesta."""
@@ -1179,7 +1170,7 @@ def salva_progressi_rinomina(mappa):
     """I dati di visione vengono letti prima dello spostamento, per tutti gli utenti del server."""
     from core import identificazioni
     if not token_disponibile():
-        if in_esecuzione() or installato():
+        if in_esecuzione() or percorso_jellyfin():
             raise RuntimeError("Non è possibile leggere i progressi di Jellyfin")
         return []
     tok = _token()

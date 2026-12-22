@@ -727,6 +727,15 @@ class ProveIdentificazione(unittest.TestCase):
             visti.segna_film(film[0][0], False, 2008)
             self.assertFalse(visti.film_visto(storia, film[0][0]))
 
+    def test_rinomina_con_jellyfin_spento_o_assente(self):
+        with patch.object(streaming, "token_disponibile", return_value=False), \
+                patch.object(streaming, "in_esecuzione", return_value=None):
+            with patch.object(streaming, "percorso_jellyfin", return_value=None):
+                self.assertEqual(streaming.salva_progressi_rinomina([]), [])   # senza Jellyfin non c'è niente da salvare
+            with patch.object(streaming, "percorso_jellyfin", return_value="jellyfin.exe"), \
+                    self.assertRaisesRegex(RuntimeError, "progressi"):
+                streaming.salva_progressi_rinomina([])
+
     def test_ricerca_manuale_per_id_e_anno_mostra_stagioni(self):
         film = ("Titolo", 2013, str(self.radice / "Titolo (2013).mp4"))
         app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=[film]))

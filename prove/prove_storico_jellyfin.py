@@ -689,5 +689,34 @@ class ProveRegistroIndipendente(unittest.TestCase):
                 self.assertEqual(locale.read_bytes(), prima)
 
 
+
+    def test_scritture_obsolete_e_backup_indisponibile(self):
+        from pathlib import Path
+        from copy import deepcopy
+        vecchio = visti.carica()
+        visti.segna_film("Fixture", True, 2008)
+        corrente = visti.carica()
+        locale = Path(visti._file())
+        copia = Path(visti._registro_indipendente(self.a))
+        prima = locale.read_bytes(), copia.read_bytes()
+        senza = deepcopy(corrente)
+        senza.pop("revisione_storico")
+        for dati in (vecchio, senza):
+            with self.assertRaises(ValueError):
+                visti.salva(dati)
+            self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+        with patch("core.backup.destinazione", return_value=""):
+            with self.assertRaises(RuntimeError):
+                visti.carica(rigorosa=True)
+            with self.assertRaises(RuntimeError):
+                visti.salva(corrente)
+        self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+        copia.unlink()
+        with self.assertRaises(ValueError):
+            visti.carica()
+        self.assertFalse(copia.exists())
+        self.assertEqual(locale.read_bytes(), prima[0])
+
+
 if __name__ == "__main__":
     unittest.main()

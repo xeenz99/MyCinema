@@ -25,7 +25,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - 24.03: Jellyfin resume requests are limited to the 12 most recent items per profile, so older partial episodes beyond that limit have no bar.
 
 ## Blockers/unknowns
-- None for session 2. Local PC/worktree not accessed. No unpublished commits.
+- Session 2 waits for the owner's screenshot of the approved Home 2.0 design: repository and history contain no image or specification. No session 2 code written. Decided: TMDB trending and library trending in separate rows; online titles must be marked as not on the PC. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
 Session 2 Home 2.0: read approved scope in ROADMAP.md, inventory existing Home tests, then implement preserving focus, scroll, accessibility and P2.05. No release.

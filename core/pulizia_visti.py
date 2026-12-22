@@ -321,6 +321,27 @@ def _isola_windows(percorso, identita):
             os.close(fd)
 
 
+def recupera_quarantena_windows(cartella):
+    """Ripristino esplicito, senza sovrascrivere un file apparso nel frattempo."""
+    if os.name != "nt":
+        raise OSError("Recupero disponibile solo su Windows")
+    cartella = os.path.abspath(cartella)
+    with open(os.path.join(cartella, "manifesto.json"), encoding="utf-8") as f:
+        m = json.load(f)
+    origine = m["origine"]
+    destinazione = m["destinazione"]
+    if (not os.path.basename(cartella).startswith(".mycinema-quarantena-")
+            or os.path.dirname(cartella) != os.path.dirname(origine)
+            or destinazione != os.path.join(cartella, os.path.basename(origine))):
+        raise OSError("Manifesto non coerente")
+    attuale = identita_file(destinazione)
+    if attuale[:4] != tuple(m["identita"])[:4]:
+        raise OSError("File in quarantena non corrispondente")
+    # Su Windows rename non sostituisce una destinazione esistente.
+    os.rename(destinazione, origine)
+    return origine
+
+
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []

@@ -7,7 +7,7 @@ import webbrowser
 
 import customtkinter as ctk
 
-from core import aggiornamenti, android, ciclo_vita, impostazioni, sfondo
+from core import aggiornamenti, android, ciclo_vita, impostazioni, sfondo, lingua
 from core.versione import VERSIONE
 from ui import tema
 from ui.tema import DIM, TXT, bottone, card, etichetta, interruttore, schede, sezione
@@ -352,7 +352,7 @@ class PaginaImpostazioni(ctk.CTkFrame):
         bottone(dx, "Ripristina solo un profilo…", self._backup_ripristina_profilo,
                 primario=False, width=190, height=28).pack(pady=(5, 0))
 
-        bottone(dx, "Verifica storico…", self._verifica_storico, primario=False,
+        bottone(dx, lingua.t("settings.history_review"), self._verifica_storico, primario=False,
                 width=190, height=28).pack(pady=(5, 0))
 
     def _verifica_storico(self):
@@ -362,18 +362,16 @@ class PaginaImpostazioni(ctk.CTkFrame):
             contesto = profili.contesto_attivo()
             d = visti.carica(rigorosa=True)
             if not d.get("conflitto_inventario"):
-                return messagebox.showinfo("MyCinema", "Nessun conflitto dello storico registrato.")
+                return messagebox.showinfo("MyCinema", lingua.t("settings.history_review_clear"))
             if not messagebox.askyesno(
-                    "MyCinema", "La cancellazione automatica è sospesa per dati Jellyfin contraddittori.\n\n"
-                    "Controlla lo storico e i file in Jellyfin e MyCinema. "
-                    "Hai completato la verifica e vuoi riabilitare la cancellazione automatica?",
+                    "MyCinema", lingua.t("settings.history_review_conflict") + "\n\n" + lingua.t("settings.history_review_confirm"),
                     default="no"):
                 return
             visti.risolvi_conflitto_inventario(conferma=True,
                                               revisione=d["revisione_storico"], contesto=contesto)
-            messagebox.showinfo("MyCinema", "Conferma registrata. Un nuovo conflitto sospenderà nuovamente la pulizia.")
+            messagebox.showinfo("MyCinema", lingua.t("settings.history_review_clear"))
         except Exception as exc:
-            messagebox.showerror("MyCinema", f"Verifica storico non riuscita: {exc}")
+            messagebox.showerror("MyCinema", lingua.t("settings.history_review_error"))
 
     def _backup_ora(self):
         from core import attivita, backup, coordinatore

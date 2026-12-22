@@ -1851,6 +1851,16 @@ class Pagine:
             for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
                       "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
+        else:
+            from core import visti, profili
+            try:
+                contesto = profili.contesto_attivo()
+                storico = visti.carica(rigorosa=True)
+                d["verifica_storico"] = {"conflitto": bool(storico.get("conflitto_inventario")),
+                                         "revisione": storico.get("revisione_storico", 0),
+                                         "contesto": list(contesto)}
+            except (OSError, ValueError, RuntimeError, TypeError):
+                d["verifica_storico"] = {"errore": True}
         return d
 
     def _impostazioni(self, q):
@@ -3365,6 +3375,20 @@ class Pagine:
             self.app.after(500, esegui)
             return f"Torno alla versione {st['precedente']}: MyCinema si riapre da solo"
         return self._job("ritorno", f"Torno alla versione {st['precedente']}", fn)
+
+    def a_verifica_storico(self, c):
+        from core import visti, lingua
+        if c.get("_remoto") or c.get("conferma") is not True:
+            return {"ok": False, "errore": lingua.t("settings.history_review_error")}
+        revisione, contesto = c.get("revisione"), c.get("contesto")
+        if type(revisione) is not int or not isinstance(contesto, list) or len(contesto) != 2:
+            return {"ok": False, "errore": lingua.t("settings.history_review_error")}
+        try:
+            visti.risolvi_conflitto_inventario(conferma=True, revisione=revisione,
+                                               contesto=tuple(contesto))
+        except (OSError, ValueError, RuntimeError, TypeError):
+            return {"ok": False, "errore": lingua.t("settings.history_review_error")}
+        return {"ok": True}
 
     def a_backup_ora(self, c):
         from core import attivita, backup, coordinatore

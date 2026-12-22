@@ -2142,3 +2142,60 @@ html, body { touch-action: pan-x pan-y; }
   .cc-menu { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .card-continua { transition: none; } }
+
+/* ---------------------------------------------------------------- PC: menu in alto */
+@media (min-width: 641px) {
+  :root, body.menu-fisso { --barra: 0px; --alta: 66px; }
+  #barra, #barra:hover, #barra:has(:focus-visible), body.menu-fisso #barra, body.menu-fisso #barra:hover {
+    inset: 0 0 auto 0; width: 100%; height: var(--alta); flex-direction: row; align-items: center; gap: 18px; padding: 0 28px; overflow: visible;
+    background: rgba(9, 9, 14, .94); border-right: 0; border-bottom: 1px solid var(--bordo); box-shadow: none; transition: none;
+  }
+  #barra .testo, #barra a span, #barra button span { opacity: 1; }
+  #barra .logo { padding: 0; min-height: 0; gap: 10px; flex: none; }
+  #barra .logo .testo { font-size: 21px; }
+  #barra .voci { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 4px; height: 100%; overflow: visible; }
+  #barra .voci > a:not(.voce-principale, .voce-pc), #barra .separatore, #barra .basso { display: none; }
+  #barra .voci > a, #barra .voci #barra-altro {
+    position: relative; display: inline-flex; align-items: center; gap: 9px; height: 100%; min-height: 0; min-width: 44px; padding: 0 13px; border: 0; border-radius: 0;
+    background: none; color: var(--tenue); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; justify-content: center; }
+  #barra .voci > a:hover, #barra .voci #barra-altro:hover { background: none; color: var(--testo); }
+  #barra .voci > a.attiva, #barra .voci #barra-altro.attiva, #barra .voci #barra-altro[aria-expanded="true"] { background: none; color: var(--testo); }
+  #barra .voci > a.attiva svg, #barra-altro.attiva svg { color: var(--accento); }
+  #barra-altro svg { fill: currentColor; stroke: none; }
+  #barra .voci > a.attiva::before, #barra-altro.attiva::before {
+    content: ""; position: absolute; left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, var(--accento), var(--accento-2)); box-shadow: none; }
+  #testata { left: calc(var(--fine-menu, 820px) + 16px); right: 0; height: var(--alta); z-index: 31; padding: 0 28px 0 0; transition: none; }
+  #testata.scura { background: none; }
+  .cerca-veloce { flex: 0 1 300px; width: auto; min-width: 0; margin-left: auto; height: 42px; }
+  .stato { margin-left: 0; flex: none; }
+  body.cornice #testata { padding-right: 160px; }
+  .hero { margin-top: 82px; }
+
+  #foglio-altro:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 29; }
+  .foglio-velo { position: absolute; inset: 0; }
+  .foglio-maniglia { display: none; }
+  .foglio-corpo { position: absolute; top: calc(var(--alta) + 6px); left: var(--sinistra-altro, 8px); width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - var(--alta) - 20px); overflow-y: auto;
+    padding: 8px; border-radius: 16px; background: #15151d; border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 24px 70px rgba(0, 0, 0, .7); }
+  .foglio-titolo { margin: 10px 12px 4px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
+  .foglio-titolo.foglio-vuoto { height: 1px; margin: 8px 12px; background: var(--bordo); }
+  .foglio-griglia { display: flex; flex-direction: column; gap: 2px; }
+  .foglio-griglia a { display: flex; align-items: center; gap: 13px; min-height: 42px; padding: 0 12px; border-radius: 10px; color: var(--testo); font-size: 14.5px; font-weight: 600; }
+  .foglio-griglia a[data-pagina-foglio="uscite"] { display: none; }
+  .foglio-griglia a:hover, .foglio-griglia a:focus-visible { background: rgba(255, 255, 255, .09); }
+  .foglio-griglia a.attiva { background: rgba(255, 122, 61, .16); }
+  .foglio-griglia a.attiva svg { color: var(--accento); }
+  .foglio-griglia svg { width: 21px; height: 21px; }
+}
+/* Meno spazio: prima spariscono le icone, poi i nomi (resta l'etichetta per tastiera e lettori di schermo). */
+@media (min-width: 1101px) and (max-width: 1380px) {
+  #barra .voci > a svg, #barra-altro svg { display: none; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  #barra, #barra:hover, #barra:has(:focus-visible) { padding: 0 14px; gap: 8px; }
+  #barra .logo .testo { display: none; }
+  #barra .voci > a, #barra .voci #barra-altro { padding: 0 11px; }
+  #barra .voci > a span, #barra-altro span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #testata { left: calc(var(--fine-menu, 360px) + 10px); padding-right: 14px; gap: 10px; }
+}
+@media (min-width: 641px) and (max-width: 860px) { .stato { display: none; } }

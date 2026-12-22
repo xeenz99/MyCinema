@@ -24,7 +24,7 @@ async function caricaLinguaWeb() {
     const chiudiModale = $("#modale .b-chiudi");
     if (chiudiModale) chiudiModale.setAttribute("aria-label", tr("web.chiudi", "Close"));
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
-      "Scopri":"menu.scopri","Uscite":"menu.uscite","Da recuperare":"menu.da_recuperare",
+      "Scopri":"menu.scopri","Calendario":"menu.uscite","Da recuperare":"menu.da_recuperare",
       "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
       "Cinema in tasca":"menu.cinema_in_tasca","Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
       "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
@@ -3462,6 +3462,11 @@ async function avviaCornice(tentativi = 20) {
   $("#bordo-alto").addEventListener("mousedown", (ev) => { if (ev.button === 0) f.bordo_alto(); });
   // I badge dentro #stato sono trascinabili; la ricerca e gli altri controlli non lo sono (punto catturato subito).
   const testata = $("#testata");
+  // Anche lo spazio vuoto del menu in alto sposta la finestra; le voci restano semplici link.
+  $("#barra").addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || !(ev.target instanceof Element) || ev.target.closest("a, button")) return;
+    if (ev.detail >= 2) f.ingrandisci().then(icona); else f.trascina();
+  });
   testata.addEventListener("mousedown", (ev) => {
     if (ev.button !== 0 || !(ev.target === testata || (ev.target instanceof Element && ev.target.closest("#stato")))) return;
     if (ev.detail >= 2) f.ingrandisci().then(icona); else f.trascina();
@@ -3543,10 +3548,18 @@ async function proponiHttps() {
 // Cinque voci chiare con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello
 // con tutte le altre pagine divise per gruppo, Impostazioni compresa.
 const VOCI_PRINCIPALI = new Set(["home", "serie", "anime", "film"]);
+// Sul PC il menu è in alto e mostra anche il Calendario; tutto il resto sta in «Altro».
+const menuInAlto = () => matchMedia("(min-width: 641px)").matches;
+// La ricerca comincia dove finisce il menu, qualunque siano lingua, caratteri e larghezza.
+function misuraMenu() {
+  const voci = $("#barra .voci");
+  if (voci) document.documentElement.style.setProperty("--fine-menu", Math.ceil(voci.getBoundingClientRect().right) + "px");
+}
 function menuTelefono() {
   const barra = $("#barra");
   if (!barra || $("#barra-altro")) return;
   $$("#barra .voci a[data-pagina]").forEach((a) => { if (VOCI_PRINCIPALI.has(a.dataset.pagina)) a.classList.add("voce-principale"); });
+  $('#barra a[data-pagina="uscite"]')?.classList.add("voce-pc");
   const altro = document.createElement("button");
   altro.type = "button";
   altro.id = "barra-altro";
@@ -3576,10 +3589,24 @@ function menuTelefono() {
   const bIndirizzo = $("[data-cambia-indirizzo]", foglio);
   if (bIndirizzo) bIndirizzo.onclick = () => android("cambiaIndirizzo");
   const chiudi = () => { foglio.hidden = true; altro.setAttribute("aria-expanded", "false"); };
-  altro.onclick = () => { const apri = foglio.hidden; foglio.hidden = !apri; altro.setAttribute("aria-expanded", String(apri)); };
+  altro.onclick = () => {
+    const apri = foglio.hidden;
+    foglio.hidden = !apri; altro.setAttribute("aria-expanded", String(apri));
+    if (!apri || !menuInAlto()) return;
+    const r = altro.getBoundingClientRect(), pannello = $(".foglio-corpo", foglio);
+    pannello.style.setProperty("--sinistra-altro", Math.max(8, Math.min(r.left, innerWidth - pannello.offsetWidth - 8)) + "px");
+    $$("a", foglio).find(a => a.offsetParent)?.focus({ preventScroll: true });
+  };
   foglio.addEventListener("click", (e) => { if (e.target.closest("[data-chiudi-foglio], a")) chiudi(); });
   window.addEventListener("hashchange", chiudi);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !foglio.hidden) chiudi(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !foglio.hidden) { chiudi(); if (menuInAlto()) altro.focus(); } });
+  foglio.addEventListener("focusout", (e) => { if (menuInAlto() && e.relatedTarget && !foglio.contains(e.relatedTarget) && e.relatedTarget !== altro) chiudi(); });
+  misuraMenu();
+  if ("ResizeObserver" in window && !window.osservaMenu) {
+    window.osservaMenu = new ResizeObserver(misuraMenu);
+    window.osservaMenu.observe($(".voci", barra));
+    window.addEventListener("resize", misuraMenu);
+  }
   // Trascinando il pannello verso il basso si chiude (dalla maniglia, o dal contenuto quando è in cima).
   const corpo = $(".foglio-corpo", foglio);
   let trascina = null;
@@ -3623,7 +3650,7 @@ function segnaAltro() {
   const altro = $("#barra-altro");
   if (!altro) return;
   const attiva = $("#barra a[data-pagina].attiva");
-  const fuori = !!attiva && !VOCI_PRINCIPALI.has(attiva.dataset.pagina);
+  const fuori = !!attiva && !VOCI_PRINCIPALI.has(attiva.dataset.pagina) && !(attiva.dataset.pagina === "uscite" && menuInAlto());
   altro.classList.toggle("attiva", fuori);
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }

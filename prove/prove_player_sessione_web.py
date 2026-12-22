@@ -871,6 +871,92 @@ window.addEventListener("load", async () => { try {
         self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout,
                       risultato.stdout[risultato.stdout.find('<pre id="esito"'):][:600] + risultato.stderr[-800:])
 
+    def test_menu_in_alto_su_pc_e_in_basso_sul_telefono_dom_reale(self):
+        """Actual page, CSS and menu code at desktop, snapped and phone widths, with native window buttons."""
+        import glob
+        import json
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        web = Path(__file__).resolve().parents[1] / "ui_web"
+        app = (web / "app.js").read_text(encoding="utf-8")
+        a = app.index("const VOCI_PRINCIPALI = new Set(")
+        codice = app[a:app.index("if (!contenitoreMisuraMobile()) setInterval(aggiornaStato", a)]
+        interno = (web / "index.html").read_text(encoding="utf-8")
+        interno = interno.replace('<link rel="stylesheet" href="/app.css">', "<style>" + (web / "app.css").read_text(encoding="utf-8") + "</style>")
+        self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
+        interno = interno.replace('<script src="/pagine.js"></script>', "").replace('<script src="/app.js"></script>', "<script>" + """
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const tr = (k,f) => f, esc = x => String(x), ANDROID = null;
+""" + codice + """
+window.addEventListener("load", async () => {
+  const errori = [], pc = innerWidth > 640;
+  const attesa = () => new Promise(ok => setTimeout(ok, 80));
+  const vede = (el, nome) => {
+    const r = el?.getBoundingClientRect();
+    if (!r || !r.width) { errori.push(nome + ": assente"); return null; }
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) errori.push(nome + ": fuori vista");
+    const h = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+    if (!h || !(el === h || el.contains(h))) errori.push(nome + ": coperto da " + (h?.id || h?.className));
+    return r;
+  };
+  try {
+    if (pc) { document.body.classList.add("cornice"); $("#comandi-finestra").hidden = false; }
+    $("#stato").innerHTML = '<span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
+    menuTelefono();
+    $('#barra a[data-pagina="uscite"]').classList.add("attiva");
+    segnaAltro();
+    await attesa();
+    const attese = ["home","serie","anime","film"].concat(pc ? ["uscite"] : []);
+    const visibili = $$("#barra .voci a[data-pagina]").filter(x => x.getClientRects().length).map(x => x.dataset.pagina);
+    if (visibili.slice().sort().join() !== attese.slice().sort().join()) errori.push("voci: " + visibili);
+    const altro = $("#barra-altro");
+    const zone = attese.map(k => vede($(`#barra a[data-pagina="${k}"]`), k)).concat([vede(altro, "altro"), vede($(".cerca-veloce"), "ricerca")]);
+    if (pc) for (const id of ["cf-riduci","cf-ingrandisci","cf-chiudi"]) zone.push(vede($("#" + id), id));
+    zone.forEach((r, i) => zone.slice(i + 1).forEach(q => {
+      if (r && q && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) errori.push("sovrapposti " + i);
+    }));
+    if (pc && zone.some(r => r && r.top > 66)) errori.push("menu non in alto");
+    if (!pc && zone[0].top < innerHeight / 2) errori.push("menu del telefono non in basso");
+    if ($(".cerca-veloce").getBoundingClientRect().width < 100) errori.push("ricerca troppo stretta");
+    if (altro.classList.contains("attiva") === pc) errori.push("sezione attiva segnalata nel posto sbagliato");
+    for (const k of attese) if (!$(`#barra a[data-pagina="${k}"]`).textContent.trim()) errori.push(k + ": senza nome");
+    altro.click(); await attesa();
+    const pannello = $$("#foglio-altro a").filter(x => x.getClientRects().length).map(x => x.dataset.paginaFoglio);
+    const tutte = $$("#barra a[data-pagina]").map(x => x.dataset.pagina);
+    if ([...new Set(attese.concat(pannello))].length !== new Set(tutte).size || !pannello.includes("impostazioni")) errori.push("pagine irraggiungibili: " + pannello);
+    if (pc) {
+      const r = $(".foglio-corpo").getBoundingClientRect();
+      if (r.left < 0 || r.right > innerWidth || r.top < 60 || r.bottom > innerHeight) errori.push("pannello fuori vista");
+      if (!$("#foglio-altro").contains(document.activeElement)) errori.push("fuoco non nel pannello");
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}));
+      if (!$("#foglio-altro").hidden || document.activeElement !== altro) errori.push("Esc non chiude o perde il fuoco");
+    }
+    if (document.documentElement.scrollWidth > innerWidth) errori.push("scorrimento orizzontale");
+  } catch (e) { errori.push(String(e)); }
+  parent.postMessage({larghezza: innerWidth, errori}, "*");
+});
+</script>""")
+        larghezze = [1920, 1440, 1381, 1200, 1101, 1000, 861, 860, 641, 640, 390]
+        pagina = ('<!doctype html><meta charset="utf-8"><pre id="esito">NON ESEGUITO</pre><script>const esiti={};'
+                  'addEventListener("message",e=>{esiti[e.data.larghezza]=e.data.errori;'
+                  'document.querySelector("#esito").textContent="ESITO"+JSON.stringify(esiti)+"FINE";});</script>'
+                  + "".join(f'<iframe src="interno.html" style="display:block;border:0;width:{n}px;height:700px"></iframe>'
+                            for n in larghezze))
+        with tempfile.TemporaryDirectory() as cartella:
+            (Path(cartella) / "interno.html").write_text(interno, encoding="utf-8")
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--window-size=2000,8200", "--virtual-time-budget=9000",
+                                        f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                        "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=90)
+        self.assertIn('id="esito">ESITO', risultato.stdout, risultato.stdout[-800:] + risultato.stderr[-800:])
+        esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
+        self.assertEqual(esiti, {str(n): [] for n in larghezze})
+
     def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):
         node = shutil.which("node")
         if not node:

@@ -121,6 +121,30 @@ class ProvePuliziaRimandata(unittest.TestCase):
             aggiorna.assert_not_called()
             app.after.assert_not_called()
 
+    def test_f25_01_archivio_occupato(self):
+        app = SimpleNamespace(guardando=False, archivio_media=SimpleNamespace(in_corso=True))
+        self.f(app)
+        self.pulizia.da_cancellare_in_automatico.assert_not_called()
+        self.pulizia.cancella.assert_not_called()
+        print("F25.01 pending after archive busy:", bool(getattr(app, "_pulizia_in_attesa", False)))
+        app.archivio_media.in_corso = False
+        self.f(app)
+        self.pulizia.da_cancellare_in_automatico.assert_called_once()
+
+    def test_f25_01_identificazione_occupata(self):
+        from core import rinomina_identificazione
+        app = SimpleNamespace(guardando=False)
+        blocco = MagicMock()
+        blocco.acquire.return_value = False
+        with patch.object(rinomina_identificazione, "BLOCCO", blocco):
+            self.f(app)
+            self.pulizia.da_cancellare_in_automatico.assert_not_called()
+            self.pulizia.cancella.assert_not_called()
+            blocco.release.assert_not_called()
+            print("F25.01 pending after lock busy:", bool(getattr(app, "_pulizia_in_attesa", False)))
+        self.f(app)
+        self.pulizia.da_cancellare_in_automatico.assert_called_once()
+
     def test_il_guardiano_la_fa_partire(self):
         sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")
         self.assertIn('if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)

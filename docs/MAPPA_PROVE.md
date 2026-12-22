@@ -54,3 +54,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Q25.03: prove_raccolta.py::prova_arresto_improvviso_copia_e_prepubblicazione, subprocess exit and retry; CI pending.
 - Q25.04: `foto_web.py::verifica_impostazioni_dom` covers same-document resize without overflow, empty/large film catalog with long labels and absent poster placeholders, filter/reset counts and repeated browser fullscreen on preview; actual Edge execution pending, native/Android acceptance separate.
 - F25.01: `prove_pulizia_rimandata.py` covers cleanup preference change during playback, protected candidate exclusion, identification-move blocking and explicit retry, and disabling cleanup during scan. Automatic scheduling/resumption still pending; CI validation pending.
+
+- F25.01 additional archive/identification-lock busy tests: no deletion while blocked, explicit retry, diagnostic pending flag; automatic resumption not established.

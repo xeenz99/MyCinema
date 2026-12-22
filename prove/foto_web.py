@@ -499,10 +499,10 @@ def verifica_impostazioni_dom():
             testa = bytes((0x80 | opcode, 0x80 | 127)) + struct.pack("!Q", n)
         sock.sendall(testa + maschera + bytes(v ^ maschera[i % 4] for i, v in enumerate(dati)))
 
-    def cdp_eval(sock, identificativo, espressione):
+    def cdp_eval(sock, identificativo, espressione, gesto=False):
         invia_frame(sock, json.dumps({"id": identificativo, "method": "Runtime.evaluate",
                                       "params": {"expression": espressione, "returnByValue": True,
-                                                 "awaitPromise": True}}))
+                                                 "awaitPromise": True, "userGesture": gesto}}))
         while True:
             op, dati = ricevi_frame(sock)
             if op == 9:
@@ -638,7 +638,7 @@ def verifica_impostazioni_dom():
                     hash:location.hash};
                 })()""")
                 assert misura and misura["larghezza"] == larghezza and misura["altezza"] == altezza, misura
-                assert misura["menu"] and misura["stessoInput"], misura
+                assert misura["menu"] and misura["stessoInput"] and not misura["overflow"], misura
                 ridimensionamenti.append(misura)
         finally:
             invia_frame(ws, json.dumps({"id": 82, "method": "Emulation.clearDeviceMetricsOverride"}))
@@ -787,6 +787,104 @@ def verifica_impostazioni_dom():
         print("Q25.02 activity DOM diagnostic:", json.dumps(attivita_dom, ensure_ascii=False))
         # The diagnostic input lacks correlation/outcome metadata: record the
         # defects, do not assert that the current incorrect behavior is desirable.
+        # Q25.04: real catalog renderer, isolated snapshots from the existing fake library.
+        catalogo = []
+        try:
+            for larghezza, altezza in ((390, 844), (412, 915), (1440, 900)):
+                invia_frame(ws, json.dumps({"id": 90, "method": "Emulation.setDeviceMetricsOverride",
+                    "params": {"width": larghezza, "height": altezza, "deviceScaleFactor": 1, "mobile": False}}))
+                esito = cdp_eval(ws, 91, """(async () => {
+                  const precedente = HOME, tempo = HOME_T, filtro = FILTRI_ELENCO.film, hash = location.hash;
+                  const dati = await api("/api/home");
+                  const campione = dati.film[0];
+                  if (!campione) throw new Error("Missing catalog fixture");
+                  const titoli = Array.from({length: 240}, (_, i) => ({
+                    ...campione, id:"q25-film-" + i, tipo:"film", visto:i % 2 === 0,
+                    titolo:"Q25 " + i + " " + "Titolo molto lungo senza copertina ".repeat(5),
+                    poster:null, sfondo:null
+                  }));
+                  const misura = () => {
+                    const pagina = contenuto.querySelector('.pagina-elenco[data-elenco="film"]');
+                    const cards = [...pagina.querySelectorAll(".griglia .card")];
+                    const grid = pagina.querySelector(".griglia");
+                    const gr = grid?.getBoundingClientRect();
+                    const status = pagina.querySelector('.vuoto[role="status"]');
+                    return {numero:cards.length, vuoto:!!status && status.getBoundingClientRect().height>0,
+                      filtri:pagina.querySelectorAll("[data-filtro]").length,
+                      overflow:document.documentElement.scrollWidth > innerWidth+1 ||
+                        contenuto.scrollWidth > contenuto.clientWidth+1,
+                      copertine:cards.filter(c => {
+                        const p = c.querySelector(".imm .segnaposto");
+                        return p && p.getBoundingClientRect().width>0 && p.getBoundingClientRect().height>0 &&
+                          p.textContent === c.querySelector(".titolo").textContent;
+                      }).length,
+                      titoli:cards.every(c => c.querySelector(".titolo").textContent.length > 120),
+                      geometria:cards.every(c => {
+                        const r = c.getBoundingClientRect();
+                        return r.width>0 && r.height>0 && r.left>=gr.left-1 && r.right<=gr.right+1;
+                      }),
+                      unici:new Set(cards.map(c=>c.getAttribute("href"))).size};
+                  };
+                  try {
+                    history.replaceState(history.state, "", "#/elenco/film");
+                    FILTRI_ELENCO.film = "tutti";
+                    HOME = {...dati, pronta:true, film:[], ex:{...dati.ex, film:[]}}; HOME_T = Date.now();
+                    await paginaElenco("film");
+                    const vuota = misura();
+                    HOME = {...HOME, film:titoli}; HOME_T = Date.now();
+                    await paginaElenco("film");
+                    const grande = misura();
+                    FILTRI_ELENCO.film = "visti";
+                    await paginaElenco("film");
+                    const filtrata = misura();
+                    FILTRI_ELENCO.film = "tutti";
+                    await paginaElenco("film");
+                    return {larghezza:innerWidth, altezza:innerHeight, vuota, grande, filtrata, ripristinata:misura()};
+                  } finally {
+                    HOME = precedente; HOME_T = tempo; FILTRI_ELENCO.film = filtro;
+                    history.replaceState(history.state, "", hash);
+                  }
+                })()""")
+                assert esito and (esito["larghezza"], esito["altezza"]) == (larghezza, altezza), esito
+                assert esito["vuota"]["vuoto"] and esito["vuota"]["numero"] == 0, esito
+                for nome, numero in (("vuota", 0), ("grande", 240), ("filtrata", 120), ("ripristinata", 240)):
+                    fase = esito[nome]
+                    assert fase["numero"] == fase["unici"] == fase["copertine"] == numero, (nome, esito)
+                    assert fase["filtri"] == 3 and not fase["overflow"] and fase["geometria"], (nome, esito)
+                    if numero:
+                        assert fase["titoli"] and not fase["vuoto"], (nome, esito)
+                catalogo.append(esito)
+        finally:
+            invia_frame(ws, json.dumps({"id": 92, "method": "Emulation.clearDeviceMetricsOverride"}))
+        esiti["q25_catalogo_dom"] = catalogo
+        print("Q25.04 catalog DOM:", json.dumps(catalogo))
+        # Actual browser fullscreen transitions with the existing media-free player preview.
+        pieno = cdp_eval(ws, 93, """(async () => {
+          await apriPlayer({film:"anteprima"}, "Q25 fullscreen fixture", 0, true);
+          const root = document.querySelector("#player-web");
+          if (!root || !PLAYER || PLAYER.root !== root) throw new Error("Preview player missing");
+          window.__q25Player = root;
+          return !!root.querySelector('[data-azione="schermo"]');
+        })()""")
+        assert pieno, "Fullscreen control missing"
+        transizioni = []
+        for atteso in (True, False, True, False):
+            fase = cdp_eval(ws, 94, """(async () => {
+              const root = window.__q25Player;
+              const prima = document.fullscreenElement === root;
+              root.querySelector('[data-azione="schermo"]').click();
+              const limite = performance.now() + 3000;
+              while ((document.fullscreenElement === root) === prima && performance.now() < limite)
+                await new Promise(ok => setTimeout(ok, 50));
+              const barra = root.querySelector('[data-azione="barra"]');
+              return {pieno:document.fullscreenElement === root, nessunAltro:!document.fullscreenElement || document.fullscreenElement === root,
+                stessoPlayer:!!PLAYER && PLAYER.root === root && root.isConnected,
+                barra:!!barra && barra.getBoundingClientRect().width>0};
+            })()""", gesto=True)
+            assert fase and fase["pieno"] == atteso and fase["nessunAltro"] and fase["stessoPlayer"] and fase["barra"], fase
+            transizioni.append(fase)
+        esiti["q25_fullscreen_dom"] = transizioni
+        print("Q25.04 fullscreen DOM:", json.dumps(transizioni))
         esiti["impostazioni_dom"] = {"backup": verifica, "navigazione_ricerca_indietro": clic}
         print("impostazioni DOM: menu, pannelli, b-bk-ora e navigazione senza rerender OK")
     finally:

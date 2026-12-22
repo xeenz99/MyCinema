@@ -739,6 +739,30 @@ def verifica_impostazioni_dom():
             cdp_comando(ws, 77, "Performance.disable")
         print("Q25.06 repeated settings navigation:", json.dumps(campioni_nav))
         esiti["q25_navigazione"] = campioni_nav
+        # Q25.05: English label geometry stress fixture, restoring the real Italian DOM.
+        # This is not a substitute for switching the real translation catalog.
+        bilingue = cdp_eval(ws, 83, """(() => {
+          const labels={generale:'General',visione:'Playback',pulizia:'Cleanup and space',
+            notifiche:'Notifications',telefono:'Phone',profili:'Profiles',backup:'Backup and versions'};
+          const tabs=[...document.querySelectorAll('.impostazioni-menu [data-sezione]')];
+          const results=[];
+          for(const tab of tabs) {
+            const walker=document.createTreeWalker(tab,NodeFilter.SHOW_TEXT);
+            const nodes=[]; while(walker.nextNode()) if(walker.currentNode.nodeValue.trim()) nodes.push(walker.currentNode);
+            if(nodes.length!==1) throw Error('Unexpected label structure '+tab.dataset.sezione);
+            const node=nodes[0], original=node.nodeValue;
+            try {
+              node.nodeValue=labels[tab.dataset.sezione];
+              results.push({section:tab.dataset.sezione,text:node.nodeValue,
+                clipped:tab.scrollWidth>tab.clientWidth+1||tab.scrollHeight>tab.clientHeight+1});
+            } finally {node.nodeValue=original;}
+          }
+          return results;
+        })()""")
+        assert bilingue and len(bilingue)==7 and not any(x["clipped"] for x in bilingue), bilingue
+        print("Q25.05 English geometry fixture:", json.dumps(bilingue))
+        esiti["q25_inglese_fixture"] = bilingue
+
 
 
         # Q25.04: reuse this live browser, resizing the same document via CDP.

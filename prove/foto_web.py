@@ -738,8 +738,9 @@ def verifica_impostazioni_dom():
             const r=x=>d.querySelector(x).getBoundingClientRect(), bottone=r('#b-stagione-vista'), colonna=r('#episodi'), titolo=r('.titolo-stagione');
             const contrasti=[...d.querySelectorAll('.ps-riga button')].flatMap(b=>{ const f=cornice.contentWindow.getComputedStyle(b).backgroundColor;
               return [b,...b.children].map(x=>contrasto(cornice.contentWindow.getComputedStyle(x).color,f)); });
-            // Wide window: season choice and command share one row, so episodes start higher.
+            // Wide window, few seasons (two, whatever the provider returned): choice and command share one row.
             cornice.style.width='1400px';
+            cornice.contentWindow.eval("SERIE={...SERIE,stagioni:SERIE.stagioni.slice(0,2)}; disegnaStagioni()");
             await new Promise(ok=>setTimeout(ok,300));
             const largo=r('#b-stagione-vista'), tessera=r('.ps-riga'), rigaUnica=largo.top<tessera.bottom && largo.bottom>tessera.top
               && r('#episodi').top-tessera.top<=110 && Math.abs(largo.right-r('#episodi').right)<=1;
@@ -1815,6 +1816,8 @@ if MISURE_390 or PARTE == "mutation-collection":
     match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
     if not match: raise SystemExit("Prova di mutazione responsive: misura assente")
     mutata = json.loads(html.unescape(match.group(1)))
+    if mutata.get("errore"):
+        raise SystemExit(f"Prova di mutazione non misurata: {mutata}")
     if not mutata["overflowOrizzontale"] and not mutata["elementiFuori"]:
         raise SystemExit("Mutazione responsive non rilevata: riga Raccolta forzata a 520px")
     esiti["responsive_mutazione_raccolta"] = "rilevata"

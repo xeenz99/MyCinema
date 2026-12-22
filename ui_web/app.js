@@ -3941,7 +3941,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
     stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
     document.head.appendChild(stile);
   }
-  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu, .pagina-genere .genere-filtro-riga .filtri, .pagina-genere .genere-filtro-riga .chip-generi";
+  const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu, .pagina-genere .genere-filtro-riga .filtri, .pagina-genere .genere-filtro-riga .chip-generi, .stagioni-elenco.striscia:not(.aperto)";
   const visibile = (el) => {
     const st = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && st.display !== "none" && st.visibility !== "hidden";

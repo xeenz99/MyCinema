@@ -117,6 +117,21 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertTrue(all(c.kwargs["rigoroso"] for c in elementi.call_args_list))
                 non_visti.assert_not_called()
 
+    def test_f25_04_non_visto_film_omonimo_non_cancella_storico(self):
+        from core import catalogo
+        from copy import deepcopy
+        titolo = "Film fixture"
+        k = catalogo.chiave(titolo)
+        storico = {"serie": {}, "film": {k: {"nome": titolo, "anno": 2008,
+                   "data": "2026-12-22"}}, "tolti": {}}
+        for anno in (2025, None, 2008):
+            with self.subTest(anno=anno):
+                dati = deepcopy(storico)
+                tolti = visti._tolti_da_jellyfin(dati, {"non_visti": [
+                    {"tipo": "film", "titolo": titolo, "anno": anno}]}, {})
+                self.assertEqual(tolti, int(anno == 2008))
+                self.assertEqual(k in dati["film"], anno != 2008)
+
     def test_f25_04_snapshot_ripristinato_diagnostica(self):
         # A non-watched inventory may mean rollback or intentional unwatch.
         from copy import deepcopy

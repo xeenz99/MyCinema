@@ -194,6 +194,11 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
         elif v["tipo"] == "film":
             k = catalogo.chiave(v["titolo"])
             if k not in film_visti and k in d["film"] and d["film"][k].get("data") not in DA_MANO:
+                anno_storico = d["film"][k].get("anno")
+                anno_inventario = v.get("anno")
+                if anno_storico is not None and (
+                        anno_inventario is None or str(anno_storico) != str(anno_inventario)):
+                    continue
                 del d["film"][k]
                 tolti += 1
     return tolti

@@ -16,6 +16,7 @@ import os
 import re
 import time
 import urllib.parse
+from contextlib import contextmanager
 
 from core import catalogo, media, percorsi_profili, visti
 
@@ -301,7 +302,69 @@ def _senza_reparse_windows(percorso):
         percorso = padre
 
 
+def _apri_directory_windows(percorso):
+    """Directory handle that denies rename/delete/replacement until closed.
+    FILE_LIST_DIRECTORY is required: attribute-only handles bypass share-mode checks."""
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    apri = k.CreateFileW
+    apri.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    apri.restype = wintypes.HANDLE
+    chiudi = k.CloseHandle
+    chiudi.argtypes = [wintypes.HANDLE]
+    leggi = k.GetFileInformationByHandleEx
+    leggi.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    leggi.restype = wintypes.BOOL
+    # Share read/write, never delete; BACKUP_SEMANTICS | OPEN_REPARSE_POINT.
+    h = apri(percorso, 0x1, 0x1 | 0x2, None, 3, 0x02000000 | 0x00200000, None)
+    if h == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        info = (wintypes.DWORD * 2)()   # FileAttributeTagInfo: attributes, reparse tag
+        if not leggi(h, 9, info, ctypes.sizeof(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if info[0] & 0x400 or not info[0] & 0x10:
+            raise OSError("Percorso reparse o non directory non ammesso")
+    except BaseException:
+        chiudi(h)
+        raise
+    return lambda: chiudi(h)
+
+
+@contextmanager
+def _antenati_bloccati_windows(cartella):
+    """Verify and pin every directory from the volume root down to cartella.
+    Each level is opened under already pinned parents, so no ancestor can be swapped
+    for a junction between the check and the operation. Any failure refuses the operation."""
+    catena, attuale = [], os.path.abspath(cartella)
+    while True:
+        catena.append(attuale)
+        padre = os.path.dirname(attuale)
+        if padre == attuale:
+            break
+        attuale = padre
+    chiusure = []
+    try:
+        for directory in reversed(catena):
+            chiusure.append(_apri_directory_windows(directory))
+        yield
+    finally:
+        for chiudi in reversed(chiusure):
+            chiudi()
+
+
 def _isola_windows(percorso, identita, *, ripristino=None):
+    """Isola o ripristina tenendo bloccati gli antenati di origine e destinazione."""
+    percorso = os.path.abspath(percorso)
+    with _antenati_bloccati_windows(os.path.dirname(percorso)):
+        if ripristino is None:
+            return _isola_windows_bloccato(percorso, identita)
+        with _antenati_bloccati_windows(os.path.dirname(os.path.abspath(ripristino))):
+            return _isola_windows_bloccato(percorso, identita, ripristino=ripristino)
+
+
+def _isola_windows_bloccato(percorso, identita, *, ripristino=None):
     """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni.
     La quarantena conserva nome e directory originali nel manifesto.
     Non invia ancora al Cestino: il recupero deve restare possibile.
@@ -316,6 +379,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
     percorso = os.path.abspath(percorso)
     _senza_reparse_windows(percorso)
     fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)
+    libera_quarantena = None
     try:
         s = os.fstat(fd)
         import stat
@@ -326,6 +390,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
             raise OSError("Reparse point non ammesso")
         if ripristino is None:
             cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
+            libera_quarantena = _apri_directory_windows(cartella)
             # Jellyfin ignora le directory contenenti .ignore.
             with open(os.path.join(cartella, ".ignore"), "xb") as f:
                 f.flush()
@@ -357,6 +422,8 @@ def _isola_windows(percorso, identita, *, ripristino=None):
         return destinazione
     finally:
         os.close(fd)
+        if libera_quarantena:
+            libera_quarantena()
 
 
 def _verifica_quarantena_windows(cartella):
@@ -402,25 +469,32 @@ def inventario_quarantena_windows(libreria):
 
 
 def recupera_quarantena_windows(cartella, *, attesa=None):
-    origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-    if attesa is not None and attesa != (origine, attuale):
-        raise OSError("Voce cambiata dopo la conferma")
-    return _isola_windows(destinazione, attuale, ripristino=origine)
+    if os.name != "nt":
+        raise OSError("Recupero disponibile solo su Windows")
+    with _antenati_bloccati_windows(cartella):
+        origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+        if attesa is not None and attesa != (origine, attuale):
+            raise OSError("Voce cambiata dopo la conferma")
+        return _isola_windows(destinazione, attuale, ripristino=origine)
 
 
 def svuota_voce_quarantena_windows(cartella, *, conferma=False, attesa=None):
     """Elimina una sola voce verificata, esclusivamente su conferma esplicita."""
     if conferma is not True:
         raise ValueError("Conferma esplicita necessaria")
-    origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-    if attesa is not None and attesa != (origine, attuale):
-        raise OSError("Voce cambiata dopo la conferma")
-    _elimina_windows_verificato(destinazione, attuale)
-    return attuale[2]
+    if os.name != "nt":
+        raise OSError("Eliminazione disponibile solo su Windows")
+    with _antenati_bloccati_windows(cartella):
+        origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+        if attesa is not None and attesa != (origine, attuale):
+            raise OSError("Voce cambiata dopo la conferma")
+        _elimina_windows_verificato(destinazione, attuale)
+        return attuale[2]
 
 
 def _elimina_windows_verificato(percorso, identita):
-    """Eliminazione definitiva del solo oggetto aperto e verificato."""
+    """Eliminazione definitiva del solo oggetto aperto e verificato.
+    L'identità è controllata sullo stesso handle: uno scambio di antenati non può cambiare il file eliminato."""
     import stat
     from ctypes import wintypes
     fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)

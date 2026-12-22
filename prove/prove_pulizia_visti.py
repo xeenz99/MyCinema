@@ -433,7 +433,121 @@ def prova_svuotamento_quarantena_esplicito():
         assert not pulizia_visti.inventario_quarantena_windows(cartella)[0]["verificata"]
 
 
+def prova_antenati_ordine_e_rilascio():
+    """Root-first pinning; every handle is released and the body never runs after a refusal."""
+    eventi = []
+    def apri(percorso):
+        if os.path.basename(percorso) == "vietata":
+            raise OSError("reparse")
+        eventi.append(("apri", percorso))
+        return lambda: eventi.append(("chiudi", percorso))
+    base = os.path.abspath(os.sep)
+    media = os.path.join(base, "media")
+    with mock.patch.object(pulizia_visti, "_apri_directory_windows", side_effect=apri):
+        with pulizia_visti._antenati_bloccati_windows(os.path.join(media, "film")):
+            assert eventi == [("apri", p) for p in (base, media, os.path.join(media, "film"))]
+            eventi.append("corpo")
+        assert eventi[4:] == [("chiudi", p) for p in (os.path.join(media, "film"), media, base)]
+        eventi.clear()
+        try:
+            with pulizia_visti._antenati_bloccati_windows(os.path.join(media, "vietata", "film")):
+                raise AssertionError("Operazione eseguita dopo un rifiuto")
+        except OSError:
+            pass
+        assert eventi == [("apri", base), ("apri", media), ("chiudi", media), ("chiudi", base)]
+
+
+def prova_antenati_non_scambiabili_windows():
+    """Actual race: rename an ancestor before the first file open of each quarantine operation."""
+    if os.name != "nt":
+        return
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        libreria = Path(cartella) / "libreria"
+        p = libreria / "film" / "film.mkv"
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"fixture")
+        altrove = Path(cartella) / "scambiata"
+        with pulizia_visti._antenati_bloccati_windows(str(p.parent)):
+            for bloccata in (p.parent, libreria):
+                try:
+                    os.rename(bloccata, altrove)
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError(f"Antenato rinominato durante il blocco: {bloccata.name}")
+        # Positive control: the same rename succeeds once the handles are released.
+        os.rename(libreria, altrove)
+        os.rename(altrove, libreria)
+
+        apri = pulizia_visti._apri_identita_windows
+        tentativi = []
+        def con_scambio(percorso, accesso):
+            try:
+                os.rename(libreria, altrove)
+            except OSError:
+                tentativi.append("rifiutato")
+            else:
+                os.rename(altrove, libreria)
+                tentativi.append("scambiato")
+            return apri(percorso, accesso)
+        def esegui(operazione):
+            tentativi.clear()
+            with mock.patch.object(pulizia_visti, "_apri_identita_windows", side_effect=con_scambio):
+                esito = operazione()
+            assert tentativi and set(tentativi) == {"rifiutato"}, tentativi
+            return esito
+        identita = pulizia_visti.identita_file(str(p))
+        q = Path(esegui(lambda: pulizia_visti._isola_windows(str(p), identita)))
+        assert q.read_bytes() == b"fixture" and not p.exists()
+        esegui(lambda: pulizia_visti.recupera_quarantena_windows(str(q.parent)))
+        assert p.read_bytes() == b"fixture"
+        q = Path(pulizia_visti._isola_windows(str(p), pulizia_visti.identita_file(str(p))))
+        assert esegui(lambda: pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=True)) == 7
+        assert not q.exists() and not p.exists()
+
+
+def prova_junction_antenata_rifiutata_windows():
+    if os.name != "nt":
+        return
+    import _winapi
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        reale = Path(cartella) / "reale"
+        reale.mkdir()
+        p = reale / "film.mkv"
+        p.write_bytes(b"fixture")
+        ponte = Path(cartella) / "ponte"
+        _winapi.CreateJunction(str(reale), str(ponte))
+        try:
+            identita = pulizia_visti.identita_file(str(p))
+            # Lock alone must refuse, independently of the lstat preflight.
+            with mock.patch.object(pulizia_visti, "_senza_reparse_windows"):
+                try:
+                    pulizia_visti._isola_windows(str(ponte / "film.mkv"), identita)
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("Junction antenata accettata")
+            assert p.read_bytes() == b"fixture" and os.listdir(reale) == ["film.mkv"]
+            q = Path(pulizia_visti._isola_windows(str(p), identita))
+            for operazione in (pulizia_visti.recupera_quarantena_windows,
+                               lambda c: pulizia_visti.svuota_voce_quarantena_windows(c, conferma=True)):
+                try:
+                    operazione(str(ponte / q.parent.name))
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("Quarantena raggiunta tramite junction")
+                assert q.read_bytes() == b"fixture"
+        finally:
+            os.rmdir(ponte)
+
+
 if __name__ == "__main__":
+    prova_antenati_ordine_e_rilascio()
+    prova_antenati_non_scambiabili_windows()
+    prova_junction_antenata_rifiutata_windows()
     prova_svuotamento_quarantena_esplicito()
     prova_cestino_non_ripiega_su_eliminazione()
     prova_isolamento_handle_windows()

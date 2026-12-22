@@ -1853,7 +1853,7 @@ class Pagine:
                 d.pop(k, None)
         else:
             from core import visti, profili, backup, android
-            if q.get("sezione") == "backup":
+            if q.get("sezione") == ["backup"]:
                 d["backup_indipendenza_fisica"] = backup.indipendenza_fisica(
                     android.cartella_dati(), backup.destinazione())
             try:

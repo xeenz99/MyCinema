@@ -359,6 +359,27 @@ def recupera_quarantena_windows(cartella):
     return _isola_windows(destinazione, attuale, ripristino=origine)
 
 
+def _elimina_windows_verificato(percorso, identita):
+    """Eliminazione definitiva del solo oggetto aperto e verificato."""
+    import stat
+    from ctypes import wintypes
+    fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)
+    try:
+        s = os.fstat(fd)
+        if (not stat.S_ISREG(s.st_mode) or getattr(s, "st_file_attributes", 0) & 0x400
+                or (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns) != identita):
+            raise OSError("Identità handle diversa")
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        modifica = k.SetFileInformationByHandle
+        modifica.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        modifica.restype = wintypes.BOOL
+        elimina = ctypes.c_ubyte(1)
+        if not modifica(h, 4, ctypes.byref(elimina), ctypes.sizeof(elimina)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        os.close(fd)
+
+
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []
@@ -387,8 +408,10 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
                 if verifica and os.name == "nt":
-                    raise OSError("Cancellazione automatica sospesa: trasferimento sicuro al Cestino non ancora verificato")
-                if cestino and os.name == "nt":
+                    if cestino is not False:
+                        raise OSError("Cancellazione automatica sospesa: trasferimento sicuro al Cestino non ancora verificato")
+                    _elimina_windows_verificato(percorso, v["identita_file"])
+                elif cestino and os.name == "nt":
                     if not _nel_cestino(tutti):
                         raise OSError("il Cestino ha rifiutato il file (forse è aperto)")
                 else:

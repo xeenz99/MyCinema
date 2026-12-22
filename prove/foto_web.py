@@ -800,6 +800,73 @@ def verifica_impostazioni_dom():
         assert cambio[0]["tabs"] != cambio[1]["tabs"], cambio
         print("Q25.05 actual catalog rendering:", json.dumps(cambio))
         esiti["q25_cambio_lingua"] = cambio
+        # Q25.07: actual browser video decode, isolated generated clip.
+        # Baseline only: no arbitrary performance thresholds or live media.
+        playback = cdp_eval(ws, 85, """(async () => {
+          const canvas=document.createElement('canvas');
+          canvas.width=320; canvas.height=180;
+          const ctx=canvas.getContext('2d');
+          const stream=canvas.captureStream(24);
+          const video=document.createElement('video');
+          video.muted=true; video.playsInline=true;
+          video.style.cssText='position:fixed;left:0;top:0;width:320px;height:180px;z-index:99999';
+          let url, timer, recorder;
+          try {
+            const chunks=[];
+            recorder=new MediaRecorder(stream);
+            const recorded=new Promise((resolve,reject)=>{
+              recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+              recorder.onstop=resolve; recorder.onerror=reject;
+            });
+            let frame=0;
+            const draw=()=>{ctx.fillStyle=frame++%2?'#123456':'#abcdef';
+              ctx.fillRect(0,0,320,180);ctx.fillStyle='white';ctx.fillRect(frame%300,20,20,20)};
+            draw(); recorder.start(); timer=setInterval(draw,1000/24);
+            await new Promise(ok=>setTimeout(ok,1500));
+            clearInterval(timer); recorder.stop(); await recorded;
+            const blob=new Blob(chunks,{type:recorder.mimeType});
+            if(!blob.size)throw Error('Empty generated video');
+            url=URL.createObjectURL(blob); document.body.append(video);
+            const result=[];
+            for(const concurrent of [false,true]){
+              let waiting=0, stalled=0, bytes=0, copyTimer;
+              const onWait=()=>waiting++, onStall=()=>stalled++;
+              video.addEventListener('waiting',onWait);video.addEventListener('stalled',onStall);
+              try {
+                video.src=url;
+                const start=performance.now();
+                const ended=new Promise((resolve,reject)=>{
+                  video.onended=resolve;video.onerror=()=>reject(Error('Video decode failed'));
+                });
+                if(concurrent)copyTimer=setInterval(()=>{
+                  const a=new Uint8Array(1024*1024);a.fill(37);
+                  const b=a.slice();if(b[0]!==37||b[b.length-1]!==37)throw Error('Copy mismatch');
+                  bytes+=b.length;
+                },20);
+                await video.play();
+                await Promise.race([ended,new Promise((_,reject)=>setTimeout(()=>reject(Error('Playback timeout')),12000))]);
+                const q=video.getVideoPlaybackQuality();
+                result.push({concurrent,waiting,stalled,frames:q.totalVideoFrames,
+                  dropped:q.droppedVideoFrames,elapsed_ms:performance.now()-start,copy_bytes:bytes});
+              } finally {
+                clearInterval(copyTimer);video.pause();
+                video.removeEventListener('waiting',onWait);video.removeEventListener('stalled',onStall);
+              }
+            }
+            return result;
+          } finally {
+            clearInterval(timer);
+            if(recorder&&recorder.state!=='inactive')recorder.stop();
+            stream.getTracks().forEach(t=>t.stop());
+            video.pause();video.removeAttribute('src');video.load();video.remove();
+            if(url)URL.revokeObjectURL(url);
+          }
+        })()""", gesto=True)
+        assert playback and len(playback)==2 and all(x["frames"]>0 for x in playback), playback
+        assert playback[1]["copy_bytes"]>0, playback
+        print("Q25.07 generated video decode and concurrent memory copy:", json.dumps(playback))
+        esiti["q25_video_baseline"] = playback
+
 
 
 

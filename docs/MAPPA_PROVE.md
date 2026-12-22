@@ -87,3 +87,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Q25.05 English label geometry stress fixture (not actual catalog switching), pending CI.
 
 - Q25.05 actual catalog loader and bilingual settings rendering fixture, pending CI.
+
+- Q25.07 generated browser clip decode baseline alone and concurrent memory copy, frame/drop/wait/stall counters; pending CI; actual concurrent disk/network streaming remains open.

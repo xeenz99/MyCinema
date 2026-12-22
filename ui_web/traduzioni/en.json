@@ -1065,6 +1065,7 @@
   "web.separate_profile_confirm": "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. MyCinema restarts automatically.",
   "web.separate_profile_title": "Separate profile data",
   "web.episode_number": "Episode {number}",
+  "web.genres": "Genres",
   "web.genre_filter_type": "Type",
   "web.genre_filter_status": "Status",
   "web.genre_filter_where": "Where",

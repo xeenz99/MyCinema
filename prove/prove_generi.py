@@ -120,6 +120,20 @@ def prova_generi_nella_lingua_attiva_nella_home_web():
     return "i generi restituiti dalla Home web seguono la lingua selezionata"
 
 
+def prova_tutti_i_generi_disponibili_ai_filtri():
+    """Tagliare l'elenco a 3 o 4 generi faceva sparire il titolo da filtri e pagina del genere."""
+    generi = ["Drama", "Crime", "Mystery", "Western", "Horror"]
+    serie = {"nome": "Serie test", "locale": {1: {1: "episodio.mkv"}}, "stagioni": {},
+             "info": {"generi": generi, "nome": "Serie test"}}
+    dati = Dati(SimpleNamespace())
+    with patch("core.lingua.lingua_attiva", return_value="it"):
+        r = dati._serie_breve(serie)
+        f = dati._film_breve("Film test", 2020, "/assente/film.mkv", {"/assente/film.mkv": {"generi": generi}},
+                             {"film": {}, "serie": {}})
+    assert r["generi"] == f["generi"] == ["Dramma", "Crime", "Mistero", "Western", "Horror"], (r["generi"], f["generi"])
+    return "serie e film conservano tutti i generi"
+
+
 def prova_discover_server_side_senza_esporre_chiave():
     p = pagina_finta()
     def chiama(percorso, **_kw):
@@ -171,7 +185,8 @@ def prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript():
 def main():
     prove = (prova_generi_locali_include_tipi_ed_ex_e_ignora_accenti, prova_generi_inglesi_trovati_col_nome_italiano,
              prova_ricerca_genere_inglese_con_interfaccia_inglese, prova_ricerca_genere_accetta_entrambi_i_nomi_in_ogni_lingua,
-             prova_generi_nella_lingua_attiva_nella_home_web, prova_discover_server_side_senza_esporre_chiave,
+             prova_generi_nella_lingua_attiva_nella_home_web, prova_tutti_i_generi_disponibili_ai_filtri,
+             prova_discover_server_side_senza_esporre_chiave,
              prova_struttura_chip_filtri_e_assenza_tmdb_nel_javascript)
     for fn in prove:
         print("OK", fn.__name__ + ":", fn())

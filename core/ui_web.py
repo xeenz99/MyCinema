@@ -161,7 +161,7 @@ class Dati:
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi"), 3),
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi")),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
@@ -184,7 +184,7 @@ class Dati:
                 "titolo": (fi.get("titolo") or titolo) if manuale else titolo,
                 "anno": str((fi.get("anno") or anno or "") if manuale else (anno or "")),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
-                "generi": _generi.lista_attiva(fi.get("generi"), 4), "trama": fi.get("trama") or "",
+                "generi": _generi.lista_attiva(fi.get("generi")), "trama": fi.get("trama") or "",
                 "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
 
     def _trova_serie(self, sid):

@@ -135,6 +135,26 @@ const setTimeout = () => 1, clearTimeout = () => {};
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_titoli_online_divisi_per_tipo_con_la_posizione_originale(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node non disponibile")
+        js = (Path(__file__).resolve().parent.parent / "ui_web" / "app.js").read_text(encoding="utf-8")
+        script = """
+const assert = require("node:assert/strict");
+const NOMI = {serie: 1, anime: 1, film: 1};
+""" + js[js.index("function gruppiOnline("):js.index("async function cercaOnline")] + """
+const t = ["serie", "film", "anime", "film", "documentario"].map((tipo, i) => ({tipo, titolo: "T" + i}));
+const g = gruppiOnline(t);
+assert.deepEqual(g.map(x => x.tipo), ["film", "anime", "serie"]);
+assert.deepEqual(g.map(x => x.voci.map(v => v.i)), [[1, 3], [2], [0, 4]]);
+assert(g.every(x => x.voci.every(v => t[v.i] === v.t)));
+assert.deepEqual(gruppiOnline([t[1]]).map(x => x.tipo), ["film"]);
+assert.deepEqual(gruppiOnline([]), []);
+"""
+        risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_aggiunta_e_rimozione_da_ricerca_tramite_identita(self):
         from core import da_vedere
         voce = {"tipo": "serie", "nome": "Serie di prova", "tmdb_id": 42}

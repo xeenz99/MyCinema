@@ -292,7 +292,8 @@ def _fp(i, titolo, tipo="film"):
 _fake = {"persone": [{"id": 77, "nome": "Attore Di Prova", "foto": None, "mestiere": "Acting", "popolarita": 50}],
          "saghe": [{"id": 55, "nome": "Saga di prova", "sfondo": None,
                     "parti": [_fp(1, _film0), _fp(2, "Seguito che non hai"), _fp(3, "Terzo capitolo")]}],
-         "titoli": [_fp(4, "Titolo online", "serie"), _fp(5, "Altro film online")]}
+         "titoli": [_fp(4, "Titolo online", "serie"), _fp(5, "Altro film online"),
+                    dict(_fp(9, "Anime online", "serie"), anime=True), _fp(10, "Secondo film online")]}
 _tmdb.cerca_globale = lambda testo: _fake
 _tmdb.persona = lambda pid, precisa=True: {"titoli": [dict(_fp(6, _serie0, "serie"), ruolo="Protagonista"), _fp(7, "Film senza"), _fp(8, _film0)]}
 _p_cerca = srv.pagine.p_cerca
@@ -691,6 +692,41 @@ def verifica_impostazioni_dom():
         assert [(a, d["operazione"], d["conferma"], d["identita"]) for a, d in quarantena["chiamate"]] == [
             ("quarantena_voce", "elimina", True, quarantena["identita"]),
             ("quarantena_voce", "ripristina", True, quarantena["identita"])], quarantena
+        # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
+        ricerca = cdp_eval(ws, 206, """(async () => {
+          const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
+          const apiPrima=api, inviati=[], esito={};
+          try {
+            api=async (p,corpo)=>{ if(p==='/api/fai' && corpo?.azione==='lista_aggiungi'){ inviati.push(corpo.voci.map(v=>v.nome)); return {ok:true}; } return apiPrima(p,corpo); };
+            location.hash='#/cerca'; await attendi(()=>$('.pagina-elenco h1'),'ricerca');
+            const campo=$('#cerca-input'); campo.value='online'; campo.dispatchEvent(new Event('input',{bubbles:true}));
+            await attendi(()=>$('#cerca-online .gruppo-online'),'risultati online');
+            esito.gruppi=$$('.gruppo-online').map(g=>[g.dataset.gruppo,$('h3',g).textContent.trim(),$$('.card .titolo',g).map(x=>x.textContent)]);
+            for(const b of $$('.gruppo-online [data-cerca-lista]')) b.click();
+            await attendi(()=>inviati.length===4,'aggiunte alla lista');
+            esito.inviati=inviati.flat();
+            esito.ordine=$$('.gruppo-online .card .titolo').map(x=>x.textContent);
+            api=apiPrima;
+            location.hash='#/elenco/serie'; await attendi(()=>$('[data-elenco="serie"] [data-genere-elenco]'),'generi serie');
+            const nomi=()=>$$('[data-elenco="serie"] .griglia .card .titolo').map(x=>x.textContent).sort();
+            const chip=$('[data-genere-elenco]'), genere=chip.dataset.genereElenco;
+            const attesi=(HOME.serie.concat(HOME.ex.serie)).filter(t=>t.generi.includes(genere)).map(t=>t.titolo).sort();
+            const totale=nomi().length;
+            chip.click(); await attendi(()=>$('[data-genere-elenco][aria-pressed="true"]'),'genere scelto');
+            esito.filtrati=JSON.stringify(nomi())===JSON.stringify(attesi) && attesi.length>0;
+            location.hash='#/elenco/film'; await attendi(()=>$('[data-elenco="film"]'),'film');
+            esito.altroLibero=!$('[data-genere-elenco][aria-pressed="true"]');
+            location.hash='#/elenco/serie'; await attendi(()=>$('[data-elenco="serie"]'),'ritorno serie');
+            esito.permane=JSON.stringify(nomi())===JSON.stringify(attesi) && $('[data-genere-elenco][aria-pressed="true"]')?.dataset.genereElenco===genere;
+            $('.generi-elenco [data-filtro-reset]').click(); await attendi(()=>!$('[data-genere-elenco][aria-pressed="true"]'),'azzera');
+            esito.azzerato=nomi().length===totale;
+            return esito;
+          } catch(e) { return {errore:String(e), esito}; } finally { api=apiPrima; }
+        })()""")
+        assert [(g[0], g[2]) for g in ricerca.get("gruppi", [])] == [
+            ("film", ["Altro film online", "Secondo film online"]), ("anime", ["Anime online"]), ("serie", ["Titolo online"])], ricerca
+        assert sorted(ricerca["inviati"]) == sorted(ricerca["ordine"]) and ricerca["inviati"] == ricerca["ordine"], ricerca
+        assert all(ricerca.get(x) for x in ("filtrati", "altroLibero", "permane", "azzerato")), ricerca
         # 24.09: online seasons are selectable, read only; a late answer never replaces the current season.
         online = cdp_eval(ws, 204, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

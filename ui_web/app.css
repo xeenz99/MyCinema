@@ -379,6 +379,20 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .filtri button.attivo { background: #fff; color: #0b0b10; border-color: #fff; }
 
 /* Pagina generi: gruppi di filtri leggibili e scorrevoli anche sul telefono. */
+/* Generi negli elenchi: su PC vanno a capo, sul telefono scorrono in una riga. */
+.pagina-elenco[data-elenco] .filtri { margin-bottom: 14px; }
+.generi-elenco { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 26px; }
+.generi-elenco[hidden] { display: none; }
+.generi-elenco > b { flex: none; padding-top: 9px; color: var(--tenue); font-size: 13px; }
+.generi-elenco .chip-generi { flex: 1 1 auto; min-width: 0; }
+.generi-elenco .chip-generi button { min-height: 36px; }
+.generi-elenco .chip-generi .mini { margin-left: 3px; opacity: .8; }
+.generi-elenco .chip-generi button:disabled { opacity: .4; cursor: default; }
+.generi-elenco button:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.generi-elenco > .b { flex: none; }
+.gruppo-online + .gruppo-online { margin-top: 26px; }
+.gruppo-online h3 { margin: 0 0 12px; font-size: 18px; font-weight: 750; }
+.gruppo-online h3 .mini { margin-left: 6px; color: var(--tenue); font-size: 14px; font-weight: 600; }
 .pagina-genere .genere-filtri { display: grid; gap: 8px; margin: 4px 0 28px; }
 .pagina-genere .genere-filtro-riga { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .pagina-genere .genere-filtro-riga > b { flex: 0 0 104px; padding-top: 11px; color: var(--tenue); font-size: 13px; }
@@ -2137,6 +2151,11 @@ html, body { touch-action: pan-x pan-y; }
   .fila-icona svg { width: 24px; height: 24px; }
   .filtri-home { order: 3; flex: 1 1 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
   .filtri-home button { min-height: 44px; padding: 0 14px; font-size: 13px; }
+  .generi-elenco { flex-wrap: wrap; gap: 6px 12px; }
+  .generi-elenco > b { flex: 1 1 100%; padding: 0; }
+  .generi-elenco .chip-generi { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 3px 3px 8px; margin: -3px; }
+  .generi-elenco .chip-generi button { flex: none; min-height: 44px; white-space: nowrap; }
+  .generi-elenco > .b { min-height: 44px; }
   .card.card-continua { width: min(340px, 88vw); }
   .card-continua .play, .cc-menu { height: 44px; }
   .cc-menu { width: 44px; }

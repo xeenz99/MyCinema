@@ -255,10 +255,37 @@ def _compagni(percorso):
 def identita_file(percorso):
     """Impronta del file locale: non segue collegamenti simbolici."""
     import stat
-    s = os.stat(percorso, follow_symlinks=False)
-    if not stat.S_ISREG(s.st_mode) or not s.st_ino:
+    if os.name == "nt":
+        fd, h = _apri_identita_windows(percorso, 0x80)
+        try:
+            s = os.fstat(fd)
+        finally:
+            os.close(fd)
+    else:
+        s = os.stat(percorso, follow_symlinks=False)
+    if (not stat.S_ISREG(s.st_mode) or not s.st_ino
+            or getattr(s, "st_file_attributes", 0) & 0x400):
         raise OSError("Identità file non verificabile")
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+def _apri_identita_windows(percorso, accesso):
+    import msvcrt
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    apri = k.CreateFileW
+    apri.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    apri.restype = wintypes.HANDLE
+    h = apri(os.path.abspath(percorso), accesso, 1, None, 3, 0x00200000, None)
+    if h == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return msvcrt.open_osfhandle(h, os.O_RDONLY), h
+    except BaseException:
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        k.CloseHandle(h)
+        raise
 
 
 def _isola_windows(percorso, identita, *, ripristino=None):
@@ -270,22 +297,12 @@ def _isola_windows(percorso, identita, *, ripristino=None):
     import tempfile
     from ctypes import wintypes
     k = ctypes.WinDLL("kernel32", use_last_error=True)
-    apri = k.CreateFileW
-    apri.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-    apri.restype = wintypes.HANDLE
-    chiudi = k.CloseHandle
-    chiudi.argtypes = [wintypes.HANDLE]
     modifica = k.SetFileInformationByHandle
     modifica.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     modifica.restype = wintypes.BOOL
     percorso = os.path.abspath(percorso)
-    h = apri(percorso, 0x10000 | 0x80, 1, None, 3, 0x00200000, None)
-    if h == ctypes.c_void_p(-1).value:
-        raise ctypes.WinError(ctypes.get_last_error())
-    fd = None
+    fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)
     try:
-        fd = msvcrt.open_osfhandle(h, os.O_RDONLY)
         s = os.fstat(fd)
         import stat
         if not stat.S_ISREG(s.st_mode) or (s.st_dev, s.st_ino, s.st_size,
@@ -318,10 +335,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
             raise ctypes.WinError(ctypes.get_last_error())
         return destinazione
     finally:
-        if fd is None:
-            chiudi(h)
-        else:
-            os.close(fd)
+        os.close(fd)
 
 
 def recupera_quarantena_windows(cartella):

@@ -288,6 +288,19 @@ def _apri_identita_windows(percorso, accesso):
         raise
 
 
+def _senza_reparse_windows(percorso):
+    """Rifiuta junction, symlink e altri reparse point negli antenati esistenti."""
+    percorso = os.path.abspath(percorso)
+    while True:
+        s = os.lstat(percorso)
+        if getattr(s, "st_file_attributes", 0) & 0x400:
+            raise OSError("Percorso reparse non ammesso")
+        padre = os.path.dirname(percorso)
+        if padre == percorso:
+            return
+        percorso = padre
+
+
 def _isola_windows(percorso, identita, *, ripristino=None):
     """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni.
     La quarantena conserva nome e directory originali nel manifesto.
@@ -301,6 +314,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
     modifica.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     modifica.restype = wintypes.BOOL
     percorso = os.path.abspath(percorso)
+    _senza_reparse_windows(percorso)
     fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)
     try:
         s = os.fstat(fd)
@@ -324,6 +338,7 @@ def _isola_windows(percorso, identita, *, ripristino=None):
                 os.fsync(f.fileno())
         else:
             destinazione = os.path.abspath(ripristino)
+        _senza_reparse_windows(os.path.dirname(destinazione))
         if os.path.lexists(destinazione):
             raise FileExistsError(destinazione)
         nome = destinazione.encode("utf-16-le")
@@ -349,6 +364,7 @@ def _verifica_quarantena_windows(cartella):
     if os.name != "nt":
         raise OSError("Recupero disponibile solo su Windows")
     cartella = os.path.abspath(cartella)
+    _senza_reparse_windows(os.path.join(cartella, "manifesto.json"))
     with open(os.path.join(cartella, "manifesto.json"), encoding="utf-8") as f:
         m = json.load(f)
     origine = m["origine"]
@@ -357,6 +373,7 @@ def _verifica_quarantena_windows(cartella):
             or os.path.dirname(cartella) != os.path.dirname(origine)
             or destinazione != os.path.join(cartella, os.path.basename(origine))):
         raise OSError("Manifesto non coerente")
+    _senza_reparse_windows(destinazione)
     attuale = identita_file(destinazione)
     if attuale[:4] != tuple(m["identita"])[:4]:
         raise OSError("File in quarantena non corrispondente")
@@ -377,23 +394,27 @@ def inventario_quarantena_windows(libreria):
             voce = {"cartella": cartella, "verificata": False}
             try:
                 origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-                voce.update(origine=origine, dimensione=attuale[2], verificata=True)
+                voce.update(origine=origine, dimensione=attuale[2], identita=attuale, verificata=True)
             except (OSError, ValueError, TypeError, KeyError):
                 pass
             out.append(voce)
     return out
 
 
-def recupera_quarantena_windows(cartella):
+def recupera_quarantena_windows(cartella, *, attesa=None):
     origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+    if attesa is not None and attesa != (origine, attuale):
+        raise OSError("Voce cambiata dopo la conferma")
     return _isola_windows(destinazione, attuale, ripristino=origine)
 
 
-def svuota_voce_quarantena_windows(cartella, *, conferma=False):
+def svuota_voce_quarantena_windows(cartella, *, conferma=False, attesa=None):
     """Elimina una sola voce verificata, esclusivamente su conferma esplicita."""
     if conferma is not True:
         raise ValueError("Conferma esplicita necessaria")
-    _, destinazione, attuale = _verifica_quarantena_windows(cartella)
+    origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+    if attesa is not None and attesa != (origine, attuale):
+        raise OSError("Voce cambiata dopo la conferma")
     _elimina_windows_verificato(destinazione, attuale)
     return attuale[2]
 

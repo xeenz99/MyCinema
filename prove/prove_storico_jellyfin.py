@@ -809,5 +809,25 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.assertTrue(visti.carica()["conflitto_inventario"])
 
 
+
+    def test_ripresa_episodio_e_conferma_obsoleta(self):
+        visti.segna("Serie fixture", 1, 1, data="2026-12-22T09:00:00Z")
+        voce = {"tipo": "episodio", "serie": "Serie fixture", "stagione": 1,
+                "episodio": 1, "posizione_s": 900, "ultima_visione": "2026-12-22T08:00:00Z"}
+        self.assertFalse(visti.ripresa_ammessa(voce))
+        self.assertTrue(visti.ripresa_ammessa(dict(voce, ultima_visione="2026-12-22T10:00:00Z")))
+        visti.unisci_jellyfin({"non_visti": [voce]})
+        d = visti.carica()
+        contesto = visti.profili.contesto_attivo()
+        visti.segna_film("Altro", True, 2008)
+        with self.assertRaises(ValueError):
+            visti.risolvi_conflitto_inventario(conferma=True,
+                                              revisione=d["revisione_storico"], contesto=contesto)
+        self.assertTrue(visti.carica()["conflitto_inventario"])
+        visti.profili.imposta_attivo(self.b)
+        with self.assertRaises(ValueError):
+            visti.risolvi_conflitto_inventario(conferma=True, contesto=contesto)
+
+
 if __name__ == "__main__":
     unittest.main()

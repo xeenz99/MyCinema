@@ -746,5 +746,30 @@ class ProveRegistroIndipendente(unittest.TestCase):
             visti.copia_storico_indipendente(corrente)
 
 
+
+    def test_migrazione_legacy_e_conflitto_pari_revisione(self):
+        import json
+        from pathlib import Path
+        from core import catalogo
+        locale = Path(visti._file())
+        locale.parent.mkdir(parents=True, exist_ok=True)
+        k = catalogo.chiave("Fixture")
+        legacy = {"serie": {}, "film": {k: {"nome": "Fixture", "anno": 2008,
+                                             "data": "manuale"}}, "tolti": {}}
+        locale.write_text(json.dumps(legacy), encoding="utf-8")
+        copia = Path(visti._registro_indipendente(self.a))
+        self.assertFalse(copia.exists())
+        corrente = visti.carica()
+        self.assertEqual(corrente, dict(legacy, revisione_storico=1))
+        prima = copia.read_bytes()
+        divergente = dict(corrente, film={})
+        locale.write_text(json.dumps(divergente), encoding="utf-8")
+        locale_prima = locale.read_bytes()
+        with self.assertRaises(ValueError):
+            visti.carica(rigorosa=True)
+        self.assertEqual(copia.read_bytes(), prima)
+        self.assertEqual(locale.read_bytes(), locale_prima)
+
+
 if __name__ == "__main__":
     unittest.main()

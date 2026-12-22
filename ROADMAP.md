@@ -231,6 +231,10 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 - "Back up now" must start during playback, at normal priority with a limited copy rate; keep the automatic daily backup waiting. Do not reuse Windows background I/O priority: it once left backups stuck for hours. Verify no stalls when the backup disk also holds the movies, and a consistent copy of the Jellyfin database while it plays.
 - When a job is refused, say why and how long is left (5 minutes after playback ends).
 
+### Beta 26 — Load priorities (owner request, 23 Dec)
+- Report: torrents download slowly during streaming with FFmpeg reading about 31 MB/s and the disk apparently underused. Cause not established. MyCinema has no torrent limiter; Jellyfin starts FFmpeg.
+- First measure active time, latency and queue per disk, not MB/s alone; identify the FFmpeg job (conversion, previews, intro analysis). Then consider limiting Jellyfin read-ahead during conversion and moving previews/analysis to idle hours. Playback must not stall; no change to qBittorrent without consent.
+
 ### Beta 26 — Intelligent video upscaling and picture formats (user-approved; moved from beta.25 by owner decision, 23 Dec)
 
 - Independent adjustable aspect-ratio modes (user-approved): original, proportional fill/crop, manual zoom, uniform stretch and non-linear stretch with adjustable central proportion protection. Assess embedded black-bar detection, variable aspect ratios and subtitle placement. Prefer lightweight client GPU shader, no AI requirement, no re-encoding or original file changes; default original, per-device preference, live adjustment, independent of upscaling. Measure GPU/CPU, energy where available, frame drops and compatibility; graceful fallback to original. Verify actual player backend feasibility before implementation; external Jellyfin TV clients require their own support, no promise of control from MyCinema. Add visual and playback regressions before release.

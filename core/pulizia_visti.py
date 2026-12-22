@@ -275,6 +275,8 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
             with verifica(v) if verifica else nullcontext(True) as ammessa:
                 if not ammessa:
                     raise OSError("Storico o profilo cambiato: cancellazione sospesa")
+                if verifica and os.name == "nt" and not v.get("identita_file"):
+                    raise OSError("Identità file non verificata")
                 if verifica and v.get("identita_file") is not None:
                     if identita_file(percorso) != v["identita_file"]:
                         raise OSError("File sostituito: cancellazione sospesa")

@@ -276,9 +276,14 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     if togli_visti:   # già visti: via dal telefono (solo quelli copiati da MyCinema)
         from core import telefono_scelta
         visti_via = [r for r in telefono_scelta.da_togliere([r for r in remoti if r in nostri], tutti_pc)
-                     if r in remoti]
+                     if r in remoti and r in nostri and not r.endswith(IN_ARRIVO)]
     da_copiare, da_togliere, _ = piano(locali, remoti, specchio, nostri)
     da_togliere = [r for r in da_togliere if r not in visti_via]
+    da_copiare = [r for r in da_copiare if r not in visti_via]
+    collisioni = [r for r in da_copiare if r in remoti and r not in nostri]
+    for rel in collisioni:
+        log(f"  ! file non gestito da MyCinema, non sostituito: {rel}")
+    da_copiare = [r for r in da_copiare if r not in collisioni]
     visti_tolti = 0
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
         if stop.is_set():
@@ -395,7 +400,12 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                 if _dimensione_remota(strada, temp, stop=stop) != dim:
                     raise RuntimeError("Copia incompleta sul telefono")
                 # adb può terminare senza restituire l'errore del comando remoto.
-                esito = android.shell(f"mv -f {q(temp)} {q(finale)} && echo completato", strada, stop=stop)
+                # Never overwrite a destination that appeared after the scan.
+                # Existing managed paths retain the previous replacement behavior.
+                comando = (f"mv -f {q(temp)} {q(finale)} && echo completato"
+                           if rel in nostri and rel in remoti else
+                           f"mv -n {q(temp)} {q(finale)} && [ ! -e {q(temp)} ] && echo completato")
+                esito = android.shell(comando, strada, stop=stop)
                 if esito.strip() != "completato":
                     raise RuntimeError("Il telefono non ha confermato il salvataggio")
                 with blocco:
@@ -451,7 +461,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
 
     tolti = 0
     # Preserve old copies if any replacement was not successfully published.
-    for rel in da_togliere if not stop.is_set() and copiati == len(da_copiare) and not non_ci_stanno else []:
+    for rel in da_togliere if not stop.is_set() and copiati == len(da_copiare) and not non_ci_stanno and not collisioni else []:
         if stop.is_set():
             break
         if not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):

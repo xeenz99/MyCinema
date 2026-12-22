@@ -35,9 +35,9 @@ class ProveRipresaAndroid(unittest.TestCase):
             return "completato"
         return ""
 
-    def avvia(self):
+    def avvia(self, **opzioni):
         return sincronizza.sincronizza("simulato", "pc", "/prova", log=lambda *_: None,
-                                      controlla_altrove=False, controlla_spazio=False, specchio=True)
+                                      controlla_altrove=False, controlla_spazio=False, specchio=True, **opzioni)
 
     def test_interruzione_e_ripresa_senza_duplicati(self):
         self.copia.side_effect = [OSError("Cavo scollegato"), None]
@@ -98,12 +98,46 @@ class ProveRipresaAndroid(unittest.TestCase):
                 self.remoti.pop("vecchio.bin")
                 return "rimosso"
             return self.comando(cmd, *args, **kwargs)
-        with patch.object(sincronizza, "elenco_locale", return_value={}), \\
+        with patch.object(sincronizza, "elenco_locale", return_value={}), \
              patch.object(sincronizza.android, "shell", side_effect=shell):
             result = self.avvia()
         self.assertEqual(result["tolti"], 1)
         self.assertNotIn("vecchio.bin", self.registro)
 
+
+    def test_unowned_destination_not_overwritten(self):
+        self.remoti["prova.bin"] = 4
+        self.assertEqual(self.avvia()["copiati"], 0)
+        self.copia.assert_not_called()
+        self.assertEqual(self.remoti["prova.bin"], 4)
+        self.assertNotIn("prova.bin", self.registro)
+
+    def test_watched_deletion_unconfirmed_and_unowned(self):
+        from core import telefono_scelta
+        self.remoti.update({"prova.bin": 8, "privato.bin": 8})
+        self.registro.add("prova.bin")
+        with patch.object(telefono_scelta, "da_togliere", return_value=["prova.bin", "privato.bin"]):
+            result = self.avvia(togli_visti=True)
+        self.assertEqual(result["tolti"], 0)
+        self.assertIn("prova.bin", self.registro)
+        self.assertFalse(any("privato.bin" in cmd for cmd in self.comandi))
+        self.copia.assert_not_called()
+
+    def test_watched_confirmed_not_recopied(self):
+        from core import telefono_scelta
+        self.remoti["prova.bin"] = 4
+        self.registro.add("prova.bin")
+        def shell(cmd, *args, **kwargs):
+            if cmd.startswith("rm -f '/prova/prova.bin'"):
+                self.remoti.pop("prova.bin")
+                return "rimosso"
+            return self.comando(cmd, *args, **kwargs)
+        with patch.object(telefono_scelta, "da_togliere", return_value=["prova.bin"]):
+            with patch.object(sincronizza.android, "shell", side_effect=shell):
+                result = self.avvia(togli_visti=True)
+        self.assertEqual(result["tolti"], 1)
+        self.assertNotIn("prova.bin", self.registro)
+        self.copia.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

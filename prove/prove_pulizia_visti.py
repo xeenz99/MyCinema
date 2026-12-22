@@ -368,7 +368,31 @@ def prova_isolamento_handle_windows():
         assert p.with_suffix(".salvato").read_bytes() == b"sostituto"
 
 
+def prova_cestino_non_ripiega_su_eliminazione():
+    if os.name != "nt":
+        return
+    from contextlib import nullcontext
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / "film.mkv"
+        p.write_bytes(b"fixture")
+        voce = {"percorso": str(p), "titolo": p.name,
+                "identita_file": pulizia_visti.identita_file(p)}
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+             mock.patch.object(pulizia_visti, "salva"), \
+             mock.patch.object(pulizia_visti, "_elimina_windows_verificato") as elimina, \
+             mock.patch.object(pulizia_visti, "_nel_cestino") as ricicla:
+            for scelta in (True, None, 0, "false"):
+                liberati, falliti = pulizia_visti.cancella([voce], scelta, cartella,
+                                                           verifica=lambda v: nullcontext(True))
+                assert liberati == 0 and len(falliti) == 1
+                assert p.read_bytes() == b"fixture"
+            elimina.assert_not_called()
+            ricicla.assert_not_called()
+
+
 if __name__ == "__main__":
+    prova_cestino_non_ripiega_su_eliminazione()
     prova_isolamento_handle_windows()
     prova_residui_storico_revisionato_conservati()
     prova_compagni_non_verificati_restano()

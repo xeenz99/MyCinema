@@ -301,7 +301,24 @@ def prova_compagni_non_verificati_restano():
     assert pulizia_visti._data_verificabile("2026-12-22T09:00:00Z")
 
 
+def prova_residui_storico_revisionato_conservati():
+    from pathlib import Path
+    from core import identificazioni, catalogo
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / catalogo.CARTELLA_SERIE / "Fixture" / "nuovo.srt"
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"nuovo sottotitolo")
+        storico = {"revisione_storico": 1, "serie": {
+            catalogo.chiave("Fixture"): {"episodi": {"1x1": "2026-12-22"}}}}
+        with mock.patch.object(identificazioni, "gruppi_serie", return_value={}), \
+             mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+             mock.patch.object(pulizia_visti.visti, "carica", return_value=storico):
+            assert pulizia_visti.residui_serie_finite(cartella) == []
+        assert p.read_bytes() == b"nuovo sottotitolo"
+
+
 if __name__ == "__main__":
+    prova_residui_storico_revisionato_conservati()
     prova_compagni_non_verificati_restano()
     prova_file_sostituito_non_cancellato()
     prova_rivalidazione_prima_di_ogni_file()

@@ -1,6 +1,11 @@
 """Trasferimenti sintetici. Nessun telefono, file personale o programma ADB."""
 
 import unittest
+import hashlib
+import pathlib
+import shutil
+import subprocess
+import tempfile
 from unittest.mock import patch
 
 from core import sincronizza
@@ -216,6 +221,26 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertIn(self.hash, cmd)
         self.assertLess(cmd.index("sha256sum"), cmd.index("rm -f"))
         self.assertIn("vecchio.bin", self.registro)
+
+class ProveGuardiaShell(unittest.TestCase):
+    def test_real_shell_guard(self):
+        shell = shutil.which("bash") or shutil.which("sh")
+        self.assertIsNotNone(shell, "Shell required for guard integration test")
+        with tempfile.TemporaryDirectory() as folder:
+            p = pathlib.Path(folder) / "file.bin"
+            p.write_bytes(b"original")
+            expected = hashlib.sha256(b"original").hexdigest()
+            # Git Bash accepts drive-letter paths with forward slashes.
+            path = p.as_posix()
+            cmd = sincronizza._guardia_impronta(path, expected) + " && rm -f " + sincronizza.q(path)
+            p.write_bytes(b"modified")
+            result = subprocess.run([shell, "-c", cmd], capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(p.read_bytes(), b"modified")
+            p.write_bytes(b"original")
+            result = subprocess.run([shell, "-c", cmd], capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(p.exists())
 
 if __name__ == "__main__":
     unittest.main()

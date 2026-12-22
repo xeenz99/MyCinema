@@ -96,9 +96,9 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Backup reported done by the owner, not independently verified. Tag created outside this session, which cannot push tags.
 
 ## Blockers/unknowns
-- Physical acceptance not started: checklist in `NOVITA.md`. Automatic cleanup and automatic best copy stay off until accepted.
+- Physical acceptance: Windows checkup done 23 Dec, findings CK26.01–25 in `ROADMAP.md` (point 4 failed). Points 2, 5, 6, 7 and phone/TV points still open. Automatic cleanup and automatic best copy stay off until accepted.
 - The operational branch is ahead of main by documentation commits only.
-- Local PC/worktree not accessed.
+- Owner PC accessed only through the installed app, at the owner request; local worktree not accessed.
 
 ## Next action
-Collect the owner's results for the `NOVITA.md` checklist, fix confirmed defects, then plan beta.26 (manual backup during playback, load priorities, upscaling and picture formats, monetization feasibility, test-system rework).
+Collect the owner's phone, iPhone, TV and cross-device results, fix confirmed defects, then plan beta.26 (manual backup during playback, load priorities, upscaling and picture formats, monetization feasibility, test-system rework).

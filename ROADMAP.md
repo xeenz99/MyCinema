@@ -231,6 +231,44 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 - "Back up now" must start during playback, at normal priority with a limited copy rate; keep the automatic daily backup waiting. Do not reuse Windows background I/O priority: it once left backups stuck for hours. Verify no stalls when the backup disk also holds the movies, and a consistent copy of the Jellyfin database while it plays.
 - When a job is refused, say why and how long is left (5 minutes after playback ends).
 
+### Beta 26 — Windows checkup of the installed beta.25 (owner request, 23 Dec)
+Observed on the owner PC, maximized window. Corrections first, by priority. "Verify" means cause not established.
+
+**High**
+- CK26.01 Collection filed a second copy of The Incredible Hulk although the library already had it under a bilingual name: two identical cards in Home and Film. Recognize the owned movie before filing and ask. Checklist point 4 failed.
+- CK26.02 Duplicate search finds the Hulk pair, but both copies say "similar quality: keeping the current one". Say which copy stays, or ask for a choice.
+- CK26.03 Player on PC: "Next episode" is visible for movies. The code sets `hidden`, but the button style overrides it.
+- CK26.04 Movie genre filter omits owned titles: Avengers: Age of Ultron shows Adventure on its page but not under the filter; Iron Man 3 has no genres in Home. Fill missing library genres from the identified title.
+- CK26.05 Collection: 37 pending items, mostly Solo Leveling S01/S02 ("series not found online", although the library already shows it with artwork) and Dandadan S02 (season not confirmed). Verify lookup, reuse the library identity, retry after a provider failure. Verify also Captain America: The Winter Soldier (2014), "no unique TMDB match".
+- CK26.06 Mr. Robot is "Not started" in Calendar and "Popular in your library" but in progress in Series and Continue watching. Use one state source.
+- CK26.07 Activity reported "Full-screen game" with only MyCinema and the remote-control overlay in front. It holds backup and previews. Verify without remote control; ignore overlays and MyCinema itself.
+- CK26.08 The Incredible Hulk (2160p Dolby Vision) started with oversaturated colours; Iron Man 3 looked normal. Verify tone mapping.
+
+**Normal**
+- CK26.09 Home banner says "Watch" for a partly seen movie. It does resume at the right point: only the label is wrong.
+- CK26.10 Group pending Collection items by series/season with one confirmation for all.
+- CK26.11 Marking a movie watched immediately sends the "already watched files" notification, even if reverted seconds later. Delay it and drop it on undo.
+- CK26.12 "Mark as watched" on the movie page has no Undo (Home has it) and the collection count does not update.
+- CK26.13 Plots are cut mid-word with no ellipsis (episode dialog, To catch up): fixed 300/400-character limits. Show the whole text or cut at a word.
+- CK26.14 An anime page highlights "Series" in the menu instead of "Anime".
+- CK26.15 Calendar and all pages under "More" use about three quarters of the width.
+- CK26.16 TV page: tabs move down when the check ends, so a click can miss.
+- CK26.17 Player settings: "Skip intro automatically" uses an unstyled native checkbox above its label; audio names mix languages ("Italian - ... - ita").
+- CK26.18 The first click on a player control after the controls hide seemed ignored. Verify.
+
+**Low**
+- CK26.19 Statistics: days with 0 minutes still show a bar (minimum 2%).
+- CK26.20 Overlapping genres: Azione / Azione e avventura, Fantasy / Fantascienza e fantasy, "Anime" as a genre.
+- CK26.21 Italian wording: "1 visti", "22/87 visto", "8 Sul PC · 6 Visto, non è più sul PC".
+- CK26.22 Calendar: "0 episodes of your series" is highlighted like a warning.
+- CK26.23 Search and collection cards: rows misaligned when some cards have a button; "Remove from list" wraps.
+- CK26.24 Recent plays: title repeated ("DAN DA DAN - s01e01 - DAN DA DAN - S01E01 - ..."). Cast names mix Latin and Japanese scripts.
+- CK26.25 Alt+Left does not go back.
+
+Fixed on the branch, not yet in CI: Home posters and banner cropped, Jellyfin status cut on narrow windows, "1 stagioni", window-button outline.
+Passed: resume at the exact point, Undo from Home keeping the resume position, pause, 10-second buttons, full screen and exit, mini player, card order after playback, return to the same Home position, season selector, grouped search, notification panel, all pages under "More" open, daily backup.
+Not exercised: replace and quarantine/restore (they move real files), snapped windows, detached picture-in-picture, language change, profiles, long playback, move between disks.
+
 ### Beta 26 — Load priorities (owner request, 23 Dec)
 - Report: torrents download slowly during streaming with FFmpeg reading about 31 MB/s and the disk apparently underused. Cause not established. MyCinema has no torrent limiter; Jellyfin starts FFmpeg.
 - First measure active time, latency and queue per disk, not MB/s alone; identify the FFmpeg job (conversion, previews, intro analysis). Then consider limiting Jellyfin read-ahead during conversion and moving previews/analysis to idle hours. Playback must not stall; no change to qBittorrent without consent.

@@ -86,6 +86,9 @@ def _valida_struttura_storico(d):
             or any(not episodio_valido(e) or not isinstance(data, str)
                    for v in d.get("tolti_quando", {}).values() for e, data in v.items())):
         raise ValueError("Registro episodi non valido.")
+    if _revisione_storico(d) and any(not isinstance(v.get("nome"), str) or not isinstance(v.get("data"), str)
+           for v in d.get("film", {}).values()):
+        raise ValueError("Registro film non valido.")
     if any(not isinstance(v, dict) or not isinstance(v.get("quando"), str)
            for v in d.get("reset_film", {}).values()):
         raise ValueError("Registro reset film non valido.")
@@ -159,6 +162,7 @@ def attiva_storico_indipendente(profilo_id=None):
             if _revisione_storico(locale):
                 raise ValueError("Registro indipendente mancante per profilo revisionato.")
             nuovo = dict(locale, revisione_storico=1)
+            _valida_struttura_storico(nuovo)
             _scrivi_atomico(percorso, nuovo)
         if locale != nuovo:
             _scrivi_atomico(destinazione, nuovo)
@@ -171,7 +175,9 @@ def copia_storico_indipendente(d, profilo_id=None):
         percorso = _registro_indipendente(profilo_id)
         if percorso is None:
             raise RuntimeError("Backup storico non configurato.")
-        _scrivi_atomico(percorso, d)
+        corrente = attiva_storico_indipendente(profilo_id)
+        if d != corrente:
+            raise ValueError("Copia storico non riconciliata.")
         return percorso
 
 
@@ -185,11 +191,7 @@ def salva(d, profilo_id=None):
                 raise ValueError("Modifica storico priva di revisione.")
             indipendente = _registro_indipendente(profilo_id)
             if indipendente is not None:
-                corrente = attiva_storico_indipendente(profilo_id)
-                if _revisione_storico(corrente) != 1 or locale != {k: v for k, v in corrente.items() if k != "revisione_storico"}:
-                    raise ValueError("Modifica storico priva di revisione.")
-                d = dict(d, revisione_storico=1)
-                revisione = 1
+                raise ValueError("Modifica storico priva di revisione: ricaricare il profilo.")
         if revisione:
             indipendente = _registro_indipendente(profilo_id)
             if indipendente is None:
@@ -488,7 +490,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                     del d["reset_film"][k]
                     sbloccati = True
                 if k not in d["film"]:
-                    d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
+                    d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data") or "jellyfin"}
                     nuovi += 1
                 elif d["film"][k].get("data") in DA_MANO:
                     d["film"][k]["data"] = v.get("data") or "jellyfin"

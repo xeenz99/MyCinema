@@ -30,7 +30,7 @@ def _registro_indipendente(profilo_id):
     base = os.path.realpath(base)
     if backup._percorsi_sovrapposti(base, os.path.realpath(android.cartella_dati())):
         raise ValueError("Backup storico sovrapposto ai dati attivi.")
-    identita = profilo_id if profilo_id is not None else profili.attivo()["id"]
+    identita = profilo_id if profilo_id is not None else profili.id_attivo()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", identita):
         raise ValueError("Identità profilo non valida.")
     return os.path.join(base, "storico-persistente", identita, "visti.json")
@@ -75,6 +75,21 @@ def _scrivi_atomico(percorso, d):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def _revisione_storico(d):
+    revisione = d.get("revisione_storico", 0)
+    if type(revisione) is not int or revisione < 0:
+        raise ValueError("Revisione storico non valida.")
+    return revisione
+
+
+def _scegli_storico(locale, indipendente):
+    """Choose only an unambiguously newer snapshot, preserving explicit resets."""
+    a, b = _revisione_storico(locale), _revisione_storico(indipendente)
+    if a == b and locale != indipendente:
+        raise ValueError("Conflitto tra revisioni dello storico.")
+    return indipendente if b > a else locale
 
 
 def copia_storico_indipendente(d, profilo_id=None):

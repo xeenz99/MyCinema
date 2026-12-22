@@ -334,6 +334,7 @@ def prova_isolamento_handle_windows():
         p = Path(cartella) / "film.mkv"
         p.write_bytes(b"originale")
         identita = pulizia_visti.identita_file(p)
+        assert identita == pulizia_visti.identita_file(p)
         q = Path(pulizia_visti._isola_windows(str(p), identita))
         assert not p.exists() and q.read_bytes() == b"originale"
         manifesto = json.loads((q.parent / "manifesto.json").read_text(encoding="utf-8"))

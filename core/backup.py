@@ -53,6 +53,47 @@ def destinazione():
     return impostazioni.carica().get("backup_cartella") or destinazione_predefinita()
 
 
+def _disco_fisico_windows(percorso):
+    """Numero disco Windows, non lettera di unità; None se non dimostrabile."""
+    import subprocess
+    if os.name != "nt":
+        return None
+    unita = os.path.splitdrive(os.path.realpath(percorso))[0]
+    if not re.fullmatch(r"[A-Za-z]:", unita):
+        return None
+    # Non assumere che un mount point su una sottocartella appartenga al disco della lettera.
+    import ctypes
+    volume = ctypes.create_unicode_buffer(32768)
+    p = os.path.realpath(percorso)
+    while not os.path.exists(p):
+        padre = os.path.dirname(p)
+        if padre == p:
+            return None
+        p = padre
+    if not ctypes.windll.kernel32.GetVolumePathNameW(p, volume, len(volume)):
+        return None
+    if os.path.normcase(volume.value) != os.path.normcase(unita + "\\"):
+        return None
+    try:
+        esito = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+             "(Get-Partition -DriveLetter '" + unita[0] + "' -ErrorAction Stop).DiskNumber"],
+            capture_output=True, text=True, timeout=10, check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        valore = esito.stdout.strip()
+        return int(valore) if re.fullmatch(r"\d+", valore) else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def indipendenza_fisica(origine, copia):
+    """True/False per dischi identificati, None se non verificabile."""
+    if not origine or not copia:
+        return None
+    a, b = _disco_fisico_windows(origine), _disco_fisico_windows(copia)
+    return None if a is None or b is None else a != b
+
+
 ATTESA_DB_S = 30   # quanto aspetto un database occupato da un altro programma prima di rinunciare
 
 

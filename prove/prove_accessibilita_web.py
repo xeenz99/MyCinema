@@ -234,7 +234,7 @@ assert.equal(corrente.style.backgroundImage, "base");
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
         self.assertIn("Array.from({ length: 30 }", pagine)
         self.assertIn('tr("page.next_30_days", "Next 30 days")', pagine)
-        self.assertIn("x.giorni < 30", pagine)
+        self.assertIn('giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0)', pagine)
         self.assertIn(".calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));", CSS)
 
     def test_calendario_uscite_espone_date_e_episodi_ai_lettori_di_schermo(self):

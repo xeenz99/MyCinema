@@ -738,7 +738,7 @@ def verifica_impostazioni_dom():
                   const iso=n=>{ const g=new Date(); g.setHours(12,0,0,0); g.setDate(g.getDate()+n); return `${g.getFullYear()}-${String(g.getMonth()+1).padStart(2,'0')}-${String(g.getDate()).padStart(2,'0')}`; };
                   const mia=(serie,ep,n)=>({id:serie.toLowerCase(),serie,st:1,ep,titolo:'T'+ep,iso:iso(n),giorni:n,giorno:Number(iso(n).slice(-2)),mese:'',poster:null});
                   const consiglio={tipo:'film',tmdb:9,titolo:'Consiglio',iso:iso(4),motivo:'Al cinema',link:'#/titolo/film-9',poster:null,voce:{},in_lista:false};
-                  const base={pronta:true,recenti:[],serie_stato:[],oggi:[mia('Oggi',1,0)],arrivo:[mia('Domani',2,1),mia('Dopo',3,3)]};
+                  const base={pronta:true,recenti:[],serie_stato:[],oggi:[mia('Oggi',1,0)],arrivo:[mia('Domani',2,1),mia('Dopo',3,3),mia('Ultimo',4,29),mia('Oltre',5,30)]};
                   let d=base, liberaConsigli, chiamate=0, richiesti=0;
                   const casella=n=>$(`.giorno:has([data-apri-giorno="${iso(n)}"])`), titoli=n=>$$('.g-titolo',casella(n)).map(x=>x.textContent);
                   try {
@@ -750,6 +750,7 @@ def verifica_impostazioni_dom():
                     location.hash='#/uscite';
                     await attendi(()=>$('.pagina-uscite .calendario'),'calendario senza consigli');
                     esito.subito=titoli(0).join()==='Oggi' && titoli(1).join()==='Domani' && !document.body.innerText.includes('Consiglio');
+                    esito.conteggio=/(^|\\D)4 /.test($('.pagina-uscite .r-testa .etic').textContent);   // today + three upcoming, not the one after 30 days
                     const cella=casella(1), voce=$('.g-voce',cella), striscia=$('.calendario');
                     $('.g-testa',cella).focus({preventScroll:true}); contenuto.scrollTo({top:60,behavior:'instant'}); striscia.scrollLeft=40;
                     const scorri=[contenuto.scrollTop,striscia.scrollLeft];
@@ -785,7 +786,7 @@ def verifica_impostazioni_dom():
                     await new Promise(ok=>setTimeout(ok,800)); }
                 })()""")
                 assert calendario.get("larghezza") == larghezza and all(calendario.get(x) for x in (
-                    "subito", "unaRichiesta", "stessiNodi", "posizione", "rinvio", "mezzanotte", "riapre")), calendario
+                    "subito", "conteggio", "unaRichiesta", "stessiNodi", "posizione", "rinvio", "mezzanotte", "riapre")), calendario
                 if larghezza == 390:
                     assert calendario["giorniVisibili"] >= 2 and calendario["tocco"] and calendario["dentro"], calendario
         finally:

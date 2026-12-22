@@ -432,7 +432,10 @@ def ripresa_ammessa(voce, d=None):
             for record, campo in ((reset, "quando"), (film, "data")):
                 if record is None:
                     continue
-                if record.get("anno") is None or voce.get("anno") is None or str(record["anno"]) != str(voce["anno"]):
+                if record.get("anno") is None or voce.get("anno") is None:
+                    # Identità non dimostrata: non riproporre una ripresa potenzialmente obsoleta.
+                    return False
+                if str(record["anno"]) != str(voce["anno"]):
                     continue
                 visione = _istante(voce.get("ultima_visione"))
                 precedente = _istante(record.get(campo))

@@ -802,66 +802,104 @@ def verifica_impostazioni_dom():
         esiti["q25_cambio_lingua"] = cambio
         # Q25.07: actual browser video decode, isolated generated clip.
         # Baseline only: no arbitrary performance thresholds or live media.
-        playback = cdp_eval(ws, 85, """(async () => {
-          const canvas=document.createElement('canvas');
-          canvas.width=320; canvas.height=180;
-          const ctx=canvas.getContext('2d');
-          const stream=canvas.captureStream(24);
-          const video=document.createElement('video');
-          video.muted=true; video.playsInline=true;
-          video.style.cssText='position:fixed;left:0;top:0;width:320px;height:180px;z-index:99999';
-          let url, timer, recorder;
-          try {
-            const chunks=[];
-            recorder=new MediaRecorder(stream);
-            const recorded=new Promise((resolve,reject)=>{
-              recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-              recorder.onstop=resolve; recorder.onerror=reject;
-            });
-            let frame=0;
-            const draw=()=>{ctx.fillStyle=frame++%2?'#123456':'#abcdef';
-              ctx.fillRect(0,0,320,180);ctx.fillStyle='white';ctx.fillRect(frame%300,20,20,20)};
-            draw(); recorder.start(); timer=setInterval(draw,1000/24);
-            await new Promise(ok=>setTimeout(ok,1500));
-            clearInterval(timer); recorder.stop(); await recorded;
-            const blob=new Blob(chunks,{type:recorder.mimeType});
-            if(!blob.size)throw Error('Empty generated video');
-            url=URL.createObjectURL(blob); document.body.append(video);
-            const result=[];
-            for(const concurrent of [false,true]){
-              let waiting=0, stalled=0, bytes=0, copyTimer;
-              const onWait=()=>waiting++, onStall=()=>stalled++;
-              video.addEventListener('waiting',onWait);video.addEventListener('stalled',onStall);
-              try {
-                video.src=url;
-                const start=performance.now();
-                const ended=new Promise((resolve,reject)=>{
-                  video.onended=resolve;video.onerror=()=>reject(Error('Video decode failed'));
-                });
-                if(concurrent)copyTimer=setInterval(()=>{
-                  const a=new Uint8Array(1024*1024);a.fill(37);
-                  const b=a.slice();if(b[0]!==37||b[b.length-1]!==37)throw Error('Copy mismatch');
-                  bytes+=b.length;
-                },20);
-                await video.play();
-                await Promise.race([ended,new Promise((_,reject)=>setTimeout(()=>reject(Error('Playback timeout')),12000))]);
-                const q=video.getVideoPlaybackQuality();
-                result.push({concurrent,waiting,stalled,frames:q.totalVideoFrames,
-                  dropped:q.droppedVideoFrames,elapsed_ms:performance.now()-start,copy_bytes:bytes});
-              } finally {
-                clearInterval(copyTimer);video.pause();
-                video.removeEventListener('waiting',onWait);video.removeEventListener('stalled',onStall);
-              }
-            }
-            return result;
-          } finally {
-            clearInterval(timer);
-            if(recorder&&recorder.state!=='inactive')recorder.stop();
-            stream.getTracks().forEach(t=>t.stop());
-            video.pause();video.removeAttribute('src');video.load();video.remove();
-            if(url)URL.revokeObjectURL(url);
-          }
-        })()""", gesto=True)
+        import threading
+        import hashlib
+        import time
+        import tempfile
+        from pathlib import Path
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory(prefix="q25-video-copy-") as directory:
+            source = Path(directory) / "source.bin"
+            target = Path(directory) / "target.bin"
+            payload = bytes(range(256)) * 4096
+            source.write_bytes(payload * 16)
+            expected = hashlib.sha256(source.read_bytes()).hexdigest()
+            stop_copy = threading.Event()
+            ready_copy = threading.Event()
+            def disk_copy():
+                count = 0
+                started = time.perf_counter()
+                while not stop_copy.is_set():
+                    with source.open("rb") as inp, target.open("wb") as out:
+                        for chunk in iter(lambda: inp.read(1024 * 1024), b""):
+                            out.write(chunk)
+                    assert hashlib.sha256(target.read_bytes()).hexdigest() == expected
+                    count += 1
+                    ready_copy.set()
+                    stop_copy.wait(.02)
+                return {"verified_copies": count, "bytes": count * source.stat().st_size,
+                        "elapsed_s": time.perf_counter() - started}
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(disk_copy)
+                try:
+                    assert ready_copy.wait(10), "Disk copy did not start"
+                    playback = cdp_eval(ws, 85, """(async () => {
+                      const canvas=document.createElement('canvas');
+                      canvas.width=320; canvas.height=180;
+                      const ctx=canvas.getContext('2d');
+                      const stream=canvas.captureStream(24);
+                      const video=document.createElement('video');
+                      video.muted=true; video.playsInline=true;
+                      video.style.cssText='position:fixed;left:0;top:0;width:320px;height:180px;z-index:99999';
+                      let url, timer, recorder;
+                      try {
+                        const chunks=[];
+                        recorder=new MediaRecorder(stream);
+                        const recorded=new Promise((resolve,reject)=>{
+                          recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+                          recorder.onstop=resolve; recorder.onerror=reject;
+                        });
+                        let frame=0;
+                        const draw=()=>{ctx.fillStyle=frame++%2?'#123456':'#abcdef';
+                          ctx.fillRect(0,0,320,180);ctx.fillStyle='white';ctx.fillRect(frame%300,20,20,20)};
+                        draw(); recorder.start(); timer=setInterval(draw,1000/24);
+                        await new Promise(ok=>setTimeout(ok,1500));
+                        clearInterval(timer); recorder.stop(); await recorded;
+                        const blob=new Blob(chunks,{type:recorder.mimeType});
+                        if(!blob.size)throw Error('Empty generated video');
+                        url=URL.createObjectURL(blob); document.body.append(video);
+                        const result=[];
+                        for(const concurrent of [false,true]){
+                          let waiting=0, stalled=0, bytes=0, copyTimer;
+                          const onWait=()=>waiting++, onStall=()=>stalled++;
+                          video.addEventListener('waiting',onWait);video.addEventListener('stalled',onStall);
+                          try {
+                            video.src=url;
+                            const start=performance.now();
+                            
+                            const ended=new Promise((resolve,reject)=>{
+                              video.onended=resolve;video.onerror=()=>reject(Error('Video decode failed'));
+                            });
+                            if(concurrent)copyTimer=setInterval(()=>{
+                              const a=new Uint8Array(1024*1024);a.fill(37);
+                              const b=a.slice();if(b[0]!==37||b[b.length-1]!==37)throw Error('Copy mismatch');
+                              bytes+=b.length;
+                            },20);
+                            await video.play();
+                            await Promise.race([ended,new Promise((_,reject)=>setTimeout(()=>reject(Error('Playback timeout')),12000))]);
+                            const q=video.getVideoPlaybackQuality();
+                            result.push({concurrent,waiting,stalled,frames:q.totalVideoFrames,
+                              dropped:q.droppedVideoFrames,elapsed_ms:performance.now()-start,copy_bytes:bytes});
+                          } finally {
+                            clearInterval(copyTimer);video.pause();
+                            video.removeEventListener('waiting',onWait);video.removeEventListener('stalled',onStall);
+                          }
+                        }
+                        return result;
+                      } finally {
+                        clearInterval(timer);
+                        if(recorder&&recorder.state!=='inactive')recorder.stop();
+                        stream.getTracks().forEach(t=>t.stop());
+                        video.pause();video.removeAttribute('src');video.load();video.remove();
+                        if(url)URL.revokeObjectURL(url);
+                      }
+                    })()""", gesto=True)
+                finally:
+                    stop_copy.set()
+                disk_metrics = future.result(timeout=30)
+            assert disk_metrics["verified_copies"] > 1, disk_metrics
+            print("Q25.07 concurrent disk copy:", json.dumps(disk_metrics))
+            esiti["q25_disk_copy"] = disk_metrics
         assert playback and len(playback)==2 and all(x["frames"]>0 for x in playback), playback
         assert playback[1]["copy_bytes"]>0, playback
         print("Q25.07 generated video decode and concurrent memory copy:", json.dumps(playback))

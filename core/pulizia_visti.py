@@ -499,7 +499,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             logging.warning("Pulizia automatica sospesa: identità film ambigua")
             continue
         try:
-            giorno = dt.date.fromisoformat(v.get("data") or "")
+            giorno = dt.date.fromisoformat(str(v.get("data") or "")[:10])
         except ValueError:
             giorno = None   # segnato a mano: vale subito
         if giorno and giorno >= oggi and not subito:

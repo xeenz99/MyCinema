@@ -1226,7 +1226,52 @@ def prova_finalizzazione_errore_riprova_e_duplicato():
                 assert f.read() == contenuto
 
 
+def prova_conferme_simultanee():
+    from core import coordinatore
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "film.mkv")
+        a = os.path.join(d, "dest", "film.mkv")
+        with open(da, "wb") as f:
+            f.write(b"fixture")
+        v = _voce(da, a)
+        entrato, libera = threading.Event(), threading.Event()
+        esiti = []
+        def esegui(*args, **kwargs):
+            entrato.set()
+            assert libera.wait(5)
+            return [v]
+        def primo():
+            try:
+                esiti.append(raccolta.conferma(v))
+            except Exception as exc:
+                esiti.append(exc)
+        with patch.object(raccolta, "stato", return_value={"da_controllare": {da:v}}), \
+             patch.object(raccolta, "confermabile", return_value=True), \
+             patch.object(raccolta, "_destinazione_attuale", return_value=os.path.dirname(a)), \
+             patch.object(raccolta, "cartelle", return_value=[{"percorso":d,"modo":"sposta"}]), \
+             patch.object(raccolta, "conflitto", return_value=False), \
+             patch.object(raccolta.catalogo, "correzioni", return_value={"conferma":set()}), \
+             patch.object(raccolta.catalogo, "salva_correzioni"), \
+             patch.object(raccolta, "esegui", side_effect=esegui) as trasferimento:
+            t = threading.Thread(target=primo, daemon=True)
+            t.start()
+            try:
+                assert entrato.wait(5), esiti
+                try:
+                    raccolta.conferma(v)
+                except coordinatore.Occupato:
+                    pass
+                else:
+                    raise AssertionError("Second confirmation admitted")
+            finally:
+                libera.set()
+                t.join(5)
+            assert not t.is_alive() and esiti == [[v]], esiti
+            assert trasferimento.call_count == 1
+
+
 if __name__ == "__main__":
+    prova_conferme_simultanee()
     prova_finalizzazione_errore_riprova_e_duplicato()
     prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
     prova_corruzione_dopo_verifica_preserva_originale()
@@ -1270,4 +1315,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("43 prove Raccolta superate")
+    print("44 prove Raccolta superate")

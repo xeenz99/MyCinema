@@ -35,7 +35,7 @@ def carica(profilo_id=None, *, rigorosa=False):
         d = {}
     if rigorosa or profilo_id is not None:
         if (not isinstance(d, dict) or any(not isinstance(d.get(k, {}), dict)
-                for k in ("serie", "film", "tolti", "tolti_quando"))):
+                for k in ("serie", "film", "tolti", "tolti_quando", "reset_film"))):
             raise ValueError("Registro personale dei visti non valido.")
         if (any(not isinstance(v, dict) or not isinstance(v.get("episodi", {}), dict)
                 for v in d.get("serie", {}).values())
@@ -46,6 +46,7 @@ def carica(profilo_id=None, *, rigorosa=False):
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
+    d.setdefault("reset_film", {})
     return d
 
 
@@ -340,6 +341,16 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                         confermati = True
             elif v["tipo"] == "film":
                 k = catalogo.chiave(v["titolo"])
+                reset = d.get("reset_film", {}).get(k)
+                if reset is not None:
+                    visione = _istante(v.get("ultima_visione"))
+                    soglia = _istante(reset.get("quando"))
+                    if (visione is None or soglia is None or visione <= soglia
+                            or reset.get("anno") is None or v.get("anno") is None
+                            or str(reset["anno"]) != str(v["anno"])):
+                        continue
+                    del d["reset_film"][k]
+                    sbloccati = True
                 if k not in d["film"]:
                     d["film"][k] = {"nome": v["titolo"], "anno": v.get("anno"), "data": v.get("data")}
                     nuovi += 1
@@ -371,9 +382,15 @@ def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
     with profili.mantieni_attivo(), _blocco:
         d = carica(rigorosa=True)
         k = catalogo.chiave(titolo)
+        precedente = d["film"].get(k)
+        if precedente and anno is not None and precedente.get("anno") is not None and str(anno) != str(precedente["anno"]):
+            raise ValueError("Identità film ambigua.")
         if visto:
             d["film"][k] = {"nome": titolo, "anno": anno, "data": data}
+            d["reset_film"].pop(k, None)
         else:
+            d["reset_film"][k] = {"anno": anno if anno is not None else (precedente or {}).get("anno"),
+                                  "quando": datetime.now(timezone.utc).isoformat()}
             d["film"].pop(k, None)
         salva(d)
 

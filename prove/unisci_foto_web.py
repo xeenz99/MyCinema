@@ -192,3 +192,12 @@ def unisci(cartella, completa):
 
 if __name__ == "__main__":
     unisci(sys.argv[1], sys.argv[2] == "true")
+
+
+def errori_controlli_impostazioni(dati):
+    tabs = dati.get("misurePixel", {}).get(".impostazioni-tab", [])
+    if len(tabs) != 7:
+        return ["Impostazioni: sette schede visibili richieste"]
+    if any(t.get("altezza", 0) < 40 or t.get("larghezza", 0) < 40 or t.get("utilizzabile") is not True for t in tabs):
+        return ["Impostazioni: schede troppo piccole o non utilizzabili"]
+    return []

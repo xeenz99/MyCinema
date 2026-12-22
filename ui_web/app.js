@@ -3550,7 +3550,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       ".mini-serie .mini-poster", ".mini-serie .mini-poster img", ".pagina-recuperare .riga .corpo",
       "#testata", ".scheda-indietro", ".scheda-poster", ".scheda-info", ".scheda-sfondo", "#nuovi-home .badge-coppia > .badge", "#nuovi-home .badge-coppia > .voto-angolo",
       ".consiglio > .imm", ".consiglio > .corpo", ".scheda-info .voto-stella", ".scheda-info .voto > span:last-child",
-      ".schede button", ".scheda-info .azioni .b"];
+      ".schede button", ".scheda-info .azioni .b", ".impostazioni-tab"];
     const misurePixel = {};
     for (const selettore of selettoriMisurati) {
       misurePixel[selettore] = Array.from(document.querySelectorAll(selettore)).filter(visibile).slice(0, 30).map((el) => {
@@ -3558,7 +3558,9 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
         return { larghezza: Math.round(r.width * 10) / 10, altezza: Math.round(r.height * 10) / 10,
           sinistra: Math.round(r.left * 10) / 10, destra: Math.round(r.right * 10) / 10,
           sopra: Math.round(r.top * 10) / 10, sotto: Math.round(r.bottom * 10) / 10,
-          font: getComputedStyle(el).fontSize };
+          font: getComputedStyle(el).fontSize,
+          utilizzabile: !el.disabled && !el.closest("[inert]") && getComputedStyle(el).pointerEvents !== "none" &&
+            !Array.from((function*(){ for(let n=el;n;n=n.parentElement) yield n; })()).some(n => Number(getComputedStyle(n).opacity) === 0) };
       });
     }
     const espansioniRecupero = {};

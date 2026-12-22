@@ -58,7 +58,7 @@ def verifica_screenshot(percorso, nome):
         raise SystemExit(f"Screenshot non valido per {nome}: {exc}") from exc
 
 from core import impostazioni, media, ui_web, visti  # noqa: E402
-from prove.unisci_foto_web import errori_controlli_genere, verifica_schermate_js, verifica_player_js  # noqa: E402
+from prove.unisci_foto_web import errori_controlli_impostazioni, errori_controlli_genere, verifica_schermate_js, verifica_player_js  # noqa: E402
 
 # libreria finta (i nomi veri servono per trovare locandine ed episodi online)
 cart = tempfile.mkdtemp()
@@ -894,6 +894,8 @@ if MISURE:
                 raise SystemExit(f"Misura a larghezza sbagliata ({chiave}): {dati['viewport']}")
             esiti["responsive_mobile"][chiave] = dati
             errori = []
+            if "impostazioni_" in nome:
+                errori.extend(errori_controlli_impostazioni(dati))
             if dati["overflowOrizzontale"]: errori.append("overflow orizzontale")
             if dati["elementiFuori"]: errori.append(f"elementi fuori: {dati['elementiFuori'][:5]}")
             if dati["controlliPiccoli"]: errori.append(f"controlli piccoli: {dati['controlliPiccoli'][:5]}")

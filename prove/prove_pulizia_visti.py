@@ -18,7 +18,7 @@ def prepara():
         percorsi[ep] = p
     pulizia_visti.stato = lambda: {"tieni": []}
     pulizia_visti.media.libreria = lambda _: ({"Serie": {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3]}}}, [])
-    pulizia_visti.visti.carica = lambda: {"film": {}}
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}}
     import core.sonno
     core.sonno.titoli_recenti = lambda: set()
     return cartella, percorsi
@@ -110,7 +110,7 @@ def prova_serie_finita_cancella_anche_l_ultimo():
     cartella, percorsi = prepara()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
     ieri = (dt.date.today() - dt.timedelta(days=1)).isoformat()
-    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x3": ieri}}}}
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}, "serie": {"serie": {"episodi": {"1x3": ieri}}}}
     trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert [v["episodio"] for v in trovati] == [1, 2, 3], trovati
     assert trovati[-1]["fonte"] == "serie finita"
@@ -122,7 +122,7 @@ def prova_serie_finita_oggi_ultimo_resta_fino_a_domani():
     cartella, _ = prepara()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
     oggi = dt.date.today().isoformat()
-    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x3": oggi}}}}
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}, "serie": {"serie": {"episodi": {"1x3": oggi}}}}
     trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert [v["episodio"] for v in trovati] == [1, 2], trovati
     return "finale visto oggi: resta fino a domani"
@@ -155,10 +155,10 @@ def prova_episodi_visti_oggi_restano_fino_a_domani():
     oggi = dt.date.today().isoformat()
     ieri = (dt.date.today() - dt.timedelta(days=1)).isoformat()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2)}
-    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x1": oggi, "1x2": oggi}}}}
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}, "serie": {"serie": {"episodi": {"1x1": oggi, "1x2": oggi}}}}
     assert pulizia_visti.da_cancellare_in_automatico(cartella) == []
     assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)] == [1]
-    pulizia_visti.visti.carica = lambda: {"film": {}, "serie": {"serie": {"episodi": {"1x1": ieri, "1x2": oggi}}}}
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}, "serie": {"serie": {"episodi": {"1x1": ieri, "1x2": oggi}}}}
     assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1]
     return "episodi visti oggi: restano fino al giorno dopo; l'ultimo visto resta sempre"
 
@@ -173,7 +173,7 @@ def prova_subito_cancella_finale_e_film_visti_oggi():
     pulizia_visti.media.libreria = lambda _: ({"Serie": serie}, [("Dune", 2021, film)])
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
     oggi = dt.date.today().isoformat()
-    pulizia_visti.visti.carica = lambda: {"film": {"dune": {"nome": "Dune", "data": oggi}},
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {"dune": {"nome": "Dune", "data": oggi}},
                                           "serie": {"serie": {"episodi": {"1x3": oggi}}}}
     giorno_dopo = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert [v["titolo"] for v in giorno_dopo] == ["Serie S01E01", "Serie S01E02"], giorno_dopo
@@ -215,7 +215,32 @@ def prova_f25_01_ripristino_identita_film():
             assert nuovo.read_bytes() == b"new unrelated film"
 
 
+
+def prova_storico_non_verificabile_blocca_pulizia():
+    from core import identificazioni, sonno
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        video = Path(cartella) / "film.mkv"
+        video.write_bytes(b"fixture")
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+                mock.patch.object(identificazioni, "gruppi_serie", return_value={}), \
+                mock.patch.object(identificazioni, "estendi_percorsi_da_tenere", return_value=set()), \
+                mock.patch.object(identificazioni, "percorsi_protetti", return_value=set()), \
+                mock.patch.object(sonno, "titoli_recenti", return_value=set()), \
+                mock.patch.object(pulizia_visti.media, "libreria") as inventario:
+            for errore in (ValueError("conflitto"), OSError("backup indisponibile"),
+                           RuntimeError("registro mancante"), TypeError("schema invalido")):
+                with mock.patch.object(pulizia_visti.visti, "carica", side_effect=errore) as leggi:
+                    assert pulizia_visti.da_cancellare_in_automatico(cartella, subito=True) == []
+                    assert pulizia_visti.residui_serie_finite(cartella) == []
+                    assert leggi.call_count == 2
+                    assert all(c.kwargs == {"rigorosa": True} for c in leggi.call_args_list)
+                assert video.read_bytes() == b"fixture"
+            inventario.assert_not_called()
+
+
 if __name__ == "__main__":
+    prova_storico_non_verificabile_blocca_pulizia()
     prova_f25_01_ripristino_identita_film()
     prova_soglia_predefinita_un_episodio()
     prova_soglia_personalizzata()
@@ -229,4 +254,4 @@ if __name__ == "__main__":
     prova_serie_non_finita_l_ultimo_resta()
     prova_episodi_visti_oggi_restano_fino_a_domani()
     prova_subito_cancella_finale_e_film_visti_oggi()
-    print("13 prove pulizia automatica e arresto sicuro superate")
+    print("14 prove pulizia automatica e arresto sicuro superate")

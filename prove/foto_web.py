@@ -707,6 +707,39 @@ def verifica_impostazioni_dom():
         print("Q25.05 composited solid backgrounds:", json.dumps(composito))
         assert composito and all(x["unsupported"] or x["ratio"] >= 4.5 for x in composito), composito
         esiti["q25_contrasto_composito"] = composito
+        # Q25.06: repeated real settings navigation, with browser heap and resource counts.
+        cdp_comando(ws, 77, "Performance.enable")
+        campioni_nav = []
+        try:
+            for ciclo in range(3):
+                misura_nav = cdp_eval(ws, 78, """(async () => {
+                  const before=performance.getEntriesByType('resource').length;
+                  const start=performance.now();
+                  for(const section of ['generale','backup']) {
+                    const tab=document.querySelector('[data-sezione="'+section+'"]');
+                    if(!tab) throw Error('Missing settings tab '+section);
+                    tab.click();
+                    const deadline=performance.now()+2000;
+                    while(location.hash!=='#/impostazioni/'+section ||
+                          document.querySelector('#impostazioni-'+section).hidden) {
+                      if(performance.now()>deadline) throw Error('Navigation incomplete '+section);
+                      await new Promise(ok=>setTimeout(ok,25));
+                    }
+                  }
+                  await new Promise(ok=>setTimeout(ok,150));
+                  return {elapsed_ms:performance.now()-start,
+                    resource_entries_delta:performance.getEntriesByType('resource').length-before,
+                    same_input:document.querySelector('#cerca-impostazione')===window.__inputPrima,
+                    dialogs:document.querySelectorAll('dialog[open]').length};
+                })()""")
+                assert misura_nav and misura_nav["same_input"], misura_nav
+                metriche = cdp_comando(ws, 79, "Performance.getMetrics")
+                campioni_nav.append({"navigation": misura_nav, "metrics": metriche})
+        finally:
+            cdp_comando(ws, 77, "Performance.disable")
+        print("Q25.06 repeated settings navigation:", json.dumps(campioni_nav))
+        esiti["q25_navigazione"] = campioni_nav
+
 
         # Q25.04: reuse this live browser, resizing the same document via CDP.
         ridimensionamenti = []

@@ -103,6 +103,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requisiti.txt
+      - name: Disponibilità FFmpeg e FFprobe per le prove multimediali
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $env:Path = "$env:ChocolateyInstall\bin;$env:Path"
+            "$env:ChocolateyInstall\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffprobe -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compilazione e riservatezza dei registri
         if: needs.piano.outputs.full == 'true'
         run: |

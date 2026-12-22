@@ -288,6 +288,8 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                     raise OSError("File sostituito: cancellazione sospesa")
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
+                if verifica and os.name == "nt":
+                    raise OSError("Cancellazione automatica sospesa: trasferimento sicuro al Cestino non ancora verificato")
                 if cestino and os.name == "nt":
                     if not _nel_cestino(tutti):
                         raise OSError("il Cestino ha rifiutato il file (forse è aperto)")

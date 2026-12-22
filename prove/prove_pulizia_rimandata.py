@@ -220,6 +220,69 @@ class ProvePuliziaRimandata(unittest.TestCase):
             self.pulizia.cancella.assert_called_once()
             self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
 
+    def test_f25_01_guardiano_dopo_trasferimenti(self):
+        # A guardian cycle is driven by transfer completion, not a new title.
+        import threading
+        from core import coordinatore, streaming
+        ramo, = [n for n in ast.walk(funzione("avvia_guardiano_streaming"))
+                 if isinstance(n, ast.If) and "_pulizia_in_attesa" in ast.unparse(n.test)]
+        ciclo = compile(ast.Module(body=[ramo], type_ignores=[]), "guardiano", "exec")
+        film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
+        self.preferenze["cancella_finiti"] = "subito"
+        for lavoro in ("Raccolta: fixture", "Telefono: fixture"):
+            with self.subTest(lavoro=lavoro):
+                self.pulizia.reset_mock()
+                self.pulizia.da_cancellare_in_automatico.return_value = [film]
+                self.pulizia.cancella.return_value = (1, [])
+                tel = SimpleNamespace(in_corso=False)
+                app = SimpleNamespace(guardando=True, after=MagicMock(),
+                                      pagine={"sincronizza": tel})
+                self.f(app)
+                self.assertTrue(app._pulizia_in_attesa)
+                app.guardando = False
+                contesto = {"app": app, "modo": None, "stop": threading.Event(),
+                            "logging": logging, "cancella_in_automatico": self.f}
+                with patch.object(streaming, "aggiorna_librerie") as aggiorna:
+                    with coordinatore.lavoro(lavoro, app=app):
+                        tel.in_corso = lavoro.startswith("Telefono")
+                        exec(ciclo, contesto)
+                        durante = self.pulizia.cancella.call_count
+                        pending = getattr(app, "_pulizia_in_attesa", False)
+                    tel.in_corso = False
+                    exec(ciclo, contesto)
+                    dopo = self.pulizia.cancella.call_count
+                    exec(ciclo, contesto)
+                    self.assertLessEqual(self.pulizia.cancella.call_count, 1)
+                    self.assertEqual(aggiorna.call_count, self.pulizia.cancella.call_count)
+                    if dopo:
+                        self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+                    # Diagnostic until ordinary corrective work: never interpret
+                    # the current unsafe or missing scheduling as a passing gate.
+                    print("F25.01 transfer release:", {"worker": lavoro,
+                          "deleted_while_busy": durante, "pending_while_busy": pending,
+                          "resumed_after_release": dopo > durante})
+
+    def test_f25_01_disabilitazione_prima_del_giro_guardiano(self):
+        import threading
+        from core import streaming
+        ramo, = [n for n in ast.walk(funzione("avvia_guardiano_streaming"))
+                 if isinstance(n, ast.If) and "_pulizia_in_attesa" in ast.unparse(n.test)]
+        ciclo = compile(ast.Module(body=[ramo], type_ignores=[]), "guardiano", "exec")
+        app = SimpleNamespace(guardando=True, after=MagicMock())
+        self.f(app)
+        self.assertTrue(app._pulizia_in_attesa)
+        self.preferenze["auto_cancella"] = False
+        app.guardando = False
+        with patch.object(streaming, "aggiorna_librerie") as aggiorna:
+            contesto = {"app": app, "modo": None, "stop": threading.Event(),
+                        "logging": logging, "cancella_in_automatico": self.f}
+            exec(ciclo, contesto)
+            exec(ciclo, contesto)
+            self.pulizia.da_cancellare_in_automatico.assert_not_called()
+            self.pulizia.cancella.assert_not_called()
+            aggiorna.assert_not_called()
+            app.after.assert_not_called()
+
     def test_il_guardiano_la_fa_partire(self):
         sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")
         self.assertIn('if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)

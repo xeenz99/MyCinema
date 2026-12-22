@@ -60,3 +60,6 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Hulk post-Collection fixture: `prove_identificazione_tmdb.py` exercises Jellyfin movie path conversion, watched history, live/archive card projection and verified manual TMDB association; diagnostic for unverified bilingual duplicate, positive verified association and separate 2003 film. Synthetic bytes only.
 - F25.01: `prove_pulizia_rimandata.py` executes the real guardian retry branch (active, stopped, resumed, repeated cycle) and the actual web preference action followed by a free-PC guardian cycle; preference-triggered automatic retry remains diagnostic.
 - F25.02: `prove_raccolta.py` checks different-sized colliding films with same mocked TMDB identity/duration remain pending and both byte sequences survive direct transfer attempts; actual stream/edition comparison pending.
+
+- F25.01: guardian cycles with actual Collection/phone coordinator reservations and subsequent release, diagnostic scheduling flags; pending cleanup disabled before retry must perform no deletion.
+- F25.02: real generated MKV collision fixtures (downgrade, missing audio language, different edition tag) inspected via ffprobe; both files must survive. Explicit skip if ffmpeg/ffprobe missing; application stream comparison not yet implemented.

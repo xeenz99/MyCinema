@@ -1434,7 +1434,80 @@ def prova_f25_02_dimensione_non_dimostra_qualita():
                 assert f.read() == candidato
 
 
+def prova_f25_02_tracce_edizioni_reali():
+    # Real synthetic containers with different streams and edition tags.
+    # No external media or network; missing tools are explicitly reported.
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        print("F25.02 stream/edition fixture SKIPPED: ffmpeg/ffprobe unavailable")
+        return
+
+    def genera(path, size, lingue, edizione):
+        cmd = [ffmpeg, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+               f"color=c=blue:s={size}:r=10:d=1"]
+        for i in range(len(lingue)):
+            cmd += ["-f", "lavfi", "-i", f"sine=frequency={440 + 110*i}:duration=1"]
+        cmd += ["-map", "0:v:0"]
+        for i, lingua in enumerate(lingue):
+            cmd += ["-map", f"{i+1}:a:0", f"-metadata:s:a:{i}", f"language={lingua}"]
+        cmd += ["-c:v", "mpeg4", "-c:a", "pcm_s16le", "-metadata",
+                f"title={edizione}", "-t", "1", str(path)]
+        subprocess.run(cmd, check=True, capture_output=True, timeout=30)
+
+    def descrivi(path):
+        dati = json.loads(subprocess.run(
+            [ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+            check=True, capture_output=True, timeout=30).stdout)
+        video = next(s for s in dati["streams"] if s["codec_type"] == "video")
+        audio = {s.get("tags", {}).get("language") for s in dati["streams"]
+                 if s["codec_type"] == "audio"}
+        return (video["width"], video["height"], audio,
+                dati["format"].get("tags", {}).get("title"))
+
+    with tempfile.TemporaryDirectory() as d:
+        sorg, dest = Path(d) / "download", Path(d) / "libreria"
+        sorg.mkdir()
+        dest.mkdir()
+        rel = "Film fixture (2008).mkv"
+        da, a = sorg / rel, dest / rel
+        genera(a, "320x240", ["ita", "eng"], "Theatrical")
+        originale = a.read_bytes()
+        assert descrivi(a) == (320, 240, {"ita", "eng"}, "Theatrical")
+        for size, lingue, edizione, dimensioni in (
+                ("160x120", ["ita", "eng"], "Theatrical", (160, 120)),
+                ("640x480", ["eng"], "Theatrical", (640, 480)),
+                ("640x480", ["ita", "eng"], "Extended", (640, 480))):
+            genera(da, size, lingue, edizione)
+            candidato = da.read_bytes()
+            assert descrivi(da) == (*dimensioni, set(lingue), edizione)
+            v = {"rel": rel, "originale": rel, "nuovo": rel, "tipo": "film",
+                 "stato": raccolta.media.SICURO, "motivo": ""}
+            # Keep title matching/duration independent of the one-second fixture;
+            # real stream metadata above is verified, not provided to the app.
+            with patch.object(raccolta, "cartelle", return_value=[{"percorso": str(sorg)}]), \
+                    patch.object(raccolta, "nuovi", return_value={str(sorg): {rel: (len(candidato), str(da))}}), \
+                    patch.object(raccolta.media, "verifica_nomi", return_value=[v]), \
+                    patch.object(raccolta.catalogo, "correzioni", return_value={"conferma": set()}), \
+                    patch.object(raccolta.tmdb, "attivo", return_value=True), \
+                    patch.object(raccolta.tmdb, "cerca_film", return_value={"id": 1001}), \
+                    patch.object(raccolta.tmdb, "dettagli_film", return_value={"durata": 120}), \
+                    patch.object(raccolta.analisi_video, "durata_minuti", return_value=120):
+                pronti, dubbi = raccolta.esamina(str(dest), {"fatti": {}, "ignorati": []})
+            assert not pronti and len(dubbi) == 1
+            assert dubbi[0]["stato"] == raccolta.media.CONTROLLARE
+            assert not dubbi[0].get("gia_presente")
+            assert not raccolta.trasferisci(dubbi[0], log=lambda _: None)
+            assert a.read_bytes() == originale and da.read_bytes() == candidato
+            da.unlink()
+        print("F25.02 stream/edition fixture: 3 verified collisions preserved")
+
+
 if __name__ == "__main__":
+    prova_f25_02_tracce_edizioni_reali()
     prova_f25_02_dimensione_non_dimostra_qualita()
     prova_arresto_improvviso_dopo_pubblicazione()
     prova_arresto_improvviso_copia_e_prepubblicazione()
@@ -1483,4 +1556,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("48 prove Raccolta superate")
+    print("48 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")

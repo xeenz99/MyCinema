@@ -116,10 +116,8 @@ def verifica_sfondo_schede(pagina, uscita, nome):
                 const trama = lingua === "it"
                     ? "Una descrizione lunga della storia, da usare come prova della testata su diversi schermi. "
                     : "A long description of the story, used to test the detail header on a range of screen widths. ";
-                const stagioni = tipo === "film" ? "" : `<div class="per-stagione">${Array.from({ length: 14 }, (_, i) =>
-                    `<div class="ps-riga"><b>${lingua === "en" ? "Season" : "Stagione"} ${i + 1}</b>
-                      <span class="barra-vista"><i style="width:60%"></i></span>
-                      <span class="ps-dati">6 / 10</span></div>`).join("")}</div>`;
+                // Season tiles live below the header: any tall content must not stretch the backdrop fade.
+                const riempitivo = tipo === "film" ? "" : '<div style="height:420px"></div>';
                 const contenuto = document.querySelector("#contenuto");
                 contenuto.innerHTML = `<div class="pagina"><div class="scheda-sfondo">
                     <div class="img ${tipo === "anime" ? "locandina" : ""}"
@@ -130,7 +128,7 @@ def verifica_sfondo_schede(pagina, uscita, nome):
                         <a class="b b-vetro b-piccolo" style="margin-bottom:18px">${tr("web.back", "Indietro")}</a>
                         <div class="tipo">${tipo}</div>
                         <h1>${t.titolo}</h1>${metaTitolo(t)}
-                        <p class="trama">${trama.repeat(14)}</p>${stagioni}
+                        <p class="trama">${trama.repeat(14)}</p>${riempitivo}
                       </div>
                     </div></div><div style="height:300px"></div></div>`;
                 contenuto.scrollTo({top: 0, behavior: 'instant'});

@@ -718,9 +718,7 @@ class Pagine:
                      "hai": bool(mio("film", x["id"], x["titolo"])), "visto": visti.film_visto(dv, x["titolo"])}
                     for x in parti])
         else:
-            ep = {}
-            for nome in (d["titolo"], d["originale"]):
-                ep = (dv["serie"].get(catalogo.chiave(nome)) or {}).get("episodi") or ep
+            ep = self._episodi_visti_online(dv, d)
             per_st = {}
             for k in ep:
                 st = k.split("x")[0]
@@ -731,6 +729,40 @@ class Pagine:
             d["visti"] = sum(x["visti"] for x in d["stagioni"])
             d["episodi_totali"] = max(d["episodi_totali"], d["visti"])
         return d
+
+    @staticmethod
+    def _episodi_visti_online(dv, d):
+        ep = {}
+        for nome in (d["titolo"], d["originale"]):
+            ep = (dv["serie"].get(catalogo.chiave(nome)) or {}).get("episodi") or ep
+        return ep
+
+    def p_titolo_stagione(self, q):
+        """Episodi di una stagione di un titolo online: solo consultazione, nessuna scrittura."""
+        from core import media, tmdb, visti
+        from core.lingua import t as _t
+        from core.ui_web import _fmt_data
+        rif, n = (q.get("id") or [""])[0], (q.get("st") or [""])[0]
+        if not rif.startswith("serie-") or not (n.isascii() and n.isdigit()):
+            return {"errore": "Titolo non valido"}
+        d = self.p_titolo({"id": [rif]})
+        if d.get("errore"):
+            return d
+        n = int(n)
+        if not any(x["n"] == n for x in d["stagioni"]):
+            return {"errore": "Stagione non trovata"}
+        try:
+            voci = self.dati._cache(f"titolo:{rif}:st:{n}:{tmdb.lingua_tmdb()}", 3600,
+                                    lambda: tmdb.episodi_stagione(d["tmdb"], n))
+        except Exception:
+            return {"errore": _t("server.tmdb_unavailable", "TMDB is not responding. Try again later.")}
+        visti_ep = self._episodi_visti_online(visti.carica(), d)
+        oggi, episodi = dt.date.today(), []
+        for e in voci:
+            data, visto = media._data(e["data"]), f"{n}x{e['n']}" in visti_ep
+            episodi.append(dict(e, data=_fmt_data(data), data_iso=e["data"] or None, immagine=_img(e["immagine"]),
+                                hai=False, visto=visto, arrivo=not visto and (data is None or data > oggi)))
+        return {"n": n, "episodi": episodi}
 
     def p_genere(self, q):
         """Titoli della libreria per genere e, su richiesta, suggerimenti TMDB non posseduti."""

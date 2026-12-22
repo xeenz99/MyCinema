@@ -306,6 +306,11 @@ def _p_cerca_finto(q):
 srv.pagine.p_cerca = _p_cerca_finto
 # scheda di un titolo che non hai: risposte TMDB finte
 def _chiama_finto(percorso, *a, **k):
+    if "/season/" in percorso:
+        n = int(percorso.rsplit("/", 1)[1])
+        return {"season_number": n, "id": 900 + n, "episodes": [
+            {"id": n * 100 + e, "season_number": n, "episode_number": e, "name": f"Online {n}.{e}", "air_date": "2015-06-24",
+             "runtime": 44, "overview": "Trama di prova.", "still_path": None} for e in range(1, 4)]}
     if percorso.startswith("/tv/"):
         stagioni_extra = [{"season_number": n, "name": f"Stagione {n}", "episode_count": 1,
                            "air_date": f"{1985+n}-01-01"} for n in range(3, 39)] if percorso == "/tv/4" else []
@@ -331,6 +336,15 @@ def _p_titolo_finto(q):
     finally:
         _tmdb.attivo, _tmdb.chiama = vero, vera
 srv.pagine.p_titolo = _p_titolo_finto
+_p_titolo_stagione = srv.pagine.p_titolo_stagione
+def _p_titolo_stagione_finto(q):
+    vero = _tmdb.chiama
+    _tmdb.chiama = _chiama_finto
+    try:
+        return _p_titolo_stagione(q)
+    finally:
+        _tmdb.chiama = vero
+srv.pagine.p_titolo_stagione = _p_titolo_stagione_finto
 # uscite di quello che non hai: TMDB finto (serie in onda e film al cinema nei prossimi giorni)
 import datetime as _dt  # noqa: E402
 def _fra(g):
@@ -677,6 +691,64 @@ def verifica_impostazioni_dom():
         assert [(a, d["operazione"], d["conferma"], d["identita"]) for a, d in quarantena["chiamate"]] == [
             ("quarantena_voce", "elimina", True, quarantena["identita"]),
             ("quarantena_voce", "ripristina", True, quarantena["identita"])], quarantena
+        # 24.09: online seasons are selectable, read only; a late answer never replaces the current season.
+        online = cdp_eval(ws, 204, """(async () => {
+          const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
+          const paginaPrima=pagina, titoli=()=>$$('#episodi .ep .t').map(x=>x.textContent);
+          const tessera=n=>$(`#stagioni [data-st="${n}"]`), scelta=()=>$('#stagioni [aria-pressed="true"]').dataset.st;
+          try {
+            location.hash='#/titolo/serie-4';
+            await attendi(()=>titoli()[0]==='Online 1.1','prima stagione');
+            const esito={iniziale:scelta(),comandi:$$('#episodi button').length};
+            tessera(2).click();
+            await attendi(()=>titoli()[0]==='Online 2.1','seconda stagione');
+            esito.seconda=scelta(); esito.titolo=$('.titolo-stagione').textContent; esito.episodi=titoli().length;
+            $('#episodi .ep').click();
+            esito.dettaglio=$('#modale, .modale')?.innerText.includes('Trama di prova') && !$('#ep-visto') && !$('#ep-guarda');
+            chiudiModale();
+            let libera; const blocco=new Promise(ok=>libera=ok);
+            pagina=async (nome,q)=>{ const d=await paginaPrima(nome,q); if(q.endsWith('st=3')) await blocco; return d; };
+            tessera(3).click(); tessera(5).click();
+            await attendi(()=>titoli()[0]==='Online 5.1','quinta stagione');
+            libera(); await new Promise(ok=>setTimeout(ok,300));
+            esito.dopoGara=[scelta(),titoli()[0]];
+            pagina=async (nome,q)=>{ if(nome==='titolo_stagione') throw new Error('rete assente'); return paginaPrima(nome,q); };
+            tessera(6).click();
+            await attendi(()=>$('#episodi [role=alert] button'),'errore');
+            pagina=paginaPrima; $('#episodi [role=alert] button').click();
+            await attendi(()=>titoli()[0]==='Online 6.1','riprova');
+            return esito;
+          } catch(e) { return {errore:String(e), testo:$('#contenuto').innerText.slice(0,300)}; }
+          finally { pagina=paginaPrima; }
+        })()""")
+        assert online == {"iniziale": "1", "comandi": 0, "seconda": "2", "titolo": online.get("titolo"), "episodi": 3,
+                          "dettaglio": True, "dopoGara": ["5", "Online 5.1"]}, online
+        assert "2" in online["titolo"] and "3" in online["titolo"], online
+        # 24.04/24.08: season command inside the content column at half width, text contrast on both tile states.
+        meta = cdp_eval(ws, 205, """(async () => {
+          const attendi=async f=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error('attesa scaduta'); };
+          const lum=c=>{ const v=c.match(/[\\d.]+/g).slice(0,3).map(x=>{x/=255; return x<=.03928?x/12.92:((x+.055)/1.055)**2.4;}); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+          const contrasto=(a,b)=>{ const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p); return (x+.05)/(y+.05); };
+          const cornice=document.createElement('iframe');
+          cornice.style.cssText='position:fixed;left:0;top:0;width:960px;height:800px;z-index:9999';
+          cornice.src=location.href.split('#')[0]+'#/serie/'+encodeURIComponent('SERIE_PROVA');
+          document.body.append(cornice);
+          try {
+            const d=await attendi(()=>cornice.contentDocument?.querySelector('#b-stagione-vista') && cornice.contentDocument);
+            const r=x=>d.querySelector(x).getBoundingClientRect(), bottone=r('#b-stagione-vista'), colonna=r('#episodi'), titolo=r('.titolo-stagione');
+            const contrasti=[...d.querySelectorAll('.ps-riga button')].flatMap(b=>{ const f=cornice.contentWindow.getComputedStyle(b).backgroundColor;
+              return [b,...b.children].map(x=>contrasto(cornice.contentWindow.getComputedStyle(x).color,f)); });
+            // Wide window: season choice and command share one row, so episodes start higher.
+            cornice.style.width='1400px';
+            await new Promise(ok=>setTimeout(ok,300));
+            const largo=r('#b-stagione-vista'), tessera=r('.ps-riga'), rigaUnica=largo.top<tessera.bottom && largo.bottom>tessera.top
+              && r('#episodi').top-tessera.top<=110 && Math.abs(largo.right-r('#episodi').right)<=1;
+            return {rigaUnica, allineato:Math.abs(bottone.right-colonna.right)<=1 && Math.abs(titolo.left-colonna.left)<=1
+              && Math.abs((bottone.top+bottone.bottom)/2-(titolo.top+titolo.bottom)/2)<=2 && bottone.bottom<=colonna.top,
+              contrasto:Math.min(...contrasti), quanti:contrasti.length};
+          } catch(e) { return {errore:String(e)}; } finally { cornice.remove(); }
+        })()""".replace("SERIE_PROVA", sid))
+        assert meta.get("allineato") and meta.get("rigaUnica") and meta.get("quanti", 0) >= 6 and meta.get("contrasto", 0) >= 4.5, meta
         # 24.06 and bell: the running application, real routes, links and history.
         ritorno = cdp_eval(ws, 203, """(async () => {
           const esito={}, pausa=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -1461,8 +1533,9 @@ if FOTO or GRUPPO:
                 and not dati["overflowOrizzontale"]), f"{nome}: layout scheda non compatto: {testata, indietro, poster, info}"
         if nome == "non_posseduto":
             altre = dati.get("riepilogoOnline") or {}
-            assert (altre.get("chiuso") and altre.get("righe", 0) >= 37
-                    and 0 < altre.get("altezza", 0) <= 240 < altre.get("totale", 0)), f"Stagioni online non compatte: {altre}"
+            assert (altre.get("chiuso") and altre.get("aperto") and altre.get("righe") == 38 and altre.get("tendine") == 0
+                    and altre.get("sceltaVisibile") and altre.get("sceltaVisibileAperta")
+                    and 0 < altre.get("altezzaAperta", 0) <= 341 < altre.get("altezzaTotale", 0)), f"Stagioni online non compatte: {altre}"
         esiti.setdefault("schede_desktop", {})[nome] = {"indietro": indietro, "poster": poster, "info": info}
 
     # Tutte le sezioni Impostazioni hanno una cattura dedicata a 390 px.
@@ -1651,12 +1724,13 @@ if MISURE:
                     errori.append("Stella e voto non centrati verticalmente")
             if nome == "30_serie_lunga":
                 riepilogo = dati.get("riepilogoLungo") or {}
-                if not riepilogo or not (riepilogo["opzioni"] == 38 and riepilogo["righe"] == 38
-                                        and riepilogo["iniziale"] == "17" and riepilogo["corrente"] == riepilogo["selezione"] == riepilogo["ultimo"] == "38"
-                                        and riepilogo["aperto"] and not riepilogo["overflowAperto"] and riepilogo["altezzaAperta"] > riepilogo["altezzaChiusa"]
-                                        and abs(riepilogo["sfondoAperta"] - riepilogo["sfondoChiusa"]) <= 1
-                                        and 0 < riepilogo["altezzaLista"] <= 240 < riepilogo["altezzaTotale"]
-                                        and riepilogo["scrollLista"] > 0 and riepilogo["scrollDopo"] == riepilogo["scrollLista"]):
+                if not riepilogo or not (riepilogo["righe"] == 38 and riepilogo["tendine"] == 0 and riepilogo["premute"] == 1
+                                        and riepilogo["iniziale"] == "17" and riepilogo["chiuso"] and riepilogo["sceltaVisibile"]
+                                        and riepilogo["aperto"] and riepilogo["sceltaVisibileAperta"] and not riepilogo["overflowAperto"]
+                                        and riepilogo["altezzaChiusa"] <= 110 < riepilogo["altezzaAperta"] <= 341 < riepilogo["altezzaTotale"]
+                                        and riepilogo["ultima"] == riepilogo["corrente"] == riepilogo["episodi"] == riepilogo["fuoco"] == "38"
+                                        and "38" in riepilogo["titolo"] and riepilogo["ancoraAperto"]
+                                        and riepilogo["scorriPrima"] > 0 and riepilogo["scorriDopo"] == riepilogo["scorriPrima"]):
                     errori.append(f"Riepilogo 38 stagioni non compatto o selezione/sfondo non conservati: {riepilogo}")
             if nome == "01_home":
                 misure = dati["misurePixel"]

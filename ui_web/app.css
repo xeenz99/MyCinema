@@ -281,8 +281,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .scheda-indietro svg { width: 18px; height: 18px; }
 .scheda-indietro:hover { transform: none; }
 .scheda-info h1 { overflow-wrap: anywhere; }
-.scheda-info .dove:empty, .scheda-info .per-stagione:empty { display: none; }
-.scheda-info .dove, .scheda-info .per-stagione { margin-top: 12px; }
+.scheda-info .dove:empty { display: none; }
+.scheda-info .dove, .scheda-info .prossima-uscita { margin: 12px 0 0; }
 .scheda-info .tipo { color: var(--accento); font-weight: 800; letter-spacing: .14em; font-size: 12.5px; text-transform: uppercase; }
 .scheda-info h1 { margin: 6px 0 10px; font-size: clamp(32px, 4vw, 56px); line-height: 1; font-weight: 800; letter-spacing: -.035em; }
 .scheda-info .trama { color: #d9d4df; line-height: 1.6; font-size: 15.5px; margin: 12px 0 16px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; max-width: 760px; }
@@ -297,15 +297,38 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .sezione { position: relative; z-index: 2; padding: 24px 56px 0; }
 .sezione > h2 { font-size: 21px; margin: 0 0 16px; font-weight: 750; }
-.stagioni { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; align-items: center; }
-.stagioni button {
-  height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--bordo); background: var(--vetro); cursor: pointer;
-  font-weight: 700; font-size: 14px; color: var(--tenue); display: inline-flex; align-items: center; gap: 8px;
+/* Un solo selettore: riepilogo e scelta della stagione. Fondo pieno, leggibile sopra qualsiasi sfondo. */
+.stagioni { margin-bottom: 18px; }
+.stagioni-elenco { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.stagioni-elenco.striscia:not(.aperto) { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding: 3px 3px 8px; margin: -3px; }
+.stagioni-elenco.striscia:not(.aperto) .ps-riga { flex: 0 0 230px; }
+.stagioni-elenco.aperto { max-height: min(340px, 45dvh); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; padding: 3px 8px 3px 3px; margin: -3px; }
+.ps-riga { position: relative; min-width: 0; }
+.ps-riga button {
+  width: 100%; height: 100%; min-height: 68px; padding: 11px 14px 20px; display: flex; flex-direction: column; gap: 3px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; background: #15151d; color: #fff; font: inherit; transition: background .2s, border-color .2s;
 }
-.stagioni button .mini { font-size: 11.5px; color: var(--debole); font-weight: 700; }
-.stagioni button.attiva { background: #fff; color: #0b0b10; border-color: #fff; }
-.stagioni button.attiva .mini { color: #555; }
-.stagioni .spazio { flex: 1; }
+.ps-riga button:hover { background: #20202b; border-color: rgba(255, 255, 255, .32); }
+.ps-riga b { font-size: 15px; font-weight: 750; }
+.ps-riga .ps-dati { font-size: 13px; line-height: 1.35; color: #d6d1de; overflow-wrap: anywhere; }
+.ps-riga .barra-vista { position: absolute; right: 14px; bottom: 10px; left: 14px; height: 4px; max-width: none; margin: 0; background: rgba(255, 255, 255, .28); pointer-events: none; }
+.ps-riga button[aria-pressed="true"] { background: #fff; border-color: #fff; color: #0b0b10; }
+.ps-riga button[aria-pressed="true"] .ps-dati { color: #45414d; }
+.ps-riga button[aria-pressed="true"] + .barra-vista { background: rgba(11, 11, 16, .2); }
+.altre-stagioni { margin-top: 10px; }
+.comandi-stagione { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 20px; }
+.titolo-stagione { flex: 1 1 auto; margin: 0; font-size: 21px; font-weight: 750; }
+.titolo-stagione span { margin-left: 10px; color: var(--tenue); font-family: var(--font-testo, inherit); font-size: 14px; font-weight: 600; }
+.episodi[aria-busy="true"] { opacity: .55; }
+/* Finestra larga e poche stagioni: comandi accanto alle stagioni, così gli episodi salgono. */
+@media (min-width: 1200px) {
+  .scheda-poster { width: 200px; }
+  .scheda-sfondo + .sezione { padding-top: 14px; }
+  .stagioni:not(:has(.striscia)) { display: flex; gap: 20px; align-items: center; }
+  .stagioni:not(:has(.striscia)) .per-stagione { flex: 1 1 auto; min-width: 0; }
+  .stagioni:not(:has(.striscia)) .comandi-stagione { flex: 0 1 auto; max-width: 320px; margin: 0; justify-content: flex-end; }
+  .stagioni:not(:has(.striscia)) .titolo-stagione { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .episodi { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .ep {
   position: relative; border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, .035); border: 1px solid var(--bordo);
@@ -663,16 +686,6 @@ body.cornice.ingrandita #bordo-alto { display: none; }
 .avanz.stagioni-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--accento), var(--accento-2)); }
 .riprendi-punto { display: flex; align-items: center; gap: 12px; margin-top: 12px; max-width: 460px; color: var(--tenue); font-size: 13px; font-weight: 600; }
 .riprendi-punto .barra-vista { flex: 0 0 160px; margin: 0; height: 4px; }
-.per-stagione { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; max-width: 620px; }
-.ps-riga { display: grid; grid-template-columns: 96px 1fr minmax(200px, auto); gap: 14px; align-items: center; font-size: 13.5px; }
-.ps-riga b { font-weight: 750; }
-.ps-riga .barra-vista { margin: 0; height: 6px; }
-.ps-dati { color: var(--tenue); font-size: 12.5px; white-space: nowrap; }
-.riepilogo-stagioni > summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-size: 13px; font-weight: 650; color: var(--tenue); }
-.riepilogo-stagioni-elenco { display: grid; gap: 9px; max-height: min(240px, 30dvh); overflow-y: auto; overscroll-behavior-y: contain; padding: 4px 8px 4px 2px; scrollbar-width: thin; }
-.riepilogo-stagioni-elenco .ps-dati { white-space: normal; overflow-wrap: anywhere; }
-#selettore-stagioni { width: auto; max-width: 100%; min-width: 0; min-height: 44px; }
-
 .pillola.agg { cursor: pointer; color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accento), var(--accento-2)); }
 .pillola.agg .punto { background: #fff; box-shadow: 0 0 10px #fff; animation: pulsa 1.6s infinite; }
 .novita { background: rgba(0, 0, 0, .25); border: 1px solid var(--bordo); border-radius: 14px; padding: 6px 18px 12px; max-height: 46vh; overflow-y: auto; user-select: text; }
@@ -746,7 +759,6 @@ body { font-size: 15.5px; }
 .spunta .corpo { font-size: 14.5px; }
 .spunta .corpo small { font-size: 13px; color: var(--tenue); }
 .lista-ep span { font-size: 13px; }
-.ps-dati { font-size: 13.5px; color: var(--tenue); }
 .kpi span { font-size: 14px; color: var(--tenue); }
 #barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a { font-size: 14.5px; }
 
@@ -844,9 +856,6 @@ body { font-size: 15.5px; }
 .fila-testa a { font-size: 14.5px; }
 .riquadro > h3, .riquadro .r-testa h3 { font-size: 19.5px; }
 .gruppo-titolo { font-size: 13px; color: var(--tenue); }
-.stagioni button { font-size: 15px; }
-.stagioni button .mini { font-size: 12.5px; color: var(--tenue); }
-.stagioni button.attiva .mini { color: #444; }
 .filtri button, .schede button { font-size: 14.5px; }
 
 /* ---------------------------------------------------------------- menu laterale */
@@ -1009,10 +1018,11 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .avviso-home { gap: 10px; padding: 11px 12px; }
   .sezione { padding: 18px 18px 0; }
   .righe-consigli { margin: 10px -18px 0; }
-  .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(122px + env(safe-area-inset-top, 0px)) 18px 12px; flex-direction: column; }
+  .scheda-testa { align-items: flex-start; gap: 16px; padding: calc(122px + env(safe-area-inset-top, 0px)) 18px 12px; display: block; }
   .scheda-testa .scheda-indietro { top: calc(70px + env(safe-area-inset-top, 0px)); left: 18px; }
   .scheda-sfondo { min-height: 0; --altezza-sfondo: min(640px, 70dvh); }
-  .scheda-poster { width: 112px; border-radius: 12px; }
+  .scheda-poster { width: 112px; border-radius: 12px; float: left; margin: 0 16px 12px 0; }
+  .scheda-info .trama { clear: both; }
   .scheda-info h1 { font-size: clamp(30px, 8vw, 44px); }
   .scheda-info .trama { font-size: 14px; -webkit-line-clamp: 4; }
   .testa-pagina h1, .pagina-elenco h1, .testa-pagina h1 { font-size: clamp(30px, 8vw, 42px); }
@@ -1031,11 +1041,6 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .g-etichetta { font-size: 10px; left: 4px; top: 4px; padding: 2px 6px; }
   .g-testa b { font-size: 18px; }
   #lavori { left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: auto; }
-  .ps-riga { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; }
-  .ps-riga b { grid-column: 1; grid-row: 1; }
-  .ps-riga .ps-dati { grid-column: 2; grid-row: 1; max-width: 62vw; text-align: right; white-space: normal; }
-  .ps-riga .ps-dati.prossimo { grid-column: 2; }
-  .ps-riga .barra-vista { grid-column: 1 / -1; grid-row: 2; width: 100%; }
   .colonne.affiancate { grid-template-columns: minmax(0, 1fr); }
   .griglia-consigli { grid-template-columns: minmax(0, 1fr); }
   .consiglio { gap: 12px; padding: 12px; }
@@ -1238,7 +1243,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.ep:focus-visible, .stagioni button:focus-visible, .scheda-info .azioni .b:focus-visible {
+.ep:focus-visible, .ps-riga button:focus-visible, .stagioni .b:focus-visible, .scheda-info .azioni .b:focus-visible {
   outline: 2px solid var(--accento);
   outline-offset: 3px;
 }
@@ -1248,23 +1253,14 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .scheda-info .azioni { gap: 9px; }
   .scheda-info .azioni .b { min-height: 44px; height: auto; max-width: 100%; padding: 8px 14px; gap: 8px; white-space: normal; overflow-wrap: anywhere; }
   .scheda-info .azioni .b svg { flex: none; }
-  .stagioni { gap: 7px; }
-  #selettore-stagioni { flex: 1 1 100%; width: 100%; }
-  .stagioni button[data-st] {
-    min-height: 44px;
-    height: auto;
-    min-width: 0;
-    flex: 1 1 138px;
-    padding: 8px 12px;
-    align-items: flex-start;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    text-align: left;
-  }
-  .stagioni button[data-st] .mini { font-size: 11px; line-height: 1.3; }
-  .stagioni .spazio { display: none; }
-  .stagioni #b-lista, .stagioni #b-stagione-vista { flex: 1 1 100%; justify-content: center; }
+  .stagioni-elenco { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stagioni-elenco.striscia:not(.aperto) .ps-riga { flex-basis: 172px; }
+  .ps-riga button { padding: 10px 12px 20px; }
+  .ps-riga .barra-vista { right: 12px; left: 12px; }
+  .comandi-stagione { margin-top: 16px; }
+  .titolo-stagione, .comandi-stagione .b { flex: 1 1 100%; }
+  .stagioni .b { min-height: 44px; height: auto; justify-content: center; white-space: normal; }
+  .altre-stagioni { width: 100%; }
   .episodi { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ep .corpo .t { min-height: 0; }
 
@@ -1377,7 +1373,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
   .mono { overflow-wrap: anywhere; word-break: break-all; }
   .opzione .testo-op { min-width: 0; }
   .opzione:has(> .bp) { flex-wrap: wrap; }
-  .titolo-sezione .mini, .stagioni button .mini, .stagioni button[data-st] .mini, .ep .stato-ep { font-size: 12px; }
+  .titolo-sezione .mini, .ep .stato-ep { font-size: 12px; }
   .tondo[style] { width: 44px !important; height: 44px !important; }   /* «Togli» della Raccolta ha 34 px nello stile */
 }
 

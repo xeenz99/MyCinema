@@ -1720,6 +1720,61 @@ P.persona = (id) => apri(async () => {
 });
 
 // ================================================================== scheda di un titolo che non hai (da TMDB)
+// Stagioni consultabili anche se la serie non è sul PC: stesso selettore, episodi solo da leggere.
+let STAGIONE_ONLINE = null, RICHIESTA_STAGIONE = 0;
+function vociStagioniOnline(t, oggiIso, annoOra) {
+  return t.stagioni.map((s) => {
+    // stagione non ancora uscita: niente barra né «0 episodi», solo quando arriva
+    const futura = !s.visti && (s.data ? s.data > oggiIso : +s.anno > annoOra);
+    const quando = s.data && s.data.length === 10 ? new Date(s.data + "T12:00:00").toLocaleDateString(LINGUA_WEB === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" }) : (s.anno || "");
+    return { n: s.n, visti: s.visti, totale: s.episodi, anno: futura ? "" : s.anno, futura,
+      dati: futura ? `${tr("web.next_release", "Next release")}${quando ? ` · ${quando}` : ""}`
+        : s.visti ? tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", s.visti).replace("{total}", s.episodi)
+          : `${s.episodi} ${s.episodi === 1 ? tr("web.episode_one", "episode") : tr("web.episodes", "episodes")}` };
+  });
+}
+function stagioniOnline(t, rif, oggiIso, annoOra) {
+  const box = $("#stagioni .per-stagione"), comandi = $("#stagioni .comandi-stagione"), elenco = $("#episodi");
+  const voci = vociStagioniOnline(t, oggiIso, annoOra);
+  const mostra = async (n) => {
+    STAGIONE_ONLINE = { rif, n };
+    const richiesta = ++RICHIESTA_STAGIONE;
+    const attuale = () => richiesta === RICHIESTA_STAGIONE && elenco.isConnected;
+    aggiornaSceltaStagioni(box, voci, n);
+    comandi.innerHTML = `<h2 class="titolo-stagione">${nomeStagione(n)}</h2>`;
+    elenco.setAttribute("aria-label", `${nomeStagione(n)} · ${tr("web.episodi", "episodes")}`);
+    elenco.setAttribute("aria-busy", "true");
+    let d;
+    try { d = await pagina("titolo_stagione", `&id=${encodeURIComponent(rif)}&st=${n}`); } catch (e) { d = { errore: e.message }; }
+    if (!attuale()) return;
+    elenco.removeAttribute("aria-busy");
+    elenco.dataset.stagione = String(n);
+    if (d.errore) {
+      elenco.innerHTML = `<div class="vuoto" role="alert"><h2>${tr("web.season_unavailable", "I couldn't load the episodes")}</h2><p>${esc(d.errore)}</p><button type="button" class="b b-vetro b-piccolo">${tr("web.riprova", "Riprova")}</button></div>`;
+      $("button", elenco).onclick = () => mostra(n);
+      return;
+    }
+    const st = { n, episodi: d.episodi };
+    comandi.innerHTML = titoloStagione(st);
+    elenco.innerHTML = st.episodi.map((e) => `<article class="ep${e.visto ? " visto" : ""}" data-n="${e.n}" tabindex="0" role="group" aria-label="${tr("web.episode_open_details", "Episode {number}: {title}. Press Enter to open details.").replace("{number}", e.n).replace("{title}", esc(e.titolo || ""))}">
+      <div class="foto">${e.immagine ? `<img src="${esc(conChiave(e.immagine))}" alt="" loading="lazy">` : `<div class="segnaposto" style="background:${tinta(t.titolo + e.n)}"></div>`}<span class="num">${e.n}</span></div>
+      ${e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : e.visto ? `<span class="stato-ep">${tr("web.visto", "Watched")}</span>` : ""}
+      <div class="corpo"><div class="t">${esc(e.titolo || tr("web.episode_number", "Episode {number}").replace("{number}", e.n))}</div>
+        <div class="d">${esc([e.data, e.durata ? e.durata + " min" : ""].filter(Boolean).join(" · "))}</div>
+        ${e.trama ? `<div class="tr">${esc(e.trama)}</div>` : ""}</div></article>`).join("")
+      || `<div class="vuoto" role="status"><h2>${tr("web.nessun_episodio", "No episodes available")}</h2>${tr("web.nessun_episodio_stagione", "There are no episodes recorded for this season.")}</div>`;
+    const apriEpisodio = (el) => schedaEpisodio(st, st.episodi.find((x) => x.n === +el.dataset.n), { id: "", titolo: t.titolo, ex: true });
+    $$(".ep", elenco).forEach((el) => {
+      el.onclick = () => apriEpisodio(el);
+      el.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); apriEpisodio(el); } };
+    });
+  };
+  collegaSceltaStagioni(box, mostra);
+  const uscite = voci.filter((v) => !v.futura);
+  const scelta = (STAGIONE_ONLINE?.rif === rif && voci.find((v) => v.n === STAGIONE_ONLINE.n))
+    || uscite.find((v) => v.visti < v.totale) || uscite[0] || voci[0];
+  mostra(scelta.n);
+}
 P.titolo = (rif) => apri(async () => {
   if (!ancoraQui("titolo")) return;
   contenuto.innerHTML = attendi(tr("web.opening_title", "Opening title…"));
@@ -1743,17 +1798,7 @@ P.titolo = (rif) => apri(async () => {
   const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`
     : `<button type="button" class="b b-primario" id="b-titolo-lista" aria-pressed="${!!t.in_lista}">${testoListaTitolo(t)}</button>`;
-  const stagioni = !film && t.stagioni.length ? `<div class="per-stagione">${elencoStagioniCompatto(t.stagioni, t.stagioni.find(s => s.n > 0) || t.stagioni[0], (s) => {
-      // stagione non ancora uscita: niente barra né «1 episodi», solo quando arriva
-      const futura = s.data ? s.data > oggiIso : (+s.anno > annoOra);
-      if (futura && !s.visti) {
-        const quando = s.data && s.data.length === 10 ? new Date(s.data + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : esc(s.anno || "");
-        return `<div class="ps-riga"><b>Stagione ${s.n}</b><span class="ps-dati prossimo" style="grid-column:2/-1">Prossima uscita${quando ? ` · ${quando}` : ""}</span></div>`;
-      }
-      const p = s.episodi ? Math.round(100 * s.visti / s.episodi) : 0;
-      return `<div class="ps-riga"><b>${tr("web.season", "Season")} ${s.n}</b><span class="barra-vista" role="progressbar" aria-label="${tr("web.season_progress", "Season progress")} ${s.n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></span>
-        <span class="ps-dati">${s.visti ? `${tr("web.season_progress_count", "{watched} of {total} watched").replace("{watched}", s.visti).replace("{total}", s.episodi)}` : `${s.episodi} ${tr("web.episodes", "episodes")}`}${s.anno ? ` · ${esc(s.anno)}` : ""}</span></div>`;
-    })}</div>` : "";
+  const stagioni = !film && t.stagioni.length > 0;
   const saga = t.saga && t.saga.parti && t.saga.parti.length ? `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(t.saga.nome)}</h2><span class="conta">${tr("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", t.saga.parti.filter((p) => p.hai).length).replace("{total}", t.saga.parti.length)}${t.saga.parti.some((p) => p.visto) ? ` · ${t.saga.parti.filter((p) => p.visto).length} ${tr("web.watched_lower", "watched")}` : ""}</span></div>
       <div class="scorri">${t.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${esc(p.link)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.6"}">
@@ -1774,10 +1819,11 @@ P.titolo = (rif) => apri(async () => {
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
             <button type="button" class="b b-vetro" data-url="${esc(t.url)}">${ICONE.apri}${tr("web.tmdb_sheet", "TMDB page")}</button></div>
           <div class="dove" id="dove"></div>
-          ${stagioni}
         </div>
       </div>
     </div>
+    ${stagioni ? `<section class="sezione"><div class="stagioni" id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"><div class="per-stagione"></div><div class="comandi-stagione"></div></div>
+      <div class="episodi" id="episodi" aria-live="polite"></div></section>` : ""}
     ${saga}
     <div id="cast"></div>
   </div>`;
@@ -1787,6 +1833,7 @@ P.titolo = (rif) => apri(async () => {
     collegaBottoneLista(t, b);
     b.onclick = () => alternaListaTitolo(t, b);
   }
+  if (stagioni) stagioniOnline(t, rif, oggiIso, annoOra);
   extra(film ? "movie" : "tv", t.tmdb);
   mostraCast(film ? "movie" : "tv", t.tmdb);
 });

@@ -80,7 +80,8 @@ assert.equal(corrente.style.backgroundImage, "base");
 
     def test_selettore_stagioni_esposto_ai_lettori_di_schermo(self):
         self.assertIn('id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"', JS)
-        self.assertIn('aria-pressed="${st.n === STAGIONE.n}"', JS)
+        self.assertIn('data-st="${st.n}" aria-pressed="${st.n === n}"', JS)
+        self.assertNotIn('selettore-stagioni', JS + CSS)   # un solo selettore, mai la tendina accanto al riepilogo
         self.assertIn('id="b-stagione-vista" aria-pressed=', JS)
 
     def test_cambio_stagione_annunciato(self):
@@ -94,9 +95,9 @@ assert.equal(corrente.style.backgroundImage, "base");
         self.assertIn('aria-valuenow="${Math.min(100, p)}"', JS)
 
     def test_riepilogo_stagioni_riordinato_su_smartphone(self):
-        self.assertIn('.ps-riga .barra-vista { grid-column: 1 / -1; grid-row: 2; width: 100%; }', CSS)
-        self.assertIn('.ps-riga .ps-dati { grid-column: 2; grid-row: 1;', CSS)
-        self.assertIn('class="ps-dati prossimo"', JS)
+        self.assertIn('.stagioni-elenco { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }', CSS)
+        self.assertIn('.titolo-stagione, .comandi-stagione .b { flex: 1 1 100%; }', CSS)
+        self.assertIn('id="prossima-uscita"', JS)
 
 
     def test_schede_episodio_utilizzabili_da_tastiera(self):
@@ -202,7 +203,7 @@ assert.equal(corrente.style.backgroundImage, "base");
         import re
         self.assertIsNone(re.search(r'(?<!\$)\$\([^)]*\)\.forEach', JS))
         self.assertIn('$$("#barra a[data-pagina]").forEach', JS)
-        self.assertIn('$$("#stagioni [data-st]").forEach', JS)
+        self.assertIn('ev.target.closest("[data-st]")', JS)
         self.assertIn('$$("#episodi .ep").forEach', JS)
         self.assertIn('const attuali = $$("[data-filtro]", gruppo)', JS)
         self.assertIn('attuali.forEach(b =>', JS)

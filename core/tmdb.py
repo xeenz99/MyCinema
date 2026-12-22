@@ -257,6 +257,43 @@ def _official_title(episode):
     return title if title and not RE_TITOLO_SEGNAPOSTO.match(title) else ""
 
 
+def _completa_da_inglese(percorso, voci):
+    """Le traduzioni italiane possono omettere la trama o il fotogramma anche quando l'episodio è già
+    pubblicato: recupera i campi disponibili dalla stessa stagione TMDB in inglese."""
+    oggi = dt.date.today().isoformat()
+    if lingua_tmdb() == "en-US" or (voci and not any(
+            (e.get("air_date") or "") <= oggi and (not e.get("overview") or not e.get("still_path")) for e in voci)):
+        return voci
+    try:
+        inglese = chiama(percorso, language="en-US") or {}
+    except RuntimeError:
+        inglese = {}
+    if not voci:
+        return list({e.get("episode_number"): e for e in inglese.get("episodes") or []}.values())
+    alternative = {e.get("episode_number"): e for e in inglese.get("episodes") or []}
+    complete = []
+    for e in voci:
+        altra = alternative.get(e.get("episode_number")) or {}
+        if e.get("id") and altra.get("id") and e["id"] != altra["id"]:
+            altra = {}
+        complete.append(dict(e, overview=e.get("overview") or altra.get("overview"),
+                             still_path=e.get("still_path") or altra.get("still_path")))
+    return complete
+
+
+def episodi_stagione(sid, n):
+    """Episodi di una stagione consultata online, in ordine. Una risposta di un'altra stagione è un errore."""
+    percorso = f"/tv/{int(sid)}/season/{int(n)}"
+    s = chiama(percorso) or {}
+    if s.get("season_number") != n:
+        raise RuntimeError("Stagione non disponibile su TMDB")
+    voci = _completa_da_inglese(percorso, _season_episodes(s, {"season_number": n}))
+    return [{"n": e["episode_number"], "titolo": _official_title(e), "data": e.get("air_date") or "",
+             "durata": e.get("runtime"), "trama": (e.get("overview") or "")[:300],
+             "immagine": SFONDO + e["still_path"] if e.get("still_path") else None}
+            for e in sorted(voci, key=lambda e: e["episode_number"])]
+
+
 def _fill_requested_titles(episodes, alternative, requested):
     """Fill missing titles only from the same verified episode ID."""
     by_number = {e["episode_number"]: e for e in alternative}
@@ -452,29 +489,8 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
                 canonical_complete = False
             else:
                 canonical.update({(n, e["episode_number"]): e["id"] for e in verified})
-        # Le traduzioni italiane possono omettere la trama o il fotogramma
-        # anche quando l'episodio è già pubblicato. Recupera i campi disponibili
-        # dalla stessa stagione TMDB, indipendentemente dai file sul PC.
-        oggi = dt.date.today().isoformat()
-        if completa_episodi and lingua_tmdb() != "en-US" and (not voci or any(
-                (e.get("air_date") or "") <= oggi and (not e.get("overview") or not e.get("still_path"))
-                for e in voci)):
-            try:
-                inglese = chiama(percorso, language="en-US") or {}
-            except RuntimeError:
-                inglese = {}
-            alternative = {e.get("episode_number"): e for e in inglese.get("episodes") or []}
-            if not voci:
-                voci = list(alternative.values())
-            else:
-                complete = []
-                for e in voci:
-                    altra = alternative.get(e.get("episode_number")) or {}
-                    if e.get("id") and altra.get("id") and e["id"] != altra["id"]:
-                        altra = {}
-                    complete.append(dict(e, overview=e.get("overview") or altra.get("overview"),
-                                         still_path=e.get("still_path") or altra.get("still_path")))
-                voci = complete
+        if completa_episodi:
+            voci = _completa_da_inglese(percorso, voci)
         for e in voci:
             titolo = _official_title(e)
             episodi.append({"season": n, "number": e.get("episode_number"), "airdate": e.get("air_date"),

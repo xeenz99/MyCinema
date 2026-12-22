@@ -33,6 +33,47 @@ class ProveLocandine(unittest.TestCase):
             with Image.open(hd) as im:
                 self.assertEqual(im.width, 2560)
 
+    def test_stagione_online_solo_lettura_con_visti_futuri_e_ripiego_inglese(self):
+        from core import tmdb, visti
+        from core.ui_web_pagine import Pagine
+        domani = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+        scheda = {"id": 7, "name": "Serie online", "original_name": "Online", "first_air_date": "2020-01-01",
+                  "last_episode_to_air": {"air_date": "2020-01-02", "season_number": 2, "episode_number": 2},
+                  "seasons": [{"season_number": n, "episode_count": 3, "air_date": "2020-01-01"} for n in (1, 2)]}
+
+        def chiama(percorso, language=None, **_):
+            richieste.append((percorso, language))
+            if percorso == "/tv/7":
+                return scheda
+            n = int(percorso.rsplit("/", 1)[1])
+            return {"id": 70 + n, "season_number": risposta or n, "episodes": [
+                {"id": 100 + e, "episode_number": e, "season_number": risposta or n, "name": f"Titolo {e}",
+                 "air_date": domani if e == 3 else "2020-01-02", "overview": "Plot" if language else "",
+                 "still_path": "/a.jpg" if language else None} for e in (3, 1, 2)]}
+
+        for risposta in (None, 9):
+            richieste = []
+            dati = Dati(None)
+            pagine = Pagine.__new__(Pagine)
+            pagine.dati, pagine._miei = dati, lambda: lambda *a: None
+            dv = {"serie": {catalogo.chiave("Serie online"): {"episodi": {"2x1": "ora"}}}, "film": {}}
+            with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "chiama", side_effect=chiama), \
+                    patch.object(tmdb, "lingua_tmdb", return_value="it-IT"), patch.object(visti, "carica", return_value=dv), \
+                    patch("core.da_vedere.contiene", return_value=False):
+                r = pagine.p_titolo_stagione({"id": ["serie-7"], "st": ["2"]})
+                if risposta:   # another season's answer is never shown as the requested one
+                    self.assertIn("errore", r)
+                    continue
+                self.assertEqual([(e["n"], e["visto"], e["arrivo"], e["hai"], e["trama"]) for e in r["episodi"]],
+                                 [(1, True, False, False, "Plot"), (2, False, False, False, "Plot"), (3, False, True, False, "Plot")])
+                self.assertTrue(r["episodi"][0]["immagine"].startswith("/img?u="))
+                prima = len(richieste)
+                pagine.p_titolo_stagione({"id": ["serie-7"], "st": ["2"]})
+                self.assertEqual(len(richieste), prima)   # cached
+                for rif, st in (("serie-7", "8"), ("serie-7", "x"), ("film-7", "1"), ("serie-7", "../1")):
+                    self.assertIn("errore", pagine.p_titolo_stagione({"id": [rif], "st": [st]}))
+                self.assertEqual(len(richieste), prima)   # invalid input never reaches the provider
+
     def test_dexter_84_assenti_e_12_disponibili_non_visti(self):
         locali = {1: {n: "campione" for n in range(1, 13)}}
         episodi = [{"season": st, "number": ep, "airdate": "2012-01-01"}

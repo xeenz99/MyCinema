@@ -596,6 +596,7 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
         tipo, rid = k
         r = dati[k]
         v = _film(r) if tipo == "movie" else _serie_breve(r)
+        v.setdefault("sfondo", SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None)
         v.update({"perche": motivi.get(k, [])[:3], "perche_libreria": in_libreria.get(k, [])[:2],
                   "punteggio": round(punti.get(k, 0), 3),
                   "popolarita": r.get("popularity") or 0, "chiave": f"{tipo}:{rid}",
@@ -616,6 +617,30 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
             anime = sum(1 for v in voci if v["anime"]) * 2 > len(voci)
             gruppo = "anime" if anime else "film" if s["tipo"] == "movie" else "serie"
             out["righe"].append({"sorgente": s["nome"], "gruppo": gruppo, "voci": voci})
+    return out
+
+
+def tendenze(pagine=2):
+    """Titoli più seguiti della settimana su TMDB, serie e film alternati, nella lingua scelta."""
+    gruppi = []
+    for tipo in ("tv", "movie"):
+        nomi, voci = generi(tipo), []
+        for pagina in range(1, pagine + 1):
+            for r in (chiama(f"/trending/{tipo}/week", durata=6 * 3600, page=pagina) or {}).get("results") or []:
+                v = _film(r) if tipo == "movie" else _serie_breve(r)
+                v["nome"] = v.get("nome") or v.get("titolo") or ""
+                if not v["nome"] or not v["immagine"]:
+                    continue
+                v["sfondo"] = SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None
+                v["generi"] = [nomi[g] for g in r.get("genre_ids") or [] if nomi.get(g)]
+                voci.append(v)
+        gruppi.append(voci)
+    out, chiavi = [], set()
+    for i in range(max(map(len, gruppi))):
+        for voci in gruppi:
+            if i < len(voci) and (voci[i]["tipo"], voci[i]["id"]) not in chiavi:
+                chiavi.add((voci[i]["tipo"], voci[i]["id"]))
+                out.append(voci[i])
     return out
 
 

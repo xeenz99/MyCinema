@@ -143,6 +143,8 @@ const ICONE = {
   ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg>',
   errore: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  altro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  scopri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/></svg>',
   apri: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
 };
 
@@ -345,21 +347,47 @@ function cardContinua(c) {
   const link = c.tipo === "film" ? `#/film/${encodeURIComponent(c.film)}` : `#/serie/${encodeURIComponent(c.serie)}`;
   const s = c.tipo === "film" ? (c.resto ? tr("web.minutes_left", "{minutes} min left").replace("{minutes}", c.resto) : tr("web.film", "Film"))
     : `${sxey(c.st_visuale ?? c.st, c.ep_visuale ?? c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
-  const pct = Math.round(c.pct || 0);
-  return `<div class="card card-larga" role="group" aria-label="${esc(c.titolo)}">
-    <a href="${link}" class="imm" style="display:block">${immagine(c.sfondo || c.poster, c.titolo)}
-      <span class="sovra"><span class="t">${esc(c.titolo)}</span><span class="s" style="display:block">${esc(s)}</span></span>
-      ${pct ? `<span class="avanz"><i style="width:${pct}%"></i></span>` : ""}
-    </a>
-    ${c.puoi_guardare ? `<button type="button" class="play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(c.titolo))}" data-guarda='${esc(JSON.stringify(c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep }))}' data-nome="${esc(c.titolo)}">${ICONE.play}</button>` : ""}
+  const dati = c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep };
+  const nome = c.tipo === "film" ? c.titolo : `${c.titolo} ${sxey(c.st_visuale ?? c.st, c.ep_visuale ?? c.ep)}`;
+  const menu = { dati, nome, titolo: c.titolo, link, puoi_guardare: !!c.puoi_guardare, successivo: c.successivo || null, protetto: !!c.protetto };
+  const serie = c.serie_totale ? Math.min(100, Math.round(100 * (c.serie_visti || 0) / c.serie_totale)) : null;
+  return `<div class="card card-larga card-continua" role="group" aria-label="${esc(c.titolo)}" data-gruppo="${esc(c.gruppo || "")}">
+    <div class="cc-corpo"><div class="sovra"><a class="t" href="${link}">${esc(c.titolo)}</a><span class="s">${esc(s)}</span></div>
+      ${barraContinua("cc-ep", c.tipo === "film" ? tr("web.film", "Film") : tr("home.episode", "Episode"), Math.round(c.pct || 0))}
+      ${serie === null ? "" : barraContinua("cc-serie", tr("home.series", "Series"), serie, true)}
+      <div class="cc-azioni">
+        ${c.puoi_guardare ? `<button type="button" class="play" aria-label="${esc(nome)}: ${esc(etichettaRipresa(c))}" data-guarda='${esc(JSON.stringify(dati))}' data-nome="${esc(c.titolo)}">${ICONE.play}<span class="cc-etichetta">${esc(etichettaRipresa(c))}</span></button>` : `<span class="cc-assente">${tr("web.non_sul_pc", "Not on your PC")}</span>`}
+        <button type="button" class="cc-menu" data-menu-continua='${esc(JSON.stringify(menu))}' aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr("home.more_actions", "More actions for {title}").replace("{title}", c.titolo))}">${ICONE.altro}</button>
+      </div></div>
+    <a href="${link}" class="imm" tabindex="-1" aria-hidden="true">${immagine(c.poster || c.sfondo, c.titolo)}</a>
   </div>`;
+}
+function barraContinua(classe, nome, pct, sempre = false) {
+  return pct || sempre ? `<div class="cc-barra ${classe}"><span>${esc(nome)}</span><b>${pct}%</b><span class="avanz"><i style="width:${pct}%"></i></span></div>` : "";
+}
+// Il minuto a cui ti sei fermato: 14:32, oppure 1:02:03.
+function puntoRipresa(secondi) {
+  const s = Math.max(0, Math.floor(Number(secondi) || 0)), due = (n) => String(n).padStart(2, "0");
+  const ore = Math.floor(s / 3600), minuti = Math.floor(s / 60) % 60;
+  return ore ? `${ore}:${due(minuti)}:${due(s % 60)}` : `${minuti}:${due(s % 60)}`;
+}
+function etichettaRipresa(c) {
+  if (c.punto_s > 0) return tr("home.resume_at", "Resume {time}").replace("{time}", puntoRipresa(c.punto_s));
+  return c.pct ? tr("web.resume", "Resume") : tr("web.watch", "Watch");
+}
+// Titoli presi da internet: il nome è sempre scritto, perché il logo grafico non esiste per tutti.
+function cardScopri(t) {
+  const film = t.tipo_tmdb === "movie" || t.tipo === "film";
+  return `<a class="card card-larga card-scopri" href="${linkTitolo(film ? "film" : "serie", t.tmdb) || "#/consigliati"}" data-gruppo="${esc(t.gruppo || "")}">
+    <span class="imm">${immagine(t.sfondo || t.poster, t.titolo)}${t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : ""}
+      <span class="sovra"><span class="t">${esc(t.titolo)}</span><span class="s">${esc([t.anno, tr("home.not_on_pc", "Not on your PC")].filter(Boolean).join(" · "))}</span></span></span></a>`;
 }
 function fila(titolo, elementi, html, opz = {}) {
   if (!elementi || !elementi.length) return "";
   const id = "f" + Math.random().toString(36).slice(2, 8);
   const listaId = id + "-titoli";
   return `<section class="fila" aria-labelledby="${id}">
-    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${esc(titolo)} <span class="conta" aria-label="${tr("web.item_count_aria", "{count} items").replace("{count}", elementi.length)}">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>
+    <div class="fila-testa"><div class="fila-intestazione"><h2 id="${id}">${opz.icona ? `<span class="fila-icona" aria-hidden="true">${opz.icona}</span>` : ""}${esc(titolo)} <span class="conta" aria-label="${tr("web.item_count_aria", "{count} items").replace("{count}", elementi.length)}">${elementi.length}</span></h2>${opz.descrizione ? `<p class="fila-descrizione">${esc(opz.descrizione)}</p>` : ""}</div>${opz.filtri || ""}
       ${opz.tutti ? `<a href="${opz.tutti}" aria-label="${tr("web.see_all_in_section", "See all titles in {section}").replace("{section}", esc(titolo))}">${esc(opz.testoTutti || tr("web.vedi_tutto", "See all"))}</a>` : ""}</div>
     <button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${esc(titolo)}" aria-controls="${listaId}">${ICONE.sx}</button>
     <div class="scorri" id="${listaId}" role="group" aria-label="${tr("web.titoli_sezione", "Titles in section")} ${esc(titolo)}">${elementi.map(html).join("")}</div>
@@ -379,7 +407,30 @@ function scheletroHome() {
 }
 function filaContinuaHome(elementi) {
   return fila(tr("web.continua_guardare", "Continua a guardare"), elementi, cardContinua,
-    { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato") });
+    { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato"), icona: ICONE.play,
+      filtri: filtriHome("continua", elementi) });
+}
+// Filtri delle righe della Home: compaiono solo se c'è davvero qualcosa da dividere.
+const FILTRI_HOME = { continua: "tutti", consigliati: "tutti" };
+function filtriHome(riga, elementi) {
+  const presenti = ["serie", "film", "anime"].filter(g => (elementi || []).some(e => e.gruppo === g));
+  if (!presenti.includes(FILTRI_HOME[riga])) FILTRI_HOME[riga] = "tutti";
+  if (presenti.length < 2) return "";
+  const nomi = { tutti: tr("web.tutti", "All"), serie: tr("menu.serie_tv", "TV shows"), film: tr("menu.film", "Movies"), anime: tr("menu.anime", "Anime") };
+  return `<div class="filtri-home" role="group" aria-label="${esc(tr("home.filter_row", "Filter titles"))}">${["tutti", ...presenti].map(g =>
+    `<button type="button" data-filtro-home="${riga}" data-valore="${g}" aria-pressed="${g === FILTRI_HOME[riga]}">${esc(nomi[g])}</button>`).join("")}</div>`;
+}
+function chiaveVisione(d) { return d.film ? `film:${d.film}` : `serie:${d.serie}:${d.st}:${d.ep}`; }
+const VISTI_IN_ATTESA = new Map();   // «Segna come visto» dalla Home: si può annullare prima che parta
+function applicaStatoFila(radice, riga) {
+  const filtro = FILTRI_HOME[riga];
+  $$(".card[data-gruppo]", radice).forEach(card => {
+    const menu = $("[data-menu-continua]", card);
+    const attesa = menu && VISTI_IN_ATTESA.get(chiaveVisione(JSON.parse(menu.dataset.menuContinua).dati));
+    card.classList.toggle("in-attesa", !!attesa);
+    card.hidden = (filtro !== "tutti" && card.dataset.gruppo !== filtro) || !!attesa?.confermato;
+  });
+  $$("[data-filtro-home]", radice).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.valore === filtro)));
 }
 
 const FILE_HOME = {
@@ -405,6 +456,7 @@ function aggiornaFilaHome(radice, chiave, elementi) {
   const avevaFocus = radice.contains(attivo);
   const ancora = avevaFocus && attivo.getAttribute("href");
   const comando = avevaFocus && attivo.getAttribute("data-guarda");
+  const menu = avevaFocus && attivo.dataset?.menuContinua && JSON.parse(attivo.dataset.menuContinua).link;
   const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
     : attivo.classList.contains("dx") ? ".freccia.dx" : "");
   $(".fila", radice)?._scollegaFila?.();
@@ -415,7 +467,8 @@ function aggiornaFilaHome(radice, chiave, elementi) {
   if (avevaFocus) {
     const nuovo = $$("a[href], button[data-guarda]", radice).find(el =>
       (ancora && el.getAttribute("href") === ancora) || (comando && el.getAttribute("data-guarda") === comando));
-    (nuovo || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
+    const altro = menu && $$("[data-menu-continua]", radice).find(el => JSON.parse(el.dataset.menuContinua).link === menu);
+    (nuovo || altro || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
   }
   contenuto.scrollTo({ top: y, behavior: "instant" });
   firmeFileHome.set(chiave, firma);
@@ -425,29 +478,31 @@ function aggiornaSoloAvanzamentoContinua(radice, elementi, firmaPrima) {
   if (!firmaPrima || !Array.isArray(elementi) || !elementi.length) return false;
   const prima = JSON.parse(firmaPrima);
   if (!Array.isArray(prima) || prima.length !== elementi.length) return false;
-  const struttura = ({ pct, resto, ...altri }) => JSON.stringify(altri);
+  const struttura = ({ pct, resto, punto_s, ...altri }) => JSON.stringify(altri);
   // Changes to episode, order, artwork, available actions or any other field
   // still use the normal renderer rather than leaving stale details on screen.
   if (!elementi.every((c, i) => struttura(c) === struttura(prima[i]))) return false;
   const carte = $$(".scorri > .card-larga", radice);
   if (carte.length !== elementi.length) return false;
-  const nodi = carte.map(c => ({ imm: $(".imm", c), sotto: $(".sovra .s", c) }));
-  if (nodi.some(n => !n.imm || !n.sotto)) return false;
+  const nodi = carte.map(c => ({ imm: $(".imm", c), sotto: $(".sovra .s", c), testa: $(".sovra", c) }));
+  if (nodi.some(n => !n.imm || !n.sotto || !n.testa)) return false;
   elementi.forEach((c, i) => {
-    const {imm, sotto} = nodi[i];
+    const {sotto, testa} = nodi[i];
     const pct = Math.round(c.pct || 0);
     if (Math.round(prima[i].pct || 0) !== pct) {
-      let barra = $(".avanz", imm);
+      const barra = $(".cc-ep", carte[i]);
       if (!pct) barra?.remove();
+      else if (!barra) testa.insertAdjacentHTML("afterend", barraContinua("cc-ep", c.tipo === "film" ? tr("web.film", "Film") : tr("home.episode", "Episode"), pct));
       else {
-        if (!barra) {
-          barra = document.createElement("span");
-          barra.className = "avanz";
-          barra.append(document.createElement("i"));
-          imm.append(barra);
-        }
         $("i", barra).style.width = `${pct}%`;
+        $("b", barra).textContent = `${pct}%`;
       }
+    }
+    const etichetta = $(".cc-etichetta", carte[i]), testo = etichettaRipresa(c);
+    if (etichetta && etichetta.textContent !== testo) {
+      const play = etichetta.closest("button");
+      play.setAttribute("aria-label", (play.getAttribute("aria-label") || "").replace(etichetta.textContent, testo));
+      etichetta.textContent = testo;
     }
     if (c.tipo === "film" && c.resto !== prima[i].resto) {
       sotto.textContent = c.resto
@@ -480,6 +535,158 @@ async function aggiornaHomeSilenziosa() {
 }
 
 let richiestaHome = 0;
+// ---- righe della Home che dipendono da internet: arrivano dopo, senza spostare quello che stai guardando
+let SCOPRI = null, giroScopri = 0;
+const FILE_SCOPRI = {
+  consigliati: v => fila(tr("home.for_you", "Recommended for you"), v, cardScopri, { icona: ICONE.scopri, filtri: filtriHome("consigliati", v), tutti: "#/consigliati" }),
+  online: v => fila(tr("home.trending_online", "Popular online"), v, cardScopri, { descrizione: tr("home.trending_online_desc", "The most followed titles this week that are not on your PC") }),
+  libreria: v => fila(tr("home.trending_library", "Popular in your library"), v, t => cardTitolo(t), { descrizione: tr("home.trending_library_desc", "This week’s trending titles you already have, then the top rated") }),
+};
+function htmlScopri() {
+  return Object.keys(FILE_SCOPRI).map(k => `<div id="scopri-${k}" class="scopri-home" tabindex="-1">${SCOPRI ? FILE_SCOPRI[k](SCOPRI[k] || []) : ""}</div>`).join("");
+}
+async function caricaScopriHome(tentativo = 0) {
+  const giro = tentativo ? giroScopri : ++giroScopri, revisione = REVISIONE_ROTTA;
+  let d;
+  try { d = await api("/api/pagina?nome=home_scopri"); } catch (e) { return; }
+  if (giro !== giroScopri || revisione !== REVISIONE_ROTTA || rotta().pagina !== "home") return;
+  const prima = SCOPRI;
+  SCOPRI = d;
+  for (const k of Object.keys(FILE_SCOPRI)) {
+    const radice = $("#scopri-" + k);
+    if (!radice || radice.contains(document.activeElement)
+        || (radice.childElementCount && JSON.stringify(prima?.[k] || []) === JSON.stringify(d[k] || []))) continue;
+    const sopra = radice.getBoundingClientRect().bottom <= contenuto.getBoundingClientRect().top;
+    const altezza = radice.offsetHeight, y = contenuto.scrollTop;
+    $(".fila", radice)?._scollegaFila?.();
+    radice.innerHTML = FILE_SCOPRI[k](d[k] || []);
+    collegaFile(radice);
+    if (sopra) contenuto.scrollTo({ top: y + radice.offsetHeight - altezza, behavior: "instant" });
+  }
+  if (d.attesa && tentativo < 20) setTimeout(() => { if (giro === giroScopri && revisione === REVISIONE_ROTTA) caricaScopriHome(tentativo + 1); }, 3000);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target instanceof Element && ev.target.closest("[data-filtro-home]");
+  if (!b) return;
+  const riga = b.dataset.filtroHome, radice = b.closest("#continua-home, .scopri-home");
+  FILTRI_HOME[riga] = b.dataset.valore;
+  applicaStatoFila(radice, riga);
+  $(".scorri", radice)?.scrollTo({ left: 0, behavior: "instant" });
+});
+
+// ---- tre puntini di «Continua a guardare»
+let MENU_SCHEDA = null;
+function chiudiMenuScheda(fuoco = false) {
+  if (!MENU_SCHEDA) return;
+  const { el, bottone, scollega } = MENU_SCHEDA;
+  MENU_SCHEDA = null;
+  scollega(); el.remove();
+  bottone.setAttribute("aria-expanded", "false");
+  if (fuoco && bottone.isConnected) bottone.focus({ preventScroll: true });
+}
+function vociMenuScheda(m) {
+  const prossimo = m.successivo;
+  const nomeProssimo = prossimo && sxey(prossimo.st_visuale ?? prossimo.st, prossimo.ep_visuale ?? prossimo.ep);
+  return [
+    { testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
+    m.puoi_guardare && { testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
+    m.puoi_guardare && { testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
+    prossimo && { testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
+      fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
+    m.puoi_guardare && !TELEFONO && { testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
+    { testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
+  ].filter(Boolean);
+}
+function apriMenuScheda(bottone) {
+  const stesso = MENU_SCHEDA?.bottone === bottone;
+  chiudiMenuScheda();
+  if (stesso) return;
+  const m = JSON.parse(bottone.dataset.menuContinua), voci = vociMenuScheda(m);
+  const el = document.createElement("div");
+  el.id = "menu-scheda"; el.className = "menu-scheda";
+  el.setAttribute("role", "menu"); el.setAttribute("aria-label", m.titolo);
+  el.innerHTML = voci.map((v, i) => `<button type="button" tabindex="-1" data-i="${i}" ${v.spunta === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${v.spunta}"`}><span>${esc(v.testo)}</span>${v.spunta ? ICONE.spunta : ""}</button>`).join("");
+  document.body.appendChild(el);
+  const r = bottone.getBoundingClientRect(), q = el.getBoundingClientRect();
+  el.style.left = Math.max(8, Math.min(innerWidth - q.width - 8, r.right - q.width)) + "px";
+  el.style.top = Math.max(8, r.bottom + 6 + q.height > innerHeight - 8 ? r.top - q.height - 6 : r.bottom + 6) + "px";
+  const bottoni = $$("button", el), ascolti = new AbortController(), opz = { signal: ascolti.signal };
+  MENU_SCHEDA = { el, bottone, scollega: () => ascolti.abort() };
+  bottone.setAttribute("aria-expanded", "true");
+  el.addEventListener("click", ev => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    chiudiMenuScheda(true);
+    voci[+b.dataset.i].fai();
+  }, opz);
+  el.addEventListener("keydown", ev => {
+    const i = bottoni.indexOf(document.activeElement);
+    const vai = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: bottoni.length - 1 }[ev.key];
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); chiudiMenuScheda(true); }
+    else if (ev.key === "Tab") chiudiMenuScheda(true);
+    else if (vai !== undefined) { ev.preventDefault(); bottoni[(vai + bottoni.length) % bottoni.length].focus(); }
+  }, opz);
+  document.addEventListener("pointerdown", ev => { if (!el.contains(ev.target) && !bottone.contains(ev.target)) chiudiMenuScheda(); }, opz);
+  document.addEventListener("scroll", ev => { if (ev.target !== el) chiudiMenuScheda(); }, { ...opz, capture: true });
+  window.addEventListener("resize", () => chiudiMenuScheda(), opz);
+  window.addEventListener("hashchange", () => chiudiMenuScheda(), opz);
+  bottoni[0]?.focus({ preventScroll: true });
+}
+document.addEventListener("click", ev => {
+  const b = ev.target instanceof Element && ev.target.closest("[data-menu-continua]");
+  if (b) { ev.preventDefault(); apriMenuScheda(b); }
+});
+async function proteggiTitolo(m) {
+  const r = await fai("titolo_proteggi", { ...m.dati, valore: !m.protetto });
+  if (!r.ok) return;
+  avviso((m.protetto ? tr("home.unkept", "{title}: normal cleanup rules apply again") : tr("home.kept", "{title} will not be deleted by automatic cleanup")).replace("{title}", m.nome));
+  await aggiornaHomeSilenziosa();
+}
+// Il server riceve «visto» solo dopo qualche secondo: annullando, il punto di ripresa non è mai stato toccato.
+const ATTESA_VISTO = 8000;
+function ridisegnaAttese() { const radice = $("#continua-home"); if (radice) applicaStatoFila(radice, "continua"); }
+function segnaVistoDaHome(dati, nome) {
+  const chiave = chiaveVisione(dati);
+  if (VISTI_IN_ATTESA.has(chiave)) return;
+  const el = document.createElement("div");
+  el.className = "avviso ok avviso-annulla";
+  el.innerHTML = `${ICONE.ok}<span>${esc(tr("home.marked_watched", "{title}: watched").replace("{title}", nome))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
+  $("button", el).onclick = () => annullaVisto(chiave);
+  $("#avvisi").appendChild(el);
+  VISTI_IN_ATTESA.set(chiave, { dati, nome, el, timer: setTimeout(() => confermaVisto(chiave), ATTESA_VISTO) });
+  ridisegnaAttese();
+}
+function annullaVisto(chiave) {
+  const v = VISTI_IN_ATTESA.get(chiave);
+  if (!v || v.confermato) return false;
+  clearTimeout(v.timer); v.el.remove();
+  VISTI_IN_ATTESA.delete(chiave);
+  ridisegnaAttese();
+  return true;
+}
+async function confermaVisto(chiave) {
+  const v = VISTI_IN_ATTESA.get(chiave);
+  if (!v || v.confermato) return;
+  v.confermato = true;
+  clearTimeout(v.timer); v.el.remove();
+  let ok = false;
+  try {
+    const r = await fetch(conChiave("/api/visto"), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...v.dati, visto: true }) });
+    ok = r.ok && (await r.json()).ok === true;
+  } catch (e) { /* gestito sotto */ }
+  if (!ok) {
+    VISTI_IN_ATTESA.delete(chiave);
+    ridisegnaAttese();
+    avviso(tr("home.mark_failed", "{title}: not saved, try again").replace("{title}", v.nome), "errore");
+    return;
+  }
+  HOME_T = 0;
+  // Jellyfin può restituire la vecchia ripresa ancora per qualche secondo.
+  setTimeout(() => { VISTI_IN_ATTESA.delete(chiave); ridisegnaAttese(); }, 60000);
+  ridisegnaAttese();
+  await aggiornaHomeSilenziosa();
+}
+window.addEventListener("pagehide", () => { for (const chiave of [...VISTI_IN_ATTESA.keys()]) confermaVisto(chiave); });
 function mostraAvvisoHome(rete, mantieni, accesso = false) {
   const tipo = accesso ? "accesso" : rete ? "rete" : "errore";
   const presente = $("#home-connessione");
@@ -569,11 +776,12 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
       <div class="hero-punti" role="tablist">${ev.map((t, i) => `<button type="button" role="tab" id="hero-tab-${i}" aria-controls="hero-slide-${i}" aria-label="${esc(t.titolo)}" aria-selected="${i === 0}" tabindex="${i === 0 ? "0" : "-1"}" class="${i === 0 ? "attivo" : ""}" data-vai="${i}"></button>`).join("")}</div>
     </section>` : `<div style="height:120px"></div>`}
     <div class="avvisi-home" id="avvisi-home"></div>
-    ${Object.entries(FILE_HOME).map(([chiave, disegna]) => `<div id="${chiave}-home" tabindex="-1">${disegna(d[chiave])}</div>`).join("")}
+    ${Object.entries(FILE_HOME).map(([chiave, disegna]) => `<div id="${chiave}-home" tabindex="-1">${disegna(d[chiave])}</div>${chiave === "continua" ? window.htmlScopri?.() || "" : ""}`).join("")}
     <div id="vuoto-home" ${d.serie.length || d.anime.length || d.film.length ? "hidden" : ""}><div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div></div>
   </div>`;
   if (ev.length) avviaHero(ev);
   collegaFile();
+  if (!offline) window.caricaScopriHome?.();
   if (offline) mostraAvvisoHome(true, true);
   else if (window.avvisiHome) avvisiHome();
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
@@ -601,17 +809,28 @@ function avviaHero(ev) {
     });
     const t = ev[i];
     const motivi = {"Continua a guardare": "web.continua_guardare", "Appena arrivato": "web.appena_arrivato",
-                    "Dalla tua libreria": "web.from_library"};
-    const guarda = t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
+                    "Dalla tua libreria": "web.from_library", "Titoli del momento": "home.trending_now"};
+    const guarda = t.online ? null : t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
     $("#hero-testi").innerHTML = `
       <div class="hero-motivo">${esc(tr(motivi[t.motivo], t.motivo || ""))}</div>
       <h1>${esc(t.titolo)}</h1>
       ${metaTitolo(t)}
+      ${t.online ? `<div class="hero-assente">${tr("home.not_on_pc", "Not on your PC")}</div>` : ""}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? tr("web.resume_episode", "Resume {episode}").replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
-        <a class="b b-vetro" href="${t.tipo === "film" ? "#/film/" : "#/serie/"}${encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? (t.azione.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
+        ${t.online ? `<button type="button" class="b b-primario" data-hero-lista ${t.in_lista ? "disabled" : ""}>${t.in_lista ? tr("web.in_lista", "In list") : tr("home.add_to_catch_up", "Add to To Catch Up")}</button>` : ""}
+        <a class="b b-vetro" href="${t.online ? linkTitolo(t.tipo, t.tmdb) : (t.tipo === "film" ? "#/film/" : "#/serie/") + encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
+    const lista = $("[data-hero-lista]", hero);
+    if (lista) lista.onclick = async () => {
+      lista.disabled = true;
+      const r = await fai("lista_aggiungi", { voci: [t.voce] });
+      if (!r.ok) { lista.disabled = false; return; }
+      t.in_lista = true;
+      lista.textContent = tr("web.in_lista", "In list");
+      avviso(tr("web.aggiunto_lista", "{title} added to To Catch Up").replace("{title}", t.titolo));
+    };
     const p = $("#hero-poster");
     p.style.backgroundImage = t.poster ? `url('${conChiave(t.poster)}')` : tinta(t.titolo);
     p.style.display = t.poster ? "block" : "none";
@@ -662,6 +881,11 @@ function avviaHero(ev) {
 }
 function collegaFile(radice = document) {
   const movimentoRidotto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
+  // Filtri e «visto» annullabile valgono anche per le schede appena ridisegnate.
+  for (const [riga, id] of [["continua", "#continua-home"], ["consigliati", "#scopri-consigliati"]]) {
+    const r = $(id);
+    if (r && (radice === document || radice === r)) applicaStatoFila(r, riga);
+  }
   $$(".fila", radice).forEach((f) => {
     const s = $(".scorri", f);
     if (!s) return;
@@ -1759,6 +1983,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const base = String(nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim();
     if (base) nome = base + " · " + sxey(dati.st, dati.ep);
   }
+  const daCapo = riprendi === "inizio";
+  if (daCapo) riprendi = 0;
+  annullaVisto(chiaveVisione(dati || {}));
   const generazione = ++GENERAZIONE_PLAYER;
   if (PLAYER) await chiudiPlayer(false);
   if (!await attendiChiusuraPlayer()) return avviso(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."), "errore");
@@ -2892,7 +3119,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     $('[data-azione="successivo"]', root).hidden = false;
     return;
   }
-  await avviaFlusso(riprendi > 0 ? riprendi : null);
+  await avviaFlusso(daCapo ? 0 : riprendi > 0 ? riprendi : null);
 }
 // App installata e aperta dall'icona: è già a schermo intero, quindi niente richiesta a Chrome (e niente suo avviso
 // «trascina dall'alto…»). Basta bloccare l'orizzontale; il tasto Indietro chiude il player grazie a una voce di cronologia.

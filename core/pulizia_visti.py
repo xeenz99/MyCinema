@@ -220,6 +220,23 @@ def tieni(percorsi):
     salva(s)
 
 
+def _norma(percorso):
+    return os.path.normcase(os.path.abspath(percorso))
+
+
+def tenuti():
+    """Percorsi protetti dalla pulizia, normalizzati per il confronto."""
+    return {_norma(p) for p in stato()["tieni"]}
+
+
+def non_tenere(percorsi):
+    """Toglie la protezione scelta a mano: il file torna a seguire le regole normali della pulizia."""
+    via = {_norma(p) for p in percorsi}
+    s = stato()
+    s["tieni"] = [p for p in s["tieni"] if _norma(p) not in via]
+    salva(s)
+
+
 # --------------------------------------------------------------------------- cancellazione
 def _nel_cestino(percorsi):
     """Sposta nel Cestino di Windows (si può recuperare). True se è andato tutto bene."""

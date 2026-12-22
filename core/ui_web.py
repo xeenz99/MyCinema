@@ -60,6 +60,7 @@ class Dati:
         self._locandine_compattate = False
         self._analisi_aggiunti = None
         self._aggiunti_serie = {}
+        self.tendenze = []             # titoli del momento (TMDB), calcolati in sottofondo da Pagine
 
     # ------------------------------------------------------------------ utilità
     def arc(self):
@@ -199,6 +200,59 @@ class Dati:
         return next(((t, an, p) for t, an, p in a.film or [] if self._id_film(t, an) == fid), None)
 
     # ------------------------------------------------------------------ home
+    @staticmethod
+    def _episodio_successivo(s, st, ep):
+        """Il prossimo episodio, solo se è già sul PC e senza saltare numeri mancanti."""
+        from core import media
+        locali = s["locale"]
+        if (locali.get(st) or {}).get(ep + 1):
+            trovato = (st, ep + 1)
+        else:
+            totale = ((s.get("stagioni") or {}).get(st) or {}).get("totale") or 0
+            if not totale or ep < totale or not (locali.get(st + 1) or {}).get(1):
+                return None
+            trovato = (st + 1, 1)
+        vs, ve = media.coordinata_visuale(s, *trovato)
+        return {"st": trovato[0], "ep": trovato[1],
+                **({"st_visuale": vs, "ep_visuale": ve} if (vs, ve) != trovato else {})}
+
+    @staticmethod
+    def voce_online(t):
+        """Un titolo di TMDB che non è sul PC, nel formato delle schede della Home."""
+        from core import da_vedere
+        voce = {"tipo": t["tipo"], "nome": t["nome"], "anno": t.get("anno"), "immagine": t.get("immagine"),
+                "trama": t.get("trama") or "", "url": t.get("url"), "tmdb_id": t["id"]}
+        return {"id": f"online-{t['tipo']}-{t['id']}", "online": True, "tmdb": t["id"],
+                "tipo": "film" if t["tipo"] == "film" else "anime" if t.get("anime") else "serie",
+                "titolo": t["nome"], "anno": t.get("anno") or "", "voto": t.get("voto"),
+                "generi": _generi.lista_attiva(t.get("generi"), 3), "trama": t.get("trama") or "",
+                "poster": _img(t.get("immagine")), "sfondo": _img(t.get("sfondo")),
+                "voce": voce, "in_lista": da_vedere.contiene(voce)}
+
+    def _titoli_del_momento(self, serie, film, continua, quanti=4):
+        """Le tendenze per la vetrina: se il titolo è sul PC si riprende o si guarda, altrimenti si mette in lista."""
+        mie = {("serie", s["tmdb"]): s for s in serie if s.get("tmdb")}
+        mie.update({("film", f["tmdb"]): f for f in film if f.get("tmdb")})
+        riprese = {c.get("serie") or c.get("film"): c for c in continua}
+        campi = ("st", "ep", "st_visuale", "ep_visuale")
+        out = []
+        for t in getattr(self, "tendenze", None) or []:
+            if len(out) >= quanti:
+                break
+            if not t.get("sfondo"):
+                continue
+            mio = mie.get((t["tipo"], t["id"]))
+            if not mio:
+                out.append(dict(self.voce_online(t), motivo="Titoli del momento", azione={}))
+                continue
+            ripresa = riprese.get(mio["id"])
+            origine = ripresa or mio.get("da_vedere") or {}
+            azione = {k: origine[k] for k in campi if k in origine}
+            if azione and not ripresa:
+                azione["nuovo"] = True
+            out.append(dict(mio, motivo="Titoli del momento", azione=azione))
+        return out
+
     def home(self):
         from core import media, raccolta, visti
         a = self.arc()
@@ -242,7 +296,9 @@ class Dati:
                                  **({"st_visuale": vs, "ep_visuale": ve} if (vs, ve) != (v["stagione"], v["episodio"]) else {}), "titolo": b["titolo"], "st": v["stagione"],
                                  "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
                                  "poster": b["poster"], "pct": v.get("percentuale") or 0,
-                                 "resto": v.get("minuti_restanti"),
+                                 "resto": v.get("minuti_restanti"), "punto_s": int(v.get("posizione_s") or 0),
+                                 "gruppo": b["tipo"], "serie_visti": b["visti"], "serie_totale": b["totale"],
+                                 "successivo": self._episodio_successivo(s, v["stagione"], v["episodio"]),
                                  "puoi_guardare": bool((s["locale"].get(v["stagione"]) or {}).get(v["episodio"]))})
             else:
                 f = film_per_chiave.get(catalogo.chiave(v.get("titolo") or ""))
@@ -251,7 +307,14 @@ class Dati:
                     f["percentuale"] = v.get("percentuale") or 0
                     continua.append({"tipo": "film", "film": f["id"], "titolo": f["titolo"], "poster": f["poster"],
                                      "sfondo": f.get("sfondo") or f["poster"], "pct": v.get("percentuale") or 0,
-                                     "resto": v.get("minuti_restanti"), "puoi_guardare": True})
+                                     "resto": v.get("minuti_restanti"), "punto_s": int(v.get("posizione_s") or 0),
+                                     "gruppo": "film", "puoi_guardare": True})
+        continua = continua[:12]
+        from core import pulizia_visti
+        tenuti = pulizia_visti.tenuti()
+        for c in continua:
+            percorso = self.percorso(c) if c["puoi_guardare"] and tenuti else None
+            c["protetto"] = bool(percorso) and os.path.normcase(os.path.abspath(percorso)) in tenuti
         # nuovi arrivi (Raccolta, ultimi 14 giorni)
         nuovi, visti_nuovi = [], set()
         limite = (dt.datetime.now() - dt.timedelta(days=14)).strftime("%Y-%m-%d")
@@ -278,15 +341,20 @@ class Dati:
         tra = (dt.date.today() + dt.timedelta(days=14)).isoformat()
         uscita = sorted((s for s in serie if s["prossimo"] and s["prossimo"]["data"] and
                          oggi <= s["prossimo"]["data"] <= tra), key=lambda s: s["prossimo"]["data"])
-        # in evidenza: quello che stai guardando, poi i nuovi, poi i migliori con uno sfondo
+        # in evidenza: quello che stai guardando, i titoli del momento, poi i nuovi e i migliori con uno sfondo
+        momento = self._titoli_del_momento(serie, film, continua)
         evidenza, presi = [], set()
-        for c in continua:
+        for c in continua[:2] if momento else continua:
             k = c.get("serie") or c.get("film")
             b = per_id.get(k) if c["tipo"] == "episodio" else next((f for f in film if f["id"] == k), None)
             if b and k not in presi:
                 presi.add(k)
                 evidenza.append(dict(b, motivo="Continua a guardare",
                                      azione={k: c[k] for k in ("st", "ep", "st_visuale", "ep_visuale") if k in c} if c["tipo"] == "episodio" else {}))
+        for b in momento:
+            if b["id"] not in presi:
+                presi.add(b["id"])
+                evidenza.append(b)
         for b in nuovi + sorted(serie, key=lambda x: -(x["voto"] or 0)):
             if len(evidenza) >= 6:
                 break

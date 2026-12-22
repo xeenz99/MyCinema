@@ -125,6 +125,69 @@ class ProveRipresaEpisodio(unittest.TestCase):
             self.assertEqual((scheda["prossimo_da_vedere"]["ep"], scheda["prossimo_da_vedere"]["a_meta"]),
                              (bersaglio, True))
 
+    def test_menu_episodio_successivo_solo_se_presente_e_consecutivo(self):
+        serie = {"nome": "Serie", "locale": {1: {1: "a", 2: "b", 4: "d", 5: "e"}, 2: {1: "f"}, 3: {2: "g"}},
+                 "stagioni": {1: {"totale": 5}, 2: {"totale": 3}}}
+        with patch("core.media.coordinata_visuale", side_effect=lambda s, st, ep: (st, ep)):
+            for (st, ep), atteso in {(1, 1): (1, 2), (1, 2): None, (1, 5): (2, 1), (1, 4): (1, 5),
+                                     (2, 1): None, (3, 2): None}.items():
+                trovato = Dati._episodio_successivo(serie, st, ep)
+                self.assertEqual(trovato and (trovato["st"], trovato["ep"]), atteso, (st, ep))
+
+    def test_titoli_del_momento_distinguono_posseduti_e_online(self):
+        def tendenza(n, tipo="serie", **altro):
+            return dict({"id": n, "tipo": tipo, "nome": f"T{n}", "immagine": "p", "sfondo": "s"}, **altro)
+        dati = Dati(None)
+        dati.tendenze = [tendenza(1), tendenza(1, "film"), tendenza(9, sfondo=None), tendenza(2), tendenza(3), tendenza(4)]
+        serie = [{"id": "ripresa", "tmdb": 1, "da_vedere": {"st": 1, "ep": 1}},
+                 {"id": "nuova", "tmdb": 2, "da_vedere": {"st": 1, "ep": 1}}]
+        with patch("core.da_vedere.contiene", return_value=False):
+            voci = dati._titoli_del_momento(serie, [], [{"serie": "ripresa", "st": 2, "ep": 6}])
+        self.assertEqual([v["id"] for v in voci], ["ripresa", "online-film-1", "nuova", "online-serie-3"])
+        self.assertEqual(voci[0]["azione"], {"st": 2, "ep": 6})
+        self.assertEqual(voci[2]["azione"], {"st": 1, "ep": 1, "nuovo": True})
+        self.assertTrue(voci[1]["online"] and not voci[1]["azione"] and "online" not in voci[0])
+
+    def test_righe_popolari_separano_online_e_libreria(self):
+        from core.ui_web_pagine import Pagine
+        dati = Dati(None)
+        dati.tendenze = [{"id": 7, "tipo": "serie", "nome": "Mia"}, {"id": 8, "tipo": "film", "nome": "Online"}]
+        analisi = [{"nome": n, "locale": {}, "info": {"id": i, "voto": voto}}
+                   for n, i, voto in (("Alta", 1, 9), ("Bassa", 2, 3), ("Media", 3, 6), ("Mia", 7, 1))]
+        pagine = Pagine(None, dati)
+        with patch.object(dati, "arc", return_value=SimpleNamespace(analisi=analisi, film=[])), \
+                patch.object(dati, "_serie_breve", side_effect=lambda s: {"id": s["nome"]}), \
+                patch.object(pagine, "_aggiorna_tendenze", return_value=False), \
+                patch.object(pagine, "_miei", return_value=lambda tipo, i, nome: "#" if i == 7 else None), \
+                patch.object(pagine, "p_consigliati", return_value={"consigli": {
+                    "serie": [{"titolo": "s1"}, {"titolo": "s2"}], "film": [{"titolo": "f1"}]}}), \
+                patch("core.da_vedere.contiene", return_value=False), patch("core.visti.carica", return_value={}):
+            r = pagine.p_home_scopri({})
+        self.assertEqual([v["titolo"] for v in r["online"]], ["Online"])
+        self.assertEqual([v["id"] for v in r["libreria"]], ["Mia", "Alta", "Media", "Bassa"])
+        self.assertEqual([(v["titolo"], v["gruppo"]) for v in r["consigliati"]],
+                         [("s1", "serie"), ("f1", "film"), ("s2", "serie")])
+        self.assertFalse(r["attesa"])
+
+    def test_non_cancellare_solo_dal_pc_e_reversibile(self):
+        from core import pulizia_visti
+        from core.ui_web_pagine import Pagine
+        dati = Dati(None)
+        pagine = Pagine(None, dati)
+        memoria = {"tieni": ["altro.mkv"]}
+        self.assertNotIn("titolo_proteggi", Pagine.DAL_TELEFONO)
+        with patch.object(pulizia_visti, "stato", side_effect=lambda: dict(memoria, tieni=list(memoria["tieni"]))), \
+                patch.object(pulizia_visti, "salva", side_effect=memoria.update), \
+                patch.object(dati, "percorso", side_effect=lambda c: "film.mkv" if c.get("film") == "f" else None):
+            for rifiutata in ({"film": "f", "valore": True, "_remoto": True}, {"film": "f", "valore": 1},
+                              {"film": "f"}, {"film": "sconosciuto", "valore": True}):
+                self.assertFalse(pagine.fai(dict(rifiutata, azione="titolo_proteggi"))["ok"], rifiutata)
+            self.assertEqual(memoria["tieni"], ["altro.mkv"])
+            self.assertTrue(pagine.fai({"azione": "titolo_proteggi", "film": "f", "valore": True})["ok"])
+            self.assertIn(pulizia_visti._norma("film.mkv"), pulizia_visti.tenuti())
+            self.assertTrue(pagine.fai({"azione": "titolo_proteggi", "film": "f", "valore": False})["ok"])
+            self.assertEqual(memoria["tieni"], ["altro.mkv"])
+
     def test_ripresa_vista_residua_non_prevale_su_visione_o_prossimo(self):
         serie = {"nome": "Serie di prova", "locale": {1: {1: "ep1", 5: "ep5", 7: "ep7"}}}
         def voce(ep, visto, posizione):

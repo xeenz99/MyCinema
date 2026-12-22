@@ -750,6 +750,118 @@ window.addEventListener("load", async () => {
         esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
         self.assertEqual(esiti, {str(n): [] for n in larghezze})
 
+    def test_menu_e_filtri_continua_a_guardare_dom_reale(self):
+        """Home 2.0: actual card, menu, undo and filter code; only network and navigation are simulated."""
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        web = Path(__file__).resolve().parents[1] / "ui_web"
+        app = (web / "app.js").read_text(encoding="utf-8")
+        def pezzo(inizio, fine):
+            a = app.index(inizio)
+            return app[a:app.index(fine, a)]
+        codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function cardContinua(", "// ------------------------------------------------------------------ home")
+                  + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
+                  + pezzo("let MENU_SCHEDA = null;", "function mostraAvvisoHome(")
+                  + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
+        self.assertEqual(codice.count("const ATTESA_VISTO = 8000;"), 1)
+        codice = codice.replace("const ATTESA_VISTO = 8000;", "const ATTESA_VISTO = 150;")
+        pagina = '<!doctype html><meta charset="utf-8"><style>' + (web / "app.css").read_text(encoding="utf-8") + """</style>
+<div id="contenuto"><div class="pagina"><div id="continua-home" tabindex="-1"></div></div></div><div id="avvisi"></div><pre id="esito">NON ESEGUITO</pre><script>
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const tr = (k,f) => f, esc = x => String(x ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const sxey = (s,e) => "S"+s+"E"+e, immagine = () => "", conChiave = x => x, TELEFONO = false, contenuto = $("#contenuto");
+const linkTitolo = () => "#", cardTitolo = () => "";
+let HOME_T = 1, rete = true;
+const lettori = [], tv = [], azioni = [], richieste = [], messaggi = [];
+const apriPlayer = (...a) => lettori.push(a), guardaSu = (...a) => tv.push(a);
+const fai = async (...a) => { azioni.push(a); return {ok:true}; }, avviso = t => messaggi.push(t);
+const aggiornaHomeSilenziosa = async () => {};
+window.fetch = async (url, o) => { richieste.push([url, o.keepalive, JSON.parse(o.body)]); return {ok:rete, json:async()=>({ok:rete})}; };
+""" + codice + """
+window.addEventListener("load", async () => { try {
+  const verifica = (c,m) => { if (!c) throw new Error(m); };
+  const attesa = ms => new Promise(ok => setTimeout(ok, ms));
+  const radice = $("#continua-home");
+  const voci = [
+    {tipo:"episodio", serie:"a", titolo:"L'attacco <b>", st:2, ep:6, pct:60, punto_s:872, gruppo:"anime", serie_visti:34, serie_totale:100, puoi_guardare:true, successivo:{st:2,ep:7}, protetto:false},
+    {tipo:"film", film:"f", titolo:"Film", pct:20, resto:30, punto_s:3723, gruppo:"film", puoi_guardare:true, protetto:true}];
+  const disegna = v => aggiornaFilaHome(radice, "continua", v);
+  disegna(voci);
+  const [serie, film] = $$(".card-continua");
+  verifica($(".cc-etichetta",serie).textContent === "Resume 14:32" && $(".cc-etichetta",film).textContent === "Resume 1:02:03", "minuto di ripresa errato");
+  verifica($(".cc-ep b",serie).textContent === "60%" && $(".cc-serie b",serie).textContent === "34%" && !$(".cc-serie",film), "avanzamenti errati");
+  verifica(!$(".t b",serie), "titolo non protetto");
+  // Progress and minute update in place.
+  disegna([{...voci[0], pct:61, punto_s:900}, voci[1]]);
+  verifica($(".card-continua") === serie && $(".cc-etichetta",serie).textContent === "Resume 15:00"
+    && $(".play",serie).getAttribute("aria-label").includes("15:00") && $(".cc-ep b",serie).textContent === "61%", "aggiornamento non sul posto");
+  // Filters
+  const filtro = v => $(`[data-filtro-home][data-valore="${v}"]`);
+  verifica(!filtro("serie") && filtro("anime"), "filtro senza titoli mostrato");
+  // The delegated click handler lives with the online rows: apply the same state directly.
+  FILTRI_HOME.continua = "film"; applicaStatoFila(radice, "continua");
+  verifica(serie.hidden && !film.hidden && filtro("film").getAttribute("aria-pressed") === "true", "filtro non applicato");
+  disegna([{...voci[0], ep_titolo:"cambiato"}, voci[1]]);
+  verifica($$(".card-continua")[0].hidden, "filtro perso dopo il ridisegno");
+  disegna([voci[0]]);
+  verifica(!$(".card-continua").hidden && FILTRI_HOME.continua === "tutti", "filtro rimasto su un gruppo assente");
+  disegna(voci);
+  // Menu: keyboard, geometry, dismissal
+  const punti = i => $$("[data-menu-continua]")[i];
+  const testi = () => $$("#menu-scheda button").map(b => b.textContent);
+  const scegli = n => $$("#menu-scheda button")[n].click();
+  punti(0).click();
+  verifica(testi().length === 6 && testi()[3] === "Next episode (S2E7)", "voci serie: " + testi());
+  verifica(punti(0).getAttribute("aria-expanded") === "true" && document.activeElement === $$("#menu-scheda button")[0], "fuoco iniziale");
+  const q = $("#menu-scheda").getBoundingClientRect();
+  verifica(q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, "menu fuori vista");
+  const tasto = k => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:k, bubbles:true, cancelable:true}));
+  tasto("ArrowUp"); verifica(document.activeElement === $$("#menu-scheda button")[5], "freccia su");
+  tasto("Escape"); verifica(!$("#menu-scheda") && document.activeElement === punti(0), "Esc non restituisce il fuoco");
+  punti(0).click(); document.body.dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}));
+  verifica(!$("#menu-scheda"), "clic esterno non chiude");
+  punti(1).click();
+  verifica(testi().length === 5 && !testi().some(t => t.startsWith("Next")), "voci film");
+  verifica($('#menu-scheda [role="menuitemcheckbox"]').getAttribute("aria-checked") === "true", "protezione non indicata");
+  scegli(3); await attesa(0);
+  verifica(JSON.stringify(azioni) === '[["titolo_proteggi",{"film":"f","valore":false}]]', "protezione errata " + JSON.stringify(azioni));
+  punti(0).click(); scegli(1);
+  punti(0).click(); scegli(2);
+  punti(0).click(); scegli(3);
+  verifica(lettori[0][2] === "inizio" && lettori[0][0].ep === 6 && lettori[1][0].ep === 7 && tv[0][0].ep === 6, "azioni di visione errate");
+  // Watched: undo sends nothing; confirmation is sent once and only after the delay.
+  punti(0).click(); scegli(0);
+  verifica($$(".card-continua")[0].classList.contains("in-attesa") && !richieste.length, "visto inviato subito");
+  $(".avviso-annulla button").click();
+  await attesa(250);
+  verifica(!richieste.length && !$(".in-attesa") && !$(".avviso-annulla"), "annullamento non rispettato");
+  punti(0).click(); scegli(0); await attesa(250);
+  verifica(richieste.length === 1 && richieste[0][1] === true && JSON.stringify(richieste[0][2]) === '{"serie":"a","st":2,"ep":6,"visto":true}', "conferma errata");
+  verifica($$(".card-continua")[0].hidden && !$$(".card-continua")[1].hidden, "scheda vista ancora presente");
+  rete = false;
+  punti(1).click(); scegli(0); await attesa(250);
+  verifica(messaggi.at(-1).includes("not saved") && !$$(".card-continua")[1].hidden && !$(".in-attesa"), "errore non recuperato");
+  rete = true;
+  punti(1).click(); scegli(0);
+  window.dispatchEvent(new Event("pagehide"));
+  verifica(richieste.length === 3 && richieste[2][2].film === "f", "visto perso chiudendo la pagina");
+  $("#esito").textContent = "SUPERATO";
+} catch(e) { $("#esito").textContent = "FALLITO: " + e.message; } });
+</script>"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--window-size=1280,900", "--virtual-time-budget=6000",
+                                        f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                        "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout,
+                      risultato.stdout[risultato.stdout.find('<pre id="esito"'):][:600] + risultato.stderr[-800:])
+
     def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):
         node = shutil.which("node")
         if not node:

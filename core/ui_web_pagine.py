@@ -1237,7 +1237,7 @@ class Pagine:
                     "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_attiva(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
-                    "trama": i.get("trama") or "", "poster": _img(i.get("immagine")),
+                    "trama": i.get("trama") or "", "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
                     "tmdb": voce["tmdb_id"], "tipo_tmdb": "movie" if gruppo == "film" else "tv",
                     "url": i.get("url"), "in_lista": da_vedere.contiene(voce)}
 
@@ -1250,6 +1250,70 @@ class Pagine:
             if len(voci) >= 4:
                 righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
         return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati)}
+
+    def _aggiorna_tendenze(self):
+        """Rilegge le tendenze al massimo ogni 6 ore (10 minuti dopo un errore). True mentre lavora."""
+        from core import lingua, tmdb
+        if self.lavori.in_corso("tendenze"):
+            return True
+        if not tmdb.attivo():
+            return False
+        ora, codice = time.time(), lingua.lingua_attiva()
+        quando, lingua_usata, riuscito = getattr(self, "_tendenze_stato", (0, None, False))
+        if lingua_usata == codice and ora - quando < (6 * 3600 if riuscito else 600):
+            return False
+        self._tendenze_stato = (ora, codice, False)
+
+        def fn(log):
+            voci = tmdb.tendenze()
+            if voci:
+                self.dati.tendenze = voci
+                self._tendenze_stato = (time.time(), codice, True)
+            return {"testo": f"Titoli del momento: {len(voci)}"}
+        return self.lavori.avvia("tendenze", "Cerco i titoli del momento", fn, silenzioso=True)
+
+    def p_home_scopri(self, q):
+        """Righe della Home che dipendono da internet: non rallentano /api/home."""
+        from core import media
+        a = self.dati.arc()
+        if a.analisi is None:
+            return {"attesa": True, "consigliati": [], "online": [], "libreria": []}
+        attesa = self._aggiorna_tendenze()
+        c = self.p_consigliati(q)
+        gruppi = [(g, (c.get("consigli") or {}).get(g) or []) for g in ("serie", "film", "anime")]
+        consigliati = [dict(v[i], gruppo=g) for i in range(12) for g, v in gruppi if i < len(v)]
+        mio, tendenze = self._miei(), self.dati.tendenze
+        online = [self.dati.voce_online(t) for t in tendenze if not mio(t["tipo"], t["id"], t["nome"])][:20]
+        # Nella libreria: prima chi è nelle tendenze, poi i più votati su TMDB.
+        posizione = {(t["tipo"], t["id"]): n for n, t in enumerate(tendenze)}
+        info_film = getattr(media.analizza_libreria, "film_info", {})
+
+        def ordine(tipo, info):
+            n = posizione.get((tipo, info.get("id")))
+            return (0, n) if n is not None else (1, -(info.get("voto") or 0))
+        miei = [(ordine("serie", s.get("info") or {}), "serie", s) for s in a.analisi]
+        miei += [(ordine("film", info_film.get(f[2]) or {}), "film", f) for f in a.film or []]
+        miei.sort(key=lambda x: x[0])
+        libreria = []
+        if tendenze and len(miei) >= 4:
+            from core import visti
+            d = visti.carica()
+            libreria = [self.dati._serie_breve(x) if tipo == "serie" else self.dati._film_breve(*x, info_film, d)
+                        for _, tipo, x in miei[:20]]
+        return {"attesa": bool(attesa or c.get("calcolo")), "consigliati": consigliati,
+                "online": online, "libreria": libreria}
+
+    def a_titolo_proteggi(self, c):
+        """«Non cancellare»: solo dal PC, perché togliere la protezione riapre la pulizia automatica."""
+        from core import pulizia_visti
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        percorso, valore = self.dati.percorso(c), c.get("valore")
+        if not percorso or type(valore) is not bool:
+            return {"ok": False, "errore": "File non trovato"}
+        (pulizia_visti.tieni if valore else pulizia_visti.non_tenere)([percorso])
+        self.dati._ricordo.pop("pulizia", None)
+        return {"ok": True}
 
     def _calcola_consigli(self, forza, silenzioso=False):
         from core import media

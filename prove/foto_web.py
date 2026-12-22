@@ -399,6 +399,11 @@ if not any((_c.get("risultato") or {}).get(g) for g in ("serie", "anime", "film"
     srv.pagine.lavori._v["consigli"] = {"chiave": "consigli", "titolo": "Cerco i consigli", "testo": "", "inizio": time.time(),
                                         "fine": time.time(), "esito": "ok", "risultato": _ris, "frazione": None,
                                         "silenzioso": True}
+# titoli del momento finti (stessa forma di tmdb.tendenze): vetrina e righe «Popolari» senza internet
+srv.dati.tendenze = [{"id": 5000 + n, "tipo": "film" if n % 2 else "serie", "nome": f"Titolo del momento {n}", "anno": "2026",
+                      "trama": "Il titolo più seguito della settimana.", "voto": 8.1, "anime": n % 4 == 2, "url": None,
+                      "generi": ["Dramma"], "immagine": None,
+                      "sfondo": "https://image.tmdb.org/t/p/w1280/finto.jpg"} for n in range(8)]
 # ---- telefono: le pagine VERE, chiamate come dal telefono, non devono lasciar uscire segreti o percorsi del PC.
 # Metto valori «trappola» dove le pagine li leggono davvero; prima controllo che sul PC compaiano (altrimenti
 # la prova passerebbe a vuoto), poi che dal telefono non ci siano. Su Windows anche i percorsi della libreria.

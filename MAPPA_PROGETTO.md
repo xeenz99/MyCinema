@@ -5,6 +5,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Startup, lifecycle | MyCinema.py; core/ciclo_vita.py (safe callbacks); launcher.py (version selection/fallback) |
 | Web architecture | core/ui_web.py (HTTP server, Dati, Home/detail JSON, main-thread dispatch); core/ui_web_pagine.py (other page data/actions, principale); ui_web/index.html |
 | Home, detail, search, navigation | ui_web/app.js; core/ui_web.py; ui/pagine_media.py (underlying media archive) |
+| Recent notifications (bell) | core/notifiche_recenti.py; MyCinema.py `notifica`; ui_web/app.js |
 | Other pages, settings, calendar | ui_web/pagine.js; core/ui_web_pagine.py; core/impostazioni.py |
 | Visual/responsive | ui_web/app.css, index.html, app.js, pagine.js; core/cornice_web.py (Win32 window frame) |
 | Playback, seek, HLS, sessions | core/player.py (GestorePlayer, Jellyfin proxy, session cleanup, worker-owned playback sleep inhibition, final-position callback); core/streaming.py; search player handlers in ui_web and core/ui_web.py |

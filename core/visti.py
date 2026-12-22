@@ -402,12 +402,16 @@ def _sblocca_rivisto(d, nomi, e, voce):
     return True, bool(bloccati)
 
 
-def risolvi_conflitto_inventario(*, conferma=False):
+def risolvi_conflitto_inventario(*, conferma=False, revisione=None, contesto=None):
     """Explicit acknowledgement after checking the restored inventory."""
     if conferma is not True:
         raise ValueError("Conferma esplicita necessaria.")
     with profili.mantieni_attivo(), _blocco:
         d = carica(rigorosa=True)
+        if contesto is not None and contesto != profili.contesto_attivo():
+            raise ValueError("Profilo cambiato: ripetere la verifica.")
+        if revisione is not None and revisione != _revisione_storico(d):
+            raise ValueError("Storico cambiato: ripetere la verifica.")
         if d.get("conflitto_inventario"):
             d.pop("conflitto_inventario")
             salva(d)

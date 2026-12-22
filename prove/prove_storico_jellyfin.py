@@ -646,6 +646,16 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.b = visti.profili.crea("Fixture B", "b", "b")["id"]
         visti.profili.imposta_attivo(self.a)
 
+    def test_timestamp_jellyfin_conservato(self):
+        from core import catalogo
+        voce = {"tipo": "film", "titolo": "Fixture timestamp", "anno": 2008,
+                "data": "2026-12-22", "ultima_visione": "2026-12-22T09:00:00Z"}
+        visti.unisci_jellyfin({"visti": [voce]})
+        self.assertEqual(visti.carica()["film"][catalogo.chiave(voce["titolo"])]["data"],
+                         voce["ultima_visione"])
+        self.assertFalse(visti.ripresa_ammessa(dict(voce, ultima_visione="2026-12-22T08:00:00Z")))
+        self.assertTrue(visti.ripresa_ammessa(dict(voce, ultima_visione="2026-12-22T10:00:00Z")))
+
     def test_ripresa_film_identita_ambigua(self):
         visti.segna_film("Film fixture", True, 2008,
                          data="2026-12-22T09:00:00Z")

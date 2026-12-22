@@ -117,6 +117,28 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertTrue(all(c.kwargs["rigoroso"] for c in elementi.call_args_list))
                 non_visti.assert_not_called()
 
+    def test_f25_04_snapshot_ripristinato_diagnostica(self):
+        # A non-watched inventory may mean rollback or intentional unwatch.
+        from copy import deepcopy
+        from core import catalogo
+        titolo = "Film fixture rollback"
+        k = catalogo.chiave(titolo)
+        storico = {"serie": {}, "film": {k: {"nome": titolo, "anno": 2008,
+                   "data": "2026-12-22T09:00:00Z"}}, "tolti": {}}
+        vecchio = {"visti": [], "non_visti": [{"tipo": "film", "titolo": titolo,
+                    "anno": 2008}], "continua": [{"tipo": "film", "titolo": titolo,
+                    "posizione_s": 900}]}
+        with patch.object(visti, "carica", return_value=deepcopy(storico)) as carica, patch.object(visti, "salva") as salva:
+            visti.unisci_jellyfin(vecchio)
+            print("F25.04 restored snapshot: confirmed completion retained=",
+                  k in carica.return_value["film"], "writes=", salva.call_count, flush=True)
+            self.assertEqual(storico["film"][k]["data"], "2026-12-22T09:00:00Z")
+        # Conflicting positive/negative inventory must preserve confirmed viewing.
+        with patch.object(visti, "carica", return_value=deepcopy(storico)) as carica, patch.object(visti, "salva"):
+            visti.unisci_jellyfin(dict(vecchio, visti=[{"tipo": "film",
+                "titolo": titolo, "anno": 2008, "data": "2026-12-22T09:00:00Z"}]))
+            self.assertIn(k, carica.return_value["film"])
+
     def test_f25_04_riavvio_con_marcatura_locale_pendente(self):
         from types import SimpleNamespace
         from ui.pagine_media import Archivio

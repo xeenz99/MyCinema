@@ -110,3 +110,5 @@ Owner follow-up: Jellyfin library scan restored Captain America and Hulk with co
 
 ### Final session 0 audit (22 Dec)
 See active checkpoint for full residual inventory. Initial 22/22 coverage, not full acceptance. F25.13 child AssertionError in green CI 51046470775 requires explicit readiness/exit validation; P0 Windows rollback reproduction pending. Formal closure requires owner decision on residual allocation. No gate changes.
+
+- Owner approved physical acceptance allocation to existing sessions. F25.13: UUID synthetic script filenames avoid possible same-tick overwrite; assert distinct scripts and exact child GUASTO/3, PRONTO/0, PRONTO/0 outcomes. Root cause not yet confirmed. F25.04: isolated restored snapshot diagnostic and strict contradictory inventory preservation. Durable event journal, explicit reset distinction, cleanup/identity regressions remain pending. CI pending, no gate changes.

@@ -290,7 +290,8 @@ class ProveProcessiVeri(Base):
     """_avvia_e_attendi con processi Python reali (stesso meccanismo del programma compilato)."""
 
     def programma(self, corpo):
-        script = Path(self.tmp.name) / f"finto_{time.time_ns()}.py"
+        import uuid
+        script = Path(self.tmp.name) / f"finto_{uuid.uuid4().hex}.py"
         script.write_text("import os, sys, time\nm = os.environ.get('MYCINEMA_LAUNCHER_READY')\n"
                           "def segnala(s):\n    open(m + '.tmp', 'w').write(s); os.replace(m + '.tmp', m)\n"
                           + textwrap.dedent(corpo), encoding="utf-8")
@@ -317,15 +318,19 @@ class ProveProcessiVeri(Base):
             "assert sys.argv[1:] == ['--sfondo']\n"
             "segnala('pronto')\n"
         )
+        self.assertNotEqual(fallimento[1], riuscita[1])
         avviate = []
+        esiti = []
 
         def esegui(exe, argomenti, ambiente_extra=None):
             versione = exe.parent.name
             avviate.append((versione, ambiente_extra or {}))
             comando = fallimento if versione == "2.0" else riuscita
-            return launcher._avvia_e_attendi(
+            processo, esito = launcher._avvia_e_attendi(
                 [*comando, *argomenti], exe.parent, ambiente_extra, timeout=10
             )
+            esiti.append((versione, esito, processo.wait(timeout=10)))
+            return processo, esito
 
         with patch.object(launcher, "radice_installazione", return_value=self.radice), \
              patch.object(launcher, "_esegui", side_effect=esegui), \
@@ -335,6 +340,9 @@ class ProveProcessiVeri(Base):
         self.assertEqual(avviate, [
             ("2.0", {}), ("1.0", {launcher.ENV_RIPIEGO: "2.0"}), ("1.0", {})
         ])
+        self.assertEqual(esiti, [("2.0", launcher.GUASTO, 3),
+                                 ("1.0", launcher.PRONTO, 0),
+                                 ("1.0", launcher.PRONTO, 0)])
         self.assertEqual(launcher.leggi_manifest(self.manifest), ("1.0", "2.0"))
         self.assertIn("2.0", launcher.leggi_fallite())
         self.assertEqual((profilo / "visti.json").read_bytes(), corrente)

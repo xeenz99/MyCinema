@@ -535,158 +535,6 @@ async function aggiornaHomeSilenziosa() {
 }
 
 let richiestaHome = 0;
-// ---- righe della Home che dipendono da internet: arrivano dopo, senza spostare quello che stai guardando
-let SCOPRI = null, giroScopri = 0;
-const FILE_SCOPRI = {
-  consigliati: v => fila(tr("home.for_you", "Recommended for you"), v, cardScopri, { icona: ICONE.scopri, filtri: filtriHome("consigliati", v), tutti: "#/consigliati" }),
-  online: v => fila(tr("home.trending_online", "Popular online"), v, cardScopri, { descrizione: tr("home.trending_online_desc", "The most followed titles this week that are not on your PC") }),
-  libreria: v => fila(tr("home.trending_library", "Popular in your library"), v, t => cardTitolo(t), { descrizione: tr("home.trending_library_desc", "This week’s trending titles you already have, then the top rated") }),
-};
-function htmlScopri() {
-  return Object.keys(FILE_SCOPRI).map(k => `<div id="scopri-${k}" class="scopri-home" tabindex="-1">${SCOPRI ? FILE_SCOPRI[k](SCOPRI[k] || []) : ""}</div>`).join("");
-}
-async function caricaScopriHome(tentativo = 0) {
-  const giro = tentativo ? giroScopri : ++giroScopri, revisione = REVISIONE_ROTTA;
-  let d;
-  try { d = await api("/api/pagina?nome=home_scopri"); } catch (e) { return; }
-  if (giro !== giroScopri || revisione !== REVISIONE_ROTTA || rotta().pagina !== "home") return;
-  const prima = SCOPRI;
-  SCOPRI = d;
-  for (const k of Object.keys(FILE_SCOPRI)) {
-    const radice = $("#scopri-" + k);
-    if (!radice || radice.contains(document.activeElement)
-        || (radice.childElementCount && JSON.stringify(prima?.[k] || []) === JSON.stringify(d[k] || []))) continue;
-    const sopra = radice.getBoundingClientRect().bottom <= contenuto.getBoundingClientRect().top;
-    const altezza = radice.offsetHeight, y = contenuto.scrollTop;
-    $(".fila", radice)?._scollegaFila?.();
-    radice.innerHTML = FILE_SCOPRI[k](d[k] || []);
-    collegaFile(radice);
-    if (sopra) contenuto.scrollTo({ top: y + radice.offsetHeight - altezza, behavior: "instant" });
-  }
-  if (d.attesa && tentativo < 20) setTimeout(() => { if (giro === giroScopri && revisione === REVISIONE_ROTTA) caricaScopriHome(tentativo + 1); }, 3000);
-}
-document.addEventListener("click", ev => {
-  const b = ev.target instanceof Element && ev.target.closest("[data-filtro-home]");
-  if (!b) return;
-  const riga = b.dataset.filtroHome, radice = b.closest("#continua-home, .scopri-home");
-  FILTRI_HOME[riga] = b.dataset.valore;
-  applicaStatoFila(radice, riga);
-  $(".scorri", radice)?.scrollTo({ left: 0, behavior: "instant" });
-});
-
-// ---- tre puntini di «Continua a guardare»
-let MENU_SCHEDA = null;
-function chiudiMenuScheda(fuoco = false) {
-  if (!MENU_SCHEDA) return;
-  const { el, bottone, scollega } = MENU_SCHEDA;
-  MENU_SCHEDA = null;
-  scollega(); el.remove();
-  bottone.setAttribute("aria-expanded", "false");
-  if (fuoco && bottone.isConnected) bottone.focus({ preventScroll: true });
-}
-function vociMenuScheda(m) {
-  const prossimo = m.successivo;
-  const nomeProssimo = prossimo && sxey(prossimo.st_visuale ?? prossimo.st, prossimo.ep_visuale ?? prossimo.ep);
-  return [
-    { testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
-    m.puoi_guardare && { testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
-    m.puoi_guardare && { testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
-    prossimo && { testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
-      fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
-    m.puoi_guardare && !TELEFONO && { testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
-    { testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
-  ].filter(Boolean);
-}
-function apriMenuScheda(bottone) {
-  const stesso = MENU_SCHEDA?.bottone === bottone;
-  chiudiMenuScheda();
-  if (stesso) return;
-  const m = JSON.parse(bottone.dataset.menuContinua), voci = vociMenuScheda(m);
-  const el = document.createElement("div");
-  el.id = "menu-scheda"; el.className = "menu-scheda";
-  el.setAttribute("role", "menu"); el.setAttribute("aria-label", m.titolo);
-  el.innerHTML = voci.map((v, i) => `<button type="button" tabindex="-1" data-i="${i}" ${v.spunta === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${v.spunta}"`}><span>${esc(v.testo)}</span>${v.spunta ? ICONE.spunta : ""}</button>`).join("");
-  document.body.appendChild(el);
-  const r = bottone.getBoundingClientRect(), q = el.getBoundingClientRect();
-  el.style.left = Math.max(8, Math.min(innerWidth - q.width - 8, r.right - q.width)) + "px";
-  el.style.top = Math.max(8, r.bottom + 6 + q.height > innerHeight - 8 ? r.top - q.height - 6 : r.bottom + 6) + "px";
-  const bottoni = $$("button", el), ascolti = new AbortController(), opz = { signal: ascolti.signal };
-  MENU_SCHEDA = { el, bottone, scollega: () => ascolti.abort() };
-  bottone.setAttribute("aria-expanded", "true");
-  el.addEventListener("click", ev => {
-    const b = ev.target.closest("button");
-    if (!b) return;
-    chiudiMenuScheda(true);
-    voci[+b.dataset.i].fai();
-  }, opz);
-  el.addEventListener("keydown", ev => {
-    const i = bottoni.indexOf(document.activeElement);
-    const vai = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: bottoni.length - 1 }[ev.key];
-    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); chiudiMenuScheda(true); }
-    else if (ev.key === "Tab") chiudiMenuScheda(true);
-    else if (vai !== undefined) { ev.preventDefault(); bottoni[(vai + bottoni.length) % bottoni.length].focus(); }
-  }, opz);
-  document.addEventListener("pointerdown", ev => { if (!el.contains(ev.target) && !bottone.contains(ev.target)) chiudiMenuScheda(); }, opz);
-  document.addEventListener("scroll", ev => { if (ev.target !== el) chiudiMenuScheda(); }, { ...opz, capture: true });
-  window.addEventListener("resize", () => chiudiMenuScheda(), opz);
-  window.addEventListener("hashchange", () => chiudiMenuScheda(), opz);
-  bottoni[0]?.focus({ preventScroll: true });
-}
-document.addEventListener("click", ev => {
-  const b = ev.target instanceof Element && ev.target.closest("[data-menu-continua]");
-  if (b) { ev.preventDefault(); apriMenuScheda(b); }
-});
-async function proteggiTitolo(m) {
-  const r = await fai("titolo_proteggi", { ...m.dati, valore: !m.protetto });
-  if (!r.ok) return;
-  avviso((m.protetto ? tr("home.unkept", "{title}: normal cleanup rules apply again") : tr("home.kept", "{title} will not be deleted by automatic cleanup")).replace("{title}", m.nome));
-  await aggiornaHomeSilenziosa();
-}
-// Il server riceve «visto» solo dopo qualche secondo: annullando, il punto di ripresa non è mai stato toccato.
-const ATTESA_VISTO = 8000;
-function ridisegnaAttese() { const radice = $("#continua-home"); if (radice) applicaStatoFila(radice, "continua"); }
-function segnaVistoDaHome(dati, nome) {
-  const chiave = chiaveVisione(dati);
-  if (VISTI_IN_ATTESA.has(chiave)) return;
-  const el = document.createElement("div");
-  el.className = "avviso ok avviso-annulla";
-  el.innerHTML = `${ICONE.ok}<span>${esc(tr("home.marked_watched", "{title}: watched").replace("{title}", nome))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
-  $("button", el).onclick = () => annullaVisto(chiave);
-  $("#avvisi").appendChild(el);
-  VISTI_IN_ATTESA.set(chiave, { dati, nome, el, timer: setTimeout(() => confermaVisto(chiave), ATTESA_VISTO) });
-  ridisegnaAttese();
-}
-function annullaVisto(chiave) {
-  const v = VISTI_IN_ATTESA.get(chiave);
-  if (!v || v.confermato) return false;
-  clearTimeout(v.timer); v.el.remove();
-  VISTI_IN_ATTESA.delete(chiave);
-  ridisegnaAttese();
-  return true;
-}
-async function confermaVisto(chiave) {
-  const v = VISTI_IN_ATTESA.get(chiave);
-  if (!v || v.confermato) return;
-  v.confermato = true;
-  clearTimeout(v.timer); v.el.remove();
-  let ok = false;
-  try {
-    const r = await fetch(conChiave("/api/visto"), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...v.dati, visto: true }) });
-    ok = r.ok && (await r.json()).ok === true;
-  } catch (e) { /* gestito sotto */ }
-  if (!ok) {
-    VISTI_IN_ATTESA.delete(chiave);
-    ridisegnaAttese();
-    avviso(tr("home.mark_failed", "{title}: not saved, try again").replace("{title}", v.nome), "errore");
-    return;
-  }
-  HOME_T = 0;
-  // Jellyfin può restituire la vecchia ripresa ancora per qualche secondo.
-  setTimeout(() => { VISTI_IN_ATTESA.delete(chiave); ridisegnaAttese(); }, 60000);
-  ridisegnaAttese();
-  await aggiornaHomeSilenziosa();
-}
-window.addEventListener("pagehide", () => { for (const chiave of [...VISTI_IN_ATTESA.keys()]) confermaVisto(chiave); });
 function mostraAvvisoHome(rete, mantieni, accesso = false) {
   const tipo = accesso ? "accesso" : rete ? "rete" : "errore";
   const presente = $("#home-connessione");
@@ -879,6 +727,158 @@ function avviaHero(ev) {
   hero.addEventListener("touchcancel", () => { toccoX = null; riparti(); }, { passive: true });
   riparti();
 }
+// ---- righe della Home che dipendono da internet: arrivano dopo, senza spostare quello che stai guardando
+let SCOPRI = null, giroScopri = 0;
+const FILE_SCOPRI = {
+  consigliati: v => fila(tr("home.for_you", "Recommended for you"), v, cardScopri, { icona: ICONE.scopri, filtri: filtriHome("consigliati", v), tutti: "#/consigliati" }),
+  online: v => fila(tr("home.trending_online", "Popular online"), v, cardScopri, { descrizione: tr("home.trending_online_desc", "The most followed titles this week that are not on your PC") }),
+  libreria: v => fila(tr("home.trending_library", "Popular in your library"), v, t => cardTitolo(t), { descrizione: tr("home.trending_library_desc", "This week’s trending titles you already have, then the top rated") }),
+};
+function htmlScopri() {
+  return Object.keys(FILE_SCOPRI).map(k => `<div id="scopri-${k}" class="scopri-home" tabindex="-1">${SCOPRI ? FILE_SCOPRI[k](SCOPRI[k] || []) : ""}</div>`).join("");
+}
+async function caricaScopriHome(tentativo = 0) {
+  const giro = tentativo ? giroScopri : ++giroScopri, revisione = REVISIONE_ROTTA;
+  let d;
+  try { d = await api("/api/pagina?nome=home_scopri"); } catch (e) { return; }
+  if (giro !== giroScopri || revisione !== REVISIONE_ROTTA || rotta().pagina !== "home") return;
+  const prima = SCOPRI;
+  SCOPRI = d;
+  for (const k of Object.keys(FILE_SCOPRI)) {
+    const radice = $("#scopri-" + k);
+    if (!radice || radice.contains(document.activeElement)
+        || (radice.childElementCount && JSON.stringify(prima?.[k] || []) === JSON.stringify(d[k] || []))) continue;
+    const sopra = radice.getBoundingClientRect().bottom <= contenuto.getBoundingClientRect().top;
+    const altezza = radice.offsetHeight, y = contenuto.scrollTop;
+    $(".fila", radice)?._scollegaFila?.();
+    radice.innerHTML = FILE_SCOPRI[k](d[k] || []);
+    collegaFile(radice);
+    if (sopra) contenuto.scrollTo({ top: y + radice.offsetHeight - altezza, behavior: "instant" });
+  }
+  if (d.attesa && tentativo < 20) setTimeout(() => { if (giro === giroScopri && revisione === REVISIONE_ROTTA) caricaScopriHome(tentativo + 1); }, 3000);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target instanceof Element && ev.target.closest("[data-filtro-home]");
+  if (!b) return;
+  const riga = b.dataset.filtroHome, radice = b.closest("#continua-home, .scopri-home");
+  FILTRI_HOME[riga] = b.dataset.valore;
+  applicaStatoFila(radice, riga);
+  $(".scorri", radice)?.scrollTo({ left: 0, behavior: "instant" });
+});
+
+// ---- tre puntini di «Continua a guardare»
+let MENU_SCHEDA = null;
+function chiudiMenuScheda(fuoco = false) {
+  if (!MENU_SCHEDA) return;
+  const { el, bottone, scollega } = MENU_SCHEDA;
+  MENU_SCHEDA = null;
+  scollega(); el.remove();
+  bottone.setAttribute("aria-expanded", "false");
+  if (fuoco && bottone.isConnected) bottone.focus({ preventScroll: true });
+}
+function vociMenuScheda(m) {
+  const prossimo = m.successivo;
+  const nomeProssimo = prossimo && sxey(prossimo.st_visuale ?? prossimo.st, prossimo.ep_visuale ?? prossimo.ep);
+  return [
+    { testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
+    m.puoi_guardare && { testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
+    m.puoi_guardare && { testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
+    prossimo && { testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
+      fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
+    m.puoi_guardare && !TELEFONO && { testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
+    { testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
+  ].filter(Boolean);
+}
+function apriMenuScheda(bottone) {
+  const stesso = MENU_SCHEDA?.bottone === bottone;
+  chiudiMenuScheda();
+  if (stesso) return;
+  const m = JSON.parse(bottone.dataset.menuContinua), voci = vociMenuScheda(m);
+  const el = document.createElement("div");
+  el.id = "menu-scheda"; el.className = "menu-scheda";
+  el.setAttribute("role", "menu"); el.setAttribute("aria-label", m.titolo);
+  el.innerHTML = voci.map((v, i) => `<button type="button" tabindex="-1" data-i="${i}" ${v.spunta === undefined ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${v.spunta}"`}><span>${esc(v.testo)}</span>${v.spunta ? ICONE.spunta : ""}</button>`).join("");
+  document.body.appendChild(el);
+  const r = bottone.getBoundingClientRect(), q = el.getBoundingClientRect();
+  el.style.left = Math.max(8, Math.min(innerWidth - q.width - 8, r.right - q.width)) + "px";
+  el.style.top = Math.max(8, r.bottom + 6 + q.height > innerHeight - 8 ? r.top - q.height - 6 : r.bottom + 6) + "px";
+  const bottoni = $$("button", el), ascolti = new AbortController(), opz = { signal: ascolti.signal };
+  MENU_SCHEDA = { el, bottone, scollega: () => ascolti.abort() };
+  bottone.setAttribute("aria-expanded", "true");
+  el.addEventListener("click", ev => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    chiudiMenuScheda(true);
+    voci[+b.dataset.i].fai();
+  }, opz);
+  el.addEventListener("keydown", ev => {
+    const i = bottoni.indexOf(document.activeElement);
+    const vai = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: bottoni.length - 1 }[ev.key];
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); chiudiMenuScheda(true); }
+    else if (ev.key === "Tab") chiudiMenuScheda(true);
+    else if (vai !== undefined) { ev.preventDefault(); bottoni[(vai + bottoni.length) % bottoni.length].focus(); }
+  }, opz);
+  document.addEventListener("pointerdown", ev => { if (!el.contains(ev.target) && !bottone.contains(ev.target)) chiudiMenuScheda(); }, opz);
+  document.addEventListener("scroll", ev => { if (ev.target !== el) chiudiMenuScheda(); }, { ...opz, capture: true });
+  window.addEventListener("resize", () => chiudiMenuScheda(), opz);
+  window.addEventListener("hashchange", () => chiudiMenuScheda(), opz);
+  bottoni[0]?.focus({ preventScroll: true });
+}
+document.addEventListener("click", ev => {
+  const b = ev.target instanceof Element && ev.target.closest("[data-menu-continua]");
+  if (b) { ev.preventDefault(); apriMenuScheda(b); }
+});
+async function proteggiTitolo(m) {
+  const r = await fai("titolo_proteggi", { ...m.dati, valore: !m.protetto });
+  if (!r.ok) return;
+  avviso((m.protetto ? tr("home.unkept", "{title}: normal cleanup rules apply again") : tr("home.kept", "{title} will not be deleted by automatic cleanup")).replace("{title}", m.nome));
+  await aggiornaHomeSilenziosa();
+}
+// Il server riceve «visto» solo dopo qualche secondo: annullando, il punto di ripresa non è mai stato toccato.
+const ATTESA_VISTO = 8000;
+function ridisegnaAttese() { const radice = $("#continua-home"); if (radice) applicaStatoFila(radice, "continua"); }
+function segnaVistoDaHome(dati, nome) {
+  const chiave = chiaveVisione(dati);
+  if (VISTI_IN_ATTESA.has(chiave)) return;
+  const el = document.createElement("div");
+  el.className = "avviso ok avviso-annulla";
+  el.innerHTML = `${ICONE.ok}<span>${esc(tr("home.marked_watched", "{title}: watched").replace("{title}", nome))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
+  $("button", el).onclick = () => annullaVisto(chiave);
+  $("#avvisi").appendChild(el);
+  VISTI_IN_ATTESA.set(chiave, { dati, nome, el, timer: setTimeout(() => confermaVisto(chiave), ATTESA_VISTO) });
+  ridisegnaAttese();
+}
+function annullaVisto(chiave) {
+  const v = VISTI_IN_ATTESA.get(chiave);
+  if (!v || v.confermato) return false;
+  clearTimeout(v.timer); v.el.remove();
+  VISTI_IN_ATTESA.delete(chiave);
+  ridisegnaAttese();
+  return true;
+}
+async function confermaVisto(chiave) {
+  const v = VISTI_IN_ATTESA.get(chiave);
+  if (!v || v.confermato) return;
+  v.confermato = true;
+  clearTimeout(v.timer); v.el.remove();
+  let ok = false;
+  try {
+    const r = await fetch(conChiave("/api/visto"), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...v.dati, visto: true }) });
+    ok = r.ok && (await r.json()).ok === true;
+  } catch (e) { /* gestito sotto */ }
+  if (!ok) {
+    VISTI_IN_ATTESA.delete(chiave);
+    ridisegnaAttese();
+    avviso(tr("home.mark_failed", "{title}: not saved, try again").replace("{title}", v.nome), "errore");
+    return;
+  }
+  HOME_T = 0;
+  // Jellyfin può restituire la vecchia ripresa ancora per qualche secondo.
+  setTimeout(() => { VISTI_IN_ATTESA.delete(chiave); ridisegnaAttese(); }, 60000);
+  ridisegnaAttese();
+  await aggiornaHomeSilenziosa();
+}
+window.addEventListener("pagehide", () => { for (const chiave of [...VISTI_IN_ATTESA.keys()]) confermaVisto(chiave); });
 function collegaFile(radice = document) {
   const movimentoRidotto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
   // Filtri e «visto» annullabile valgono anche per le schede appena ridisegnate.

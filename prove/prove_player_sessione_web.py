@@ -764,7 +764,7 @@ window.addEventListener("load", async () => {
             return app[a:app.index(fine, a)]
         codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function cardContinua(", "// ------------------------------------------------------------------ home")
                   + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
-                  + pezzo("let MENU_SCHEDA = null;", "function mostraAvvisoHome(")
+                  + pezzo("let MENU_SCHEDA = null;", "function collegaFile(")
                   + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
         self.assertEqual(codice.count("const ATTESA_VISTO = 8000;"), 1)
         codice = codice.replace("const ATTESA_VISTO = 8000;", "const ATTESA_VISTO = 150;")
@@ -794,6 +794,15 @@ window.addEventListener("load", async () => { try {
   verifica($(".cc-etichetta",serie).textContent === "Resume 14:32" && $(".cc-etichetta",film).textContent === "Resume 1:02:03", "minuto di ripresa errato");
   verifica($(".cc-ep b",serie).textContent === "60%" && $(".cc-serie b",serie).textContent === "34%" && !$(".cc-serie",film), "avanzamenti errati");
   verifica(!$(".t b",serie), "titolo non protetto");
+  // Geometry: artwork beside the text, every action fully inside the card and reachable.
+  for (const card of [serie, film]) {
+    const c = card.getBoundingClientRect(), i = $(".imm",card).getBoundingClientRect(), t = $(".cc-corpo",card).getBoundingClientRect();
+    verifica(i.right <= t.left + 1 && i.height >= c.height - 4 && i.width > 80, "copertina non affiancata");
+    for (const b of $$("button",card)) {
+      const r = b.getBoundingClientRect(), sotto = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+      verifica(r.width >= 40 && r.height >= 40 && r.left >= t.left && r.right <= c.right && r.bottom <= c.bottom && b.contains(sotto), "pulsante tagliato o coperto: " + b.className);
+    }
+  }
   // Progress and minute update in place.
   disegna([{...voci[0], pct:61, punto_s:900}, voci[1]]);
   verifica($(".card-continua") === serie && $(".cc-etichetta",serie).textContent === "Resume 15:00"
@@ -843,7 +852,7 @@ window.addEventListener("load", async () => { try {
   verifica($$(".card-continua")[0].hidden && !$$(".card-continua")[1].hidden, "scheda vista ancora presente");
   rete = false;
   punti(1).click(); scegli(0); await attesa(250);
-  verifica(messaggi.at(-1).includes("not saved") && !$$(".card-continua")[1].hidden && !$(".in-attesa"), "errore non recuperato");
+  verifica(messaggi.at(-1).includes("not saved") && !$$(".card-continua")[1].hidden && !$$(".card-continua")[1].classList.contains("in-attesa"), "errore non recuperato");
   rete = true;
   punti(1).click(); scegli(0);
   window.dispatchEvent(new Event("pagehide"));

@@ -221,7 +221,7 @@ See active checkpoint for full residual inventory. Initial 22/22 coverage, not f
 
 ## Beta 26 — continuous test improvement
 
-Owner-approved 22 Dec 2026. Start in beta.26 only; no implementation or new beta.25 scope. Extend the existing Q25/F25 infrastructure, without duplicating tests or weakening mandatory gates.
+Owner-approved 22 Dec 2026. Start in beta.26 only, as session 0 before ordinary beta.26 corrections or features. Complete implementation, acceptance and mandatory CI validation of Q26.01–07 before starting ordinary corrections; urgent data-loss/security containment retains priority. No implementation or new beta.25 scope. Extend the existing Q25/F25 infrastructure, without duplicating tests or weakening mandatory gates.
 
 - Q26.01: automatically identify coverage gaps using the functional inventory, changed code and existing evidence; distinguish untested behavior from unmeasured coverage.
 - Q26.02: periodic targeted mutation runs, isolated from production data; track surviving mutations and effectiveness against the baseline.

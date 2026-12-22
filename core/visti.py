@@ -38,26 +38,10 @@ def _registro_indipendente(profilo_id):
 
 def carica(profilo_id=None, *, rigorosa=False):
     with profili.mantieni_attivo(), _blocco:
-        locale = _carica_locale(profilo_id, rigorosa=rigorosa)
-        if not _revisione_storico(locale):
-            # Legacy snapshots remain unchanged until explicit enrollment.
-            return locale
         percorso = _registro_indipendente(profilo_id)
         if percorso is None:
-            return locale
-        try:
-            with open(percorso, encoding="utf-8") as f:
-                remoto = json.load(f)
-        except FileNotFoundError:
-            return locale
-        if not isinstance(remoto, dict) or any(not isinstance(remoto.get(k), dict)
-                for k in ("serie", "film", "tolti")):
-            raise ValueError("Registro indipendente non valido.")
-        scelto = _scegli_storico(locale, remoto)
-        if scelto is remoto:
-            destinazione = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
-            _scrivi_atomico(destinazione, remoto)
-        return scelto
+            return _carica_locale(profilo_id, rigorosa=rigorosa)
+        return attiva_storico_indipendente(profilo_id)
 
 
 def _carica_locale(profilo_id=None, *, rigorosa=False):
@@ -72,19 +56,26 @@ def _carica_locale(profilo_id=None, *, rigorosa=False):
             raise
         d = {}
     if rigorosa or profilo_id is not None:
-        if (not isinstance(d, dict) or any(not isinstance(d.get(k, {}), dict)
-                for k in ("serie", "film", "tolti", "tolti_quando", "reset_film"))):
-            raise ValueError("Registro personale dei visti non valido.")
-        if (any(not isinstance(v, dict) or not isinstance(v.get("episodi", {}), dict)
-                for v in d.get("serie", {}).values())
-                or any(not isinstance(v, dict) for v in d.get("film", {}).values())
-                or any(not isinstance(v, list) for v in d.get("tolti", {}).values())
-                or any(not isinstance(v, dict) for v in d.get("tolti_quando", {}).values())):
-            raise ValueError("Registro personale dei visti non valido.")
+        _valida_struttura_storico(d)
     d.setdefault("serie", {})   # {chiave: {"nome": ..., "episodi": {"1x4": "2026-12-12" | "manuale"}}}
     d.setdefault("film", {})    # {chiave: {"nome": ..., "anno": ..., "data": ...}}
     d.setdefault("tolti", {})   # reset manuali: prevalgono sullo storico precedente
     return d
+
+
+def _valida_struttura_storico(d):
+    if (not isinstance(d, dict) or any(not isinstance(d.get(k, {}), dict)
+            for k in ("serie", "film", "tolti", "tolti_quando", "reset_film"))):
+        raise ValueError("Registro personale dei visti non valido.")
+    if (any(not isinstance(v, dict) or not isinstance(v.get("episodi", {}), dict)
+            for v in d.get("serie", {}).values())
+            or any(not isinstance(v, dict) for v in d.get("film", {}).values())
+            or any(not isinstance(v, list) for v in d.get("tolti", {}).values())
+            or any(not isinstance(v, dict) for v in d.get("tolti_quando", {}).values())):
+        raise ValueError("Registro personale dei visti non valido.")
+
+    if any(not isinstance(v, dict) for v in d.get("reset_film", {}).values()):
+        raise ValueError("Registro reset film non valido.")
 
 
 def _scrivi_atomico(percorso, d):
@@ -122,7 +113,6 @@ def attiva_storico_indipendente(profilo_id=None):
         percorso = _registro_indipendente(profilo_id)
         if percorso is None:
             raise RuntimeError("Backup storico non configurato.")
-        locale = _carica_locale(profilo_id, rigorosa=True)
         destinazione = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
         try:
             with open(percorso, encoding="utf-8") as f:
@@ -134,13 +124,26 @@ def attiva_storico_indipendente(profilo_id=None):
                 raise ValueError("Registro indipendente non valido.")
             if any(not isinstance(remoto.get(k), dict) for k in ("serie", "film", "tolti")):
                 raise ValueError("Registro indipendente non valido.")
-            nuovo = _scegli_storico(locale, remoto)
+        if remoto is not None:
+            _valida_struttura_storico(remoto)
+        try:
+            locale = _carica_locale(profilo_id, rigorosa=True)
+            _revisione_storico(locale)
+        except ValueError:
+            if remoto is None:
+                raise
+            locale = None
+        if remoto is not None:
+            nuovo = remoto if locale is None else _scegli_storico(locale, remoto)
             if nuovo is not remoto:
                 raise ValueError("Registro indipendente arretrato: verifica necessaria.")
         else:
-            nuovo = dict(locale, revisione_storico=max(1, _revisione_storico(locale)))
+            if _revisione_storico(locale):
+                raise ValueError("Registro indipendente mancante per profilo revisionato.")
+            nuovo = dict(locale, revisione_storico=1)
             _scrivi_atomico(percorso, nuovo)
-        _scrivi_atomico(destinazione, nuovo)
+        if locale != nuovo:
+            _scrivi_atomico(destinazione, nuovo)
         return nuovo
 
 

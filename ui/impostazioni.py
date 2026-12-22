@@ -102,8 +102,8 @@ class PaginaImpostazioni(ctk.CTkFrame):
         ctk.CTkOptionMenu(dx, values=["1", "2", "3", "4", "5"], variable=self.auto_canc_dopo,
                           width=72, height=28, command=lambda valore: impostazioni.imposta(
                               "auto_cancella_dopo", int(valore))).pack(pady=(8, 0))
-        dx = riquadro(16, "Nel Cestino", "Acceso: si possono recuperare, ma lo spazio torna libero solo quando "
-                                         "svuoti il Cestino. Spento: eliminati subito, spazio libero subito.")
+        dx = riquadro(16, "Quarantena recuperabile", "Acceso: i video rimossi automaticamente restano recuperabili. "
+                                         "Lo spazio si libera solo eliminandoli dalla quarantena. Spento: eliminazione definitiva.")
         self.cestino = ctk.BooleanVar(value=imp.get("pulizia_cestino", True))
         interruttore(dx, "", self.cestino, command=lambda: impostazioni.imposta("pulizia_cestino",
                                                                              self.cestino.get())).pack()
@@ -190,10 +190,10 @@ class PaginaImpostazioni(ctk.CTkFrame):
                 return
             try:
                 if elimina:
-                    liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True)
+                    liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=(voce["origine"], voce["identita"]))
                     messagebox.showinfo("MyCinema", "Spazio liberato: " + pulizia_visti.gb(liberati), parent=w)
                 else:
-                    pulizia_visti.recupera_quarantena_windows(voce["cartella"])
+                    pulizia_visti.recupera_quarantena_windows(voce["cartella"], attesa=(voce["origine"], voce["identita"]))
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 messagebox.showerror("MyCinema", str(exc), parent=w)
             mostra()

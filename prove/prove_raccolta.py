@@ -1270,7 +1270,36 @@ def prova_conferme_simultanee():
             assert trasferimento.call_count == 1
 
 
+def prova_snapshot_finalizzazione_attivita():
+    from core import attivita
+    from collections import deque
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        osservati = []
+        def trasferimento(voce, log, avanzamento, **kwargs):
+            avanzamento(voce["dimensione"], voce["dimensione"])
+            attive, finite = attivita.adesso()
+            osservati.extend(attive)
+            assert not finite
+            assert not os.path.exists(voce["destinazione"])
+            return False
+        with patch.object(attivita, "_in_corso", {}), \
+             patch.object(attivita, "_finiti", deque(maxlen=30)), \
+             patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+             patch.object(raccolta, "trasferisci", side_effect=trasferimento):
+            with attivita.lavoro("Sposto il file"), attivita.lavoro("Raccolta: conferma file"):
+                assert raccolta.esegui([v], log=lambda _: None) == []
+            attive, finite = attivita.adesso()
+            assert not attive
+            assert raccolta.stato()["diagnostica_trasferimenti"][-1]["esito"] == "fallito"
+            assert os.path.isfile(v["sorgente"])
+            # Diagnostic evidence of the current presentation, not a desired-state gate.
+            print("Q25.02 snapshot:", [(x["testo"], x["dettaglio"], x.get("frazione")) for x in osservati])
+            print("Q25.02 activity outcomes:", [(x["testo"], x["esito"]) for x in finite])
+
+
 if __name__ == "__main__":
+    prova_snapshot_finalizzazione_attivita()
     prova_conferme_simultanee()
     prova_finalizzazione_errore_riprova_e_duplicato()
     prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
@@ -1315,4 +1344,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("44 prove Raccolta superate")
+    print("45 prove Raccolta superate")

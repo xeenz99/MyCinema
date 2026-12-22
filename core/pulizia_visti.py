@@ -252,7 +252,7 @@ def _compagni(percorso):
     return out
 
 
-def cancella(voci, cestino=True, cartella=None, log=print, stop=None):
+def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []
     for v in voci:
@@ -264,20 +264,24 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None):
         tutti = [percorso] + [x for x in _compagni(percorso) if os.path.exists(x)]
         dim = sum(os.path.getsize(x) for x in tutti if os.path.exists(x))
         try:
-            # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
-            # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
-            if cestino and os.name == "nt":
-                if not _nel_cestino(tutti):
-                    raise OSError("il Cestino ha rifiutato il file (forse è aperto)")
-            else:
-                for x in tutti:
-                    os.remove(x)
+            from contextlib import nullcontext
+            with verifica(v) if verifica else nullcontext(True) as ammessa:
+                if not ammessa:
+                    raise OSError("Storico o profilo cambiato: cancellazione sospesa")
+                # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
+                # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
+                if cestino and os.name == "nt":
+                    if not _nel_cestino(tutti):
+                        raise OSError("il Cestino ha rifiutato il file (forse è aperto)")
+                else:
+                    for x in tutti:
+                        os.remove(x)
             liberati += dim
             log(f"Cancellato: {v['titolo']}")
         except OSError as exc:
             falliti.append((v, str(exc)))
             log(f"Non cancellato ({exc}): {v['titolo']}")
-    if cartella and not (stop is not None and stop.is_set()):
+    if cartella and verifica is None and not (stop is not None and stop.is_set()):
         for radice, _, _ in os.walk(cartella, topdown=False):
             if stop is not None and stop.is_set():
                 break

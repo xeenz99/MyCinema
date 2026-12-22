@@ -682,6 +682,32 @@ def verifica_impostazioni_dom():
         assert all(v >= 4.5 for v in accessibilita["contrasto"].values()), accessibilita
         print("Q25.05 theme and current-language clipping:", json.dumps(accessibilita))
         esiti["q25_accessibilita"] = accessibilita
+        assert not any(t["tagliato"] for t in accessibilita["testi"]), accessibilita
+        # Q25.05: measure actual foreground and composited solid ancestor backgrounds.
+        composito = cdp_eval(ws, 76, """(() => {
+          const rgba = s => {
+            const m = s.match(/^rgba?\\(([^)]+)\\)$/);
+            if (!m) throw Error('Unsupported computed color: '+s);
+            const v=m[1].split(',').map(Number);
+            return [v[0],v[1],v[2],v.length===4?v[3]:1];
+          };
+          const over=(a,b)=>a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])).concat(1);
+          const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+            .reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+          return [...document.querySelectorAll('.impostazioni-menu [data-sezione]')]
+            .filter(e=>e.getClientRects().length).map(e=>{
+              const chain=[]; for(let n=e;n;n=n.parentElement) chain.unshift(getComputedStyle(n));
+              const unsupported=chain.some(s=>s.backgroundImage!=='none'||Number(s.opacity)!==1);
+              let bg=[255,255,255,1]; for(const s of chain) bg=over(rgba(s.backgroundColor),bg);
+              const fg=over(rgba(getComputedStyle(e).color),bg);
+              const a=lum(bg),b=lum(fg);
+              return {sezione:e.dataset.sezione,unsupported,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+            });
+        })()""")
+        print("Q25.05 composited solid backgrounds:", json.dumps(composito))
+        assert composito and all(x["unsupported"] or x["ratio"] >= 4.5 for x in composito), composito
+        esiti["q25_contrasto_composito"] = composito
+
         # Q25.04: reuse this live browser, resizing the same document via CDP.
         ridimensionamenti = []
         try:

@@ -79,3 +79,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - F25.15: prove_diagnostica malformed timestamp diagnostic, missing log, duplicate handler and concurrent rotation/read. Q25.05: foto_web actual acknowledged CDP Tab traversal in settings; CI 51028784563 reached seven sections with no hidden/disabled focused controls. Seven-section inventory asserted, document focus restored; revalidation pending. Modal focus return, clipping and contrast remain open.
 
 - Q25.05: foto_web rendered menu clipping/current language and modal focus-return diagnostics; opaque base-theme contrast assertions. Q25.06: prove_monitor_risorse real process idle/synthetic SHA256 CPU/RSS/I/O baseline. Not executed; bilingual, composited contrast and actual navigation/network measurements remain pending.
+
+- Q25.05: rendered clipping assertion and solid ancestor composited contrast in foto_web; unsupported gradients/opacity reported. Q25.06: high-resolution SHA256 elapsed baseline. Q25.07: prove_monitor_risorse paced synthetic reader versus concurrent verified copy; real playback and bilingual/navigation scopes pending. CI pending.

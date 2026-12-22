@@ -29,7 +29,7 @@ def baseline_reale():
         del contenuto
         for fase in ("idle", "active", "active", "idle"):
             prima = snapshot()
-            inizio = time.monotonic()
+            inizio = time.perf_counter()
             letti = 0
             if fase == "active":
                 for _ in range(3):
@@ -42,11 +42,72 @@ def baseline_reale():
             else:
                 time.sleep(.25)
             dopo = snapshot()
-            campioni.append({"fase": fase, "elapsed_s": time.monotonic()-inizio,
+            campioni.append({"fase": fase, "elapsed_s": time.perf_counter()-inizio,
                 "logical_read_bytes": letti, "rss_before": prima["rss"],
                 "rss_after": dopo["rss"], **{k: dopo[k]-prima[k]
                 for k in prima if k != "rss"}})
     print("Q25.06 synthetic SHA256 baseline:", json.dumps(campioni))
+
+
+
+def baseline_concorrente():
+    """Q25.07: isolated paced reader and verified copy; no live media or timing gate."""
+    import hashlib
+    import json
+    import tempfile
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = root / "source.bin"
+        media = root / "media.bin"
+        target = root / "target.bin"
+        block = bytes(range(256)) * 256
+        with source.open("wb") as out, media.open("wb") as stream:
+            for _ in range(128):
+                out.write(block)
+                stream.write(block)
+        expected = hashlib.sha256(block * 128).hexdigest()
+        def run(concurrent):
+            ready = threading.Barrier(2) if concurrent else None
+            def reader():
+                delays = []
+                digest = hashlib.sha256()
+                start = time.perf_counter()
+                with media.open("rb") as stream:
+                    if ready:
+                        ready.wait(timeout=10)
+                    for i in range(128):
+                        deadline = start + i * .002
+                        time.sleep(max(0, deadline - time.perf_counter()))
+                        data = stream.read(len(block))
+                        assert len(data) == len(block)
+                        digest.update(data)
+                        delays.append(max(0, time.perf_counter() - deadline))
+                    assert not stream.read(1)
+                assert digest.hexdigest() == expected
+                return {"chunks": len(delays), "max_lateness_s": max(delays),
+                        "late_over_period": sum(x > .002 for x in delays)}
+            def copier():
+                with source.open("rb") as inp, target.open("wb") as out:
+                    ready.wait(timeout=10)
+                    start = time.perf_counter()
+                    for data in iter(lambda: inp.read(len(block)), b""):
+                        out.write(data)
+                elapsed = time.perf_counter() - start
+                assert hashlib.sha256(target.read_bytes()).hexdigest() == expected
+                return {"bytes": target.stat().st_size, "elapsed_s": elapsed,
+                        "bytes_per_s": target.stat().st_size / max(elapsed, 1e-9)}
+            if not concurrent:
+                return {"reader": reader()}
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                a = pool.submit(reader)
+                b = pool.submit(copier)
+                return {"reader": a.result(timeout=30), "copy": b.result(timeout=30)}
+        print("Q25.07 paced synthetic reader/copy:", json.dumps({
+            "alone": run(False), "concurrent": run(True)}))
 
 
 def main():
@@ -60,6 +121,7 @@ def main():
     assert secondo["rete_rx_mbps"] > 0 and secondo["rete_tx_mbps"] > 0 and secondo["cpu"] == 10.0
     print("OK monitoraggio CPU, RAM, disco e velocità rete")
     baseline_reale()
+    baseline_concorrente()
 
 if __name__ == "__main__":
     main()

@@ -44,3 +44,5 @@ A9 opt-in comparison harness `prove/audit_deduplicazione.py --compare` added in 
 - Settings responsive regression: explicit seven visible usable tabs, minimum 40px, including scrollable menu; negative report fixtures in prove_unisci_foto_web.py. Overlay interception not yet covered.
 
 - Settings tabs: center-point hit-testing after scroll into view, scroll restoration, negative report fixture and isolated overlay mutation. CI validation pending; not exhaustive hit-area coverage.
+
+- F25.10/11: prove_ripresa_android adds equal-size unrelated remote file, failed replacement preservation and confirmed/unconfirmed mirror deletion cases; CI pending, watched deletion coverage pending.

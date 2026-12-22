@@ -67,5 +67,43 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertFalse(self.registro)
 
 
+    def test_equal_size_unrelated_file_is_not_renamed(self):
+        dim = 1024 * 1024
+        self.remoti["altro.bin"] = dim
+        self.registro.add("altro.bin")
+        self.dimensione.return_value = dim
+        with patch.object(sincronizza, "elenco_locale", return_value={"prova.bin": (dim, "sorgente")}):
+            self.copia.side_effect = OSError("copy failed")
+            result = self.avvia()
+        self.copia.assert_called_once()
+        self.assertEqual(result["copiati"], 0)
+        self.assertIn("altro.bin", self.registro)
+        self.assertFalse(any("mv -f '/prova/altro.bin'" in cmd for cmd in self.comandi))
+        self.assertFalse(any(cmd.startswith("rm -f '/prova/altro.bin'") for cmd in self.comandi))
+
+    def test_unconfirmed_mirror_deletion_preserves_registry(self):
+        self.remoti["vecchio.bin"] = 8
+        self.registro.add("vecchio.bin")
+        with patch.object(sincronizza, "elenco_locale", return_value={}):
+            result = self.avvia()
+        self.assertEqual(result["tolti"], 0)
+        self.assertIn("vecchio.bin", self.registro)
+        self.assertTrue(any(cmd.startswith("rm -f '/prova/vecchio.bin'") for cmd in self.comandi))
+
+    def test_confirmed_mirror_deletion_updates_registry(self):
+        self.remoti["vecchio.bin"] = 8
+        self.registro.add("vecchio.bin")
+        def shell(cmd, *args, **kwargs):
+            if cmd.startswith("rm -f '/prova/vecchio.bin'"):
+                self.remoti.pop("vecchio.bin")
+                return "rimosso"
+            return self.comando(cmd, *args, **kwargs)
+        with patch.object(sincronizza, "elenco_locale", return_value={}), \\
+             patch.object(sincronizza.android, "shell", side_effect=shell):
+            result = self.avvia()
+        self.assertEqual(result["tolti"], 1)
+        self.assertNotIn("vecchio.bin", self.registro)
+
+
 if __name__ == "__main__":
     unittest.main()

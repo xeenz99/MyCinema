@@ -230,6 +230,14 @@ def _push(seriale, locale, remoto, timeout, stop=None):
         raise RuntimeError((r.stderr or r.stdout).strip()[-300:] or "copia non riuscita")
 
 
+def _rimuovi_confermato(seriale, percorso, stop):
+    # ADB may return no remote exit status. Require explicit success and absence.
+    p = q(percorso)
+    esito = android.shell(f"rm -f {p} && [ ! -e {p} ] && [ ! -L {p} ] && echo rimosso",
+                          seriale, stop=stop)
+    return esito.strip() == "rimosso"
+
+
 def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, avanzamento=None, stop=None,
                 controlla_altrove=True, ordina=False, titoli=True, ordina_pc=False, online=True, seriali_extra=None,
                 prossimi=None, togli_visti=False, controlla_spazio=True):
@@ -271,43 +279,22 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                      if r in remoti]
     da_copiare, da_togliere, _ = piano(locali, remoti, specchio, nostri)
     da_togliere = [r for r in da_togliere if r not in visti_via]
+    visti_tolti = 0
     for rel in visti_via if not stop.is_set() else []:   # prima di copiare: così si libera spazio
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
+        if stop.is_set():
+            break
+        if not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+            log(f"  ! cancellazione non confermata: {rel}")
+            continue
+        visti_tolti += 1
         nostri.discard(rel)
         remoti.pop(rel, None)
         log(f"  – già visto, tolto dal telefono: {rel}")
     if visti_via:
         _salva_copiati(tel_id, cartella_tel, nostri)
 
-    # file già copiati da MyCinema con un altro nome (es. dopo aver cambiato l'ordine delle serie):
-    # li rinomino sul telefono invece di ricopiarli
-    vecchi = {}
-    for rel, dim in remoti.items():
-        if rel in nostri and rel not in locali and not rel.endswith(".part"):
-            vecchi.setdefault(dim, []).append(rel)
-    spostati = 0
-    for rel in list(da_copiare):
-        if stop.is_set():
-            break
-        dim = locali[rel][0]
-        if dim < 1024 * 1024 or not vecchi.get(dim):
-            continue
-        vecchio = vecchi[dim].pop(0)
-        nuovo = f"{cartella_tel}/{rel}"
-        android.shell(f"mkdir -p {q(posixpath.dirname(nuovo))} && mv -f {q(cartella_tel + '/' + vecchio)} {q(nuovo)}",
-                      seriale, stop=stop)
-        if _dimensione_remota(seriale, nuovo, stop=stop) == dim:
-            da_copiare.remove(rel)
-            nostri.discard(vecchio)
-            nostri.add(rel)
-            if vecchio in da_togliere:
-                da_togliere.remove(vecchio)
-            spostati += 1
-            log(f"  ↪ rinominato sul telefono: {vecchio}  →  {rel}")
-    if spostati:
-        _salva_copiati(tel_id, cartella_tel, nostri)
-        # cartelle rimaste vuote dopo gli spostamenti
-        android.shell(f"find {q(cartella_tel)} -mindepth 1 -type d -empty -delete 2>/dev/null", seriale, stop=stop)
+    # Size alone cannot establish identity. Copy the actual source instead of
+    # renaming a potentially unrelated remote file.
 
     if controlla_altrove and da_copiare:
         log("Controllo se questi file ci sono già da un'altra parte sul telefono…")
@@ -341,7 +328,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     tot_byte = sum(locali[r][0] for r in da_copiare)
     if not da_copiare and not da_togliere:
         log("Tutto già sincronizzato ✓")
-        return {"copiati": 0, "tolti": len(visti_via), "byte": 0, "non_ci_stanno": non_ci_stanno, "copiati_rel": []}
+        return {"copiati": 0, "tolti": visti_tolti, "byte": 0, "non_ci_stanno": non_ci_stanno, "copiati_rel": []}
 
     log(f"Da copiare: {len(da_copiare)} file ({tot_byte / 1024**3:.2f} GB)"
         + (f" · da togliere: {len(da_togliere)}" if da_togliere else ""))
@@ -463,8 +450,13 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
                      "velocita": fatti_byte / durata})
 
     tolti = 0
-    for rel in da_togliere if not stop.is_set() else []:
-        android.shell(f"rm -f {q(cartella_tel + '/' + rel)}", seriale, stop=stop)
+    # Preserve old copies if any replacement was not successfully published.
+    for rel in da_togliere if not stop.is_set() and copiati == len(da_copiare) and not non_ci_stanno else []:
+        if stop.is_set():
+            break
+        if not _rimuovi_confermato(seriale, cartella_tel + "/" + rel, stop):
+            log(f"  ! cancellazione non confermata: {rel}")
+            continue
         nostri.discard(rel)
         tolti += 1
         log(f"  – tolto dal telefono: {rel}")
@@ -474,7 +466,7 @@ def sincronizza(seriale, cartella_pc, cartella_tel, specchio=False, log=print, a
     android.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {q('file://' + cartella_tel)}",
                   seriale, stop=stop)
     android.shell("content call --method scan_volume --uri content://media --arg external_primary", seriale, stop=stop)
-    tolti += len(visti_via)
+    tolti += visti_tolti
     log(f"Sincronizzazione completata: {copiati} copiati, {tolti} tolti.")
     return {"copiati": copiati, "tolti": tolti, "byte": fatti_byte, "non_ci_stanno": non_ci_stanno,
             "copiati_rel": [r for r in da_copiare if r in nostri],

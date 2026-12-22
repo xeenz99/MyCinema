@@ -781,8 +781,20 @@ class ProveRegistroIndipendente(unittest.TestCase):
 
 
 
+    def test_pulizia_bloccata_backup_non_indipendente(self):
+        from core import backup, pulizia_visti
+        from ui import pagine_media
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        for esito in (False, None):
+            with patch.object(backup, "indipendenza_fisica", return_value=esito), \
+                 patch.object(pagine_media.impostazioni, "carica", return_value={"auto_cancella": True}), \
+                 patch.object(pulizia_visti, "da_cancellare_in_automatico") as candidati:
+                pagine_media._cancella_in_automatico(SimpleNamespace())
+                candidati.assert_not_called()
+
     def test_pulizia_integrata_reset_e_cambio_profilo(self):
-        from core import pulizia_visti, identificazioni, streaming
+        from core import pulizia_visti, identificazioni, streaming, backup
         from ui import pagine_media
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -798,7 +810,8 @@ class ProveRegistroIndipendente(unittest.TestCase):
                 else:
                     visti.profili.imposta_attivo(self.b)
                 return [voce]
-            with patch.object(pagine_media, "cartella_media", return_value=str(self.root)), \
+            with patch.object(backup, "indipendenza_fisica", return_value=True), \
+                 patch.object(pagine_media, "cartella_media", return_value=str(self.root)), \
                  patch.object(pagine_media.impostazioni, "carica", return_value={"auto_cancella": True, "pulizia_cestino": False}), \
                  patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
                  patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \

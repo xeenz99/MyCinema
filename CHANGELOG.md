@@ -1,6 +1,6 @@
 # Registro delle modifiche
 
-## 1.8.0-beta.25 — in preparazione
+## [1.8.0-beta.25](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.25)
 
 - Home, stagioni, ricerca, generi, calendario e notifica del telefono rinnovati; campanella e menu delle schede.
 - Raccolta: confronto delle copie di un film, sostituzione recuperabile, doppioni, nomi in due lingue, una riga per trasferimento.

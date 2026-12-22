@@ -87,11 +87,14 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Session 3: an empty row that appears or disappears still changes the page height; physical check of flashes during real playback pending.
 - Session 2: trending rows require a TMDB key. A restarted title keeps its old Jellyfin position until the player reports the new one. Real artwork, TV hand-off and undo need a physical check. "Continua a guardare" has no "Vedi tutto" link.
 
+## Session 11 — release (authorized by the owner on 22 Dec)
+- Authorized: merge to the main branch, beta.25 entry in `pubblica-beta.yml`, removal of `visual-experiment.yml`, publication after green gates. No gate or check changed.
+- Version 1.8.0-beta.25. The branch is merged fast-forward; both the push run and the complete run on the same main commit are required by the release workflow.
+
 ## Blockers/unknowns
-- `pubblica-beta.yml` accepts 1.8.0 betas only up to beta.24: publishing beta.25 needs one entry added to that list (workflow edit, owner approval required).
-- The release gate reads runs on `hardening/stabilita-1.7.x`: the operational branch must be merged there first (owner approval required).
-- `visual-experiment.yml` looks like a finished experiment; left in place because workflow removal needs explicit approval.
+- Verified backup on a separate disk is an owner action on the PC, required before the tag.
+- Approved for beta.25 in `ROADMAP.md` but never allocated to sessions 0-11, so NOT included: video upscaling, picture-format modes, monetization feasibility. Owner decides the target version.
 - Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 11, only after explicit authorization: ask whether anything must be added, version bump, approved workflow entry, merge to main branch, full 12/12 gate with installer, APK, migrations and rollback, verified backup on a separate disk, then tag and prerelease.
+Check both runs and the two packages on the main commit; confirm the backup with the owner; create tag `v1.8.0-beta.25`; verify the published files; record the result on the operational branch.

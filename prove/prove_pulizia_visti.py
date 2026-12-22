@@ -263,7 +263,26 @@ def prova_rivalidazione_prima_di_ogni_file():
         assert len(falliti) == 1 and falliti[0][0] == voci[1]
 
 
+def prova_file_sostituito_non_cancellato():
+    from contextlib import nullcontext
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as cartella:
+        p = Path(cartella) / "film.mkv"
+        p.write_bytes(b"vecchio")
+        voce = {"percorso": str(p), "titolo": p.name,
+                "identita_file": pulizia_visti.identita_file(p)}
+        sostituto = p.with_suffix(".tmp")
+        sostituto.write_bytes(b"nuovo film")
+        sostituto.replace(p)
+        with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti, "salva"):
+            liberati, falliti = pulizia_visti.cancella([voce], False, cartella,
+                                                       verifica=lambda v: nullcontext(True))
+        assert liberati == 0 and len(falliti) == 1
+        assert p.read_bytes() == b"nuovo film"
+
+
 if __name__ == "__main__":
+    prova_file_sostituito_non_cancellato()
     prova_rivalidazione_prima_di_ogni_file()
     prova_storico_non_verificabile_blocca_pulizia()
     prova_f25_01_ripristino_identita_film()

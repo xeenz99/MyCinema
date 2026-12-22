@@ -193,7 +193,7 @@ class PaginaImpostazioni(ctk.CTkFrame):
                     liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=(voce["origine"], voce["identita"]))
                     messagebox.showinfo("MyCinema", "Spazio liberato: " + pulizia_visti.gb(liberati), parent=w)
                 else:
-                    pulizia_visti.recupera_quarantena_windows(voce["cartella"], attesa=(voce["origine"], voce["identita"]))
+                    pulizia_visti.ripristina_e_tieni(voce)
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 messagebox.showerror("MyCinema", str(exc), parent=w)
             mostra()
@@ -410,6 +410,18 @@ class PaginaImpostazioni(ctk.CTkFrame):
             d = visti.carica(rigorosa=True)
             if not d.get("conflitto_inventario"):
                 return messagebox.showinfo("MyCinema", lingua.t("settings.history_review_clear"))
+            voci = d.get("conflitti_inventario") or []
+            if voci:
+                elenco = "\n".join(visti.nome_voce(v) for v in voci[:15]) + ("\n…" if len(voci) > 15 else "")
+                scelta = messagebox.askyesnocancel(
+                    "MyCinema", lingua.t("settings.history_review_list") + "\n\n" + elenco + "\n\n"
+                    + lingua.t("settings.history_review_native"), default="cancel")
+                if scelta is None:
+                    return
+                visti.decidi_conflitto("storico" if scelta else "jellyfin", revisione=d["revisione_storico"], contesto=contesto)
+                if scelta:
+                    visti.rifletti(voci, True)
+                return messagebox.showinfo("MyCinema", lingua.t("settings.history_review_done"))
             if not messagebox.askyesno(
                     "MyCinema", lingua.t("settings.history_review_conflict") + "\n\n" + lingua.t("settings.history_review_confirm"),
                     default="no"):

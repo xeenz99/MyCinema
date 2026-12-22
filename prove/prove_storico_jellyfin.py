@@ -936,6 +936,116 @@ class ProveRegistroIndipendente(unittest.TestCase):
             visti.risolvi_conflitto_inventario(conferma=True, contesto=contesto)
 
 
+    NEGATIVO = [{"tipo": "film", "titolo": "Fixture", "anno": 2008, "percorso": "F:/Film/Fixture.mkv"},
+                {"tipo": "episodio", "serie": "Serie fixture", "stagione": 1, "episodio": 2}]
+
+    def _in_conflitto(self):
+        visti.segna_film("Fixture", True, 2008, data="2026-12-22T09:00:00Z")
+        visti.segna("Serie fixture", 1, 1, data="2026-12-22T09:00:00Z")
+        visti.segna("Serie fixture", 1, 2, data="2026-12-22T09:00:00Z")
+        visti.unisci_jellyfin({"visti": [], "non_visti": self.NEGATIVO})
+        d = visti.carica()
+        self.assertEqual([visti.nome_voce(v) for v in d["conflitti_inventario"]], ["Fixture (2008)", "Serie fixture S01E02"])
+        return d, {"revisione": d["revisione_storico"], "contesto": visti.profili.contesto_attivo()}
+
+    def test_f25_04_scelta_storico_resta_visto_e_non_torna_in_dubbio(self):
+        from core import catalogo
+        prima, dati = self._in_conflitto()
+        voci = visti.decidi_conflitto("storico", **dati)
+        self.assertEqual(len(voci), 2)
+        d = visti.carica()
+        self.assertEqual((d["film"], d["serie"]), (prima["film"], prima["serie"]))
+        # Jellyfin aggiornato: la lettura successiva concorda e non riapre il conflitto.
+        ora = "2026-12-22T12:00:00Z"
+        visti.unisci_jellyfin({"visti": [dict(v, ultima_visione=ora) for v in self.NEGATIVO], "non_visti": []})
+        d = visti.carica()
+        self.assertFalse(d.get("conflitto_inventario"))
+        self.assertIn(catalogo.chiave("Fixture"), d["film"])
+        # Se invece Jellyfin non ha ricevuto niente, la cancellazione torna sospesa.
+        visti.unisci_jellyfin({"visti": [], "non_visti": self.NEGATIVO})
+        self.assertTrue(visti.carica()["conflitto_inventario"])
+
+    def test_f25_04_scelta_jellyfin_toglie_solo_quelli_e_resta_deciso(self):
+        from core import catalogo
+        _, dati = self._in_conflitto()
+        visti.decidi_conflitto("jellyfin", **dati)
+        for _ in range(2):
+            d = visti.carica()
+            self.assertNotIn(catalogo.chiave("Fixture"), d["film"])
+            self.assertEqual(visti.episodi_visti(d, "Serie fixture"), {(1, 1)})
+            self.assertFalse(d.get("conflitto_inventario") or d.get("conflitti_inventario"))
+            visti.unisci_jellyfin({"visti": [], "non_visti": self.NEGATIVO})   # same inventory again: already settled
+        # Una conferma vecchia non li fa ricomparire, una visione nuova sì.
+        futuro = "2099-01-01T00:00:00Z"
+        for quando, atteso in (("2026-12-22T09:00:00Z", False), (futuro, True)):
+            visti.unisci_jellyfin({"visti": [dict(v, ultima_visione=quando) for v in self.NEGATIVO]})
+            d = visti.carica()
+            self.assertEqual((catalogo.chiave("Fixture") in d["film"], (1, 2) in visti.episodi_visti(d, "Serie fixture")), (atteso, atteso))
+
+    def test_f25_04_scelta_rifiutata_se_qualcosa_e_cambiato(self):
+        prima, dati = self._in_conflitto()
+        for scelta, modifica in (("altro", {}), ("storico", {"revisione": dati["revisione"] - 1}), ("jellyfin", {"contesto": ("x", 1)})):
+            with self.subTest(scelta=scelta), self.assertRaises(ValueError):
+                visti.decidi_conflitto(scelta, **dict(dati, **modifica))
+            self.assertEqual(visti.carica(), prima)
+        visti.profili.imposta_attivo(self.b)
+        with self.assertRaises(ValueError):
+            visti.decidi_conflitto("jellyfin", **dati)
+        visti.profili.imposta_attivo(self.a)
+        self.assertEqual(visti.carica()["film"], prima["film"])
+
+    def test_f25_01_riguardare_non_e_un_conflitto_e_non_si_cancella(self):
+        from core import pulizia_visti
+        for n in (1, 2, 3):
+            visti.segna("Serie fixture", 1, n, data="2026-12-20T09:00:00Z")
+        visti.segna_film("Fixture", True, 2008, data="2026-12-20")
+        libreria = self.root / "libreria"
+        libreria.mkdir()
+        file = {n: libreria / f"{n}.mkv" for n in (1, 2, 3, "film")}
+        for p in file.values():
+            p.write_bytes(b"x")
+        self.enterContext(patch.object(pulizia_visti.media, "libreria", return_value=(
+            {"Serie fixture": {1: {n: str(file[n]) for n in (1, 2, 3)}}}, [("Fixture", 2008, str(file["film"]))])))
+        cancellabili = lambda: {v["percorso"].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+                                for v in pulizia_visti.da_cancellare_in_automatico(str(libreria), subito=True)}
+        self.assertEqual(cancellabili(), {"1.mkv", "2.mkv", "3.mkv", "film.mkv"})
+        ripresi = [{"tipo": "episodio", "serie": "Serie fixture", "stagione": 1, "episodio": 1, "ultima_visione": "2026-12-22T20:00:00Z"},
+                   {"tipo": "film", "titolo": "Fixture", "anno": 2008, "ultima_visione": "2026-12-22T20:00:00Z"}]
+        visti.unisci_jellyfin({"visti": [], "non_visti": ripresi})
+        d = visti.carica()
+        self.assertFalse(d.get("conflitto_inventario"))
+        self.assertEqual(visti.episodi_visti(d, "Serie fixture"), {(1, 1), (1, 2), (1, 3)})
+        self.assertEqual(cancellabili(), {"2.mkv", "3.mkv"})
+        self.assertNotIn(str(file["film"]), {v["percorso"] for v in pulizia_visti.candidati(str(libreria))})
+        revisione = d["revisione_storico"]
+        visti.unisci_jellyfin({"visti": [], "non_visti": ripresi})
+        visti.unisci_jellyfin({"visti": [], "non_visti": None})
+        self.assertEqual(visti.carica()["revisione_storico"], revisione)   # nothing new, nothing written
+        visti.unisci_jellyfin({"visti": [dict(ripresi[0], ultima_visione="2026-12-22T21:00:00Z")], "non_visti": None})
+        self.assertEqual(cancellabili(), {"1.mkv", "2.mkv", "3.mkv"})   # finished again; the film is still open
+
+    def test_f25_04_senza_copia_indipendente_un_ripristino_non_toglie_i_visti(self):
+        from copy import deepcopy
+        storico = {"serie": {}, "film": {"fixture": {"nome": "Fixture", "anno": 2008, "data": "2026-12-22T09:00:00Z"}}, "tolti": {}}
+        for visione, resta in (("2026-12-21T08:00:00Z", True), (None, False)):
+            with patch.object(visti, "carica", return_value=deepcopy(storico)) as carica, patch.object(visti, "salva"):
+                visti.unisci_jellyfin({"visti": [], "non_visti": [{"tipo": "film", "titolo": "Fixture", "anno": 2008, "ultima_visione": visione}]})
+                self.assertEqual("fixture" in carica.return_value["film"], resta)
+
+    def test_scelta_web_segna_in_jellyfin_solo_lo_storico(self):
+        from core.ui_web_pagine import Pagine
+        pagina = object.__new__(Pagine)
+        for scelta, chiamate in (("storico", 1), ("jellyfin", 0)):
+            _, dati = self._in_conflitto()
+            richiesta = {"azione": "verifica_storico", "conferma": True, "revisione": dati["revisione"],
+                         "contesto": list(dati["contesto"]), "scelta": scelta}
+            with patch.object(visti, "rifletti") as rifletti:
+                self.assertFalse(pagina.fai(dict(richiesta, _remoto=True))["ok"])
+                self.assertFalse(pagina.fai(dict(richiesta, scelta="altro"))["ok"])
+                self.assertTrue(pagina.fai(richiesta)["ok"])
+                self.assertEqual(rifletti.call_count, chiamate)
+            self.assertFalse(visti.carica().get("conflitto_inventario"))
+
     def test_autorizzazione_web_verifica_storico(self):
         from core.ui_web_pagine import Pagine
         pagina = object.__new__(Pagine)

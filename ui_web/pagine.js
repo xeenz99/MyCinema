@@ -414,6 +414,20 @@ function finestraPulizia(p) {
 }
 
 // Solo sul PC: una voce alla volta, con l'identità mostrata rimandata tale e quale al programma.
+// Per MyCinema visti, per Jellyfin no: decide chi guarda, e la risposta vale anche alla prossima lettura.
+function finestraConflitto(v) {
+  apriModale(tr("settings.history_review", "History review"), `<p class="nota">${esc(tr("settings.history_review_list", "MyCinema has these as watched, Jellyfin does not."))}</p>
+    <ul class="elenco-conflitto">${v.voci.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="piede">${bp(esc(tr("settings.history_review_jellyfin", "I haven't watched them")), 'data-conflitto="jellyfin"')}${bp(esc(tr("settings.history_review_keep", "I have watched them")), 'data-conflitto="storico"', "primario")}</div>`, true);
+  const bottoni = $$("[data-conflitto]");
+  bottoni.forEach((b) => b.onclick = async () => {
+    bottoni.forEach((x) => { x.disabled = true; });
+    const r = await fai("verifica_storico", { conferma: true, revisione: v.revisione, contesto: v.contesto, scelta: b.dataset.conflitto });
+    chiudiModale();
+    if (r.ok) avviso(tr("settings.history_review_done", "History settled"));
+    P.impostazioni("backup");
+  });
+}
 async function finestraQuarantena() {
   const r = await fai("quarantena_elenco");
   if (!r.ok) return;
@@ -1525,6 +1539,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   const verificaStoricoBtn = $("#b-verifica-storico");
   if (verificaStoricoBtn) verificaStoricoBtn.onclick = async () => {
+    if (d.verifica_storico.voci?.length) return finestraConflitto(d.verifica_storico);
     if (!(await conferma(tr("settings.history_review_confirm")))) return;
     verificaStoricoBtn.disabled = true;
     try {

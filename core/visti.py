@@ -4,7 +4,7 @@ Si riempie da solo con quello che guardi su Jellyfin (TV, telefono…) e si può
 Resta valido anche se poi cancelli i file: un episodio visto e cancellato non risulta «mancante».
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 import os
@@ -306,6 +306,42 @@ def rifletti(voci, visto=True, poi=None):
     threading.Thread(target=lavora, daemon=True, name="visti-jellyfin").start()
 
 
+def _iniziato_di_nuovo(voce, data):
+    """Jellyfin toglie il «visto» quando ricominci un video, lasciando la data nuova: non è una smentita."""
+    visione = _istante(voce.get("ultima_visione"))
+    if visione is None:
+        return False
+    nota = _istante(data)
+    if nota is None:   # storico con il solo giorno: conta dalla fine di quel giorno
+        try:
+            nota = (datetime.fromisoformat(str(data)[:10]) + timedelta(days=1)).timestamp()
+        except ValueError:
+            return False
+    return visione > nota
+
+
+def _titolo_conflitto(voce, nome=None):
+    """Quanto basta per mostrare la voce e ritrovarla in Jellyfin."""
+    if voce["tipo"] == "film":
+        return {k: voce.get(k) for k in ("tipo", "titolo", "anno", "percorso")}
+    return {"tipo": "episodio", "serie": nome, "stagione": voce["stagione"], "episodio": voce["episodio"],
+            "percorso": voce.get("percorso")}
+
+
+def nome_voce(voce):
+    if voce.get("tipo") == "film":
+        return f"{voce.get('titolo') or ''} ({voce['anno']})" if voce.get("anno") else voce.get("titolo") or ""
+    return f"{voce.get('serie') or ''} S{int(voce['stagione']):02d}E{int(voce['episodio']):02d}"
+
+
+def in_corso_di_nuovo(d, nome, st=None, ep=None):
+    """True se stai riguardando il titolo: resta «visto», ma non è il momento di cancellarlo."""
+    rivisti, k = d.get("rivisti") or {}, catalogo.chiave(nome)
+    if st is None:
+        return k in (rivisti.get("film") or [])
+    return _ep(st, ep) in (rivisti.get("serie") or {}).get(k, [])
+
+
 def _tolti_da_jellyfin(d, attivita, indice=None):
     """Toglie i visti che Jellyfin ora segna «da vedere» (li hai tolti dalla TV o dal telefono).
     Solo quelli arrivati da Jellyfin: quelli segnati a mano restano. Restituisce quanti ne ha tolti."""
@@ -323,6 +359,15 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
             visti_jellyfin.add((catalogo.chiave(nome), voce["stagione"], voce["episodio"]))
         elif voce["tipo"] == "film":
             film_visti.add(catalogo.chiave(voce["titolo"]))
+    # Solo un inventario completo dei non visti descrive la situazione attuale; senza, si tiene quella nota.
+    completo = attivita.get("non_visti") is not None
+    conflitti, rivisti_film, rivisti_serie = [], set(), {}
+    if not completo:
+        prima = d.get("rivisti") or {}
+        rivisti_film = {k for k in prima.get("film") or [] if k not in film_visti}
+        confermati = {(k, _ep(st, ep)) for k, st, ep in visti_jellyfin}
+        rivisti_serie = {k: {e for e in eps if (k, e) not in confermati} for k, eps in (prima.get("serie") or {}).items()}
+        conflitti = d.get("conflitti_inventario") or []
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             nome = nome_serie(v)
@@ -333,9 +378,14 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
             for chiave in {catalogo.chiave(n) for n in nomi}:
                 voce = d["serie"].get(chiave)
                 if voce and e in voce["episodi"] and voce["episodi"][e] not in DA_MANO:
-                    if protetto:
+                    if _iniziato_di_nuovo(v, voce["episodi"][e]):
+                        rivisti_serie.setdefault(chiave, set()).add(e)
+                    elif protetto:
                         d["conflitto_inventario"] = True
-                    else:
+                        riga = _titolo_conflitto(v, principale)
+                        if riga not in conflitti:
+                            conflitti.append(riga)
+                    elif _istante(v.get("ultima_visione")) is None:   # con una data vecchia è un ripristino, non un «da vedere»
                         del voce["episodi"][e]
                         tolti += 1
         elif v["tipo"] == "film":
@@ -346,11 +396,23 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
                 if anno_storico is not None and (
                         anno_inventario is None or str(anno_storico) != str(anno_inventario)):
                     continue
-                if protetto:
+                if _iniziato_di_nuovo(v, d["film"][k].get("data")):
+                    rivisti_film.add(k)
+                elif protetto:
                     d["conflitto_inventario"] = True
-                else:
+                    riga = _titolo_conflitto(v)
+                    if riga not in conflitti:
+                        conflitti.append(riga)
+                elif _istante(v.get("ultima_visione")) is None:
                     del d["film"][k]
                     tolti += 1
+    rivisti = {"film": sorted(rivisti_film), "serie": {k: sorted(v) for k, v in sorted(rivisti_serie.items()) if v}}
+    for campo, valore in (("rivisti", rivisti if rivisti["film"] or rivisti["serie"] else None),
+                          ("conflitti_inventario", conflitti)):
+        if valore:
+            d[campo] = valore
+        else:
+            d.pop(campo, None)
     return tolti
 
 
@@ -414,9 +476,50 @@ def risolvi_conflitto_inventario(*, conferma=False, revisione=None, contesto=Non
             raise ValueError("Storico cambiato: ripetere la verifica.")
         if d.get("conflitto_inventario"):
             d.pop("conflitto_inventario")
+            d.pop("conflitti_inventario", None)
             salva(d)
             return True
         return False
+
+
+def decidi_conflitto(scelta, *, revisione, contesto):
+    """Chiude il conflitto dicendo chi ha ragione; la sola conferma tornerebbe in dubbio alla prossima lettura.
+    «storico»: i titoli restano visti e la funzione li restituisce, da segnare anche in Jellyfin.
+    «jellyfin»: si tolgono dai visti come un «non visto» fatto a mano, con la data."""
+    if scelta not in ("storico", "jellyfin"):
+        raise ValueError("Scelta non valida.")
+    with profili.mantieni_attivo(), _blocco:
+        d = carica(rigorosa=True)
+        if contesto != profili.contesto_attivo():
+            raise ValueError("Profilo cambiato: ripetere la verifica.")
+        voci = list(d.get("conflitti_inventario") or [])
+        if revisione != _revisione_storico(d) or not d.get("conflitto_inventario") or not voci:
+            raise ValueError("Storico cambiato: ripetere la verifica.")
+        if scelta == "jellyfin":
+            adesso = datetime.now(timezone.utc).isoformat()
+            for v in voci:
+                if v["tipo"] == "film":
+                    k = catalogo.chiave(v["titolo"])
+                    precedente = d["film"].pop(k, None) or {}
+                    d.setdefault("reset_film", {})[k] = {"anno": v.get("anno") or precedente.get("anno"), "quando": adesso}
+                else:
+                    _, nomi = _nomi_verificati(v["serie"])
+                    for nome in nomi:
+                        if catalogo.chiave(nome) in d["serie"]:
+                            segna_senza_gruppo(d, nome, v["stagione"], v["episodio"], adesso)
+        d.pop("conflitto_inventario")
+        d.pop("conflitti_inventario")
+        salva(d)
+        return voci
+
+
+def segna_senza_gruppo(d, nome, st, ep, quando):
+    k, e = catalogo.chiave(nome), _ep(st, ep)
+    d["serie"][k].get("episodi", {}).pop(e, None)
+    tolti = d["tolti"].setdefault(k, [])
+    if e not in tolti:
+        tolti.append(e)
+    d.setdefault("tolti_quando", {}).setdefault(k, {})[e] = quando
 
 
 def ripresa_ammessa(voce, d=None):
@@ -548,9 +651,10 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
                 elif d["film"][k].get("data") in DA_MANO:
                     d["film"][k]["data"] = data_visione
                     confermati = True
-        conflitto_prima = d.get("conflitto_inventario", False)
+        situazione = lambda: json.dumps([d.get(k) for k in ("conflitto_inventario", "conflitti_inventario", "rivisti")])
+        situazione_prima = situazione()
         tolti = _tolti_da_jellyfin(d, attivita, indice)
-        if nuovi or tolti or sbloccati or migrati or confermati or d.get("conflitto_inventario", False) != conflitto_prima:   # niente scritture sul disco se non è cambiato niente
+        if nuovi or tolti or sbloccati or migrati or confermati or situazione() != situazione_prima:   # niente scritture sul disco se non è cambiato niente
             if profilo_id is None:
                 salva(d)
             elif valida():

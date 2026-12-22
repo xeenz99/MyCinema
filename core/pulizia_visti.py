@@ -175,6 +175,8 @@ def candidati(cartella):
                 if norm in tieni or not os.path.exists(p):
                     continue
                 sicuro = (st, ep) in gia
+                if visti.in_corso_di_nuovo(d, nome, st, ep):
+                    continue   # lo stai riguardando
                 if f"{nome} S{st:02d}E{ep:02d}" in dormivi:
                     continue   # è andato avanti mentre dormivi: non è davvero visto
                 if not sicuro and norm not in lettori:
@@ -186,6 +188,8 @@ def candidati(cartella):
     for titolo, anno, p in film:
         norm = os.path.normcase(os.path.abspath(p))
         if norm in tieni or not os.path.exists(p):
+            continue
+        if visti.in_corso_di_nuovo(d, titolo):
             continue
         sicuro = catalogo.chiave(titolo) in film_visti
         if not sicuro and norm not in lettori:
@@ -495,6 +499,21 @@ def recupera_quarantena_windows(cartella, *, attesa=None):
         return _isola_windows(destinazione, attuale, ripristino=origine)
 
 
+def ripristina_e_tieni(voce):
+    """Ripristina una voce verificata e la protegge: è ancora «vista», quindi il giro successivo la riprenderebbe.
+    La protezione viene prima, così un'interruzione non lascia mai il video ripristinato ma esposto."""
+    origine = voce["origine"]
+    gia_tenuta = _norma(origine) in tenuti()
+    if not gia_tenuta:
+        tieni([origine])
+    try:
+        return recupera_quarantena_windows(voce["cartella"], attesa=(origine, voce["identita"]))
+    except BaseException:
+        if not gia_tenuta:
+            non_tenere([origine])
+        raise
+
+
 def svuota_voce_quarantena_windows(cartella, *, conferma=False, attesa=None):
     """Elimina una sola voce verificata, esclusivamente su conferma esplicita."""
     if conferma is not True:
@@ -754,7 +773,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
-            if protetto(p) or titolo in dormivi or not os.path.exists(p):
+            if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(d, nome, st, ep) or not os.path.exists(p):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
@@ -766,7 +785,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             for st, ep in sorted(locali - gia_in_lista):
                 p = stagioni[st][ep]
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
-                if protetto(p) or titolo in dormivi or not os.path.exists(p):
+                if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(d, nome, st, ep) or not os.path.exists(p):
                     continue
                 if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
                     continue
@@ -785,7 +804,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     for titolo, anno, p in film:
         chiave = catalogo.chiave(titolo)
         v = d["film"].get(chiave)
-        if not v or protetto(p) or not os.path.exists(p):
+        if not v or protetto(p) or visti.in_corso_di_nuovo(d, titolo) or not os.path.exists(p):
             continue
         if d.get("revisione_storico") and not _data_verificabile(v.get("data")):
             continue

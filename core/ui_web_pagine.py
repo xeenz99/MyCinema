@@ -1972,7 +1972,8 @@ class Pagine:
                 storico = visti.carica(rigorosa=True)
                 d["verifica_storico"] = {"conflitto": bool(storico.get("conflitto_inventario")),
                                          "revisione": storico.get("revisione_storico", 0),
-                                         "contesto": list(contesto)}
+                                         "contesto": list(contesto),
+                                         "voci": [visti.nome_voce(v) for v in storico.get("conflitti_inventario") or []]}
             except (OSError, ValueError, RuntimeError, TypeError):
                 d["verifica_storico"] = {"errore": True}
         return d
@@ -3498,11 +3499,20 @@ class Pagine:
         if type(revisione) is not int or not isinstance(contesto, list) or len(contesto) != 2:
             return {"ok": False, "errore": lingua.t("settings.history_review_error")}
         try:
-            visti.risolvi_conflitto_inventario(conferma=True, revisione=revisione,
-                                               contesto=tuple(contesto))
+            if "scelta" in c:
+                voci = visti.decidi_conflitto(c["scelta"], revisione=revisione, contesto=tuple(contesto))
+                if c["scelta"] == "storico":
+                    visti.rifletti(voci, True, poi=self._rileggi_visti)
+            else:
+                visti.risolvi_conflitto_inventario(conferma=True, revisione=revisione, contesto=tuple(contesto))
         except (OSError, ValueError, RuntimeError, TypeError):
             return {"ok": False, "errore": lingua.t("settings.history_review_error")}
         return {"ok": True}
+
+    def _rileggi_visti(self):
+        archivio = getattr(self.app, "archivio_media", None)
+        if archivio is not None:
+            archivio.aggiorna_visti()
 
     @staticmethod
     def _quarantena_web(voce):
@@ -3545,7 +3555,7 @@ class Pagine:
             if operazione == "elimina":
                 liberati = pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=attesa)
                 return {"ok": True, "liberati": gb(liberati)}
-            pulizia_visti.recupera_quarantena_windows(voce["cartella"], attesa=attesa)
+            pulizia_visti.ripristina_e_tieni(voce)
             return {"ok": True}
         except (OSError, ValueError, TypeError, KeyError):
             logging.exception("Quarantena: operazione rifiutata")

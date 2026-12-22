@@ -883,6 +883,28 @@ def verifica_impostazioni_dom():
           } catch(e) { return {errore:String(e)}; } finally { cornice.remove(); }
         })()""".replace("SERIE_PROVA", sid))
         assert meta.get("allineato") and meta.get("rigaUnica") and meta.get("quanti", 0) >= 6 and meta.get("contrasto", 0) >= 4.5, meta
+        # F25.04: contradicted titles are listed as text and the owner decides who is right.
+        conflitto = cdp_eval(ws, 214, """(async () => {
+          const paginaPrima=pagina, faiPrima=fai, chiamate=[], esito={};
+          try {
+            pagina=async (...a)=>{ const d=await paginaPrima(...a); return a[0]==='impostazioni' ? {...d,verifica_storico:{conflitto:true,revisione:5,contesto:['f',1],voci:['<b>Film</b> (2008)','Serie S01E02']}} : d; };
+            fai=async (...a)=>{ chiamate.push(a); return {ok:true}; };
+            location.hash='#/impostazioni/backup';
+            for(let i=0;i<120 && !(location.hash==='#/impostazioni/backup' && $('#b-bk-ora'));i++) await new Promise(ok=>setTimeout(ok,50));
+            for(const scelta of ['storico','jellyfin']){
+              await P.impostazioni('backup');
+              await $('#b-verifica-storico').onclick();
+              const righe=$$('.elenco-conflitto li');
+              esito[scelta]=righe.map(x=>x.textContent).join('|')==='<b>Film</b> (2008)|Serie S01E02' && !$('.elenco-conflitto b') && !$('#modale').hidden && $$('[data-conflitto]').length===2;
+              await $(`[data-conflitto="${scelta}"]`).onclick();
+              esito[scelta]=esito[scelta] && $('#modale').hidden;
+            }
+            return {...esito,chiamate};
+          } catch(e) { return {errore:String(e),esito}; } finally { pagina=paginaPrima; fai=faiPrima; await P.impostazioni('backup'); }
+        })()""")
+        assert conflitto.get("storico") and conflitto.get("jellyfin"), conflitto
+        assert conflitto["chiamate"] == [["verifica_storico", {"conferma": True, "revisione": 5, "contesto": ["f", 1], "scelta": x}]
+                                         for x in ("storico", "jellyfin")], conflitto
         # 24.06 and bell: the running application, real routes, links and history.
         ritorno = cdp_eval(ws, 203, """(async () => {
           const esito={}, pausa=ms=>new Promise(ok=>setTimeout(ok,ms));

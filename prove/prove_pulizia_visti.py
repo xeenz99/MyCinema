@@ -433,6 +433,45 @@ def prova_svuotamento_quarantena_esplicito():
         assert not pulizia_visti.inventario_quarantena_windows(cartella)[0]["verificata"]
 
 
+def prova_ripristino_protegge_prima_e_annulla_se_fallisce():
+    """F25.01: a restored video is still «watched», so the next cycle would take it again."""
+    import importlib
+    from types import SimpleNamespace   # noqa: F401
+    vero = importlib.util.spec_from_file_location("pulizia_isolata", pulizia_visti.__file__)
+    p = importlib.util.module_from_spec(vero)
+    vero.loader.exec_module(p)
+    archivio = {"tieni": []}
+    p.stato = lambda: {"tieni": list(archivio["tieni"])}
+    p.salva = lambda s: archivio.update(tieni=list(s["tieni"]))
+    voce = {"cartella": "q", "origine": os.path.abspath("film.mkv"), "identita": (1, 2)}
+    momenti = []
+
+    def recupera(cartella, *, attesa):
+        momenti.append((cartella, attesa, list(archivio["tieni"])))
+        if fallisce:
+            raise OSError("cambiata")
+        return voce["origine"]
+    p.recupera_quarantena_windows = recupera
+    fallisce = True
+    try:
+        p.ripristina_e_tieni(voce)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("Errore nascosto")
+    assert archivio["tieni"] == []
+    fallisce = False
+    assert p.ripristina_e_tieni(voce) == voce["origine"]
+    assert archivio["tieni"] == [voce["origine"]]
+    assert all(m == ("q", (voce["origine"], (1, 2)), [voce["origine"]]) for m in momenti), momenti
+    fallisce = True   # già protetto a mano: un errore non toglie quella scelta
+    try:
+        p.ripristina_e_tieni(voce)
+    except OSError:
+        pass
+    assert archivio["tieni"] == [voce["origine"]]
+
+
 def prova_antenati_ordine_e_rilascio():
     """Root-first pinning; every handle is released and the body never runs after a refusal."""
     eventi = []
@@ -545,6 +584,7 @@ def prova_junction_antenata_rifiutata_windows():
 
 
 if __name__ == "__main__":
+    prova_ripristino_protegge_prima_e_annulla_se_fallisce()
     prova_antenati_ordine_e_rilascio()
     prova_antenati_non_scambiabili_windows()
     prova_junction_antenata_rifiutata_windows()

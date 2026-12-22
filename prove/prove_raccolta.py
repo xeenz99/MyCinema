@@ -1349,7 +1349,56 @@ sys.exit(74)
             assert list(a.parent.iterdir()) == [a]
 
 
+
+def prova_arresto_improvviso_dopo_pubblicazione():
+    import json
+    import subprocess
+
+    child = r"""
+import json, os, sys
+from unittest.mock import patch
+from core import raccolta
+voce, stato, stesso = json.loads(sys.argv[1])
+salva = raccolta.salva_stato
+def arresto(s):
+    if s["fatti"]:
+        os._exit(73)
+    salva(s)
+with patch.object(raccolta, "_file_stato", return_value=stato), \
+        patch.object(raccolta, "_stesso_disco", return_value=stesso), \
+        patch.object(raccolta, "salva_stato", side_effect=arresto):
+    raccolta.esegui([voce], log=lambda _: None)
+sys.exit(74)
+"""
+    for modo, stesso in (("sposta", True), ("sposta", False), ("copia", False)):
+        with tempfile.TemporaryDirectory() as d:
+            sorg, dest, (v,) = _voci_progresso(d, 1)
+            v["modo"] = modo
+            stato = os.path.join(d, "stato.json")
+            esito = subprocess.run(
+                [sys.executable, "-c", child, json.dumps([v, stato, stesso])],
+                cwd=os.path.dirname(QUI), timeout=60, capture_output=True)
+            assert esito.returncode == 73, (modo, stesso, esito.stderr)
+            assert os.path.exists(v["sorgente"]) == (modo == "copia")
+            with open(v["destinazione"], "rb") as f:
+                assert f.read() == b"video di prova"
+            with patch.object(raccolta, "_file_stato", return_value=stato), \
+                    patch.object(raccolta, "esamina", return_value=([], [])):
+                assert v["sorgente"] in raccolta.stato()["in_attesa"]
+                assert not raccolta.stato()["storico"]
+                eventi = []
+                assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([v], [])
+                assert raccolta.raccogli(dest, log=lambda _: None, dopo=eventi.extend) == ([], [])
+                assert eventi == [v]
+                finale = raccolta.stato()
+                assert len(finale["storico"]) == 1 and not finale["in_attesa"]
+                assert len(finale["diagnostica_trasferimenti"]) == 1
+                assert finale["diagnostica_trasferimenti"][0]["esito"] == "recuperato"
+            assert os.listdir(dest) == [os.path.basename(v["destinazione"])]
+
+
 if __name__ == "__main__":
+    prova_arresto_improvviso_dopo_pubblicazione()
     prova_arresto_improvviso_copia_e_prepubblicazione()
     prova_snapshot_finalizzazione_attivita()
     prova_conferme_simultanee()
@@ -1396,4 +1445,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("46 prove Raccolta superate")
+    print("47 prove Raccolta superate")

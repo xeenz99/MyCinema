@@ -259,12 +259,8 @@ def prova_rivalidazione_prima_di_ogni_file():
                 mock.patch.object(pulizia_visti, "salva"):
             liberati, falliti = pulizia_visti.cancella(voci, False, cartella, verifica=verifica)
         assert controlli == [str(a), str(b)]
-        if os.name == "nt":
-            assert liberati == 0 and a.read_bytes() == b"fixture"
-            assert len(falliti) == 2
-        else:
-            assert liberati == 7 and not a.exists()
-            assert len(falliti) == 1 and falliti[0][0] == voci[1]
+        assert liberati == 7 and not a.exists()
+        assert len(falliti) == 1 and falliti[0][0] == voci[1]
         assert b.read_bytes() == b"fixture"
 
 
@@ -299,10 +295,7 @@ def prova_compagni_non_verificati_restano():
         with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti, "salva"):
             liberati, falliti = pulizia_visti.cancella([voce], False, cartella,
                                                        verifica=lambda v: nullcontext(True))
-        if os.name == "nt":
-            assert liberati == 0 and len(falliti) == 1 and p.read_bytes() == b"video"
-        else:
-            assert liberati == 5 and not falliti and not p.exists()
+        assert liberati == 5 and not falliti and not p.exists()
         assert s.read_bytes() == b"sub"
     assert not pulizia_visti._data_verificabile("jellyfin")
     assert not pulizia_visti._data_verificabile(None)

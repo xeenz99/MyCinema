@@ -261,6 +261,66 @@ def identita_file(percorso):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
+def _isola_windows(percorso, identita):
+    """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni.
+    La quarantena conserva nome e directory originali nel manifesto.
+    Non invia ancora al Cestino: il recupero deve restare possibile.
+    """
+    import msvcrt
+    import tempfile
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    apri = k.CreateFileW
+    apri.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    apri.restype = wintypes.HANDLE
+    chiudi = k.CloseHandle
+    chiudi.argtypes = [wintypes.HANDLE]
+    modifica = k.SetFileInformationByHandle
+    modifica.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    modifica.restype = wintypes.BOOL
+    percorso = os.path.abspath(percorso)
+    h = apri(percorso, 0x10000 | 0x80, 1, None, 3, 0x00200000, None)
+    if h == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    fd = None
+    try:
+        fd = msvcrt.open_osfhandle(h, os.O_RDONLY)
+        s = os.fstat(fd)
+        import stat
+        if not stat.S_ISREG(s.st_mode) or (s.st_dev, s.st_ino, s.st_size,
+                s.st_mtime_ns, s.st_ctime_ns) != identita:
+            raise OSError("Identità handle diversa")
+        if getattr(s, "st_file_attributes", 0) & 0x400:
+            raise OSError("Reparse point non ammesso")
+        cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
+        destinazione = os.path.join(cartella, os.path.basename(percorso))
+        with open(os.path.join(cartella, "manifesto.json"), "x", encoding="utf-8") as f:
+            json.dump({"origine": percorso, "destinazione": destinazione,
+                       "identita": list(identita)}, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        nome = destinazione.encode("utf-16-le")
+        class Rinomina(ctypes.Structure):
+            _fields_ = [("ReplaceIfExists", wintypes.BOOL), ("RootDirectory", wintypes.HANDLE),
+                        ("FileNameLength", wintypes.DWORD), ("FileName", ctypes.c_wchar * 1)]
+        offset = Rinomina.FileName.offset
+        buf = ctypes.create_string_buffer(max(ctypes.sizeof(Rinomina), offset + len(nome)))
+        info = Rinomina.from_buffer(buf)
+        info.ReplaceIfExists = False
+        info.RootDirectory = None
+        info.FileNameLength = len(nome)
+        ctypes.memmove(ctypes.addressof(buf) + offset, nome, len(nome))
+        if not modifica(h, 3, buf, len(buf)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return destinazione
+    finally:
+        if fd is None:
+            chiudi(h)
+        else:
+            os.close(fd)
+
+
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
     liberati, falliti = 0, []

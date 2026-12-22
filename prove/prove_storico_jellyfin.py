@@ -719,6 +719,35 @@ class ProveRegistroIndipendente(unittest.TestCase):
 
 
 
+    def test_pulizia_integrata_reset_e_cambio_profilo(self):
+        from core import pulizia_visti, identificazioni, streaming
+        from ui import pagine_media
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        for cambio in ("reset", "profilo"):
+            visti.profili.imposta_attivo(self.a)
+            visti.segna_film("Film fixture", True, 2008)
+            p = self.root / (cambio + ".mkv")
+            p.write_bytes(b"fixture")
+            voce = {"percorso": str(p), "titolo": "Film fixture"}
+            def candidati(*args, **kwargs):
+                if cambio == "reset":
+                    visti.segna_film("Film fixture", False, 2008)
+                else:
+                    visti.profili.imposta_attivo(self.b)
+                return [voce]
+            with patch.object(pagine_media, "cartella_media", return_value=str(self.root)), \
+                 patch.object(pagine_media.impostazioni, "carica", return_value={"auto_cancella": True, "pulizia_cestino": False}), \
+                 patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
+                 patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \
+                 patch.object(identificazioni, "percorsi_protetti", return_value=set()), \
+                 patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+                 patch.object(pulizia_visti, "salva"), \
+                 patch.object(streaming, "aggiorna_librerie") as aggiorna:
+                pagine_media._cancella_in_automatico(SimpleNamespace())
+                aggiorna.assert_not_called()
+            self.assertEqual(p.read_bytes(), b"fixture")
+
     def test_audit_scritture_e_data_film(self):
         from pathlib import Path
         from copy import deepcopy

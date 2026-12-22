@@ -1852,7 +1852,10 @@ class Pagine:
                       "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
         else:
-            from core import visti, profili
+            from core import visti, profili, backup, android
+            if q.get("sezione") == "backup":
+                d["backup_indipendenza_fisica"] = backup.indipendenza_fisica(
+                    android.cartella_dati(), backup.destinazione())
             try:
                 contesto = profili.contesto_attivo()
                 storico = visti.carica(rigorosa=True)

@@ -22,6 +22,20 @@ def _file():
     return percorsi_profili.percorso_personale("visti.json")
 
 
+def _registro_indipendente(profilo_id):
+    from core import backup, android
+    base = backup.destinazione()
+    if not base:
+        return None
+    base = os.path.realpath(base)
+    if backup._percorsi_sovrapposti(base, os.path.realpath(android.cartella_dati())):
+        raise ValueError("Backup storico sovrapposto ai dati attivi.")
+    identita = profilo_id if profilo_id is not None else profili.attivo()["id"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", identita):
+        raise ValueError("Identità profilo non valida.")
+    return os.path.join(base, "storico-persistente", identita, "visti.json")
+
+
 def carica(profilo_id=None, *, rigorosa=False):
     percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
     try:
@@ -62,6 +76,16 @@ def _scrivi_atomico(percorso, d):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def copia_storico_indipendente(d, profilo_id=None):
+    """Persist a profile snapshot independently; callers must reconcile before replacing it."""
+    with profili.mantieni_attivo(), _blocco:
+        percorso = _registro_indipendente(profilo_id)
+        if percorso is None:
+            raise RuntimeError("Backup storico non configurato.")
+        _scrivi_atomico(percorso, d)
+        return percorso
 
 
 def salva(d, profilo_id=None):

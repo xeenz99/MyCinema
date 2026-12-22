@@ -457,6 +457,61 @@ const FILE_HOME = {
 };
 let refreshHomeInCorso = false;
 const firmeFileHome = new Map();
+// ---- aggiornamento di una riga senza ricrearla: restano le stesse schede, cambia solo ciò che è diverso.
+// Si confrontano il disegno di prima e quello nuovo, così le modifiche fatte dal vivo (copertina di ripiego,
+// filtro, scheda in attesa) non vengono scambiate per dati cambiati.
+function unisciNodo(vivo, prima, dopo) {
+  if (prima.isEqualNode(dopo)) return;
+  if (vivo.nodeType !== 1) { vivo.nodeValue = dopo.nodeValue; return; }
+  for (const n of new Set([...prima.getAttributeNames(), ...dopo.getAttributeNames()])) {
+    const nuovo = dopo.getAttribute(n);
+    if (prima.getAttribute(n) === nuovo) continue;
+    if (nuovo === null) vivo.removeAttribute(n); else vivo.setAttribute(n, nuovo);
+  }
+  const vivi = [...vivo.childNodes], vecchi = [...prima.childNodes], nuovi = [...dopo.childNodes];
+  if (vivi.length !== vecchi.length) { vivo.replaceChildren(...nuovi); return; }
+  const tipo = x => x.nodeName + "." + (x.classList?.[0] || ""), liberi = new Set(vecchi.keys());
+  const finali = nuovi.map(n => {
+    const i = [...liberi].find(k => tipo(vecchi[k]) === tipo(n));
+    if (i === undefined) return n;
+    liberi.delete(i);
+    unisciNodo(vivi[i], vecchi[i], n);
+    return vivi[i];
+  });
+  liberi.forEach(i => vivi[i].remove());
+  finali.forEach((n, i) => { if (vivo.childNodes[i] !== n) vivo.insertBefore(n, vivo.childNodes[i] || null); });
+}
+function riconciliaFila(radice, disegnaPrima, disegnaDopo) {
+  const riga = $(".fila", radice), scorri = $(".scorri", radice);
+  if (!riga || !scorri?.children?.length) return false;
+  const modello = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content; };
+  const prima = modello(disegnaPrima()), dopo = modello(disegnaDopo());
+  const vecchie = [...($(".scorri", prima)?.children || [])], nuove = [...($(".scorri", dopo)?.children || [])], vive = [...scorri.children];
+  if (!nuove.length || vecchie.length !== vive.length) return false;
+  const chiave = c => { const m = $("[data-menu-continua]", c); return m ? JSON.stringify(JSON.parse(m.dataset.menuContinua).dati) : c.getAttribute("href") || $("a[href]", c)?.getAttribute("href") || ""; };
+  // Altra copertina o altro video da far partire: è un'altra scheda, non un aggiornamento.
+  const sostanza = c => [...$$("img", c).map(i => i.getAttribute("src")), ...$$("[data-guarda]", c).map(b => b.dataset.guarda)].join("\n");
+  const chiavi = vecchie.map(chiave), chiaviNuove = nuove.map(chiave);
+  if ([chiavi, chiaviNuove].some(k => k.includes("") || new Set(k).size !== k.length)) return false;
+  scorri.classList.add("senza-animazione");
+  const finali = nuove.map((n, i) => {
+    const k = chiavi.indexOf(chiaviNuove[i]);
+    if (k < 0 || sostanza(vecchie[k]) !== sostanza(n)) return n;
+    unisciNodo(vive[k], vecchie[k], n);
+    return vive[k];
+  });
+  vive.forEach(v => { if (!finali.includes(v)) v.remove(); });
+  finali.forEach((n, i) => { if (scorri.children[i] !== n) scorri.insertBefore(n, scorri.children[i] || null); });
+  const conta = $(".conta", riga), contaNuova = $(".conta", dopo);
+  if (conta && contaNuova) { conta.textContent = contaNuova.textContent; conta.setAttribute("aria-label", contaNuova.getAttribute("aria-label")); }
+  const f = $(".filtri-home", riga), fPrima = $(".filtri-home", prima), fDopo = $(".filtri-home", dopo);
+  if (!!fPrima !== !!fDopo || (fPrima && !fPrima.isEqualNode(fDopo))) {
+    if (f && fDopo) f.replaceWith(fDopo);
+    else if (f) f.remove();
+    else if (fDopo) $(".fila-intestazione", riga)?.after(fDopo);
+  }
+  return true;
+}
 function aggiornaFilaHome(radice, chiave, elementi) {
   const firma = JSON.stringify(elementi);
   if (firma === firmeFileHome.get(chiave)) return;
@@ -474,11 +529,13 @@ function aggiornaFilaHome(radice, chiave, elementi) {
   const freccia = avevaFocus && (attivo.classList.contains("sx") ? ".freccia.sx"
     : attivo.classList.contains("dx") ? ".freccia.dx" : "");
   $(".fila", radice)?._scollegaFila?.();
-  radice.innerHTML = FILE_HOME[chiave](elementi);
+  const firmaPrima = firmeFileHome.get(chiave);
+  if (!firmaPrima || !elementi?.length || !riconciliaFila(radice, () => FILE_HOME[chiave](JSON.parse(firmaPrima)), () => FILE_HOME[chiave](elementi)))
+    radice.innerHTML = FILE_HOME[chiave](elementi);
   collegaFile(radice);
   const scorrimento = $(".scorri", radice);
   if (scorrimento) scorrimento.scrollTo({ left: x, behavior: "instant" });
-  if (avevaFocus) {
+  if (avevaFocus && !(attivo.isConnected && document.activeElement === attivo)) {
     const nuovo = $$("a[href], button[data-guarda]", radice).find(el =>
       (ancora && el.getAttribute("href") === ancora) || (comando && el.getAttribute("data-guarda") === comando));
     const altro = menu && $$("[data-menu-continua]", radice).find(el => JSON.parse(el.dataset.menuContinua).link === menu);
@@ -906,11 +963,15 @@ function collegaFile(radice = document) {
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
     s.tabIndex = 0;
     if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", tr("web.title_scroller", "Title carousel"));
+    const ascolti = new AbortController(), opz = { signal: ascolti.signal };   // una riga riusata si ricollega senza doppioni
     const aggiornaFrecce = () => {
+      const attiva = document.activeElement;
       const max = Math.max(0, s.scrollWidth - s.clientWidth);
       const posizione = Math.max(0, Math.min(max, s.scrollLeft));
       if (sx) sx.disabled = posizione <= 2;
       if (dx) dx.disabled = max <= 2 || posizione >= max - 2;
+      // Arrivati in fondo la freccia si spegne: la tastiera continua dalla riga.
+      if ((attiva === sx || attiva === dx) && attiva?.disabled) s.focus({ preventScroll: true });
     };
     const scorri = (direzione) => {
       s.scrollBy({
@@ -918,8 +979,8 @@ function collegaFile(radice = document) {
         behavior: movimentoRidotto ? "auto" : "smooth"
       });
     };
-    sx?.addEventListener("click", () => scorri(-1));
-    dx?.addEventListener("click", () => scorri(1));
+    sx?.addEventListener("click", () => scorri(-1), opz);
+    dx?.addEventListener("click", () => scorri(1), opz);
     let aggiornamentoInCoda = false;
     s.addEventListener("scroll", () => {
       if (aggiornamentoInCoda) return;
@@ -928,7 +989,7 @@ function collegaFile(radice = document) {
         aggiornamentoInCoda = false;
         aggiornaFrecce();
       });
-    }, { passive: true });
+    }, { passive: true, ...opz });
     s.addEventListener("keydown", (e) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -940,18 +1001,22 @@ function collegaFile(radice = document) {
       } else {
         scorri(e.key === "ArrowRight" ? 1 : -1);
       }
-    });
+    }, opz);
     if ("ResizeObserver" in window) {
       const osservatore = new ResizeObserver(aggiornaFrecce);
       osservatore.observe(s);
-      f._scollegaFila = () => osservatore.disconnect();
+      f._scollegaFila = () => { ascolti.abort(); osservatore.disconnect(); };
     } else {
-      window.addEventListener("resize", aggiornaFrecce, { passive: true });
-      f._scollegaFila = () => window.removeEventListener("resize", aggiornaFrecce);
+      window.addEventListener("resize", aggiornaFrecce, { passive: true, ...opz });
+      f._scollegaFila = () => ascolti.abort();
     }
     aggiornaFrecce();
   });
-  $$(".card[data-sfondo]", radice).forEach((c) => c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); }));
+  $$(".card[data-sfondo]", radice).forEach((c) => {
+    if (c._sfondoCollegato) return;
+    c._sfondoCollegato = true;
+    c.addEventListener("mouseenter", () => { if (c.dataset.sfondo) sfondoApp(c.dataset.sfondo); });
+  });
 }
 
 // Sotto «Continua»/«Guarda»: barretta col punto in cui ti eri fermato e i minuti che mancano (da «Continua a guardare»).
@@ -3353,6 +3418,22 @@ function errorePagina(e) {
   contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.something_wrong", "Something went wrong")}</h2>${esc(e.message || e)}<br><br>
     <a class="b b-vetro b-piccolo" href="#/home">${tr("web.back_home", "Back to home")}</a></div></div>`;
 }
+// «Indietro» da una scheda riporta dov'eri, anche dentro le righe; scegliendo la pagina dal menu si parte dall'alto.
+let POSIZIONE_RITORNO = null, SCELTA_DAL_MENU = false;
+function ricordaPosizione(hash) {
+  POSIZIONE_RITORNO = { hash, y: contenuto.scrollTop, righe: $$(".scorri", contenuto).map(s => [s.closest("[id$='-home'], .scopri-home")?.id, s.scrollLeft]).filter(([id, x]) => id && x) };
+}
+function ritrovaPosizione(hash, scheda) {
+  const p = POSIZIONE_RITORNO;
+  POSIZIONE_RITORNO = null;
+  if (!p || p.hash !== hash) return false;
+  for (const [id, x] of p.righe) $("#" + id + " .scorri")?.scrollTo({ left: x, behavior: "instant" });
+  $$("a[href]", contenuto).find(a => a.getAttribute("href") === scheda && a.tabIndex >= 0)?.focus({ preventScroll: true });
+  contenuto.scrollTo({ top: p.y, behavior: "instant" });
+  return true;
+}
+document.addEventListener("click", ev => { SCELTA_DAL_MENU = ev.target instanceof Element && !!ev.target.closest("#barra a, #foglio-altro a"); }, true);
+
 async function vai({ ridisegna = false } = {}) {
   PAGINA_T = Date.now();
   clearInterval(timerHero);
@@ -3371,9 +3452,14 @@ async function vai({ ridisegna = false } = {}) {
     return;
   }
   const dettaglio = ["film", "serie", "titolo", "persona"].includes(pagina);
-  if (dettaglio && !/^#\/(film|serie|titolo|persona)\//.test(precedente)) {
+  const daDettaglio = /^#\/(film|serie|titolo|persona)\//.test(precedente);
+  if (dettaglio && !daDettaglio) {
     ritornoDettaglio = precedente;
+    if (!ridisegna) ricordaPosizione(precedente);
   }
+  const riprendiPosizione = !dettaglio && daDettaglio && !SCELTA_DAL_MENU;
+  SCELTA_DAL_MENU = false;
+  if (!dettaglio && !riprendiPosizione) POSIZIONE_RITORNO = null;
   if (pagina !== "cerca") {
     clearTimeout(tCerca);
     clearTimeout(window.tCercaOnline);
@@ -3418,6 +3504,7 @@ async function vai({ ridisegna = false } = {}) {
   else if (pagina === "genere") await paginaGenere(arg.split("?")[0]);
   else await paginaHome();
   if (location.hash !== hash || REVISIONE_ROTTA !== revisione || stessoGenere) return;
+  if (riprendiPosizione && ritrovaPosizione(hash || "#/home", precedente)) return;
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
   if (titolo && !ridisegna) {

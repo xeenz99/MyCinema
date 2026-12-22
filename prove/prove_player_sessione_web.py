@@ -750,6 +750,103 @@ window.addEventListener("load", async () => {
         esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
         self.assertEqual(esiti, {str(n): [] for n in larghezze})
 
+    def test_righe_home_aggiornate_senza_ricreare_schede_dom_reale(self):
+        """24.01/24.14: actual cards and row code; progress, arrivals and removals keep nodes, images, focus and scroll."""
+        import glob
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        web = Path(__file__).resolve().parents[1] / "ui_web"
+        app = (web / "app.js").read_text(encoding="utf-8")
+        def pezzo(inizio, fine):
+            a = app.index(inizio)
+            return app[a:app.index(fine, a)]
+        codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function statoVisione(", "// ------------------------------------------------------------------ home")
+                  + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
+                  + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
+        pagina = '<!doctype html><meta charset="utf-8"><style>' + (web / "app.css").read_text(encoding="utf-8") + """</style>
+<div id="contenuto"><div class="pagina"><div style="height:500px"></div><div id="continua-home" tabindex="-1"></div><div id="nuovi-home" tabindex="-1"></div><div style="height:1500px"></div></div></div><pre id="esito">NON ESEGUITO</pre><script>
+const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
+const tr = (k,f) => f, esc = x => String(x ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const sxey = (s,e) => "S"+s+"E"+e, contenuto = $("#contenuto"), linkTitolo = () => "#", sfondoApp = () => {};
+const GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const immagine = u => `<img alt="" src="${u}">`;
+""" + codice + """
+window.addEventListener("load", async () => { try {
+  const verifica = (c,m) => { if (!c) throw new Error(m); };
+  for (const regola of document.styleSheets[0].cssRules)
+    if (regola.media?.mediaText === "(prefers-reduced-motion: reduce)") regola.media.mediaText = "not all";
+  const nuovi = $("#nuovi-home"), continua = $("#continua-home");
+  const film = (n, altro = {}) => ({id:"f"+n, tipo:"film", titolo:"Film "+n, poster:GIF, voto:7, ...altro});
+  const schede = r => $$(".scorri > .card", r);
+  let elenco = Array.from({length:14}, (_, n) => film(n));
+  aggiornaFilaHome(nuovi, "nuovi", elenco);
+  const prima = schede(nuovi), immagini = prima.map(c => $("img", c)), riga = $(".fila", nuovi);
+  const scorri = $(".scorri", nuovi);
+  scorri.scrollTo({left:300, behavior:"instant"});
+  prima[3].focus({preventScroll:true});
+  contenuto.scrollTo({top:260, behavior:"instant"});
+  let mutazioni = 0;
+  const spia = new MutationObserver(m => mutazioni += m.filter(x => [...x.addedNodes, ...x.removedNodes].some(n => n.nodeName === "IMG" || n.classList?.contains("card"))).length);
+  spia.observe(document.body, {childList:true, subtree:true});
+  const intatto = m => {
+    verifica($(".fila", nuovi) === riga && schede(nuovi).filter(c => prima.includes(c)).length >= 13, m + ": schede ricreate");
+    verifica(document.activeElement === prima[3] && scorri.scrollLeft === 300 && contenuto.scrollTop === 260, m + ": fuoco o posizione persi");
+    verifica(schede(nuovi).every(c => getComputedStyle(c).animationName === "none"), m + ": animazione riavviata");
+  };
+  // Repeated progress of the film being played, including the first one that creates the bar.
+  for (const pct of [1, 2, 40, 41, 97]) {
+    elenco = elenco.map((f, n) => n === 1 ? {...f, percentuale:pct} : f);
+    aggiornaFilaHome(nuovi, "nuovi", elenco);
+    intatto("avanzamento " + pct);
+    verifica($(".avanz i", prima[1]).style.width === pct + "%" && $(".stato-visione", prima[1]).classList.contains("iniziato"), "avanzamento non mostrato " + pct);
+  }
+  await Promise.resolve();
+  verifica(mutazioni === 0 && schede(nuovi).every((c, n) => $("img", c) === immagini[n]), "copertine o schede toccate: " + mutazioni);
+  elenco = elenco.map((f, n) => n === 1 ? {...f, percentuale:0, visto:true} : f);
+  aggiornaFilaHome(nuovi, "nuovi", elenco);
+  verifica(!$(".avanz", prima[1]) && $(".stato-visione", prima[1]).classList.contains("completo"), "film finito non aggiornato");
+  // Arrival, removal and reorder.
+  elenco = [film(99), ...elenco.slice(0, 13)];
+  aggiornaFilaHome(nuovi, "nuovi", elenco);
+  verifica(schede(nuovi).length === 14 && schede(nuovi)[0].textContent.includes("Film 99") && schede(nuovi)[4] === prima[3] && !prima[13].isConnected, "arrivo e uscita errati");
+  verifica(document.activeElement === prima[3] && contenuto.scrollTop === 260, "arrivo: fuoco o pagina persi");
+  verifica(getComputedStyle(schede(nuovi)[5]).animationName === "none", "arrivo: animazione riavviata");
+  aggiornaFilaHome(nuovi, "nuovi", [elenco[2], elenco[0], elenco[1]]);
+  verifica(schede(nuovi).map(c => $(".titolo", c).textContent).join() === "Film 1,Film 99,Film 0" && $(".conta", nuovi).textContent === "3", "ordine o conteggio errati");
+  // Changed artwork is a new card; a locally replaced broken cover survives an unrelated progress update.
+  const uno = schede(nuovi)[0], ripiego = document.createElement("div");
+  ripiego.className = "segnaposto"; $("img", uno).replaceWith(ripiego);
+  aggiornaFilaHome(nuovi, "nuovi", [{...elenco[2], visto:false, percentuale:5}, elenco[0], {...elenco[1], poster:GIF + "#nuova"}]);
+  verifica(schede(nuovi)[0] === uno && ripiego.isConnected && $(".avanz", uno), "copertina di ripiego persa");
+  verifica($("img", schede(nuovi)[2]).getAttribute("src").endsWith("#nuova"), "copertina nuova non mostrata");
+  // Arrows keep exactly one listener after many updates and never leave a dark band.
+  let passi = 0; $(".scorri", nuovi).scrollBy = () => passi++;
+  const dx = $(".freccia.dx", nuovi); dx.disabled = false; dx.click();
+  verifica(passi === 1, "freccia collegata piu volte: " + passi);
+  verifica(getComputedStyle(dx).backgroundImage === "none", "fascia scura della freccia");
+  // Continue watching: one title leaves, the other card stays the same node.
+  const ep = (id, n, altro = {}) => ({tipo:"episodio", serie:id, titolo:id, st:1, ep:n, pct:10, punto_s:60, poster:GIF, gruppo:"serie", serie_visti:1, serie_totale:9, puoi_guardare:true, ...altro});
+  aggiornaFilaHome(continua, "continua", [ep("a",1), ep("b",2)]);
+  const b = schede(continua)[1];
+  aggiornaFilaHome(continua, "continua", [ep("b",2,{pct:12})]);
+  verifica(schede(continua).length === 1 && schede(continua)[0] === b && $(".cc-ep b", b).textContent === "12%", "Continua: scheda rimasta ricreata");
+  aggiornaFilaHome(continua, "continua", [ep("c",1,{gruppo:"anime"}), ep("b",2,{pct:12})]);
+  verifica(schede(continua)[1] === b && $$("[data-filtro-home]", continua).length === 3, "Continua: aggiunta o filtri errati");
+  $("#esito").textContent = "SUPERATO";
+} catch(e) { $("#esito").textContent = "FALLITO: " + e.message; } });
+</script>"""
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            risultato = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--window-size=1280,900", f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                        "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                                       encoding="utf-8", errors="replace", timeout=60)
+        self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout,
+                      risultato.stdout[risultato.stdout.find('<pre id="esito"'):][:600] + risultato.stderr[-800:])
+
     def test_menu_e_filtri_continua_a_guardare_dom_reale(self):
         """Home 2.0: actual card, menu, undo and filter code; only network and navigation are simulated."""
         import glob

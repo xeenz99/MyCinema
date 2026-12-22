@@ -1173,7 +1173,7 @@ body.menu-fisso #barra:hover { box-shadow: none; }
 }
 .card:focus-visible .sopra { opacity: 1; }
 .card:focus-visible .sopra-play { transform: scale(1); }
-.fila:focus-within .freccia { opacity: .85; }
+.fila:has(:focus-visible) .freccia { opacity: .85; }   /* solo da tastiera: dopo un clic il fuoco resta nella riga */
 .freccia:focus-visible {
   opacity: 1;
   outline: 2px solid #fff;
@@ -2232,3 +2232,9 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .notifica-testi em { font-style: normal; font-weight: 750; color: var(--accento); }
 .notifiche-vuote { margin: 0; padding: 18px 12px 24px; color: var(--tenue); font-size: 14px; line-height: 1.5; text-align: center; }
 @media (max-width: 640px) { #pannello-notifiche { top: calc(66px + env(safe-area-inset-top, 0px)); right: 12px; max-height: calc(100dvh - 160px); } }
+
+/* 24.02: niente fascia scura sulle copertine, solo un pulsante tondo come nella vetrina. */
+.freccia.sx, .freccia.dx { background: none; }
+.freccia svg { box-sizing: content-box; width: 24px; height: 24px; padding: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(7, 7, 11, .8); }
+.freccia:hover svg { background: #26262f; }
+.scorri.senza-animazione > .card { animation: none; }

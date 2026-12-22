@@ -636,6 +636,13 @@ class ProveSincronizzazioneProfiliNonAttivi(unittest.TestCase):
 
 
 class ProveRegistroIndipendente(unittest.TestCase):
+    def test_indipendenza_fisica_backup(self):
+        from core import backup
+        from unittest.mock import patch
+        for dischi, atteso in [((0, 0), False), ((0, 1), True), ((0, None), None)]:
+            with patch.object(backup, "_disco_fisico_windows", side_effect=dischi):
+                self.assertIs(backup.indipendenza_fisica("origine", "copia"), atteso)
+
     def setUp(self):
         from pathlib import Path
         import tempfile

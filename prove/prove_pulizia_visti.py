@@ -346,6 +346,17 @@ def prova_isolamento_handle_windows():
         else:
             raise AssertionError("Handle obsoleto accettato")
         assert p.read_bytes() == b"sostituto" and q.read_bytes() == b"originale"
+        try:
+            pulizia_visti.recupera_quarantena_windows(str(q.parent))
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Ripristino ha sovrascritto il sostituto")
+        assert p.read_bytes() == b"sostituto" and q.read_bytes() == b"originale"
+        p.rename(p.with_suffix(".salvato"))
+        assert pulizia_visti.recupera_quarantena_windows(str(q.parent)) == str(p)
+        assert p.read_bytes() == b"originale" and not q.exists()
+        assert p.with_suffix(".salvato").read_bytes() == b"sostituto"
 
 
 if __name__ == "__main__":

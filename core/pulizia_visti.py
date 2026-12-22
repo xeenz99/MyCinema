@@ -447,9 +447,13 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
                 if verifica and os.name == "nt":
-                    if cestino is not False:
-                        raise OSError("Cancellazione automatica sospesa: trasferimento sicuro al Cestino non ancora verificato")
-                    _elimina_windows_verificato(percorso, v["identita_file"])
+                    if cestino is True:
+                        _isola_windows(percorso, v["identita_file"])
+                        dim = 0  # isolamento sullo stesso disco: nessuno spazio liberato
+                    elif cestino is False:
+                        _elimina_windows_verificato(percorso, v["identita_file"])
+                    else:
+                        raise OSError("Preferenza di cancellazione non valida")
                 elif cestino and os.name == "nt":
                     if not _nel_cestino(tutti):
                         raise OSError("il Cestino ha rifiutato il file (forse è aperto)")

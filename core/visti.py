@@ -117,6 +117,8 @@ def attiva_storico_indipendente(profilo_id=None):
         try:
             with open(percorso, encoding="utf-8") as f:
                 remoto = json.load(f)
+                if remoto is None:
+                    raise ValueError("Registro indipendente non valido.")
         except FileNotFoundError:
             remoto = None
         if remoto is not None:
@@ -168,6 +170,7 @@ def salva(d, profilo_id=None):
             if _revisione_storico(corrente) != _revisione_storico(d):
                 raise ValueError("Modifica storico basata su revisione obsoleta.")
             nuovo = dict(d, revisione_storico=_revisione_storico(d) + 1)
+            _valida_struttura_storico(nuovo)
             _scrivi_atomico(indipendente, nuovo)
             _scrivi_atomico(percorso, nuovo)
             d["revisione_storico"] = nuovo["revisione_storico"]

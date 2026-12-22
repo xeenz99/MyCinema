@@ -1,10 +1,16 @@
-# Active checkpoint — beta.25 sessions 0 to 8 closed in CI, session 9 parts 1 and 2 of 3 closed
+# Active checkpoint — beta.25 sessions 0 to 9 closed in CI
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `8769811`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
-- **Goal:** session 9 Collection and cleanup, part 2 identification and activity (24.16, Q25.02).
+- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `e611761`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Goal:** session 9 Collection and cleanup, closed. Next: session 10 integrated review.
 
 ## Completed
+- Session 9 part 3 `db497ac`, `e611761` (24.17, F25.02), movies only:
+  - `core/qualita.py` compares real streams: resolution, HDR/Dolby Vision, bitrate weighted by codec, audio languages, channels, lossless and commentary tracks, subtitles, duration, framing, interlacing, edition words in the original download name. "Better" needs a clear gain and no loss; anything else is "doubtful" and both copies stay. Thresholds (1.5x bitrate, 1 minute, 5% framing) are choices, not provider data.
+  - Automatic mode `raccolta_migliora` is off by default and enabled only on the PC after a confirmation. It also needs one TMDB identity, a file that decodes at start, middle and end, no protection, no pending rename and nobody watching.
+  - Replacement: the new copy is ready and byte-verified before the current one moves to the recoverable quarantine; failed publication puts it back, an interruption is repaired on the next Collection round, undo restores both. No file is deleted, so no space is freed until the owner empties the quarantine.
+  - Collection page (PC): comparison of both copies, confirmed "Replace", on-demand duplicate list, quarantine of one chosen copy only when another one still plays. The ordinary "Accept", also from the phone, never replaces.
+  - Same movie with another extension, or another name but the same TMDB ID, is no longer silently added as a duplicate when automatic mode is on; with it off the previous behaviour is unchanged.
 - Session 9 part 2 `8769811`:
   - 24.16: release tags were already removed; the cause was the joined "Italian - English" name searched and compared as a single title. When the whole name has no match and the year is known, both halves must be exact names (or registered alternatives) of one single film of that year. Twins, missing or different year, unknown second half and two films in one name stay "to check". The shared first part written once ("Captain America - Il primo Vendicatore - The First Avenger") is supported.
   - The library then shows the official title. Watched marks stored under the file name keep counting through a read-only alias, for every profile, without rewriting history; automatic deletion does not use the alias.
@@ -34,6 +40,8 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - `e9a43f4` web IT/EN labels now describe quarantine versus permanent deletion. The per-request Recycle Bin choice in manual cleanup (web and native) no longer overwrites the automatic cleanup preference; previously a manual permanent deletion silently made automatic cleanup permanent.
 
 ## Validation (GitHub Actions, job logs inspected)
+- Session 9 part 3 full suite [51185274688](https://github.com/xeenz99/MyCinema/actions/runs/51185274688) on `e611761`: all jobs green, Android/installer skipped; the 15 new tests ran on Windows with real ffmpeg clips and the real quarantine. First run [51183397237](https://github.com/xeenz99/MyCinema/actions/runs/51183397237) on `db497ac` failed two jobs: a mocked Collection page without the new field, and an existing offline-notice check where a late Home reply removed the notice. Fixture completed; the notice is shown again when that happens, measurements unchanged.
+- Correction to part 2: in run 51177390247 the phone privacy check skipped the Activity and Jobs pages, because a fixture lacked the new job id. Fixed here, 30 pages out of 30 checked, and skipping them now fails.
 - Session 9 part 2 full suite [51177390247](https://github.com/xeenz99/MyCinema/actions/runs/51177390247) on `8769811`: all jobs green at the first run, Android/installer skipped; new identification, Collection and Edge regressions found in the logs. The old Q25.02 diagnostics became assertions; the false-ok snapshot was replaced by a real nested job. TMDB answers are synthetic: the real provider was not queried for these titles.
 - Session 9 part 1 full suite [51173881158](https://github.com/xeenz99/MyCinema/actions/runs/51173881158) on `0d7a83a`: all jobs green, Android/installer skipped; new history, cleanup and dialog regressions found in the logs. Run [51172132863](https://github.com/xeenz99/MyCinema/actions/runs/51172132863) was dispatched by mistake on the previous documentation commit and is not evidence for this part.
 - Session 8 full suite [51169449805](https://github.com/xeenz99/MyCinema/actions/runs/51169449805) on `fac0554`: all jobs green at the first run, Android/installer skipped. Unit suite run locally before dispatch as a diagnostic (tkinter modules unavailable there).
@@ -55,6 +63,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 
 ## Pending, already allocated to existing sessions (not certified by CI)
 - Physical acceptance: Windows restore recovery, independent backup disk, native/device checks, real Jellyfin `.ignore` behaviour. Keep automatic deletion disabled on the owner PC until accepted.
+- 24.17 physical check, with automatic mode off first: compare one real pair (the two Captain America files), replace by hand, restore from quarantine, then check that Jellyfin shows one movie and keeps its watched state. Not covered: episodes, Jellyfin's reaction to a changed file or extension, players that keep a file open in unusual sharing modes.
 - 24.16/Q25.02 physical check: the real Hulk file recognized with its artwork and one card; one row and a bar that waits for the end during a real Collection move between disks. A move inside the same disk is immediate and has no bar.
 - F25.01/F25.04 physical check: real quarantine restore, real Jellyfin conflict and rewatch (Jellyfin behaviour on restart taken from its known semantics, not observed on the owner server). Processed quarantine folders remain listed as unverifiable. No unattended purge. Keep automatic deletion disabled on the owner PC until accepted.
 - Libraries reached through junctions, mounted folders or reparse-tagged cloud folders are refused by quarantine (fail-closed).
@@ -71,7 +80,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Session 2: trending rows require a TMDB key. A restarted title keeps its old Jellyfin position until the player reports the new one. Real artwork, TV hand-off and undo need a physical check. "Continua a guardare" has no "Vedi tutto" link.
 
 ## Blockers/unknowns
-- None for session 9. Local PC/worktree not accessed. No unpublished commits.
+- None. Local PC/worktree not accessed. No unpublished commits.
 
 ## Next action
-Session 9 part 3: 24.17 quality replacement and duplicates, off by default. F25.12 only if a residual gap is found. Then session 10 integrated review and session 11 release gates. No release.
+Session 10: integrated review (security, regressions, documentation, tracked `prove.json`, pending physical checks). Then session 11 release gates, only with explicit authorization. No release.

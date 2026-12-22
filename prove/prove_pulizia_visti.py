@@ -355,6 +355,21 @@ def prova_isolamento_handle_windows():
             raise AssertionError("Ripristino ha sovrascritto il sostituto")
         assert p.read_bytes() == b"sostituto" and q.read_bytes() == b"originale"
         p.rename(p.with_suffix(".salvato"))
+        lexists = os.path.lexists
+        def collisione(percorso):
+            if os.path.abspath(percorso) == str(p):
+                p.write_bytes(b"concorrente")
+                return False
+            return lexists(percorso)
+        with mock.patch.object(os.path, "lexists", side_effect=collisione):
+            try:
+                pulizia_visti.recupera_quarantena_windows(str(q.parent))
+            except OSError:
+                pass
+            else:
+                raise AssertionError("Collisione concorrente accettata")
+        assert p.read_bytes() == b"concorrente" and q.read_bytes() == b"originale"
+        p.rename(p.with_suffix(".concorrente"))
         assert pulizia_visti.recupera_quarantena_windows(str(q.parent)) == str(p)
         assert p.read_bytes() == b"originale" and not q.exists()
         assert p.with_suffix(".salvato").read_bytes() == b"sostituto"

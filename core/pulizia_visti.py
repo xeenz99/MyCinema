@@ -450,9 +450,21 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     import datetime as dt
     oggi = dt.date.today()
     _, film = media.libreria(cartella)
+    # A title-only watch record cannot authorize deletion of ambiguous copies.
+    # Preserve all candidates until identity is resolved, including missing years.
+    per_titolo = {}
     for titolo, anno, p in film:
-        v = d["film"].get(catalogo.chiave(titolo))
+        per_titolo.setdefault(catalogo.chiave(titolo), set()).add(
+            identificazioni.percorso_canonico(p))
+    for titolo, anno, p in film:
+        chiave = catalogo.chiave(titolo)
+        v = d["film"].get(chiave)
         if not v or protetto(p) or not os.path.exists(p):
+            continue
+        anno_visto = v.get("anno")
+        if len(per_titolo[chiave]) != 1 or (
+                anno_visto is not None and (anno is None or str(anno_visto) != str(anno))):
+            logging.warning("Pulizia automatica sospesa: identità film ambigua")
             continue
         try:
             giorno = dt.date.fromisoformat(v.get("data") or "")

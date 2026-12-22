@@ -196,10 +196,18 @@ def prova_f25_01_ripristino_identita_film():
                           ("Film fixture", 2025, str(nuovo))])
         with mock.patch.object(pulizia_visti, "stato", return_value={"tieni": []}), mock.patch.object(pulizia_visti.media, "libreria", return_value=inventario), mock.patch.object(pulizia_visti.visti, "carica", return_value=storico), mock.patch.object(sonno, "titoli_recenti", return_value=set()), mock.patch.object(identificazioni, "gruppi_serie", return_value={}), mock.patch.object(identificazioni, "estendi_percorsi_da_tenere", return_value=set()), mock.patch.object(identificazioni, "percorsi_protetti", return_value=set()) as protetti:
             candidati = pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
-            print("F25.01 restored identity: unrelated year eligible=",
-                  str(nuovo) in {v["percorso"] for v in candidati}, flush=True)
-            # Known ambiguity is diagnostic until corrected; explicit protection
-            # must already prevent either file from becoming a deletion candidate.
+            assert not candidati, candidati
+            with mock.patch.object(pulizia_visti.media, "libreria",
+                                   return_value=({}, [("Film fixture", 2025, str(nuovo))])):
+                assert not pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
+            with mock.patch.object(pulizia_visti.media, "libreria",
+                                   return_value=({}, [("Film fixture", None, str(nuovo))])):
+                assert not pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
+            with mock.patch.object(pulizia_visti.media, "libreria",
+                                   return_value=({}, [("Film fixture", 2008, str(vecchio))])):
+                assert [v["percorso"] for v in pulizia_visti.da_cancellare_in_automatico(
+                    cartella, subito=True)] == [str(vecchio)]
+            # Explicit protection remains independent of identity checks.
             protetti.return_value = {identificazioni.percorso_canonico(str(p))
                                       for p in (vecchio, nuovo)}
             assert not pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)

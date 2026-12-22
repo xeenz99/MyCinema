@@ -217,3 +217,18 @@ Owner follow-up: Jellyfin library scan restored Captain America and Hulk with co
 
 ### Final session 0 audit (22 Dec)
 See active checkpoint for full residual inventory. Initial 22/22 coverage, not full acceptance. F25.13 child AssertionError in green CI 51046470775 requires explicit readiness/exit validation; P0 Windows rollback reproduction pending. Formal closure requires owner decision on residual allocation. No gate changes.
+
+
+## Beta 26 — continuous test improvement
+
+Owner-approved 22 Dec 2026. Start in beta.26 only; no implementation or new beta.25 scope. Extend the existing Q25/F25 infrastructure, without duplicating tests or weakening mandatory gates.
+
+- Q26.01: automatically identify coverage gaps using the functional inventory, changed code and existing evidence; distinguish untested behavior from unmeasured coverage.
+- Q26.02: periodic targeted mutation runs, isolated from production data; track surviving mutations and effectiveness against the baseline.
+- Q26.03: identify slow, redundant and flaky tests from repeated measurements; propose consolidation or repair, never silently skip failures.
+- Q26.04: propose new regressions for uncovered behavior and confirmed defects; demonstrate failure before the fix and success afterward where feasible.
+- Q26.05: progressively optimize execution times, conservative selection and parallelism; compare coverage and duration against the full mandatory suite.
+- Q26.06: maintain historical metrics for coverage, mutation detection, duration and instability; report trends and actionable findings.
+- Q26.07: require explicit approval for changes to checks, thresholds, exclusions or removal of tests; no autonomous weakening, merge or release. Preserve mandatory gates and existing safety regressions.
+
+Acceptance: measured baseline and reproducible comparison, evidence of detected gaps and mutations, reviewed regression proposals, no loss of mandatory coverage. Schedule/cadence to be agreed during beta.26; no scheduled workflow enabled now.

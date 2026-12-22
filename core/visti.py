@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import threading
+import tempfile
 
 from core import catalogo, profili, percorsi_profili
 
@@ -48,23 +49,24 @@ def carica(profilo_id=None, *, rigorosa=False):
     return d
 
 
+def _scrivi_atomico(percorso, d):
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".visti-", dir=os.path.dirname(percorso))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, percorso)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def salva(d, profilo_id=None):
     with profili.mantieni_attivo(), _blocco:
         percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
-        os.makedirs(os.path.dirname(percorso), exist_ok=True)
-        tmp = percorso + ".tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(d, f, ensure_ascii=False, indent=1)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, percorso)
-        finally:
-            try:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-            except OSError:
-                pass
+        _scrivi_atomico(percorso, d)
 
 
 def _ep(st, ep):

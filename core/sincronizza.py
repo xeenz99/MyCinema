@@ -35,7 +35,11 @@ IN_ARRIVO = (".part", ".dd_parziale", ".!qb", ".crdownload", ".tmp", ".partial",
 def elenco_locale(cartella):
     """{percorso_relativo_con_/: (dimensione, percorso_completo)}"""
     out = {}
-    for radice, _, nomi in os.walk(cartella):
+    for radice, dirs, nomi in os.walk(cartella):
+        dirs[:] = [d for d in dirs if not d.casefold().startswith(".mycinema-quarantena-")]
+        if any(p.casefold().startswith(".mycinema-quarantena-") for p in os.path.abspath(radice).replace("\\", "/").split("/")):
+            dirs[:] = []
+            continue
         for n in nomi:
             if n.lower() in IGNORA or n.lower().endswith(IN_ARRIVO):   # file ancora in scaricamento o in copia
                 continue

@@ -402,13 +402,49 @@ def _sblocca_rivisto(d, nomi, e, voce):
     return True, bool(bloccati)
 
 
+def risolvi_conflitto_inventario(*, conferma=False):
+    """Explicit acknowledgement after checking the restored inventory."""
+    if conferma is not True:
+        raise ValueError("Conferma esplicita necessaria.")
+    with profili.mantieni_attivo(), _blocco:
+        d = carica(rigorosa=True)
+        if d.get("conflitto_inventario"):
+            d.pop("conflitto_inventario")
+            salva(d)
+            return True
+        return False
+
+
 def ripresa_ammessa(voce, d=None):
     """Una ripresa precedente al reset non deve riapparire o diventare un visto."""
     st, ep = voce.get("stagione"), voce.get("episodio")
-    if voce.get("tipo") != "episodio" or type(st) is not int or type(ep) is not int:
-        return True
     if d is None:
         d = carica(rigorosa=True)
+    if _revisione_storico(d):
+        if voce.get("tipo") == "film":
+            k = catalogo.chiave(voce.get("titolo") or "")
+            reset = d.get("reset_film", {}).get(k)
+            film = d["film"].get(k)
+            for record, campo in ((reset, "quando"), (film, "data")):
+                if record is None:
+                    continue
+                if record.get("anno") is None or voce.get("anno") is None or str(record["anno"]) != str(voce["anno"]):
+                    continue
+                visione = _istante(voce.get("ultima_visione"))
+                precedente = _istante(record.get(campo))
+                if visione is None or precedente is None or visione <= precedente:
+                    return False
+        elif voce.get("tipo") == "episodio" and type(st) is int and type(ep) is int:
+            if (st, ep) in episodi_visti(d, nome_serie(voce)):
+                _, nomi = _nomi_verificati(nome_serie(voce))
+                date = [(d["serie"].get(catalogo.chiave(n)) or {}).get("episodi", {}).get(_ep(st, ep))
+                        for n in nomi]
+                date = [x for x in date if x is not None]
+                visione = _istante(voce.get("ultima_visione"))
+                if not date or visione is None or not all(_istante(x) is not None and visione > _istante(x) for x in date):
+                    return False
+    if voce.get("tipo") != "episodio" or type(st) is not int or type(ep) is not int:
+        return True
     if not d.get("tolti"):
         return True
     _, nomi = _nomi_verificati(nome_serie(voce))

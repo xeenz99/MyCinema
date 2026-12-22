@@ -603,6 +603,34 @@ def verifica_impostazioni_dom():
         assert verifica.get("backupVisibile"), f"Pannello backup non visibile: {verifica}"
         assert verifica.get("altriNascosti") and verifica.get("pannelli") == 7, f"Visibilità sezioni errata: {verifica}"
         assert verifica.get("pulsantePresente") and verifica.get("pulsanteVisibile"), f"#b-bk-ora assente/nascosto: {verifica}"
+        storico_interazione = cdp_eval(ws, 201, """(async () => {
+          const paginaPrima=pagina, faiPrima=fai, confermaPrima=conferma;
+          const chiamate=[];
+          let accetta=false;
+          try {
+            pagina=async (...args)=>{
+              const d=await paginaPrima(...args);
+              return args[0]==='impostazioni' ? {...d,verifica_storico:{conflitto:true,revisione:17,contesto:['fixture',2]}} : d;
+            };
+            fai=async (...args)=>{chiamate.push(args);return {ok:false};};
+            conferma=async ()=>accetta;
+            await P.impostazioni('backup');
+            const b=document.querySelector('#b-verifica-storico');
+            if(!b || !b.getClientRects().length || b.closest('[hidden]')) return {errore:'pulsante assente'};
+            await b.onclick();
+            const annullato=chiamate.length===0;
+            accetta=true;
+            await b.onclick();
+            return {annullato,chiamate,riabilitato:!b.disabled};
+          } finally {
+            pagina=paginaPrima; fai=faiPrima; conferma=confermaPrima;
+            await P.impostazioni('backup');
+          }
+        })()""")
+        assert storico_interazione and storico_interazione.get("annullato"), storico_interazione
+        assert storico_interazione.get("riabilitato"), storico_interazione
+        assert storico_interazione.get("chiamate") == [["verifica_storico", {
+            "conferma": True, "revisione": 17, "contesto": ["fixture", 2]}]], storico_interazione
         clic = cdp_eval(ws, 3, """(async () => {
           const input=document.querySelector('#cerca-impostazione');
           if(!input) return {errore:'input ricerca assente'};

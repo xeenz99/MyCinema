@@ -1351,6 +1351,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const backup = sez(tr("settings.backup","Backup"),
     interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
+  const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_review","Verifica storico"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_review","Verifica storico"), 'id="b-verifica-storico"', "piccolo") : "")) : "";
   const aggiornamenti = sez(tr("settings.aggiornamenti","Aggiornamenti"),
     voce(tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
     + interr("aggiorna_da_solo", d.aggiorna_da_solo, tr("settings.installa_update","Installa da solo gli aggiornamenti"), tr("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
@@ -1365,7 +1366,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${backup}${aggiornamenti}${dati}`)
+    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${backup}${verificaStorico}${aggiornamenti}${dati}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
@@ -1468,6 +1469,15 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
+  const verificaStoricoBtn = $("#b-verifica-storico");
+  if (verificaStoricoBtn) verificaStoricoBtn.onclick = async () => {
+    if (!(await conferma(tr("settings.history_review_confirm")))) return;
+    verificaStoricoBtn.disabled = true;
+    try {
+      const r = await fai("verifica_storico", {conferma:true, revisione:d.verifica_storico.revisione, contesto:d.verifica_storico.contesto});
+      if (r.ok) P.impostazioni("backup");
+    } finally { verificaStoricoBtn.disabled = false; }
+  };
   const riavvia = $("#b-riavvia-mycinema");
   if (riavvia) riavvia.onclick = async () => {
     if (!(await conferma(tr("settings.restart_app_confirm", "Restart MyCinema now?")))) return;

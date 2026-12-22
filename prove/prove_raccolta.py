@@ -1298,7 +1298,59 @@ def prova_snapshot_finalizzazione_attivita():
             print("Q25.02 activity outcomes:", [(x["testo"], x["esito"]) for x in finite])
 
 
+
+def prova_arresto_improvviso_copia_e_prepubblicazione():
+    import subprocess
+    from pathlib import Path
+
+    # A separate interpreter exits without running finally blocks or closing Python files.
+    child = r"""
+import os, sys
+from unittest.mock import patch
+from core import raccolta
+da, a, fase = sys.argv[1:]
+voce = dict(sorgente=da, destinazione=a, modo="sposta",
+            dimensione=os.path.getsize(da), rel=os.path.basename(da))
+def avanzamento(fatti, totale):
+    if fase == "copia" and 0 < fatti < totale:
+        os._exit(73)
+def prepara(*args):
+    if fase == "prepubblicazione":
+        os._exit(73)
+with patch.object(raccolta, "_stesso_disco", return_value=False):
+    raccolta.trasferisci(voce, avanzamento=avanzamento, prepara=prepara)
+sys.exit(74)
+"""
+    for fase in ("copia", "prepubblicazione"):
+        with tempfile.TemporaryDirectory() as d:
+            da = Path(d) / "originale.mkv"
+            a = Path(d) / "dest" / "originale.mkv"
+            tmp = Path(str(a) + ".dd_parziale")
+            dati = b"a" * (8 * 1024 * 1024) + b"b" * (2 * 1024 * 1024)
+            da.write_bytes(dati)
+            voce = _voce(str(da), str(a))
+            esito = subprocess.run(
+                [sys.executable, "-c", child, str(da), str(a), fase],
+                cwd=os.path.dirname(QUI), timeout=60, capture_output=True)
+            assert esito.returncode == 73, (fase, esito.returncode, esito.stderr)
+            assert da.read_bytes() == dati and not a.exists()
+            assert tmp.is_file()
+            if fase == "copia":
+                assert 0 < tmp.stat().st_size < len(dati)
+            else:
+                assert tmp.read_bytes() == dati
+            # Simulate expiry of the existing 120-second active-copy guard.
+            vecchio = time.time() - 180
+            os.utime(tmp, (vecchio, vecchio))
+            with patch.object(raccolta, "_stesso_disco", return_value=False):
+                assert raccolta.trasferisci(voce), fase
+                assert not raccolta.trasferisci(voce), fase
+            assert a.read_bytes() == dati and not da.exists() and not tmp.exists()
+            assert list(a.parent.iterdir()) == [a]
+
+
 if __name__ == "__main__":
+    prova_arresto_improvviso_copia_e_prepubblicazione()
     prova_snapshot_finalizzazione_attivita()
     prova_conferme_simultanee()
     prova_finalizzazione_errore_riprova_e_duplicato()
@@ -1344,4 +1396,4 @@ if __name__ == "__main__":
     prova_raccolta_rispetta_prenotazione()
     prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
     prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("45 prove Raccolta superate")
+    print("46 prove Raccolta superate")

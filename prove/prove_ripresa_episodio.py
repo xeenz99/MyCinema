@@ -97,6 +97,34 @@ class ProveRipresaEpisodio(unittest.TestCase):
             self.assertEqual(dati._episodio_a_meta(serie), (1, 3, 60, None))
 
 
+    def test_cambio_episodio_conserva_la_barra_di_ogni_parziale(self):
+        """24.03: switching in either direction keeps both bars and a single resume target."""
+        serie = {"nome": "Serie di prova", "info": {}, "locale": {1: {n: f"ep{n}.mkv" for n in range(1, 6)}}}
+        def voce(ep, pct, **altro):
+            return dict(dict(tipo="episodio", serie=serie["nome"], stagione=1, episodio=ep, percentuale=pct,
+                             posizione_s=60, minuti_restanti=9), **altro)
+        primo, secondo = voce(1, 40), voce(2, 15)
+        estranee = [voce(3, 70, serie="Altra serie"), voce(4, 80, visto=True), voce(5, 0)]
+        dati = Dati(None)
+        for ordine, bersaglio in (([secondo, primo], 2), ([primo, secondo], 1)):
+            archivio = SimpleNamespace(analisi=[serie], film=[], attivita={
+                "continua": ordine + estranee, "prossimi": [voce(3, 55)]})
+            with patch.object(dati, "arc", return_value=archivio), \
+                    patch.object(dati, "_trova_serie", return_value=serie), \
+                    patch.object(dati, "_serie_breve", return_value={}), \
+                    patch.object(dati, "_calcola_aggiunto_serie", return_value=None), \
+                    patch("core.media.scheda_serie", return_value={}), \
+                    patch("core.media._carica_cache", return_value={}), \
+                    patch("core.media._data", return_value=None), \
+                    patch("core.visti.carica", return_value={}), \
+                    patch("core.visti.episodi_visti", return_value=set()), \
+                    patch("core.visti.voci_continua", side_effect=lambda att: att["continua"] + att["prossimi"]):
+                scheda = dati.serie("serie")
+            self.assertEqual({e["n"]: (e["pct"], e["resto"]) for e in scheda["stagioni"][0]["episodi"] if "pct" in e},
+                             {1: (40, 9), 2: (15, 9)})
+            self.assertEqual((scheda["prossimo_da_vedere"]["ep"], scheda["prossimo_da_vedere"]["a_meta"]),
+                             (bersaglio, True))
+
     def test_ripresa_vista_residua_non_prevale_su_visione_o_prossimo(self):
         serie = {"nome": "Serie di prova", "locale": {1: {1: "ep1", 5: "ep5", 7: "ep7"}}}
         def voce(ep, visto, posizione):

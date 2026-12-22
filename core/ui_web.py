@@ -499,6 +499,24 @@ class Dati:
             return voce["stagione"], voce["episodio"], float(voce.get("percentuale") or 0), voce.get("minuti_restanti")
         return None
 
+    def _avanzamenti_parziali(self, s):
+        """{(stagione, episodio): (percentuale, minuti rimasti)} di ogni episodio non visto lasciato a metà.
+        Il bersaglio di «Continua» resta uno solo: qui si leggono soltanto le barre."""
+        from core import visti
+        a = self.arc()
+        att = visti.attivita_profilo(a.attivita) or {}
+        riprese = {id(v) for v in att.get("continua") or []}
+        indice = self._indice_serie_per_ripresa(a.analisi or [])
+        parziali = {}
+        for voce in visti.voci_continua(att):   # dalla visione più recente
+            st, ep, pct = voce.get("stagione"), voce.get("episodio"), voce.get("percentuale")
+            if (id(voce) not in riprese or voce.get("tipo") != "episodio" or voce.get("visto")
+                    or type(st) is not int or type(ep) is not int or not pct
+                    or self._serie_della_ripresa(indice, voce) is not s):
+                continue
+            parziali.setdefault((st, ep), (max(0, min(100, round(pct))), voce.get("minuti_restanti")))
+        return parziali
+
     def _serie_archiviata(self, sid, dv):
         """Scheda consultabile anche dopo la rimozione dell'ultimo file."""
         from core import archivio, media, tmdb
@@ -640,6 +658,11 @@ class Dati:
             voce = scelta[0]
             e = per_st.get(voce["stagione"], {}).get(voce["episodio"], {})
             prossimo_da_vedere = {"st": voce["stagione"], "ep": voce["episodio"], "titolo": e.get("name") or ""}
+        parziali = self._avanzamenti_parziali(s) if not archiviata else {}
+        for stg in stagioni:   # cambiando episodio, quello lasciato a metà conserva la sua barra
+            for voce in stg["episodi"]:
+                if voce["hai"] and not voce["visto"] and (stg["n"], voce["n"]) in parziali:
+                    voce["pct"], voce["resto"] = parziali[stg["n"], voce["n"]]
         if a_meta:
             e = per_st.get(a_meta[0], {}).get(a_meta[1], {})
             prossimo_da_vedere = {"st": a_meta[0], "ep": a_meta[1], "titolo": e.get("name") or "", "a_meta": True}

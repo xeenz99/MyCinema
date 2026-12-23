@@ -1,0 +1,434 @@
+"""Video preparati da MyCinema con FFmpeg, senza Jellyfin.
+
+Il film è diviso in pezzi di pochi secondi elencati subito tutti; FFmpeg li prepara da dove si guarda in avanti e, dopo un
+salto lontano, riparte da lì. Se il dispositivo legge il video si copia com'è (niente lavoro, qualità originale) e si
+tagliano i pezzi sui fotogrammi chiave, letti dall'indice del file; altrimenti si ricodifica con la scheda video o il processore."""
+import logging
+import math
+import os
+import shutil
+import signal
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+
+from core import controllo_file
+
+PEZZO = 4.0            # secondi
+AVANTI = 45            # pezzi pronti oltre i quali FFmpeg si ferma ad aspettare
+AVANTI_BYTE = 1_500_000_000
+INDIETRO = 30          # pezzi già guardati che si tengono, per tornare indietro
+GIRO = 600             # pezzi per ogni avvio: Windows limita la lunghezza dei comandi
+ATTESA = 45
+TIPO = "video/mp2t"
+WEB = {"video": ["h264"], "audio": ["aac"], "hdr": False}
+NEL_TS = {"h264", "hevc", "mpeg2video"}                      # i video che stanno in un pezzo MPEG-TS
+AUDIO_TS = ("eac3", "ac3", "aac")
+LENTI = {"smpte2084", "arib-std-b67"}
+
+
+class ErroreConversione(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------- indice dei fotogrammi chiave (Matroska)
+def _ebml(f, fine):
+    """Gli elementi da qui a [fine]: (id, inizio dei dati, lunghezza o None se non è scritta)."""
+    while f.tell() < fine:
+        primo = f.read(1)
+        if not primo or not primo[0]:
+            return
+        n = 9 - primo[0].bit_length()
+        ident = int.from_bytes(primo + f.read(n - 1), "big")
+        primo = f.read(1)
+        if not primo or not primo[0]:
+            return
+        n = 9 - primo[0].bit_length()
+        lungo = int.from_bytes(bytes([primo[0] & (0xFF >> n)]) + f.read(n - 1), "big")
+        da = f.tell()
+        lungo = None if lungo == (1 << 7 * n) - 1 else lungo
+        yield ident, da, lungo
+        f.seek(da + lungo if lungo is not None else fine)
+
+
+def _figli(f, da, lungo):
+    f.seek(da)
+    for ident, d, n in _ebml(f, da + lungo):
+        if n is None or n > 64 << 20:
+            return
+        dopo = f.tell()
+        f.seek(d)
+        yield ident, d, n, f
+        f.seek(max(dopo, d + n))
+
+
+def _intero(f, n):
+    return int.from_bytes(f.read(n), "big")
+
+
+def fotogrammi_chiave(percorso):
+    """I secondi in cui un MKV si può tagliare senza ricodificare; None se l'indice manca o ha buchi troppo grandi."""
+    try:
+        with open(percorso, "rb") as f:
+            grande = os.fstat(f.fileno()).st_size
+            segmento = next(((d, n) for i, d, n in _ebml(f, grande) if i == 0x18538067), None)
+            if not segmento:
+                return None
+            base, scala, video, indici = segmento[0], 1_000_000, None, None
+            f.seek(base)
+            for ident, d, n in _ebml(f, grande):
+                if n is None or ident == 0x1F43B675:   # primo blocco di immagini: ciò che serve sta prima, o nell'elenco iniziale
+                    break
+                if ident == 0x114D9B74:
+                    for i, _d, m, g in _figli(f, d, n):
+                        if i == 0x4DBB:
+                            voce = {k: g.read(q) for k, _x, q, g in _figli(f, _d, m)}
+                            if voce.get(0x53AB) == b"\x1c\x53\xbb\x6b" and 0x53AC in voce:
+                                indici = base + int.from_bytes(voce[0x53AC], "big")
+                elif ident == 0x1549A966:
+                    scala = next((_intero(g, m) for i, _d, m, g in _figli(f, d, n) if i == 0x2AD7B1), scala)
+                elif ident == 0x1654AE6B:
+                    for i, _d, m, g in _figli(f, d, n):
+                        if i == 0xAE and video is None:
+                            t = {k: _intero(g, q) for k, _x, q, g in _figli(f, _d, m) if k in (0xD7, 0x83)}
+                            video = t.get(0xD7) if t.get(0x83) == 1 else None
+                elif ident == 0x1C53BB6B:
+                    indici = d - 4 if indici is None else indici
+                f.seek(d + n)
+            if indici is None or video is None:
+                return None
+            f.seek(indici)
+            ident, d, n = next(_ebml(f, grande))
+            if ident != 0x1C53BB6B or n is None or n > 64 << 20:
+                return None
+            tempi = set()
+            for i, _d, m, _g in _figli(f, d, n):
+                if i != 0xBB:
+                    continue
+                quando, tracce = None, set()
+                for k, dd, q, g in _figli(f, _d, m):
+                    if k == 0xB3:
+                        quando = _intero(g, q)
+                    elif k == 0xB7:
+                        tracce |= {_intero(h, z) for y, _y, z, h in _figli(f, dd, q) if y == 0xF7}
+                if quando is not None and video in tracce:
+                    tempi.add(quando * scala / 1e9)
+    except (OSError, ValueError, StopIteration, struct.error):
+        return None
+    tempi = sorted(tempi)
+    if len(tempi) < 2 or tempi[0] > 1 or max(b - a for a, b in zip(tempi, tempi[1:])) > 20:
+        return None
+    return tempi
+
+
+def tagli(durata, chiave=None):
+    """Dove comincia ogni pezzo, più la fine del film."""
+    if not chiave:
+        return [n * PEZZO for n in range(max(1, math.ceil(round(durata / PEZZO, 3))))] + [durata]
+    fuori = [0.0]
+    for t in chiave:
+        if t - fuori[-1] >= PEZZO - .5 and durata - t > .5:
+            fuori.append(t)
+    return fuori + [durata]
+
+
+# --------------------------------------------------------------------------- cosa fare di ogni traccia
+def scegli_audio(info, richiesto=None):
+    """La traccia chiesta, o quella italiana, o la prima che non sia un commento."""
+    voci = info.get("audio") or []
+    if richiesto not in (None, ""):
+        voce = next((a for a in voci if str(a["indice"]) == str(richiesto)), None)
+        if voce is None:
+            raise ErroreConversione("Traccia audio non disponibile")
+        return voce
+    buone = [a for a in voci if not a.get("commento")] or voci
+    return next((a for a in buone if a.get("lingua") in controllo_file.LINGUA_ITA), buone[0] if buone else None)
+
+
+def piano(info, dispositivo=None, audio=None, larghezza=None):
+    """Quanto lavoro serve: {"copia_video", "audio", "copia_audio", "larghezza", "hdr", "canali", "codec_audio"}."""
+    d = dispositivo or WEB
+    v = info.get("video")
+    if not v:
+        raise ErroreConversione("Il file non contiene un video leggibile")
+    hdr = v.get("trasferimento") in LENTI
+    copia = (v["codec"] in d["video"] and v["codec"] in NEL_TS and not (hdr and not d["hdr"])
+             and not (v["codec"] == "h264" and "10" in (v.get("profilo") or ""))
+             and not (v.get("dolby_vision") and v.get("dv_profilo") == 5) and not v.get("interlacciato"))
+    voce = scegli_audio(info, audio)
+    leggibili = [c for c in AUDIO_TS if c in d["audio"]]
+    canali = (voce or {}).get("canali") or 2
+    copia_audio = bool(voce) and voce["codec"] in leggibili and (dispositivo is not None or canali <= 2)
+    # Il browser riceve lo stereo; un impianto collegato alla TV resta 5.1 se il lettore lo sa leggere.
+    codec = "aac" if canali <= 2 or not dispositivo else next((c for c in ("eac3", "ac3") if c in leggibili), "aac")
+    try:
+        schermo = max(1280, int(larghezza))
+    except (TypeError, ValueError):
+        schermo = 1920
+    largo = v.get("larghezza") or 0
+    return {"copia_video": copia, "audio": voce, "copia_audio": copia_audio, "codec_audio": codec,
+            "canali": min(canali, 6) if codec != "aac" or dispositivo else min(canali, 2),
+            "hdr": hdr, "interlacciato": bool(v.get("interlacciato")), "larghezza": schermo if largo > schermo else None,
+            "altezza_video": v.get("altezza") or 0, "larghezza_video": largo}
+
+
+# --------------------------------------------------------------------------- FFmpeg
+_capacita = {}
+
+
+def _prova(ffmpeg, *argomenti):
+    try:
+        return subprocess.run([ffmpeg, "-v", "error", "-nostdin", *argomenti], capture_output=True, timeout=20,
+                              creationflags=controllo_file.NO_WINDOW).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def capacita(ffmpeg):
+    """Codificatori che funzionano davvero su questo PC (non solo presenti in FFmpeg) e filtri per l'HDR; provati una volta."""
+    if ffmpeg not in _capacita:
+        prova = ("-f", "lavfi", "-i", "color=black:s=640x360:r=24:d=0.2", "-pix_fmt", "yuv420p")
+        codificatori = [c for c in ("h264_nvenc", "h264_qsv", "h264_amf", "libx264") if _prova(ffmpeg, *prova, "-c:v", c, "-f", "null", "-")]
+        try:
+            filtri = subprocess.run([ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                    timeout=20, creationflags=controllo_file.NO_WINDOW).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            filtri = ""
+        _capacita[ffmpeg] = {"codificatori": codificatori, "filtri": {f for f in ("zscale", "tonemap", "tonemap_cuda", "scale_cuda") if f" {f} " in filtri}}
+        logging.info("conversione: %s", _capacita[ffmpeg])
+    return _capacita[ffmpeg]
+
+
+def modi(p, cap):
+    """I modi di preparare questo video, dal migliore; se uno non parte si passa al successivo."""
+    if p["copia_video"]:
+        return ["copia"] + (["libx264"] if "libx264" in cap["codificatori"] else [])
+    cuda = ["cuda"] if "h264_nvenc" in cap["codificatori"] and "scale_cuda" in cap["filtri"] and not p["interlacciato"] \
+        and (not p["hdr"] or "tonemap_cuda" in cap["filtri"]) else []
+    return cuda + cap["codificatori"]
+
+
+def _banda(p):
+    """Mbit/s massimi per la misura di uscita."""
+    larghezza = p["larghezza"] or p["larghezza_video"]
+    return 40 if larghezza > 2600 else 16 if larghezza > 1400 else 8
+
+
+def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
+    """FFmpeg da [da] secondi: pezzi numerati da [primo], che finiscono ai [tempi]; l'ultimo tempo è la fine del giro."""
+    c = [ffmpeg, "-v", "error", "-nostdin", "-y"]
+    if modo == "cuda":
+        c += ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
+    elif modo != "copia":
+        c += ["-hwaccel", "auto"]
+    if da:
+        # Copiando si parte dal fotogramma chiave: FFmpeg cerca un po' prima del punto chiesto e finirebbe su quello precedente.
+        c += ["-ss", f"{da + (.2 if modo == 'copia' else 0):.3f}"]
+    c += ["-copyts", "-i", percorso, "-map", "0:v:0"]
+    if p["audio"]:
+        c += ["-map", f"0:{p['audio']['indice']}"]
+    c += ["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"]
+    if modo == "copia":
+        c += ["-c:v", "copy"]
+    else:
+        largo, filtri = p["larghezza"], []
+        if modo == "cuda":
+            filtri.append(f"scale_cuda={largo or 'iw'}:-2" + ("" if p["hdr"] else ":format=yuv420p"))
+            if p["hdr"]:
+                filtri.append("tonemap_cuda=format=yuv420p:p=bt709:t=bt709:m=bt709:tonemap=bt2390:peak=100:desat=0")
+        else:
+            if p["interlacciato"]:
+                filtri.append("yadif")
+            if largo:
+                filtri.append(f"scale={largo}:-2")   # prima si rimpicciolisce: i colori dell'HDR costano per ogni punto
+            if p["hdr"] and p.get("colori", True):
+                filtri.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
+            filtri.append("format=yuv420p")
+        c += ["-vf", ",".join(filtri)]
+        m = _banda(p)
+        codificatore = "h264_nvenc" if modo == "cuda" else modo
+        c += ["-c:v", codificatore, *{"h264_nvenc": ["-preset", "p4", "-rc", "vbr", "-cq", "22", "-forced-idr", "1"], "h264_qsv": ["-preset", "veryfast", "-global_quality", "22", "-forced_idr", "1"],
+                                      "h264_amf": ["-quality", "speed"], "libx264": ["-preset", "veryfast", "-crf", "21", "-sc_threshold", "0"]}[codificatore],
+              *(["-b:v", f"{m // 2}M"] if codificatore == "h264_amf" else []), "-maxrate", f"{m}M", "-bufsize", f"{2 * m}M", "-profile:v", "high",
+              "-g", "600", "-force_key_frames", f"expr:gte(t,n_forced*{PEZZO:g})"]
+    if p["audio"]:
+        if p["copia_audio"] and modo == "copia":   # ricodificando il video, l'audio copiato comincerebbe prima
+            c += ["-c:a", "copy"]
+        else:
+            c += ["-c:a", p["codec_audio"], "-ac", str(p["canali"]), "-b:a", "192k" if p["canali"] <= 2 else "640k",
+                  # Rimette a tempo l'audio che nel file ha piccoli buchi.
+                  "-af", "aresample=async=1:first_pts=0" if not da else "aresample=async=1"]
+    # I tempi dei pezzi sono contati dall'inizio del giro.
+    fine = [] if len(tempi) < 2 else ["-segment_times", ",".join(f"{t - da:.3f}" for t in tempi[:-1])]
+    return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
+                "-f", "segment", "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
+                "-segment_start_number", str(primo), os.path.join(cartella, "%d.ts")]
+
+
+def _sospendi(processo, fermo):
+    """Il lavoro in anticipo non serve: FFmpeg aspetta senza perdere il punto."""
+    if os.name == "nt":
+        import ctypes
+        dll = ctypes.WinDLL("ntdll")
+        (dll.NtSuspendProcess if fermo else dll.NtResumeProcess)(ctypes.c_void_p(int(processo._handle)))
+    else:
+        processo.send_signal(signal.SIGSTOP if fermo else signal.SIGCONT)
+
+
+class Conversione:
+    """Un film aperto da un dispositivo."""
+
+    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None):
+        self.ffmpeg = controllo_file._strumento("ffmpeg")
+        if not self.ffmpeg:
+            raise ErroreConversione("FFmpeg non trovato")
+        self.percorso, self.info = percorso, info
+        self.durata = float(info.get("durata") or 0) * 60
+        if self.durata <= 0:
+            raise ErroreConversione("Durata del video sconosciuta")
+        self.piano = piano(info, dispositivo, audio, larghezza)
+        chiave = fotogrammi_chiave(percorso) if self.piano["copia_video"] else None
+        if self.piano["copia_video"] and not chiave:
+            self.piano["copia_video"] = False   # senza un indice i pezzi non combacerebbero
+        cap = capacita(self.ffmpeg)
+        self.piano["colori"] = {"zscale", "tonemap"} <= cap["filtri"]
+        self.modi = modi(self.piano, cap)
+        if not self.modi:
+            raise ErroreConversione("FFmpeg non sa preparare questo video")
+        self.tagli = tagli(self.durata, chiave)
+        self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
+        self.blocco = threading.RLock()
+        self.processo = None
+        self.primo = self.ultimo = 0       # pezzi del giro in corso
+        self.chiesto = 0
+        self.fermo = self.chiusa = False
+        self.registro = None
+
+    @property
+    def pezzi(self):
+        return len(self.tagli) - 1
+
+    @property
+    def modalita(self):
+        return self.modi[0]
+
+    def elenco(self, indirizzo):
+        """La lista HLS del film intero; [indirizzo](n) dà quello del pezzo."""
+        durate = [b - a for a, b in zip(self.tagli, self.tagli[1:])]
+        righe = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{math.ceil(max(durate))}", "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-PLAYLIST-TYPE:VOD"]
+        for n, d in enumerate(durate):
+            righe += [f"#EXTINF:{d:.3f},", indirizzo(n)]
+        return "\n".join([*righe, "#EXT-X-ENDLIST", ""])
+
+    def _file(self, n):
+        return os.path.join(self.cartella, f"{n}.ts")
+
+    def _finito(self, n):
+        """Un pezzo è intero quando FFmpeg è passato al successivo, o ha finito bene."""
+        if not os.path.exists(self._file(n)):
+            return False
+        if self.processo and self.primo <= n <= self.ultimo:
+            return os.path.exists(self._file(n + 1)) and n < self.ultimo or self.processo.poll() == 0
+        return True
+
+    def _avvia(self, n):
+        self._ferma()
+        self.primo, self.ultimo = n, min(n + GIRO, self.pezzi) - 1
+        c = comando(self.ffmpeg, self.percorso, self.piano, self.modi[0], self.tagli[n], self.tagli[n + 1:self.ultimo + 2], n, self.cartella)
+        self.registro = tempfile.TemporaryFile()
+        self.processo = subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.registro,
+                                         creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+        self.fermo = False
+
+    def _ferma(self):
+        p, self.processo = self.processo, None
+        if not p:
+            return
+        if p.poll() is None:
+            if self.fermo:
+                _sospendi(p, False)
+            p.kill()
+            p.wait(10)
+            # Quello che stava scrivendo è a metà.
+            scritti = [n for n in range(self.primo, self.ultimo + 1) if os.path.exists(self._file(n))]
+            if scritti:
+                self._togli(scritti[-1])
+        self.registro.close()
+
+    def _togli(self, n):
+        try:
+            os.remove(self._file(n))
+        except OSError:
+            pass
+
+    def _regola(self):
+        """Ferma FFmpeg quando è molto avanti, lo fa ripartire quando serve; cancella ciò che è già stato visto."""
+        for n in range(max(0, self.chiesto - INDIETRO - 200), self.chiesto - INDIETRO):
+            self._togli(n)
+        if not self.processo or self.processo.poll() is not None:
+            return
+        pronti = byte = 0
+        for n in range(max(self.chiesto, self.primo), self.ultimo + 1):
+            try:
+                byte += os.path.getsize(self._file(n))
+            except OSError:
+                break
+            pronti += 1
+        troppo = pronti >= AVANTI or byte >= AVANTI_BYTE
+        if troppo != self.fermo and (troppo or pronti < AVANTI // 2 or byte < AVANTI_BYTE // 2):
+            _sospendi(self.processo, troppo)
+            self.fermo = troppo
+
+    def pezzo(self, n):
+        """Il percorso del pezzo, appena è pronto."""
+        if not 0 <= n < self.pezzi:
+            raise ErroreConversione("Pezzo inesistente")
+        scadenza = time.monotonic() + ATTESA
+        while True:
+            with self.blocco:
+                if self.chiusa:
+                    raise ErroreConversione("Video chiuso")
+                self.chiesto = n
+                if self._finito(n):
+                    self._regola()
+                    return self._file(n)
+                vivo = self.processo and self.processo.poll()
+                if self.processo and vivo not in (None, 0) and n >= self.primo:
+                    self._fallito()
+                    self._avvia(n)
+                elif not self.processo or vivo == 0 or not self.primo <= n <= self._arrivato() + 6:
+                    self._avvia(n)
+                else:
+                    self._regola()
+            if time.monotonic() > scadenza:
+                raise ErroreConversione("Il video non è pronto in tempo")
+            time.sleep(.04)
+
+    def _arrivato(self):
+        n = self.primo
+        while n < self.ultimo and os.path.exists(self._file(n + 1)):
+            n += 1
+        return n
+
+    def _fallito(self):
+        self.registro.seek(0)
+        errore = self.registro.read()[-600:].decode("utf-8", "replace").strip()
+        logging.warning("conversione %s non riuscita: %s", self.modi[0], errore)
+        if len(self.modi) < 2:
+            raise ErroreConversione("FFmpeg non riesce a preparare questo video")
+        if self.modi[0] == "copia":
+            # I pezzi ricodificati non si mescolano a quelli copiati: stesse durate, si riparte da questo.
+            self.piano["copia_video"] = False
+        self.modi = self.modi[1:]
+
+    def in_lavoro(self):
+        with self.blocco:
+            return bool(self.processo) and self.processo.poll() is None and not self.fermo
+
+    def chiudi(self):
+        with self.blocco:
+            self.chiusa = True
+            self._ferma()
+        shutil.rmtree(self.cartella, ignore_errors=True)

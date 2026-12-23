@@ -1477,6 +1477,9 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const dati = sez(tr("settings.dati","Dati"),
     voce(tr("settings.cartella_dati","Cartella dei dati di MyCinema"), `<span class="mono">${esc(d.cartella_dati)}</span><br>${tr("settings.cartella_dati_desc","Impostazioni, visti, lista, registro, ADB e cache delle locandine.")}`, bp(IC.cartella + tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
     + voce(tr("settings.github","Progetto su GitHub"), tr("settings.github_desc","Codice, novità e segnalazioni."), bp(IC.github + tr("settings.apri_pagina","Apri pagina"), `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
+  const fonti = sez(tr("settings.sources", "Data sources"), `<p class="spiega">${tr("settings.sources_tmdb", "This product uses the TMDB API but is not endorsed or certified by TMDB.")}</p>`
+    + `<p class="spiega">${tr("settings.sources_tvmaze", "TV schedules and episodes: TVmaze, CC BY-SA license.")}</p>`
+    + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
   const htmlSezioni = [
     sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
     sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${nuovi}${visione}${jellyfinTema}`),
@@ -1484,7 +1487,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${backup}${indipendenzaBackup}${verificaStorico}${aggiornamenti}${dati}`)
+    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${backup}${indipendenzaBackup}${verificaStorico}${aggiornamenti}${dati}${fonti}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">

@@ -624,6 +624,13 @@ def _togli_migliora(stop=None):
         os.remove(os.path.join(base, "migliora.json"))
     except OSError:
         pass
+    if stop is not None and stop.is_set():
+        return
+    try:
+        from core import tmdb
+        tmdb.elimina_vecchi(stop)
+    except Exception:
+        logging.exception("pulizia dati TMDB")
 
 
 class App(ctk.CTk):

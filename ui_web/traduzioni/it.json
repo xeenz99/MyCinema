@@ -1320,5 +1320,8 @@
   "player.sharpness_strong": "Forte",
   "player.engine_mycinema": "disegnato da MyCinema con la scheda grafica",
   "player.engine_browser": "disegno normale",
-  "player.engine_off": "Elaborazione dell'immagine spenta: questo dispositivo non sta al passo"
+  "player.engine_off": "Elaborazione dell'immagine spenta: questo dispositivo non sta al passo",
+  "settings.sources": "Fonti dei dati",
+  "settings.sources_tmdb": "Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB. Trame, locandine e voti di film e serie vengono da lì.",
+  "settings.sources_tvmaze": "Uscite ed episodi delle serie: TVmaze, con licenza CC BY-SA."
 }

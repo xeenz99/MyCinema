@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -280,6 +281,22 @@ class ProveComportamentiCheckup(Base):
                                  ({"results": [film(1), film(2)]}, "2 film con lo stesso nome e anno")):
             with self.subTest(atteso=atteso), patch.object(tmdb, "chiama", return_value=risposta):
                 self.assertTrue(tmdb.motivo_film_incerto("Omonimo", "2014").startswith(atteso))
+
+    def test_dati_tmdb_non_conservati_oltre_sei_mesi(self):
+        import time
+        ora = time.time()
+        with patch.object(tmdb, "_CACHE", None):
+            cache = tmdb._cache()
+            for nome, voce in (("vecchia", {"t": ora - 181 * 86400, "d": 1}), ("recente", {"t": ora - 170 * 86400, "d": 2}),
+                               ("rotta", "x"), ("nuova", {"t": ora, "d": None})):
+                cache[nome] = voce
+            cache.salva()
+            fermo = threading.Event()
+            fermo.set()
+            self.assertEqual(tmdb.elimina_vecchi(fermo), 0)
+            self.assertEqual(tmdb.elimina_vecchi(), 2)
+            self.assertEqual(sorted(cache), ["nuova", "recente"])
+            self.assertEqual(tmdb.elimina_vecchi(), 0)
 
     def test_generi_delle_serie_senza_doppioni_tra_fonti(self):
         from core import generi

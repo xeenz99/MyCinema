@@ -19,6 +19,7 @@ from core import android, catalogo, impostazioni
 API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
 DURATA = 12 * 3600
+CONSERVA_S = 180 * 86400  # le condizioni d'uso di TMDB vietano di conservare i dati oltre 6 mesi
 DURATA_VERIFICA = 3600  # Refresh missing metadata at most hourly, not on every observer tick.
 
 
@@ -90,6 +91,21 @@ def salva_cache():
             _CACHE.salva()
         except Exception:
             pass
+
+
+def elimina_vecchi(stop=None):
+    """Toglie le risposte più vecchie di quanto TMDB permette di conservare: servivano solo senza internet."""
+    cache, limite, tolte = _cache(), time.time() - CONSERVA_S, 0
+    for k in list(cache):
+        if stop is not None and stop.is_set():
+            break
+        voce = cache.get(k)
+        if not isinstance(voce, dict) or not isinstance(voce.get("t"), (int, float)) or voce["t"] < limite:
+            cache.pop(k, None)
+            tolte += 1
+    if tolte:
+        cache.salva()
+    return tolte
 
 
 def chiama(percorso, durata=DURATA, k=None, **parametri):

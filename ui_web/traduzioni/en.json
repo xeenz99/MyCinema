@@ -1320,5 +1320,8 @@
   "player.sharpness_strong": "Strong",
   "player.engine_mycinema": "drawn by MyCinema on the graphics card",
   "player.engine_browser": "standard drawing",
-  "player.engine_off": "Picture processing turned off: this device cannot keep up"
+  "player.engine_off": "Picture processing turned off: this device cannot keep up",
+  "settings.sources": "Data sources",
+  "settings.sources_tmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB. It provides plots, posters and ratings.",
+  "settings.sources_tvmaze": "TV schedules and episodes: TVmaze, CC BY-SA license."
 }

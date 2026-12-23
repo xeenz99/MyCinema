@@ -1,0 +1,28 @@
+# Compliance inventory and monetization feasibility (23 Dec 2026)
+
+Technical review, not legal advice. Sources read on 23 Dec 2026; recheck before any commercial use.
+
+## Verdict
+Do not enable ads or paid features yet. The blocking item is TMDB: free access covers non-commercial use only. Voluntary donations without unlocked features are the lowest-risk option, still to be confirmed with TMDB.
+
+| Item | Finding | State |
+|---|---|---|
+| TMDB | Commercial use needs a license from its sales team ([FAQ](https://developer.themoviedb.org/docs/faq)); data cannot be cached over 6 months ([terms](https://www.themoviedb.org/api-terms-of-use)) | Notice added in Settings and responses older than 180 days deleted (beta.26). Open: approved logo; age of posters and of metadata copied outside the TMDB cache |
+| TVmaze | CC BY-SA, commercial reuse allowed with credit ([API](https://www.tvmaze.com/api)) | Credit added (beta.26). Share-alike effect on redistributed data to be reviewed |
+| Jellyfin name and logo | Trademarks; third parties need permission, with limited exceptions ([branding](https://jellyfin.org/docs/project/branding)) | Only descriptive use; review store texts and icons. The optional theme changes the user's own server |
+| Jellyfin software | GPL, commercial use not prevented; the project is openly anti-commercial ([policy](https://jellyfin.org/docs/general/community-standards/commercial-support)) | MyCinema talks to it over HTTP. Review whether installing it on the user's behalf counts as redistribution |
+| OpenSubtitles, ntfy, Tailscale | Not reviewed | Open |
+| Repository license | No LICENSE file: others have no explicit right to reuse the public code | Owner decision |
+| Python packages | Read from package metadata: customtkinter (metadata says both CC0 and MIT), Pillow MIT-CMU, numpy BSD and others, OpenCV Apache 2.0, psutil BSD, **pystray LGPLv3** | Installer ships no third-party notices. pystray inside a frozen build carries extra obligations. pywebview, pythonnet, PyInstaller and Android libraries still to inventory |
+| hls.js | License file shipped in `ui_web/vendor` | Done |
+| Player sharpness | Own shader, no third-party code or model | Done |
+
+## Options
+1. **Donations** (link outside the app, nothing unlocked): simplest; ask TMDB for written confirmation.
+2. **Premium module**: needs the TMDB license, a repository license decision, entitlement checks, refunds and consumer terms.
+3. **Ads**: needs everything in 2 plus consent and privacy work; weakest fit with a local private library.
+
+## Before the public stable release
+- Third-party notices in the installer and in the APK; replacement or compliance plan for pystray.
+- Repository license.
+- Qualified legal review if any money is involved.

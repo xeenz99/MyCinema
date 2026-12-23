@@ -3,12 +3,13 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 
 
 ## Beta.27 (started 23 Dec 2026, owner approved)
-- Branch `chatgpt/beta25-correzioni`, base main `d9cc10c`. No merge, tag or release authorized.
+- Branch `chatgpt/beta25-correzioni`, base main `d9cc10c`. Closed by the owner; merge to main and release as `v1.8.0-beta.27` authorized 23 Dec 2026. The owner pushes the tag.
+- Release preparation: installer [51339987684](https://github.com/xeenz99/MyCinema/actions/runs/51339987684) and APK [51339992935](https://github.com/xeenz99/MyCinema/actions/runs/51339992935) built at `89b7b8e`; launcher, lifecycle and data checks green at `2b9729b`.
 - Audits first (owner request): application, then tests ([report](AUDIT_PROVE_BETA27.md)). Stronger tests validated alone on the beta.26 code: CI [51333021689](https://github.com/xeenz99/MyCinema/actions/runs/51333021689) at `afaa334`, green with ten registered defects.
 - Then corrected: one card per movie with content comparison and choice (`Dati.film_uniti`, `p_copie_film`), late answers, guided first start (`#/inizio`), calendar older gaps, genres of removed movies, backup disk row, Collection recheck note, .nfo follows the quarantine, dialog focus and skip link, cleanup retried and reconsidered when set to "immediately", commands for a replaced window. No registered defect left.
 - Local diagnostics: 1082 unit tests, sixty new random walks without findings. Official validation: complete run [51337543202](https://github.com/xeenz99/MyCinema/actions/runs/51337543202) at `c71c615`. The previous one, 51335736465, failed only in the Settings part: the backup disk line repeated the whole slow Settings request on Windows; now it has its own.
 - Physical check on the owner PC of beta.26: results in `ROADMAP.md`, section A.
-- Next: assess the TV app (CK27.TV) and the native Android app (CK27.APK) with the owner.
+- Next: native Android app, then the TV app (see `ROADMAP.md`, Native apps).
 - Pending owner decisions: legacy Jellyfin token migration, version for the unassigned items.
 
 ## Previous betas

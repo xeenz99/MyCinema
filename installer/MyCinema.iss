@@ -55,6 +55,7 @@ english.LaunchMyCinema=Start {#AppName}
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:IconsGroup}"
 
 [Files]
+Source: "..\dist\LICENZE_TERZE_PARTI.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\MyCinema\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\MyCinemaLauncher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

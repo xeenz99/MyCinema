@@ -201,6 +201,8 @@ jobs:
           if ("$fasi" -notmatch "una_sola_grafica:ok" -or "$fasi" -notmatch "shutdown:ok") { throw "controllo del programma compilato incompleto" }
           if ($err) { throw "errori nel programma compilato" }
       - run: choco install innosetup -y --no-progress
+      - name: Licenze dei componenti inclusi
+        run: python strumenti/raccogli_licenze.py dist/LICENZE_TERZE_PARTI.txt
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" "/DVersionInfoVersion=$env:VERSIONE_WINDOWS" installer\MyCinema.iss'
       - name: Aggiornamento da una 1.7.3 già installata (installazione «piatta» → avviatore)
         shell: pwsh

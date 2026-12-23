@@ -1,4 +1,55 @@
-# Novità della versione 1.8.0-beta.25
+# Novità della versione 1.8.0-beta.26
+
+## Novità
+
+- **Una sola grafica:** la vecchia finestra, che ogni tanto si apriva insieme al programma, non c'è più. Se la finestra di MyCinema non parte, le stesse pagine si aprono nel browser.
+- **Formato immagine nel player:** originale, riempi, allunga, allunga solo i bordi e zoom manuale. La scelta vale per il dispositivo che stai usando.
+- **Nitidezza nel player:** tre livelli, usa la scheda grafica. È spenta all'inizio e si spegne da sola se il dispositivo non sta al passo.
+- **Backup ora anche mentre guardi:** parte subito e va piano. Se un altro lavoro lo blocca, ti dice quale. Quello automatico continua ad aspettare.
+- **Trame degli episodi più corte sulla TV:** facoltativo, in Impostazioni › Visione. Le originali restano salvate e tornano quando lo spegni.
+- **Raccolta:** da tre episodi in su della stessa stagione c'è una conferma unica. Se un film non viene riconosciuto, ti dice perché.
+- **Scheda film:** "Segna come visto" ha Annulla, come nella Home.
+- **Indietro** con Alt+Freccia sinistra o con il tasto del mouse.
+
+## Correzioni
+
+- Un "visto" non si perde più quando Jellyfin manda un dato contraddittorio.
+- La Raccolta chiede prima di aggiungere un film che hai già con un altro nome.
+- Le stagioni contate in modo diverso online, come Dan Da Dan, vengono riconosciute quando la numerazione si può verificare.
+- Il telecomando e le finestre sovrapposte non vengono più scambiati per un gioco a schermo intero.
+- L'avviso "già visti" aspetta 5 minuti e sparisce se annulli.
+- Generi mancanti o doppi, stati diversi per la stessa serie, plurali e trame tagliate a metà parola.
+- Calendario e altre pagine usano tutta la larghezza dello schermo.
+- Nelle Impostazioni sono citate le fonti dei dati, e l'installer include le licenze dei componenti.
+
+## COSA PROVARE
+
+Tieni spente la pulizia automatica e la scelta automatica della copia migliore finché non hai finito questo elenco.
+
+1. **PC**: chiudi e riapri MyCinema, poi riavvia Windows. Deve comparire solo la finestra nuova. Prova anche "Sincronizza ora" ed Esci dall'icona vicino all'orologio.
+2. **PC**: avvia un video, apri l'ingranaggio e prova formati e nitidezza con i sottotitoli accesi. Il video deve restare fluido.
+3. **PC**: mentre guardi, premi "Fai ora" nel backup. Il video non deve scattare.
+4. **PC**: guarda Hulk in 4K oltre la sigla iniziale e controlla se i colori sono normali.
+5. **PC**: in Raccolta usa "Va bene per tutti" su una stagione e controlla dove finiscono i file.
+6. **PC**: dalla scheda di un film premi "Segna come visto" e poi Annulla. Il punto di ripresa deve restare.
+7. **PC**: con il telecomando o un'altra finestra davanti, Attività non deve dire "Gioco a schermo intero".
+8. **Telefono**: guarda un episodio, chiudilo a metà e riprendilo dal PC. Prova anche il formato immagine.
+9. **TV**: accendi "Trame degli episodi più corte", aspetta qualche minuto e controlla che titolo e pulsanti si vedano.
+10. **TV**: controlla che visti e punto di ripresa siano gli stessi di MyCinema.
+
+## Problemi noti
+
+- Al primo avvio senza una cartella scelta la Home resta su "Leggo la libreria…": scegli la cartella da Impostazioni › Generale.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- "Trame più corte" richiede un account amministratore di Jellyfin.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Il confronto tra copie vale solo per i film, non per gli episodi.
+- Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
+- "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
+
+## Novità della versione 1.8.0-beta.25
 
 ## Novità
 

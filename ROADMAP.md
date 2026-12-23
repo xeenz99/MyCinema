@@ -279,7 +279,7 @@ Not exercised: replace and quarantine/restore (they move real files), snapped wi
 
 ### Beta 26 — Load priorities (owner request, 23 Dec)
 - Report: torrents download slowly during streaming with FFmpeg reading about 31 MB/s and the disk apparently underused. Cause not established. MyCinema has no torrent limiter; Jellyfin starts FFmpeg.
-- `strumenti/misura_dischi.cmd` (read-only, tested on the Windows runner) sent to the owner; waiting for its report during torrent plus playback.
+- `strumenti/misura_dischi.cmd` (read-only, tested on the Windows runner) sent to the owner; first report (23 Dec, torrent only, no conversion running): 8 MB/s in, C: SSD 2% busy, 0.2 ms, CPU 12%: disks are not the limit in that state. **Postponed by the owner (23 Dec)**; the playback measurement is still missing, no limiter to be added without it.
 - First measure active time, latency and queue per disk, not MB/s alone; identify the FFmpeg job (conversion, previews, intro analysis). Then consider limiting Jellyfin read-ahead during conversion and moving previews/analysis to idle hours. Playback must not stall; no change to qBittorrent without consent.
 
 ### Beta 26 — Intelligent video upscaling and picture formats (user-approved; moved from beta.25 by owner decision, 23 Dec)
@@ -332,6 +332,11 @@ Owner reports Windows failed to boot and was recovered using an earlier restore 
 ### Session 0 audit — CI 51044599190 (22 Dec)
 Exact SHA 6ba28cb: 7 successful jobs, Android/installer skipped. Windows 157601419003 explicitly passed test_q25_required_controls_disabled_or_covered and F25.15 valid_after_malformed=True. Desktop 157601419226 and responsive 157601419198/157601419234 passed. Q25.01 scoped inventory: detail back/action controls (03,04,30), recommendation buttons (11), catalog filter identities (05,06,07), genre controls (29), existing settings and modal fixtures; minimum usable count and five-point hit checks, negative disabled/partial overlay controls. Not exhaustive all UI/action outcomes or native acceptance. All 22 groups have initial coverage; remaining scenario-level and physical acceptance not certified. Owner decision required for explicit deferral before formal closure, including P0 Windows restore regression; no gate changes.
 Owner follow-up: Jellyfin library scan restored Captain America and Hulk with correct Hulk artwork; Hulk remains unwatched despite completed viewing, Iron Man manually marked watched again. Captain America file exists and is visible in both catalogs after scan, Collection reports same destination name but different file; byte identity and transfer journal unverified. Keep both files and automatic deletion disabled; extend existing F25.04/F25.01/F25.02 and 24.16 recovery fixtures, no new group. No local changes or release.
+
+### Beta 27 — First start (found 23 Dec on an empty profile)
+- Without a library folder Home shows "Reading the library…" forever: show a guided setup instead (folder, TMDB key, Jellyfin, optional Collection, phone pairing). Reproduced on Linux with an empty data folder; workaround in the beta.26 notes.
+- Shipped text still names the owner's phone ("S24 Ultra" in `streaming.body.phone_backup`): make it generic.
+- Old P1/P2 items listed for beta.27 are already implemented with automated tests: only physical checks are left.
 
 ### Beta 27 — Optional cloud history (user-approved consideration)
 Evaluate optional Google OAuth sign-in with Supabase as preferred candidate; compare Firebase and personal Drive before implementation. Sync watched/reset events, progress, TMDB identities, watchlist and non-secret preferences only; never media files or Jellyfin credentials. Offline/local use remains supported. Evaluate privacy, account deletion/export, per-user access isolation, conflict resolution and costs. No implementation in Beta 25.

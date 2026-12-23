@@ -8,11 +8,12 @@ python -m pip install --upgrade -r requisiti.txt || goto errore
 echo.
 echo  [2/3] Creo il programma...
 python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico ^
-  --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-all pillow_heif ^
+  --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr ^
   --hidden-import pystray._win32 MyCinema.py || goto errore
 
 echo.
 echo  [3/3] Creo l'installer...
+python strumenti\raccogli_licenze.py dist\LICENZE_TERZE_PARTI.txt || goto errore
 set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not exist %ISCC% set ISCC="%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not exist %ISCC% (

@@ -1,5 +1,12 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.26](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.26)
+
+- Vecchia grafica eliminata; lavori in sottofondo e copia sul telefono separati dalla grafica.
+- Player: formati immagine, nitidezza con la scheda grafica, tracce in una lingua sola.
+- Backup a mano durante la visione, trame corte facoltative su Jellyfin, conferme di gruppo nella Raccolta.
+- Difetti del checkup Windows della beta.25 e protezione dei visti. Licenze dei componenti nell'installer. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.25](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.25)
 
 - Home, stagioni, ricerca, generi, calendario e notifica del telefono rinnovati; campanella e menu delle schede.

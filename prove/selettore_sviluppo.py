@@ -90,6 +90,7 @@ _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py",
     "prove/prove_ripresa_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
+_registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
 _registra(STORICO,
     "prove/prove_pulizia_visti.py", "prove/prove_residui_serie.py",
     "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",

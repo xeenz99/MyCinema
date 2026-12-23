@@ -123,10 +123,10 @@ class Dati:
         }
 
     def _serie_iniziata(self, s):
-        """La stessa risposta in ogni pagina: c'è un episodio iniziato e non finito, secondo Jellyfin."""
-        from core import visti
+        """La stessa risposta in ogni pagina: c'è un episodio iniziato e non finito, secondo l'ultimo dispositivo usato."""
+        from core import riprese, visti
         a = getattr(self.app, "archivio_media", None)
-        attivita = visti.attivita_profilo(getattr(a, "attivita", None)) or {}
+        attivita = riprese.unisci(visti.attivita_profilo(getattr(a, "attivita", None)))
         analisi = getattr(a, "analisi", None) or []
         continua = attivita.get("continua") or []
         if not continua:
@@ -233,6 +233,105 @@ class Dati:
             return esatta
         alias = [s for s in analisi if sid in {catalogo.chiave(n) for n in s.get("alias", [])}]
         return alias[0] if len(alias) == 1 else None
+
+    def _attivita(self):
+        """Le riprese del profilo: quelle di Jellyfin unite a quelle scritte dalle app native."""
+        from core import riprese, visti
+        return riprese.unisci(visti.attivita_profilo(getattr(self.arc(), "attivita", None)))
+
+    def _voce_ripresa(self, corpo):
+        """Dall'ID usato dalle app all'identità con cui MyCinema ricorda i titoli; None se non è in libreria."""
+        if corpo.get("film"):
+            copie = self.copie_film(corpo["film"])
+            if not copie:
+                return None
+            titolo, anno, percorso = copie[0]
+            return {"tipo": "film", "titolo": titolo, "anno": anno, "percorso": percorso}
+        s = self._trova_serie(corpo.get("serie"))
+        st, ep = corpo.get("st"), corpo.get("ep")
+        if not s or type(st) is not int or type(ep) is not int:
+            return None
+        return {"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": ep, "titolo": "",
+                "percorso": self.percorso({"serie": corpo["serie"], "st": st, "ep": ep}) or ""}
+
+    def riprese(self):
+        """Tutte le riprese note, con gli ID delle app: servono a chi ha una copia sul dispositivo."""
+        from core import riprese, visti
+        fuori = []
+        per_serie = {catalogo.chiave(s["nome"]): self._id_serie(s) for s in self.arc().analisi or []}
+        film = {(catalogo.chiave(t), str(an or "")): self._id_film(copie[0][0], copie[0][1])
+                for *_, copie in self.film_uniti() for t, an, _ in copie}
+        nostre = riprese.tutte().values()
+        for v in [*nostre, *(v for v in self._attivita().get("continua", []) if v.get("id"))]:   # «id» solo da Jellyfin
+            if v["tipo"] == "film":
+                quale = {"film": film.get((catalogo.chiave(v.get("titolo") or ""), str(v.get("anno") or "")))}
+            else:
+                quale = {"serie": per_serie.get(catalogo.chiave(visti.nome_serie(v) or "")), "st": v.get("stagione"), "ep": v.get("episodio")}
+            if quale.get("film") or quale.get("serie"):
+                fuori.append(dict(quale, pos=v.get("posizione_s") or 0, durata=v.get("durata_s") or 0, finito=bool(v.get("finito")),
+                                  quando=v.get("quando") or riprese._istante(v.get("ultima_visione"))))
+        return fuori
+
+    def _ripresa_di(self, voce):
+        """Il punto da cui riprendere un titolo, il più recente fra tutti i dispositivi; 0 se si parte dall'inizio."""
+        from core import identificazioni, riprese, visti
+        mio = identificazioni.percorso_canonico(voce["percorso"]) if voce.get("percorso") else None
+        for v in self._attivita().get("continua", []):
+            stesso = mio and v.get("percorso") and identificazioni.percorso_canonico(v["percorso"]) == mio
+            if stesso or riprese.chiave(dict(v, serie=visti.nome_serie(v))) == riprese.chiave(voce):
+                return float(v.get("posizione_s") or 0)
+        return 0.0
+
+    def posizioni(self, corpo):
+        """Avanzamenti da un'app nativa, anche vecchi di giorni se era senza rete. Risponde con lo stato aggiornato."""
+        from core import profili, riprese, visti
+        ora = time.time()
+        scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
+        dispositivo = str(corpo.get("dispositivo") or "app")[:60]
+        voci = []
+        for v in (corpo.get("voci") or [])[:200]:
+            if not isinstance(v, dict):
+                continue
+            quale, pos, durata, quando = self._voce_ripresa(v), _numero(v.get("pos")), _numero(v.get("durata")), _numero(v.get("quando"))
+            if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
+                voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True))
+        riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
+        accettate = riprese.registra(voci, dispositivo)
+        contesto = profili.contesto_attivo()
+
+        def aggiorna():
+            if contesto == profili.contesto_attivo():
+                self.app.after(0, lambda: self.arc().dopo_segna())
+        finiti = [v for v in accettate if v["finito"]]
+        for v in finiti:
+            if v["tipo"] == "film":
+                visti.segna_film(v["titolo"], True, v["anno"], data="telefono")
+            else:
+                visti.segna(v["serie"], v["stagione"], v["episodio"], True, data="telefono")
+        if finiti:
+            visti.rifletti(finiti, True)
+            aggiorna()
+        if corpo.get("aperto") is not True:   # durante la visione basta il registro: Jellyfin si aggiorna alla fine
+            riprese.rifletti_su_jellyfin(accettate)
+        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
+
+    def riproduci(self, corpo, dispositivo):
+        """Video letto direttamente dal file; None se va convertito (allora serve Jellyfin)."""
+        from core import diretto
+        percorso = self.percorso(corpo)
+        if not percorso or not os.path.isfile(percorso):
+            return None
+        info = diretto.tracce(percorso)
+        if info is None or not diretto.leggibile(info, dispositivo):
+            return None
+        voce = self._voce_ripresa(corpo)
+        tipo, ident = ("film", corpo["film"]) if corpo.get("film") else ("serie", corpo["serie"])
+        from core.player import GestorePlayer
+        q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
+        return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
+                "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
+                "audio": [], "sottotitoli": [], "segmenti": [], "copertina": self.copertina(tipo, ident),
+                "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
     def film_uniti(self):
         """Un film solo anche se ha più file: [(titolo, anno, percorso, [(titolo, anno, percorso), ...])].
@@ -366,7 +465,7 @@ class Dati:
             film_per_chiave.setdefault(catalogo.chiave(film_breve["titolo"]), film_breve)
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
-        att = visti.attivita_profilo(a.attivita) or {}
+        att = self._attivita()
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
         voci = visti.voci_continua(att, d)
         scelte = self._scelte_ripresa_serie(per_nome_serie, att, voci)
@@ -646,7 +745,7 @@ class Dati:
     def _scelta_ripresa(self, s):
         from core import visti
         a = self.arc()
-        att = visti.attivita_profilo(a.attivita) or {}
+        att = self._attivita()
         voci = visti.voci_continua(att)
         indice = self._indice_serie_per_ripresa(a.analisi or [])
         scelta = self._scelte_ripresa_serie(indice, att, voci).get(id(s))
@@ -665,7 +764,7 @@ class Dati:
         Il bersaglio di «Continua» resta uno solo: qui si leggono soltanto le barre."""
         from core import visti
         a = self.arc()
-        att = visti.attivita_profilo(a.attivita) or {}
+        att = self._attivita()
         riprese = {id(v) for v in att.get("continua") or []}
         indice = self._indice_serie_per_ripresa(a.analisi or [])
         parziali = {}
@@ -937,7 +1036,7 @@ class Dati:
             if len(copie) > 1:
                 # Iniziato in una copia: si riprende da quella. Poi la prima che si apre.
                 per_percorso = {identificazioni.percorso_canonico(p): p for p in copie}
-                for voce in (visti.attivita_profilo(getattr(self.arc(), "attivita", None)) or {}).get("continua", []):
+                for voce in self._attivita().get("continua", []):
                     p = voce.get("percorso") and per_percorso.get(identificazioni.percorso_canonico(voce["percorso"]))
                     if p and os.path.isfile(p):
                         return p
@@ -951,7 +1050,7 @@ class Dati:
         copie = media.percorsi_episodio(s, st, ep)
         if len(copie) > 1:
             per_percorso = {identificazioni.percorso_canonico(p): p for p in copie}
-            for voce in (visti.attivita_profilo(getattr(self.arc(), "attivita", None)) or {}).get("continua", []):
+            for voce in self._attivita().get("continua", []):
                 if (voce.get("stagione"), voce.get("episodio")) == (st, ep) and voce.get("percorso"):
                     p = per_percorso.get(identificazioni.percorso_canonico(voce["percorso"]))
                     if p and os.path.isfile(p):
@@ -1320,6 +1419,34 @@ class Server:
                 except OSError:
                     pass
 
+            def _riproduci(self, q, arg):
+                """App native: il file com'è se il dispositivo lo legge, altrimenti la conversione di Jellyfin."""
+                from core.player import ErrorePlayer, leggi_dispositivo
+                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "t", "_remoto"}:
+                    return self._manda(400, {"errore": "parametri non validi"})
+                dispositivo = leggi_dispositivo(arg("dispositivo"))
+                numeri = [arg(k) for k in ("st", "ep")]
+                if dispositivo is None or bool(arg("film")) == bool(arg("serie")) or (
+                        arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
+                    return self._manda(400, {"errore": "parametri non validi"})
+                corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
+                pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
+                if pronto:
+                    return self._manda(200, pronto)
+                tipo, ident = ("film", arg("film")) if arg("film") else ("serie", arg("serie"))
+                posizione = arg("posizione")
+                if not posizione:   # il punto di MyCinema può essere più recente di quello di Jellyfin
+                    voce = server.dati._voce_ripresa(corpo)
+                    posizione = str(server.dati._ripresa_di(voce)) if voce else ""
+                try:
+                    info = server._gestore_player().info(
+                        server.dati, ident, tipo, arg("st"), arg("ep"), None, audio=arg("audio"), posizione=posizione,
+                        access_suffix="" if self.remoto else "&t=" + urllib.parse.quote(server.chiave, safe=""),
+                        larghezza=arg("larghezza"), dispositivo=dispositivo)
+                except ErrorePlayer as exc:
+                    return self._manda(exc.codice, {"errore": str(exc)})
+                return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident)))
+
             def _scarica(self, q, arg):
                 """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
                 if set(q) - {"film", "serie", "st", "ep", "t", "_remoto"}:
@@ -1596,6 +1723,10 @@ class Server:
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                     return self._manda(404, {"errore": "non trovato"})
+                if percorso == "/api/riproduci":
+                    return self._riproduci(q, arg)
+                if percorso == "/api/riprese":
+                    return self._manda(200, {"adesso": time.time(), "riprese": server.dati.riprese()})
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
                 if percorso == "/img":
@@ -1612,7 +1743,8 @@ class Server:
                     aggiorna = getattr(archivio, "aggiorna_visti", None)
                     if aggiorna is not None:
                         aggiorna(intervallo=10)
-                    return self._manda(200, {"revisione": str(getattr(archivio, "revisione_visione", 0))})
+                    from core import riprese
+                    return self._manda(200, {"revisione": f'{getattr(archivio, "revisione_visione", 0)}-{riprese.revisione()}'})
                 if percorso == "/api/home":
                     return self._manda(200, server.dati.home())
                 if percorso == "/api/serie":
@@ -1684,11 +1816,27 @@ class Server:
                 return {"ok": False, "errore": "MyCinema si sta chiudendo."}
             return self._azione(percorso, corpo)
 
+    def _segmenti(self, corpo):
+        """Sigla e titoli di coda, chiesti a parte: con Jellyfin spento il video è già partito."""
+        from core import streaming
+        p = self.dati.percorso(corpo)
+        if not p or not streaming.token_disponibile():
+            return []
+
+        def calcola():
+            item = streaming._id_di({"percorso": p})
+            return self._gestore_player()._segmenti(item, streaming.token_attivo()) if item else []
+        try:
+            return self.dati._cache("segmenti:" + p, 600, calcola)
+        except Exception as exc:
+            logging.info("segmenti non disponibili (%s)", type(exc).__name__)
+            return []
+
     def _azione(self, percorso, corpo):
         from core import streaming, visti
         app, d = self.app, self.dati
         if percorso == "/api/visto":
-            from core import profili
+            from core import profili, riprese
             contesto = profili.contesto_attivo()
 
             def dopo_jellyfin():
@@ -1703,6 +1851,7 @@ class Server:
                 for titolo, anno, _ in copie[:1] if visto else copie:
                     visti.segna_film(titolo, visto, anno)
                 if copie:
+                    riprese.dimentica([d._voce_ripresa({"film": corpo["film"]})], visto)
                     visti.rifletti([{"tipo": "film", "titolo": t, "anno": an, "percorso": p} for t, an, p in copie],
                                    visto, poi=dopo_jellyfin)
                     app.after(0, lambda: d.arc().dopo_segna())
@@ -1712,11 +1861,16 @@ class Server:
                 return {"ok": False}
             eps = corpo.get("episodi") or [corpo.get("ep")]
             visti.segna_episodi(s["nome"], int(corpo["st"]), (int(ep) for ep in eps), bool(corpo.get("visto")))
+            riprese.dimentica([v for ep in eps if (v := d._voce_ripresa({"serie": corpo["serie"], "st": int(corpo["st"]), "ep": int(ep)}))], bool(corpo.get("visto")))
             visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep),
                             "percorso": d.percorso({"serie": corpo["serie"], "st": corpo["st"], "ep": ep})}
                             for ep in eps], bool(corpo.get("visto")), poi=dopo_jellyfin)
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
+        if percorso == "/api/posizioni":
+            return d.posizioni(corpo)
+        if percorso == "/api/segmenti":
+            return {"segmenti": self._segmenti(corpo)}
         if percorso == "/api/guarda":
             p = d.percorso(corpo)
             if not p:

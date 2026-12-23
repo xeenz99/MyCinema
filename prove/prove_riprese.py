@@ -1,0 +1,173 @@
+"""Resume points written by the native apps, and files served without Jellyfin."""
+import json
+import os
+import sys
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core import diretto, media, riprese, visti  # noqa: E402
+from core.player import leggi_dispositivo  # noqa: E402
+from core.ui_web import intervallo_file  # noqa: E402
+from prove.prove_difetti_beta27 import Base  # noqa: E402
+
+TELEFONO = leggi_dispositivo("h264,hevc,aac,ac3,eac3,hdr")
+
+
+class Preparazione(Base):
+    def setUp(self):
+        super().setUp()
+        self.film = self.film_dir / "Prova (2020).mkv"
+        self.film.write_bytes(b"0123456789" * 100)
+        self.archivio.film = [("Prova", 2020, str(self.film))]
+        self.archivio.analisi = [{"nome": "Dark", "locale": {1: {1: "e1.mkv", 2: "e2.mkv"}}, "info": {}, "stagioni": {}}]
+        self.archivio.dopo_segna = lambda: None
+        self.applica(patch.object(media.analizza_libreria, "film_info", {}, create=True))
+        self.applica(patch.object(visti, "rifletti", lambda *a, **k: None))
+        self.applica(patch.object(riprese, "rifletti_su_jellyfin", lambda *a, **k: None))
+        self.id = self.dati._id_film("Prova", 2020)
+        self.ora = time.time()
+
+
+class ProveRiprese(Preparazione):
+    def manda(self, *voci, adesso=None, **altro):
+        return self.dati.posizioni(dict({"adesso": self.ora if adesso is None else adesso, "dispositivo": "S24", "voci": list(voci)}, **altro))
+
+    def continua(self):
+        return {v.get("titolo") or (v["serie"], v["stagione"], v["episodio"]): v["posizione_s"] for v in self.dati._attivita().get("continua", [])}
+
+    def test_vale_la_visione_piu_recente_da_qualunque_dispositivo(self):
+        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
+        r = self.manda({"film": self.id, "pos": 90, "durata": 6000, "quando": self.ora - 5000}, dispositivo="TV")
+        self.assertEqual((r["accettate"], self.continua()), (0, {"Prova": 600.0}))
+        self.assertEqual([(v["film"], v["pos"]) for v in r["riprese"]], [(self.id, 600.0)])   # la TV scopre di essere indietro
+
+    def test_orologio_del_dispositivo_sbagliato(self):
+        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
+        # Un'ora avanti: ha visto 10 minuti fa, non nel futuro.
+        self.manda({"film": self.id, "pos": 50, "durata": 6000, "quando": self.ora + 3000}, adesso=self.ora + 3600)
+        self.assertEqual(self.continua(), {"Prova": 600.0})
+
+    def test_jellyfin_conta_solo_se_piu_recente(self):
+        def jellyfin(eta, pos):
+            quando = riprese.datetime.fromtimestamp(self.ora - eta, riprese.timezone.utc).isoformat()
+            self.archivio.attivita = {"continua": [{"tipo": "film", "titolo": "Nome di Jellyfin", "anno": 2020, "percorso": str(self.film), "visto": False,
+                                                   "ultima_visione": quando, "percentuale": 5, "posizione_s": pos, "durata_s": 6000, "minuti_restanti": 9, "id": "x"}], "prossimi": []}
+        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
+        jellyfin(500, 10)
+        self.assertEqual(self.continua(), {"Prova": 600.0})     # stesso file, un titolo solo
+        jellyfin(1, 10)
+        self.assertEqual(self.continua(), {"Nome di Jellyfin": 10})
+        self.assertEqual(self.dati._ripresa_di(self.dati._voce_ripresa({"film": self.id})), 10)
+
+    def test_finito_diventa_visto_e_lascia_continua(self):
+        self.manda({"serie": "dark", "st": 1, "ep": 2, "pos": 2900, "durata": 3000, "quando": self.ora})
+        self.assertIn((1, 2), visti.episodi_visti(visti.carica(), "Dark"))
+        self.assertEqual(self.continua(), {})
+
+    def test_segnare_a_mano_azzera_il_punto_su_tutti(self):
+        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
+        riprese.dimentica([self.dati._voce_ripresa({"film": self.id})], False)
+        self.assertEqual(self.continua(), {})
+        self.assertEqual([(v["pos"], v["finito"]) for v in self.dati.riprese()], [(0.0, False)])
+
+    def test_voci_strane_non_fermano_le_altre(self):
+        r = self.manda("x", {}, {"film": "altro", "pos": 1, "durata": 2, "quando": 3}, {"film": self.id, "pos": -5, "durata": 6000, "quando": self.ora},
+                       {"serie": "dark", "st": "1", "ep": None, "pos": 1, "durata": 2, "quando": 3}, {"film": self.id, "pos": 99, "durata": 6000, "quando": self.ora})
+        self.assertEqual((r["accettate"], self.continua()), (1, {"Prova": 99.0}))
+
+    def test_registro_rovinato_non_blocca_la_home(self):
+        Path(riprese._file()).parent.mkdir(parents=True, exist_ok=True)
+        Path(riprese._file()).write_text("{", encoding="utf-8")
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(self.dati._attivita(), {})
+        self.manda({"film": self.id, "pos": 99, "durata": 6000, "quando": self.ora})
+        self.assertEqual(len(json.loads(Path(riprese._file()).read_text(encoding="utf-8"))["voci"]), 1)
+
+    def test_il_pc_sa_che_si_sta_guardando(self):
+        self.addCleanup(riprese._vivi.clear)
+        self.manda(in_corso=True, aperto=True)
+        self.assertTrue(riprese.in_visione() and riprese.in_uso())
+        self.manda(in_corso=False, aperto=True)
+        self.assertEqual((riprese.in_visione(), riprese.in_uso()), (False, True))
+        self.manda()
+        self.assertFalse(riprese.in_uso())
+
+    def test_file_diretto_senza_jellyfin(self):
+        info = {"video": {"codec": "hevc", "trasferimento": "smpte2084"}, "audio": [{"codec": "ac3", "lingua": "ita"}], "durata": 100}
+        with patch.object(diretto.controllo_file, "leggi", return_value=info):
+            r = self.dati.riproduci({"film": self.id}, TELEFONO)
+            self.assertEqual((r["modalita"], r["flusso"], r["durata_secondi"]), ("diretta", "/api/scarica?film=" + self.id, 6000))
+            self.assertIsNone(self.dati.riproduci({"film": self.id}, leggi_dispositivo("h264,aac")))
+
+
+class ProveCompatibilita(unittest.TestCase):
+    def prova(self, video, *audio, dispositivo=TELEFONO):
+        return diretto.leggibile({"video": dict({"codec": "h264"}, **video), "audio": [{"codec": c, "lingua": lingua} for c, lingua in audio]}, dispositivo)
+
+    def test_cosa_si_legge_com_e(self):
+        self.assertTrue(self.prova({}, ("aac", "ita")))
+        self.assertTrue(self.prova({"codec": "hevc", "dolby_vision": True, "dv_profilo": 8}, ("eac3", "ita")))
+        self.assertTrue(self.prova({}))                                                    # senza audio
+        self.assertTrue(self.prova({}, ("dts", "eng"), ("ac3", "ita")))
+
+    def test_cosa_va_convertito(self):
+        self.assertFalse(self.prova({}, ("dts", "ita"), ("aac", "eng")))                    # l'italiano non si sentirebbe
+        self.assertFalse(self.prova({"codec": "hevc", "dolby_vision": True, "dv_profilo": 5}, ("aac", "ita")))
+        self.assertFalse(self.prova({"profilo": "High 10"}, ("aac", "ita")))
+        self.assertFalse(self.prova({"trasferimento": "smpte2084", "codec": "hevc"}, ("aac", "ita"), dispositivo=leggi_dispositivo("h264,hevc,aac")))
+
+
+class ProveIntervalli(unittest.TestCase):
+    def test_intervalli(self):
+        for testo, atteso in ((None, None), ("bytes=0-", (0, 99)), ("bytes=10-19", (10, 19)), ("bytes=90-500", (90, 99)), ("bytes=-10", (90, 99)),
+                              ("bytes=100-", False), ("bytes=9-3", False), ("bytes=-", None), ("righe=1-2", None), ("bytes=1-2,5-6", None)):
+            self.assertEqual(intervallo_file(testo, 100), atteso, testo)
+
+
+class ProveServer(Preparazione):
+    """The real HTTP server: resume, changed file, no access without the session."""
+    def setUp(self):
+        super().setUp()
+        import urllib.request
+        from core import ui_web
+        self.server = ui_web.Server(SimpleNamespace(archivio_media=self.archivio, after=lambda _ms, f, *a: f(*a), _chiusura=None, ui=None))
+        self.server.avvia()
+        self.addCleanup(self.server.chiudi)
+        self.rete = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.req = urllib.request
+
+    def chiedi(self, percorso, chiave=True, **intestazioni):
+        url = f"http://127.0.0.1:{self.server.porta}{percorso}" + (f"&t={self.server.chiave}" if chiave else "")
+        try:
+            r = self.rete.open(self.req.Request(url, headers={k.replace("_", "-"): v for k, v in intestazioni.items()}), timeout=10)
+        except self.req.HTTPError as e:
+            r = e
+        with r:
+            return r.status, dict(r.headers), r.read()
+
+    def test_scarico_riprendibile(self):
+        with patch.object(self.server.dati, "percorso", return_value=str(self.film)):
+            stato, h, dati = self.chiedi("/api/scarica?film=x")
+            self.assertEqual((stato, len(dati), h["Accept-Ranges"]), (200, 1000, "bytes"))
+            stato, h2, resto = self.chiedi("/api/scarica?film=x", Range="bytes=400-", If_Match=h["ETag"])
+            self.assertEqual((stato, dati[:400] + resto, h2["Content-Range"]), (206, dati, "bytes 400-999/1000"))
+            self.film.write_bytes(b"altro" * 300)
+            os.utime(self.film, (1, 1))
+            self.assertEqual(self.chiedi("/api/scarica?film=x", Range="bytes=400-", If_Match=h["ETag"])[0], 412)
+            self.assertEqual(self.chiedi("/api/scarica?film=x", Range="bytes=9999-")[0], 416)
+
+    def test_accesso_e_parametri(self):
+        self.assertEqual(self.chiedi("/api/scarica?film=x", chiave=False)[0], 403)
+        self.assertEqual(self.chiedi("/api/scarica?film=x&percorso=c:/segreto")[0], 400)
+        self.assertEqual(self.chiedi("/api/scarica?film=non_esiste")[0], 404)
+        for q in ("dispositivo=hevc&film=x", "dispositivo=h264,aac", "dispositivo=h264,aac&film=x&serie=y", "dispositivo=h264,aac&serie=y&st=1&ep=../2"):
+            self.assertEqual(self.chiedi("/api/riproduci?" + q)[0], 400, q)
+
+
+if __name__ == "__main__":
+    unittest.main()

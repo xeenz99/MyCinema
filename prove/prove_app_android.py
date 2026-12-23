@@ -17,6 +17,7 @@ ESEMPI = json.loads((ANDROID / "test" / "resources" / "pc.json").read_text(encod
 WEB = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
 SERVER = (ROOT / "core" / "ui_web.py").read_text(encoding="utf-8")
 PAGINE = (ROOT / "core" / "ui_web_pagine.py").read_text(encoding="utf-8")
+PLAYER = (ROOT / "core" / "player.py").read_text(encoding="utf-8")
 
 
 class CampiDelPc(unittest.TestCase):
@@ -65,7 +66,7 @@ class CampiDelPc(unittest.TestCase):
         letti = set(re.findall(r'(?:testo|testoONull|intero|optBoolean|percentuale|testi|oggetti|titoli|optJSONObject|opt|has)\("(\w+)"\)',
                                (APP / "Dati.kt").read_text(encoding="utf-8")))
         self.assertGreater(len(letti), 40)
-        self.assertEqual([k for k in sorted(letti) if f'"{k}"' not in SERVER + PAGINE and f"{k}=" not in SERVER + PAGINE], [])
+        self.assertEqual([k for k in sorted(letti) if f'"{k}"' not in SERVER + PAGINE + PLAYER and f"{k}=" not in SERVER + PAGINE + PLAYER], [])
 
 
 class PassaggioAlleWeb(unittest.TestCase):
@@ -97,7 +98,7 @@ class PassaggioAlleWeb(unittest.TestCase):
     def test_solo_la_schermata_nativa_si_apre_da_fuori(self):
         ns = "{http://schemas.android.com/apk/res/android}"
         attivita = {a.get(ns + "name"): a for a in ET.parse(ANDROID / "main" / "AndroidManifest.xml").getroot().iter("activity")}
-        self.assertEqual({n: a.get(ns + "exported") for n, a in attivita.items()}, {".AppActivity": "true", ".MainActivity": "false"})
+        self.assertEqual({n: a.get(ns + "exported") for n, a in attivita.items()}, {".AppActivity": "true", ".MainActivity": "false", ".PlayerActivity": "false"})
 
 
 class TestiNelleDueLingue(unittest.TestCase):

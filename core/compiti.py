@@ -523,9 +523,10 @@ def avvia_raccolta_automatica(app, primo_s=90):
 def _player_protegge_riposo(app):
     """Check live player sessions, including PiP and the existing short-pause grace."""
     try:
+        from core import riprese
         ui = getattr(app, "ui", None)
         player = getattr(ui, "_player", None)
-        return player is not None and player.in_uso()
+        return player is not None and player.in_uso() or riprese.in_uso()
     except Exception:
         logging.debug("stato player per il riposo", exc_info=True)
         return True  # Unknown player state must not authorize automatic sleep.

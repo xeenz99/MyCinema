@@ -15,6 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = sys.argv[1] if len(sys.argv) > 1 else "risultati"
 os.makedirs(USCITA, exist_ok=True)
 esiti = []
+# In the mandatory suite ntfy, TVmaze and the rejected TMDB key are local; the real ones run in servizi-esterni.yml.
+SIMULATI = None
+if os.environ.get("MYCINEMA_SERVIZI_SIMULATI") == "1":
+    from prove.servizi_simulati import Servizi
+    SIMULATI = Servizi().__enter__()
 
 
 def _server_esterno_giu(exc):
@@ -32,6 +37,8 @@ def _server_esterno_giu(exc):
 
 
 def prova(nome):
+    usa_simulati = any(x in nome for x in ("TVmaze", "ntfy"))
+
     def deco(fn):
         inizio = time.time()
         try:
@@ -39,7 +46,7 @@ def prova(nome):
             esiti.append({"prova": nome, "esito": "OK", "dettaglio": dettaglio, "secondi": round(time.time() - inizio, 1)})
             print(f"OK      {nome}: {dettaglio}")
         except Exception as exc:
-            if _server_esterno_giu(exc):   # non è colpa del programma: la prova si salta, non fallisce
+            if _server_esterno_giu(exc) and not (SIMULATI and usa_simulati):   # non è colpa del programma: la prova si salta, non fallisce
                 esiti.append({"prova": nome, "esito": "SALTATA", "dettaglio": f"server esterno non raggiungibile: {exc}"})
                 print(f"SALTATA {nome}: server esterno non raggiungibile ({exc})")
                 return fn
@@ -149,6 +156,8 @@ def _():
     assert film and film[0][0] == "Inception", film
     recenti, arrivo = media.uscite(analisi)
     consigli = media.consigliati(analisi)
+    if SIMULATI:
+        assert [c["info"]["nome"] for c in consigli] == ["Synthetic Drama"], consigli
     return {"serie": [(s["nome"], s["mancanti"], s["info"].get("stato")) for s in analisi],
             "consigli": [c["info"]["nome"] for c in consigli[:8]], "arrivo": len(arrivo)}
 
@@ -164,7 +173,7 @@ def _():
         p = os.path.join(d, *rel.split("/"))
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "wb").close()
-    # Questa prova esercita TVmaze reale. La chiave fittizia della migrazione non è una configurazione.
+    # Questa prova esercita TVmaze (locale o reale). La chiave fittizia della migrazione non è una configurazione.
     with patch.object(tmdb, "attivo", return_value=False):
         stati = {v["originale"]: (v["stato"], v["motivo"]) for v in media.verifica_nomi(d)}
         m = media.mappa_sicura(d, rels)
@@ -726,6 +735,13 @@ def _():
     assert "Riepilogo Prova" in testo, testo
     return {"notifiche": [x[1] for x in inviate], "riepilogo": testo}
 
+if SIMULATI:
+    SIMULATI.__exit__()
+    if SIMULATI.sconosciute:
+        esiti.append({"prova": "servizi simulati", "esito": "ERRORE",
+                      "dettaglio": f"richieste non previste: {SIMULATI.sconosciute[:5]}"})
+        print("ERRORE  servizi simulati:", SIMULATI.sconosciute[:5])
+print("piu' lente:", sorted(((e.get("secondi", 0), e["prova"][:60]) for e in esiti), reverse=True)[:6])
 with open(os.path.join(USCITA, "prove.json"), "w", encoding="utf-8") as f:
     json.dump(esiti, f, indent=2, ensure_ascii=False, default=str)
 errori = [e for e in esiti if e["esito"] == "ERRORE"]

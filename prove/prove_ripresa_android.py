@@ -270,6 +270,20 @@ class ProveRipresaAndroid(unittest.TestCase):
         self.assertEqual(result["copiati_info"], [])
         self.assertIn("prova.bin", self.registro)
 
+    def test_only_owned_present_files_may_be_overwritten(self):
+        # Ownership chooses the command: guarded replacement for our file, never-overwrite otherwise.
+        def pubblicazione():
+            [comando] = [c for c in self.comandi if "mv " in c]
+            return ("sha256sum" in comando and "mv -f" in comando, "mv -n" in comando)
+        self.assertEqual(self.avvia()["copiati"], 1)
+        self.assertEqual(pubblicazione(), (False, True))
+        self.comandi.clear()
+        self.remoti["prova.bin"] = 4
+        self.impronte["prova.bin"] = self.hash
+        self.registro.add("prova.bin")
+        self.assertEqual(self.avvia()["copiati"], 1)
+        self.assertEqual(pubblicazione(), (True, False))
+
     def test_delete_communication_error_preserves_registry(self):
         self.remoti["vecchio.bin"] = 8
         self.impronte["vecchio.bin"] = self.hash

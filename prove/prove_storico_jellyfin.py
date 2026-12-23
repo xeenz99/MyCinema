@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from core import identificazioni, streaming, visti
+from prove.difetti_noti import difetto_noto
 
 
 def episodio(id_item, visto):
@@ -182,7 +183,14 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertEqual(tolti, int(anno == 2008))
                 self.assertEqual(k in dati["film"], anno != 2008)
 
-    def test_f25_04_snapshot_ripristinato_diagnostica(self):
+    @difetto_noto("F25.04")
+    def test_f25_04_snapshot_ripristinato_conserva_la_visione(self):
+        self._snapshot_ripristinato(conserva=True)
+
+    def test_f25_04_snapshot_contraddittorio_conserva_la_visione(self):
+        self._snapshot_ripristinato(conserva=False)
+
+    def _snapshot_ripristinato(self, conserva):
         # A non-watched inventory may mean rollback or intentional unwatch.
         from copy import deepcopy
         from core import catalogo
@@ -195,8 +203,8 @@ class ProveStoricoJellyfin(unittest.TestCase):
                     "posizione_s": 900}]}
         with patch.object(visti, "carica", return_value=deepcopy(storico)) as carica, patch.object(visti, "salva") as salva:
             visti.unisci_jellyfin(vecchio)
-            print("F25.04 restored snapshot: confirmed completion retained=",
-                  k in carica.return_value["film"], "writes=", salva.call_count, flush=True)
+            if conserva:
+                self.assertIn(k, carica.return_value["film"])
             self.assertEqual(storico["film"][k]["data"], "2026-12-22T09:00:00Z")
         # Conflicting positive/negative inventory must preserve confirmed viewing.
         with patch.object(visti, "carica", return_value=deepcopy(storico)) as carica, patch.object(visti, "salva"):

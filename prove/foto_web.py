@@ -21,19 +21,21 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USCITA = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "schermate_web")
 os.makedirs(USCITA, exist_ok=True)
 PARTE = os.environ.get("MYCINEMA_PARTE_WEB", "tutto")
-from prove.unisci_foto_web import GRUPPI_SCHERMATE, verifica_gruppo_schermate, GRUPPI_RESPONSIVE, verifica_gruppo_responsive  # noqa: E402
-GRUPPO = PARTE if PARTE in GRUPPI_SCHERMATE else None
+from prove.unisci_foto_web import GRUPPI_SCHERMATE, PARTI_SCHERMATE, verifica_gruppo_schermate, GRUPPI_RESPONSIVE, verifica_gruppo_responsive  # noqa: E402
+# One mandatory CI part runs several page groups after a single setup.
+ATTIVI = frozenset(PARTI_SCHERMATE.get(PARTE, (PARTE,)))
+GRUPPI = tuple(g for g in GRUPPI_SCHERMATE if g in ATTIVI)
 RESP_GROUP = PARTE.removeprefix("responsive-") if PARTE.startswith("responsive-") else None
 if RESP_GROUP is not None and RESP_GROUP not in GRUPPI_RESPONSIVE:
     raise SystemExit("Gruppo responsive non valido")
-if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native", "mutation-collection") and GRUPPO is None and RESP_GROUP is None:
+if PARTE not in ("tutto", "schermate", "390", "412", "player", "pagine", "native", "mutation-collection") and not GRUPPI and RESP_GROUP is None:
     raise SystemExit("Parte delle prove web non valida")
 FOTO = PARTE in ("tutto", "schermate", "pagine")
 def foto_gruppo(nome):
-    return FOTO or (GRUPPO is not None and nome in GRUPPI_SCHERMATE[GRUPPO])
+    return FOTO or any(nome in GRUPPI_SCHERMATE[g] for g in GRUPPI)
 
-FOTO_NATIVE = FOTO or PARTE == "native"
-FOTO_PLAYER = PARTE in ("tutto", "schermate", "player")
+FOTO_NATIVE = FOTO or "native" in ATTIVI
+FOTO_PLAYER = PARTE in ("tutto", "schermate") or "player" in ATTIVI
 MISURE_PLAYER = PARTE in ("tutto", "390", "player")
 INIZIO_PROVE = time.monotonic()
 MISURE = PARTE in ("tutto", "390", "412") or RESP_GROUP is not None
@@ -1689,7 +1691,7 @@ def verifica_chiavi_impostazioni_nel_blocco():
 
 print("browser:", edge)
 
-if FOTO or GRUPPO in ("home", "catalogo"):
+if FOTO or {"home", "catalogo"} & ATTIVI:
     # Prova JS reale nel browser: chip link, filtri con dati finti e normalizzazione accenti/maiuscole.
     url_test_generi = base.split("#", 1)[0] + "&prova_generi=1#/home"
     cmd_test_generi = [edge, "--headless=new", "--no-sandbox", "--disable-gpu",
@@ -1722,7 +1724,7 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("29_genere_dramma", "#/genere/Dramma")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
-if FOTO or GRUPPO:
+if FOTO or GRUPPI:
     for nome, hash_ in pagine:
         if not foto_gruppo(nome):
             continue
@@ -1743,7 +1745,7 @@ if FOTO or GRUPPO:
     # Measure real desktop detail layout, including an online-only title.
     for nome, hash_ in (("serie", f"#/serie/{sid}"), ("film", f"#/film/{fid}"),
                         ("non_posseduto", "#/titolo/serie-4")):
-        if not FOTO and GRUPPO != "schede":
+        if not FOTO and "schede" not in ATTIVI:
             continue
         url = base.split("#", 1)[0] + "&misura=1" + hash_
         with tempfile.TemporaryDirectory(prefix="mycinema-scheda-") as profilo:
@@ -1798,7 +1800,7 @@ if FOTO or GRUPPO:
         print(nome, os.path.exists(dest), errori_js[:5])
 
 
-    if FOTO or GRUPPO in ("impostazioni", "tv"):
+    if FOTO or {"impostazioni", "tv"} & ATTIVI:
         # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
         with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
             impostazioni_tema = json.loads(r.read())
@@ -2026,6 +2028,8 @@ if MISURE_PLAYER:
     if not match:
         raise SystemExit("Misura responsive player assente")
     misura_player = json.loads(html.unescape(match.group(1)))
+    if misura_player.get("errore"):   # not measured is not a layout defect: keep the phase
+        raise SystemExit(f"Player a 390 px non misurato: {misura_player}")
     esiti["responsive_player_390"] = misura_player
     problemi_player = []
     if misura_player["overflowOrizzontale"]: problemi_player.append("overflow orizzontale")
@@ -2460,8 +2464,8 @@ if FOTO_NATIVE and sys.platform == "win32":
     if mancanti:
         raise SystemExit("Verifica finestra desktop non superata: " + ", ".join(mancanti))
 
-if GRUPPO:
-    verifica_gruppo_schermate(esiti, GRUPPO)
+if GRUPPI:
+    verifica_gruppo_schermate(esiti, *GRUPPI)
 if FOTO_PLAYER:
     verifica_player_js(esiti)
 print(f"Durata prove web {PARTE}: {time.monotonic() - INIZIO_PROVE:.3f}s")

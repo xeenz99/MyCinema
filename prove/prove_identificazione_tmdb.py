@@ -10,6 +10,7 @@ from unittest.mock import patch
 from core import archivio, catalogo, identificazioni, media, rinomina_identificazione as nomi, streaming, tmdb, visti
 from core.ui_web import Dati
 from core.ui_web_pagine import Pagine
+from prove.difetti_noti import difetto_noto
 
 
 class ProveIdentificazione(unittest.TestCase):
@@ -522,6 +523,14 @@ class ProveIdentificazione(unittest.TestCase):
 
 
     def test_hulk_post_collection_approval_and_jellyfin_history(self):
+        self._hulk_dopo_approvazione()
+
+    @difetto_noto("CK26.01")
+    def test_hulk_post_collection_approval_single_card_with_history(self):
+        ex, breve = self._hulk_dopo_approvazione()
+        self.assertEqual((ex, breve["visto"], bool(breve["poster"])), ([], True, True))
+
+    def _hulk_dopo_approvazione(self):
         # Post-approval snapshot: Collection approval alone is not a TMDB ID.
         # Keep a real synthetic file, but never access the owner's library.
         import copy
@@ -561,14 +570,10 @@ class ProveIdentificazione(unittest.TestCase):
                 canonico, 2008, {"id": 1001, "immagine": poster})
             breve = dati._film_breve(*locale, {}, storia)
             ex = dati._non_piu_sul_pc(a, [], {}, storia)["film"]
-            # Desired-state reproduction for the ordinary correction: do not
-            # encode the observed duplicate as expected behaviour.
-            print("Hulk unverified approval:",
-                  {"single_card": not ex, "watched": breve["visto"],
-                   "poster": bool(breve["poster"]), "local_file": percorso.is_file()})
             self.assertEqual(dati._trova_film(prima["id"]), locale)
             self.assertTrue(visti.film_visto(storia, canonico))
             self.assertEqual(percorso.read_bytes(), b"synthetic film bytes")
+        return ex, breve
 
     def test_hulk_verified_path_keeps_poster_history_and_distinct_film(self):
         import copy

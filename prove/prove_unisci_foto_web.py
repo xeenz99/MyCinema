@@ -125,6 +125,40 @@ class ProveUnioneFotoWeb(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verifica_gruppo_responsive({"responsive_mobile": measures}, group)
 
+    def test_parti_parallele_equivalgono_al_giro_unico(self):
+        from prove.unisci_foto_web import CONTROLLI_PARTI, PARTI_SCHERMATE, componi_schermate
+        assegnati = [g for gruppi in PARTI_SCHERMATE.values() for g in gruppi]
+        self.assertEqual(sorted(assegnati), sorted([*GRUPPI_SCHERMATE, "player", "native"]))
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/prove.yml").read_text(encoding="utf-8")
+        self.assertIn(f'parte: [{", ".join(PARTI_SCHERMATE)}, "390", "412"]', workflow)
+        intero = self.leggi("schermate")
+
+        def scrivi():
+            for parte, gruppi in PARTI_SCHERMATE.items():
+                dati = {k: intero.get(k, True) for k in CONTROLLI_PARTI[parte]}
+                dati["errori_js"] = {n: [] for g in gruppi for n in GRUPPI_SCHERMATE.get(g, ())}
+                self.scrivi(parte, dati)
+        scrivi()
+        (self.cartella / "risposte-schermate.json").unlink()
+        self.assertEqual(componi_schermate(self.leggi)["errori_js"], intero["errori_js"])
+        unisci(self.cartella, True)
+        for parte in PARTI_SCHERMATE:
+            pagina = next(iter(self.leggi(parte)["errori_js"]))
+            rotture = [lambda d: d["errori_js"].pop(pagina), lambda d: d["errori_js"].update(estranea=[]),
+                       lambda d: d["errori_js"].update({pagina: ["Uncaught"]}),
+                       *(lambda d, k=k: d.pop(k) for k in CONTROLLI_PARTI[parte])]
+            for rompi in rotture:
+                dati = self.leggi(parte)
+                rompi(dati)
+                self.scrivi(parte, dati)
+                with self.assertRaises(ValueError):
+                    unisci(self.cartella, True)
+                scrivi()
+            (self.cartella / f"risposte-{parte}.json").unlink()
+            with self.assertRaises(FileNotFoundError):
+                unisci(self.cartella, True)
+            scrivi()
+
     def test_gruppi_coprono_inventario_senza_duplicati(self):
         nomi = [n for gruppo in GRUPPI_SCHERMATE.values() for n in gruppo]
         self.assertEqual(len(nomi), 41)

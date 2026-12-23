@@ -88,7 +88,8 @@ jobs:
             const partenze = new Set(['1.7.9', stabile.tag_name.slice(1),
               beta.tag_name.slice(1), ultimaProva.tag_name.slice(1)])
             partenze.delete('1.7.3') // Covered by the installer/windows job.
-            const obbligatori = ['piano', 'windows', 'giro', 'web (schermate)',
+            const obbligatori = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro',
+              'web (impostazioni-tv)', 'web (pagine-player)', 'web (strumenti-finestra)',
               'web (390)', 'web (412)', 'risultati', 'android / apk', 'installer / windows',
               ...[...partenze].map(v => 'installer / Aggiornamento dalla ' + v)]
             const nomiPacchetti = ['MyCinema-Installer', 'MyCinema-Android']

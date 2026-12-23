@@ -103,8 +103,16 @@ _registra(ANDROID, "core/telefono_scelta.py")
 _registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",
     "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py")
 _registra(DATI | {"collection", "lifecycle"},
-    "prove/prove_raccolta.py", "core/raccolta.py")
+    "prove/prove_raccolta.py", "core/raccolta.py", "core/qualita.py", "prove/prove_qualita.py",
+    "core/analisi_video.py")
+_registra(LIBRERIA, "core/controllo_file.py")
+_registra(STORICO | GRAFICA | {"collection"}, "prove/prove_callback_errori.py")
+# Every open defect must stay visible in the runs that could fix it or hide it.
+_registra(LIBRERIA, "prove/difetti_noti.py", "prove/prove_difetti_beta26.py")
 _registra(set(), "prove/prove_sintassi.py", "prove/prove_selettore_sviluppo.py",
+    "prove/prove_servizi_simulati.py", "prove/prove_selettore_visuale.py", "prove/prove_confronta_foto_web.py",
+    "prove/prove_gate_pubblicazione.py", "prove/audit_deduplicazione.py", "prove/audit_mutazioni_selettore.py",
+    "prove/audit_mutazioni.py", "prove/confronta_foto_web.py", "prove/selettore_visuale.py",
     "core/diagnostica.py", "prove/prove_diagnostica.py", "core/monitor_risorse.py",
     "prove/prove_monitor_risorse.py", "core/analisi_spazio.py", "prove/prove_analisi_spazio.py",
     "prove/prove_centro_controllo.py")

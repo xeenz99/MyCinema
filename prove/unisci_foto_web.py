@@ -70,6 +70,20 @@ GRUPPI_SCHERMATE = {
 }
 
 
+# Mandatory parallel CI parts. Together they must own every group exactly once.
+PARTI_SCHERMATE = {
+    "impostazioni-tv": ("impostazioni", "tv"),
+    "pagine-player": ("home", "catalogo", "schede", "player"),
+    "strumenti-finestra": ("strumenti", "calendario_ricerca", "native"),
+}
+# Checks outside the page inventory: a lost one must stop the merge.
+CONTROLLI_PARTI = {
+    "impostazioni-tv": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco", "impostazioni_dom"),
+    "pagine-player": ("prova_js_generi", "schede_desktop", "player_screenshot"),
+    "strumenti-finestra": ("finestra_vera",),
+}
+
+
 GRUPPI_RESPONSIVE = {
     gruppo: tuple(n for n in nomi if n in PAGINE_RESPONSIVE)
     + (("30_serie_lunga",) if gruppo == "schede" else ())
@@ -90,11 +104,11 @@ def verifica_gruppo_responsive(report, gruppo):
             raise ValueError(f"Invalid responsive measure: {key}")
 
 
-def verifica_gruppo_schermate(foto, gruppo):
-    attese = set(GRUPPI_SCHERMATE[gruppo])
+def verifica_gruppo_schermate(foto, *gruppi):
+    attese = {n for gruppo in gruppi for n in GRUPPI_SCHERMATE[gruppo]}
     presenti = foto.get("errori_js", {})
     if set(presenti) != attese or any(not isinstance(v, list) or v for v in presenti.values()):
-        raise ValueError(f"Schermate o controlli JS non validi: {gruppo}")
+        raise ValueError(f"Schermate o controlli JS non validi: {', '.join(gruppi)}")
 
 
 def verifica_schermate_js(foto, includi_player=True):
@@ -145,12 +159,30 @@ def errori_controlli_genere(dati):
     return errori
 
 
+def componi_schermate(leggi):
+    """Rebuild the complete report from the parallel parts; refuse missing, extra or repeated checks."""
+    foto = {"errori_js": {}}
+    for parte, gruppi in PARTI_SCHERMATE.items():
+        dati = leggi(parte)
+        verifica_gruppo_schermate(dati, *(g for g in gruppi if g in GRUPPI_SCHERMATE))
+        ripetute = foto["errori_js"].keys() & dati["errori_js"].keys()
+        if ripetute:
+            raise ValueError(f"Schermate ripetute: {sorted(ripetute)}")
+        foto["errori_js"].update(dati["errori_js"])
+        for chiave in CONTROLLI_PARTI[parte]:
+            if not dati.get(chiave):
+                raise ValueError(f"Controllo mancante: {parte}/{chiave}")
+            foto[chiave] = dati[chiave]
+    return foto
+
+
 def unisci(cartella, completa):
     cartella = Path(cartella)
     def leggi(parte):
         return json.loads((cartella / f"risposte-{parte}.json").read_text(encoding="utf-8"))
 
-    foto = leggi("schermate")
+    # "schermate" remains the opt-in single run; CI uses the parallel parts.
+    foto = leggi("schermate") if (cartella / "risposte-schermate.json").is_file() else componi_schermate(leggi)
     verifica_schermate_js(foto)
     for chiave in ("prova_js_generi", "tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"):
         if chiave not in foto:

@@ -172,13 +172,20 @@ class Prova:
         t.attendi("PIN sbagliato", "Wrong PIN", "wrong")
         t.scrivi("246810")
         t.tocca(TESTI["enter"], esatto=True)
-        t.attendi("Thor", secondi=60)
+        t.attendi("MyCinema", secondi=60, esatto=True)
+        t.attendi("Dark")
         t.foto("home")
+
+    def da_capo(self, elenco, titolo):
+        """Every step starts from a cold application, so one failure does not hide the next ones."""
+        adb("shell", "am", "force-stop", APP)
+        self.t.avvia()
+        self.t.tocca(TESTI[elenco], esatto=True, secondi=60)
+        self.t.tocca(titolo, esatto=True)
 
     def film(self):
         t = self.t
-        t.tocca(TESTI["movies"], esatto=True)
-        t.tocca("Thor")
+        self.da_capo("movies", "Thor")
         t.tocca(TESTI["watch"], esatto=True)
         t.in_riproduzione(12)
         t.foto("player")
@@ -187,6 +194,7 @@ class Prova:
 
     def ripresa(self, punto):
         t = self.t
+        self.da_capo("movies", "Thor")
         t.tocca(TESTI["resume_at"].split(" %")[0])
         dove = t.in_riproduzione(punto - 3)
         if dove > punto + 25:
@@ -199,32 +207,26 @@ class Prova:
 
     def serie(self):
         t = self.t
-        adb("shell", "am", "force-stop", APP)
-        t.avvia()
-        t.tocca(TESTI["series"], esatto=True, secondi=60)
-        t.tocca("Dark")
+        self.da_capo("series", "Dark")
         t.tocca("S01E04")
         t.in_riproduzione(5)
         t.indietro()
         t.attendi("S01E04")
         t.foto("serie")
-        t.indietro()
 
     def non_leggibile(self):
         """A file the phone cannot decode, without a converter: a clear message, never a crash or an endless wheel."""
         t = self.t
-        t.tocca(TESTI["movies"], esatto=True)
-        t.tocca("Iron Man 3")
+        self.da_capo("movies", "Iron Man 3")
         t.tocca(TESTI["watch"], TESTI["resume_at"].split(" %")[0])
         t.attendi(TESTI["retry"], secondi=60)
         t.foto("non-leggibile")
         t.indietro()
         t.attendi("Iron Man 3")
-        t.indietro()
 
     def scarica(self):
         t = self.t
-        t.tocca("Thor")
+        self.da_capo("movies", "Thor")
         t.tocca(TESTI["download"], esatto=True)
         t.attendi(TESTI["on_phone"], secondi=120, esatto=True)
         t.foto("scaricato")
@@ -252,26 +254,32 @@ class Prova:
         self.video_veri()
         self.accendi()
         adb("logcat", "-b", "crash", "-c")
-        punto = 0
+        punto, fallite = 0, []
         try:
             for nome, passo in (("connection and PIN", self.accesso), ("a movie played by the phone, point on the PC", self.film),
                                 ("resume and return to the app", lambda: self.ripresa(punto)), ("an episode", self.serie),
                                 ("a file the phone cannot read", self.non_leggibile), ("download", self.scarica),
                                 ("PC off, then in sync again", self.senza_pc)):
                 inizio = time.monotonic()
-                punto = passo() or punto
-                print(f"OK  {nome} ({time.monotonic() - inizio:.0f} s)", flush=True)
+                try:
+                    punto = passo() or punto
+                    print(f"OK  {nome} ({time.monotonic() - inizio:.0f} s)", flush=True)
+                except (Fallita, StopIteration) as e:
+                    print(f"FALLITA {nome}: {e!r}", flush=True)
+                    self.t.foto("fallita")
+                    fallite.append(nome)
+                    if passo == self.accesso:
+                        break
             guasti = adb("logcat", "-b", "crash", "-d")
             if APP in guasti:
-                raise Fallita("the app crashed")
-        except BaseException:
-            self.t.foto("alla-fine")
-            print(adb("logcat", "-b", "crash", "-d")[-6000:])
-            print(adb("shell", f"logcat -d --pid=$(pidof {APP}) | tail -60"))
-            raise
+                print("FALLITA: the app crashed\n" + guasti[-6000:])
+                fallite.append("crash")
+            if fallite:
+                print(adb("shell", "logcat -d -t 4000 | grep -iE 'mycinema|ExoPlayer|AndroidRuntime|DownloadManager' | tail -80"))
         finally:
             self.spegni()
+        return not fallite
 
 
 if __name__ == "__main__":
-    Prova(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "schermate_telefono").esegui()
+    sys.exit(0 if Prova(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "schermate_telefono").esegui() else 1)

@@ -304,7 +304,7 @@ jobs:
       fail-fast: false
       matrix:
         # Page groups are declared in prove/unisci_foto_web.py (PARTI_SCHERMATE).
-        parte: [impostazioni-tv, pagine-player, strumenti-finestra, "390", "412"]
+        parte: [impostazioni, pagine-player, strumenti-tv-finestra, "390", "412"]
     runs-on: windows-latest
     env:
       MYCINEMA_PARTE_WEB: ${{ matrix.parte }}
@@ -322,7 +322,7 @@ jobs:
       - run: python -m pip install -r requisiti.txt
       - name: Schermo più grande
         id: screen
-        if: needs.piano.outputs.screen == 'true' && matrix.parte == 'strumenti-finestra'
+        if: needs.piano.outputs.screen == 'true' && matrix.parte == 'strumenti-tv-finestra'
         continue-on-error: true
         run: python prove/schermo.py
       - name: Nuova grafica (schermate con Edge)

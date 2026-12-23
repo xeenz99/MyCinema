@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import (archivio, catalogo, da_vedere, identificazioni, impostazioni, media, pulizia_visti, qualita,  # noqa: E402
-                  raccolta, rollback, tmdb, visti)
+from core import (archivio, archivio_db, catalogo, da_vedere, identificazioni, impostazioni, media, pulizia_visti,  # noqa: E402
+                  qualita, raccolta, rollback, tmdb, visti)
 from core.ui_web import Dati  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 from prove.difetti_noti import DIFETTI, difetto_noto  # noqa: E402
@@ -33,8 +33,13 @@ class Base(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.radice = Path(temp.name)
+        self.addCleanup(self.chiudi_archivio)   # Windows cannot remove an open database
         self.applica(patch.dict(os.environ, {"LOCALAPPDATA": temp.name}))
         self.applica(patch.object(identificazioni, "_file", return_value=self.radice / "identita.json"))
+
+    def chiudi_archivio(self):
+        if archivio_db._percorso and Path(archivio_db._percorso).is_relative_to(self.radice):
+            archivio_db.chiudi()
 
     def applica(self, prova):
         self.addCleanup(prova.stop)

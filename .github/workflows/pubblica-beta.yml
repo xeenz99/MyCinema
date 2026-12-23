@@ -89,7 +89,7 @@ jobs:
               beta.tag_name.slice(1), ultimaProva.tag_name.slice(1)])
             partenze.delete('1.7.3') // Covered by the installer/windows job.
             const obbligatori = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro',
-              'web (impostazioni-tv)', 'web (pagine-player)', 'web (strumenti-finestra)',
+              'web (impostazioni)', 'web (pagine-player)', 'web (strumenti-tv-finestra)',
               'web (390)', 'web (412)', 'risultati', 'android / apk', 'installer / windows',
               ...[...partenze].map(v => 'installer / Aggiornamento dalla ' + v)]
             const nomiPacchetti = ['MyCinema-Installer', 'MyCinema-Android']

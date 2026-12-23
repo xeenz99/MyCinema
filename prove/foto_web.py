@@ -1800,7 +1800,7 @@ if FOTO or GRUPPI:
         print(nome, os.path.exists(dest), errori_js[:5])
 
 
-    if FOTO or {"impostazioni", "tv"} & ATTIVI:
+    if FOTO or "impostazioni" in ATTIVI or PARTE == "tv":   # once per run, not in every part
         # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
         with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
             impostazioni_tema = json.loads(r.read())

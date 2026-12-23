@@ -23,8 +23,8 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'))
 const sha = 'a'.repeat(40)
 const branch = 'hardening/stabilita-1.7.x'
 const repository = {id: 42, full_name: 'owner/MyCinema'}
-const full = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro', 'web (impostazioni-tv)',
-  'web (pagine-player)', 'web (strumenti-finestra)', 'web (390)',
+const full = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro', 'web (impostazioni)',
+  'web (pagine-player)', 'web (strumenti-tv-finestra)', 'web (390)',
   'web (412)', 'risultati', 'android / apk', 'installer / windows',
   'installer / Aggiornamento dalla 1.7.9',
   'installer / Aggiornamento dalla 1.7.14',
@@ -135,8 +135,8 @@ class ProveGatePubblicazione(unittest.TestCase):
             {"manual": {"head_repository": {"id": 99}}},
             {"missingJob": "installer / Aggiornamento dalla 1.7.14"},
             {"missingJob": "android / apk"},
-            *({"missingJob": name} for name in ("funzioni", "sicurezza", "web (impostazioni-tv)",
-                                                "web (pagine-player)", "web (strumenti-finestra)")),
+            *({"missingJob": name} for name in ("funzioni", "sicurezza", "web (impostazioni)",
+                                                "web (pagine-player)", "web (strumenti-tv-finestra)")),
             {"badJob": "installer / Aggiornamento dalla 1.8.0-beta.21"},
             {"rc": True, "missingRC": True},
             {"missingArtifact": "MyCinema-Android"},

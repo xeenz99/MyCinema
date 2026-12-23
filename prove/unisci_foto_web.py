@@ -72,15 +72,15 @@ GRUPPI_SCHERMATE = {
 
 # Mandatory parallel CI parts. Together they must own every group exactly once.
 PARTI_SCHERMATE = {
-    "impostazioni-tv": ("impostazioni", "tv"),
+    "impostazioni": ("impostazioni",),
     "pagine-player": ("home", "catalogo", "schede", "player"),
-    "strumenti-finestra": ("strumenti", "calendario_ricerca", "native"),
+    "strumenti-tv-finestra": ("strumenti", "calendario_ricerca", "tv", "native"),
 }
 # Checks outside the page inventory: a lost one must stop the merge.
 CONTROLLI_PARTI = {
-    "impostazioni-tv": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco", "impostazioni_dom"),
+    "impostazioni": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco", "impostazioni_dom"),
     "pagine-player": ("prova_js_generi", "schede_desktop", "player_screenshot"),
-    "strumenti-finestra": ("finestra_vera",),
+    "strumenti-tv-finestra": ("finestra_vera",),
 }
 
 

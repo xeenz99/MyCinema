@@ -13,6 +13,7 @@ import json
 import os
 import random
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -35,6 +36,10 @@ def _servi(modo):
     """Child process: the real server on a small library shaped like the owner's one, without any network."""
     casa = os.environ.get("MYCINEMA_PROVA_CASA") or tempfile.mkdtemp()   # kept between two starts by the phone test
     os.environ["LOCALAPPDATA"] = casa
+    blocchi = os.environ.get("MYCINEMA_ORDINE_BLOCCHI") == "1"
+    if blocchi:   # before any lock of the program exists
+        from prove import ordine_blocchi
+        ordine_blocchi.installa()
     import datetime as dt
     import threading
     from types import SimpleNamespace
@@ -102,8 +107,13 @@ def _servi(modo):
                                                              "ordina", "titoli", "ordina_pc")})
     app.telefono = lambda: telefono
     app.ui = srv = ui_web.Server(app).avvia()
+    import faulthandler   # a server that stops answering can be asked where it is
+    if hasattr(faulthandler, "register"):
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
     print(json.dumps({"base": f"http://127.0.0.1:{srv.porta}/?t={srv.chiave}"}), flush=True)
     sys.stdin.read()   # the parent closes the pipe when it has finished
+    if blocchi:
+        print(json.dumps({"incroci": ordine_blocchi.incroci(), "coppie": len(ordine_blocchi.archi), "racconto": ordine_blocchi.racconto()}), flush=True)
     os._exit(0)
 
 

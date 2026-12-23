@@ -100,12 +100,12 @@ def registra(voci, dispositivo=""):
 
 
 def di(voce):
-    with _blocco:
+    with profili.mantieni_attivo(), _blocco:   # sempre prima il profilo: al contrario due richieste insieme fermano il server
         return _carica().get(chiave(voce))
 
 
 def tutte():
-    with _blocco:
+    with profili.mantieni_attivo(), _blocco:
         return _carica()
 
 

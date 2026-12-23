@@ -9,6 +9,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Test coverage of `core/` measured locally (Linux: unit tests, scripts, web pages; Windows-only code not counted): 69% before, about 79% after the new modules (`prove_pulizia_regole`, `prove_notte_e_guardiano`, `prove_jellyfin_simulato`, `prove_azioni_pagine`, `prove_raccolta_dal_vivo`, `prove_telefono_copia`, `prove_controllo_file`, `prove_sottotitoli_scaricati`). Still low by nature: window, Windows credentials, startup, graphics card.
 - Defects found by the new tests and corrected: audio repair could overwrite another file and leave the original renamed; an unreadable file was reported as "without subtitles"; the resume point of a downloaded copy; the APK number depended on the workflow; the PIN session on old Android.
 - Samsung TV app added the same day (owner request, same release): `docs/APP_TV.md`. The publication job also attaches the TV zip, built from the tagged commit; gates unchanged.
+- Server hang found by the phone run of 23 Dec (51404996901) and fixed: resume points took their lock before the profile one, the opposite of the writes, so two requests together could stop the PC server until a restart. Only in the unreleased beta.28/29 code. `prove/prove_blocchi.py` records the order of every lock and asks from eight clients together. Installers built before this fix are not valid candidates.
 - Next: complete run, owner check and approval, tag `v1.8.0-beta.29`; then the iPhone.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)

@@ -24,6 +24,14 @@ def limite_telefono(app):
     return VELOCITA_TELEFONO if getattr(app, "guardando", False) else None
 
 
+VELOCITA_BACKUP = 8 * 1024 * 1024   # backup chiesto da te mentre guardi o giochi (byte/s)
+
+
+def limite_backup(app):
+    """Velocità massima del backup adesso (None = piena): si adatta se cominci o smetti di guardare."""
+    return VELOCITA_BACKUP if getattr(app, "guardando", False) or getattr(app, "gioco", False) else None
+
+
 BLOCCATO_DOPO_S = 90 * 60   # diagnostic threshold, never an ownership timeout
 _prenotazione = threading.Lock()
 _titolare = None
@@ -62,13 +70,13 @@ def occupato(app=None, ignora=""):
         return _motivo(app, ignora)
 
 
-def _motivo(app, ignora):
-    if app is not None and getattr(app, "guardando", False) and (
+def _motivo(app, ignora, manuale=False):
+    if not manuale and app is not None and getattr(app, "guardando", False) and (
             ignora.startswith(("Backup", "Jellyfin: controllo", "Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
         return "stai guardando qualcosa"
     # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
     # (backup, sigle, aggiornamenti) aspetta che hai finito
-    if app is not None and getattr(app, "gioco", False) and not ignora.startswith(("Raccolta", "Telefono")):
+    if not manuale and app is not None and getattr(app, "gioco", False) and not ignora.startswith(("Raccolta", "Telefono")):
         return "c'è un gioco a schermo intero"
     for testo in lavori_pesanti():
         if not (ignora and testo.startswith(ignora)):
@@ -87,29 +95,41 @@ def _motivo(app, ignora):
     return ""
 
 
+def _quanto_manca(motivo):
+    """« (ancora circa 3 min)» se il lavoro in corso dice a che punto è, altrimenti niente: mai una stima inventata."""
+    import time
+    for v in attivita.adesso()[0]:
+        f = v.get("frazione")
+        if v["testo"] == motivo and f and 0.05 <= f < 1:
+            return f" (ancora circa {attivita.durata(max(1, (time.time() - v['inizio']) * (1 - f) / f))})"
+    return ""
+
+
 class Occupato(OSError):
     """Admission refused; the operation did not start."""
 
 
 @contextlib.contextmanager
-def lavoro(testo, app=None, stop=None):
+def lavoro(testo, app=None, stop=None, manuale=False):
     """Atomically admit one heavy operation; release only on worker exit.
 
     Call in the executing worker, not before scheduling it. No waiting with
     a UI lock held and no same-label or inactivity-based ownership bypass.
+    manuale: the user asked for it now, so playback or a game is not a reason
+    to refuse; the caller must limit its own speed. Exclusivity still applies.
     """
     global _titolare
     with _prenotazione:
         if stop is not None and stop.is_set():
             raise InterruptedError("Lavoro interrotto")
-        motivo = _titolare or _motivo(app, testo)
+        motivo = _titolare or _motivo(app, testo, manuale)
         if not motivo:
             # Also respect any legacy activity registration, including stale
             # entries; lack of progress does not prove that I/O has stopped.
             motivo = next((v["testo"] for v in attivita.adesso()[0]
                            if v["testo"].startswith(PESANTI)), "")
         if motivo:
-            raise Occupato("Riprova più tardi: " + motivo)
+            raise Occupato("Riprova più tardi: " + motivo + _quanto_manca(motivo))
         _titolare = testo
     try:
         if stop is not None and stop.is_set():

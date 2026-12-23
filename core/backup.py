@@ -97,7 +97,49 @@ def indipendenza_fisica(origine, copia):
 ATTESA_DB_S = 30   # quanto aspetto un database occupato da un altro programma prima di rinunciare
 
 
-def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None):
+class _Ritmo:
+    """Copia più piano quando limite() dà una velocità (byte/s): si ricontrolla a ogni blocco.
+
+    Regola la nostra velocità invece della priorità di Windows, che lasciava il backup fermo per ore."""
+    BLOCCO = 256 * 1024
+    LAVORO_DB_S = 0.05
+
+    def __init__(self, limite, stop=None):
+        self.limite, self.stop, self._da = limite, stop, None
+
+    def _attendi(self, secondi):
+        while secondi > 0 and not (self.stop is not None and self.stop.is_set()):
+            passo = min(0.25, secondi)
+            time.sleep(passo)
+            secondi -= passo
+
+    def copia(self, da, a):
+        with open(da, "rb") as sorgente, open(a, "wb") as dest:
+            while True:
+                inizio = time.monotonic()
+                blocco = sorgente.read(self.BLOCCO)
+                if not blocco:
+                    break
+                dest.write(blocco)
+                massimo = self.limite()
+                if massimo:
+                    self._attendi(len(blocco) / massimo - (time.monotonic() - inizio))
+                if self.stop is not None and self.stop.is_set():
+                    raise InterruptedError("Backup interrotto durante la copia di un file.")
+        shutil.copystat(da, a)
+
+    def database(self):
+        """Dentro VACUUM INTO non si contano i byte: si lavora metà del tempo."""
+        ora = time.monotonic()
+        if self._da is None:
+            self._da = ora
+        elif ora - self._da >= self.LAVORO_DB_S:
+            if self.limite():
+                self._attendi(min(0.5, ora - self._da))
+            self._da = time.monotonic()
+
+
+def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None, ritmo=None):
     """Copia coerente di un database SQLite, anche se è aperto da un altro programma.
 
     Non usa Connection.backup(): se il database resta occupato (Jellyfin che scrive mentre guardi, o un'altra
@@ -131,13 +173,20 @@ def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None):
         return
     sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
 
+    # Con il WAL (Jellyfin e MyCinema) chi legge non blocca chi scrive. Con un altro journal una lettura più lunga
+    # terrebbe fermo Jellyfin proprio mentre guardi: lì la copia resta veloce.
+    if ritmo is not None and sorgente.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+        ritmo = None
+
     def interrompi_se_richiesto():
+        if ritmo is not None:
+            ritmo.database()
         return 1 if stop is not None and stop.is_set() else 0
 
     try:
         # Il timeout SQLite gestisce i lock; il progress handler permette invece
         # di rispettare stop/scadenza anche durante VACUUM INTO su DB molto grandi.
-        if stop is not None:
+        if stop is not None or ritmo is not None:
             sorgente.set_progress_handler(interrompi_se_richiesto, 1000)
         sorgente.execute("VACUUM INTO ?", (a,))
     except sqlite3.OperationalError as exc:
@@ -156,7 +205,7 @@ def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None):
         sorgente.close()
 
 
-def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None, copiato=None):
+def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None, copiato=None, ritmo=None):
     """Copia una cartella. Gli errori vengono raccolti per impedire backup falsamente completi."""
     errori = errori if errori is not None else []
     if not os.path.isdir(da):
@@ -198,7 +247,9 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None,
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             try:
                 if nome.lower().endswith(".db"):
-                    _copia_db(src, dst, stop=stop)
+                    _copia_db(src, dst, stop=stop, ritmo=ritmo)
+                elif ritmo is not None:
+                    ritmo.copia(src, dst)
                 else:
                     shutil.copy2(src, dst)
                 n += 1
@@ -409,13 +460,15 @@ def _mb(byte):
 
 
 def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
-         avanzamento=None, per_pubblicazione=False):
+         avanzamento=None, per_pubblicazione=False, limite=None):
     """Fa un backup adesso. Le copie pre-beta sono verificate e fuori rotazione.
     scadenza: secondi oltre i quali il backup si interrompe da solo (i backup precedenti restano intatti).
-    avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo»."""
+    avanzamento: funzione (frazione 0–1, testo) chiamata mentre copia, per la barra in «Cosa sta facendo».
+    limite: funzione che dà la velocità massima in byte/s adesso (None = piena)."""
     iniziato = time.perf_counter()
     if scadenza:
         stop = _StopConScadenza(stop, scadenza)
+    ritmo = _Ritmo(limite, stop) if limite is not None else None
     base = destinazione()
     if not base:
         raise RuntimeError("scegli prima dove salvare il backup")
@@ -474,7 +527,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                 av = None   # senza stima niente barra, il backup va avanti lo stesso
         copiato = av.file if av else None
         n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
-                            SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato)
+                            SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato, ritmo=ritmo)
         verifica_stop()
         log(f"Backup di MyCinema: {n} file")
         j = jellyfin_sorgente
@@ -484,7 +537,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                 verifica_stop()
                 if os.path.isdir(os.path.join(j, sotto)):
                     nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
-                                           errori=errori, stop=stop, copiato=copiato)
+                                           errori=errori, stop=stop, copiato=copiato, ritmo=ritmo)
                     verifica_stop()
             dati = os.path.join(j, "data")
             if os.path.isdir(dati):
@@ -493,7 +546,8 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                     if nome_db.lower().endswith(".db"):
                         os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
                         try:
-                            _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop)
+                            _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop,
+                                      ritmo=ritmo)
                             verifica_stop()
                             nj += 1
                             if copiato:
@@ -582,7 +636,7 @@ def _registra_esito(esito, errore=""):
 
 
 def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_diverso=False, scadenza=None,
-        avanzamento=None):
+        avanzamento=None, limite=None):
     """Esegue il backup e conserva l'esito dell'ultimo tentativo."""
     iniziato = time.perf_counter()
     logging.info("backup: avvio (tipo=%s)", "pre-beta" if metadati else "ordinario")
@@ -592,11 +646,11 @@ def fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_d
     if callable(is_set) and is_set():
         return _fai(log=log, stop=stop, prefisso=prefisso, metadati=metadati,
                     richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
-                    avanzamento=avanzamento)
+                    avanzamento=avanzamento, limite=limite)
     try:
         cart = _fai(log=log, stop=stop, prefisso=prefisso, metadati=metadati,
                     richiedi_volume_diverso=richiedi_volume_diverso, scadenza=scadenza,
-                    avanzamento=avanzamento)
+                    avanzamento=avanzamento, limite=limite)
     except InterruptedError as exc:
         logging.info("backup: interrotto dopo %.1f s", time.perf_counter() - iniziato)
         _registra_esito("interrotto", str(exc))

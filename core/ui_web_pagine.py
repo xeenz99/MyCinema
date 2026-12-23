@@ -1588,7 +1588,7 @@ class Pagine:
                           "se non c'è niente di nuovo non lo disturbo")
         guardando = bool(getattr(self.app, "guardando", False))
         if getattr(self.app, "gioco", False):
-            attese.insert(0, "Gioco a schermo intero: backup, sigle e aggiornamenti aspettano, le anteprime di "
+            attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, le anteprime di "
                              "Jellyfin sono ferme, Raccolta e telefono vanno piano")
         attese.append("Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
                       "fermano e ripartono quando hai finito")
@@ -3695,11 +3695,14 @@ class Pagine:
 
         def fn(log):
             stop = getattr(self.app, "_chiusura", None)
-            with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, stop) as i:
+            with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, stop, manuale=True) as i:
                 def progresso(f, testo):
+                    if coordinatore.limite_backup(self.app):
+                        testo += " · piano, per non disturbare la visione"
                     attivita.dettaglio(i, testo, f)
                     log(f"Copio: {testo}", f)
-                cart = backup.fai(log, stop=stop, avanzamento=progresso)
+                cart = backup.fai(log, stop=stop, avanzamento=progresso,
+                                  limite=lambda: coordinatore.limite_backup(self.app))
             return f"Backup fatto: {cart}"
         return self._job("backup", "Faccio il backup", fn)
 

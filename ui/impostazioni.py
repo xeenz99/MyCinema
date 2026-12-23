@@ -440,9 +440,11 @@ class PaginaImpostazioni(ctk.CTkFrame):
 
         def lavora():
             try:
-                with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, self.app._chiusura) as i:
+                with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, self.app._chiusura,
+                                         manuale=True) as i:
                     cart = backup.fai(self.app.stato, stop=self.app._chiusura,
-                                      avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f))
+                                      avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f),
+                                      limite=lambda: coordinatore.limite_backup(self.app))
                 if not self.app._chiusura.is_set():
                     self.app.stato(f"Backup fatto: {cart}")
             except InterruptedError:

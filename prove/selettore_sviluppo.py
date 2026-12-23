@@ -97,7 +97,7 @@ _registra(STORICO,
 _registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py", "core/sonno.py",
     "core/notifiche_recenti.py", "prove/prove_notifiche_recenti.py",
     "core/attivita.py", "core/osserva.py", "core/pc_leggero.py", "core/coordinatore.py",
-    "prove/prove_basso_regime.py", "core/sincronia_sub.py", "core/sottotitoli.py",
+    "prove/prove_basso_regime.py", "prove/prove_backup_in_visione.py", "core/sincronia_sub.py", "core/sottotitoli.py",
     "prove/prove_sottotitoli.py")
 _registra(ANDROID, "core/telefono_scelta.py")
 _registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",

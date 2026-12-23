@@ -1,0 +1,109 @@
+:root { --fondo: #07070c; --pannello: #15151f; --testo: #f5f5fa; --tenue: #b9b9c8; --debole: #8d8da0; --accento: #ff7a3d; --accento2: #ff3d71; --ok: #3ad29f; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); color: var(--testo); font: 28px/1.35 "SamsungOne", "Samsung One", "Roboto", sans-serif; }
+body.in-video { background: transparent; }
+body.in-video #menu, body.in-video #schermo { visibility: hidden; }
+button, input { font: inherit; color: inherit; background: none; border: 0; text-align: left; outline: none; }
+[hidden] { display: none !important; }
+#av { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; visibility: hidden; }
+body.in-video #av { visibility: visible; }
+#menu { position: fixed; left: 0; top: 0; z-index: 5; width: 104px; height: 1080px; padding: 220px 16px 0; display: flex; flex-direction: column; gap: 14px; background: linear-gradient(90deg, rgba(7, 7, 12, .96) 60%, transparent); overflow: hidden; }
+#menu:focus-within { width: 400px; background: linear-gradient(90deg, var(--fondo) 70%, transparent); }
+#menu button { display: flex; align-items: center; gap: 24px; width: 72px; height: 72px; padding: 0 18px; border-radius: 18px; color: var(--debole); }
+#menu span { opacity: 0; font-size: 30px; }
+#menu:focus-within span { opacity: 1; }
+#menu:focus-within button { width: 340px; }
+#menu .si { color: var(--accento); }
+#menu .f:focus { background: #fff; color: #111; }
+svg { width: 36px; height: 36px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#schermo { position: absolute; inset: 0; padding: 0 0 80px 128px; overflow: hidden; }
+.titolo { padding: 64px 0 28px; font-size: 54px; }
+.titolo small { color: var(--debole); font-size: 30px; font-weight: 400; margin-left: 12px; }
+.vetrina { position: relative; height: 600px; margin-left: -128px; }
+.vetrina .dentro { position: absolute; left: 128px; bottom: 24px; width: 1100px; }
+.scheda-testa .dentro { display: flex; gap: 44px; align-items: flex-end; width: 1600px; }
+.scheda-testa .locandina { flex: none; }
+h1 { font-size: 68px; line-height: 1.08; }
+h2 { font-size: 34px; }
+.dati { display: flex; gap: 28px; margin: 16px 0; color: var(--tenue); }
+.trama { max-width: 1000px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.azioni { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 26px; }
+.pulsante { display: inline-flex; align-items: center; gap: 14px; height: 72px; padding: 0 36px; border-radius: 36px; background: rgba(255, 255, 255, .14); font-weight: 600; }
+.pulsante svg { fill: currentColor; width: 30px; height: 30px; }
+.pulsante:focus { background: #fff; color: #111; transform: scale(1.04); }
+.foto { position: relative; display: block; overflow: hidden; border-radius: 16px; background: linear-gradient(140deg, #2c2438, #14141d); }
+.foto b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; text-align: center; color: var(--tenue); font-weight: 500; }
+.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.locandina { width: 232px; height: 348px; }
+.panorama { width: 420px; height: 236px; }
+.sfondo { position: absolute; inset: 0; border-radius: 0; }
+.sfondo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--fondo), transparent 70%), linear-gradient(90deg, var(--fondo), transparent 65%); }
+.riga { padding-top: 34px; }
+.riga h2, .p-pannello h3 { margin-bottom: 16px; }
+.scorri { display: flex; gap: 26px; padding: 14px 128px 14px 14px; margin-left: -14px; overflow: hidden; }
+.scheda, .larga { position: relative; flex: none; border-radius: 16px; }
+.scheda { width: 232px; }
+.larga { width: 420px; }
+.scheda .t, .larga .t { display: block; margin-top: 12px; font-size: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s { display: block; color: var(--debole); font-size: 23px; }
+.scheda:focus .foto, .larga:focus .foto, .episodio:focus .foto { box-shadow: 0 0 0 6px #fff; }
+.scheda:focus, .larga:focus { transform: scale(1.05); }
+em.visto { font-style: normal; font-size: 19px; font-weight: 700; padding: 3px 12px; border-radius: 10px; background: var(--ok); color: #06251a; }
+.scheda em.visto { position: absolute; left: 12px; top: 12px; }
+.avanzamento { position: absolute; left: 14px; right: 14px; top: 216px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .35); overflow: hidden; }
+.scheda .avanzamento { top: 328px; }
+.avanzamento i, .barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--accento), var(--accento2)); }
+.griglia { display: grid; grid-template-columns: repeat(6, 232px); gap: 40px 48px; padding: 14px 14px 160px; }
+.stagioni { display: flex; gap: 16px; padding: 28px 14px 10px; overflow: hidden; }
+.gettone { flex: none; height: 62px; padding: 0 28px; border-radius: 31px; background: rgba(255, 255, 255, .1); }
+.gettone.si { background: rgba(255, 122, 61, .25); color: #ffb08a; }
+.gettone:focus { background: #fff; color: #111; }
+.episodi { padding: 20px 14px 200px; }
+.episodio { position: relative; display: flex; gap: 32px; width: 1640px; padding: 14px; border-radius: 22px; }
+.episodio .foto { flex: none; }
+.episodio .avanzamento { left: 28px; right: auto; width: 392px; top: 228px; }
+.episodio .corpo { min-width: 0; padding-top: 8px; }
+.episodio .t { display: block; font-size: 31px; font-weight: 600; }
+.episodio .d { margin-top: 10px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.episodio:focus { background: var(--pannello); }
+.episodio.manca { opacity: .5; }
+.campo { display: block; width: 900px; height: 84px; padding: 0 32px; border-radius: 20px; background: var(--pannello); border: 3px solid transparent; font-size: 34px; margin-bottom: 30px; }
+.campo:focus { border-color: #fff; }
+.vuoto { padding: 40px 0; color: var(--tenue); }
+dl { display: grid; grid-template-columns: 320px 1fr; gap: 20px; font-size: 31px; }
+dt { color: var(--debole); }
+.messaggio { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center; }
+.messaggio p { max-width: 1000px; color: var(--tenue); }
+.messaggio.collega { left: -128px; }
+.collega img { width: 150px; border-radius: 36px; }
+.collega .campo { text-align: center; margin: 0; }
+.codice { font-size: 130px; font-weight: 800; letter-spacing: .22em; margin-right: -.22em; color: #fff !important; line-height: 1.1; }
+.ruota { width: 72px; height: 72px; border-radius: 50%; border: 7px solid rgba(255, 255, 255, .16); border-top-color: var(--accento); animation: gira 1s linear infinite; }
+.ruota.piccola { position: absolute; left: 924px; top: 504px; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.finestra { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .72); }
+.finestra > div { padding: 56px 72px; border-radius: 32px; background: var(--pannello); }
+#avviso { position: fixed; z-index: 30; left: 50%; bottom: 60px; transform: translate(-50%, 40px); padding: 20px 40px; border-radius: 22px; background: #2a2a38; opacity: 0; }
+#avviso.su { opacity: 1; transform: translate(-50%, 0); }
+#player { position: fixed; inset: 0; z-index: 10; }
+#player .messaggio { background: #000; }
+.p-alto { position: absolute; left: 0; right: 0; top: 0; padding: 56px 80px 120px; background: linear-gradient(rgba(0, 0, 0, .8), transparent); }
+.p-alto h2 { font-size: 42px; }
+.p-basso { position: absolute; left: 0; right: 0; bottom: 0; padding: 140px 80px 56px; background: linear-gradient(transparent, rgba(0, 0, 0, .88)); }
+.p-tempo { display: flex; align-items: center; gap: 28px; }
+.barra { flex: 1; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+.p-tasti { display: flex; justify-content: center; gap: 28px; margin-top: 30px; }
+.tondo { width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .14); }
+.tondo:focus { background: #fff; color: #111; transform: scale(1.08); }
+.sub { position: absolute; left: 160px; right: 160px; bottom: 80px; text-align: center; white-space: pre-line; font-size: 50px; line-height: 1.25; text-shadow: 0 0 8px #000, 0 2px 6px #000, 0 0 2px #000; }
+.sub.alto { bottom: 310px; }
+#p-offerta { position: absolute; right: 80px; bottom: 300px; text-align: right; }
+#p-offerta .azioni { justify-content: flex-end; margin-top: 14px; }
+#p-offerta .pulsante { background: rgba(21, 21, 31, .94); }
+#p-offerta .pulsante:focus { background: #fff; }
+.p-pannello { position: absolute; right: 0; top: 0; bottom: 0; width: 620px; padding: 64px 32px; overflow: hidden; background: rgba(15, 15, 23, .97); }
+.p-pannello h3 { margin: 26px 24px 12px; color: var(--accento); font-size: 26px; }
+.scelta { display: block; width: 100%; padding: 16px 24px; border-radius: 16px; color: var(--tenue); }
+.scelta.si { color: #fff; font-weight: 700; }
+.scelta.si::after { content: "✓"; float: right; color: var(--accento); }
+.scelta:focus { background: #fff; color: #111; }

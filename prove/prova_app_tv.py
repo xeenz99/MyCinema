@@ -1,0 +1,293 @@
+"""The Samsung TV app driven with the remote control: real PC server, real files, headless Chrome as the TV engine.
+
+Only the Samsung functions (AVPlay, network, screen saver) are simulated: the simulated player reads the file from the PC
+with the address the app gives it and moves the clock. Picture, sound and HDR can only be tried on a real TV.
+Usage: python prove/prova_app_tv.py [folder of the screenshots]"""
+import base64
+import json
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "prove")]
+from esplora_app import Browser, trova_browser   # noqa: E402
+from prova_telefono_android import Fallita, Prova   # noqa: E402
+
+TASTI = {"sinistra": 37, "su": 38, "destra": 39, "giu": 40, "ok": 13, "indietro": 10009, "playpausa": 10252, "stop": 413, "avanti": 417, "indietroveloce": 412}
+TV = r"""
+if (location.protocol === 'file:') {
+  const S = window.SIM = { ip: '127.0.0.9', stato: 'NONE', ms: 0, durata: 120000, velocita: 1, aperti: [], salti: [], tracce: [], uscita: 0, salvaschermo: [], rotto: false };
+  window.tizen = { application: { getAppInfo: () => ({ version: '1.8.29' }), getCurrentApplication: () => ({ exit: () => { S.uscita++; } }) }, tvinputdevice: { registerKey() {} } };
+  let ascolta = {}, orologio;
+  const serve = (...stati) => { if (!stati.includes(S.stato)) throw new Error('InvalidStateError in ' + S.stato); };
+  window.webapis = {
+    network: { getIp: () => S.ip }, productinfo: { getRealModel: () => 'UE50U8090F' },
+    appcommon: { AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 }, setScreenSaver: (v) => S.salvaschermo.push(v) },
+    avplay: {
+      open(u) { serve('NONE'); S.url = u; S.aperti.push(u); S.stato = 'IDLE'; S.ms = 0; },
+      close() { clearInterval(orologio); S.stato = 'NONE'; }, stop() { clearInterval(orologio); if (S.stato !== 'NONE') S.stato = 'IDLE'; },
+      setDisplayRect() { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); }, setDisplayMethod() {}, setListener(l) { ascolta = l; },
+      prepareAsync(ok, no) { serve('IDLE'); const x = new XMLHttpRequest(); x.open('GET', S.url); fetch(S.url, { headers: { Range: 'bytes=0-99' }, mode: 'no-cors' }).then(() => { if (S.rotto) { S.rotto = false; no('PLAYER_ERROR_NOT_SUPPORTED_FILE'); } else { S.stato = 'READY'; ok(); } }, no); },
+      getDuration: () => S.durata,
+      play() { serve('READY', 'PAUSED'); S.stato = 'PLAYING'; clearInterval(orologio); orologio = setInterval(() => { S.ms = Math.min(S.durata, S.ms + 200 * S.velocita); ascolta.oncurrentplaytime(S.ms); if (S.ms >= S.durata) { clearInterval(orologio); ascolta.onstreamcompleted(); } }, 200); },
+      pause() { serve('PLAYING'); S.stato = 'PAUSED'; clearInterval(orologio); },
+      seekTo(ms, ok) { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); S.salti.push(ms); setTimeout(() => { S.ms = ms; ok(); }, 50); },
+      getTotalTrackInfo: () => [{ index: 0, type: 'VIDEO', extra_info: '{}' }, { index: 1, type: 'AUDIO', extra_info: '{"language":"eng","channels":"2"}' }, { index: 2, type: 'AUDIO', extra_info: '{"language":"ita","channels":"6"}' }, { index: 3, type: 'TEXT', extra_info: '{"track_lang":"eng"}' }],
+      getCurrentStreamInfo: () => [{ index: 1, type: 'AUDIO' }], setSelectTrack(t, i) { serve('PLAYING', 'PAUSED'); S.tracce.push([t, i]); }, setSilentSubtitle(v) { S.muti = v; },
+      suspend() { S.sospeso = true; }, restore() { S.sospeso = false; },
+    } };
+  S.sottotitolo = (t) => ascolta.onsubtitlechange(3000, t);
+}
+"""
+
+
+class App(Prova):
+    def __init__(self, cartella):
+        super().__init__(None, cartella)
+        self.cartella = Path(cartella)
+        self.cartella.mkdir(parents=True, exist_ok=True)
+        self.b = Browser(trova_browser())
+        self.b.comando("Page.addScriptToEvaluateOnNewDocument", source=TV)
+        self.b.comando("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+
+    # ---------------------------------------------------------------- the remote and what the screen shows
+    def premi(self, *tasti, volte=1, tenuto=False):
+        for tasto in tasti * volte:
+            codice = TASTI[tasto]
+            # Samsung codes such as 10009 have no name in Chrome: the page only looks at keyCode.
+            self.b.js(f"const e=new KeyboardEvent('keydown',{{keyCode:{codice},repeat:{str(tenuto).lower()},bubbles:true,cancelable:true}});(document.activeElement||document.body).dispatchEvent(e)")
+            time.sleep(.06)
+
+    def attendi(self, condizione, cosa=None, secondi=15):
+        fine = time.monotonic() + secondi
+        while time.monotonic() < fine:
+            if self.b.js(f"return Boolean({condizione})"):
+                return
+            time.sleep(.1)
+        self.foto("fallita")
+        raise Fallita((cosa or condizione) + " | screen: " + self.b.js("return document.body.innerText.slice(0,400)") + " | focus: " + self.fuoco())
+
+    def testo(self, *testi, secondi=15):
+        for t in testi:
+            self.attendi(f"document.body.innerText.includes({json.dumps(t)})", f"text {t!r}", secondi)
+
+    def fuoco(self):
+        return self.b.js("const a=document.activeElement;return a?(a.getAttribute('aria-label')||a.innerText||a.id||a.tagName):''")
+
+    def verifica(self, vero, cosa):
+        if not vero:
+            self.foto("fallita")
+            raise Fallita(f"{cosa} | focus: {self.fuoco()} | SIM: {self.b.js('return JSON.stringify(SIM)')}")
+
+    def arriva(self, testo, tasto, massimo=30):
+        """Moves in one direction until the focus is on the wanted item."""
+        for _ in range(massimo):
+            if testo in self.fuoco():
+                return
+            self.premi(tasto)
+        raise Fallita(f"{testo!r} not reached with {tasto}: focus on {self.fuoco()!r}")
+
+    def menu(self, voce):
+        self.attendi("Fuoco.attivo()")
+        for _ in range(30):
+            if self.b.js("return Boolean(document.activeElement.closest('#menu'))"):
+                break
+            self.premi("sinistra")
+        self.premi("su", volte=6)
+        self.arriva(voce, "giu", 6)
+
+    def foto(self, nome):
+        (self.cartella / f"{nome}.png").write_bytes(base64.b64decode(self.b.comando("Page.captureScreenshot", format="png")["data"]))
+
+    def sul_pc(self, percorso, corpo):
+        base, chiave = self.pc.base.split("/?")
+        r = urllib.request.Request(f"{base}{percorso}?{chiave}", json.dumps(corpo).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(r, timeout=20) as f:
+            return json.load(f)
+
+    def richieste(self):
+        base, chiave = self.pc.base.split("/?")
+        with urllib.request.urlopen(f"{base}/api/pagina?nome=telefono_web&{chiave}", timeout=20) as f:
+            return json.load(f)["tv"]
+
+    def avvia(self):
+        self.b.comando("Page.navigate", url=(ROOT / "tv" / "index.html").as_uri())
+        self.attendi("typeof App==='object'&&document.querySelector('#schermo').innerHTML")
+        self.b.js("document.querySelector('#av').style.display='none';document.documentElement.style.background='#345'")   # where the TV shows the video
+
+    # ---------------------------------------------------------------- the steps
+    def collegamento(self):
+        self.avvia()
+        self.attendi("document.querySelector('.codice')", "PC found by itself and code shown", 30)
+        self.foto("1-codice")
+        codice, richiesta = self.b.js("return document.querySelector('.codice').innerText"), self.richieste()
+        self.verifica([r["codice"] for r in richiesta] == [codice] and "UE50U8090F" in richiesta[0]["nome"], f"same code on PC and TV: {codice} {richiesta}")
+        self.sul_pc("/api/fai", {"azione": "telefono_tv", "codice": codice, "consenti": False})
+        self.testo("refused")
+        self.premi("ok")
+        self.attendi("document.querySelector('.codice')", secondi=30)
+        self.sul_pc("/api/fai", {"azione": "telefono_tv", "codice": self.b.js("return document.querySelector('.codice').innerText"), "consenti": True})
+        self.testo("Thor", secondi=30)
+        self.verifica(not self.richieste(), "no request left on the PC")
+        self.foto("2-home")
+
+    def riavvio(self):
+        self.avvia()
+        self.testo("Thor", secondi=30)
+
+    def pc_riavviato(self):
+        """MyCinema restarted while the app stays open: the old address of the videos is no longer good."""
+        vecchio = self.b.js("return Pc.biglietto")
+        self.spegni()
+        self.b.js("App.home=null;App.disegna()")
+        self.testo("not responding", "Retry")
+        self.accendi()
+        self.premi("ok")
+        self.testo("Thor", secondi=30)
+        self.verifica(self.b.js("return Pc.biglietto") not in ("", vecchio), "new ticket")
+
+    def film(self):
+        self.menu("Movies")
+        self.foto("3-menu")
+        self.premi("ok")
+        self.attendi("document.querySelector('.griglia')")
+        self.foto("4-film")
+        self.arriva("Thor", "destra")
+        self.premi("ok")
+        self.testo("Watch")
+        self.foto("5-scheda-film")
+        self.premi("ok")
+        self.attendi("SIM.stato==='PLAYING'", "the movie plays")
+        self.verifica("/api/scarica?" in self.b.js("return SIM.url") and "b=" in self.b.js("return SIM.url"), "original file from the PC")
+        self.verifica(self.b.js("return SIM.salvaschermo[0]") == 0, "screen saver off")
+        self.foto("6-player")
+        self.premi("ok")
+        self.verifica(self.b.js("return SIM.stato") == "PAUSED", "OK pauses")
+        self.premi("playpausa")
+        self.verifica(self.b.js("return SIM.stato") == "PLAYING", "the media key resumes")
+
+    def comandi(self):
+        self.premi("avanti", volte=4)
+        self.attendi("SIM.salti.length===1", "four presses, one jump")
+        self.verifica(39000 < self.b.js("return SIM.salti[0]") < 50000, "forty seconds forward")
+        self.premi("ok")   # pause, so that the commands stay
+        self.arriva("Audio and subtitles", "destra")
+        self.premi("ok")
+        self.testo("Italian · 5.1", "English · Stereo")
+        self.foto("7-audio")
+        self.arriva("Italian", "giu")
+        self.premi("ok")
+        self.verifica(self.b.js("return SIM.tracce.at(-1).join()") == "AUDIO,2", "Italian audio")
+        self.arriva("Off", "giu")
+        self.premi("giu", "ok")
+        self.verifica(self.b.js("return SIM.tracce.at(-1).join()") == "TEXT,3", "subtitles on")
+        self.b.js("SIM.sottotitolo('<i>First line</i><br>second')")
+        self.verifica(self.b.js("return document.querySelector('#p-sub').innerText") == "First line\nsecond", "clean subtitle")
+        self.premi("indietro")
+        self.foto("8-sottotitoli")
+        self.premi("playpausa")
+
+    def ripresa(self):
+        self.premi("stop")
+        self.attendi("!Player.aperto&&SIM.stato==='NONE'")
+        self.punto("Thor", 39)
+        self.testo("Resume 0:")
+        self.verifica("Resume" in self.fuoco(), "focus back on the main button")
+        salti = self.b.js("return SIM.salti.length")
+        self.premi("ok")
+        self.attendi(f"SIM.stato==='PLAYING'&&SIM.salti.length>{salti}&&SIM.salti.at(-1)>39000", "it starts from the point on the PC")
+        self.b.js("SIM.velocita=60")
+        self.attendi("!Player.aperto", "a finished movie closes by itself", 30)
+        self.b.js("SIM.velocita=1")
+        self.testo("Mark as unwatched")
+
+    def serie(self):
+        self.premi("indietro", "indietro")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
+        self.menu("TV Shows")
+        self.premi("ok")
+        self.attendi("document.querySelector('.griglia')")
+        self.premi("ok")
+        self.testo("S01E04", "Watched")
+        self.foto("9-serie")
+        self.b.js("SIM.durata=20000")
+        self.premi("ok")
+        self.attendi("SIM.stato==='PLAYING'")
+        self.attendi("document.querySelector('[data-p=\"vai-prossimo\"]')", "next episode offered near the end")
+        self.foto("10-prossimo")
+        self.premi("ok")
+        self.attendi("SIM.aperti.at(-1).includes('ep=5')&&SIM.stato==='PLAYING'", "next episode")
+        self.premi("stop")
+        self.b.js("SIM.durata=120000")
+        self.attendi("!Player.aperto")
+
+    def non_leggibile(self):
+        """The TV refuses the file it had declared: one conversion request, then a clear message."""
+        self.b.js("SIM.rotto=true")
+        self.premi("ok")
+        self.testo("Jellyfin", "Retry")
+        self.foto("11-non-leggibile")
+        self.premi("indietro")
+        self.attendi("!Player.aperto")
+
+    def ricerca(self):
+        self.premi("indietro", "indietro")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
+        self.menu("Search")
+        self.premi("ok")
+        self.attendi("document.querySelector('#testo')")
+        self.b.js("const c=document.querySelector('#testo');c.focus();c.value='iron';c.dispatchEvent(new Event('input',{bubbles:true}))")
+        self.attendi("document.querySelectorAll('.scheda').length===1", "one result")
+        self.premi("giu")
+        self.verifica("Iron Man 3" in self.fuoco(), "down from the text reaches the result")
+        self.foto("12-ricerca")
+        self.premi("ok")
+        self.testo("Mark as unwatched")
+        self.premi("indietro")
+        self.attendi("document.querySelector('#testo')&&document.querySelector('#testo').value==='iron'", "back to the same search")
+
+    def uscita(self):
+        self.premi("indietro")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
+        self.premi("indietro")
+        self.testo("leave MyCinema?")
+        self.verifica("Stay" in self.fuoco(), "staying is the default")
+        self.premi("ok")
+        self.verifica(self.b.js("return !document.querySelector('.finestra')&&SIM.uscita===0"), "still in the app")
+        self.premi("indietro", "destra", "ok")
+        self.verifica(self.b.js("return SIM.uscita") == 1, "the app closes")
+
+    def revoca(self):
+        """Removed on the PC, the TV must ask for a new code."""
+        base, chiave = self.pc.base.split("/?")
+        with urllib.request.urlopen(f"{base}/api/pagina?nome=telefono_web&{chiave}", timeout=20) as f:
+            tv = next(d for d in json.load(f)["dispositivi"] if d["tv"])
+        self.sul_pc("/api/fai", {"azione": "telefono_togli", "id": tv["id"]})
+        self.b.js("App.via();App.pila=['home'];App.home=null;App.disegna()")
+        self.attendi("document.querySelector('.codice')", "new code after the removal", 30)
+
+    def esegui(self):
+        self.video_veri()
+        self.accendi()
+        esito = 0
+        try:
+            for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
+                                ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("episodes one after the other", self.serie),
+                                ("file the TV cannot read", self.non_leggibile), ("search", self.ricerca), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                passo()
+                self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
+                print("OK", nome, flush=True)
+        except Exception as exc:
+            print("FALLITA", type(exc).__name__, exc, flush=True)
+            esito = 1
+        finally:
+            self.spegni()
+            self.b.chiudi()
+        return esito
+
+
+if __name__ == "__main__":
+    raise SystemExit(App(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()).esegui())

@@ -7,6 +7,7 @@
 - **Scaricati:** la freccia nella scheda tiene il video sul telefono, e si guarda anche a PC spento. "Tieni pronti i prossimi episodi" ne tiene sempre 1, 3 o 5 e toglie da solo quelli già visti.
 - **Punto di ripresa di MyCinema:** passa da un dispositivo all'altro e vale l'ultimo che ha guardato. Quello che guardi senza PC arriva appena il telefono si ricollega.
 - **Guarda su un altro dispositivo** direttamente dalla scheda.
+- **App per TV Samsung (versione di prova):** Home, ricerca, schede e player col telecomando, senza l'app di Jellyfin. La TV trova il PC da sola e mostra un codice: lo confermi in Impostazioni › Telefono. Si installa con Tizen Studio e il tuo account Samsung; le istruzioni sono nello zip.
 
 ## Correzioni
 
@@ -24,12 +25,15 @@
 6. **Telefono**: segna come visto un episodio, poi tocca Annulla.
 7. **Fuori casa**: apri l'app con Tailscale e fai partire un video.
 8. **TV**: dal telefono premi "Guarda su un altro dispositivo".
+9. **TV Samsung**: installa l'app dallo zip, collegala e guarda un film 4K HDR e uno con audio Dolby. Prova salti, audio, sottotitoli e ripresa dal PC.
+10. **TV Samsung**: durante un film premi il tasto Home della TV, poi torna su MyCinema.
 
 ## Problemi noti
 
 - I video letti direttamente dall'app non entrano nelle statistiche di visione.
 - Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
-- Se il telefono non sa leggere un file, serve ancora Jellyfin per convertirlo.
+- Se il telefono o la TV non sanno leggere un file, serve ancora Jellyfin per convertirlo. Sulla TV vale per tutti i film con solo audio DTS.
+- L'app TV è stata provata solo con una TV simulata. Non mostra i sottotitoli in file separati dal video.
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.

@@ -84,6 +84,35 @@ jobs:
           name: MyCinema-Android
           path: uscita/*.apk
           if-no-files-found: error
+  # The Samsung TV app with the remote control: real PC server, Chrome as the TV engine, Samsung player simulated.
+  tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requisiti.txt
+      - name: Dipendenze del server e FFmpeg
+        run: |
+          python -m pip install -q -r requisiti.txt
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null
+      - name: L'app della TV, dal codice al prossimo episodio
+        run: python prove/prova_app_tv.py "$RUNNER_TEMP/schermate"
+      - name: Pacchetto per la TV
+        run: python strumenti/pacchetto_tv.py uscita
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TV-Samsung
+          path: uscita/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: schermate-tv
+          path: ${{ runner.temp }}/schermate
   # The same APK on an emulated phone, with the real PC server: sign-in, playback, resume, download, PC off.
   telefono:
     needs: apk

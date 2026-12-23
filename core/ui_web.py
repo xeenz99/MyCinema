@@ -1072,6 +1072,8 @@ def descrivi_dispositivo(ua, modo=""):
     icona sulla Home, Chrome, Samsung Internet…), sistema e, se il telefono lo dice, il modello.
     Così due accessi dallo stesso telefono con app diverse si distinguono nell'elenco."""
     ua = str(ua or "")
+    if modo == "tv":
+        return "App MyCinema · " + ua[:40]
     if not ua.strip() or ua.strip() == "Telefono":
         return "Dispositivo"
     if "MyCinemaAndroid" in ua or "; wv)" in ua:
@@ -1139,6 +1141,8 @@ class Server:
         self._rilettura_player_lock = threading.Lock()
         self._player = None
         self._player_in_chiusura = False
+        from core.tv import Collegamenti
+        self.tv = Collegamenti()
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     PORTA_TELEFONO = 47672
@@ -1227,16 +1231,26 @@ class Server:
             k, _, v = parte.strip().partition("=")
             if k == "mc":
                 tok = v
-        if not tok:
-            return False
-        impronta = hashlib.sha256(tok.encode()).hexdigest()
-        sessioni = impostazioni.carica().get("web_sessioni") or {}
+        return self._gettone_ok(tok)
+
+    @staticmethod
+    def _impronte_valide():
+        """Le sessioni ancora buone per il profilo attivo (nel file ci sono solo le impronte)."""
         ora = time.time()
         from core import profili
         identificativo = profili.id_attivo()
-        return any(secrets.compare_digest(impronta, k) and isinstance(v, dict)
-                   and _numero(v.get("scadenza")) > ora
-                   and v.get("profilo", "principale") == identificativo for k, v in sessioni.items())
+        return [k for k, v in (impostazioni.carica().get("web_sessioni") or {}).items()
+                if isinstance(v, dict) and _numero(v.get("scadenza")) > ora
+                and v.get("profilo", "principale") == identificativo]
+
+    def _gettone_ok(self, tok):
+        if not tok:
+            return False
+        impronta = hashlib.sha256(tok.encode()).hexdigest()
+        return any(secrets.compare_digest(impronta, k) for k in self._impronte_valide())
+
+    def biglietto_tv(self, tok):
+        return self.tv.biglietto(hashlib.sha256(tok.encode()).hexdigest())
 
     @staticmethod
     def _file_tentativi_pin():
@@ -1312,7 +1326,12 @@ class Server:
             except OSError:
                 logging.exception("salvataggio stato PIN")
                 return None, "Accesso temporaneamente non disponibile."
+        return self._nuova_sessione(nome, modo), None
+
+    @staticmethod
+    def _nuova_sessione(nome, modo="", giorni=30):
         from core import profili
+        ora = time.time()
         identificativo = profili.id_attivo()
         tok = secrets.token_urlsafe(32)
         def aggiungi_sessione(sessioni):
@@ -1322,12 +1341,12 @@ class Server:
             sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {
                 "nome": str(nome or "Telefono")[:300], "modo": modo, "profilo": identificativo,
                 "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
-                "scadenza": ora + 30 * 24 * 3600,
+                "scadenza": ora + giorni * 24 * 3600,
             }
             return sessioni
 
         impostazioni.aggiorna_sessioni_web(aggiungi_sessione)
-        return tok, None
+        return tok
 
     def tailscale_stato(self):
         """Stato di Tailscale per la pagina Telefono: si rilegge al massimo ogni 30 s (ogni lettura avvia
@@ -1380,6 +1399,18 @@ class Server:
     def indirizzo(self):
         return f"http://127.0.0.1:{self.porta}/?t={self.chiave}"
 
+    def avvisa_tv(self, codice):
+        """Una TV vuole entrare: si decide sul PC, confrontando il codice."""
+        from core import lingua
+        ora = time.monotonic()
+        if ora - getattr(self, "_avviso_tv", -60) < 20:   # chi insiste non riempie il PC di avvisi
+            return
+        self._avviso_tv = ora
+        try:
+            self.app.after(0, lambda: self.app.notifica(lingua.t("notifica.tv.titolo"), lingua.t("notifica.tv.testo").replace("{codice}", codice)))
+        except Exception:
+            logging.debug("avviso per la TV", exc_info=True)
+
     def _gestore_player(self):
         # La creazione è serializzata: due richieste simultanee non avviano due thread cleanup.
         with self._player_lock:
@@ -1413,6 +1444,9 @@ class Server:
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(corpo)))
                 self.send_header("Cache-Control", cache or "no-store")
+                if getattr(self, "_per_tv", False):
+                    # Senza credenziali del browser: chi legge la risposta ha già dimostrato di essere l'app.
+                    self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 try:
                     self.wfile.write(corpo)
@@ -1441,7 +1475,7 @@ class Server:
                 try:
                     info = server._gestore_player().info(
                         server.dati, ident, tipo, arg("st"), arg("ep"), None, audio=arg("audio"), posizione=posizione,
-                        access_suffix="" if self.remoto else "&t=" + urllib.parse.quote(server.chiave, safe=""),
+                        access_suffix=self._suffisso(),
                         larghezza=arg("larghezza"), dispositivo=dispositivo)
                 except ErrorePlayer as exc:
                     return self._manda(exc.codice, {"errore": str(exc)})
@@ -1499,6 +1533,7 @@ class Server:
                 if corpo is not None: self.send_header("Content-Length", str(len(corpo)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
+                if getattr(self, "_biglietto", ""): self.send_header("Access-Control-Allow-Origin", "*")   # i sottotitoli li legge l'app
                 self.end_headers()
                 try:
                     if corpo is not None: self.wfile.write(corpo)
@@ -1511,7 +1546,33 @@ class Server:
                 finally:
                     if risposta is not None: risposta.close()
 
+            def _gettone(self):
+                """La sessione dell'app della TV, solo sul server per gli altri dispositivi."""
+                from core.tv import gettone
+                tok = gettone((getattr(self, "headers", None) or {}).get("Authorization")) if self.remoto else ""
+                return tok if tok and server._gettone_ok(tok) else ""
+
+            def _suffisso(self):
+                """Cosa aggiungere agli indirizzi dei video perché il lettore possa aprirli."""
+                if not self.remoto:
+                    return "&t=" + urllib.parse.quote(server.chiave, safe="")
+                tok = self._gettone()
+                biglietto = server.biglietto_tv(tok) if tok else getattr(self, "_biglietto", "")
+                return "&b=" + biglietto if biglietto else ""
+
+            def _biglietto_ok(self, percorso, q):
+                """Un biglietto valido apre soltanto video e locandine, in sola lettura."""
+                from core.tv import CON_BIGLIETTO
+                b = (q.pop("b", None) or [""])[0]
+                if not (b and self.remoto and percorso in CON_BIGLIETTO and server.tv.biglietto_ok(b, server._impronte_valide())):
+                    return False
+                self._biglietto = b
+                return True
+
             def _origine_video_ok(self):
+                # Gettone e biglietto non li aggiunge il browser da solo: una pagina estranea non può sfruttarli.
+                if getattr(self, "_biglietto", "") or self._gettone():
+                    return True
                 intestazioni = getattr(self, "headers", None) or {}
                 origine = intestazioni.get("Origin") or intestazioni.get("Referer") or ""
                 try:
@@ -1553,6 +1614,8 @@ class Server:
 
             def _origine_ok(self):
                 """Blocca POST cross-origin: Origin deve coincidere con Host, anche sull'HTTPS Tailscale."""
+                if self._gettone():
+                    return True
                 try:
                     origine = urllib.parse.urlsplit((getattr(self, "headers", None) or {}).get("Origin") or "")
                     host = (getattr(self, "headers", None) or {}).get("Host") or ""
@@ -1566,16 +1629,45 @@ class Server:
                 in locale solo con la chiave. Qualsiasi errore durante il controllo vale come «no»."""
                 try:
                     if self.remoto:
-                        return server._sessione_ok((getattr(self, "headers", None) or {}).get("Cookie"))
+                        return bool(self._gettone()) or server._sessione_ok((getattr(self, "headers", None) or {}).get("Cookie"))
                     return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
                 except Exception:
                     logging.exception("controllo accesso ui web")
                     return False
 
+            def do_OPTIONS(self):
+                """Il motore della TV chiede il permesso prima di mandare l'intestazione della sessione."""
+                if not self.remoto or not self.path.startswith("/api/"):
+                    return self._manda(404, {"errore": "non trovato"})
+                self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+                self.send_header("Access-Control-Max-Age", "600")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+
+            def _collega_tv(self, corpo=None, segreto=""):
+                """Prima del collegamento la TV può solo farsi riconoscere e chiedere un codice."""
+                self._per_tv = True
+                if corpo is None:
+                    return self._manda(200, server.tv.esito(segreto) if segreto else {"mycinema": True})
+                richiesta = server.tv.chiedi(corpo.get("nome"), self._ip_pin())
+                if richiesta is None:
+                    return self._manda(429, {"errore": "Troppe richieste: riprova fra qualche minuto."})
+                server.avvisa_tv(richiesta[0])
+                return self._manda(200, {"codice": richiesta[0], "segreto": richiesta[1]})
+
             def do_GET(self):
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
+                self._per_tv = self.remoto and bool((getattr(self, "headers", None) or {}).get("Authorization"))
                 try:
+                    if self.remoto and u.path == "/api/tv":
+                        return self._collega_tv(segreto=(q.get("segreto") or [""])[0])
+                    if self._biglietto_ok(u.path, q):
+                        return self._api_get(u.path, q)
                     # Cataloghi pubblici e di sola lettura: servono anche alla PWA sul telefono.
                     if u.path in ("/traduzioni/it.json", "/traduzioni/en.json", "/traduzioni/attiva.json"):
                         codice = lingua.lingua_attiva() if u.path.endswith("attiva.json") else u.path.rsplit("/", 1)[-1][:-5]
@@ -1596,6 +1688,13 @@ class Server:
             def do_POST(self):
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
+                self._per_tv = self.remoto and bool((getattr(self, "headers", None) or {}).get("Authorization"))
+                if self.remoto and u.path == "/api/tv":
+                    try:
+                        corpo = json.loads(self.rfile.read(min(2000, int(self.headers.get("Content-Length") or 0))).decode("utf-8") or "{}")
+                    except (ValueError, UnicodeDecodeError):
+                        corpo = {}
+                    return self._collega_tv(corpo if isinstance(corpo, dict) else {})
                 if self.remoto and not self._origine_ok():
                     return self._manda(403, {"errore": "origine"})
                 if self.remoto and u.path == "/api/accedi":
@@ -1703,7 +1802,7 @@ class Server:
                         return self._manda(400, {"errore": "parametri non validi"})
                     try:
                         player = server._gestore_player()
-                        suffix = "" if self.remoto else "&t=" + urllib.parse.quote(server.chiave, safe="")
+                        suffix = self._suffisso()
                         if percorso == "/api/video/info":
                             info = player.info(
                                 server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
@@ -1725,6 +1824,9 @@ class Server:
                     return self._manda(404, {"errore": "non trovato"})
                 if percorso == "/api/riproduci":
                     return self._riproduci(q, arg)
+                if percorso == "/api/biglietto":
+                    tok = self._gettone()
+                    return self._manda(200, {"b": server.biglietto_tv(tok)}) if tok else self._manda(403, {"errore": "solo per l'app"})
                 if percorso == "/api/riprese":
                     return self._manda(200, {"adesso": time.time(), "riprese": server.dati.riprese()})
                 if percorso == "/api/scarica":

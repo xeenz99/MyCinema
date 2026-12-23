@@ -1,0 +1,235 @@
+"""Samsung TV app: pairing and access rules of the PC, same texts in both languages, package."""
+import hashlib
+import http.client
+import io
+import json
+import re
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "strumenti")]
+import pacchetto_tv   # noqa: E402
+from core import impostazioni, tv   # noqa: E402
+from core.ui_web import Server   # noqa: E402
+
+
+class Codici(unittest.TestCase):
+    def setUp(self):
+        self.c = tv.Collegamenti()
+
+    def test_consenso_e_sessione_una_volta(self):
+        codice, segreto = self.c.chiedi("TV Samsung", "10.0.0.2")
+        self.assertRegex(codice, r"^\d{4}$")
+        self.assertEqual(self.c.esito(segreto), {"stato": "attesa"})
+        self.assertEqual(self.c.elenco(), [{"codice": codice, "nome": "TV Samsung"}])
+        self.assertTrue(self.c.decidi(codice, True, lambda nome: "sessione di " + nome))
+        self.assertFalse(self.c.decidi(codice, True, lambda _n: self.fail("one session only")))
+        self.assertEqual(self.c.esito(segreto), {"stato": "ok", "sessione": "sessione di TV Samsung"})
+        self.assertEqual(self.c.esito(segreto), {"stato": "scaduta"})
+
+    def test_rifiuto_non_crea_sessioni(self):
+        codice, segreto = self.c.chiedi("x", "10.0.0.2")
+        self.assertTrue(self.c.decidi(codice, False, lambda _n: self.fail("no session")))
+        self.assertEqual(self.c.esito(segreto), {"stato": "rifiutata"})
+
+    def test_codice_non_basta_senza_segreto(self):
+        codice, _ = self.c.chiedi("x", "10.0.0.2")
+        for prova in (codice, "", None, "x" * 32):
+            self.assertEqual(self.c.esito(prova), {"stato": "scaduta"})
+
+    def test_scadenza(self):
+        codice, segreto = self.c.chiedi("x", "10.0.0.2")
+        with patch.object(tv.time, "monotonic", return_value=time.monotonic() + tv.ATTESA_S + 1):
+            self.assertEqual(self.c.elenco(), [])
+            self.assertFalse(self.c.decidi(codice, True, lambda _n: self.fail("expired")))
+            self.assertEqual(self.c.esito(segreto), {"stato": "scaduta"})
+
+    def test_limite_e_una_richiesta_per_tv(self):
+        for _ in range(20):
+            self.assertIsNotNone(self.c.chiedi("x", "10.0.0.2"))
+        self.assertEqual(len(self.c.elenco()), 1)
+        for n in range(tv.MASSIMO - 1):
+            self.assertIsNotNone(self.c.chiedi("x", f"10.0.1.{n}"))
+        self.assertIsNone(self.c.chiedi("x", "10.0.2.1"))
+        self.assertEqual(len({r["codice"] for r in self.c.elenco()}), tv.MASSIMO)
+
+    def test_nome_ripulito(self):
+        self.c.chiedi("<img src=x onerror=alert(1)>" + "a" * 90, "10.0.0.2")
+        nome = self.c.elenco()[0]["nome"]
+        self.assertNotRegex(nome, "[<>=\"']")
+        self.assertLessEqual(len(nome), 40)
+
+
+class Accesso(unittest.TestCase):
+    """The real phone server, asked by hand: what each credential opens, and nothing more."""
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        cls.vecchio = impostazioni.carica
+        cls.stato = {"web_sessioni": {}, "web_pin": "246810"}
+        cls.toppe = [patch.object(impostazioni, "carica", lambda: json.loads(json.dumps(cls.stato))),
+                     patch.object(impostazioni, "aggiorna_sessioni_web", lambda f: cls.stato.update(web_sessioni=f(cls.stato["web_sessioni"]))),
+                     patch("core.profili.id_attivo", lambda: "principale")]
+        for t in cls.toppe:
+            t.start()
+        app = SimpleNamespace(after=lambda *_a: None, notifica=lambda *_a, **_k: None, archivio_media=SimpleNamespace(film=[], analisi=[], in_corso=False, errore="", fase="", quando=None))
+        cls.srv = Server(app)
+        cls.srv.avvia()
+        gestore = cls.srv.httpd.RequestHandlerClass
+        from http.server import ThreadingHTTPServer
+        cls.http = ThreadingHTTPServer(("127.0.0.1", 0), gestore)
+        cls.http.remoto = True
+        threading.Thread(target=cls.http.serve_forever, daemon=True).start()
+        cls.porta = cls.http.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.http.server_close()
+        cls.srv.httpd.shutdown()
+        cls.srv.httpd.server_close()
+        for t in cls.toppe:
+            t.stop()
+        cls.dir.cleanup()
+
+    def setUp(self):
+        self.stato["web_sessioni"] = {}
+        self.srv.tv = tv.Collegamenti()
+
+    def chiedi(self, metodo, percorso, corpo=None, porta=None, **testa):
+        c = http.client.HTTPConnection("127.0.0.1", porta or self.porta, timeout=20)
+        c.request(metodo, percorso, json.dumps(corpo) if corpo is not None else None, {k.replace("_", "-"): v for k, v in testa.items()})
+        r = c.getresponse()
+        dati = r.read()
+        c.close()
+        try:
+            return r.status, json.loads(dati or b"null"), r.headers
+        except ValueError:
+            return r.status, dati, r.headers
+
+    def entra(self):
+        tok = self.srv._nuova_sessione("TV", "tv", giorni=365)
+        return tok, {"Authorization": "Bearer " + tok}
+
+    def test_senza_sessione(self):
+        self.assertEqual(self.chiedi("GET", "/api/tv")[:2], (200, {"mycinema": True}))
+        for percorso in ("/api/home", "/api/biglietto", "/api/tv/altro", "/api/pagina?nome=telefono_web", "/img?u=x", "/api/scarica?film=x"):
+            self.assertEqual(self.chiedi("GET", percorso)[0], 403, percorso)
+            self.assertEqual(self.chiedi("GET", percorso, Authorization="Bearer " + "x" * 40)[0], 403, percorso)
+
+    def test_collegamento_completo(self):
+        stato, d, testa = self.chiedi("POST", "/api/tv", {"nome": "TV Samsung"})
+        self.assertEqual((stato, testa["Access-Control-Allow-Origin"], testa["Access-Control-Allow-Credentials"]), (200, "*", None))
+        self.assertTrue(self.srv.tv.decidi(d["codice"], True, lambda n: self.srv._nuova_sessione(n, "tv")))
+        sessione = self.chiedi("GET", "/api/tv?segreto=" + d["segreto"])[1]["sessione"]
+        self.assertEqual(self.chiedi("GET", "/api/biglietto", Authorization="Bearer " + sessione)[0], 200)
+        self.assertNotIn(sessione, json.dumps(self.stato), "only the fingerprint is stored")
+        self.assertIn(hashlib.sha256(sessione.encode()).hexdigest(), self.stato["web_sessioni"])
+
+    def test_corpo_rovinato(self):
+        for corpo in ([1], "x", None):
+            self.assertEqual(self.chiedi("POST", "/api/tv", corpo)[0], 200)
+
+    def test_nessuna_tv_si_consente_da_fuori(self):
+        """The approval belongs to the PC: not even a signed-in phone or TV can give it."""
+        self.chiedi("POST", "/api/tv", {"nome": "TV"})
+        codice = self.srv.tv.elenco()[0]["codice"]
+        _, testa = self.entra()
+        _stato, d, _ = self.chiedi("POST", "/api/fai", {"azione": "telefono_tv", "codice": codice, "consenti": True}, **testa)
+        self.assertFalse(isinstance(d, dict) and d.get("ok"), d)
+        self.assertEqual(len(self.srv.tv.elenco()), 1)
+
+    def test_biglietto_solo_video_e_locandine(self):
+        _, testa = self.entra()
+        b = self.chiedi("GET", "/api/biglietto", **testa)[1]["b"]
+        self.assertEqual(self.chiedi("GET", "/api/scarica?film=x&b=" + b)[0], 404, "accepted, movie unknown")
+        for percorso in ("/api/home", "/api/biglietto", "/api/stato", "/api/pagina?nome=home", "/api/video/altro"):
+            unione = "&" if "?" in percorso else "?"
+            self.assertEqual(self.chiedi("GET", f"{percorso}{unione}b={b}")[0], 403, percorso)
+        self.assertEqual(self.chiedi("POST", "/api/visto?b=" + b, {})[0], 403)
+        self.assertEqual(self.chiedi("GET", "/api/scarica?film=x&b=" + b[:-1] + ("0" if b[-1] != "0" else "1"))[0], 403)
+
+    def test_revoca_e_scadenza(self):
+        tok, testa = self.entra()
+        b = self.srv.biglietto_tv(tok)
+        for guasta in (lambda: self.stato["web_sessioni"].clear(), lambda: [v.update(scadenza=time.time() - 1) for v in self.stato["web_sessioni"].values()],
+                       lambda: [v.update(profilo="altro") for v in self.stato["web_sessioni"].values()]):
+            salvate = json.loads(json.dumps(self.stato["web_sessioni"]))
+            guasta()
+            self.assertEqual(self.chiedi("GET", "/api/biglietto", **testa)[0], 403)
+            self.assertEqual(self.chiedi("GET", "/api/scarica?film=x&b=" + b)[0], 403)
+            self.stato["web_sessioni"] = salvate
+        self.assertEqual(self.chiedi("GET", "/api/biglietto", **testa)[0], 200)
+
+    def test_siti_estranei(self):
+        """A page in a browser of the house has the cookie at most: no answer readable, no change accepted."""
+        tok, _ = self.entra()
+        stato, _d, testa = self.chiedi("GET", "/api/stato", Cookie="mc=" + tok, Origin="http://evil.example")
+        self.assertIsNone(testa["Access-Control-Allow-Origin"], stato)
+        self.assertEqual(self.chiedi("POST", "/api/visto", {}, Cookie="mc=" + tok, Origin="http://evil.example")[0], 403)
+        _s, _d, testa = self.chiedi("OPTIONS", "/api/home", Origin="http://evil.example")
+        self.assertIsNone(testa["Access-Control-Allow-Credentials"])
+
+    def test_server_della_finestra_invariato(self):
+        """The window of the PC keeps its own key: sessions and tickets of a TV open nothing there."""
+        tok, testa = self.entra()
+        porta = self.srv.porta
+        for percorso in ("/api/stato", "/api/scarica?film=x&b=" + self.srv.biglietto_tv(tok), "/api/tv"):
+            self.assertEqual(self.chiedi("GET", percorso, porta=porta, **testa)[0], 403, percorso)
+        self.assertEqual(self.chiedi("OPTIONS", "/api/home", porta=porta)[0], 404)
+
+
+class Pacchetto(unittest.TestCase):
+    def test_stesse_chiavi_nelle_due_lingue(self):
+        testo = (ROOT / "tv" / "js" / "testi.js").read_text(encoding="utf-8")
+        it, en = re.search(r"  it: \{(.*?)\n?  en: \{", testo, re.S).group(1), re.search(r"  en: \{(.*?)\};", testo, re.S).group(1)
+        chiavi = lambda t: re.findall(r"(?:^|[,{]\s)\s*(\w+): \"", "{ " + t.strip())   # noqa: E731
+        self.assertEqual(chiavi(it), chiavi(en))
+        usate = set()
+        for f in (ROOT / "tv" / "js").glob("*.js"):
+            usate |= set(re.findall(r'\btr\("(\w+)"', f.read_text(encoding="utf-8")))
+        self.assertGreater(len(usate), 40)
+        self.assertEqual(usate - set(chiavi(it)), set())
+
+    def test_numero_sempre_crescente(self):
+        versioni = ["1.8.0-beta.9", "1.8.0-beta.29", "1.8.0-rc.1", "1.8.0", "1.8.1-beta.1", "1.8.1", "1.9.0-beta.1", "2.0.0"]
+        numeri = [tuple(map(int, pacchetto_tv.numero(v).split("."))) for v in versioni]
+        self.assertEqual(numeri, sorted(set(numeri)))
+        self.assertTrue(all(n[2] < 65536 for n in numeri))
+
+    def test_zip(self):
+        with tempfile.TemporaryDirectory() as d:
+            pacchetto_tv.principale(d)
+            file, = Path(d).iterdir()
+            with zipfile.ZipFile(file) as z:
+                self.assertEqual(sorted(z.namelist()), ["INSTALLA.cmd", "ISTRUZIONI.txt", "MyCinema.wgt"])
+                self.assertNotIn(b"\n", z.read("INSTALLA.cmd").replace(b"\r\n", b""))
+                z.read("INSTALLA.cmd").decode("ascii")
+                app = zipfile.ZipFile(io.BytesIO(z.read("MyCinema.wgt")))
+        nomi = set(app.namelist())
+        self.assertFalse([n for n in nomi if n.startswith("pacchetto")])
+        pagina = app.read("index.html").decode()
+        citati = {x for x in re.findall(r'(?:src|href)="([^"$]+)"', pagina)}
+        self.assertEqual(citati - nomi, set())
+        self.assertNotRegex(pagina, r"https?://")
+        w = ET.fromstring(app.read("config.xml"))
+        ns = {"w": "http://www.w3.org/ns/widgets", "t": "http://tizen.org/ns/widgets"}
+        versione = re.search(r'VERSIONE = "([^"]+)"', (ROOT / "core" / "versione.py").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(w.get("version"), pacchetto_tv.numero(versione))
+        a = w.find("t:application", ns)
+        self.assertRegex(a.get("id"), r"^[A-Za-z0-9]{10}\.\w+$")
+        self.assertEqual(a.get("package"), a.get("id").split(".")[0])
+        self.assertIn(w.find("w:content", ns).get("src"), nomi)
+
+
+if __name__ == "__main__":
+    unittest.main()

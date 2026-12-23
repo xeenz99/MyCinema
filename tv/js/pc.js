@@ -1,0 +1,68 @@
+"use strict";
+// Il PC di casa: indirizzo, sessione e richieste. La sessione va solo all'indirizzo scelto.
+class Errore extends Error { constructor(tipo, messaggio) { super(messaggio || tipo); this.tipo = tipo; } }
+const Memoria = {
+  leggi(k) { try { return localStorage.getItem("mycinema." + k) || ""; } catch (e) { return ""; } },
+  scrivi(k, v) { try { v ? localStorage.setItem("mycinema." + k, v) : localStorage.removeItem("mycinema." + k); } catch (e) { /* si ricomincia al prossimo avvio */ } },
+};
+const Pc = {
+  PORTA: 47672, indirizzo: Memoria.leggi("indirizzo"), sessione: Memoria.leggi("sessione"), biglietto: "",
+  normalizza(testo) {
+    let t = String(testo || "").trim().replace(/\/+$/, "");
+    if (!t) return "";
+    if (!/^https?:\/\//i.test(t)) t = "http://" + t;
+    let u;
+    try { u = new URL(t); } catch (e) { return ""; }
+    if (u.username || u.password || !/^[\w.:[\]-]+$/.test(u.host)) return "";
+    return u.protocol + "//" + u.hostname + (u.port ? ":" + u.port : u.protocol === "http:" ? ":" + this.PORTA : "");
+  },
+  async chiedi(percorso, corpo, attesa) {
+    const taglio = new AbortController(), orologio_ = setTimeout(() => taglio.abort(), attesa || 15000);
+    let r, dati;
+    try {
+      r = await fetch(this.indirizzo + percorso, { method: corpo ? "POST" : "GET", redirect: "error", credentials: "omit", signal: taglio.signal, body: corpo ? JSON.stringify(corpo) : undefined,
+        headers: Object.assign({ Authorization: "Bearer " + this.sessione }, corpo ? { "Content-Type": "application/json" } : {}) });
+      dati = await r.json();
+    } catch (e) { throw new Errore("assente"); } finally { clearTimeout(orologio_); }
+    if (r.status === 403) throw new Errore("scollegata");
+    if (!r.ok) throw new Errore("risposta", (dati && dati.errore) || "");
+    return dati;
+  },
+  pagina(nome, parametri) { return this.chiedi("/api/pagina?nome=" + nome + (parametri || "")); },
+  async apri() { this.biglietto = (await this.chiedi("/api/biglietto")).b; },
+  /** Video e locandine: chi li apre non manda la sessione, basta il biglietto. */
+  media(percorso) { return !percorso || percorso[0] !== "/" ? "" : this.indirizzo + percorso + (/[?&]b=/.test(percorso) ? "" : (percorso.includes("?") ? "&" : "?") + "b=" + this.biglietto); },
+  salva(indirizzo, sessione) { this.indirizzo = indirizzo; this.sessione = sessione; Memoria.scrivi("indirizzo", indirizzo); Memoria.scrivi("sessione", sessione); },
+
+  // ---------------------------------------------------------------- collegamento
+  async risponde(indirizzo, attesa) {
+    const taglio = new AbortController(), t = setTimeout(() => taglio.abort(), attesa || 4000);
+    try { return (await (await fetch(indirizzo + "/api/tv", { signal: taglio.signal, redirect: "error", credentials: "omit" })).json()).mycinema === true; } catch (e) { return false; } finally { clearTimeout(t); }
+  },
+  ipTv() { try { return webapis.network.getIp(); } catch (e) { return ""; } },
+  /** Prova tutti gli indirizzi della rete di casa, a gruppi: il PC risponde in pochi millesimi di secondo. */
+  async cercaInCasa(ip) {
+    const m = /^(\d+\.\d+\.\d+)\.(\d+)$/.exec(ip || "");
+    if (!m) return "";
+    const suoi = Array.from({ length: 254 }, (_, i) => i + 1).filter((n) => n !== Number(m[2]));
+    for (let i = 0; i < suoi.length; i += 32) {
+      const gruppo = suoi.slice(i, i + 32).map((n) => "http://" + m[1] + "." + n + ":" + this.PORTA);
+      const esiti = await Promise.all(gruppo.map((g) => this.risponde(g, 1500)));
+      const quale = esiti.indexOf(true);
+      if (quale >= 0) return gruppo[quale];
+    }
+    return "";
+  },
+  async codice(indirizzo) {
+    let r, d;
+    // text/plain: al primo contatto il PC risponde senza una domanda preliminare del motore della TV.
+    try { r = await fetch(indirizzo + "/api/tv", { method: "POST", redirect: "error", credentials: "omit", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ nome: this.nomeTv() }) }); d = await r.json(); } catch (e) { throw new Errore("assente"); }
+    if (r.status === 429) throw new Errore("troppe");
+    if (!r.ok || !d.codice) throw new Errore("risposta");
+    return d;
+  },
+  async esito(indirizzo, segreto) {
+    try { return await (await fetch(indirizzo + "/api/tv?segreto=" + encodeURIComponent(segreto), { redirect: "error", credentials: "omit" })).json(); } catch (e) { return { stato: "attesa" }; }
+  },
+  nomeTv() { try { return "TV Samsung " + webapis.productinfo.getRealModel(); } catch (e) { return "TV Samsung"; } },
+};

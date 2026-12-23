@@ -101,7 +101,7 @@ def _servi(modo):
                                **{k: valore(False) for k in ("auto", "altrove", "prossimi", "togli_visti", "specchio", "doppia",
                                                              "ordina", "titoli", "ordina_pc")})
     app.telefono = lambda: telefono
-    srv = ui_web.Server(app).avvia()
+    app.ui = srv = ui_web.Server(app).avvia()
     print(json.dumps({"base": f"http://127.0.0.1:{srv.porta}/?t={srv.chiave}"}), flush=True)
     sys.stdin.read()   # the parent closes the pipe when it has finished
     os._exit(0)

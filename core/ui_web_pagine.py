@@ -3346,10 +3346,20 @@ class Pagine:
         ui = getattr(self.app, "ui", None)
         ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
-                "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts,
-                "dispositivi": [{"id": k[:10], "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
+                "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts, "tv": ui.tv.elenco() if ui else [],
+                "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
+
+    def a_telefono_tv(self, c):
+        """Consente o rifiuta una TV che ha chiesto di collegarsi. Solo dal PC, davanti al codice."""
+        ui = getattr(self.app, "ui", None)
+        if c.get("_remoto") or not ui:
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        consenti = c.get("consenti") is True
+        if not ui.tv.decidi(c.get("codice"), consenti, lambda nome: ui._nuova_sessione(nome, "tv", giorni=365)):
+            return {"ok": False, "errore": "Il codice è scaduto: chiedine uno nuovo dalla TV."}
+        return {"ok": True, "testo": "TV collegata." if consenti else "Richiesta rifiutata."}
 
     def a_telefono_https(self, c):
         ui = getattr(self.app, "ui", None)

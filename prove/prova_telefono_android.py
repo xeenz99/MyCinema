@@ -87,10 +87,14 @@ class Telefono:
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
     def campo(self):
-        campo = next((n for n in self.nodi() if n.get("class") == "android.widget.EditText"), None)
-        if not campo:
-            raise Fallita("no text field")
-        return campo
+        fine = time.monotonic() + 15   # the web version of the update step draws its page a moment after the title
+        while time.monotonic() < fine:
+            campo = next((n for n in self.nodi() if n.get("class") == "android.widget.EditText"), None)
+            if campo:
+                return campo
+            time.sleep(.5)
+        self.foto("senza-campo")
+        raise Fallita("no text field")
 
     def scrivi(self, testo):
         for _ in range(4):   # keys sent by adb can overtake each other on a slow phone
@@ -326,6 +330,7 @@ class Prova:
         t.indietro()
         t.tasto("KEYCODE_MEDIA_PLAY")
         t.in_riproduzione(dopo + 1)
+        t.tasto("KEYCODE_MEDIA_PAUSE")   # while it plays the notification redraws all the time and Android 9 never lets it be read
         adb("shell", "cmd", "statusbar", "expand-notifications")
         try:
             t.attendi("Thor")

@@ -8,7 +8,8 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - The temporary web route to the player and the web container of the APK are gone.
 - Test coverage of `core/` measured locally (Linux: unit tests, scripts, web pages; Windows-only code not counted): 69% before, about 79% after the new modules (`prove_pulizia_regole`, `prove_notte_e_guardiano`, `prove_jellyfin_simulato`, `prove_azioni_pagine`, `prove_raccolta_dal_vivo`, `prove_telefono_copia`, `prove_controllo_file`, `prove_sottotitoli_scaricati`). Still low by nature: window, Windows credentials, startup, graphics card.
 - Defects found by the new tests and corrected: audio repair could overwrite another file and leave the original renamed; an unreadable file was reported as "without subtitles"; the resume point of a downloaded copy; the APK number depended on the workflow; the PIN session on old Android.
-- Next: validation, owner check, then the Samsung TV app and the iPhone.
+- Samsung TV app added the same day (owner request, same release): `docs/APP_TV.md`. The publication job also attaches the TV zip, built from the tagged commit; gates unchanged.
+- Next: complete run, owner check and approval, tag `v1.8.0-beta.29`; then the iPhone.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)
 - Branch `chatgpt/beta25-correzioni`, base main `cb36d0a`. The owner decided not to publish it now (23 Dec): the work continues and one tag is made on the final version. The owner PC already runs a candidate numbered beta.28, so the published version must be beta.29 or the updater would not see it as newer.

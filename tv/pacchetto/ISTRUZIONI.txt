@@ -1,0 +1,41 @@
+MYCINEMA PER TV SAMSUNG (Tizen 6 o successivo) - VERSIONE DI PROVA
+
+Samsung accetta app fuori dal suo negozio solo se firmate per una TV precisa, con l'account
+Samsung di chi la usa. La preparazione si fa una volta; per gli aggiornamenti basta il punto 5.
+PC e TV devono essere nella stessa rete.
+
+1. INSTALLA TIZEN STUDIO SUL PC
+   - La guida di Samsung con i collegamenti per scaricarlo:
+     https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html
+   - Installalo nella cartella proposta (C:\tizen-studio).
+   - Apri "Package Manager", scheda "Extension SDK", e installa "Samsung Certificate Extension"
+     (versione 2.0.73 o successiva) e "TV Extensions".
+
+2. ATTIVA LA MODALITA SVILUPPATORE SULLA TV
+   - Trova l'indirizzo IP del PC: Prompt dei comandi, scrivi ipconfig, riga "Indirizzo IPv4".
+   - Sulla TV apri App, poi le impostazioni delle app, e premi 1 2 3 4 5 (tasto 123 o tastiera
+     a schermo).
+   - Metti Developer mode su On, scrivi l'indirizzo IP del PC e conferma.
+   - Spegni la TV tenendo premuto il tasto di accensione finche si riavvia.
+
+3. TROVA L'INDIRIZZO IP DELLA TV
+   - Impostazioni, Connessione, Rete, Stato della rete, Impostazioni IP.
+
+4. CREA IL CERTIFICATO (una volta sola)
+   - Apri Tizen Studio, Tools, Device Manager: aggiungi la TV con il suo indirizzo IP e la porta
+     26101, e collegala.
+   - Tools, Certificate Manager, +, tipo "Samsung", dispositivo "TV".
+   - Chiama il profilo MyCinema.
+   - Crea il certificato autore e quello distributore accedendo con il tuo account Samsung; il
+     codice della TV (DUID) compare da solo se la TV e collegata.
+   - Conserva una copia dei file e della password: con un certificato autore diverso la TV non
+     accetta gli aggiornamenti e l'app va tolta e rimessa.
+
+5. INSTALLA MYCINEMA
+   - Estrai tutto lo zip in una cartella.
+   - Fai doppio clic su INSTALLA.cmd e scrivi l'indirizzo IP della TV.
+
+6. COLLEGA LA TV AL PC
+   - Sul PC: MyCinema, Impostazioni, Telefono, uso dagli altri dispositivi attivo.
+   - Apri MyCinema sulla TV: trova il PC da sola e mostra un codice.
+   - Sul PC compare lo stesso codice: premi Consenti.

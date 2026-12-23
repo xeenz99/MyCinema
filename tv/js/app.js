@@ -1,0 +1,146 @@
+"use strict";
+// Navigazione, telecomando e collegamento al PC.
+const App = {
+  pila: ["home"], giro: 0, home: null,
+  versione() { try { return tizen.application.getAppInfo().version; } catch (e) { return "—"; } },
+
+  // ---------------------------------------------------------------- dati
+  async libreria() {
+    if (this.home && Date.now() - this.home.quando < 60000) return this.home.dati;
+    const [d] = await Promise.all([Pc.chiedi("/api/home"), Pc.apri()]);   // il biglietto cambia se il PC si riavvia
+    if (d.pronta) this.home = { quando: Date.now(), dati: d };
+    return d;
+  },
+  /** Dopo un video o un segno la pagina si rilegge, e il fuoco resta dov'era. */
+  riletti() { this.home = null; this.disegna(true); },
+
+  // ---------------------------------------------------------------- schermate
+  vai(rotta) { const a = Fuoco.attivo(); if (a) this.pila[this.pila.length - 1] = this.pila[this.pila.length - 1].split("#")[0] + "#" + this.nomeDi(a); this.pila.push(rotta); this.disegna(); },
+  nomeDi(e) { for (const k of ["vai", "guarda", "visto", "stagione", "menu"]) if (e.dataset[k] !== undefined) return k + "=" + (k === "visto" ? "" : e.dataset[k]); return ""; },
+  trova(nome) { const i = nome.indexOf("="), k = nome.slice(0, i), v = nome.slice(i + 1); return i < 0 ? null : Array.from(document.querySelectorAll(`.f[data-${k}]`)).find((e) => k === "visto" || e.dataset[k] === v); },
+  async disegna(stessa) {
+    const giro = ++this.giro, el = $("#schermo"), [rotta, ricordo] = this.pila[this.pila.length - 1].split("#"), i = rotta.indexOf("/");
+    const nome = i < 0 ? rotta : rotta.slice(0, i), parametro = i < 0 ? undefined : rotta.slice(i + 1), a = Fuoco.attivo(), prima = stessa && a ? this.nomeDi(a) : ricordo;
+    this.menu(nome === "elenco" ? parametro : nome);
+    if (!stessa) el.innerHTML = '<div class="messaggio"><div class="ruota"></div></div>';
+    clearTimeout(this.fra);
+    let r;
+    try { r = await Schermate[nome](parametro); } catch (e) {
+      if (giro !== this.giro) return;
+      if (e.tipo === "scollegata") return this.collega(tr("scollegata"));
+      if (stessa) return this.avviso(tr("pc_spento"));
+      el.innerHTML = `<div class="messaggio"><h2>${tr(e.tipo === "assente" ? "pc_spento" : "errore")}</h2><div class="azioni">${pulsante(tr("riprova"), 'data-riprova=""', "pieno")}</div></div>`;
+      if (!Player.aperto) Fuoco.primo();
+      this.fra = setTimeout(() => { if (!Player.aperto) this.disegna(); }, 15000);
+      return;
+    }
+    if (giro !== this.giro) return;
+    el.innerHTML = r.html;
+    if (!stessa) el.scrollTop = 0;
+    if (!Player.aperto) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
+    if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
+  },
+  menu(attivo) {
+    const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["impostazioni", "impostazioni"]], el = $("#menu");
+    if (!el.innerHTML) el.innerHTML = voci.map(([n, r]) => `<button class="f" data-menu="${r}" data-n="${n}" aria-label="${tr(n)}">${segno(n)}<span>${tr(n)}</span></button>`).join("");
+    el.hidden = false;
+    el.querySelectorAll("button").forEach((b) => b.classList.toggle("si", b.dataset.n === attivo && this.pila.length === 1));
+  },
+  avviso(testo) { const a = $("#avviso"); a.textContent = testo; a.classList.add("su"); clearTimeout(this.viaAvviso); this.viaAvviso = setTimeout(() => a.classList.remove("su"), 4000); },
+
+  // ---------------------------------------------------------------- azioni
+  async premi(e) {
+    const d = e.dataset;
+    if (e.closest("#player")) return Player.premi(d.p);
+    if (d.menu) { this.pila = [d.menu]; return this.disegna(); }
+    if (d.vai) return this.vai(d.vai);
+    if (d.guarda) return Player.apri(JSON.parse(d.guarda), d.nome, d.da === undefined ? {} : { da: Number(d.da) });
+    if (d.stagione !== undefined) { this.pila[this.pila.length - 1] = this.pila[this.pila.length - 1].split("#")[0].split("|")[0] + "|" + d.stagione; return this.disegna(true); }
+    if (d.visto) {
+      const segni = [].concat(JSON.parse(d.visto));
+      try { for (const s of segni) await Pc.chiedi("/api/visto", s); } catch (x) { this.avviso(tr("non_salvato")); }
+      return this.riletti();
+    }
+    if (d.riprova !== undefined) return this.disegna();
+    if (d.scollega !== undefined) { Pc.salva(Pc.indirizzo, ""); return this.collega(tr("scollegata")); }
+    if (d.fatto) return this[d.fatto](e);
+    if (e.id === "testo") return undefined;
+    return undefined;
+  },
+  finestra(html) { const f = document.createElement("div"); f.className = "finestra"; f.innerHTML = `<div>${html}</div>`; this.ritorno = Fuoco.attivo(); document.body.appendChild(f); Fuoco.ambito = f; Fuoco.primo(); },
+  via() { const f = $(".finestra"); if (!f) return false; f.remove(); Fuoco.ambito = null; Fuoco.metti(this.ritorno) || Fuoco.primo(); return true; },
+  esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
+
+  // ---------------------------------------------------------------- collegamento
+  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#schermo").innerHTML = `<div class="messaggio collega"><img src="icon.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
+  async collega(nota) {
+    if (nota) this.avviso(nota);
+    const giro = this.pagina(`<div class="ruota"></div><p>${tr("cerco_pc")}</p><div class="azioni">${pulsante(tr("scrivi_indirizzo"), 'data-fatto="scriviIndirizzo"')}</div>`);
+    let trovato = Pc.indirizzo && await Pc.risponde(Pc.indirizzo) ? Pc.indirizzo : "";
+    if (!trovato && giro === this.giro) trovato = await Pc.cercaInCasa(Pc.ipTv());
+    if (giro !== this.giro) return undefined;
+    if (trovato) return this.chiediCodice(trovato);
+    return this.pagina(`<h2>${tr("non_trovato")}</h2><p>${tr("non_trovato_aiuto")}</p><div class="azioni">${pulsante(tr("riprova"), 'data-fatto="ricomincia"', "pieno")}${pulsante(tr("scrivi_indirizzo"), 'data-fatto="scriviIndirizzo"')}</div>`);
+  },
+  ricomincia() { return this.collega(); },
+  scriviIndirizzo() { this.pagina(`<h2>${tr("indirizzo")}</h2><p>${tr("indirizzo_aiuto")}</p><input class="f campo" id="indirizzo" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.10" value="${esc(Pc.indirizzo.replace(/^http:\/\//, ""))}"><div class="azioni">${pulsante(tr("collega"), 'data-fatto="conIndirizzo"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="ricomincia"')}</div>`); },
+  async conIndirizzo() {
+    const indirizzo = Pc.normalizza($("#indirizzo").value);
+    if (indirizzo && await Pc.risponde(indirizzo, 6000)) return this.chiediCodice(indirizzo);
+    return this.avviso(tr("non_trovato"));
+  },
+  async chiediCodice(indirizzo) {
+    let d;
+    try { d = await Pc.codice(indirizzo); } catch (e) { return this.pagina(`<h2>${tr(e.tipo === "troppe" ? "troppe" : "pc_spento")}</h2><div class="azioni">${pulsante(tr("riprova"), 'data-fatto="ricomincia"', "pieno")}</div>`); }
+    const giro = this.pagina(`<h2>${tr("codice")}</h2><p class="codice" aria-label="${d.codice.split("").join(" ")}">${esc(d.codice)}</p><p>${tr("codice_aiuto")}</p><div class="azioni">${pulsante(tr("annulla"), 'data-fatto="ricomincia"')}</div>`);
+    while (giro === this.giro) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (giro !== this.giro) return undefined;
+      const e = await Pc.esito(indirizzo, d.segreto);
+      if (giro !== this.giro) return undefined;
+      if (e.stato === "ok") { Pc.salva(indirizzo, e.sessione); return this.entra(); }
+      if (e.stato !== "attesa") return this.pagina(`<h2>${tr(e.stato === "rifiutata" ? "rifiutata" : "scaduta")}</h2><div class="azioni">${pulsante(tr("riprova"), 'data-fatto="ricomincia"', "pieno")}</div>`);
+    }
+    return undefined;
+  },
+  async entra() {
+    this.pila = ["home"]; this.home = null;
+    $("#schermo").innerHTML = '<div class="messaggio"><div class="ruota"></div></div>';
+    try { await Pc.apri(); } catch (e) { if (e.tipo === "scollegata") return this.collega(tr("scollegata")); }
+    return this.disegna();
+  },
+  async avvia() {
+    try { ["MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "MediaRewind", "MediaFastForward"].forEach((k) => tizen.tvinputdevice.registerKey(k)); } catch (e) { /* fuori dalla TV */ }
+    return Pc.indirizzo && Pc.sessione ? this.entra() : this.collega();
+  },
+};
+
+const TASTI = { 37: "sinistra", 38: "su", 39: "destra", 40: "giu", 13: "ok", 10009: "indietro", 27: "indietro", 415: "play", 19: "pausa", 10252: "playpausa", 413: "stop", 412: "indietroveloce", 417: "avanti" };
+let ripetizioni = 0;
+document.addEventListener("keydown", (ev) => {
+  const nome = TASTI[ev.keyCode], a = Fuoco.attivo(), campo = a && a.tagName === "INPUT";
+  ripetizioni = ev.repeat ? ripetizioni + 1 : 0;
+  // La tastiera della TV: OK e «Fine» confermano, «Annulla» la chiude soltanto.
+  if (campo && (ev.keyCode === 65376 || ev.keyCode === 65385)) { a.blur(); a.focus(); if (ev.keyCode === 65376) invia(a); return; }
+  if (!nome || (campo && (nome === "sinistra" || nome === "destra") && a.value)) return;
+  if (campo && ev.keyCode === 13) { invia(a); return; }
+  ev.preventDefault();
+  if (Player.aperto && Player.tasto(nome, ripetizioni)) return;
+  if (nome === "ok") { const ora = Fuoco.attivo(); if (ora && !ev.repeat) App.premi(ora); return; }   // i comandi del player sono appena stati ridisegnati
+  if (nome === "indietro") {
+    if (App.via()) return;
+    if (App.pila.length > 1) { App.pila.pop(); App.disegna(); return; }
+    if (App.pila[0] !== "home" && App.pila[0] !== "collega") { App.pila = ["home"]; App.disegna(); return; }
+    App.finestra(`<h2>${tr("esci")}</h2><div class="azioni" data-riga>${pulsante(tr("resta"), 'data-fatto="via"', "pieno")}${pulsante(tr("si_esci"), 'data-fatto="esci"')}</div>`);
+    return;
+  }
+  if (["su", "giu", "sinistra", "destra"].includes(nome)) Fuoco.sposta(nome);
+});
+function invia(campo) { if (campo.id === "testo") { App.pila[App.pila.length - 1] = "cerca/" + campo.value.replace(/#/g, " "); App.disegna(true); } else App.conIndirizzo(); }
+document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { clearTimeout(App.fraCerca); App.fraCerca = setTimeout(async () => { const c = $("#testo"); if (!c) return; const r = await Schermate.cerca(c.value).catch(() => null), x = document.createElement("div"); if (!r || !$("#testo")) return; x.innerHTML = r.html; App.pila[App.pila.length - 1] = "cerca/" + c.value.replace(/#/g, " "); while (c.nextSibling) c.nextSibling.remove(); Array.from(x.children).slice(2).forEach((e) => $("#schermo").appendChild(e)); }, 400); } });
+document.addEventListener("click", (ev) => { const e = ev.target.closest(".f"); if (e && e.tagName !== "INPUT") App.premi(e); });   // il telecomando Samsung può anche puntare
+// App messa da parte (tasto Home della TV): il video si ferma e il punto è già salvo.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (Player.aperto) { Player.salva(false); Player.av("suspend"); } } else if (Player.aperto) { Player.av("restore"); Player.inPausa = false; Player.mostra(); } else if (Pc.sessione && App.pila[0] !== "collega") App.riletti();
+});
+window.addEventListener("load", () => App.avvia());

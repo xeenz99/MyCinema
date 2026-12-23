@@ -5,6 +5,7 @@
 - App Android rifatta: schermate, player e scaricati sono dell'app, senza più pagine web.
 - I punti di ripresa li tiene MyCinema e valgono per tutti i dispositivi, anche dopo aver guardato senza PC.
 - I file che il telefono sa leggere arrivano direttamente da MyCinema, senza passare da Jellyfin.
+- App per TV Samsung in versione di prova: si collega con un codice da confermare sul PC.
 - Dalla beta.28, mai pubblicata: comandi del player sempre visibili sul PC e ripresa più veloce. [Cosa provare](NOVITA.md).
 
 ## [1.8.0-beta.27](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.27)

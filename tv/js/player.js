@@ -1,0 +1,273 @@
+"use strict";
+// Player della TV: il lettore Samsung (AVPlay) legge il file originale dal PC; sopra, comandi e sottotitoli.
+const Player = {
+  aperto: false, cosa: null, nome: "", video: null, pronto: false, pos: 0, scarto: 0, inPausa: false, tracce: null,
+
+  async apri(cosa, nome, opzioni) {
+    opzioni = opzioni || {};
+    const giro = this.giro = (this.giro || 0) + 1;
+    if (!this.aperto) this.ritorno = Fuoco.attivo();
+    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, cerca: null, sequenza: 0 });
+    document.body.classList.add("in-video");
+    $("#player").hidden = false;
+    Fuoco.ambito = $("#player");
+    this.disegna();
+    try {
+      await Pc.apri();
+      const da = opzioni.da === undefined ? "" : "&posizione=" + opzioni.da.toFixed(1);
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : ""), null, 45000);
+      if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
+      this.video = v;
+      v.diretto = !v.sessione;
+      this.convertito = Boolean(opzioni.converti);
+      this.pos = opzioni.da === undefined ? v.posizione_secondi || 0 : opzioni.da;
+      if (!(v.segmenti || []).length) Pc.chiedi("/api/segmenti", corpo(cosa)).then((s) => { if (giro === this.giro && s.segmenti) v.segmenti = s.segmenti; }, () => {});
+      this.avvia(giro);
+    } catch (e) {
+      if (giro === this.giro) this.fallito(e.tipo === "assente" ? "pc_spento" : Regole.errore(e.message || ""));
+    }
+  },
+
+  av(nome, ...argomenti) { try { return webapis.avplay[nome](...argomenti); } catch (e) { return undefined; } },
+
+  avvia(giro) {
+    const v = this.video, qui = (f) => (...a) => { if (giro === this.giro && this.aperto) f(...a); };
+    this.ferma();
+    try {
+      webapis.avplay.open(Pc.media(v.flusso));
+      webapis.avplay.setDisplayRect(0, 0, 1920, 1080);
+      this.av("setDisplayMethod", "PLAYER_DISPLAY_MODE_LETTER_BOX");
+      webapis.avplay.setListener({
+        onbufferingstart: qui(() => { this.attesa = true; this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
+        oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
+        onstreamcompleted: qui(() => { this.finito = true; this.tempo(this.durata()); if (!this.haProssimo()) this.chiudi(); }),
+        onsubtitlechange: qui((durata, testo) => this.sottotitolo(testo, Number(durata))),
+        onerror: qui(() => this.guasto()),
+      });
+      const partenza = () => {
+        const durataFlusso = (this.av("getDuration") || 0) / 1000;
+        this.scarto = Regole.scarto(v.diretto, this.pos, durataFlusso, v.durata_secondi || 0);
+        if (!v.durata_secondi) v.durata_secondi = durataFlusso;
+        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.mostra(); this.salva(true); this.battito(giro); });
+        const punto = Math.round((this.pos - this.scarto) * 1000);
+        if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
+      };
+      webapis.avplay.prepareAsync(qui(partenza), qui(() => this.guasto()));
+      this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
+    } catch (e) { this.guasto(); }
+  },
+  av2(f) { try { f(); } catch (e) { /* funzione assente su questo modello */ } },
+
+  /** Un file che la TV dichiarava di leggere e non legge: una volta sola si chiede la conversione. */
+  guasto() {
+    if (this.video && this.video.diretto && !this.convertito) return this.apri(this.cosa, this.nome, { da: this.pos, converti: true });
+    this.fallito("err_video");
+  },
+  fallito(chiave) { this.ferma(); this.errore = chiave; this.disegna(); Fuoco.primo(); },
+
+  durata() { return (this.video && this.video.durata_secondi) || 0; },
+  haProssimo() { return this.video && this.video.prossimo; },
+  tempo(s) {
+    this.pos = s;
+    if (this.finito && !this.pos) this.pos = this.durata();
+    const segmenti = (this.video && this.video.segmenti) || [], p = this.haProssimo();
+    this.salta = Regole.daSaltare(segmenti, s);
+    if (this.vtt) { const r = this.vtt.find((x) => s >= x.da && s < x.a); this.testoSub = r ? r.testo : ""; }
+    this.offriProssimo = Boolean(p) && !this.annullato && Regole.mostraProssimo(segmenti, s, this.durata());
+    this.aggiorna();
+  },
+  battito(giro) {
+    clearInterval(this.orologio);
+    let giri = 0;
+    this.orologio = setInterval(() => {
+      if (giro !== this.giro || !this.aperto) return clearInterval(this.orologio);
+      giri++;
+      if (giri % 10 === 0) this.salva(true);
+      if (this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
+        this.conto++;
+        if (this.conto > Regole.CONTO) return this.prossimo();
+      }
+      this.aggiorna();
+    }, 1000);
+  },
+
+  // ---------------------------------------------------------------- comandi
+  pausa(forza) {
+    if (!this.pronto) return;
+    const ferma = forza === undefined ? !this.inPausa : forza;
+    this.av(ferma ? "pause" : "play");
+    this.inPausa = ferma;
+    this.mostra();
+    this.salva(true);
+  },
+  /** Le pressioni ravvicinate si sommano: la TV salta una volta sola, dove ci si ferma. */
+  passo(secondi) {
+    if (!this.pronto) return;
+    const da = this.cerca === null ? this.pos : this.cerca;
+    this.cerca = Math.max(0, Math.min(this.durata() - 5, da + secondi));
+    this.mostra();
+    clearTimeout(this.saltoFra);
+    this.saltoFra = setTimeout(() => this.vai(this.cerca), 500);
+  },
+  vai(s) {
+    const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.cerca = null; this.tempo(s); this.salva(true); };
+    this.conto = 0; this.finito = false; this.annullato = false;
+    if (s < this.scarto) return this.apri(this.cosa, this.nome, { da: s, converti: this.convertito });   // prima dell'inizio del flusso convertito
+    try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), fatto, () => { this.cerca = null; }); } catch (e) { this.cerca = null; }
+  },
+  prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); this.termina(); this.apri(c, nome); },
+
+  leggiTracce() {
+    if (!this.video.diretto) {
+      this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, url: s.url })) };
+      return;
+    }
+    const tutte = this.av("getTotalTrackInfo") || [], ora = this.av("getCurrentStreamInfo") || [];
+    const di = (tipo) => tutte.filter((t) => t.type === tipo).map((t, i) => ({ id: t.index, nome: Regole.nomeTraccia(t, i + 1), attiva: ora.some((x) => x.type === tipo && x.index === t.index) }));
+    this.tracce = { audio: di("AUDIO"), sub: di("TEXT") };
+    this.av("setSilentSubtitle", true);
+  },
+  scegliAudio(t) {
+    if (!this.video.diretto) return this.apri(this.cosa, this.nome, { da: this.pos, audio: t.id, converti: this.convertito });
+    this.av("setSelectTrack", "AUDIO", t.id);
+    this.tracce.audio.forEach((x) => { x.attiva = x === t; });
+    this.disegna();
+  },
+  async scegliSub(t) {
+    this.sub = t ? t.id : -1; this.vtt = null; this.testoSub = "";
+    if (t && t.url) {
+      const giro = this.giro;
+      try { const r = await fetch(Pc.media(t.url), { credentials: "omit" }), testo = await r.text(); if (giro === this.giro && this.sub === t.id) this.vtt = leggiVtt(testo); } catch (e) { this.sub = -1; }
+    } else if (t) { this.av("setSelectTrack", "TEXT", t.id); this.av("setSilentSubtitle", false); } else this.av("setSilentSubtitle", true);
+    this.disegna();
+  },
+  sottotitolo(testo, durata) {
+    if (this.sub < 0 || this.vtt) return;
+    this.testoSub = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
+    clearTimeout(this.viaSub);
+    if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, durata);
+    this.aggiorna();
+  },
+
+  // ---------------------------------------------------------------- punto di ripresa
+  salva(aperto) {
+    if (!this.video || !this.pronto || !this.durata()) return Promise.resolve();
+    const v = this.video;
+    if (v.sessione && aperto) Pc.chiedi("/api/video/ping?sid=" + v.sessione + "&pos=" + this.pos.toFixed(1) + "&pausa=" + (this.inPausa ? 1 : 0) + "&seq=" + (++this.sequenza), {}).catch(() => {});
+    const ora = Date.now() / 1000;
+    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && !this.inPausa, aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: ora, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
+  },
+  chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },
+  ferma() { this.av("stop"); this.av("close"); },
+  termina() {
+    clearInterval(this.orologio); clearTimeout(this.saltoFra); clearTimeout(this.viaComandi); clearTimeout(this.viaSub);
+    const fatto = this.salva(false);
+    if (this.video && this.video.sessione) this.chiudiSessione(this.video, this.pos);
+    this.ferma();
+    return fatto;
+  },
+  async chiudi() {
+    if (!this.aperto) return;
+    const fatto = this.termina();
+    this.giro++; this.aperto = false;
+    document.body.classList.remove("in-video");
+    $("#player").hidden = true; $("#player").innerHTML = "";
+    this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_ON));
+    Fuoco.ambito = null;
+    if (this.ritorno && this.ritorno.isConnected) Fuoco.metti(this.ritorno);
+    await fatto;
+    App.riletti();
+  },
+
+  // ---------------------------------------------------------------- schermo
+  mostra() {
+    this.comandi = true;
+    clearTimeout(this.viaComandi);
+    this.viaComandi = setTimeout(() => { if (!this.inPausa && !this.pannello && this.cerca === null) { this.comandi = false; this.disegna(); } }, 4500);
+    this.disegna();
+  },
+  disegna() {
+    const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;
+    if (!this.aperto) return;
+    if (this.errore) el.innerHTML = `<div class="messaggio"><h2>${tr(this.errore)}</h2><div class="azioni">${pulsante(tr("riprova"), 'data-p="riprova"')}${pulsante(tr("chiudi"), 'data-p="chiudi"')}</div></div>`;
+    else if (!this.pronto) el.innerHTML = `<div class="messaggio"><div class="ruota"></div><p>${tr("preparo")}</p><h2>${esc(this.nome)}</h2></div>`;
+    else {
+      const t = this.tracce || { audio: [], sub: [] };
+      const scelte = (nome, voci, tipo, spento) => voci.length || spento ? `<h3>${nome}</h3>${spento || ""}${voci.map((x, i) => `<button class="f scelta ${(tipo === "sub" ? this.sub === x.id : x.attiva) ? "si" : ""}" aria-pressed="${tipo === "sub" ? this.sub === x.id : Boolean(x.attiva)}" data-p="${tipo}${i}">${esc(x.nome)}</button>`).join("")}` : "";
+      el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div>
+        ${this.comandi ? `<div class="p-alto"><h2>${esc(this.nome)}</h2></div>
+        <div class="p-basso"><div class="p-tempo"><span id="p-pos"></span><div class="barra"><i id="p-barra"></i></div><span>${orologio(this.durata())}</span></div>
+          <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
+        <div id="p-offerta"></div>
+        ${this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
+    }
+    Fuoco.ambito = (this.pannello && $(".p-pannello", el)) || el;
+    this.offertaMostrata = "";
+    this.aggiorna();
+    const stesso = chiave && $(`[data-p="${chiave}"]`, Fuoco.ambito);
+    if (stesso) Fuoco.metti(stesso); else Fuoco.primo(this.pannello ? ".si" : '[data-p="pausa"], [data-p="play"], [data-p="riprova"]');
+  },
+  /** Solo ciò che cambia ogni istante: il resto resta fermo, e con lui il fuoco. */
+  aggiorna() {
+    if (!this.pronto || this.errore) return;
+    const pos = this.cerca === null ? this.pos : this.cerca, tempo = $("#p-pos"), sub = $("#p-sub"), attesa = $("#p-attesa"), offerta = $("#p-offerta");
+    if (tempo) { tempo.textContent = orologio(pos); $("#p-barra").style.width = (this.durata() ? 100 * pos / this.durata() : 0) + "%"; }
+    if (sub) { sub.textContent = this.testoSub; sub.classList.toggle("alto", Boolean(this.comandi)); }
+    if (attesa) attesa.hidden = !this.attesa;
+    if (!offerta) return;
+    const conta = this.offriProssimo && this.conto > 0;
+    const cosa = this.offriProssimo ? "prossimo" : this.salta ? this.salta.tipo : "";
+    if (cosa !== this.offertaMostrata) {
+      this.offertaMostrata = cosa;
+      offerta.innerHTML = cosa === "prossimo" ? `<p id="p-conto"></p><div class="azioni">${pulsante(tr("guarda_ora"), 'data-p="vai-prossimo"')}${pulsante(tr("annulla"), 'data-p="annulla-prossimo"')}</div>` : cosa ? pulsante(tr(cosa === "sigla" ? "salta_sigla" : "salta_riassunto"), 'data-p="salta"') : "";
+      if (cosa && !this.pannello) Fuoco.primo('[data-p="vai-prossimo"], [data-p="salta"]');
+      else if (!cosa && !this.pannello && this.comandi && !Fuoco.attivo()) Fuoco.primo('[data-p="pausa"], [data-p="play"]');
+    }
+    const testo = $("#p-conto");
+    if (testo) testo.textContent = conta ? tr("prossimo_fra", Regole.CONTO - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep);
+  },
+  premi(chiave) {
+    const t = this.tracce || { audio: [], sub: [] };
+    if (chiave === "riprova") return this.apri(this.cosa, this.nome, { da: this.pos || undefined });
+    if (chiave === "chiudi") return this.chiudi();
+    if (chiave === "pausa" || chiave === "play") return this.pausa();
+    if (chiave === "indietro") return this.passo(-10);
+    if (chiave === "avanti") return this.passo(10);
+    if (chiave === "tracce") { this.pannello = true; return this.mostra(); }
+    if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
+    if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
+    if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }
+    if (chiave === "sub-no") return this.scegliSub(null);
+    const m = /^(audio|sub)(\d+)$/.exec(chiave || "");
+    return m ? (m[1] === "audio" ? this.scegliAudio(t.audio[m[2]]) : this.scegliSub(t.sub[m[2]])) : undefined;
+  },
+  /** true se il tasto è stato usato. */
+  tasto(nome, ripetizioni) {
+    if (nome === "indietro") { if (this.pannello) { this.pannello = false; this.mostra(); } else if (this.comandi && this.pronto && !this.inPausa && !this.errore) { this.comandi = false; this.disegna(); } else this.chiudi(); return true; }
+    if (nome === "stop") { this.chiudi(); return true; }
+    if (!this.pronto || this.errore) return false;
+    if (nome === "playpausa") { this.pausa(); return true; }
+    if (nome === "play") { this.pausa(false); return true; }
+    if (nome === "pausa") { this.pausa(true); return true; }
+    if (nome === "avanti" || nome === "indietroveloce") { this.passo((nome === "avanti" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+    const offerta = this.offertaMostrata && Fuoco.attivo();
+    if (!this.comandi && !this.pannello) {
+      if (nome === "ok" && offerta) return false;
+      if (nome === "sinistra" || nome === "destra") { if (offerta) return false; this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+      this.mostra();
+      if (nome === "ok" && !offerta) this.pausa();
+      return true;
+    }
+    if (!this.pannello) this.mostra();
+    return false;
+  },
+};
+
+function leggiVtt(testo) {
+  const s = (t) => t.split(":").reduce((n, x) => n * 60 + parseFloat(x.replace(",", ".")), 0), righe = [];
+  for (const blocco of testo.replace(/\r/g, "").split(/\n\n+/)) {
+    const m = /((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)[^\n]*\n([\s\S]+)/.exec(blocco);
+    if (m) righe.push({ da: s(m[1]), a: s(m[2]), testo: m[3].replace(/<[^>]+>/g, "").trim() });
+  }
+  return righe;
+}

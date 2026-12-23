@@ -1,0 +1,69 @@
+"use strict";
+// Le schermate: ognuna legge i suoi dati dal PC e restituisce l'HTML. Ogni elemento con classe «f» si raggiunge col telecomando.
+const $ = (s, el) => (el || document).querySelector(s);
+const chi = (c) => c.film !== undefined ? "film=" + encodeURIComponent(c.film) : "serie=" + encodeURIComponent(c.serie) + "&st=" + c.st + "&ep=" + c.ep;
+const corpo = (c) => c.film !== undefined ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep };
+const DISEGNI = {
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", cerca: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm5 12l5 5", serie: "M4 7h16v11H4zM9 3l3 4 3-4", anime: "M4 5h16M5 9h14M8 5v15M16 5v15", film: "M4 5h16v14H4zM8 5v14M16 5v14M4 12h4M16 12h4",
+  impostazioni: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
+  play: "M8 5l11 7-11 7z", pausa: "M8 5v14M16 5v14", indietro: "M11 6l-7 6 7 6zM20 6l-7 6 7 6z", avanti: "M13 6l7 6-7 6zM4 6l7 6-7 6z", tracce: "M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4", prossimo: "M6 5l9 7-9 7zM18 5v14", visto: "M5 12l5 5 9-10",
+};
+const segno = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DISEGNI[n]}"/></svg>`;
+const icona = (n, nome) => `<button class="f tondo" data-p="${n}" aria-label="${esc(nome)}">${segno(n)}</button>`;
+const pulsante = (testo, attributi, classe) => `<button class="f pulsante ${classe || ""}" ${attributi || ""}>${testo}</button>`;
+const img = (percorso, classe, titolo) => `<span class="foto ${classe}"><b>${esc(titolo || "")}</b>${percorso ? `<img loading="lazy" alt="" src="${esc(Pc.media(percorso))}" onerror="this.remove()">` : ""}</span>`;
+const barra = (pct) => pct > 0 ? `<span class="avanzamento"><i style="width:${Math.min(100, pct)}%"></i></span>` : "";
+const rotta = (t) => t.tipo === "film" ? "film/" + t.id : "serie/" + t.id;
+const scheda = (t) => `<button class="f scheda" data-vai="${esc(rotta(t))}" aria-label="${esc(t.titolo)}">${img(t.poster, "locandina", t.titolo)}${t.visto || (t.totale && t.visti >= t.totale) ? `<em class="visto">${tr("visto")}</em>` : ""}${t.totale && t.visti && t.visti < t.totale ? barra(100 * t.visti / t.totale) : ""}<span class="t">${esc(t.titolo)}</span><span class="s">${esc(t.anno || "")}</span></button>`;
+const riga = (nome, voci) => voci.length ? `<section class="riga" data-riga><h2>${esc(nome)}</h2><div class="scorri">${voci.join("")}</div></section>` : "";
+const dati = (t, durata) => `<p class="dati">${[t.voto ? "★ " + Number(t.voto).toFixed(1) : "", t.anno, durata ? tr("minuti", durata) : "", (t.generi || []).slice(0, 3).join(" · ")].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
+const online = (t) => !t.online && !String(t.id).startsWith("online-");
+
+const Schermate = {
+  async home() {
+    const h = await App.libreria();
+    if (!h.pronta) return { html: `<div class="messaggio"><div class="ruota"></div><p>${tr("lettura")}</p></div>`, fra: 2500 };
+    const primo = (h.evidenza || []).filter(online)[0];
+    const c = (h.continua || []).filter((x) => x.puoi_guardare !== false);
+    const vetrina = primo ? `<header class="vetrina">${img(primo.sfondo || primo.poster, "sfondo")}<div class="dentro"><h1>${esc(primo.titolo)}</h1>${dati(primo)}<p class="trama">${esc(primo.trama)}</p><div class="azioni" data-riga>${pulsante(tr("dettagli"), `data-vai="${esc(rotta(primo))}"`, "pieno")}</div></div></header>` : "";
+    const continua = c.map((x) => `<button class="f larga" data-guarda='${esc(JSON.stringify(x.film ? { film: x.film } : { serie: x.serie, st: x.st, ep: x.ep }))}' data-nome="${esc(x.titolo + (x.film ? "" : " · " + sigla(x.st, x.ep)))}" aria-label="${esc(tr("riprendi", x.titolo))}">${img(x.sfondo || x.poster, "panorama", x.titolo)}${barra(x.pct)}<span class="t">${esc(x.titolo)}</span><span class="s">${esc([x.film ? "" : sigla(x.st_visuale || x.st, x.ep_visuale || x.ep), x.resto ? tr("mancano", x.resto) : ""].filter(Boolean).join(" · "))}</span></button>`);
+    return { html: vetrina + riga(tr("continua"), continua) + riga(tr("nuovi"), (h.nuovi || []).filter(online).map(scheda)) + riga(tr("serie"), h.serie.slice(0, 20).map(scheda)) + riga(tr("anime"), h.anime.slice(0, 20).map(scheda)) + riga(tr("film"), h.film.slice(0, 20).map(scheda)), fuoco: c.length ? ".larga" : ".pulsante" };
+  },
+  async elenco(tipo) {
+    const h = await App.libreria(), voci = (h[tipo] || []).slice().sort((a, b) => a.titolo.localeCompare(b.titolo, LINGUA));
+    return { html: `<h1 class="titolo">${tr(tipo)} <small>${voci.length}</small></h1>` + (voci.length ? `<div class="griglia">${voci.map(scheda).join("")}</div>` : `<p class="vuoto">${tr("vuoto")}</p>`) };
+  },
+  async cerca(testo) {
+    const h = await App.libreria(), pulito = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), parole = pulito(testo || "").split(/\s+/).filter(Boolean);
+    const voci = parole.length ? h.serie.concat(h.anime, h.film).filter((t) => parole.every((p) => pulito(t.titolo).includes(p))).slice(0, 60) : [];
+    return { html: `<h1 class="titolo">${tr("cerca")}</h1><input class="f campo" id="testo" type="text" autocomplete="off" placeholder="${tr("cerca_dentro")}" value="${esc(testo || "")}">` + (voci.length ? `<div class="griglia">${voci.map(scheda).join("")}</div>` : parole.length ? `<p class="vuoto">${tr("nessuno")}</p>` : ""), fuoco: "#testo" };
+  },
+  async film(id) {
+    const [f, h] = await Promise.all([Pc.chiedi("/api/film?id=" + encodeURIComponent(id)), App.libreria()]);
+    const punto = ((h.continua || []).find((x) => x.film === id) || {}).punto_s || 0, c = esc(JSON.stringify({ film: id })), nome = esc(f.titolo);
+    const saga = f.saga ? f.saga.parti.filter((p) => p.hai && !p.questo).map((p) => h.film.find((x) => x.titolo === p.titolo && String(x.anno) === String(p.anno))).filter(Boolean) : [];
+    return { html: testa(f, f.durata, `${pulsante(segno("play") + (punto ? tr("riprendi", orologio(punto)) : tr("guarda")), `data-guarda='${c}' data-nome="${nome}"`, "pieno")}${punto ? pulsante(tr("da_capo"), `data-guarda='${c}' data-nome="${nome}" data-da="0"`) : ""}${pulsante(tr(f.visto ? "segna_non_visto" : "segna_visto"), `data-visto='${esc(JSON.stringify({ film: id, visto: !f.visto }))}'`)}`) + (f.saga ? riga(f.saga.nome, saga.map(scheda)) : ""), fuoco: ".pieno" };
+  },
+  async serie(parametro) {
+    const [id, scelta] = parametro.split("|");
+    const [grezza, h] = await Promise.all([Pc.chiedi("/api/serie?id=" + encodeURIComponent(id)), App.libreria()]);
+    const s = Object.assign({}, grezza, grezza.visualizzazione_stagioni || {}), p = s.prossimo_da_vedere;
+    const codici = (st, e) => ({ serie: id, st: e.st_file === undefined ? st : e.st_file, ep: e.ep_file === undefined ? e.n : e.ep_file });
+    const punto = (c) => ((h.continua || []).find((x) => x.serie === id && x.st === c.st && x.ep === c.ep) || {}).punto_s || 0;
+    const attuale = s.stagioni.find((x) => String(x.n) === scelta) || s.stagioni.find((x) => p && x.n === p.st) || s.stagioni[0] || { n: 0, episodi: [] };
+    const da = p && codici(p.st, { n: p.ep, st_file: p.st_file, ep_file: p.ep_file }), quando = da && punto(da);
+    const stagioni = s.stagioni.length > 1 ? `<div class="stagioni" data-riga>${s.stagioni.map((x) => `<button class="f gettone ${x === attuale ? "si" : ""}" aria-pressed="${x === attuale}" data-stagione="${x.n}">${x.n ? tr("stagione", x.n) : tr("speciali")}</button>`).join("")}</div>` : "";
+    const episodi = attuale.episodi.map((e) => {
+      const c = codici(attuale.n, e), q = punto(c), nome = e.titolo || tr("episodio", e.n);
+      return `<button class="f episodio ${e.hai ? "" : "manca"}" ${e.hai ? `data-guarda='${esc(JSON.stringify(c))}' data-nome="${esc(s.titolo + " · " + sigla(attuale.n, e.n))}"` : 'data-niente=""'}>${img(e.immagine, "panorama", String(e.n))}${q && e.durata ? barra(100 * q / (e.durata * 60)) : ""}<span class="corpo"><span class="t">${e.n}. ${esc(nome)} ${e.visto ? `<em class="visto">${tr("visto")}</em>` : ""}</span><span class="s">${esc(e.hai ? (e.durata ? tr("minuti", e.durata) : "") : e.arrivo ? e.data || "" : tr("non_sul_pc"))}</span><span class="d">${esc(e.trama || "")}</span></span></button>`;
+    }).join("");
+    const tutti = attuale.episodi.filter((e) => e.hai), visti = tutti.length && tutti.every((e) => e.visto), gruppi = {};
+    tutti.forEach((e) => { const c = codici(attuale.n, e); (gruppi[c.st] = gruppi[c.st] || []).push(c.ep); });
+    return { html: testa(s, 0, `${da ? pulsante(segno("play") + (quando ? tr("riprendi", sigla(p.st, p.ep) + " · " + orologio(quando)) : tr("guarda") + " " + sigla(p.st, p.ep)), `data-guarda='${esc(JSON.stringify(da))}' data-nome="${esc(s.titolo + " · " + sigla(p.st, p.ep))}"`, "pieno") : ""}${tutti.length ? pulsante(tr(visti ? "segna_non_visto" : "segna_visto") + " · " + (attuale.n ? tr("stagione", attuale.n) : tr("speciali")), `data-visto='${esc(JSON.stringify(Object.keys(gruppi).map((st) => ({ serie: id, st: Number(st), episodi: gruppi[st], visto: !visti }))))}'`) : ""}`) + stagioni + `<div class="episodi">${episodi}</div>`, fuoco: scelta === undefined ? ".pieno" : ".gettone.si" };
+  },
+  async impostazioni() {
+    const s = await Pc.chiedi("/api/stato").catch(() => ({}));
+    return { html: `<h1 class="titolo">${tr("impostazioni")}</h1><dl><dt>${tr("computer")}</dt><dd>${esc(Pc.indirizzo.replace(/^https?:\/\//, ""))}</dd><dt>${tr("versione")}</dt><dd>${esc(App.versione())}${s.versione ? " · PC " + esc(s.versione) : ""}</dd></dl><div class="azioni">${pulsante(tr("scollega"), 'data-scollega=""')}</div>` };
+  },
+};
+const testa = (t, durata, azioni) => `<header class="vetrina scheda-testa">${img(t.sfondo || t.poster, "sfondo")}<div class="dentro">${img(t.poster, "locandina", t.titolo)}<div><h1>${esc(t.titolo)}</h1>${dati(t, durata)}<p class="trama">${esc(t.trama)}</p><div class="azioni" data-riga>${azioni}</div></div></div></header>`;

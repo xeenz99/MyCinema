@@ -163,6 +163,10 @@ jobs:
           # Verify the exact downloaded APK before invoking any release command.
           python prove/verifica_apk.py $apk
           if ($LASTEXITCODE -ne 0) { throw "Verifica obbligatoria apksigner fallita" }
+          # The TV package is only files of this commit: it is put together here, without a compiled artifact to check.
+          python strumenti/pacchetto_tv.py pacchetti
+          $tv = "pacchetti/MyCinema_TV_$v.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $tv).Length -le 0) { throw "Pacchetto TV mancante" }
           $note = (Get-Content NOVITA.md -Raw -Encoding utf8) -split '(?m)^## Novità della ', 2
           $note[0].Trim() | Set-Content note-beta.md -Encoding utf8
-          gh release create $env:GITHUB_REF_NAME $exe $apk --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md
+          gh release create $env:GITHUB_REF_NAME $exe $apk $tv --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md

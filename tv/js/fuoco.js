@@ -1,0 +1,41 @@
+"use strict";
+// Telecomando: il riquadro acceso si sposta verso l'elemento più vicino nella direzione premuta.
+const Fuoco = {
+  ambito: null,   // dentro una finestra o nel player il fuoco non esce
+  attivo() { const a = document.activeElement; return a && a.classList.contains("f") && this.visibile(a) ? a : null; },
+  visibile(e) { return e.isConnected && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; },
+  tutti() { return Array.from((this.ambito || document).querySelectorAll(".f")).filter((e) => this.visibile(e)); },
+  metti(e) {
+    if (!e) return false;
+    e.focus({ preventScroll: true });
+    // Con le righe che scorrono, l'elemento scelto resta lontano dai bordi dello schermo.
+    if (!e.closest("#player, #menu, .finestra")) e.scrollIntoView({ block: e.dataset.alto !== undefined ? "end" : "center", inline: "center", behavior: "auto" });
+    return true;
+  },
+  primo(selettore) {
+    const tutti = this.tutti();
+    return this.metti(tutti.find((e) => selettore && e.matches(selettore)) || tutti.find((e) => !e.closest("#menu")) || tutti[0]);
+  },
+  sposta(verso) {
+    const da = this.attivo();
+    if (!da) return this.primo();
+    const a = da.getBoundingClientRect(), riga = da.closest("[data-riga]");
+    let scelto = null, minimo = Infinity;
+    for (const e of this.tutti()) {
+      if (e === da) continue;
+      // Il menu si apre solo andando a sinistra e si lascia solo andando a destra.
+      if ((verso === "su" || verso === "giu") && Boolean(e.closest("#menu")) !== Boolean(da.closest("#menu"))) continue;
+      const b = e.getBoundingClientRect();
+      const orizzontale = verso === "sinistra" || verso === "destra";
+      const avanti = { destra: b.left - a.right, sinistra: a.left - b.right, giu: b.top - a.bottom, su: a.top - b.bottom }[verso];
+      const centro = { destra: b.left + b.width / 2 - a.left - a.width / 2, sinistra: a.left + a.width / 2 - b.left - b.width / 2, giu: b.top + b.height / 2 - a.top - a.height / 2, su: a.top + a.height / 2 - b.top - b.height / 2 }[verso];
+      if (centro <= 1 || avanti < -Math.min(orizzontale ? a.width : a.height, orizzontale ? b.width : b.height) / 2) continue;
+      // Fuori asse costa di più, così a destra si resta sulla stessa riga; una riga finita non salta a quella sotto.
+      const fuori = orizzontale ? Math.max(0, a.top - b.bottom, b.top - a.bottom) : Math.max(0, a.left - b.right, b.left - a.right);
+      if (orizzontale && fuori > 0 && riga && !e.closest("#menu")) continue;
+      const peso = Math.max(0, avanti) + fuori * 4 + (orizzontale ? Math.abs(b.top - a.top) : Math.abs(b.left - a.left)) / 10;
+      if (peso < minimo) { minimo = peso; scelto = e; }
+    }
+    return this.metti(scelto);
+  },
+};

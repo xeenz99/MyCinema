@@ -1968,9 +1968,12 @@ async function telefonoWeb() {
   if (!el) return;
   let d;
   try { d = await pagina("telefono_web"); } catch (e) { return; }
+  const giro = el.dataset.giro = String(Math.random());
   el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa MyCinema anche dal telefono"),
       tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN."), "data-tw")
     + (d.attivo ? `
+      ${d.tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome))}</b><small>${tr("telefono.tv_codice", "Allow it only if you see this code on the TV.")}</small></span>
+        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}</div>`).join("")}
       <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("telefono.pin","PIN")}</b><small>${tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
@@ -1980,13 +1983,25 @@ async function telefonoWeb() {
       ${!d.tailscale.nome_https ? `<p class="spiega" style="margin:4px 0 8px">${esc(d.tailscale.errore || tr("telefono.https_nome_assente","Nome HTTPS non disponibile."))} <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">${tr("telefono.dns","Apri impostazioni DNS di Tailscale")}</a></p>` : ""}
       <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + tr("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
       <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di MyCinema come un'app.")}</p>
-      ${d.dispositivi.length ? `<div class="gruppo-titolo">${tr("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${ICONE.tel}</span>
+      ${d.dispositivi.length ? `<div class="gruppo-titolo">${tr("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${x.tv ? ICONE.tv : ICONE.tel}</span>
         <div class="corpo"><div class="t">${esc(x.nome || tr("telefono.dispositivo","Dispositivo"))}</div><div class="s">${tr("telefono.dal","dal")} ${esc(x.creato)}</div></div>
         <div class="fine">${bp(tr("telefono.scollega","Scollega"), `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
   $("[data-tw]", el).addEventListener("change", async (e) => {
     const r = await fai("telefono_web", { valore: e.target.checked });
     if (r.lavoro || r.ok) setTimeout(telefonoWeb, r.lavoro ? 4000 : 300);
   });
+  for (const [chiave, consenti] of [["tv", true], ["tvNo", false]])
+    $$(consenti ? "[data-tv]" : "[data-tv-no]", el).forEach((b) => b.onclick = async () => { await fai("telefono_tv", { codice: b.dataset[chiave], consenti }); telefonoWeb(); });
+  // Una TV può chiedere di entrare mentre questa pagina è aperta: il codice deve comparire da solo.
+  if (d.attivo) setTimeout(async () => {
+    while (el.isConnected && el === $("#tw-corpo")) {
+      let x;
+      try { x = await pagina("telefono_web"); } catch (e) { x = null; }
+      if (!el.isConnected || el.dataset.giro !== giro) return;
+      if (x && JSON.stringify(x.tv) !== JSON.stringify(d.tv)) return telefonoWeb();
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }, 4000);
   if ($("#tw-pin")) $("#tw-pin").onclick = async () => { await fai("telefono_pin"); telefonoWeb(); };
   if ($("#tw-link")) $("#tw-link").onclick = () => fai("telefono_link");
   const tsHttps = $("[data-ts-https]", el);

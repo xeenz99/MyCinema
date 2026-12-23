@@ -8,10 +8,10 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 |---|---|---|
 | beta.21–26 | Corrections, Home 2.0, calendar and series, backup, one interface, player picture | Released; physical checks below |
 | beta.27 | Single-user stabilization | Published 23 Dec 2026, physical checks open |
-| beta.28 | Player on the PC: controls lost over the video, slow resume | Corrected on the work branch, physical check and release to authorize |
-| Next, number to confirm | Native Android app, then the Samsung TV app | Requested by the owner, not started |
-| beta.28 | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
-| beta.29 | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
+| beta.28 | Player on the PC: controls lost over the video, slow resume | Done and checked on the owner PC, not published by owner decision (23 Dec): it ships with the next release |
+| beta.29 | Native Android app ([assessment](docs/APP_ANDROID.md)), then the Samsung TV app and other open items; includes beta.28 | Started 23 Dec, Android first |
+| After it, number to confirm | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
+| After it, number to confirm | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
 | 1.8.0 stable | Independent review, trial period, full gates, legal review, explicit owner approval | Planned |
 | After stable | Linux, then macOS and native iPhone/iPad feasibility; version is an owner decision | Idea |
 
@@ -51,7 +51,7 @@ P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07 (history, resume, unwatched marks,
 
 ## Native apps (owner request, 23 Dec)
 Moved out of beta.27 when the owner closed it. One at a time, Android first.
-- **Android:** native screens (Home, lists, title page, search, calendar, settings), native player and downloads instead of the web page shown inside the APK. Assess first: order of the screens, what stays on the PC; the current app stays usable until parity.
+- **Android** ([assessment and lots](docs/APP_ANDROID.md)): native screens (Home, lists, title page, search, calendar, settings), native player and downloads instead of the web page shown inside the APK. Assess first: order of the screens, what stays on the PC; the current app stays usable until parity.
 - **Samsung TV (Tizen):** used instead of the Jellyfin app on the TV; the Jellyfin server on the PC stays at first. Owner TV: UE50U8090FUXZT, 2025, 4K, HDR10+. Samsung lists no DTS audio on 2025 TVs ([formats](https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2025-tv-video-specifications.html)), so those tracks need conversion; Dolby Vision is not listed. Installation needs developer mode and a Samsung certificate tied to the TV, created by the owner. Assess remote-control navigation and pairing.
 
 ## Physical checks still open

@@ -1,4 +1,4 @@
-"""Telefoni Android: diagnostica e importazione foto tramite ADB (strumento ufficiale di Google).
+"""Telefoni Android collegati con ADB (strumento ufficiale di Google): ricerca, cavo e Wi-Fi.
 
 Sul telefono serve il "Debug USB":
   Impostazioni > Info sul telefono > Informazioni software > tocca 7 volte "Numero build"
@@ -7,7 +7,6 @@ Sul telefono serve il "Debug USB":
 """
 
 import io
-import json
 import os
 import re
 import shutil
@@ -161,24 +160,6 @@ def _dispositivi(stop=None):
 
 
 # =========================================================================== lettura dati
-def parse_kv(testo, sep=":"):
-    d = {}
-    for riga in testo.splitlines():
-        if sep in riga:
-            k, v = riga.split(sep, 1)
-            d[k.strip()] = v.strip()
-    return d
-
-
-def parse_meminfo(testo):
-    d = {}
-    for riga in testo.splitlines():
-        m = re.match(r"(\w+):\s+(\d+)\s*kB", riga)
-        if m:
-            d[m.group(1)] = int(m.group(2)) * 1024
-    return d
-
-
 def parse_df(testo):
     """df -k /data -> (totale, usato, libero) in byte."""
     for riga in testo.splitlines()[1:]:
@@ -188,140 +169,6 @@ def parse_df(testo):
     return None
 
 
-def parse_diskstats(testo):
-    """dumpsys diskstats: spazio per categoria e app più pesanti."""
-    cat = {}
-    for chiave, nome in (("Photos Size", "Foto"), ("Videos Size", "Video"), ("Audio Size", "Audio"),
-                         ("Downloads Size", "Download"), ("App Size", "App"), ("App Data Size", "Dati app"),
-                         ("App Cache Size", "Cache app"), ("Other Size", "Altro"), ("System Size", "Sistema")):
-        m = re.search(rf"^{chiave}:\s*(\d+)", testo, re.M)
-        if m:
-            cat[nome] = int(m.group(1))
-    app = []
-    try:
-        nomi = json.loads(re.search(r"^Package Names:\s*(\[.*\])", testo, re.M).group(1))
-        dim = json.loads(re.search(r"^App Sizes:\s*(\[.*\])", testo, re.M).group(1))
-        dati = json.loads(re.search(r"^App Data Sizes:\s*(\[.*\])", testo, re.M).group(1))
-        cache_m = re.search(r"^Cache Sizes:\s*(\[.*\])", testo, re.M)
-        cache = json.loads(cache_m.group(1)) if cache_m else [0] * len(nomi)
-        for n, a, b, c in zip(nomi, dim, dati, cache):
-            app.append({"nome": n, "totale": a + b + c, "cache": c})
-        app.sort(key=lambda x: x["totale"], reverse=True)
-    except Exception:
-        pass
-    return cat, app[:10]
-
-
-def parse_batteria(testo):
-    """dumpsys battery. Su Samsung ci sono anche capacità residua (ASOC) e cicli."""
-    kv = parse_kv(testo)
-    b = {}
-    try:
-        b["livello"] = int(kv.get("level", 0))
-        b["temperatura"] = int(kv.get("temperature", 0)) / 10
-        b["tensione"] = int(kv.get("voltage", 0)) / 1000
-    except ValueError:
-        pass
-    salute = {"1": "sconosciuta", "2": "buona", "3": "surriscaldata", "4": "esaurita",
-              "5": "sovratensione", "6": "guasto", "7": "fredda"}
-    b["stato_salute"] = salute.get(kv.get("health", ""), "sconosciuta")
-    stato = {"1": "sconosciuto", "2": "in carica", "3": "in uso", "4": "non in carica", "5": "carica"}
-    b["carica"] = stato.get(kv.get("status", ""), "")
-    # chiavi che compaiono solo su alcuni modelli (Samsung, Android 14+)
-    for k, v in kv.items():
-        kl = k.lower()
-        num = re.match(r"-?\d+", v)
-        if not num:
-            continue
-        n = int(num.group(0))
-        if ("asoc" in kl or "state of health" in kl or kl == "battery health") and 0 < n <= 100:
-            b["capacita_pct"] = n
-        elif "batteryusage" in kl and n >= 0:
-            b["cicli"] = n // 100  # Samsung "mSavedBatteryUsage": centesimi di ciclo
-        elif "cycle" in kl and n >= 0:
-            b["cicli"] = n
-    return b
-
-
-def parse_temperature(testo):
-    temps = {}
-    for m in re.finditer(r"Temperature\{mValue=([\d.]+), mType=(\d+), mName=([^,]+),", testo):
-        valore, tipo, nome = float(m.group(1)), m.group(2), m.group(3)
-        if tipo in ("0", "1", "2", "3") and 0 < valore < 120:  # CPU, GPU, batteria, pelle
-            temps[nome] = valore
-    return temps
-
-
-# nomi commerciali dei Samsung più comuni (il telefono dice solo il codice, es. SM-S928B)
-SAMSUNG = {
-    "SM-S928": "Galaxy S24 Ultra", "SM-S926": "Galaxy S24+", "SM-S921": "Galaxy S24", "SM-S721": "Galaxy S24 FE",
-    "SM-S938": "Galaxy S25 Ultra", "SM-S936": "Galaxy S25+", "SM-S931": "Galaxy S25", "SM-S937": "Galaxy S25 Edge",
-    "SM-S918": "Galaxy S23 Ultra", "SM-S916": "Galaxy S23+", "SM-S911": "Galaxy S23", "SM-S711": "Galaxy S23 FE",
-    "SM-S908": "Galaxy S22 Ultra", "SM-S906": "Galaxy S22+", "SM-S901": "Galaxy S22", "SM-G998": "Galaxy S21 Ultra",
-    "SM-G996": "Galaxy S21+", "SM-G991": "Galaxy S21", "SM-G990": "Galaxy S21 FE", "SM-G988": "Galaxy S20 Ultra",
-    "SM-G986": "Galaxy S20+", "SM-G981": "Galaxy S20", "SM-G780": "Galaxy S20 FE", "SM-G781": "Galaxy S20 FE",
-    "SM-F946": "Galaxy Z Fold5", "SM-F956": "Galaxy Z Fold6", "SM-F966": "Galaxy Z Fold7", "SM-F731": "Galaxy Z Flip5",
-    "SM-F741": "Galaxy Z Flip6", "SM-F766": "Galaxy Z Flip7", "SM-F936": "Galaxy Z Fold4", "SM-F721": "Galaxy Z Flip4",
-    "SM-A566": "Galaxy A56", "SM-A556": "Galaxy A55", "SM-A546": "Galaxy A54", "SM-A536": "Galaxy A53",
-    "SM-A356": "Galaxy A35", "SM-A366": "Galaxy A36", "SM-A346": "Galaxy A34", "SM-A256": "Galaxy A25",
-    "SM-A266": "Galaxy A26", "SM-A156": "Galaxy A15 5G", "SM-A155": "Galaxy A15", "SM-A166": "Galaxy A16 5G",
-    "SM-A165": "Galaxy A16", "SM-A145": "Galaxy A14", "SM-A146": "Galaxy A14 5G", "SM-A057": "Galaxy A05s",
-    "SM-A525": "Galaxy A52", "SM-A526": "Galaxy A52 5G", "SM-A528": "Galaxy A52s", "SM-A515": "Galaxy A51",
-    "SM-N986": "Galaxy Note20 Ultra", "SM-N981": "Galaxy Note20", "SM-N975": "Galaxy Note10+", "SM-N970": "Galaxy Note10",
-}
-
-
-def nome_samsung(codice):
-    c = codice.upper()
-    return SAMSUNG.get(c[:7], "")
-
-
-# =========================================================================== diagnostica completa
-def diagnostica(seriale, log=print):
-    log("Leggo le informazioni del telefono…")
-    prop = {}
-    for riga in shell("getprop", seriale).splitlines():
-        m = re.match(r"\[(.+?)\]: \[(.*)\]", riga)
-        if m:
-            prop[m.group(1)] = m.group(2)
-    if not prop.get("ro.product.marketname") and prop.get("ro.product.model", "").upper().startswith("SM-"):
-        prop["ro.product.marketname"] = nome_samsung(prop["ro.product.model"])
-    d = {
-        "piattaforma": "Android",
-        "marca": prop.get("ro.product.manufacturer", "").capitalize(),
-        "modello": prop.get("ro.product.marketname") or prop.get("ro.product.model", ""),
-        "codice_modello": prop.get("ro.product.model", ""),
-        "sistema": f"Android {prop.get('ro.build.version.release', '?')}",
-        "interfaccia": f"One UI {prop['ro.build.version.oneui']}" if prop.get("ro.build.version.oneui") else "",
-        "patch_sicurezza": prop.get("ro.build.version.security_patch", ""),
-        "seriale": seriale,
-    }
-    if d["interfaccia"]:
-        oneui = prop["ro.build.version.oneui"]  # es. 60100 -> 6.1
-        try:
-            d["interfaccia"] = f"One UI {int(oneui) // 10000}.{(int(oneui) // 100) % 100}"
-        except ValueError:
-            pass
-
-    log("Leggo la batteria…")
-    d["batteria"] = parse_batteria(shell("dumpsys battery", seriale))
-
-    log("Leggo memoria e spazio…")
-    d["spazio"] = parse_df(shell("df -k /data", seriale))
-    cat, app = parse_diskstats(shell("dumpsys diskstats", seriale, timeout=60))
-    d["spazio_categorie"], d["app_pesanti"] = cat, app
-    mem = parse_meminfo(shell("cat /proc/meminfo", seriale))
-    d["ram"] = (mem.get("MemTotal"), mem.get("MemAvailable"))
-    try:
-        d["acceso_da_ore"] = float(shell("cat /proc/uptime", seriale).split()[0]) / 3600
-    except (ValueError, IndexError):
-        d["acceso_da_ore"] = None
-    d["temperature"] = parse_temperature(shell("dumpsys thermalservice", seriale))
-    log("Diagnostica Android completata.")
-    return d
-
-
-# =========================================================================== importazione foto
 # =========================================================================== collegamento Wi-Fi (debug wireless)
 def id_stabile(seriale, stop=None):
     """Lo stesso telefono ha un seriale diverso via cavo e via Wi-Fi: questo invece non cambia."""

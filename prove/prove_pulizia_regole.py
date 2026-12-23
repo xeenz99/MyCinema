@@ -1,0 +1,167 @@
+"""Cleanup on a real folder: what may be proposed or removed, and everything that must stay."""
+import os
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core import media, pulizia_visti, sonno, visti  # noqa: E402
+from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
+
+
+class Libreria(Cartella):
+    def setUp(self):
+        super().setUp()
+        self.lib = self.dir / "libreria"
+        self.applica(patch.object(pulizia_visti, "dai_lettori", return_value={}))
+        self.applica(patch.dict(pulizia_visti._visti_da, clear=True))
+
+    def file(self, rel, contenuto=b"x" * 10):
+        p = self.lib / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(contenuto)
+        return p
+
+    def restano(self):
+        return sorted(p.relative_to(self.lib).as_posix() for p in self.lib.rglob("*") if p.is_file())
+
+
+class ProveProposte(Libreria):
+    def setUp(self):
+        super().setUp()
+        self.ep = [self.file(f"Serie TV/Dark/Stagione 01/Dark - S01E{n:02d}.mkv") for n in range(1, 5)]
+        self.thor, self.dune = self.file("Film/Thor (2011).mkv"), self.file("Film/Dune (2021).mkv")
+        for n in (1, 2):
+            visti.segna("Dark", 1, n, True)
+        visti.segna_film("Thor", True, 2011)
+
+    def titoli(self, solo_sicuri=False):
+        return [c["titolo"] for c in pulizia_visti.candidati(str(self.lib)) if c["sicuro"] or not solo_sicuri]
+
+    def test_solo_i_visti_e_mai_quelli_protetti(self):
+        self.assertEqual(self.titoli(), ["Dark S01E01", "Dark S01E02", "Thor (2011)"])
+        pulizia_visti.tieni([str(self.thor)])
+        pulizia_visti.tieni([str(self.thor)])
+        self.assertEqual(len(pulizia_visti.stato()["tieni"]), 1)
+        with patch.object(sonno, "titoli_recenti", return_value={"Dark S01E02"}):
+            self.assertEqual(self.titoli(), ["Dark S01E01"])
+        pulizia_visti.non_tenere([str(self.thor)])
+        self.assertIn("Thor (2011)", self.titoli())
+        self.assertEqual(pulizia_visti.candidati(str(self.dir / "manca")), [])
+
+    def test_aperto_con_un_lettore_e_solo_un_forse(self):
+        with patch.object(pulizia_visti, "dai_lettori", return_value={os.path.normcase(os.path.abspath(self.dune)): time.time()}):
+            self.assertIn("Dune (2021)", self.titoli())
+            self.assertNotIn("Dune (2021)", self.titoli(solo_sicuri=True))
+
+    def test_avviso_dopo_il_ripensamento_e_non_troppo_spesso(self):
+        ora = [1000.0]
+        with patch.object(pulizia_visti.time, "monotonic", side_effect=lambda: ora[0]):
+            self.assertEqual(pulizia_visti.da_avvisare(str(self.lib)), [])
+            self.assertAlmostEqual(pulizia_visti.avviso_in_attesa(), 300)
+            ora[0] += 200
+            visti.segna("Dark", 1, 1, False)   # undone in time
+            self.assertEqual(pulizia_visti.da_avvisare(str(self.lib)), [])
+            ora[0] += 101
+            self.assertEqual([c["titolo"] for c in pulizia_visti.da_avvisare(str(self.lib))], ["Dark S01E02", "Thor (2011)"])
+            self.assertEqual(pulizia_visti.da_avvisare(str(self.lib)), [])
+
+    def test_cancella_porta_via_i_sottotitoli_ma_non_i_file_di_altri(self):
+        self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.ita.srt")
+        self.file("Serie TV/Dark/Stagione 01/Dark - S01E010.srt")
+        self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.zip")
+        voci = [c for c in pulizia_visti.candidati(str(self.lib)) if c["episodio"] == 1]
+        with patch.object(pulizia_visti, "_nel_cestino", side_effect=lambda f: [os.remove(x) for x in f] or True):
+            liberati, falliti = pulizia_visti.cancella(voci, cartella=str(self.lib), log=lambda _m: None)
+        self.assertEqual((liberati, falliti, pulizia_visti.stato()["liberati"]), (20, [], 20))
+        restano = [Path(r).name for r in self.restano()]
+        self.assertNotIn("Dark - S01E01.mkv", restano)
+        self.assertNotIn("Dark - S01E01.ita.srt", restano)
+        self.assertLessEqual({"Dark - S01E010.srt", "Dark - S01E01.zip", "Dark - S01E02.mkv"}, set(restano))
+
+    def test_un_errore_non_ferma_gli_altri_e_le_cartelle_vuote_spariscono(self):
+        voci = pulizia_visti.candidati(str(self.lib))
+        (self.lib / "Vuota" / "Dentro").mkdir(parents=True)
+        vero = os.remove
+
+        def rimuovi(p):
+            if "E01" in str(p):
+                raise PermissionError("aperto")
+            vero(p)
+        with patch.object(pulizia_visti.os, "remove", side_effect=rimuovi):
+            _, falliti = pulizia_visti.cancella(voci, cestino=False, cartella=str(self.lib), log=lambda _m: None)
+        self.assertEqual([v["titolo"] for v, _ in falliti], ["Dark S01E01"])
+        self.assertFalse(self.thor.exists())
+        self.assertTrue(self.ep[0].exists() and self.dune.exists() and not (self.lib / "Vuota").exists())
+
+
+class ProveResidui(Libreria):
+    def setUp(self):
+        super().setUp()
+        # An old history, not yet enrolled in the independent register.
+        self.storico = {"serie": {"dark": {"nome": "Dark", "episodi": {"1x1": "2026-01-01"}}}, "film": {}, "tolti": {}}
+        self.applica(patch.object(visti, "carica", side_effect=lambda *a, **k: self.storico))
+
+    def residui(self):
+        return sorted(Path(v["percorso"]).name for v in pulizia_visti.residui_serie_finite(str(self.lib)))
+
+    def test_solo_cartelle_senza_piu_episodi_e_con_file_conosciuti(self):
+        self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.srt"), self.file("Serie TV/Dark/poster.jpg"), self.file("Serie TV/Dark/sample.mkv")
+        self.file("Serie TV/Mai vista/poster.jpg")
+        self.assertEqual(self.residui(), ["Dark - S01E01.srt", "poster.jpg", "sample.mkv"])
+        pulizia_visti.tieni([str(self.lib / "Serie TV/Dark/poster.jpg")])
+        self.assertEqual(self.residui(), ["Dark - S01E01.srt", "sample.mkv"])
+        for altro in ("Dark - S01E02.mkv", "tesi.docx"):
+            with self.subTest(altro):
+                p = self.file("Serie TV/Dark/" + altro)
+                self.assertEqual(self.residui(), [])
+                p.unlink()
+        for blocco in ({"revisione_storico": 3}, {"conflitto_inventario": True}):
+            with self.subTest(blocco), patch.dict(self.storico, blocco):
+                self.assertEqual(self.residui(), [])
+
+    def test_un_sample_enorme_e_un_film(self):
+        self.file("Serie TV/Dark/sample.mkv")
+        with patch.object(pulizia_visti, "SAMPLE_MAX", 5):
+            self.assertEqual(self.residui(), [])
+
+
+class ProveLettori(Cartella):
+    def test_vlc_finiti_e_a_meta(self):
+        self.applica(patch.dict(os.environ, {"APPDATA": str(self.dir)}))
+        self.assertEqual(pulizia_visti._vlc(), [])
+        ini = self.dir / "vlc" / "vlc-qt-interface.ini"
+        ini.parent.mkdir()
+        ini.write_text("[General]\nx=1\n[RecentsMRL]\nlist=file:///C:/Film/Il%20faro.mkv, file:///C:/Film/Dune.mkv, https://x/y, file:///C:/Film/Senza.mkv\ntimes=0, 83000, 0\n[Altro]\n")
+        self.assertEqual([(Path(p.replace("\\", "/")).name, f) for p, f, _ in pulizia_visti._vlc()], [("Il faro.mkv", True), ("Dune.mkv", False), ("Senza.mkv", True)])
+        ora = time.time()
+        with patch.object(pulizia_visti, "_vlc", return_value=[("a.mkv", True, ora), ("b.mkv", False, ora), ("c.mkv", True, ora - 20 * 86400)]), \
+             patch.object(pulizia_visti, "_mpc", return_value=[("d.mkv", True, ora)]):
+            self.assertEqual({Path(p).name for p in pulizia_visti.dai_lettori()}, {"a.mkv", "d.mkv"})
+
+    def test_mpc_dal_registro(self):
+        chiavi = {r"Software\MPC-HC\MPC-HC\MediaHistory": ["k1", "k2", "k3"], "k1": [("Filename", "a.mkv", 1), ("FilePosition", "0", 1), ("LastOpened", "123.5", 1)],
+                  "k2": [("Filename", "b.mkv", 1), ("FilePosition", "77", 1)], "k3": [("Altro", 1, 1)]}
+
+        def apri(radice, nome):
+            if nome not in chiavi:
+                raise OSError
+            return nome
+
+        def voce(k, i):
+            if i >= len(chiavi[k]):
+                raise OSError
+            return chiavi[k][i]
+        registro = type(sys)("winreg")
+        registro.HKEY_CURRENT_USER, registro.OpenKey, registro.EnumKey, registro.EnumValue = 0, apri, voce, voce
+        with patch.dict(sys.modules, {"winreg": registro}):
+            v = pulizia_visti._mpc()
+        self.assertEqual([(p, f) for p, f, _ in v], [("a.mkv", True), ("b.mkv", False)])
+        self.assertEqual(v[0][2], 123.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

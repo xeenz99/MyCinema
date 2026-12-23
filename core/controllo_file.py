@@ -49,6 +49,8 @@ def leggi(percorso):
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                        creationflags=NO_WINDOW)
     dati = json.loads(r.stdout or "{}")
+    if r.returncode and not dati.get("streams"):
+        raise RuntimeError("il file non si legge: forse è rovinato o ancora in arrivo")
     out = {"video": None, "audio": [], "sottotitoli": [], "durata": None}
     for s in dati.get("streams", []):
         tipo = s.get("codec_type")
@@ -187,9 +189,9 @@ def controlla_cartella(cartella, avanzamento=None, ferma=None):
         else:
             try:
                 info = leggi(p)
+                cache[p] = {"k": chiave, "info": info}
             except Exception as exc:
-                info = {"errore": str(exc)}
-            cache[p] = {"k": chiave, "info": info}
+                info = {"errore": str(exc)}   # non si ricorda: la prossima volta potrebbe leggersi
         problemi = [] if info.get("errore") else valuta(info, sottotitoli_esterni(p))
         out.append({"percorso": p, "rel": os.path.relpath(p, cartella).replace(os.sep, "/"), "info": info,
                     "problemi": problemi})
@@ -219,6 +221,9 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     if est.lower() == ".mp4":
         cmd += ["-c:s", "mov_text"]
     cmd += ["-progress", "pipe:1", "-nostats", tmp]
+    nuovo = base + os.path.splitext(tmp)[1]
+    if os.path.normcase(nuovo) != os.path.normcase(percorso) and os.path.exists(nuovo):
+        raise RuntimeError(f"accanto c'è già {os.path.basename(nuovo)}: non lo sovrascrivo")
     log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
     durata = (info.get("durata") or 0) * 60
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -237,12 +242,16 @@ def sistema_audio(percorso, log=print, avanzamento=None):
             pass
         ultima = errori.strip().splitlines()[-1] if errori.strip() else "errore sconosciuto"
         raise RuntimeError("conversione non riuscita: " + ultima)
-    nuovo = base + os.path.splitext(tmp)[1]
     # l'originale nel Cestino, il nuovo al suo posto (stesso nome: Jellyfin, visti e registro non cambiano)
     from core import pulizia_visti
     vecchio_tmp = percorso + ".originale"
     os.replace(percorso, vecchio_tmp)
-    os.replace(tmp, nuovo)
+    try:
+        os.replace(tmp, nuovo)
+    except OSError:
+        os.replace(vecchio_tmp, percorso)   # il film resta al suo posto, com'era
+        os.remove(tmp)
+        raise
     if os.name == "nt":
         if not pulizia_visti._nel_cestino([vecchio_tmp]):
             log("  l'originale è rimasto accanto, con «.originale» in fondo al nome")

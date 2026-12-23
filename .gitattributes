@@ -1,3 +1,4 @@
 # Librerie di terze parti: copiate byte per byte dalla distribuzione ufficiale.
 # Nessuna conversione dei fine riga (su Windows core.autocrlf cambierebbe hls.min.js e la sua impronta).
 ui_web/vendor/** -text
+strumenti/*.cmd -text

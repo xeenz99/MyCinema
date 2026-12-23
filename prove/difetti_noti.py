@@ -7,18 +7,7 @@ Errors other than an assertion (broken fixture, missing symbol) always fail.
 import functools
 import os
 
-DIFETTI = {   # code -> what is wrong; empty means no reproduced defect is open
-    "CK27.01": "a movie kept in two files shows two identical cards",
-    "CK27.02": "Calendar says every released episode is owned while older ones are missing",
-    "CK27.04": "the backup disk line appears late and moves Settings",
-    "CK27.05": "a late answer covers the page opened meanwhile",
-    "CK27.05-menu": "a page that finishes loading closes the open menu",
-    "CK27.05-percorsi": "random walks end on the wrong page",
-    "CK27.B1": "without a library folder pages wait forever",
-    "CK27.09": "switching movie cleanup to immediate does not reconsider movies already watched",
-    "CK27.10": "cleanup skipped while the library is busy is not tried again by itself",
-    "CK27.11": "a window command queued for a closed window reaches the new one",
-}
+DIFETTI = {}   # code -> what is wrong; empty means no reproduced defect is open
 
 
 def difetto_noto(codice):

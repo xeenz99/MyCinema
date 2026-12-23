@@ -8,7 +8,6 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import cornice_web as nativa
 from core.cornice_web import ApiFinestra
-from prove.difetti_noti import difetto_noto
 
 
 class ProveCornice(unittest.TestCase):
@@ -68,7 +67,6 @@ class ProveCornice(unittest.TestCase):
         self.api.bordo_alto()
         cornice.trascina.assert_called_once_with(bordo_alto=True, punto=72)
 
-    @difetto_noto("CK27.11")
     def test_comandi_accodati_ignorati_dopo_sostituzione_finestra(self):
         """F25.14: a command queued for a closed window must not reach any window."""
         sbagliati = []

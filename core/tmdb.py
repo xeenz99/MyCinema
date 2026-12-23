@@ -749,29 +749,6 @@ def tendenze(pagine=2):
     return out
 
 
-def consigli(ids_serie, ids_film, gia_visti=(), quanti=30):
-    """Consigli veri di TMDB («chi ha guardato questa ha guardato anche…»), in italiano.
-    Restituisce {"serie": [...], "anime": [...], "film": [...]} ordinati per quante volte sono consigliati."""
-    punti, dati = {}, {}
-    for tipo, ids in (("tv", ids_serie), ("movie", ids_film)):
-        for i in ids:
-            for r in (chiama(f"/{tipo}/{i}/recommendations") or {}).get("results", [])[:20]:
-                k = (tipo, r["id"])
-                punti[k] = punti.get(k, 0) + 1 + (r.get("vote_average") or 0) / 10
-                dati[k] = r
-    visti = set(gia_visti)
-    out = {"serie": [], "anime": [], "film": []}
-    for (tipo, rid), p in sorted(punti.items(), key=lambda kv: -kv[1]):
-        r = dati[(tipo, rid)]
-        voce = _film(r) if tipo == "movie" else _serie_breve(r)
-        if (tipo, rid) in visti or not voce["trama"]:
-            continue
-        gruppo = "anime" if voce["anime"] else "film" if tipo == "movie" else "serie"
-        if len(out[gruppo]) < quanti:
-            out[gruppo].append(voce)
-    return out
-
-
 def dettagli_film(id_film):
     """Durata, generi, sfondo e saga di un film: {durata, generi, sfondo, saga: {id, nome} | None}."""
     d = chiama(f"/movie/{id_film}") or {}
@@ -806,20 +783,6 @@ def dove_guardarlo(tipo, id_tmdb, paese="IT"):
         return [v.get("provider_name", "") for v in voci if v.get("provider_name")]
     return {"abbonamento": nomi("flatrate"), "gratis": nomi("free") + nomi("ads"), "noleggio": nomi("rent"),
             "acquisto": nomi("buy"), "link": r.get("link")}
-
-
-def testo_dove(d):
-    """Riga breve: «Netflix, Prime Video · noleggio: Apple TV» (o "" se non si sa)."""
-    if d is None:
-        return ""
-    parti = []
-    if d["abbonamento"]:
-        parti.append(", ".join(d["abbonamento"][:4]))
-    if d["gratis"]:
-        parti.append("gratis: " + ", ".join(d["gratis"][:3]))
-    if not parti and (d["noleggio"] or d["acquisto"]):
-        parti.append("noleggio/acquisto: " + ", ".join((d["noleggio"] or d["acquisto"])[:3]))
-    return "  ·  ".join(parti) if parti else "non disponibile in streaming in Italia"
 
 
 FOTO = "https://image.tmdb.org/t/p/w185"

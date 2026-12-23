@@ -19,6 +19,8 @@ async function caricaLinguaWeb() {
     if (ANDROID) android("linguaInterfaccia", LINGUA_WEB);
     const barra = $("#barra");
     if (barra) barra.setAttribute("aria-label", tr("menu.menu", "Menu"));
+    const salta = $("#salta-menu");
+    if (salta) salta.textContent = tr("web.skip_to_content", "Skip to content");
     const logo = $("#barra .logo");
     if (logo) logo.setAttribute("aria-label", "MyCinema, " + tr("menu.home", "Home"));
     const chiudiModale = $("#modale .b-chiudi");
@@ -680,6 +682,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
     return true;
   }
   if (!d.pronta) {
+    if (d.primo_avvio) { location.replace("#/inizio"); return; }
     if (d.errore) {
       contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
         <button type="button" class="b b-primario b-piccolo" id="b-riprova">${tr("web.riprova", "Riprova")}</button>
@@ -689,7 +692,12 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
     }
     const minuti = d.da >= 60 ? tr("web.since_minutes", "· {count} min ago").replace("{count}", Math.floor(d.da / 60)) : "";
     contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${esc(d.messaggio || tr("web.leggo_libreria", "Leggo la libreria…"))}<br><small>${tr("web.primo_controllo_online", "La prima volta controllo le serie online: qualche minuto")}${minuti}.</small></div></div>`;
-    setTimeout(() => { if (corrente() && rotta().pagina === "home") paginaHome(); }, 4000);
+    // Anche da Film, Serie TV e Anime: finita la lettura deve comparire l'elenco, non restare l'attesa.
+    setTimeout(() => {
+      if (!corrente()) return;
+      if (rotta().pagina === "home") paginaHome();
+      else if (rotta().pagina === "elenco") { HOME = null; paginaElenco(rotta().arg); }
+    }, 4000);
     return;
   }
   const y = contenuto.scrollTop;
@@ -1516,9 +1524,11 @@ async function paginaFilm(id) {
         </div>
       </div>
     </div>
+    <div id="copie-film" class="sezione-copie"></div>
     ${saga}
     <div id="cast"></div>
   </div>`;
+  if (f.copie > 1) window.copieFilm?.(f.id);
   aggiornaSfondoScheda();
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("film", f.id);
@@ -3691,6 +3701,26 @@ async function guardaSu(dati, nome) {
     } catch (e) { avviso(tr("web.play_failed", "Could not start playback"), "errore"); }
   }));
 }
+// Finestre: il focus entra, resta dentro con Tab e alla chiusura torna dov'era.
+let FUOCO_PRIMA_MODALE = null;
+const fuocabili = (el) => $$('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]', el).filter((x) => x.offsetParent);
+new MutationObserver(() => {
+  const m = $("#modale"), scatola = $(".modale-scatola");
+  if (!m.hidden) {
+    if (!FUOCO_PRIMA_MODALE) FUOCO_PRIMA_MODALE = document.activeElement || document.body;
+    if (!scatola.contains(document.activeElement)) { scatola.tabIndex = -1; scatola.focus({ preventScroll: true }); }
+  } else if (FUOCO_PRIMA_MODALE) {
+    const prima = FUOCO_PRIMA_MODALE; FUOCO_PRIMA_MODALE = null;
+    if (prima.isConnected && (document.activeElement === document.body || m.contains(document.activeElement))) prima.focus({ preventScroll: true });
+  }
+}).observe($("#modale"), { attributes: true, attributeFilter: ["hidden"] });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Tab" || $("#modale").hidden) return;
+  const scatola = $(".modale-scatola"), voci = fuocabili(scatola), attivo = document.activeElement;
+  if (!voci.length) { ev.preventDefault(); return; }
+  if (!scatola.contains(attivo) || ev.shiftKey && (attivo === voci[0] || attivo === scatola)) { ev.preventDefault(); voci[ev.shiftKey ? voci.length - 1 : 0].focus(); }
+  else if (!ev.shiftKey && attivo === voci[voci.length - 1]) { ev.preventDefault(); voci[0].focus(); }
+});
 function chiudiModale() {
   $("#modale").hidden = true;
   $(".modale-scatola").classList.remove("larga");
@@ -3867,12 +3897,14 @@ async function vai({ ridisegna = false } = {}) {
   if (riprendiPosizione && ritrovaPosizione(hash || "#/home")) return;
   const titolo = contenuto.querySelector("h1");
   if (titolo && $("#barra").contains(document.activeElement)) document.activeElement.blur();
-  if (titolo && !ridisegna) {
+  // Una pagina che finisce di caricarsi non deve chiudere il menu o il pannello che hai appena aperto.
+  if (titolo && !ridisegna && !document.activeElement?.closest?.("#foglio-altro, #pannello-notifiche, #modale")) {
     titolo.setAttribute("tabindex", "-1");
     titolo.focus({ preventScroll: true });
   }
 }
 if (!contenitoreMisuraMobile()) window.addEventListener("hashchange", vai);
+$("#salta-menu")?.addEventListener("click", (ev) => { ev.preventDefault(); (contenuto.querySelector("h1") || contenuto).focus({ preventScroll: true }); });
 // Alt+Freccia sinistra e il tasto «indietro» del mouse: nella finestra del PC il browser non li gestisce.
 function tornaIndietro(ev) {
   if (PLAYER && !PLAYER.mini || $("#modale:not([hidden])")) return;

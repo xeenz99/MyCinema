@@ -29,6 +29,7 @@ class ProveCercaGlobale(unittest.TestCase):
         serie = {"nome": "The Last of Us", "info": {"fonte": "tmdb", "id": 100088, "nome": "The Last of Us"}}
         arc = SimpleNamespace(analisi=[serie], film=[("Spider-Man Homecoming", 2017, "F:/h.mkv")])
         self.dati = SimpleNamespace(arc=lambda: arc, _id_serie=lambda s: "thelastofus",
+                                    film_uniti=lambda: [(*f, [f]) for f in arc.film],
                                     _id_film=lambda t, a: "spidermanhomecoming2017",
                                     _cache=lambda chiave, durata, fn: fn())
         self.pag = SimpleNamespace(dati=self.dati)

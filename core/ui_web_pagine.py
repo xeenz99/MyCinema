@@ -22,7 +22,7 @@ import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import catalogo, impostazioni, streaming
+from core import catalogo, impostazioni
 from core import generi as _generi
 
 MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
@@ -639,12 +639,13 @@ class Pagine:
                 mie_serie[k] = sid
             if i.get("fonte") == "tmdb" and i.get("id"):
                 mie_serie[f"id:{i['id']}"] = sid
-        for t, an, perc in a.film or []:
-            fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
+        for t, an, _, copie in self.dati.film_uniti():
             fid = self.dati._id_film(t, an)
-            info_film[catalogo.chiave(t)] = fid
-            if fi.get("id"):
-                info_film[f"id:{fi['id']}"] = fid
+            for nome, _, perc in copie:
+                fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
+                info_film[catalogo.chiave(nome)] = fid
+                if fi.get("id"):
+                    info_film[f"id:{fi['id']}"] = fid
 
         def link(tipo, id_tmdb, titolo):
             if tipo == "film":
@@ -1039,7 +1040,15 @@ class Pagine:
                     "settimana": "lun mar mer gio ven sab dom".split()[data.weekday()] if data else "",
                     "seguita": bool((per_nome.get(serie) or {}).get("n_visti")),
                     "voce": voce, "in_lista": da_vedere.contiene(voce)}
-        return {"pronta": True, "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo],
+        # Più vecchi di 30 giorni: solo quanti per serie, per non dire «hai tutto» quando non è vero.
+        limite = oggi - dt.timedelta(days=30)
+        prima = []
+        for s in a.analisi:
+            n = sum(1 for st, v in s["stagioni"].items() if st for _, _, data in v["mancano"] if not data or data < limite)
+            if n:
+                prima.append({"id": self.dati._id_serie(s), "titolo": (s.get("info") or {}).get("nome") or s["nome"], "n": n})
+        return {"pronta": True, "mancanti_prima": sorted(prima, key=lambda x: (-x["n"], x["titolo"].lower())),
+                "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo],
                 # già tra gli usciti che non hai, ma nel calendario la casella «Oggi» deve mostrarli
                 "oggi": [voce(*x) for x in recenti if x[0] == oggi],
                 "serie_stato": [self._serie_mini(s) for s in a.analisi]}
@@ -1262,7 +1271,7 @@ class Pagine:
         from core import da_vedere, tmdb
         a = self.dati.arc()
         if a.analisi is None:
-            return {"pronta": False, "tmdb": tmdb.attivo()}
+            return {"pronta": False, "tmdb": tmdb.attivo(), "senza_cartella": not cartella_media()}
         c = self.lavori.risultato("consigli")
         if c is None and not self.lavori.in_corso("consigli"):
             self._calcola_consigli(False, silenzioso=True)
@@ -1345,13 +1354,13 @@ class Pagine:
             n = posizione.get((tipo, info.get("id")))
             return (0, n) if n is not None else (1, -(info.get("voto") or 0))
         miei = [(ordine("serie", s.get("info") or {}), "serie", s) for s in a.analisi]
-        miei += [(ordine("film", info_film.get(f[2]) or {}), "film", f) for f in a.film or []]
+        miei += [(ordine("film", info_film.get(f[2]) or {}), "film", f) for f in self.dati.film_uniti()]
         miei.sort(key=lambda x: x[0])
         libreria = []
         if tendenze and len(miei) >= 4:
             from core import visti
             d = visti.carica()
-            libreria = [self.dati._serie_breve(x) if tipo == "serie" else self.dati._film_breve(*x, info_film, d)
+            libreria = [self.dati._serie_breve(x) if tipo == "serie" else self.dati._film_breve(*x[:3], info_film, d, copie=x[3])
                         for _, tipo, x in miei[:20]]
         return {"attesa": bool(attesa or c.get("calcolo")), "consigliati": consigliati,
                 "online": online, "libreria": libreria}
@@ -1525,6 +1534,7 @@ class Pagine:
                              "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
                 "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso(),
+                "da_ricontrollare": bool(dubbi) and not raccolta.esaminata(),
                 "jellyfin_arrivo": streaming.stato_arrivo()}
 
     # ------------------------------------------------------------------ controllo file
@@ -1790,7 +1800,7 @@ class Pagine:
                              "conversione al volo la fa la scheda video invece del processore, senza scatti."),
                          "pulsanti": [] if attiva else [b("Attiva la scheda video", "nvidia", True)]})
         conf.append({"n": 5, "titolo": "Se il PC non si sveglia", "stato": "riserva", "colore": "dim", "compatto": True,
-                     "testo": "Le serie sono anche sul S24 Ultra (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le "
+                     "testo": "Le serie sono anche sul telefono (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le "
                               "mandi sulla TV con Smart View."})
         # ---- Comodità
         com.append({"n": "riposo", "titolo": "Riposo automatico", "stato": "consigliato", "colore": "info",
@@ -1890,7 +1900,7 @@ class Pagine:
         # I testi della procedura TV/Streaming vengono tradotti sul server, mantenendo invariati i dati dinamici.
         from core.lingua import t as _t
         traduzioni = {"Jellyfin acceso":"streaming.sum.jellyfin_on","Jellyfin non pronto":"streaming.sum.jellyfin_not_ready","Rete pubblica: la TV non vede il PC":"streaming.sum.public_network","Risveglio":"streaming.sum.wake","Risveglio da attivare":"streaming.sum.wake_enable","Scheda video":"streaming.sum.gpu","Scheda video spenta":"streaming.sum.gpu_off","Salta intro":"streaming.sum.skip_intro","Salta intro spento":"streaming.sum.skip_intro_off","Fuori casa":"streaming.sum.away","Fuori casa non attivo":"streaming.sum.away_off","pronto":"streaming.state.ready","da fare":"streaming.state.todo","rete pubblica":"streaming.state.public_network","sulla TV":"streaming.state.on_tv","nessun cavo":"streaming.state.no_cable","attivo":"streaming.state.active","da attivare":"streaming.state.enable","consigliato":"streaming.state.recommended","riserva":"streaming.state.backup","con TMDB":"streaming.state.with_tmdb","serve TMDB":"streaming.state.need_tmdb","tutti attivi":"streaming.state.all_active","da sistemare":"streaming.state.fix","a posto":"streaming.state.ok","installato":"streaming.state.installed","da installare":"streaming.state.install","fatto":"streaming.state.done","sul telefono":"streaming.state.phone","indirizzo pronto":"streaming.state.address_ready","dopo l'accesso":"streaming.state.after_login","importante":"streaming.state.important","Jellyfin sul PC":"streaming.conf.jellyfin_title","Apri Jellyfin":"streaming.conf.open_jellyfin","Aggiorna librerie":"streaming.conf.refresh_libraries","Installa e configura":"streaming.conf.install_configure","App sulla TV Samsung":"streaming.conf.tv_app","Rendi privata la rete":"streaming.conf.make_private","Risveglio dal riposo":"streaming.conf.wake_title","Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo via cavo.":"streaming.conf.no_wired_card","Il PC non si sospende?":"streaming.conf.wake_question","Attiva il risveglio":"streaming.conf.enable_wake","Funziona già":"streaming.conf.already_works","Scheda video per lo streaming":"streaming.conf.gpu_title","Attiva la scheda video":"streaming.conf.enable_gpu","Se il PC non si sveglia":"streaming.conf.if_pc_not_wake","Riposo automatico":"streaming.comfort.sleep_title","Riposo dopo":"streaming.comfort.sleep_after","Tienilo sveglio mentre guardo":"streaming.comfort.keep_awake","Se si sveglia e nessuno lo usa, torna a dormire":"streaming.comfort.sleep_if_idle","Torna a dormire dopo":"streaming.comfort.sleep_again_after","«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto metto in pausa e torno dov'eri":"streaming.comfort.awake_prompt","«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare":"streaming.comfort.movie_prompt","Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro in corso, nessun gioco a schermo intero)":"streaming.comfort.auto_sleep","Salta la sigla":"streaming.comfort.skip_title","Saghe sulla TV":"streaming.comfort.saga_title","Crea le saghe ora":"streaming.comfort.create_sagas","Extra di Jellyfin":"streaming.comfort.extra_title","Attiva tutto":"streaming.comfort.enable_all","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.comfort.preview_line","PC leggero":"streaming.comfort.pc_light","Sistema":"streaming.comfort.setup","Tailscale sul PC":"streaming.away.pc_title","Installa Tailscale":"streaming.away.install","Accedi":"streaming.away.sign_in","Accedi a Tailscale":"streaming.away.sign_in_tailscale","Tailscale sul telefono":"streaming.away.phone_title","Nell'app Jellyfin del telefono":"streaming.away.jellyfin_phone","Copia l'indirizzo":"streaming.away.copy_address","Da sapere":"streaming.away.know"}
-        traduzioni.update({"Server attivo all'indirizzo ":"streaming.body.server_running_prefix","Librerie: Serie TV, Anime e Film dalla cartella ":"streaming.body.libraries_prefix",". Le aggiorno da solo quando aggiungi file.":"streaming.body.library_auto_update","Jellyfin è installato ma non configurato.":"streaming.body.jellyfin_not_configured","Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime e Film. Windows chiederà una conferma come amministratore.":"streaming.body.install_jellyfin","Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo ":"streaming.body.tv_setup_prefix","(se no scrivi ":"streaming.body.tv_setup_fallback","). Entra con l'utente e la password del passo 1.":"streaming.body.tv_login","Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). ":"streaming.body.public_network","Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n":"streaming.body.private_network","La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il ":"streaming.body.wol_phone","widget sulla schermata home): MAC ":"streaming.body.wol_widget",", indirizzo ":"streaming.body.wol_address",", porta 9. ":"streaming.body.wol_port","Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC».":"streaming.body.wol_smartthings","Va attivato il risveglio dalla rete su questa scheda.":"streaming.body.wol_enable","\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled (nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»).":"streaming.body.wol_bios","\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB.":"streaming.body.wol_usb","\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo.":"streaming.body.modern_standby","Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta fluido e il PC fatica poco.":"streaming.body.gpu_active","attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione al volo la fa la scheda video invece del processore, senza scatti.":"streaming.body.gpu_enable","Le serie sono anche sul S24 Ultra (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le mandi sulla TV con Smart View.":"streaming.body.phone_backup","Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai guardando qualcosa sulla TV.":"streaming.body.sleep_auto","Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi «Mostra le informazioni del prossimo video».)":"streaming.body.skip_intro"," Lo installo io in Jellyfin (plugin Intro Skipper).":"streaming.body.install_intro_plugin","I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.":"streaming.body.sagas","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.body.preview","Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.":"streaming.body.pc_light","Installato.":"streaming.body.tailscale_installed","Lo installo io (Windows chiede una conferma).":"streaming.body.tailscale_installing","Collegato":"streaming.body.connected","Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO account anche sul telefono.":"streaming.body.tailscale_login","Dispositivi collegati: ":"streaming.body.devices_connected","Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando sei fuori casa lascia Tailscale acceso sul telefono.":"streaming.body.tailscale_phone","Aggiungi un server con questo indirizzo: ":"streaming.body.jellyfin_address_prefix","\nEntra con lo stesso utente di casa. A casa funziona anche questo indirizzo, quindi puoi usare sempre lui.":"streaming.body.jellyfin_home_login","Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app.":"streaming.body.address_after_login","Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected».":"streaming.body.away_note"})
+        traduzioni.update({"Server attivo all'indirizzo ":"streaming.body.server_running_prefix","Librerie: Serie TV, Anime e Film dalla cartella ":"streaming.body.libraries_prefix",". Le aggiorno da solo quando aggiungi file.":"streaming.body.library_auto_update","Jellyfin è installato ma non configurato.":"streaming.body.jellyfin_not_configured","Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime e Film. Windows chiederà una conferma come amministratore.":"streaming.body.install_jellyfin","Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo ":"streaming.body.tv_setup_prefix","(se no scrivi ":"streaming.body.tv_setup_fallback","). Entra con l'utente e la password del passo 1.":"streaming.body.tv_login","Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). ":"streaming.body.public_network","Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n":"streaming.body.private_network","La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il ":"streaming.body.wol_phone","widget sulla schermata home): MAC ":"streaming.body.wol_widget",", indirizzo ":"streaming.body.wol_address",", porta 9. ":"streaming.body.wol_port","Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC».":"streaming.body.wol_smartthings","Va attivato il risveglio dalla rete su questa scheda.":"streaming.body.wol_enable","\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled (nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»).":"streaming.body.wol_bios","\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB.":"streaming.body.wol_usb","\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo.":"streaming.body.modern_standby","Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta fluido e il PC fatica poco.":"streaming.body.gpu_active","attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione al volo la fa la scheda video invece del processore, senza scatti.":"streaming.body.gpu_enable","Le serie sono anche sul telefono (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le mandi sulla TV con Smart View.":"streaming.body.phone_backup","Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai guardando qualcosa sulla TV.":"streaming.body.sleep_auto","Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi «Mostra le informazioni del prossimo video».)":"streaming.body.skip_intro"," Lo installo io in Jellyfin (plugin Intro Skipper).":"streaming.body.install_intro_plugin","I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.":"streaming.body.sagas","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.body.preview","Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.":"streaming.body.pc_light","Installato.":"streaming.body.tailscale_installed","Lo installo io (Windows chiede una conferma).":"streaming.body.tailscale_installing","Collegato":"streaming.body.connected","Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO account anche sul telefono.":"streaming.body.tailscale_login","Dispositivi collegati: ":"streaming.body.devices_connected","Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando sei fuori casa lascia Tailscale acceso sul telefono.":"streaming.body.tailscale_phone","Aggiungi un server con questo indirizzo: ":"streaming.body.jellyfin_address_prefix","\nEntra con lo stesso utente di casa. A casa funziona anche questo indirizzo, quindi puoi usare sempre lui.":"streaming.body.jellyfin_home_login","Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app.":"streaming.body.address_after_login","Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected».":"streaming.body.away_note"})
         traduzioni.update({"attiva":"streaming.state.active_f","spenta":"streaming.state.inactive"})
         def traduci(valore):
             if not isinstance(valore, str):
@@ -2291,6 +2301,8 @@ class Pagine:
             if v is None:
                 return {"ok": False, "errore": "impostazione sconosciuta"}
         impostazioni.imposta(k, v)
+        if k == "cancella_finiti":
+            self.app._pulizia_in_attesa = True   # vale anche per i film già visti: il guardiano li riconsidera
         if k == "trame_tv" and callable(getattr(self.app, "_trame_tv", None)):
             self.app.after(0, lambda: self.app._trame_tv(ripeti=False))
         if k == "riposo_min":
@@ -2632,6 +2644,49 @@ class Pagine:
             self.doppioni = qualita.doppioni(dest, getattr(self.app, "_chiusura", None), log)
             return f"Film in più copie: {len(self.doppioni)}"
         return self._job("doppioni", "Cerco i film doppi", fn)
+
+    def _gruppo_doppione(self, percorsi):
+        return next((g for g in self.doppioni or [] if {x["percorso"] for x in g["copie"]} == set(percorsi)), None)
+
+    def p_copie_film(self, q):
+        """I file dello stesso film: quanti sono e, sul PC, in cosa cambiano dopo il confronto."""
+        copie = [p for _, _, p in self.dati.copie_film((q.get("id") or [""])[0])]
+        if len(copie) < 2:
+            return {"n": len(copie)}
+        if q.get("_remoto"):
+            return {"n": len(copie), "remoto": True}
+        gruppo = self._gruppo_doppione(copie)
+        voci = []
+        for p in copie:
+            x = next((x for x in gruppo["copie"] if x["percorso"] == p), None) if gruppo else None
+            try:
+                dimensione = os.path.getsize(p)
+            except OSError:
+                dimensione = 0
+            voci.append({"percorso": p, "nome": os.path.basename(p), "peso": gb(dimensione), "byte": dimensione,
+                         "descrizione": x["descrizione"] if x else "", "motivi": x["motivi"] if x else [],
+                         "superata": bool(x and x["superata_da"]), "identita": [str(n) for n in x["identita"] or []] if x else []})
+        return {"n": len(copie), "copie": voci, "confrontato": bool(gruppo and "identici" in gruppo),
+                "identici": bool(gruppo and gruppo.get("identici")), "in_corso": self.lavori.in_corso("doppioni")}
+
+    def a_copie_film(self, c):
+        """Confronta i file di un film: contenuto se pesano uguale, tracce se sono diversi. Legge soltanto."""
+        from core import identificazioni, qualita
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        copie = [p for _, _, p in self.dati.copie_film(c.get("film"))]
+        if len(copie) < 2:
+            return {"ok": False, "errore": "Di questo film c'è un file solo."}
+        solo = {identificazioni.percorso_canonico(p) for p in copie}
+
+        def fn(log):
+            trovati = qualita.doppioni(cartella_media(), getattr(self.app, "_chiusura", None), log, solo=solo, contenuto=True)
+            if not trovati:
+                raise RuntimeError("Non riesco a leggere le due copie: riprova.")
+            nuovi = {x["percorso"] for x in trovati[0]["copie"]}
+            self.doppioni = [g for g in self.doppioni or [] if not nuovi & {x["percorso"] for x in g["copie"]}] + trovati[:1]
+            return "I file sono identici" if trovati[0]["identici"] else "I file sono diversi"
+        return self._job("doppioni", "Confronto le copie del film", fn)
 
     def a_doppione_togli(self, c):
         """Solo dal PC: una copia alla volta, esattamente quella mostrata, e solo se ne resta un'altra che funziona."""
@@ -3391,6 +3446,20 @@ class Pagine:
         a.ultimo_tentativo = 0
         self.app.after(0, a.carica)
         return {"ok": True}
+
+    def p_inizio(self, q):
+        """I passi della configurazione iniziale. Dal telefono si legge soltanto."""
+        from core import raccolta, streaming, tmdb
+        if q.get("_remoto"):
+            return {"remoto": True}
+        cartella = cartella_media()
+        a = self.dati.arc()
+        return {"cartella": cartella, "cartella_ok": bool(cartella) and os.path.isdir(cartella),
+                "libreria": {"pronta": a.analisi is not None, "errore": a.errore or "",
+                             "serie": len(a.analisi or []), "film": len(self.dati.film_uniti())},
+                "tmdb": tmdb.attivo(), "jellyfin": bool(streaming.token_disponibile()),
+                "raccolta": len(raccolta.cartelle()),
+                "telefono": bool(impostazioni.carica().get("web_telefono"))}
 
     def a_cartella_media(self, c):
         p = scegli_cartella(self.app, "Cartella dei film e delle serie")

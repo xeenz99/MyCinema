@@ -196,6 +196,12 @@ def non_piu_sul_pc(dv, presenti_serie, presenti_film):
     return serie, film
 
 
+def senza_generi(scheda):
+    """Film ricordato prima che si salvassero i generi: si ricontrolla al massimo una volta al giorno."""
+    return bool(scheda and scheda.get("tmdb") and not scheda.get("generi")
+                and time.time() - (scheda.get("generi_controllati") or 0) > 86400)
+
+
 def completa_da_tmdb(serie, film, log=logging.info):
     """In sottofondo: cerca su TMDB le schede che mancano (titoli cancellati prima di questa versione)."""
     from core import tmdb
@@ -211,7 +217,7 @@ def completa_da_tmdb(serie, film, log=logging.info):
                 if x["chiave"] not in saltare and (not prima or (
                     sezione == "serie" and prima.get("tmdb") and
                     time.time() - (prima.get("pubblicati_controllati") or 0) > 86400
-                )):
+                ) or sezione == "film" and senza_generi(prima)):
                     mancano.append((sezione, x, prima))
         risultati = []
         for sezione, x, prima in mancano[:TENTATIVI_PER_GIRO]:
@@ -229,10 +235,14 @@ def completa_da_tmdb(serie, film, log=logging.info):
                               "tmdb": sid} if r else None
                     if scheda is not None and pubblicati is not None:
                         scheda["pubblicati_controllati"] = time.time()
+                elif prima:
+                    dettagli = tmdb.dettagli_film(prima["tmdb"]) or {}
+                    scheda = {"generi": dettagli.get("generi") or [], "generi_controllati": time.time()}
                 else:
                     f = tmdb.cerca_film(x["nome"], x.get("anno"))
                     scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
-                              "voto": f["voto"], "trama": catalogo.accorcia(f["trama"] or "", 400), "tmdb": f["id"]} if f else None
+                              "voto": f["voto"], "trama": catalogo.accorcia(f["trama"] or "", 400), "tmdb": f["id"],
+                              "generi": f.get("generi") or []} if f else None
             except Exception:
                 logging.exception("archivio: ricerca TMDB di %s", x["nome"])
                 continue

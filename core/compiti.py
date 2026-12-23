@@ -282,10 +282,13 @@ def cancella_in_automatico(app, stop=None):
     """L'anteprima confermata e la pulizia scrivono nella libreria a turni distinti."""
     from core import identificazioni, rinomina_identificazione
     if not rinomina_identificazione.BLOCCO.acquire(blocking=False):
+        app._pulizia_in_attesa = True   # la riprova il guardiano, senza aspettare un altro titolo finito
         return
     try:
         # Dopo un’interruzione, la libreria deve poter essere ripristinata prima della pulizia.
-        if not identificazioni.spostamento_in_corso():
+        if identificazioni.spostamento_in_corso():
+            app._pulizia_in_attesa = True
+        else:
             _cancella_in_automatico(app, stop)
     except (OSError, ValueError):
         logging.warning("Pulizia automatica sospesa: registro delle identificazioni non leggibile")
@@ -303,6 +306,7 @@ def _cancella_in_automatico(app, stop=None):
     if not imp.get("auto_cancella", True):
         return
     if getattr(getattr(app, "archivio_media", None), "in_corso", False):
+        app._pulizia_in_attesa = True
         return
     if getattr(app, "guardando", False) or getattr(app, "gioco", False):
         # Mentre guardi (o giochi) niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
@@ -834,7 +838,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 except Exception:
                     pass
             if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():
-                logging.info("hai finito: faccio adesso la pulizia automatica rimandata")
+                logging.debug("PC libero: riprovo la pulizia automatica rimandata")
                 try:   # una sola volta per tutta la serata: una sola rilettura di Jellyfin
                     cancella_in_automatico(app, stop=stop)
                 except Exception:

@@ -351,13 +351,16 @@ class Esploratore:
         """Random walk with random delays. The same seed gives the same walk."""
         caso, storia = random.Random(seme), []
         self.apri()
-        pagine, avanti = sorted(titoli), 0
+        pagine, pila = sorted(titoli), ["home"]
         for _ in range(passi):
             pagina, ritardo = caso.choice(pagine), caso.choice((0, 0, 150, 400, 700))
             gesto = caso.choice(("vai", "vai", "vai", "indietro", "menu"))
-            if gesto == "indietro" and not avanti:
+            if gesto == "indietro" and len(pila) < 2:
                 gesto = "vai"   # nothing to go back to: it would leave the application
-            avanti += -1 if gesto == "indietro" else 1
+            if gesto == "indietro":
+                pila.pop()
+            elif pagina != pila[-1]:   # the same address again adds nothing to the history
+                pila.append(pagina)
             storia.append(f"{gesto} {pagina} {ritardo}ms")
             self.b.js(f"__esplora.attesa = u => /nome=(lavori|avvisi)|stato|visione/.test(u) ? 0 : {ritardo};")
             if gesto == "indietro":

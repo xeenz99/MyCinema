@@ -1549,6 +1549,13 @@ def in_corso():
     return _in_corso.locked()
 
 
+_esaminata = False   # da quando il programma è aperto: prima, i motivi mostrati sono quelli dell'ultima volta
+
+
+def esaminata():
+    return _esaminata
+
+
 def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, app=None, dopo=None):
     """Un giro completo; stop interrompe i trasferimenti senza eliminare gli originali."""
     if _interrotto(stop):
@@ -1567,6 +1574,7 @@ def raccogli(destinazione, log=print, avanzamento=None, adesso=None, stop=None, 
 
 
 def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=None):
+    global _esaminata
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
     riusciti = _recupera_acquisizioni(log, dopo, app)
@@ -1591,6 +1599,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
         # tolgo dai «da controllare» quelli che non esistono più
         s["da_controllare"] = {k: v for k, v in s["da_controllare"].items() if os.path.exists(k)}
         salva_stato(s)
+    _esaminata = True
     riusciti.extend(esegui(pronti, log, avanzamento, stop=stop, adesso=adesso, app=app, dopo=dopo))
     if qualita.automatica() and not _interrotto(stop):
         try:

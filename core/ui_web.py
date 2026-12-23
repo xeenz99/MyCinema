@@ -189,7 +189,7 @@ class Dati:
                               **({"st_visuale": prossimo_visuale[0], "ep_visuale": prossimo_visuale[1]}
                                  if prossimo_visuale != tuple(prossimo[:2]) else {})} if prossimo else None)}
 
-    def _film_breve(self, titolo, anno, percorso, info_film, d, schede=None):
+    def _film_breve(self, titolo, anno, percorso, info_film, d, schede=None, copie=()):
         from core import archivio, visti
         fi = info_film.get(percorso) or {}
         if not fi.get("immagine") or not fi.get("generi"):
@@ -199,17 +199,20 @@ class Dati:
                 nota = schede.get(k) or {}
                 if not fi.get("id") and str(nota.get("anno")) == str(anno) or fi.get("id") and nota.get("tmdb") == fi["id"]:
                     fi = dict(fi, **{c: nota[c] for c in ("immagine", "generi") if nota.get(c) and not fi.get(c)})
-        try:
-            aggiunto = os.path.getmtime(percorso) if os.path.isfile(percorso) else 0
-        except OSError:
-            aggiunto = 0
+        aggiunto = 0
+        for p in {percorso, *(x[2] for x in copie)}:
+            try:
+                aggiunto = max(aggiunto, os.path.getmtime(p) if os.path.isfile(p) else 0)
+            except OSError:
+                pass
         manuale = fi.get("identificazione_manuale")
         return {"id": self._id_film(titolo, anno), "tipo": "film",
                 "titolo": (fi.get("titolo") or titolo) if manuale else titolo,
                 "anno": str((fi.get("anno") or anno or "") if manuale else (anno or "")),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
                 "generi": _generi.lista_attiva(fi.get("generi")), "trama": fi.get("trama") or "",
-                "visto": visti.film_visto(d, titolo), "tmdb": fi.get("id"), "aggiunto": aggiunto}
+                "visto": any(visti.film_visto(d, t) for t in {titolo, *(x[0] for x in copie)}),
+                "tmdb": fi.get("id"), "aggiunto": aggiunto, **({"copie": len(copie)} if len(copie) > 1 else {})}
 
     def _trova_serie(self, sid):
         analisi = self.arc().analisi or []
@@ -219,9 +222,44 @@ class Dati:
         alias = [s for s in analisi if sid in {catalogo.chiave(n) for n in s.get("alias", [])}]
         return alias[0] if len(alias) == 1 else None
 
+    def film_uniti(self):
+        """Un film solo anche se ha più file: [(titolo, anno, percorso, [(titolo, anno, percorso), ...])].
+
+        Si uniscono per ID TMDB; senza ID solo con lo stesso nome e anno. Il primo file è quello che si guarda:
+        il più grande, a parità quello col nome ufficiale."""
+        from core import media
+        info = getattr(media.analizza_libreria, "film_info", {})
+        film = self.arc().film or []
+        noti = {}
+        for t, an, p in film:
+            i = (info.get(p) or {}).get("id")
+            if i:
+                noti.setdefault(self._id_film(t, an), set()).add(i)
+        gruppi = {}
+        for t, an, p in film:
+            nome = self._id_film(t, an)
+            ids = noti.get(nome) or ()
+            i = (info.get(p) or {}).get("id") or (next(iter(ids)) if len(ids) == 1 else None)
+            gruppi.setdefault(("id", i) if i else ("nome", nome), []).append((t, an, p))
+
+        def peso(voce):
+            try:
+                dimensione = os.path.getsize(voce[2])
+            except OSError:
+                dimensione = -1
+            ufficiale = (info.get(voce[2]) or {}).get("titolo")
+            return -dimensione, not ufficiale or catalogo.chiave(ufficiale) != catalogo.chiave(voce[0]), voce[2].casefold()
+        return [(*(copie[0] if len(copie) == 1 else min(copie, key=peso)), copie) for copie in gruppi.values()]
+
+    def copie_film(self, fid):
+        """Tutti i file dello stesso film, per primo quello che si guarda."""
+        for t, an, p, copie in self.film_uniti():
+            if any(self._id_film(x[0], x[1]) == fid for x in copie):
+                return [(t, an, p)] + [x for x in copie if x[2] != p]
+        return []
+
     def _trova_film(self, fid):
-        a = self.arc()
-        return next(((t, an, p) for t, an, p in a.film or [] if self._id_film(t, an) == fid), None)
+        return next(iter(self.copie_film(fid)), None)
 
     def copertina(self, tipo, ident):
         """Locandina per notifica e schermata di blocco. Facoltativa: non deve mai impedire la riproduzione."""
@@ -294,6 +332,9 @@ class Dati:
         from core import archivio, media, raccolta, visti
         a = self.arc()
         if a.analisi is None:
+            from core.compiti import cartella_media
+            if not cartella_media():
+                return {"pronta": False, "primo_avvio": True}
             if a.errore and not a.in_corso:
                 return {"pronta": False, "errore": a.errore}
             return {"pronta": False, "messaggio": a.fase or "Leggo la libreria…",
@@ -304,10 +345,12 @@ class Dati:
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
         schede = archivio.carica()["film"]
-        film = [self._film_breve(t, an, p, info_film, d, schede) for t, an, p in a.film or []]
-        film_per_chiave = {}
-        for (titolo, _, _), film_breve in zip(a.film or [], film):
-            film_per_chiave[catalogo.chiave(titolo)] = film_breve
+        film, film_per_chiave = [], {}
+        for t, an, p, copie in self.film_uniti():
+            film_breve = self._film_breve(t, an, p, info_film, d, schede, copie)
+            film.append(film_breve)
+            for titolo, _, _ in copie:
+                film_per_chiave[catalogo.chiave(titolo)] = film_breve
             film_per_chiave.setdefault(catalogo.chiave(film_breve["titolo"]), film_breve)
         # continua a guardare (da Jellyfin)
         continua, gia = [], set()
@@ -464,7 +507,7 @@ class Dati:
         except Exception:
             logging.exception("titoli non più sul PC")
             return {"serie": [], "anime": [], "film": []}
-        da_aggiornare = any(not x["scheda"] for x in serie + film) or any(
+        da_aggiornare = any(not x["scheda"] for x in serie + film) or any(archivio.senza_generi(x["scheda"]) for x in film) or any(
             x["scheda"] and x["scheda"].get("tmdb") and
             time.time() - x["scheda"].get("pubblicati_controllati", 0) > 86400 for x in serie)
         if da_aggiornare and time.time() - self._archivio_quando > 600:
@@ -795,22 +838,23 @@ class Dati:
     # ------------------------------------------------------------------ scheda film
     def film(self, fid):
         from core import media, tmdb, visti
-        f = self._trova_film(fid)
-        if not f:
+        copie = self.copie_film(fid)
+        if not copie:
             return {"errore": lingua.t("server.film_non_trovato")}
-        titolo, anno, percorso = f
+        titolo, anno, percorso = copie[0]
         info_film = getattr(media.analizza_libreria, "film_info", {})
-        b = self._film_breve(titolo, anno, percorso, info_film, visti.carica())
+        b = self._film_breve(titolo, anno, percorso, info_film, visti.carica(), copie=copie)
         det, parti = {}, []
         if b.get("tmdb") and tmdb.attivo():
             try:
                 det = tmdb.dettagli_film(b["tmdb"]) or {}
                 if det.get("saga"):
                     mie = {catalogo.chiave(t) for t, _, _ in self.arc().film or []}
+                    miei_id = {(info_film.get(p) or {}).get("id") for _, _, p in self.arc().film or []}
                     dv = visti.carica()
                     for p in tmdb.saga(det["saga"]["id"]):
                         parti.append({"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")),
-                                      "hai": catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"],
+                                      "hai": p["id"] in miei_id or catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"],
                                       "visto": visti.film_visto(dv, p["titolo"]),
                                       "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"],
                                                "immagine": p.get("immagine"), "trama": p.get("trama"),
@@ -876,8 +920,17 @@ class Dati:
 
     def percorso(self, corpo):
         if corpo.get("film"):
-            f = self._trova_film(corpo["film"])
-            return f[2] if f else None
+            from core import identificazioni, visti
+            copie = [x[2] for x in self.copie_film(corpo["film"])]
+            if len(copie) > 1:
+                # Iniziato in una copia: si riprende da quella. Poi la prima che si apre.
+                per_percorso = {identificazioni.percorso_canonico(p): p for p in copie}
+                for voce in (visti.attivita_profilo(getattr(self.arc(), "attivita", None)) or {}).get("continua", []):
+                    p = voce.get("percorso") and per_percorso.get(identificazioni.percorso_canonico(voce["percorso"]))
+                    if p and os.path.isfile(p):
+                        return p
+                return next((p for p in copie if os.path.isfile(p)), copie[0])
+            return copie[0] if copie else None
         s = self._trova_serie(corpo.get("serie"))
         if not s:
             return None
@@ -1586,13 +1639,16 @@ class Server:
                               if contesto == profili.contesto_attivo() else None)
 
             if corpo.get("film"):
-                f = d._trova_film(corpo["film"])
-                if f:
-                    visti.segna_film(f[0], bool(corpo.get("visto")), f[1])
-                    visti.rifletti([{"tipo": "film", "titolo": f[0], "anno": f[1], "percorso": f[2]}],
-                                  bool(corpo.get("visto")), poi=dopo_jellyfin)
+                copie = d.copie_film(corpo["film"])
+                visto = bool(corpo.get("visto"))
+                # Il segno è del film. Togliendolo, va tolto da ogni nome con cui era stato salvato.
+                for titolo, anno, _ in copie[:1] if visto else copie:
+                    visti.segna_film(titolo, visto, anno)
+                if copie:
+                    visti.rifletti([{"tipo": "film", "titolo": t, "anno": an, "percorso": p} for t, an, p in copie],
+                                   visto, poi=dopo_jellyfin)
                     app.after(0, lambda: d.arc().dopo_segna())
-                return {"ok": bool(f)}
+                return {"ok": bool(copie)}
             s = d._trova_serie(corpo.get("serie"))
             if not s:
                 return {"ok": False}

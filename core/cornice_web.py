@@ -190,14 +190,20 @@ class ApiFinestra:
         self._cornice = None
         self._ui = None   # esegue una funzione nel thread della finestra (lì il trascinamento è affidabile)
 
-    def _nel_thread(self, fn):
+    def _nel_thread(self, fn, saltato=lambda: None):
+        """fn(cornice): se nel frattempo la finestra è stata sostituita, il comando non vale più per nessuna."""
+        cornice = self._cornice
+
+        def lavoro():
+            if self._cornice is cornice:
+                return fn(cornice)
+            return saltato()
         if self._ui:
             try:
-                return self._ui(fn)
+                return self._ui(lavoro)
             except Exception:
                 pass
-        return fn()
-
+        return lavoro()
     def integrata(self):
         return bool(self._cornice and self._cornice.attiva)
 
@@ -206,12 +212,12 @@ class ApiFinestra:
             # Catturo il punto prima di accodare il comando al thread WinForms:
             # altrimenti il cursore può essersi già mosso quando il comando parte.
             punto = self._cornice._punto()
-            self._nel_thread(lambda: self._cornice.trascina(punto=punto))
+            self._nel_thread(lambda c: c.trascina(punto=punto))
 
     def bordo_alto(self):
         if self._cornice and not self._cornice.ingrandita():
             punto = self._cornice._punto()
-            self._nel_thread(lambda: self._cornice.trascina(bordo_alto=True, punto=punto))
+            self._nel_thread(lambda c: c.trascina(bordo_alto=True, punto=punto))
 
     def riduci(self):
         if self._cornice:
@@ -236,14 +242,14 @@ class ApiFinestra:
             return False
         fatto = threading.Event()
 
-        def lavoro():
+        def lavoro(cornice):
             try:
-                self._cornice.schermo_intero(bool(si))
+                cornice.schermo_intero(bool(si))
             except Exception:
                 logging.exception("schermo intero della finestra")
             finally:
                 fatto.set()
-        self._nel_thread(lavoro)
+        self._nel_thread(lavoro, fatto.set)
         fatto.wait(3)
         return self.schermo_intero_stato()
 

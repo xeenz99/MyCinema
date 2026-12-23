@@ -10,7 +10,6 @@ from unittest.mock import MagicMock, patch
 
 RADICE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RADICE))
-from prove.difetti_noti import difetto_noto  # noqa: E402
 
 
 def funzione(nome):
@@ -177,7 +176,6 @@ class ProvePuliziaRimandata(unittest.TestCase):
             exec(ciclo, contesto)
             self.pulizia.cancella.assert_called_once()
 
-    @difetto_noto("CK27.09")
     def test_f25_01_preferenza_web_rivalutazione_senza_nuova_visione(self):
         # Exercise the actual settings action in isolation. Detect whether
         # changing the setting alone arms the existing guardian retry.
@@ -251,7 +249,6 @@ class ProvePuliziaRimandata(unittest.TestCase):
                     # Exactly one removal, during the transfer or right after it: never lost and never repeated.
                     self.assertEqual((dopo, durante + (0 if durante else int(pending))), (1, 1))
 
-    @difetto_noto("CK27.10")
     def test_pulizia_saltata_perche_occupata_si_riprova_da_sola(self):
         from core import identificazioni, rinomina_identificazione
         occupato = MagicMock()

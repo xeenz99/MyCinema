@@ -48,14 +48,6 @@ def repo():
         return REPO
 
 
-def imposta_repo(nome):
-    nome = nome.strip()
-    if not _repo_valido(nome):
-        raise ValueError("Repository GitHub non valido.")
-    with open(os.path.join(android.cartella_dati(), "aggiornamenti.json"), "w", encoding="utf-8") as f:
-        json.dump({"repo": nome.strip()}, f)
-
-
 BETA, RC, STABILE = range(3)
 # Le ultime dieci revisioni Windows sono riservate a rc.1–9 e alla stabile.
 ULTIMA_BETA = 65525

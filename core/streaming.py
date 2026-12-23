@@ -987,7 +987,7 @@ def stati_riposo():
 
 def imposta_riposo(minuti):
     """Riposo automatico dopo «minuti» senza uso (0 = mai), con il PC alla corrente."""
-    subprocess.run(["powercfg", "/change", "standby-timeout-ac", str(int(minuti))], capture_output=True,
+    subprocess.run(["powercfg", "/change", "standby-timeout-ac", str(int(minuti))], timeout=20, capture_output=True,
                    creationflags=NO_WINDOW)
 
 

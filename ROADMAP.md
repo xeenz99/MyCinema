@@ -7,7 +7,7 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 | Version | Scope | State |
 |---|---|---|
 | beta.21–26 | Corrections, Home 2.0, calendar and series, backup, one interface, player picture | Released; physical checks below |
-| beta.27 | Single-user stabilization | In progress |
+| beta.27 | Single-user stabilization, then the two native apps | A–D corrected on the work branch; F and G to assess; not released |
 | beta.28 | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
 | beta.29 | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
 | 1.8.0 stable | Independent review, trial period, full gates, legal review, explicit owner approval | Planned |
@@ -16,6 +16,7 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 Physical findings come before new features. Security, authentication, package integrity, data isolation, history, credentials and backup take priority in every lot. No merge, tag or release without the owner.
 
 ## Beta.27
+Order set by the owner (23 Dec): application audit, [test audit](docs/AUDIT_PROVE_BETA27.md), stronger tests on the beta.26 code, then corrections. Done for A–D: every defect that could be reproduced was reported by the tests on the old code and passes on the new one. Physical check open.
 ### A. Physical check of beta.26 on the owner PC (23 Dec)
 - CK27.01 (owner request) One movie kept in two or more files shows one card everywhere: Home, Film, search, collections, counts, phone. The movie page says "identical files" only after comparing the content, otherwise lists the differences; the owner picks which one stays, the other goes to the recoverable quarantine. Never automatic deletion. Join by TMDB ID, never by title alone; watched mark and resume point belong to the movie.
 - CK27.02 Calendar says "you have all released episodes" while it only looks at the last 30 days. The text must be true and older missing episodes must be visible.
@@ -31,17 +32,16 @@ Physical findings come before new features. Security, authentication, package in
 - CK27.11 (test audit) A window command queued while the window is being replaced reaches the new window. Low impact.
 - Confirmed working: CK26.05 (Dan Da Dan S02E01–12 filed as S01E13–24, Solo Leveling 25 of 25, no pending files).
 
-### B. First start
+### B. First start (setup and texts done; clean-Windows acceptance open)
 - CK27.B1 Without a library folder Home shows "Reading the library…" forever: guided setup instead (folder, TMDB key, Jellyfin, optional Collection, phone), usable without developer tools.
 - Shipped text still names the owner's phone (`streaming.body.phone_backup`): make it generic, and audit defaults for owner-specific paths, addresses and devices.
 - Fresh-user acceptance on a clean Windows with a test Jellyfin and synthetic credentials: physical, recorded apart from CI.
 
-### C. Essential accessibility
+### C. Essential accessibility (done; screen reader check open)
 - Main paths usable by keyboard and screen reader: skip to content, focus kept inside dialogs and returned on close, first start included.
 
 ### D. Cleanup from the audit (23 Dec)
-- Unused code: `tmdb.consigli`, `tmdb.testo_dove`, `aggiornamenti.imposta_repo`, `credenziali.esiste`, `cornice_web.integrata`, three texts per language; repeated helper `gb`; hidden re-imports of `streaming`.
-- `powercfg /change` runs without a time limit.
+- Done: unused functions, texts and one import removed; time limit on `powercfg /change`.
 - `migra_credenziali_legacy` has tests but no caller since `5d2d5c0`: old installations keep the Jellyfin token in the plain settings file. Decide when to run it (touches credentials: owner approval).
 
 ### E. Already implemented, physical checks only

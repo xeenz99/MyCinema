@@ -340,12 +340,35 @@ def nomi_originali(percorso):
     return [o.get("da") for o in raccolta.stato()["storico"] if o.get("a") and pulizia_visti._norma(o["a"]) == n]
 
 
-def doppioni(cartella, stop=None, avanzamento=None):
+def stesso_contenuto(a, b, stop=None, avanzamento=None, blocco=4 * 1024 * 1024):
+    """True solo se i due file sono uguali byte per byte. Legge finché trova una differenza."""
+    totale = os.path.getsize(a)
+    if totale != os.path.getsize(b):
+        return False
+    letti = 0
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            if stop is not None and stop.is_set():
+                raise InterruptedError("confronto interrotto")
+            x, y = fa.read(blocco), fb.read(blocco)
+            if x != y:
+                return False
+            if not x:
+                return letti == totale
+            letti += len(x)
+            if avanzamento:
+                avanzamento(letti / totale)
+
+
+def doppioni(cartella, stop=None, avanzamento=None, solo=None, contenuto=False):
     """Gruppi di copie dello stesso film: [{"titolo", "anno", "copie": [...]}]. Legge soltanto.
-    Ogni copia ha "superata_da" (percorso) solo se un'altra è nettamente migliore."""
+    Ogni copia ha "superata_da" (percorso) solo se un'altra è nettamente migliore.
+    solo: percorsi canonici di un film, per guardare soltanto quello. contenuto: aggiunge "identici"."""
     from core import media, pulizia_visti
     from core.identificazioni import percorso_canonico
     _, film = media.libreria(cartella)
+    if solo is not None:
+        film = [f for f in film if percorso_canonico(f[2]) in solo]
     ids = _identificativi()
     per_nome = {}
     for titolo, anno, p in film:
@@ -388,7 +411,15 @@ def doppioni(cartella, stop=None, avanzamento=None):
         if all(c["superata_da"] for c in copie):
             for c in copie:
                 c["superata_da"] = None
-        out.append({"titolo": voci[0][0], "anno": voci[0][1], "copie": copie})
+        gruppo = {"titolo": voci[0][0], "anno": voci[0][1], "copie": copie}
+        if contenuto:
+            gruppo["identici"] = all(stesso_contenuto(copie[0]["percorso"], c["percorso"], stop,
+                                                      avanzamento and (lambda x: avanzamento("Confronto i file", x)))
+                                     for c in copie[1:])
+            if gruppo["identici"]:
+                for c in copie:
+                    c["superata_da"], c["motivi"] = None, []
+        out.append(gruppo)
     return out
 
 
@@ -413,4 +444,19 @@ def togli_copia(copia, altre, app=None, stop=None):
         raise OSError("l'altra copia non si riproduce o è cambiata: non tolgo niente")
     if list(pulizia_visti.identita_file(copia["percorso"])) != list(copia["identita"]):
         raise OSError("il file è cambiato: ricontrolla i doppioni")
-    return metti_da_parte(copia["percorso"], copia["identita"])
+    voce = metti_da_parte(copia["percorso"], copia["identita"])
+    _segue_scheda(copia["percorso"], [a["percorso"] for a in altre], voce)
+    return voce
+
+
+def _segue_scheda(percorso, altre, voce):
+    """La scheda .nfo della copia tolta la accompagna in quarantena, se non serve anche a un'altra copia."""
+    base = os.path.splitext(percorso)[0]
+    if any(os.path.normcase(os.path.splitext(a)[0]) == os.path.normcase(base) for a in altre):
+        return
+    scheda_nfo = base + ".nfo"
+    try:
+        if os.path.isfile(scheda_nfo) and not os.path.islink(scheda_nfo):
+            os.rename(scheda_nfo, os.path.join(voce, os.path.basename(scheda_nfo)))
+    except OSError:
+        logging.warning("doppioni: la scheda .nfo è rimasta accanto ai film")

@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import android  # noqa: E402
 from prove import esplora_app  # noqa: E402
-from prove.difetti_noti import difetto_noto  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -40,11 +39,9 @@ class ProveLibreria(Base):
     def test_pagine_senza_difetti(self):
         self.assertEqual(self.elenco("copertina-doppia", escluso=True), [])
 
-    @difetto_noto("CK27.01")
     def test_mai_due_copertine_dello_stesso_film(self):
         self.assertEqual(self.elenco("copertina-doppia"), [])
 
-    @difetto_noto("CK27.05")
     def test_risposta_in_ritardo_non_copre_la_pagina_aperta_dopo(self):
         self.e.apri()
         guasti = {}
@@ -55,18 +52,15 @@ class ProveLibreria(Base):
                 guasti[pagina] = r
         self.assertEqual(guasti, {})
 
-    @difetto_noto("CK27.05-menu")
     def test_menu_aperto_resta_aperto_quando_la_pagina_arriva(self):
         self.e.apri()
         self.assertEqual([p for p in ("statistiche", "raccolta", "uscite") if self.e.menu_aperto(p)], [])
 
-    @difetto_noto("CK27.05-percorsi")
     def test_percorsi_casuali_ripetibili(self):
         guasti = [g for seme in (*esplora_app.SEMI_FISSI, *esplora_app.semi_salvati())
                   for g in self.e.passeggiata(seme, self.titoli) if not g.startswith("copertina-doppia")]
         self.assertEqual(guasti, [])
 
-    @difetto_noto("CK27.02")
     def test_calendario_non_dice_hai_tutto_se_mancano_episodi(self):
         """Two pages must not contradict each other: the lists say 44 are missing."""
         self.e.apri()
@@ -77,13 +71,13 @@ class ProveLibreria(Base):
         self.assertGreater(mancanti, 0, "the fixture must have missing episodes")
         self.assertNotIn(frase, testo)
 
-    @difetto_noto("CK27.04")
     def test_impostazioni_non_si_spostano_quando_arriva_il_disco(self):
         self.e.apri()
         self.e.vai("impostazioni")
         prima, dopo = self.browser.js("""const y = () => Math.round(document.querySelector('#b-agg').getBoundingClientRect().top + contenuto.scrollTop);
-          document.querySelector('[data-sezione="backup"]').click(); await new Promise(r => setTimeout(r, 100)); const prima = y();
-          await P.impostazioni('backup'); await __quiete(); return [prima, y()];""")
+          const ferma = () => new Promise(r => setTimeout(r, 900));   // the page slides in when it opens
+          document.querySelector('[data-sezione="backup"]').click(); await ferma(); const prima = y();
+          await P.impostazioni('backup'); await __quiete(); await ferma(); return [prima, y()];""")
         self.assertEqual(prima, dopo)
 
 
@@ -91,7 +85,6 @@ class ProveProfiloVuoto(Base):
     """What a new user sees: no folder, no key, no Jellyfin."""
     MODO = "vuoto"
 
-    @difetto_noto("CK27.B1")
     def test_nessuna_pagina_resta_in_attesa_per_sempre(self):
         self.assertEqual(self.elenco("attesa-infinita"), [])
 

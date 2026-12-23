@@ -2286,3 +2286,27 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .freccia svg { box-sizing: content-box; width: 24px; height: 24px; padding: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(7, 7, 11, .8); }
 .freccia:hover svg { background: #26262f; }
 .pagina.senza-animazione, .scorri.senza-animazione > .card, .griglia.senza-animazione > .card { animation: none; }
+
+/* Tastiera: primo elemento della pagina, visibile solo quando riceve il focus */
+#salta-menu { position: fixed; left: 12px; top: -60px; z-index: 200; padding: 10px 16px; border-radius: 10px; background: var(--accento); color: #14090a; font-weight: 700; }
+#salta-menu:focus { top: 12px; }
+.modale-scatola:focus { outline: none; }
+
+/* Film in più file */
+.sezione-copie:not(:empty) { padding: 24px 56px 0; }
+
+/* Primo avvio */
+.passi-inizio { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 980px; }
+.passi-inizio li { display: flex; align-items: center; gap: 18px; margin: 0; }
+.passi-inizio .corpo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.passi-inizio h2 { font-size: 17px; margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.passi-inizio .spiega { margin: 0; }
+.passo-n { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .08); font-weight: 800; }
+.passi-inizio .fatto .passo-n { background: rgba(67, 210, 154, .18); color: var(--ok, #43d29a); }
+.passo-n svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.b-spento { opacity: .45; pointer-events: none; }
+@media (max-width: 720px) {
+  .sezione-copie:not(:empty) { padding: 18px 18px 0; }
+  .passi-inizio li { flex-wrap: wrap; }
+  .passi-inizio .corpo { flex-basis: calc(100% - 60px); }
+}

@@ -211,6 +211,9 @@ class Prova:
         """Old images never finish their own first setup: its moving notification keeps the screen from being read."""
         adb("shell", "settings", "put", "global", "device_provisioned", "1")
         adb("shell", "settings", "put", "secure", "user_setup_complete", "1")
+        # Held upright: the virtual sensor sometimes left the pages in landscape after a video, with the rows out of sight.
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+        adb("shell", "settings", "put", "system", "user_rotation", "0")
         presenti = set(re.findall(r"pkg=([\w.]+)", adb("shell", "dumpsys", "notification")))
         for pacchetto in sorted(p for p in presenti if re.search("setup|restore|partnersetup", p)):
             print("    system setup disabled:", pacchetto, adb("shell", "pm", "disable-user", "--user", "0", pacchetto).strip())

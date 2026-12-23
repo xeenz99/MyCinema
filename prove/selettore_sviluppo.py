@@ -96,6 +96,7 @@ _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/pro
     "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")
 _registra(STORICO, "prove/prove_blocchi.py")
+_registra(STORICO, "core/conversione.py", "prove/prove_conversione.py")
 _registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
 _registra(STORICO,
     "prove/prove_pulizia_visti.py", "prove/prove_residui_serie.py",

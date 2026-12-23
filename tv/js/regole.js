@@ -42,11 +42,18 @@ const Regole = {
       return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine };
     }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
-  FORMATI: ["originale", "meta", "allunga"],
+  FORMATI: ["originale", "meta", "allunga", "riempi"],
+  /** Cosa deve togliere il PC prima di mandare il video: niente, le bande nere che ha dentro, o anche i bordi. */
+  taglio(formato, bande, larghezza, altezza) {
+    if (formato === "originale" || !(larghezza > 0 && altezza > 0)) return "";
+    const [lato, sopra] = bande || [0, 0];
+    if (formato === "riempi") return this.haBande(larghezza - 2 * lato, altezza - 2 * sopra) ? "riempi" : lato || sopra ? "bande" : "";
+    return lato || sopra ? "bande" : "";
+  },
   /** Dove la TV disegna il video (schermo da 1920×1080). Può solo adattare o allungare: tagliare i bordi non è permesso alle app. */
   riquadro(formato, larghezza, altezza) {
     if (!(larghezza > 0 && altezza > 0) || !this.FORMATI.includes(formato)) formato = "originale";
-    if (formato === "originale") return { modo: "PLAYER_DISPLAY_MODE_LETTER_BOX", rect: [0, 0, 1920, 1080] };
+    if (formato === "originale" || formato === "riempi") return { modo: "PLAYER_DISPLAY_MODE_LETTER_BOX", rect: [0, 0, 1920, 1080] };
     const s = Math.min(1920 / larghezza, 1080 / altezza), quanto = formato === "meta" ? .5 : 1;
     const [l, a] = [[larghezza * s, 1920], [altezza * s, 1080]].map(([m, tutto]) => 2 * Math.round((m + (tutto - m) * quanto) / 2));
     return { modo: "PLAYER_DISPLAY_MODE_FULL_SCREEN", rect: [(1920 - l) / 2, (1080 - a) / 2, l, a] };

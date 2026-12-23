@@ -636,8 +636,58 @@ class GestorePlayer:
                         per_url.pop(url_rimossa, None)
             return "/api/video/risorsa?sid=" + sid + "&r=" + rid + sessione.get("access_suffix", "")
 
+    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix=""):
+        """Il video preparato da MyCinema (core/conversione.py): stesse sessioni, stessi limiti, nessun Jellyfin."""
+        from core import conversione, diretto
+        inizio = time.monotonic()
+        try:
+            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio)
+        except (conversione.ErroreConversione, OSError) as exc:
+            raise ErrorePlayer(str(exc), 503) from exc
+        sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
+        try:
+            self._registra_sessione(sid, {
+                "lavoro": lavoro, "token": "", "item": "", "url": "", "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
+                "avviata": False, "pos": None, "richiesta": inizio, "preparata": time.monotonic(), "last": time.monotonic(),
+                "in_visione": time.monotonic(), "resources": collections.OrderedDict(), "access_suffix": access_suffix})
+        except ErrorePlayer:
+            lavoro.chiudi()
+            raise
+        nomi, scelta = diretto.nomi(info), (lavoro.piano["audio"] or {}).get("indice")
+        def traccia(voce, nome):
+            return {"nome": " · ".join(x for x in (nome["titolo"] or nome["lingua"],) if x) or f"Traccia {voce['indice']}", **nome}
+        risorsa = "/api/video/risorsa?sid=" + sid + "&r="
+        logging.info("player: MyCinema, %s, %d pezzi, preparazione %.1f s", lavoro.modalita, lavoro.pezzi, time.monotonic() - inizio)
+        return {"sessione": sid, "modalita": "conversione", "motore": "mycinema", "flusso": "/api/video/flusso.m3u8?sid=" + sid + access_suffix,
+                "titolo": os.path.basename(percorso)[:250], "versione": "", "durata_secondi": round(lavoro.durata, 1), "durata_ticks": int(lavoro.durata * 1e7),
+                "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure),
+                "audio": [dict(traccia(a, n), attiva=a["indice"] == scelta) for a, n in zip(info["audio"], nomi["audio"])], "audio_selezionato": scelta,
+                "sottotitoli": [dict(traccia(s, n), url=risorsa + f"s{s['indice']}" + access_suffix) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if not n["immagine"]],
+                "segmenti": [], "prossimo": None if film else self._next(dati, corpo["serie"], corpo["st"], corpo["ep"])}
+
+    def _apri_propria(self, sid, sessione, resource):
+        from core import conversione
+        lavoro = sessione["lavoro"]
+        def testo(tipo, contenuto):
+            return {"status": 200, "headers": {"Content-Type": tipo}, "body": contenuto.encode("utf-8"), "response": None}
+        try:
+            if resource is None:
+                return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: f"/api/video/risorsa?sid={sid}&r=p{n}{sessione['access_suffix']}"))
+            if m := re.fullmatch(r"s(\d{1,4})", resource):
+                if int(m[1]) not in lavoro.piano["sottotitoli"]:
+                    raise ErrorePlayer()
+                return testo("text/vtt; charset=utf-8", lavoro.sottotitoli(m[1]))
+            if m := re.fullmatch(r"p(\d{1,6})", resource):
+                pezzo = open(lavoro.pezzo(int(m[1])), "rb")
+                return {"status": 200, "headers": {"Content-Type": conversione.TIPO, "Content-Length": os.fstat(pezzo.fileno()).st_size}, "body": None, "response": pezzo}
+        except (conversione.ErroreConversione, OSError) as exc:
+            raise ErrorePlayer(str(exc) if isinstance(exc, conversione.ErroreConversione) else "Risorsa video non disponibile", 404) from exc
+        raise ErrorePlayer()
+
     def apri(self, sid, resource=None, range_header=None):
         sessione = self._session(sid)
+        if sessione.get("lavoro"):
+            return self._apri_propria(sid, sessione, resource)
         if resource is None:
             url = sessione["url"]
         else:
@@ -741,6 +791,8 @@ class GestorePlayer:
     def _riporta(sessione, evento, pausa=False):
         """Avvisa Jellyfin di inizio, avanzamento e fine della visione (come fanno le sue app):
         così «Riprendi» sulla TV, «Continua a guardare» e il «visto» restano allineati."""
+        if sessione.get("lavoro"):
+            return True   # il punto è già nel registro di MyCinema
         percorso = {"inizio": "/Sessions/Playing", "progresso": "/Sessions/Playing/Progress",
                     "fine": "/Sessions/Playing/Stopped"}[evento]
         corpo = {"ItemId": sessione["item"], "CanSeek": True, "IsPaused": bool(pausa),
@@ -899,7 +951,7 @@ class GestorePlayer:
             if self._posizione_corrente(sessione, pos, sequenza):
                 primo = not sessione.get("avviata")
                 sessione["avviata"] = True
-            if conferma is not None:
+            if conferma is not None and not sessione.get("lavoro"):
                 sessione["conferma_chiusura"] = conferma
                 sessione["chiusura_confermata"] = threading.Event()
             fine = self._termina(sessione, inizio=primo, sid=sid)
@@ -927,6 +979,8 @@ class GestorePlayer:
 
     @staticmethod
     def _stop_encoding(sessione):
+        if sessione.get("lavoro"):
+            return sessione["lavoro"].chiudi()
         if (
             sessione.get("mode") != "conversione"
             or not sessione.get("device")

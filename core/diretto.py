@@ -53,7 +53,7 @@ def leggibile(info, dispositivo):
 def nomi(info):
     """Le tracce del file nell'ordine in cui le conta un lettore: la TV sa scegliere una traccia ma non sempre dirne la lingua."""
     def voce(t):
-        return {"lingua": t.get("lingua") or "", "titolo": t.get("titolo") or "", "canali": t.get("canali"), "forzati": bool(t.get("forzati")),
+        return {"indice": t.get("indice"), "lingua": t.get("lingua") or "", "titolo": t.get("titolo") or "", "canali": t.get("canali"), "forzati": bool(t.get("forzati")),
                 "immagine": t["codec"] in controllo_file.SUB_GRAFICI}
     video = info.get("video") or {}
     return dict({k: [voce(t) for t in info.get(k) or []] for k in ("audio", "sottotitoli")},

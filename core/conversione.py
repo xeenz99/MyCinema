@@ -6,6 +6,7 @@ tagliano i pezzi sui fotogrammi chiave, letti dall'indice del file; altrimenti s
 import logging
 import math
 import os
+import re
 import shutil
 import signal
 import struct
@@ -13,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from core import controllo_file
 
@@ -174,6 +176,58 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
             "altezza_video": v.get("altezza") or 0, "larghezza_video": largo}
 
 
+# --------------------------------------------------------------------------- bande nere dentro il video
+_bande = {}
+
+
+def bande(percorso, info):
+    """Quanti punti neri ci sono (sinistra, sopra, destra, sotto). Si guardano più momenti e vale l'immagine più grande trovata:
+    una scena buia o un film che cambia formato non fanno tagliare immagine vera."""
+    v = info.get("video") or {}
+    largo, alto, durata = v.get("larghezza") or 0, v.get("altezza") or 0, float(info.get("durata") or 0) * 60
+    ffmpeg = controllo_file._strumento("ffmpeg")
+    if not (largo and alto and durata and ffmpeg):
+        return 0, 0, 0, 0
+    st = os.stat(percorso)
+    chiave = percorso, st.st_mtime_ns, st.st_size
+    if chiave in _bande:
+        return _bande[chiave]
+
+    def guarda(parte):
+        try:
+            r = subprocess.run([ffmpeg, "-hide_banner", "-nostdin", "-ss", f"{durata * parte:.2f}", "-i", percorso, "-an", "-sn", "-frames:v", "2",
+                                "-vf", "cropdetect=limit=0.094:round=2:reset=0:skip=0", "-f", "null", "-"], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=40, creationflags=controllo_file.NO_WINDOW)
+            return [tuple(map(int, m)) for m in re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)][-1:]
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+    with ThreadPoolExecutor(3) as gruppo:
+        viste = [c for voci in gruppo.map(guarda, [.04 + .9 * n / 19 for n in range(20)]) for c in voci]
+    viste = [(x, y, x + w, y + h) for w, h, x, y in viste if w >= largo * .5 and h >= alto * .5]
+    esito = 0, 0, 0, 0
+    if len(viste) >= 8:   # troppe scene buie: meglio lasciare le bande che tagliare immagine
+        x1, y1, x2, y2 = (f(c[n] for c in viste) for n, f in enumerate((min, min, max, max)))
+        # Le bande vere sono uguali dalle due parti: se non lo sono vale la più piccola.
+        lato, sopra = min(x1, largo - x2) // 2 * 2, min(y1, alto - y2) // 2 * 2
+        esito = (lato if lato > largo * .01 else 0, sopra if sopra > alto * .01 else 0) * 2
+    if len(_bande) > 300:
+        _bande.clear()
+    _bande[chiave] = esito
+    return esito
+
+
+def ritaglio(info, nere, tutto):
+    """I punti da nascondere per lato: solo le bande, o anche i bordi finché l'immagine riempie uno schermo 16:9."""
+    lato, sopra = nere[0], nere[1]
+    if tutto:
+        largo, alto = info["video"]["larghezza"] - 2 * lato, info["video"]["altezza"] - 2 * sopra
+        if largo / alto > 16 / 9:
+            lato += int((largo - alto * 16 / 9) / 4) * 2
+        else:
+            sopra += int((alto - largo * 9 / 16) / 4) * 2
+    return lato, sopra
+
+
 # --------------------------------------------------------------------------- FFmpeg
 _capacita = {}
 
@@ -229,9 +283,13 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
     c += ["-copyts", "-i", percorso, "-map", "0:v:0"]
     if p["audio"]:
         c += ["-map", f"0:{p['audio']['indice']}"]
-    c += ["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"]
+    c += ["-dn", "-map_metadata", "-1", "-map_chapters", "-1"]
     if modo == "copia":
         c += ["-c:v", "copy"]
+        if p.get("ritaglio"):
+            # Il video resta com'è: cambia solo la nota che dice al lettore quale parte mostrare.
+            (lato, sopra), (w, h), (cw, ch) = p["ritaglio"], (p["larghezza_video"], p["altezza_video"]), p["codificata"]
+            c += ["-bsf:v", f"{p['codec']}_metadata=crop_left={lato}:crop_right={cw - w + lato}:crop_top={sopra}:crop_bottom={ch - h + sopra}"]
     else:
         largo, filtri = p["larghezza"], []
         if modo == "cuda":
@@ -262,9 +320,13 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
                   "-af", "aresample=async=1:first_pts=0" if not da else "aresample=async=1"]
     # I tempi dei pezzi sono contati dall'inizio del giro.
     fine = [] if len(tempi) < 2 else ["-segment_times", ",".join(f"{t - da:.3f}" for t in tempi[:-1])]
+    sottotitoli = []
+    for indice in p.get("sottotitoli", ()):   # si leggono insieme al video: cercarli dopo vorrebbe dire rileggere tutto il file
+        sottotitoli += ["-map", f"0:{indice}", "-c:s", "webvtt", "-to", f"{tempi[-1]:.3f}", "-flush_packets", "1", "-f", "webvtt",
+                        os.path.join(cartella, f"s{indice}_{primo}.vtt")]
     return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
                 "-f", "segment", "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
-                "-segment_start_number", str(primo), os.path.join(cartella, "%d.ts")]
+                "-segment_start_number", str(primo), os.path.join(cartella, "%d.ts"), *sottotitoli]
 
 
 def _sospendi(processo, fermo):
@@ -277,10 +339,20 @@ def _sospendi(processo, fermo):
         processo.send_signal(signal.SIGSTOP if fermo else signal.SIGCONT)
 
 
+def togli_avanzi(ore=6):
+    """I pezzi rimasti se MyCinema o il PC si sono spenti durante un film."""
+    try:
+        for voce in os.scandir(tempfile.gettempdir()):
+            if voce.name.startswith("mycinema-video-") and voce.is_dir(follow_symlinks=False) and time.time() - voce.stat().st_mtime > ore * 3600:
+                shutil.rmtree(voce.path, ignore_errors=True)
+    except OSError:
+        pass
+
+
 class Conversione:
     """Un film aperto da un dispositivo."""
 
-    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None):
+    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None):
         self.ffmpeg = controllo_file._strumento("ffmpeg")
         if not self.ffmpeg:
             raise ErroreConversione("FFmpeg non trovato")
@@ -292,12 +364,25 @@ class Conversione:
         chiave = fotogrammi_chiave(percorso) if self.piano["copia_video"] else None
         if self.piano["copia_video"] and not chiave:
             self.piano["copia_video"] = False   # senza un indice i pezzi non combacerebbero
+        v = info["video"]
+        self.misure = v.get("larghezza") or 0, v.get("altezza") or 0
+        if taglio:
+            codificata = v.get("codificata") or (0, 0)
+            if v["codec"] == "h264":   # FFmpeg qui dà le misure già tagliate: nel video sono sempre multiple di 16
+                codificata = tuple(-(-(m or 0) // 16) * 16 for m in self.misure)
+            if not self.piano["copia_video"] or v["codec"] not in ("h264", "hevc") or not all(codificata):
+                raise ErroreConversione("Formato non disponibile per questo video")
+            lato, sopra = ritaglio(info, bande(percorso, info), taglio == "riempi")
+            self.piano.update(ritaglio=(lato, sopra), codificata=codificata, codec=v["codec"])
+            self.misure = self.misure[0] - 2 * lato, self.misure[1] - 2 * sopra
+        self.piano["sottotitoli"] = [s["indice"] for s in info.get("sottotitoli") or [] if s["codec"] not in controllo_file.SUB_GRAFICI][:30]
         cap = capacita(self.ffmpeg)
         self.piano["colori"] = {"zscale", "tonemap"} <= cap["filtri"]
         self.modi = modi(self.piano, cap)
         if not self.modi:
             raise ErroreConversione("FFmpeg non sa preparare questo video")
         self.tagli = tagli(self.durata, chiave)
+        togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
         self.blocco = threading.RLock()
         self.processo = None
@@ -336,6 +421,8 @@ class Conversione:
     def _avvia(self, n):
         self._ferma()
         self.primo, self.ultimo = n, min(n + GIRO, self.pezzi) - 1
+        for vecchio in range(n, self.ultimo + 1):   # un pezzo di un giro precedente farebbe credere finito quello prima
+            self._togli(vecchio)
         c = comando(self.ffmpeg, self.percorso, self.piano, self.modi[0], self.tagli[n], self.tagli[n + 1:self.ultimo + 2], n, self.cartella)
         self.registro = tempfile.TemporaryFile()
         self.processo = subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.registro,
@@ -418,10 +505,27 @@ class Conversione:
         logging.warning("conversione %s non riuscita: %s", self.modi[0], errore)
         if len(self.modi) < 2:
             raise ErroreConversione("FFmpeg non riesce a preparare questo video")
+        if self.modi[0] == "copia" and self.piano.get("ritaglio"):
+            raise ErroreConversione("Formato non disponibile per questo video")
         if self.modi[0] == "copia":
             # I pezzi ricodificati non si mescolano a quelli copiati: stesse durate, si riparte da questo.
             self.piano["copia_video"] = False
         self.modi = self.modi[1:]
+
+    def sottotitoli(self, indice):
+        """Le battute lette finora di una traccia: arrivano insieme al video, chi le mostra le richiede ogni tanto."""
+        battute = {}
+        for nome in os.listdir(self.cartella):
+            if re.fullmatch(rf"s{int(indice)}_\d+\.vtt", nome):
+                with open(os.path.join(self.cartella, nome), encoding="utf-8", errors="replace") as f:
+                    for blocco in f.read().split("\n\n"):
+                        if "-->" in blocco:
+                            quando, _, testo = blocco.strip("\n").partition("\n")
+                            if testo.strip():
+                                battute[quando] = testo.strip()
+        ordine = sorted(battute, key=lambda q: [float(x) for x in q.split(" ")[0].rjust(12, "0").replace(".", ":").split(":")] if q.count(":") >= 4
+                        else [0.0] + [float(x) for x in q.split(" ")[0].replace(".", ":").split(":")])
+        return "WEBVTT\n\n" + "".join(f"{q}\n{battute[q]}\n\n" for q in ordine)
 
     def in_lavoro(self):
         with self.blocco:

@@ -1472,7 +1472,7 @@ class Server:
             def _riproduci(self, q, arg):
                 """App native: il file com'è se il dispositivo lo legge, altrimenti la conversione di Jellyfin."""
                 from core.player import ErrorePlayer, leggi_dispositivo
-                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "t", "_remoto"}:
+                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi"):
                     return self._manda(400, {"errore": "parametri non validi"})
                 dispositivo = leggi_dispositivo(arg("dispositivo"))
                 numeri = [arg(k) for k in ("st", "ep")]
@@ -1480,6 +1480,8 @@ class Server:
                         arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
+                if arg("taglio"):
+                    return self._ritagliato(corpo, dispositivo, arg)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
                 if pronto:
                     return self._manda(200, pronto)
@@ -1494,6 +1496,36 @@ class Server:
                 except ErrorePlayer as exc:
                     return self._manda(exc.codice, {"errore": str(exc)})
                 return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident)))
+
+            def _ritagliato(self, corpo, dispositivo, arg):
+                """Il film senza le bande nere che ha dentro, o anche senza i bordi: solo se il video si può copiare com'è."""
+                from core import diretto
+                from core.player import ErrorePlayer
+                percorso = server.dati.percorso(corpo)
+                info = diretto.tracce(percorso) if percorso and os.path.isfile(percorso) else None
+                if info is None:
+                    return self._manda(404, {"errore": "Video non disponibile"})
+                try:
+                    posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
+                    pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, arg("audio"), max(0, posizione),
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso())
+                except ValueError:
+                    return self._manda(400, {"errore": "parametri non validi"})
+                except ErrorePlayer as exc:
+                    return self._manda(exc.codice, {"errore": str(exc)})
+                tipo = "film" if corpo.get("film") else "serie"
+                return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo])))
+
+            def _bande(self, q, arg):
+                """Le bande nere dentro il video: [ai lati, sopra e sotto], in punti."""
+                from core import conversione, diretto
+                if set(q) - {"film", "serie", "st", "ep", "t", "_remoto"}:
+                    return self._manda(400, {"errore": "parametri non validi"})
+                p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep")})
+                info = diretto.tracce(p) if p and os.path.isfile(p) else None
+                if info is None:
+                    return self._manda(404, {"errore": "non trovato"})
+                return self._manda(200, {"bande": list(conversione.bande(p, info)[:2]), "larghezza": info["video"]["larghezza"], "altezza": info["video"]["altezza"]})
 
             def _scarica(self, q, arg):
                 """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
@@ -1800,6 +1832,8 @@ class Server:
                     q["_remoto"] = ["1"]
                     server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo
                 arg = (lambda k: (q.get(k) or [""])[0])
+                if percorso == "/api/video/flusso.m3u8":   # qualche lettore riconosce la lista solo dal nome
+                    percorso = "/api/video/flusso"
                 if percorso.startswith("/api/video/"):
                     if self.remoto and not self._origine_video_ok():
                         return self._manda(403, {"errore": "origine"})
@@ -1840,6 +1874,8 @@ class Server:
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                     return self._manda(404, {"errore": "non trovato"})
+                if percorso == "/api/bande":
+                    return self._bande(q, arg)
                 if percorso == "/api/riproduci":
                     return self._riproduci(q, arg)
                 if percorso == "/api/biglietto":

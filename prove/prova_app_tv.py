@@ -5,6 +5,7 @@ with the address the app gives it and moves the clock. Picture, sound and HDR ca
 Usage: python prove/prova_app_tv.py [folder of the screenshots]"""
 import base64
 import json
+import subprocess
 import sys
 import tempfile
 import time
@@ -53,6 +54,12 @@ class App(Prova):
         self.b.comando("Page.addScriptToEvaluateOnNewDocument", source=TV)
         self.b.comando("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
+    def video_veri(self):
+        super().video_veri()
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x268:r=24:d=60,pad=640:360:0:46:black", "-f", "lavfi", "-i", "sine=440:d=60",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac",
+                        str(Path(self.casa, "libreria", "Film", "L'Incredibile Hulk - The Incredible Hulk (2008).mkv"))], check=True)
+
     # ---------------------------------------------------------------- the remote and what the screen shows
     def premi(self, *tasti, volte=1, tenuto=False):
         for tasto in tasti * volte:
@@ -68,7 +75,7 @@ class App(Prova):
                 return
             time.sleep(.1)
         self.foto("fallita")
-        raise Fallita((cosa or condizione) + " | screen: " + self.b.js("return document.body.innerText.slice(0,400)") + " | focus: " + self.fuoco())
+        raise Fallita((cosa or condizione) + " | screen: " + self.b.js("return document.body.innerText.slice(0,400)") + " | focus: " + self.fuoco() + " | " + self.b.js("return JSON.stringify([Player.pronto,Player.errore,Player.taglio,Player.video&&Player.video.misure,Player.pannello,Player.comandi,SIM.stato,(SIM.url||\"\").slice(0,90),Memoria.leggi(\"formato\")])"))
 
     def testo(self, *testi, secondi=15):
         for t in testi:
@@ -207,7 +214,7 @@ class App(Prova):
         self.verifica(self.b.js("return document.querySelector('#p-sub').innerText") == "First line\nsecond", "clean subtitle")
         self.premi("indietro")
         self.foto("8-sottotitoli")
-        self.b.js("Player.video.tracce.video={larghezza:3840,altezza:1608}")   # a wide movie
+        self.b.js("Player.video.tracce.video={larghezza:3840,altezza:1608};Player.bandeDi={chiave:chi(Player.cosa),bande:[0,0],larghezza:3840,altezza:1608}")   # a wide movie
         self.arriva("Picture format", "destra")
         self.premi("ok")
         self.testo("Stretch a little")
@@ -220,6 +227,37 @@ class App(Prova):
         self.verifica("LETTER_BOX" in self.b.js("return SIM.modo"), "original again")
         self.premi("indietro")
         self.premi("playpausa")
+
+    def bande(self):
+        """Black bars inside the video: the PC hides them without encoding again, same point, audio and subtitles."""
+        self.premi("indietro")
+        self.attendi("document.querySelector('.griglia')")
+        self.arriva("Hulk", "sinistra")
+        self.premi("ok")
+        self.testo("Watch")
+        self.premi("ok")
+        self.attendi("SIM.stato==='PLAYING'")
+        self.premi("playpausa")
+        self.arriva("Picture format", "destra")
+        self.premi("ok")
+        self.testo("Fill, cutting the edges")
+        self.b.js("SIM.velocita=0")
+        for passo, misure, rect in ((2, [640, 268], "0,0,1920,1080"), (1, [480, 268], "0,0,1920,1080")):
+            self.premi("giu", volte=passo)
+            self.premi("ok")
+            self.attendi(f"Player.pronto&&Player.video.misure&&Player.video.misure.join()==='{misure[0]},{misure[1]}'", f"picture without bars {misure}", 40)
+            self.verifica(self.b.js("return SIM.rect.join()") == rect and "flusso.m3u8" in self.b.js("return SIM.url"), "drawn on the full screen from the PC stream")
+            self.verifica(self.b.js("const u=new URL(SIM.url),l=await(await fetch(u)).text(),p=l.split('\\n').find(x=>x.startsWith('/api')),r=await fetch(u.origin+p);return r.status===200&&(await r.arrayBuffer()).byteLength>1000&&l.includes('ENDLIST')"), "list and first piece")
+            self.foto("8c-senza-bande")
+            self.premi("playpausa")
+            self.arriva("Picture format", "destra")
+            self.premi("ok")
+        self.premi("su", volte=4)
+        self.premi("ok")
+        self.attendi("Player.pronto&&!Player.video.misure&&SIM.url.includes('/api/scarica')", "original file again", 30)
+        self.b.js("SIM.velocita=1")
+        self.premi("stop")
+        self.attendi("!Player.aperto")
 
     def ripresa(self):
         # The film stays paused here for a while and goes on elsewhere: closing it must not cover the newer point.
@@ -321,7 +359,7 @@ class App(Prova):
         esito = 0
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
-                                ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("episodes one after the other", self.serie),
+                                ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
                                 ("file the TV cannot read", self.non_leggibile), ("search", self.ricerca), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")

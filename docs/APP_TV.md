@@ -20,7 +20,7 @@ Status: complete for a first test version (23 Dec 2026), shipped with beta.29. T
 - `prove/prova_app_tv.py`: the app driven with the remote keys in Chrome, real PC server and real files (job `android / tv`).
 
 ## Limits of the Samsung player
-- Black bars: apps can fit or stretch the picture, not cut it (`setVideoRoi` is only for commercial displays). So the formats are original, half stretch and full stretch; cutting the edges needs our own conversion (`SENZA_JELLYFIN.md`). Bars that are part of the video cannot be removed.
+- Black bars: apps can fit or stretch the picture, not cut it (`setVideoRoi` is only for commercial displays). When the bars are inside the video, `core/conversione.py` sends the same video with a different visible area (no encoding, HDR kept), so stretching works; "fill" also hides the edges, only if chosen. Twenty moments of the film are checked: with a changing format the largest picture wins.
 - Smoothness: the picture is drawn by the TV from the original file, the app only draws the commands. Films have 24 frames a second and this panel has 60 Hz.
 
 ## To check on the TV

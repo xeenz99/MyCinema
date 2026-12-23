@@ -62,7 +62,7 @@ def leggi(percorso):
             voce.update(trasferimento=(s.get("color_transfer") or "").lower(),
                         interlacciato=s.get("field_order") in ("tt", "bb", "tb", "bt"),
                         profilo=s.get("profile") or "", livello=s.get("level"), larghezza=s.get("width"),
-                        altezza=s.get("height"),
+                        altezza=s.get("height"), codificata=(s.get("coded_width"), s.get("coded_height")),
                         dolby_vision=any("dovi" in json.dumps(x).lower() or "dolby vision" in json.dumps(x).lower()
                                          for x in s.get("side_data_list") or []),
                         dv_profilo=next((x.get("dv_profile") for x in s.get("side_data_list") or []

@@ -1,0 +1,151 @@
+"""The video engine of MyCinema on real files made here: exact pieces, jumps, black bars hidden without encoding, subtitles."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core import controllo_file, conversione  # noqa: E402
+
+TV = {"video": ["h264", "hevc"], "audio": ["aac", "ac3", "eac3"], "hdr": True}
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg missing")
+class Motore(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp())
+        testi = cls.dir / "t.srt"
+        testi.write_text("1\n00:00:03,000 --> 00:00:05,000\nUno\n\n2\n00:00:41,000 --> 00:00:43,000\n<i>Due</i>\n\n", encoding="utf-8")
+        cls.film = str(cls.dir / "film.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x268:r=24000/1001:d=60,pad=640:360:0:46:black", "-f", "lavfi", "-i", "sine=440:d=60",
+                        "-f", "lavfi", "-i", "sine=880:d=60", "-i", str(testi), "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-c:v", "libx264", "-preset", "ultrafast",
+                        "-g", "50", "-pix_fmt", "yuv420p", "-c:a", "aac", "-c:s", "srt", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=ita", cls.film], check=True)
+        with patch.object(controllo_file, "_strumento", shutil.which):
+            cls.info = controllo_file.leggi(cls.film)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def setUp(self):
+        p = patch.object(controllo_file, "_strumento", shutil.which)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def apri(self, info=None, dispositivo=TV, **altro):
+        v = conversione.Conversione(self.film, info or self.info, dispositivo, **altro)
+        self.addCleanup(v.chiudi)
+        return v
+
+    def tempi(self, file, quale="v"):
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", quale, "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file], capture_output=True, text=True, check=True)
+        voci = sorted((float(x.split(",")[0]), x.split(",")[1][0]) for x in r.stdout.split())
+        return voci[0][0], voci[-1][0], voci[0][1]
+
+    def pezzi_giusti(self, v, numeri):
+        for n in numeri:
+            f = v.pezzo(n)
+            da, a, primo = self.tempi(f)
+            self.assertEqual(primo, "K")
+            self.assertAlmostEqual(da, v.tagli[n], delta=.1)
+            self.assertLess(a, v.tagli[n + 1])
+            self.assertGreater(a, v.tagli[n + 1] - .1)
+            self.assertAlmostEqual(self.tempi(f, "a")[0], v.tagli[n], delta=.2)
+
+    def test_indice_come_ffprobe(self):
+        r = subprocess.run(["ffprobe", "-v", "error", "-skip_frame", "nokey", "-select_streams", "v", "-show_entries", "frame=pts_time", "-of", "csv=p=0", self.film], capture_output=True, text=True, check=True)
+        self.assertEqual(conversione.fotogrammi_chiave(self.film), [float(x.strip(",")) for x in r.stdout.split()])
+        rovinato = self.dir / "rovinato.mkv"
+        rovinato.write_bytes(Path(self.film).read_bytes()[:3000])
+        self.assertIsNone(conversione.fotogrammi_chiave(str(rovinato)))
+        self.assertIsNone(conversione.fotogrammi_chiave(str(self.dir / "t.srt")))
+
+    def test_copia_con_salti(self):
+        v = self.apri()
+        self.assertEqual((v.modalita, v.piano["audio"]["lingua"]), ("copia", "ita"))
+        self.pezzi_giusti(v, (6, 7, 1, 2, v.pezzi - 2))
+
+    def test_un_pezzo_a_meta_non_si_consegna(self):
+        """Pieces 8 and 9 were left by an earlier jump: 7 is ready only when this round has passed it."""
+        v = self.apri()
+        v.pezzo(8)
+        v.pezzo(9)
+        v.pezzo(2)
+        self.pezzi_giusti(v, range(3, 10))
+
+    def test_ricodifica_con_salti(self):
+        info = dict(self.info, video=dict(self.info["video"], codec="vc1"))
+        with patch.object(conversione, "capacita", lambda _f: {"codificatori": ["libx264"], "filtri": set()}):
+            v = self.apri(info)
+            self.pezzi_giusti(v, (6, 7, 1, v.pezzi - 2))
+
+    def test_un_modo_che_non_parte_lascia_il_posto(self):
+        info = dict(self.info, video=dict(self.info["video"], codec="vc1"))
+        with patch.object(conversione, "capacita", lambda _f: {"codificatori": ["h264_nvenc", "libx264"], "filtri": set()}):
+            v = self.apri(info)
+            self.pezzi_giusti(v, (2,))
+            self.assertEqual(v.modalita, "libx264")
+
+    def test_elenco_intero_da_subito(self):
+        v = self.apri()
+        righe = v.elenco(lambda n: f"p{n}").splitlines()
+        self.assertAlmostEqual(sum(float(x[8:-1]) for x in righe if x.startswith("#EXTINF")), 60, delta=.2)
+        self.assertEqual([x for x in righe if x.startswith("p")], [f"p{n}" for n in range(v.pezzi)])
+        self.assertEqual(righe[-1], "#EXT-X-ENDLIST")
+
+    def test_bande_tolte_senza_ricodificare(self):
+        self.assertEqual(conversione.bande(self.film, self.info), (0, 46, 0, 46))
+        for taglio, misure in (("bande", (640, 268)), ("riempi", (480, 268))):
+            v = self.apri(taglio=taglio)
+            self.assertEqual((v.modalita, v.misure), ("copia", misure))
+            r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", v.pezzo(3)], capture_output=True, text=True, check=True)
+            self.assertEqual(r.stdout.split()[0].strip(","), "%d,%d" % misure)
+
+    def test_nessun_taglio_se_il_film_cambia_formato(self):
+        def finto(c, **_k):
+            quando = float(c[c.index("-ss") + 1])
+            return subprocess.CompletedProcess(c, 0, "", "crop=640:360:0:0" if quando > 50 else "crop=640:268:0:46")
+        with patch.object(conversione.subprocess, "run", finto), patch.dict(conversione._bande, clear=True):
+            self.assertEqual(conversione.bande(self.film, self.info), (0, 0, 0, 0))
+        buio = lambda c, **_k: subprocess.CompletedProcess(c, 0, "", "crop=-640:-350:320:180")   # noqa: E731
+        with patch.object(conversione.subprocess, "run", buio), patch.dict(conversione._bande, clear=True):
+            self.assertEqual(conversione.bande(self.film, self.info), (0, 0, 0, 0))
+
+    def test_sottotitoli_insieme_al_video(self):
+        v = self.apri()
+        for n in (v.pezzi - 1, *range(v.pezzi)):
+            v.pezzo(n)
+        fine = time.monotonic() + 5
+        while "Due" not in (testo := v.sottotitoli(v.piano["sottotitoli"][0])) and time.monotonic() < fine:
+            time.sleep(.1)
+        self.assertEqual(testo.count("-->"), 2)
+        self.assertLess(testo.index("Uno"), testo.index("Due"))
+
+    def test_chiuso_non_lascia_niente(self):
+        v = self.apri()
+        v.pezzo(0)
+        v.chiudi()
+        self.assertFalse(os.path.exists(v.cartella))
+        self.assertRaises(conversione.ErroreConversione, v.pezzo, 1)
+
+    def test_fermo_quando_e_avanti(self):
+        with patch.object(conversione, "AVANTI", 3), patch.object(conversione, "capacita", lambda _f: {"codificatori": ["libx264"], "filtri": set()}):
+            v = self.apri(dict(self.info, video=dict(self.info["video"], codec="vc1")))
+            fine = time.monotonic() + 20
+            while not v.fermo and v._arrivato() < v.pezzi - 1 and time.monotonic() < fine:
+                v.pezzo(0)
+                time.sleep(.02)
+            if v.fermo:   # a very fast PC may finish first
+                self.assertFalse(v.in_lavoro())
+                self.pezzi_giusti(v, range(v.pezzi - 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

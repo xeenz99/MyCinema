@@ -12,7 +12,7 @@ import time
 
 ATTESA_S = 10 * 60      # quanto resta valido un codice
 MASSIMO = 5             # richieste aperte insieme, da tutta la rete
-CON_BIGLIETTO = ("/img", "/api/scarica", "/api/video/flusso", "/api/video/risorsa")
+CON_BIGLIETTO = ("/img", "/api/scarica", "/api/video/flusso", "/api/video/flusso.m3u8", "/api/video/risorsa")
 
 
 class Collegamenti:

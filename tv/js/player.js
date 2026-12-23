@@ -6,6 +6,8 @@ const Player = {
   async apri(cosa, nome, opzioni) {
     opzioni = opzioni || {};
     const giro = this.giro = (this.giro || 0) + 1;
+    this.audioNumero = opzioni.audioNumero;
+    if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
     if (!this.aperto) this.ritorno = Fuoco.attivo();
     Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
@@ -15,16 +17,22 @@ const Player = {
     try {
       await Pc.apri();
       const da = opzioni.da === undefined ? "" : "&posizione=" + opzioni.da.toFixed(1);
-      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : ""), null, 45000);
+      const taglio = opzioni.converti || opzioni.intero ? "" : await this.serveTaglio();
+      if (giro !== this.giro) return;
+      this.taglio = taglio;
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : ""), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
       v.diretto = !v.sessione;
+      this.subVoluto = opzioni.sub;
       this.convertito = Boolean(opzioni.converti);
       this.pos = opzioni.da === undefined ? v.posizione_secondi || 0 : opzioni.da;
       if (!(v.segmenti || []).length) Pc.chiedi("/api/segmenti", corpo(cosa)).then((s) => { if (giro === this.giro && s.segmenti) v.segmenti = s.segmenti; }, () => {});
       this.avvia(giro);
     } catch (e) {
-      if (giro === this.giro) this.fallito(e.tipo === "assente" ? "pc_spento" : Regole.errore(e.message || ""));
+      if (giro !== this.giro) return;
+      if (this.taglio && e.tipo === "risposta") return this.senzaTaglio(opzioni);
+      this.fallito(e.tipo === "assente" ? "pc_spento" : Regole.errore(e.message || ""));
     }
   },
 
@@ -35,6 +43,7 @@ const Player = {
     this.ferma();
     try {
       webapis.avplay.open(Pc.media(v.flusso));
+      this.audioVoluto = this.audioNumero; this.audioNumero = undefined;
       this.formato();
       webapis.avplay.setListener({
         onbufferingstart: qui(() => { this.attesa = true; this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
@@ -47,7 +56,7 @@ const Player = {
         const durataFlusso = (this.av("getDuration") || 0) / 1000;
         this.scarto = Regole.scarto(v.diretto, this.pos, durataFlusso, v.durata_secondi || 0);
         if (!v.durata_secondi) v.durata_secondi = durataFlusso;
-        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.mostra(); this.salva(true); this.battito(giro); });
+        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); this.battito(giro); });
         const punto = Math.round((this.pos - this.scarto) * 1000);
         if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
       };
@@ -55,14 +64,46 @@ const Player = {
       this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
     } catch (e) { this.guasto(); }
   },
+  /** Il file intero, quando il PC o la TV non riescono con quello ritagliato. */
+  senzaTaglio(opzioni) { App.avviso(tr("f_errore")); return this.apri(this.cosa, this.nome, Object.assign({}, opzioni, { intero: true })); },
+  async serveTaglio() {
+    const formato = Memoria.leggi("formato") || "originale";
+    if (formato === "originale") return "";
+    const b = await this.leggiBande();
+    return Regole.taglio(formato, b.bande, b.larghezza, b.altezza);
+  },
+  /** Le bande nere dentro il file: le cerca il PC, la prima volta ci mette qualche secondo. */
+  async leggiBande() {
+    const chiave = chi(this.cosa);
+    if (!this.bandeDi || this.bandeDi.chiave !== chiave) {
+      try { this.bandeDi = Object.assign(await Pc.chiedi("/api/bande?" + chiave, null, 40000), { chiave }); } catch (e) { return { bande: [0, 0], larghezza: 0, altezza: 0 }; }
+    }
+    return this.bandeDi;
+  },
   misure() {
+    if (this.video && this.video.misure) return this.video.misure;
     const v = (this.video && this.video.tracce && this.video.tracce.video) || {};
     if (v.larghezza && v.altezza) return [v.larghezza, v.altezza];
     try { const x = JSON.parse((this.av("getCurrentStreamInfo") || []).find((t) => t.type === "VIDEO").extra_info); return [Number(x.Width), Number(x.Height)]; } catch (e) { return [0, 0]; }
   },
   /** Applica il formato scelto; con [nuovo] lo ricorda per i prossimi video. */
-  formato(nuovo) {
-    if (nuovo) Memoria.scrivi("formato", nuovo);
+  async formato(nuovo) {
+    if (nuovo) {
+      const giro = this.giro;
+      Memoria.scrivi("formato", nuovo);
+      this.attesa = true; this.aggiorna();
+      const taglio = await this.serveTaglio();
+      if (giro !== this.giro || !this.aperto) return;
+      this.attesa = false; this.aggiorna();
+      if (taglio !== this.taglio && !(this.convertito && !this.taglio)) {
+        // Il video cambia sorgente: stesso punto, stesso audio, stessi sottotitoli.
+        const file = (this.video.tracce || {}).audio || this.video.audio || [], n = this.tracce.audio.findIndex((x) => x.attiva), sub = this.tracce.sub.findIndex((x) => x.id === this.sub);
+        const apri = { da: this.pos, sub: sub < 0 ? undefined : sub };
+        if (n >= 0 && file[n] && taglio) apri.audio = file[n].indice; else if (n >= 0) apri.audioNumero = n;
+        this.termina();
+        return this.apri(this.cosa, this.nome, apri);
+      }
+    }
     const r = Regole.riquadro(Memoria.leggi("formato") || "originale", ...this.misure());
     this.av("setDisplayMethod", r.modo);
     this.av("setDisplayRect", ...r.rect);
@@ -71,6 +112,7 @@ const Player = {
 
   /** Un file che la TV dichiarava di leggere e non legge: una volta sola si chiede la conversione. */
   guasto() {
+    if (this.taglio) return this.senzaTaglio({ da: this.pos });
     if (this.video && this.video.diretto && !this.convertito) return this.apri(this.cosa, this.nome, { da: this.pos, converti: true });
     this.fallito("err_video");
   },
@@ -129,7 +171,20 @@ const Player = {
   },
   prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); this.termina(); this.apri(c, nome); },
 
+  /** Dopo un cambio di formato: la stessa traccia audio e gli stessi sottotitoli di prima. */
+  ritrova() {
+    const a = this.tracce.audio[this.audioVoluto], s = this.tracce.sub[this.subVoluto];
+    if (this.video.diretto && a && !a.attiva) this.scegliAudio(a);
+    if (s) this.scegliSub(s);
+    this.audioVoluto = this.subVoluto = undefined;
+  },
   leggiTracce() {
+    if (this.video.motore === "mycinema") {
+      const v = this.video, nomi = Regole.sottotitoli(v.sottotitoli.map((s) => ({ index: s.indice, extra_info: "{}" })), v.sottotitoli);
+      this.tracce = { audio: v.audio.map((a, i) => ({ id: a.indice, nome: Regole.nomeTraccia({ extra_info: JSON.stringify({ language: a.lingua, channels: a.canali }) }, i + 1), attiva: a.attiva })),
+        sub: nomi.map((x, i) => ({ id: x.id, nome: x.nome, url: v.sottotitoli[i].url })) };
+      return;
+    }
     if (!this.video.diretto) {
       this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, url: s.url })) };
       return;
@@ -149,7 +204,11 @@ const Player = {
     this.sub = t ? t.id : -1; this.vtt = null; this.testoSub = "";
     if (t && t.url) {
       const giro = this.giro;
-      try { const r = await fetch(Pc.media(t.url), { credentials: "omit" }), testo = await r.text(); if (giro === this.giro && this.sub === t.id) this.vtt = leggiVtt(testo); } catch (e) { this.sub = -1; }
+      const leggi = async () => { const r = await fetch(Pc.media(t.url), { credentials: "omit" }); if (!r.ok) throw new Errore("risposta"); const testo = await r.text(); if (giro === this.giro && this.sub === t.id) this.vtt = leggiVtt(testo); };
+      try { await leggi(); } catch (e) { this.sub = -1; }
+      // I sottotitoli arrivano insieme al video che si prepara: si richiedono ogni tanto.
+      clearInterval(this.rileggiSub);
+      if (this.video.motore === "mycinema") this.rileggiSub = setInterval(() => { if (giro !== this.giro || this.sub !== t.id || !this.aperto) clearInterval(this.rileggiSub); else leggi().catch(() => {}); }, 6000);
     } else if (t) { this.av("setSelectTrack", "TEXT", t.id); this.av("setSilentSubtitle", false); } else this.av("setSilentSubtitle", true);
     this.disegna();
   },
@@ -218,7 +277,7 @@ const Player = {
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
-        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga") }[x]}</button>`; }).join("")}${Regole.haBande(...this.misure()) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
+        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
     }
     Fuoco.ambito = (this.pannello && $(".p-pannello", el)) || el;
     this.offertaMostrata = "";
@@ -255,7 +314,7 @@ const Player = {
     if (chiave === "barra") { if (this.cerca === null) return this.pausa(); clearTimeout(this.saltoFra); return this.vai(this.cerca); }
     if (chiave === "indietro") return this.passo(-10);
     if (chiave === "avanti") return this.passo(10);
-    if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; return this.mostra(); }
+    if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; if (chiave === "formato") this.leggiBande().then(() => { this.disegnato = ""; this.disegna(); }); return this.mostra(); }
     if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }

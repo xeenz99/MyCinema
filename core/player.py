@@ -636,12 +636,12 @@ class GestorePlayer:
                         per_url.pop(url_rimossa, None)
             return "/api/video/risorsa?sid=" + sid + "&r=" + rid + sessione.get("access_suffix", "")
 
-    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None):
+    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None, voci=False):
         """Il video preparato da MyCinema (core/conversione.py): stesse sessioni, stessi limiti, nessun Jellyfin."""
         from core import conversione, diretto
         inizio = time.monotonic()
         try:
-            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi)
+            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi, voci)
         except (conversione.ErroreConversione, OSError) as exc:
             raise ErrorePlayer(str(exc), 503) from exc
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))

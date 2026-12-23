@@ -268,5 +268,16 @@ class Pacchetto(unittest.TestCase):
         self.assertIn(w.find("w:content", ns).get("src"), nomi)
 
 
+class Richieste(unittest.TestCase):
+    def test_il_pc_accetta_ogni_parametro_del_player(self):
+        """A parameter the PC does not know is refused, and the TV would silently go back to the plain video."""
+        import re
+        riga = next(r for r in (ROOT / "tv/js/player.js").read_text(encoding="utf-8").split("\n") if "/api/riproduci?" in r)
+        ammessi = next(r for r in (ROOT / "core/ui_web.py").read_text(encoding="utf-8").split("\n") if '"converti", "taglio"' in r)
+        chiesti = set(re.findall(r'"&(\w+)=', riga))
+        self.assertLessEqual({"sottotitolo", "voci", "taglio"}, chiesti)
+        self.assertLessEqual(chiesti, set(re.findall(r'"(\w+)"', ammessi)))
+
+
 if __name__ == "__main__":
     unittest.main()

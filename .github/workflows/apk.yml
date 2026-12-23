@@ -149,6 +149,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$STRUMENTI/avdmanager" create avd -n prova -k "system-images;android-${{ matrix.android }};google_apis;x86_64" -d pixel_6
           nohup "$SDK/emulator/emulator" -avd prova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 > "$RUNNER_TEMP/emulatore.log" 2>&1 &
+          # shellcheck disable=SC2016  # the phone expands it
           timeout 300 "$SDK/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulatore.log"; exit 1; }
           for v in window_animation_scale transition_animation_scale animator_duration_scale; do "$SDK/platform-tools/adb" shell settings put global $v 0; done
       - name: L'app sul telefono, dal PIN allo scaricamento
@@ -160,7 +161,8 @@ jobs:
           mkdir -p precedente && gh release download "$V" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir precedente
           # Up to beta.27 the screens were web pages, too new for the browser engine of the old phone image.
           [ "${{ matrix.android }}" = 34 ] || rm precedente/*.apk
-          python prove/prova_telefono_android.py pacchetto/*.apk "$RUNNER_TEMP/schermate" $(ls precedente/*.apk 2>/dev/null)
+          mapfile -t PRIMA < <(compgen -G 'precedente/*.apk')
+          python prove/prova_telefono_android.py pacchetto/*.apk "$RUNNER_TEMP/schermate" "${PRIMA[@]}"
       - name: Schermate del telefono nel registro
         if: always() && (failure() || inputs.immagini)
         run: |

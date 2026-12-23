@@ -223,6 +223,8 @@ sonno._salva([{"quando": time.time() - 3600, "dispositivo": "Samsung TV", "titol
 attivita.inizia("Raccolta: controllo i file nuovi")
 for t in ("Telefono: confronto e copio i file nuovi", "Backup del giorno"):
     attivita.finisci(attivita.inizia(t))
+# A request that stays open stops the virtual clock of the browser: here nobody gives orders from other devices.
+ui_web.Server.comandi = lambda self, corpo, remoto: {"ok": False}
 srv = ui_web.Server(app).avvia()
 srv.pagine.controllo = [
     {"percorso": os.path.join(cart, "Film", "Dune (2021).mkv"), "rel": "Film/Dune (2021).mkv", "info": {},

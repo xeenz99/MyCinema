@@ -21,7 +21,8 @@ const Player = {
       const taglio = opzioni.converti || opzioni.intero || disegna !== null ? "" : await this.serveTaglio();
       if (giro !== this.giro) return;
       this.taglio = taglio;
-      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna), null, 45000);
+      this.voci = Boolean(Memoria.leggi("voci")) && !opzioni.senzaVoci;
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + (this.voci ? "&voci=1" : ""), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
       v.diretto = !v.sessione;
@@ -32,6 +33,7 @@ const Player = {
       this.avvia(giro);
     } catch (e) {
       if (giro !== this.giro) return;
+      if (this.voci && e.tipo === "risposta") return this.apri(cosa, nome, Object.assign({}, opzioni, { senzaVoci: true }));
       if (this.taglio && e.tipo === "risposta") return this.senzaTaglio(opzioni);
       this.fallito(e.tipo === "assente" ? "pc_spento" : Regole.errore(e.message || ""));
     }
@@ -98,11 +100,7 @@ const Player = {
       this.attesa = false; this.aggiorna();
       if (taglio !== this.taglio && !(this.convertito && !this.taglio)) {
         // Il video cambia sorgente: stesso punto, stesso audio, stessi sottotitoli.
-        const file = (this.video.tracce || {}).audio || this.video.audio || [], n = this.tracce.audio.findIndex((x) => x.attiva), sub = this.tracce.sub.findIndex((x) => x.id === this.sub);
-        const apri = { da: this.pos, sub: sub < 0 ? undefined : sub };
-        if (n >= 0 && file[n] && taglio) apri.audio = file[n].indice; else if (n >= 0) apri.audioNumero = n;
-        this.termina();
-        return this.apri(this.cosa, this.nome, apri);
+        return this.riapri(Boolean(taglio) || this.voci);
       }
     }
     const r = Regole.riquadro(Memoria.leggi("formato") || "originale", ...this.misure());
@@ -111,8 +109,23 @@ const Player = {
   },
   av2(f) { try { f(); } catch (e) { /* funzione assente su questo modello */ } },
 
+  /** Lo stesso film dallo stesso punto, con le stesse tracce, dopo una scelta che cambia il flusso. [dalPc]: lo prepara il PC, che conta le tracce del file. */
+  riapri(dalPc) {
+    const file = (this.video.tracce || {}).audio || this.video.audio || [], n = this.tracce.audio.findIndex((x) => x.attiva), sub = this.tracce.sub.filter((x) => x.disegna === undefined).findIndex((x) => x.id === this.sub);
+    const apri = Object.assign({ da: this.pos, sub: sub < 0 ? undefined : sub }, this.disegnati());
+    if (n >= 0 && file[n] && (dalPc || apri.disegna !== undefined)) apri.audio = file[n].indice; else if (n >= 0) apri.audioNumero = n;
+    this.termina();
+    return this.apri(this.cosa, this.nome, apri);
+  },
+  cambiaVoci() {
+    const si = !Memoria.leggi("voci");
+    Memoria.scrivi("voci", si ? "1" : "");
+    return this.riapri(si || Boolean(this.taglio));
+  },
+
   /** Un file che la TV dichiarava di leggere e non legge: una volta sola si chiede la conversione. */
   guasto() {
+    if (this.voci) return this.apri(this.cosa, this.nome, { da: this.pos, senzaVoci: true });
     if (this.taglio) return this.senzaTaglio({ da: this.pos });
     if (this.video && this.video.diretto && !this.convertito) return this.apri(this.cosa, this.nome, { da: this.pos, converti: true });
     this.fallito("err_video");
@@ -215,7 +228,7 @@ const Player = {
       if (t && t.id === this.sub) return undefined;
       const audio = (this.tracce.audio.findIndex((x) => x.attiva)), file = (this.video.tracce || {}).audio || this.video.audio || [], testi = this.tracce.sub.filter((x) => x.disegna === undefined);
       const apri = { da: this.pos, sub: t && t.disegna === undefined ? testi.indexOf(t) : undefined };
-      if (t && t.disegna !== undefined) { apri.disegna = t.disegna; if (audio >= 0 && file[audio]) apri.audio = file[audio].indice; } else if (audio >= 0) apri.audioNumero = audio;
+      if (t && t.disegna !== undefined) { apri.disegna = t.disegna; if (audio >= 0 && file[audio]) apri.audio = file[audio].indice; } else if (audio >= 0 && file[audio] && this.voci) apri.audio = file[audio].indice; else if (audio >= 0) apri.audioNumero = audio;
       this.termina();
       return this.apri(this.cosa, this.nome, apri);
     }
@@ -312,7 +325,7 @@ const Player = {
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
         ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni">${pulsante(this.chiede.tasto, 'data-p="sveglio"', "pieno")}</div></div></div>` : ""}
-        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
+        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}<button class="f scelta ${this.voci ? "si" : ""}" aria-pressed="${Boolean(this.voci)}" data-p="voci">${tr("voci_chiare")}<small>${tr("voci_spiega")}</small></button>${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
     }
     Fuoco.ambito = (this.chiede && $(".p-domanda", el)) || (this.pannello && $(".p-pannello", el)) || el;
     this.offertaMostrata = "";
@@ -356,6 +369,7 @@ const Player = {
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
     if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }
+    if (chiave === "voci") return this.cambiaVoci();
     if (chiave === "sveglio") return this.risposto();
     if (chiave === "sub-no") return this.scegliSub(null);
     const m = /^(audio|sub)(\d+)$/.exec(chiave || "");

@@ -417,6 +417,8 @@ class Prova:
         t.tocca(TESTI["watch"], TESTI["resume_at"].split(" %")[0])
         t.in_riproduzione(3, secondi=90)
         t.foto("preparato-da-mycinema")
+        t.tasto("KEYCODE_MEDIA_PAUSE")   # in pause the commands stay on the screen
+        t.fermo()
         t.tocca(TESTI["audio_subtitles"], esatto=True)
         t.attendi("English")   # read together with the video
         t.indietro()

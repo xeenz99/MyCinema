@@ -343,6 +343,13 @@ class App(Prova):
         self.verifica(tv[0]["sta_guardando"] == "Thor", f"the PC knows what the TV plays: {tv}")
         self.attendi("/^Ends at \\d\\d:\\d\\d$/.test(document.querySelector('#p-fine')?.textContent||'')", "end time on the screen")
         self.foto("14-finisce-alle")
+        self.b.js("window.A_=Player.tracce.audio.findIndex(x=>x.attiva);Player.premi('tracce')")
+        self.testo("Clearer voices")
+        self.foto("15-voci")
+        for si in (True, False):   # the PC mixes the sound, then the original file again; same point
+            punto = self.b.js("const p=Player.pos;Player.premi('voci');return p")
+            self.attendi(f"SIM.stato==='PLAYING'&&Player.pronto&&Player.voci==={json.dumps(si)}&&SIM.url.includes('flusso.m3u8')==={json.dumps(si)}", f"clearer voices {si}", 40)
+            self.verifica(abs(self.b.js("return Player.pos") - punto) < 6 and self.b.js("return Player.tracce.audio.findIndex(x=>x.attiva)===A_"), "same point and track")
         self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'chiedi',titolo:'x'})")
         self.testo("Are you awake?")
         self.foto("13-sonno")

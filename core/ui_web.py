@@ -1513,7 +1513,7 @@ class Server:
             def _riproduci(self, q, arg):
                 """App native: il file com'è se il dispositivo lo legge, altrimenti la conversione di Jellyfin."""
                 from core.player import ErrorePlayer, leggi_dispositivo
-                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi"):
+                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi"):
                     return self._manda(400, {"errore": "parametri non validi"})
                 dispositivo = leggi_dispositivo(arg("dispositivo"))
                 numeri = [arg(k) for k in ("st", "ep")]
@@ -1521,7 +1521,7 @@ class Server:
                         arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
-                if arg("taglio") or arg("sottotitolo"):
+                if arg("taglio") or arg("sottotitolo") or arg("voci") == "1":
                     return self._con_mycinema(corpo, dispositivo, arg)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
                 if pronto:
@@ -1551,7 +1551,7 @@ class Server:
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
                     pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, arg("audio"), max(0, posizione),
-                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"))
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), arg("voci") == "1")
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
                 except ErrorePlayer as exc:

@@ -12,6 +12,7 @@
 - **Statistiche** da quello che guardi davvero su PC, TV e telefono, senza plugin. Dei film guardati con le app prima di questa versione ore e giorno sono approssimati.
 - **Profili** con solo il nome, senza un account Jellyfin.
 - **Guarda su un altro dispositivo, Sposta su e "Sei sveglio?"** funzionano tra le app MyCinema: basta averle aperte.
+- **Voci più chiare sulla TV:** in Audio e sottotitoli. Per i film 5.1 e 7.1 ascoltati dalle casse della TV: voci più alte, esplosioni più basse, immagine originale. Con una soundbar lasciala spenta.
 - **"Finisce alle 23:45"** sotto il titolo, nel player di PC, TV e telefono.
 - **Sottotitoli dei Blu-ray**, fatti di immagini: su PC, web app e TV il PC li disegna sul video.
 - **Ripresa immediata tra i dispositivi:** il punto raggiunto sul PC arriva subito a TV e telefono, senza aspettare Jellyfin. Un film lasciato in pausa su un dispositivo non copre più il punto fatto dopo su un altro.

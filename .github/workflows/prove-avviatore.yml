@@ -123,6 +123,8 @@ jobs:
           choco install innosetup -y --no-progress | Out-Null
           New-Item -ItemType Directory -Force dist\MyCinema | Out-Null
           Copy-Item finto\MyCinema.exe dist\MyCinema\
+          New-Item -ItemType Directory -Force dist\ffmpeg | Out-Null   # quello vero lo prova installer.yml
+          Set-Content dist\ffmpeg\ffmpeg.exe "finto"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=9.9.9" installer\MyCinema.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC fallito" }
           # vecchia installazione «piatta» (prima dell'avviatore): spostata in versions\legacy, poi eliminata

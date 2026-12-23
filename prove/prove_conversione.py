@@ -176,6 +176,28 @@ class Motore(unittest.TestCase):
         with self.assertRaises(conversione.ErroreConversione):
             conversione.Conversione(film, info, TV, incidi=0)
 
+    def test_voci_piu_chiare(self):
+        """7.1 with a quiet voice in the centre and a loud blast around: the voice comes nearer to the blast, the video is copied."""
+        film = str(self.dir / "surround.mkv")
+        esp = "|".join(".05*sin(2*PI*1000*t)" if n == 2 else ".8*sin(2*PI*150*t)*between(t,8,16)" for n in range(8))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=24", "-f", "lavfi", "-i", f"aevalsrc='{esp}':c=7.1:s=48000:d=24", "-c:v", "libx264", "-preset", "ultrafast", "-g", "24",
+                        "-pix_fmt", "yuv420p", "-c:a", "flac", film], check=True)
+        info = controllo_file.leggi(film)
+
+        def livelli(voci):
+            c = conversione.Conversione(film, info, TV, voci=voci)
+            self.addCleanup(c.chiudi)
+            self.assertTrue(c.piano["copia_video"])
+            fuori = []
+            for n in (1, 3):   # voice alone, then with the blast
+                r = subprocess.run(["ffmpeg", "-v", "info", "-i", c.pezzo(n), "-vn", "-ac", "2", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, check=True).stderr
+                fuori.append(float(r.split("mean_volume:")[1].split()[0]))
+            return fuori
+        voce, scoppio = livelli(True)
+        prima, scoppio_prima = livelli(False)
+        self.assertLess(scoppio - voce, scoppio_prima - prima - 8)
+        self.assertGreater(voce, prima + 6)
+
     def test_chiuso_non_lascia_niente(self):
         v = self.apri()
         v.pezzo(0)

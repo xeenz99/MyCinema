@@ -32,6 +32,11 @@ AUDIO_TS = ("eac3", "ac3", "aac")
 LENTI = {"smpte2084", "arib-std-b67"}
 
 
+# Il canale centrale, dove stanno le voci, sopra a tutto; un po' di bassi; poi i momenti forti si avvicinano a quelli piano.
+VOCI_CHIARE = (",aformat=channel_layouts=5.1,pan=stereo|FL=.95*FC+.42*FL+.28*BL+.25*LFE|FR=.95*FC+.42*FR+.28*BR+.25*LFE"
+               ",acompressor=threshold=-26dB:ratio=3.5:attack=8:release=220:makeup=2.8,alimiter=limit=.93:level=0")
+
+
 class ErroreConversione(Exception):
     pass
 
@@ -327,7 +332,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
         else:
             c += ["-c:a", p["codec_audio"], "-ac", str(p["canali"]), "-b:a", "192k" if p["canali"] <= 2 else "640k",
                   # Rimette a tempo l'audio che nel file ha piccoli buchi.
-                  "-af", "aresample=async=1:first_pts=0" if not da else "aresample=async=1"]
+                  "-af", ("aresample=async=1:first_pts=0" if not da else "aresample=async=1") + (VOCI_CHIARE if p.get("voci") else "")]
     # I tempi dei pezzi sono contati dall'inizio del giro.
     fine = [] if len(tempi) < 2 else ["-segment_times", ",".join(f"{t - da:.3f}" for t in tempi[:-1])]
     sottotitoli = []
@@ -362,7 +367,7 @@ def togli_avanzi(ore=6):
 class Conversione:
     """Un film aperto da un dispositivo."""
 
-    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None):
+    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None, voci=False):
         self.ffmpeg = controllo_file._strumento("ffmpeg")
         if not self.ffmpeg:
             raise ErroreConversione("FFmpeg non trovato")
@@ -371,6 +376,8 @@ class Conversione:
         if self.durata <= 0:
             raise ErroreConversione("Durata del video sconosciuta")
         self.piano = piano(info, dispositivo, audio, larghezza)
+        if voci and self.piano["audio"]:   # per le casse della TV: due canali, voci in primo piano; il video non cambia
+            self.piano.update(voci=True, copia_audio=False, codec_audio="aac", canali=2)
         if incidi not in (None, ""):
             voce = next((s for s in info.get("sottotitoli") or [] if str(s["indice"]) == str(incidi) and s["codec"] in controllo_file.SUB_GRAFICI), None)
             if voce is None or taglio:
@@ -578,4 +585,9 @@ class Conversione:
         with self.blocco:
             self.chiusa = True
             self._ferma()
-        shutil.rmtree(self.cartella, ignore_errors=True)
+        for _ in range(20):   # Windows tiene occupato per un attimo il pezzo che FFmpeg stava scrivendo
+            shutil.rmtree(self.cartella, ignore_errors=True)
+            if not os.path.exists(self.cartella):
+                return
+            time.sleep(.1)
+        logging.warning("conversione: cartella temporanea non tolta, ci riprovo più tardi")

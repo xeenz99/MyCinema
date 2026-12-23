@@ -7,7 +7,8 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 | Version | Scope | State |
 |---|---|---|
 | beta.21–26 | Corrections, Home 2.0, calendar and series, backup, one interface, player picture | Released; physical checks below |
-| beta.27 | Single-user stabilization, then the two native apps | A–D corrected on the work branch; F and G to assess; not released |
+| beta.27 | Single-user stabilization | Closed by the owner (23 Dec), release being prepared |
+| Next, number to confirm | Native Android app, then the Samsung TV app | Requested by the owner, not started |
 | beta.28 | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
 | beta.29 | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
 | 1.8.0 stable | Independent review, trial period, full gates, legal review, explicit owner approval | Planned |
@@ -47,11 +48,10 @@ Order set by the owner (23 Dec): application audit, [test audit](docs/AUDIT_PROV
 ### E. Already implemented, physical checks only
 P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07 (history, resume, unwatched marks, series identity, published episode count).
 
-### F. MyCinema for Samsung TV (owner request, 23 Dec)
-- CK27.TV A MyCinema app for Tizen, to use on the TV instead of the Jellyfin app. Assess first: installation route and certificate, remote-control navigation, native player formats of the owner TV, pairing with the PC, what still depends on the Jellyfin server.
-
-### G. Native Android app (owner request, 23 Dec)
-- CK27.APK Replace the web page shown inside the APK with native screens (Home, lists, title page, search, calendar, settings), native player and downloads. Assess first: size, order of the screens, what stays on the PC, keeping the current app usable until parity.
+## Native apps (owner request, 23 Dec)
+Moved out of beta.27 when the owner closed it. One at a time, Android first.
+- **Android:** native screens (Home, lists, title page, search, calendar, settings), native player and downloads instead of the web page shown inside the APK. Assess first: order of the screens, what stays on the PC; the current app stays usable until parity.
+- **Samsung TV (Tizen):** used instead of the Jellyfin app on the TV; the Jellyfin server on the PC stays at first. Owner TV: UE50U8090FUXZT, 2025, 4K, HDR10+. Samsung lists no DTS audio on 2025 TVs ([formats](https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2025-tv-video-specifications.html)), so those tracks need conversion; Dolby Vision is not listed. Installation needs developer mode and a Samsung certificate tied to the TV, created by the owner. Assess remote-control navigation and pairing.
 
 ## Physical checks still open
 - **PC:** player picture formats, sharpness, audio names, colours of The Incredible Hulk after the opening; backup while watching; "mark as watched" with undo; quarantine restore; phone copy ("Sincronizza ora"); start with Windows; window snapped to half screen; detached picture-in-picture (P2.09); disk measurement during playback.

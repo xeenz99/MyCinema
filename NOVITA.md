@@ -1,3 +1,50 @@
+# Novità della versione 1.8.0-beta.27
+
+## Novità
+
+- **Un film, una scheda:** se di un film hai più file, vedi una copertina sola. Nella scheda del film puoi confrontarli: MyCinema dice se sono identici o in cosa cambiano, e scegli tu quale tenere. L'altro va in quarantena e si può ripristinare.
+- **Primo avvio guidato:** cartella dei film, chiave TMDB, Jellyfin, Raccolta e telefono, un passo alla volta. Lo ritrovi in Impostazioni › Generale.
+- **Calendario:** mostra anche gli episodi che ti mancano da più di 30 giorni, serie per serie.
+- **Tastiera:** puoi saltare il menu, e nelle finestre di dialogo il cursore resta al loro interno e poi torna dov'era.
+
+## Correzioni
+
+- Il menu Altro a volte sembrava non aprire la pagina: una risposta in ritardo la copriva. Succedeva anche in altre pagine.
+- Un menu aperto non si chiude più da solo quando la pagina finisce di caricarsi.
+- Se apri Film, Serie TV o Anime mentre la libreria si sta leggendo, l'elenco compare da solo.
+- **Pulizia automatica:** se scegli "Subito", vengono considerati anche i film che avevi già visto. Se è rimandata perché MyCinema è occupato, riparte da sola.
+- Ritrovati i generi dei film che non sono più sul PC.
+- Il Calendario non dice più che hai tutti gli episodi quando ne mancano.
+- In Impostazioni › Backup la riga sul disco non sposta più la pagina.
+- La Raccolta avvisa quando i motivi mostrati sono quelli dell'ultimo controllo.
+- Mettendo un film in quarantena, anche la sua scheda ".nfo" lo segue.
+
+## COSA PROVARE
+
+**Prima di aggiornare:** se vuoi conservare film già visti, spegni la pulizia automatica in Impostazioni › Pulizia e spazio.
+
+1. **PC**: apri più volte le pagine del menu Altro, una dopo l'altra e senza aspettare. Deve sempre comparire l'ultima scelta.
+2. **PC**: in Calendario controlla "Mancanti da prima" con una serie incompleta.
+3. **PC**: in Film usa i filtri dei generi: devono comparire anche Iron Man (2008) e The Avengers.
+4. **PC**: apri Impostazioni › Generale › Configurazione iniziale. I passi già fatti devono essere segnati.
+5. **PC**: se hai un film in due file, aprilo e premi "Confronta".
+6. **PC**: avvia un video, prova formati e nitidezza, poi premi "Fai ora" nel backup. Il video deve restare fluido.
+7. **PC**: guarda Hulk in 4K oltre la sigla iniziale e controlla se i colori sono normali.
+8. **PC**: dalla scheda di un film premi "Segna come visto" e poi Annulla. Il punto di ripresa deve restare.
+9. **Telefono**: guarda un episodio, chiudilo a metà e riprendilo dal PC.
+10. **TV**: controlla che visti e punto di ripresa siano gli stessi di MyCinema.
+
+## Problemi noti
+
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- "Trame più corte" richiede un account amministratore di Jellyfin.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
+- "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
+
 # Novità della versione 1.8.0-beta.26
 
 ## Novità

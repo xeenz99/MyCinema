@@ -1,5 +1,12 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.27](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.27)
+
+- Una sola scheda per i film con più file, con confronto del contenuto e scelta di quale tenere.
+- Primo avvio guidato e uso da tastiera migliorato.
+- Le risposte in ritardo non coprono più la pagina aperta; calendario, generi e avvisi della Raccolta corretti.
+- La pulizia automatica rimandata riparte da sola. Prove rinforzate con un esploratore automatico. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.26](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.26)
 
 - Vecchia grafica eliminata; lavori in sottofondo e copia sul telefono separati dalla grafica.

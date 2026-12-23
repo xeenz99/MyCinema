@@ -196,6 +196,8 @@ class PlayerActivity : ComponentActivity() {
                 manda()
             }
         }
+        // Pausa dalla notifica o dalle cuffie: i comandi devono esserci come con la pausa sullo schermo.
+        override fun onPlayWhenReadyChanged(avviato: Boolean, motivo: Int) { if (iniziato) mostraComandi() }
         override fun onIsPlayingChanged(inCorso: Boolean) {
             vista.keepScreenOn = inCorso
             aggiorna()

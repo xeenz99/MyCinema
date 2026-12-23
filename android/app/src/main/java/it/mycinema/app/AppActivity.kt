@@ -11,6 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -341,7 +346,8 @@ class AppActivity : ComponentActivity() {
         }
         @Suppress("DEPRECATION")
         CompositionLocalProvider(LocalImageLoader provides caricatore, LocalImmagine provides { percorso -> p?.immagine(percorso) }) {
-            Box(Modifier.fillMaxSize().background(Colori.fondo)) {
+            // In orizzontale i tasti di Android o la fotocamera stanno di lato: non devono coprire i pulsanti.
+            Box(Modifier.fillMaxSize().background(Colori.fondo).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                 when {
                     p == null || chiediIndirizzo -> Indirizzo(p)
                     home is Lettura.ServePin -> Pin(p)

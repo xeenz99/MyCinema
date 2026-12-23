@@ -237,6 +237,11 @@ class Prova:
             if "Success" not in esito.stdout:
                 raise Fallita(f"{apk} not installed: {(esito.stdout + esito.stderr)[-400:]}")
             if apk == self.precedente:
+                self.t.avvia()   # the first start of the old web version on a phone just switched on can stay blank
+                try:
+                    self.t.attendi(TESTI["address_title"], secondi=40)
+                except Fallita:
+                    adb("shell", "am", "force-stop", APP)
                 self.collega()
                 time.sleep(3)
                 self.t.tasto("KEYCODE_HOME")   # leaving the app is when it saves the session
@@ -393,7 +398,13 @@ class Prova:
         t = self.t
         self.da_capo("movies", "Thor")
         t.tocca(TESTI["download"], esatto=True)
-        t.attendi(TESTI["on_phone"], secondi=120, esatto=True)
+        try:
+            t.attendi(TESTI["on_phone"], secondi=150, esatto=True)
+        except Fallita:
+            for che, filtro in (("jobscheduler", "providers.downloads"), ("connectivity", "NetworkAgentInfo|Active default"), ("netpolicy", "Metered|metered|Restrict")):
+                print(f"--- {che}\n" + adb("shell", f"dumpsys {che} | grep -E -A12 '{filtro}' | head -60")[:3500])
+            print(adb("shell", "content query --uri content://downloads/all_downloads --projection _id:status:numfailed:control:allow_metered:errorMsg")[:800])
+            raise
         t.foto("scaricato")
 
     def senza_pc(self):

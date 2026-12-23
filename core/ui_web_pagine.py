@@ -2020,7 +2020,7 @@ class Pagine:
                 "mentre_guardi": imp.get("mentre_guardi", "basso"),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
-                "jellyfin_guardiano": imp.get("jellyfin_guardiano", True),
+                "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco(),
@@ -2269,7 +2269,7 @@ class Pagine:
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua",
-                    "riposo_min"}
+                    "riposo_min", "trame_tv"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
@@ -2287,7 +2287,14 @@ class Pagine:
             v = "Mai" if not minuti else f"{minuti} min"
         if k == "raccolta_migliora" and type(v) is not bool:
             return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "trame_tv":
+            from core import trame_tv
+            v = int(v) if str(v) in {"0", *map(str, trame_tv.LIMITI)} else None
+            if v is None:
+                return {"ok": False, "errore": "impostazione sconosciuta"}
         impostazioni.imposta(k, v)
+        if k == "trame_tv" and callable(getattr(self.app, "_trame_tv", None)):
+            self.app.after(0, lambda: self.app._trame_tv(ripeti=False))
         if k == "riposo_min":
             from core import streaming
             threading.Thread(target=lambda: streaming.imposta_riposo(minuti), daemon=True).start()

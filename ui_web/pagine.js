@@ -1444,6 +1444,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     interr("tema_jellyfin", !!(d.jellyfin_tema && d.jellyfin_tema.attivo), tr("settings.jellyfin_tema","Aspetto MyCinema su Jellyfin"),
       tr("settings.jellyfin_tema_desc","Vale per l'app Jellyfin sulla TV, sul telefono e nel browser. Riapri l'app sulla TV per vederlo."),
       "data-tema-jellyfin")
+    + selettore(tr("settings.trame_tv", "Shorter episode plots"), tr("settings.trame_tv_desc", ""), "trame_tv", String(d.trame_tv || 0),
+      [["0", tr("settings.trame_tv_off", "Leave as they are")], ...[200, 300, 400].map((n) => [String(n), tr("settings.trame_tv_max", "Up to {count} characters").replace("{count}", n)])])
     + (d.jellyfin_tema && d.jellyfin_tema.errore ? `<p class="spiega tema-jellyfin-errore">${esc(d.jellyfin_tema.errore)}</p>` : "")) : "";
   const visione = sez(tr("settings.durante_visione","Durante la visione"),
     interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono."))

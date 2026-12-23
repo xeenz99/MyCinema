@@ -328,6 +328,14 @@ console.log(JSON.stringify(gruppiPendenti([v("Solo", 1), v("Solo", 1), v("Solo",
   .map(g => [g.stagione ?? null, g.voci.map(x => x[1]), g.confermabili])))""")
         self.assertEqual(gruppi, [[1, [0, 1, 3], [0, 1]], [2, [2], [2]], [1, [4], [4]], [1, [5], [5]], [None, [6], [6]]])
 
+    def test_zoom_riempie_prima_le_bande_e_poi_taglia(self):
+        app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("function ritaglioZoom("):app.index("function collegaFormato(")]
+        tagli = self._node(funzione + """
+console.log(JSON.stringify([[1920,1080,1920,1080,1],[1920,1080,1920,1080,2],[2400,1000,1600,1000,1],[2400,1000,1600,1000,1.5],[0,0,100,100,2]]
+  .map(a => ritaglioZoom(...a).map(x => Math.round(x * 10) / 10))))""")
+        self.assertEqual(tagli, [[0, 0], [25, 25], [0, 0], [0, 16.7], [0, 0]])
+
     def test_nomi_delle_tracce_in_una_lingua_sola(self):
         app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
         funzione = app[app.index("function nomeTraccia("):app.index("function caricaHlsLocale(")]

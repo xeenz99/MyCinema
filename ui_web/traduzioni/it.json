@@ -93,7 +93,7 @@
   "settings.riavvia_jellyfin": "Riavvia Jellyfin se si blocca",
   "settings.riavvia_jellyfin_desc": "Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.",
   "settings.mentre_guardi": "Mentre guardi qualcosa",
-  "settings.mentre_guardi_desc": "A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa.",
+  "settings.mentre_guardi_desc": "A basso regime Raccolta, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa. Il backup automatico aspetta; quello che avvii tu parte subito, ma piano.",
   "settings.lavori_basso": "Lavori a basso regime",
   "settings.lavori_pausa": "Lavori in pausa",
   "settings.pulizia_auto": "Pulizia automatica",
@@ -1301,5 +1301,14 @@
   "web.list_on_pc": "sul PC",
   "web.list_gone": "visti, non più sul PC",
   "web.list_gone_one": "visto, non più sul PC",
-  "web.episodes_watched_one": "1 episodio visto"
+  "web.episodes_watched_one": "1 episodio visto",
+  "settings.trame_tv": "Trame degli episodi più corte",
+  "settings.trame_tv_desc": "Sulla TV una trama lunga copre titolo, numero dell'episodio e pulsanti. Accorcio in Jellyfin solo quelle troppo lunghe: vale per tutte le app Jellyfin. Se torni a «Lascia come sono», rimetto quelle intere.",
+  "settings.trame_tv_off": "Lascia come sono",
+  "settings.trame_tv_max": "Al massimo {count} caratteri",
+  "player.picture": "Formato immagine",
+  "player.picture_original": "Originale",
+  "player.picture_fill": "Riempi, tagliando i bordi",
+  "player.picture_stretch": "Allunga a tutto schermo",
+  "player.picture_zoom": "Zoom manuale"
 }

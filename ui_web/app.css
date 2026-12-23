@@ -1604,7 +1604,8 @@ a.mini-poster { display: block; flex-shrink: 0; }
 .player-centro .player-centro-play { width: 82px; height: 82px; font-size: 30px; background: rgba(0,0,0,.55); }
 /* ⚙: pannello con Audio, Sottotitoli e Guarda su TV */
 .player-pannello { position: absolute; z-index: 4; right: 14px; bottom: 96px; width: min(340px, calc(100% - 28px)); display: flex;
-  flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(14,14,20,.97); border: 1px solid rgba(255,255,255,.15); }
+  flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(14,14,20,.97); border: 1px solid rgba(255,255,255,.15);
+  max-height: calc(100% - 120px); overflow-y: auto; }
 .player-pannello[hidden] { display: none; }
 .player-pannello .player-traccia { display: flex; flex-direction: column; align-items: stretch; gap: 6px; max-width: none; font-size: 13px; }
 .player-pannello .player-traccia[hidden] { display: none !important; }

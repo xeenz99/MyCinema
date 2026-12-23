@@ -98,6 +98,8 @@ def _motivo(app, ignora, manuale=False):
 def _quanto_manca(motivo):
     """« (ancora circa 3 min)» se il lavoro in corso dice a che punto è, altrimenti niente: mai una stima inventata."""
     import time
+    if motivo == "stai guardando qualcosa":
+        return " (si sblocca 5 minuti dopo la fine)"
     for v in attivita.adesso()[0]:
         f = v.get("frazione")
         if v["testo"] == motivo and f and 0.05 <= f < 1:

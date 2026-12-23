@@ -827,6 +827,7 @@ class App(ctk.CTk):
         self.after(t(60, 10), lambda: ciclo_vita.avvia_thread(self, self._chiusura, _togli_migliora,
                                 args=(self._chiusura,), nome="pulizia-residui"))
         self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
+        self.after(t(20 * 60, 8 * 60), self._trame_tv)
 
     def _correggi_sigle(self, ogni_ms=3 * 3600 * 1000):
         if self._chiusura.is_set():
@@ -854,6 +855,28 @@ class App(ctk.CTk):
         ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="controllo-sigle")
         if not self._chiusura.is_set():
             self.after(ogni_ms, self._correggi_sigle)
+
+    def _trame_tv(self, ripeti=True):
+        """Trame corte in Jellyfin (se scelte nelle Impostazioni), anche per gli episodi appena arrivati."""
+        if self._chiusura.is_set():
+            return
+
+        def lavora():
+            from core import trame_tv
+            aspetta = lambda: bool(self.guardando or self.gioco)   # noqa: E731
+            prossimo = 3 * 3600 * 1000
+            try:
+                if aspetta():
+                    prossimo = 20 * 60 * 1000
+                else:
+                    n = trame_tv.sistema(self._chiusura, aspetta)
+                    if n:
+                        logging.info("trame per la TV: %s episodi aggiornati in Jellyfin", n)
+            except Exception:
+                logging.exception("trame per la TV")
+            if ripeti and not self._chiusura.is_set():
+                ciclo_vita.programma(self, self._chiusura, prossimo, self._trame_tv)
+        ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="trame-tv")
 
     def _backup_del_giorno(self):
         """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""

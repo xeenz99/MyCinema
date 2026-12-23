@@ -101,7 +101,7 @@ _registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py"
     "prove/prove_sottotitoli.py")
 _registra(ANDROID, "core/telefono_scelta.py")
 _registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",
-    "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py")
+    "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py", "core/trame_tv.py", "prove/prove_trame_tv.py")
 _registra(DATI | {"collection", "lifecycle"},
     "prove/prove_raccolta.py", "core/raccolta.py", "core/qualita.py", "prove/prove_qualita.py",
     "core/analisi_video.py")

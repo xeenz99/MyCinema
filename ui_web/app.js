@@ -2001,6 +2001,42 @@ const PIC = {
   sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 };
+// Formato immagine: solo come il video viene disegnato su questo dispositivo, il file non cambia.
+// Percentuali da tagliare sopra/sotto e ai lati perché l'immagine cresca di z partendo da quella intera.
+function ritaglioZoom(larghezza, altezza, spazioL, spazioA, z) {
+  if (!(larghezza > 0 && altezza > 0 && spazioL > 0 && spazioA > 0)) return [0, 0];
+  const scala = Math.min(spazioL / larghezza, spazioA / altezza) * z;
+  const taglio = (spazio, misura) => Math.max(0, (1 - spazio / (misura * scala)) / 2) * 100;
+  return [taglio(spazioA, altezza), taglio(spazioL, larghezza)];
+}
+function collegaFormato(root, video) {
+  const scelta = $("[data-player-formato]", root), zoom = $("[data-player-zoom]", root), zona = $("[data-player-zoom-wrap]", root);
+  const conZoom = window.CSS?.supports?.("object-view-box", "inset(1% 1%)") === true;   // Safari non lo sa fare
+  if (!conZoom) $('option[value="zoom"]', scelta).remove();
+  try {
+    const salvato = JSON.parse(localStorage.getItem("mycinema-formato") || "{}");
+    if ([...scelta.options].some((o) => o.value === salvato.tipo)) scelta.value = salvato.tipo;
+    if (salvato.zoom >= 100 && salvato.zoom <= 200) zoom.value = salvato.zoom;
+  } catch (e) { /* resta l'originale */ }
+  const applica = () => {
+    zona.hidden = scelta.value !== "zoom";
+    $("[data-player-zoom-valore]", root).textContent = zoom.value + "%";
+    video.style.objectFit = { riempi: "cover", allunga: "fill" }[scelta.value] || "";
+    if (!conZoom) return;
+    const [sopra, lato] = scelta.value === "zoom"
+      ? ritaglioZoom(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, zoom.value / 100) : [0, 0];
+    video.style.setProperty("object-view-box", sopra || lato ? `inset(${sopra.toFixed(3)}% ${lato.toFixed(3)}%)` : "none");
+  };
+  const cambia = () => {
+    applica();
+    try { localStorage.setItem("mycinema-formato", JSON.stringify({ tipo: scelta.value, zoom: Number(zoom.value) })); } catch (e) { /* vale per ora */ }
+  };
+  scelta.addEventListener("change", cambia);
+  zoom.addEventListener("input", cambia);
+  for (const ev of ["loadedmetadata", "resize"]) video.addEventListener(ev, applica);
+  if (window.ResizeObserver) new ResizeObserver(applica).observe(video);
+  applica();
+}
 // «Italian - AAC - Stereo - Default» diventa «Italiano · AAC · Stereo»: Jellyfin scrive la lingua in inglese.
 function nomeTraccia(t) {
   let lingua = "";
@@ -2221,6 +2257,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+      <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
+      <label class="player-traccia" data-player-zoom-wrap hidden><span>${tr("player.picture_zoom", "Manual zoom")} <b data-player-zoom-valore></b></span> <input type="range" min="100" max="200" step="5" value="115" data-player-zoom></label>
       <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on TV…")}</span></button>
     </div>
     <div class="player-pip-barra" aria-hidden="true"><i></i></div>
@@ -2845,6 +2883,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const saltaAuto = $("[data-player-salta-auto]", root);
   try { saltaAuto.checked = localStorage.getItem("mycinema-salta-auto") === "1"; } catch (e) { /* niente */ }
   saltaAuto.addEventListener("change", () => { try { localStorage.setItem("mycinema-salta-auto", saltaAuto.checked ? "1" : "0"); } catch (e) { /* niente */ } });
+  collegaFormato(root, $(".player-video", root));
   const sigleSaltate = new Set();
   const avvisoSaltata = document.createElement("div");
   avvisoSaltata.className = "player-saltata"; avvisoSaltata.hidden = true;

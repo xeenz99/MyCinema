@@ -93,7 +93,7 @@
   "settings.riavvia_jellyfin": "Restart Jellyfin if it freezes",
   "settings.riavvia_jellyfin_desc": "If it stops responding for a few minutes, I’ll restart it (up to 3 times an hour) and notify you on your phone.",
   "settings.mentre_guardi": "While you’re watching",
-  "settings.mentre_guardi_desc": "At low priority, Collection, backups, previews and scanning continue, while phone transfers slow down (3 MB/s): playback always comes first. If you notice stuttering, choose Pause.",
+  "settings.mentre_guardi_desc": "At low priority, Collection, previews and scanning continue, while phone transfers slow down (3 MB/s): playback always comes first. If you notice stuttering, choose Pause. The automatic backup waits; one you start yourself runs right away, slowly.",
   "settings.lavori_basso": "Run background tasks at low priority",
   "settings.lavori_pausa": "Pause background tasks",
   "settings.pulizia_auto": "Automatic cleanup",
@@ -1301,5 +1301,14 @@
   "web.list_on_pc": "on PC",
   "web.list_gone": "watched, no longer on PC",
   "web.list_gone_one": "watched, no longer on PC",
-  "web.episodes_watched_one": "1 episode watched"
+  "web.episodes_watched_one": "1 episode watched",
+  "settings.trame_tv": "Shorter episode plots",
+  "settings.trame_tv_desc": "On the TV a long plot covers the title, episode number and buttons. Only plots that are too long are shortened, in Jellyfin, for every Jellyfin app. Choose “Leave as they are” to put the full ones back.",
+  "settings.trame_tv_off": "Leave as they are",
+  "settings.trame_tv_max": "Up to {count} characters",
+  "player.picture": "Picture format",
+  "player.picture_original": "Original",
+  "player.picture_fill": "Fill, cropping the edges",
+  "player.picture_stretch": "Stretch to fill",
+  "player.picture_zoom": "Manual zoom"
 }

@@ -15,7 +15,7 @@ class ProvePassaggioEpisodio(unittest.TestCase):
         self.assertIn("stato.posizione = posizioneAvvioPlayer(posizione, info);", sorgente)
         inizio = sorgente.index("function posizioneFinalePlayer(")
         fine = sorgente.index("async function apriPlayer(", inizio)
-        inizio_chiusura = sorgente.index("let SOLO_PLAYER = null;")
+        inizio_chiusura = sorgente.index("async function chiudiPlayer(")
         fine_chiusura = sorgente.index("// ------------------------------------------------------------------ Guarda su", inizio_chiusura)
         script = sorgente[inizio:fine] + sorgente[inizio_chiusura:fine_chiusura] + """
 const assert = require('node:assert/strict');

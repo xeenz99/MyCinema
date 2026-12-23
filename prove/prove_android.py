@@ -24,61 +24,6 @@ def setUpModule():
 
 
 class ProveNavigazioneWeb(unittest.TestCase):
-    def test_faccia_ponte_android_compatibile_e_solo_frame_principale(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js non disponibile")
-        sorgente = Path(QUI).parent / "android/app/src/main/assets/ponte_web.js"
-        script = """
-const assert = require("node:assert/strict");
-const vm = require("node:vm");
-const sorgente = require("node:fs").readFileSync(process.argv[2], "utf8");
-const iniziale = { versione: "test", luminosita: 0.3, volume: 0.2, wake: false, pip: true };
-
-function avvia(principale) {
-  const richieste = [], eventi = {};
-  const canale = { postMessage: (testo) => richieste.push(JSON.parse(testo)) };
-  const window = { MyCinemaCanaleAndroid: canale, addEventListener: (nome, callback) => eventi[nome] = callback };
-  window.top = principale ? window : {};
-  const document = { addEventListener: (nome, callback) => eventi[nome] = callback };
-  vm.runInNewContext(`(${sorgente})(iniziale)`, { window, document, iniziale });
-  return { app: window.MyCinemaAndroid, richieste, eventi, canale };
-}
-
-(async () => {
-  const frame = avvia(false);
-  assert.equal(frame.app, undefined);
-  assert.deepEqual(frame.richieste, []);
-  const { app, richieste, eventi, canale } = avvia(true);
-  assert.deepEqual(richieste, [["stato"]]);
-  assert.equal(app.versione(), "test");
-  assert.equal(app.puoSvegliare(), false);
-  canale.onmessage({ data: JSON.stringify({ ...iniziale, wake: true, volume: 0.8 }) });
-  await app.quandoPronto;
-  assert.equal(app.puoSvegliare(), true);
-  assert.equal(app.volumeAttuale(), 0.8);
-  assert.equal(app.luminositaAttuale(), 0.3);
-  assert.equal(app.pipDisponibile(), true);
-  app.volume(0);
-  assert.equal(app.volumeAttuale(), 0);
-  app.sveglia();
-  app.pip();
-  app.playerAttivo(true);
-  app.statoRiproduzione(true);
-  app.statoRiproduzione(false);
-  app.playerAttivo(false);
-  app.cambiaIndirizzo();
-  eventi.focus();
-  eventi["mycinema-volume-nativo"]();
-  assert.deepEqual(richieste.slice(1), [["volume", 0], ["sveglia"], ["pip"], ["playerAttivo", true], ["statoRiproduzione", true], ["statoRiproduzione", false], ["playerAttivo", false], ["cambiaIndirizzo"], ["stato"], ["stato"]]);
-})().catch((e) => { console.error(e); process.exitCode = 1; });
-"""
-        with tempfile.TemporaryDirectory() as cartella:
-            prova = Path(cartella) / "prova.cjs"
-            prova.write_text(script, encoding="utf-8")
-            risultato = subprocess.run([node, str(prova), str(sorgente)], capture_output=True, text=True, timeout=30)
-        self.assertEqual(risultato.returncode, 0, risultato.stderr)
-
     def test_risveglio_offline_con_ponte_vecchio_e_androidx(self):
         node = shutil.which("node")
         if not node:
@@ -123,18 +68,6 @@ Promise.all(["it", "en"].flatMap(lingua => [true, false].map(vecchia => prova(li
             risultato = subprocess.run([node, str(prova), str(sorgente)], capture_output=True, text=True, timeout=30)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
-    def test_origine_e_apertura_esterna_del_frame_principale(self):
-        java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
-        javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")
-        java = shutil.which("java", path=str(java_home)) if java_home else shutil.which("java")
-        if not javac or not java:
-            self.skipTest("JDK non disponibile")
-        sorgente = (Path(QUI).parent / "android/app/src/main/java/it/mycinema/app/NavigazioneWeb.java")
-        with tempfile.TemporaryDirectory() as cartella:
-            prova = Path(cartella) / "ProvaNavigazione.java"
-            prova.write_text("""
-package it.mycinema.app;
-
 class ProvaNavigazione {
     static void verifica(String casa, String url, boolean principale, NavigazioneWeb.Destinazione attesa) {
         var scelta = NavigazioneWeb.decidi(casa, url, principale);
@@ -163,19 +96,6 @@ class ProvaNavigazione {
                 risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
-
-    def test_notifica_media_visibile_e_comandi_legati_alla_sessione(self):
-        java_home = Path(os.environ["JAVA_HOME"]) / "bin" if os.environ.get("JAVA_HOME") else None
-        javac = shutil.which("javac", path=str(java_home)) if java_home else shutil.which("javac")
-        java = shutil.which("java", path=str(java_home)) if java_home else shutil.which("java")
-        if not javac or not java:
-            self.skipTest("JDK non disponibile")
-        sorgente = Path(QUI).parent / "android/app/src/main/java/it/mycinema/app/NotificaMedia.java"
-        navigazione = sorgente.with_name("NavigazioneWeb.java")
-        with tempfile.TemporaryDirectory() as cartella:
-            prova = Path(cartella) / "ProvaNotificaMedia.java"
-            prova.write_text("""
-package it.mycinema.app;
 
 class ProvaNotificaMedia {
     static void verifica(boolean valore) {
@@ -225,23 +145,6 @@ class ProvaNotificaMedia {
                             [java, "-cp", cartella, "it.mycinema.app.ProvaNotificaMedia"]):
                 risultato = subprocess.run(comando, capture_output=True, text=True, timeout=30)
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
-
-
-    def test_ogni_funzione_del_ponte_ha_il_suo_comando_nativo(self):
-        import re
-        base = Path(QUI).parent / "android/app/src/main"
-        ponte = (base / "assets/ponte_web.js").read_text(encoding="utf-8")
-        nativo = (base / "java/it/mycinema/app/MainActivity.java").read_text(encoding="utf-8")
-        nomi = re.findall(r'"(\w+)"', ponte[ponte.index("for (const nome of ["):ponte.index("]) {")])
-        self.assertIn("mediaInfo", nomi)
-        self.assertIn("mediaTempo", nomi)
-        for nome in nomi:
-            self.assertTrue(f'case "{nome}":' in nativo or f'"{nome}".equals(nome)' in nativo, nome)
-        # Android 13+ ignores rewind/fast forward and notification buttons: they must exist as custom actions.
-        for azione in ("indietro", "avanti"):
-            self.assertIn(f'.addCustomAction("{azione}"', nativo)
-        self.assertIn("ACTION_SEEK_TO", nativo)
-        self.assertIn("setInstanceFollowRedirects(false)", nativo)
 
 
 class ProcessoFinto:

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,8 +38,10 @@ import org.robolectric.annotation.GraphicsMode
 class SchermateTest {
     @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
     private val fatti = mutableListOf<String>()
-    private val gesti = Gesti({ fatti += "apri ${it.id}" }, { fatti += "web $it" }, { id, _ -> fatti += "film $id" },
-        { s, st, ep, _ -> fatti += "episodio $s $st $ep" }, { fatti += "indietro" })
+    private val gesti = Gesti(apri = { fatti += "apri ${it.id}" }, vai = { fatti += "vai $it" }, guardaFilm = { id, _ -> fatti += "film $id" },
+        guardaEpisodio = { s, st, ep, _ -> fatti += "episodio $s $st $ep" }, indietro = { fatti += "indietro" }, scarica = { c, _, _, _ -> fatti += "scarica ${c.chiave}" },
+        segui = { s, n -> fatti += "segui $s $n" }, guardaSu = { fatti += "tv ${it.chiave}" })
+    private val cast = listOf(Persona(5, "Lena Marini", "Ada", null), Persona(6, "Ugo Testa", "Il guardiano", null))
 
     private fun mostra(contenuto: @Composable () -> Unit) =
         pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(Colori.fondo)) { contenuto() } } }
@@ -47,13 +50,13 @@ class SchermateTest {
 
     @Test fun home() {
         mostra { val stato = androidx.compose.foundation.lazy.rememberLazyListState()
-            Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti, stato = stato); BarraAlta(stato, gesti.web) }; MenuBasso(gesti.web) { fatti += "altro" } } }
+            Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti, stato = stato); BarraAlta(stato, 2, gesti.vai) }; MenuBasso(Scheda.HOME) { fatti += "tab ${it.name}" } } }
         foto("1-home")
         pagina.onNodeWithText("Riprendi 48:19").performClick()
         pagina.onNodeWithContentDescription("Cerca").performClick()
         pagina.onNodeWithText("Serie TV").performClick()
         pagina.onNodeWithText("Altro").performClick()
-        assertEquals(listOf("film ilfaro", "web #/cerca", "web #/elenco/serie", "altro"), fatti)
+        assertEquals(listOf("film ilfaro", "vai cerca", "tab SERIE", "tab ALTRO"), fatti)
         val elenco = pagina.onAllNodes(hasScrollToNodeAction()).onFirst()
         elenco.performScrollToNode(androidx.compose.ui.test.hasText("Popolari online"))
         foto("2-home-righe")
@@ -63,18 +66,20 @@ class SchermateTest {
 
     @Test fun film() {
         val segnati = mutableListOf<Boolean>()
-        mostra { SchermataFilm(leggiFilm(Esempi.di("film")), false, 2899, gesti) { segnati += it } }
+        mostra { SchermataFilm(leggiFilm(Esempi.di("film")), false, 2899, gesti, Extra(cast, null, listOf("Servizio A"))) { segnati += it } }
         foto("3-film")
         pagina.onNodeWithText("Riprendi 48:19").performClick()
         pagina.onNodeWithText("Segna come visto").performClick()
+        pagina.onNodeWithContentDescription("Scarica").performClick()
+        pagina.onNodeWithContentDescription("Guarda su un altro dispositivo").performClick()
         pagina.onNodeWithContentDescription("Indietro").performClick()
-        assertEquals(listOf("film ilfaro", "indietro"), fatti)
+        assertEquals(listOf("film ilfaro", "scarica film/ilfaro", "tv film/ilfaro", "indietro"), fatti)
         assertEquals(listOf(true), segnati)
     }
 
     @Test fun serie() {
         val segnati = mutableListOf<String>()
-        mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, ep -> if (ep == 4) 1017 else 0 }, { it.visto }, gesti) { e, v -> segnati += e.map { it.ep }.toString() + v } }
+        mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, ep -> if (ep == 4) 1017 else 0 }, { it.visto }, gesti, Extra(cast), { e -> if (e.ep == 5) scaricato(Scaricato.Stato.PRONTO) else if (e.ep == 6) scaricato(Scaricato.Stato.IN_CORSO) else null }) { e, v -> segnati += e.map { it.ep }.toString() + v } }
         foto("4-serie")
         pagina.onNodeWithText("Riprendi S01E04 · 16:57").performClick()
         pagina.onNodeWithText("Segna la stagione come vista").performClick()
@@ -85,7 +90,9 @@ class SchermateTest {
         // Un episodio che non è sul PC non si può avviare.
         elenco.performScrollToNode(androidx.compose.ui.test.hasText("Il molo vuoto"))
         pagina.onNodeWithText("Il molo vuoto").performClick()
-        assertEquals(listOf("episodio nebbia 1 4"), fatti)
+        elenco.performScrollToNode(hasContentDescription("Scarica, Alta marea"))
+        pagina.onNodeWithContentDescription("Scarica, Alta marea").performClick()
+        assertEquals(listOf("episodio nebbia 1 4", "scarica serie/nebbia/1/8"), fatti)
         assertEquals(listOf("[1, 2, 3, 4, 5, 6, 7, 8]true", "[4]true"), segnati)
     }
 
@@ -109,5 +116,101 @@ class SchermateTest {
         foto("7-pc-spento")
         for (t in listOf("Sveglia il PC", "Riprova", "Cambia indirizzo")) pagina.onNodeWithText(t).assertIsDisplayed().performClick()
         assertEquals(listOf("sveglia", "riprova", "indirizzo"), fatti)
+    }
+
+    private fun scaricato(stato: Scaricato.Stato, chiave: String = "serie/nebbia/1/5", titolo: String = "Le città di nebbia", sotto: String = "S01E05 · Sirene") =
+        Scaricato(chiave, titolo, sotto, null, "x", 1, stato, 1_400_000_000, 3_200_000_000, 2900.0, if (stato == Scaricato.Stato.PRONTO) 1017.0 else 0.0)
+
+    @Test fun elenco() {
+        mostra { SchermataElenco("Film", Esempi.home.film, apri = gesti.apri) }
+        pagina.onNodeWithText("Visto", substring = false).let { }
+        foto("8-elenco")
+        pagina.onNodeWithText("Da iniziare").performClick()
+        pagina.onNodeWithText("Orbita zero").performClick()
+        assertEquals(listOf("apri orbita"), fatti)
+    }
+
+    @Test fun cerca() {
+        val r = Ricerca(cast, listOf(Saga("Il faro - Collezione", 1, listOf(Voce("Il faro", "2018", "film", null, "", null, 1, true, false, null)))), listOf(Voce("Vento del nord", "2026", "film", null, "", null, 99, false, true, null)), true)
+        mostra { SchermataCerca(Esempi.home, r, false, { fatti += "cerca $it" }, gesti.indietro, gesti.vai) }
+        pagina.onNodeWithText("Titoli, attori, saghe").performTextInput("faro")
+        foto("9-cerca")
+        pagina.onNodeWithText("Il faro di mezzanotte").performClick()
+        pagina.onNodeWithText("Lena Marini").performClick()
+        assertEquals(listOf("cerca faro", "vai film/ilfaro", "vai persona/5"), fatti)
+    }
+
+    @Test fun calendario() {
+        val u = Uscita("2027-01-08", "8 gennaio", "fra 16 giorni", "Le città di nebbia", "nebbia", 2, 1, "Ritorno", null)
+        mostra { SchermataCalendario(Calendario(listOf(u, u.copy(ep = 2), u.copy(iso = "2027-01-10", giorno = "10 gennaio", quando = "fra 18 giorni", serie = "Rotaie")), listOf(u.copy(iso = "2026-12-20", ep = 7)), listOf(Triple("drago", "Il drago di carta", 12))), gesti.indietro, gesti.vai) }
+        foto("10-calendario")
+        pagina.onNodeWithText("Usciti e non li hai").performClick()
+        pagina.onNodeWithText("Il drago di carta").performClick()
+        assertEquals(listOf("vai serie/drago"), fatti)
+    }
+
+    @Test fun scaricati() {
+        val voci = listOf(scaricato(Scaricato.Stato.PRONTO), scaricato(Scaricato.Stato.IN_CORSO, "film/orbita", "Orbita zero", "2024"), scaricato(Scaricato.Stato.IN_ATTESA_WIFI, "film/laserra", "La serra d'inverno", "2019"))
+        mostra { SchermataScaricati(voci, 120_000_000_000, mapOf("nebbia" to 3), mapOf("nebbia" to "Le città di nebbia"), gesti.indietro, { fatti += "guarda ${it.chiave}" }, { fatti += "togli ${it.chiave}" }, { fatti += "smetti $it" }) }
+        foto("11-scaricati")
+        pagina.onNodeWithText("S01E05 · Sirene\nRiprendi 16:57").performClick()
+        pagina.onNodeWithContentDescription("Ferma lo scaricamento di Orbita zero 2024").performClick()
+        assertEquals(listOf("guarda serie/nebbia/1/5", "togli film/orbita"), fatti)
+    }
+
+    @Test fun strumenti() {
+        val o = JSONObject("""{"in_corso":false,"auto":true,"storico":[{"nuovo":"Film\\\\Orbita zero (2024).mkv","quando":"23/12 12:00"}],"dubbi":[
+            {"sorgente":"a","revisione":"1","rel":"a.mkv","nuovo":"Rotaie/S01E01.mkv","serie":"Rotaie","stagione":1,"episodio":true,"confermabile":true,"sostituisce":null},
+            {"sorgente":"b","revisione":"2","rel":"b.mkv","nuovo":"Rotaie/S01E02.mkv","serie":"Rotaie","stagione":1,"episodio":true,"confermabile":true,"sostituisce":null},
+            {"sorgente":"c","revisione":"3","rel":"c.mkv","nuovo":"C.mkv","motivo":"copia migliore","episodio":false,"confermabile":true,"sostituisce":{"esito":"migliore"}}]}""")
+        mostra { SchermataRaccolta(o, gesti.indietro, {}, { g -> fatti += "conferma " + g.joinToString { it.getString("sorgente") } }, { fatti += "ignora " + it.getString("sorgente") }) }
+        foto("12-raccolta")
+        pagina.onNodeWithText("Vanno bene tutti").performClick()
+        pagina.onNodeWithText("Ignora").performClick()
+        assertEquals(0, pagina.onAllNodesWithText("Va bene").fetchSemanticsNodes().size)   // sostituire un file si decide sul PC
+        assertEquals(listOf("conferma a, b", "ignora c"), fatti)
+    }
+
+    @Test fun impostazioni() {
+        mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
+            GestiImpostazioni(soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
+        foto("13-impostazioni")
+        pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
+        pagina.onNodeWithText("Episodi appena usciti in Da recuperare").performClick()
+        assertEquals(listOf("wifi false", "recupera_nuovi false"), fatti)
+    }
+}
+
+/** Il player, in orizzontale. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "it-w892dp-h412dp-land-night-xhdpi")
+class ComandiPlayerTest {
+    @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
+    private val fatti = mutableListOf<String>()
+    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
+    private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true)
+    private fun mostra(s: StatoPlayer) = pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF24303A))) { ComandiPlayer(s, gesti) } } }
+    private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
+
+    @Test fun comandi() {
+        mostra(stato.copy(salta = "Salta sigla", prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
+        foto("14-player")
+        for (n in listOf("Pausa", "Indietro di 10 secondi", "Avanti di 10 secondi", "Chiudi il video")) pagina.onNodeWithContentDescription(n).performClick()
+        pagina.onNodeWithText("Salta sigla").performClick()
+        pagina.onNodeWithText("Guarda ora").performClick()
+        assertEquals(listOf("pausa", "passo -10", "passo 10", "chiudi", "salta", "prossimo"), fatti)
+    }
+
+    @Test fun pannello() {
+        mostra(stato.copy(pannello = true, audio = listOf(Scelta("Italiano · 5.1", true) {}, Scelta("Inglese · 5.1", false) { fatti += "inglese" }), sottotitoli = listOf(Scelta("Disattivati", true) {}, Scelta("Italiano", false) {})))
+        foto("15-player-pannello")
+        pagina.onNodeWithText("Inglese · 5.1").performClick()
+        assertEquals(listOf("inglese"), fatti)
+    }
+
+    @Test fun nascostiEBloccato() {
+        mostra(stato.copy(comandi = false))
+        assertEquals(0, pagina.onAllNodesWithContentDescription("Pausa").fetchSemanticsNodes().size)
     }
 }

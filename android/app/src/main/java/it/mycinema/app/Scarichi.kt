@@ -11,12 +11,12 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Un video tenuto sul telefono. [posizione] è il punto visto qui; [daInviare] dice che il PC non lo sa ancora;
- * [posizionePc] è l'ultima posizione conosciuta sul PC, per non coprire quello che si è guardato altrove.
+ * Un video tenuto sul telefono. [posizione] e [visto] sono gli ultimi conosciuti, di qui o di un altro dispositivo;
+ * [quando] dice a che momento risalgono.
  */
 data class Scaricato(
     val chiave: String, val titolo: String, val sotto: String, val poster: String?, val file: String, val lavoro: Long, val stato: Stato = Stato.IN_CODA,
-    val byte: Long = 0, val totale: Long = 0, val durata: Double = 0.0, val posizione: Double = 0.0, val posizionePc: Double = 0.0, val daInviare: Boolean = false,
+    val byte: Long = 0, val totale: Long = 0, val durata: Double = 0.0, val posizione: Double = 0.0, val quando: Double = 0.0,
     val visto: Boolean = false, val automatico: Boolean = false, val segmenti: List<Segmento> = emptyList(),
 ) {
     enum class Stato { IN_CODA, IN_CORSO, IN_ATTESA_WIFI, PRONTO, FALLITO }
@@ -25,7 +25,7 @@ data class Scaricato(
 
     fun json(): JSONObject = JSONObject().put("chiave", chiave).put("titolo", titolo).put("sotto", sotto).put("poster", poster ?: "").put("file", file)
         .put("lavoro", lavoro).put("stato", stato.name).put("byte", byte).put("totale", totale).put("durata", durata).put("posizione", posizione)
-        .put("posizionePc", posizionePc).put("daInviare", daInviare).put("visto", visto).put("automatico", automatico)
+        .put("quando", quando).put("visto", visto).put("automatico", automatico)
         .put("segmenti", JSONArray(segmenti.map { JSONObject().put("tipo", it.tipo).put("inizio", it.inizio).put("fine", it.fine) }))
 
     companion object {
@@ -33,7 +33,7 @@ data class Scaricato(
             if (Cosa.da(o.testo("chiave")) == null || o.testo("file").isEmpty()) return null
             return Scaricato(o.testo("chiave"), o.testo("titolo"), o.testo("sotto"), o.testoONull("poster"), o.testo("file"), o.optLong("lavoro", -1),
                 runCatching { Stato.valueOf(o.testo("stato")) }.getOrDefault(Stato.FALLITO), o.optLong("byte"), o.optLong("totale"), o.optDouble("durata", 0.0),
-                o.optDouble("posizione", 0.0), o.optDouble("posizionePc", 0.0), o.optBoolean("daInviare"), o.optBoolean("visto"), o.optBoolean("automatico"),
+                o.optDouble("posizione", 0.0), o.optDouble("quando", 0.0), o.optBoolean("visto"), o.optBoolean("automatico"),
                 o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) })
         }
     }
@@ -44,25 +44,19 @@ object RegoleScarichi {
     /** Fino a qui un video si considera visto, come fa Jellyfin. */
     fun finito(posizione: Double, durata: Double) = durata > 0 && posizione >= durata * .9
 
-    /** Cosa mandare al PC: null se intanto lì (o su un altro dispositivo) si è andati più avanti. */
-    fun daMandare(s: Scaricato, adessoSulPc: Double): Double? = when {
-        !s.daInviare -> null
-        Math.abs(adessoSulPc - s.posizionePc) < 5 -> s.posizione
-        else -> s.posizione.takeIf { it > adessoSulPc }
-    }
-
     /**
      * Per una serie seguita: gli episodi da avere pronti dopo quello che si sta guardando, e quelli già visti da togliere.
-     * Si toglie solo ciò che l'app ha scaricato da sola.
+     * Si toglie solo ciò che l'app ha scaricato da sola e che il PC sa già visto.
      */
-    fun prossimi(serie: SchedaSerie, quanti: Int, presenti: List<Scaricato>): Pair<List<Episodio>, List<Scaricato>> {
+    fun prossimi(serie: SchedaSerie, quanti: Int, presenti: List<Scaricato>,
+                 inAttesa: Set<String> = emptySet()): Pair<List<Episodio>, List<Scaricato>> {
         val miei = presenti.filter { (it.cosa as? Cosa.Episodio)?.serie == serie.base.id }
         val inOrdine = serie.stagioni.filter { it.n > 0 }.flatMap { it.episodi }
         val visti = inOrdine.filter { it.visto }.map { it.st to it.ep }.toSet()
         val daQui = serie.daVedere?.let { d -> inOrdine.indexOfFirst { it.st == d.stFile && it.ep == d.epFile } } ?: -1
         val voluti = if (daQui < 0) emptyList() else inOrdine.drop(daQui).filter { it.hai && !it.visto }.take(quanti)
         val gia = miei.map { it.chiave }.toSet()
-        val togli = miei.filter { m -> val c = m.cosa as Cosa.Episodio; m.automatico && !m.daInviare && ((c.st to c.ep) in visti || m.visto) }
+        val togli = miei.filter { m -> val c = m.cosa as Cosa.Episodio; m.automatico && m.chiave !in inAttesa && ((c.st to c.ep) in visti || m.visto) }
         return voluti.filter { Cosa.Episodio(serie.base.id, it.st, it.ep).chiave !in gia } to togli
     }
 }
@@ -72,7 +66,7 @@ class Scarichi private constructor(private val contesto: Context) {
     private val registro = File(contesto.filesDir, "scaricati.json")
     private val cartella: File get() = File(contesto.getExternalFilesDir(null) ?: contesto.filesDir, "video").apply { mkdirs() }
     private val servizio get() = contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    private val prefs = contesto.getSharedPreferences(MainActivity.PREF, Context.MODE_PRIVATE)
+    private val prefs = contesto.getSharedPreferences(Preferenze.FILE, Context.MODE_PRIVATE)
 
     var elenco by mutableStateOf(leggi()); private set
     /** Serie di cui tenere pronti i prossimi episodi: id → quanti. */

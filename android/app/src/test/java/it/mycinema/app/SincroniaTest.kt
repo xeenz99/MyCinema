@@ -1,0 +1,147 @@
+package it.mycinema.app
+
+import android.app.DownloadManager
+import android.content.Context
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.Locale
+
+/** Quello che si guarda qui arriva al PC, anche dopo, e quello visto altrove arriva qui. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SincroniaTest {
+    private val server = MockWebServer()
+    private lateinit var contesto: Context
+    private lateinit var scarichi: Scarichi
+    private lateinit var visioni: Visioni
+    private lateinit var pc: Pc
+    private val film = Cosa.Film("ilfaro")
+    private val sessione = object : Sessione { override fun leggi(indirizzo: String) = "mc=x"; override fun salva(indirizzo: String, cookie: String) = Unit }
+
+    @Before fun apri() {
+        contesto = RuntimeEnvironment.getApplication()
+        server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
+        pc = Pc("http://127.0.0.1:${server.port}/", "1", sessione)
+        scarichi = Scarichi.nuovoPerProve(contesto)
+        visioni = Visioni.nuovoPerProve(contesto, scarichi)
+    }
+    @After fun chiudi() = server.shutdown()
+
+    private fun rispondi(riprese: String = "[]", scarto: Double = 0.0) = server.enqueue(MockResponse().setBody("""{"ok":true,"adesso":${Visioni.ora() - scarto},"riprese":$riprese}"""))
+    private fun inviato() = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("voci")
+
+    @Test fun senzaPcRestaDaMandareAncheDopoUnRiavvio() = runBlocking {
+        visioni.annota(film, 600.0, 6000.0)
+        server.enqueue(MockResponse().setResponseCode(500))
+        assertFalse(visioni.sincronizza(pc))
+        server.takeRequest()
+        val dopo = Visioni.nuovoPerProve(contesto, scarichi)
+        assertEquals(600.0, dopo.di(film)!!.pos, 0.0)
+        rispondi()
+        assertTrue(dopo.sincronizza(pc))
+        inviato().getJSONObject(0).let { assertEquals("ilfaro", it.getString("film")); assertEquals(600.0, it.getDouble("pos"), 0.0) }
+        assertNull(dopo.di(film))
+        assertEquals(emptyList<Visione>(), Visioni.nuovoPerProve(contesto, scarichi).inAttesa())
+    }
+
+    @Test fun unTitoloSoloConUltimoPunto() = runBlocking {
+        visioni.annota(film, 600.0, 6000.0); visioni.annota(film, 700.0, 6000.0); visioni.annota(Cosa.Episodio("nebbia", 1, 4), 2800.0, 2900.0)
+        rispondi()
+        visioni.sincronizza(pc)
+        val v = inviato()
+        assertEquals(2, v.length()); assertEquals(700.0, v.getJSONObject(0).getDouble("pos"), 0.0)
+        assertTrue(v.getJSONObject(1).getBoolean("finito")); assertEquals(4, v.getJSONObject(1).getInt("ep"))
+    }
+
+    @Test fun laCopiaQuiSegueLaTv() = runBlocking {
+        scarichi.scarica(pc, film, "Il faro", "2021", null)
+        visioni.annota(film, 600.0, 6000.0, adesso = Visioni.ora() - 100)
+        rispondi(); visioni.sincronizza(pc)
+        // Orologio del PC indietro di un'ora: conta la differenza, non l'ora scritta.
+        val suPc = Visioni.ora() - 3600
+        rispondi("""[{"film":"ilfaro","pos":1500,"durata":6000,"finito":false,"quando":${suPc - 10}}]""", 3600.0); visioni.sincronizza(pc)
+        assertEquals(1500.0, scarichi.di(film)!!.posizione, 0.0)
+        rispondi("""[{"film":"ilfaro","pos":20,"durata":6000,"finito":false,"quando":${Visioni.ora() - 9999}}]"""); visioni.sincronizza(pc)
+        assertEquals("un punto vecchio non torna indietro", 1500.0, scarichi.di(film)!!.posizione, 0.0)
+    }
+
+    @Test fun scaricamento() {
+        scarichi.soloWifi = true
+        scarichi.scarica(pc, film, "Il faro", "2021", null)
+        scarichi.scarica(pc, film, "Il faro", "2021", null)   // due tocchi, uno scaricamento solo
+        val s = scarichi.elenco.single()
+        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
+        assertEquals(1, gestore.requestCount)
+        val r = shadowOf(gestore.getRequest(s.lavoro))
+        assertEquals("http://127.0.0.1:${server.port}/api/scarica?film=ilfaro", r.uri.toString())
+        assertTrue(r.requestHeaders.any { it.first == "Cookie" && it.second == "mc=x" })
+        assertNull(scarichi.pronto(film))
+        // Ritrovato dopo un riavvio, e tolto del tutto quando lo si cancella.
+        assertEquals(s, Scarichi.nuovoPerProve(contesto).elenco.single())
+        scarichi.file(s).apply { parentFile!!.mkdirs(); writeText("x") }
+        scarichi.togli(s.chiave)
+        assertFalse(scarichi.file(s).exists())
+        assertEquals(emptyList<Scaricato>(), Scarichi.nuovoPerProve(contesto).elenco)
+    }
+
+    @Test fun elencoRovinatoNonFermaLApp() {
+        File(contesto.filesDir, "scaricati.json").writeText("{")
+        File(contesto.filesDir, "visioni.json").writeText("[{\"film\":\"\"},3]")
+        assertEquals(0, Scarichi.nuovoPerProve(contesto).elenco.size)
+        assertEquals(0, Visioni.nuovoPerProve(contesto, scarichi).inAttesa().size)
+    }
+
+    @Test fun prossimiEpisodiPronti() {
+        val s = leggiSerie(Esempi.di("serie"))
+        fun copia(ep: Int, automatico: Boolean) = Scaricato("serie/nebbia/1/$ep", "", "", null, "f$ep", ep.toLong(), Scaricato.Stato.PRONTO, automatico = automatico)
+        val (nuovi, vecchi) = RegoleScarichi.prossimi(s, 3, listOf(copia(2, true), copia(3, false), copia(5, true)))
+        assertEquals(listOf(4, 6), nuovi.map { it.ep })          // da quello che stai guardando; il 5 c'è già
+        assertEquals(listOf("serie/nebbia/1/2"), vecchi.map { it.chiave })   // il 3 l'avevi scaricato tu
+        assertEquals(listOf(4, 5, 6, 8), RegoleScarichi.prossimi(s, 9, emptyList()).first.map { it.ep })   // il 7 non è sul PC
+        assertEquals(0, RegoleScarichi.prossimi(s, 3, listOf(copia(2, true)), setOf("serie/nebbia/1/2")).second.size)
+    }
+}
+
+class RegoleTest {
+    private val segmenti = listOf(Segmento("sigla", 60.0, 150.0), Segmento("coda", 2700.0, 2900.0))
+
+    @Test fun siglaEProssimo() {
+        assertEquals(150.0, Regole.daSaltare(segmenti, 60.0)!!.fine, 0.0)
+        assertNull(Regole.daSaltare(segmenti, 149.5)); assertNull(Regole.daSaltare(segmenti, 2750.0))
+        assertFalse(Regole.mostraProssimo(segmenti, 2699.0, 2900.0)); assertTrue(Regole.mostraProssimo(segmenti, 2700.0, 2900.0))
+        assertTrue(Regole.mostraProssimo(emptyList(), 2875.0, 2900.0)); assertFalse(Regole.mostraProssimo(emptyList(), 5.0, 0.0))
+        // Senza titoli di coda conosciuti non si cambia episodio durante una scena.
+        assertFalse(Regole.contoAllaRovescia(emptyList(), 2890.0, 2900.0, false)); assertTrue(Regole.contoAllaRovescia(emptyList(), 2900.0, 2900.0, true))
+    }
+
+    @Test fun tempiDelFlusso() {
+        assertEquals(0.0, Regole.scarto(false, 2281.0, 6723.0, 6723.0), 0.0)
+        assertEquals(2281.0, Regole.scarto(false, 2281.0, 4442.0, 6723.0), 0.0)
+        assertEquals(0.0, Regole.scarto(true, 2281.0, 4442.0, 6723.0), 0.0)
+    }
+
+    @Test fun nomiEDispositivo() {
+        val n = { i: Int -> "Traccia $i" }
+        assertEquals("Italiano · Dolby Digital · 5.1", Regole.nomeTraccia("Italian - Dolby Digital - 5.1 - Default", "ita", Locale.ITALIAN, 1, n))
+        assertEquals("Traccia 2", Regole.nomeTraccia("", "und", Locale.ITALIAN, 2, n))
+        val d = Regole.dispositivo(setOf("video/hevc", "audio/eac3", "video/dolby-vision"), true).split(",").toSet()
+        assertEquals(setOf("h264", "hevc", "aac", "eac3", "pcm_s16le", "pcm_s24le", "hdr"), d)
+        assertNotNull(R.string.err_video)
+    }
+}

@@ -71,8 +71,9 @@ import java.util.concurrent.TimeUnit
 
 /** Il player: legge i file come sono quando il telefono può, dal PC o dalla memoria del telefono. */
 class PlayerActivity : ComponentActivity() {
-    private val prefs by lazy { getSharedPreferences(MainActivity.PREF, MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences(Preferenze.FILE, MODE_PRIVATE) }
     private val scarichi by lazy { Scarichi.di(this) }
+    private val visioni by lazy { Visioni.di(this) }
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
     private lateinit var vista: PlayerView
@@ -104,7 +105,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         volumeControlStream = AudioManager.STREAM_MUSIC
-        pc = prefs.getString(MainActivity.CHIAVE_INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
+        pc = prefs.getString(Preferenze.INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
         creaPlayer()
         setContent {
             Tema {
@@ -247,8 +248,9 @@ class PlayerActivity : ComponentActivity() {
         apertura = ambito.launch {
             try {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
-                val v = p.video(c, dispositivo, lato(), da, audio)
+                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione)
                 video = v
+                if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
                 val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
                 if (!v.diretto) {
@@ -329,20 +331,20 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Dice al PC dove siamo; senza PC lo annota sul telefono. */
-    private fun manda() {
+    /** Annota dove siamo sul telefono e lo dice a MyCinema, che lo passa agli altri dispositivi. Senza PC partirà dopo. */
+    private fun manda(aperto: Boolean = true) {
         val c = cosa ?: return
-        val pos = posizione(); val dur = durata()
-        locale?.let {
-            scarichi.ricorda(c) { s -> s.copy(posizione = pos, durata = if (dur > 0) dur else s.durata, daInviare = true, visto = s.visto || RegoleScarichi.finito(pos, dur)) }
-            return
-        }
-        val v = video ?: return; val p = pc ?: return
+        val pos = posizione()
+        visioni.annota(c, pos, durata())
+        val p = pc ?: return
+        val inCorso = aperto && player.isPlaying
+        (if (aperto) ambito else CHIUSURE).launch { visioni.sincronizza(p, inCorso, aperto) }
+        val v = video?.takeIf { it.sessione.isNotEmpty() && aperto } ?: return
         val n = ++sequenza; val pausa = !player.playWhenReady
         ambito.launch {
             val viva = try { p.avanzamento(v.sessione, pos, pausa, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
-            // Sessione scaduta (telefono fermo a lungo): alla ripresa serve un video nuovo.
-            if (!viva && video === v) { if (player.playWhenReady) apri(pos, audioScelto) else sessioneScaduta = pos }
+            // Conversione scaduta (telefono fermo a lungo): alla ripresa serve un video nuovo.
+            if (!viva && video?.sessione == v.sessione) { if (player.playWhenReady) apri(pos, audioScelto) else sessioneScaduta = pos }
         }
     }
     private var sessioneScaduta: Double? = null
@@ -350,13 +352,13 @@ class PlayerActivity : ComponentActivity() {
     /** Chiude il video in corso e poi continua. La posizione parte prima di toccare il player. */
     private fun lascia(tieni: Double? = null, poi: () -> Unit) {
         val v = video; val p = pc; val pos = if (iniziato) tieni ?: posizione() else null
-        if (locale != null && iniziato) manda()
+        if (iniziato) manda(aperto = false)
         battito?.cancel()
         apertura?.cancel()
         video = null
         iniziato = false
         player.stop()
-        if (v != null && p != null) {
+        if (v != null && p != null && v.sessione.isNotEmpty()) {
             val n = ++sequenza
             CHIUSURE.launch { runCatching { p.chiudiVideo(v.sessione, pos, n) } }
         }
@@ -369,8 +371,9 @@ class PlayerActivity : ComponentActivity() {
         val p = prossimo() ?: return
         val c = cosa as? Cosa.Episodio ?: return
         val base = nome.replace(Regex("\\s*·?\\s*S\\d+E\\d+.*$"), "")
-        // Un episodio lasciato ai titoli di coda è finito.
-        if (locale != null) scarichi.ricorda(c) { it.copy(visto = true, posizione = it.durata, daInviare = true) }
+        // Un episodio lasciato ai titoli di coda è finito, anche se mancano minuti.
+        visioni.annota(c, durata(), durata(), finito = true)
+        iniziato = false
         lascia { apriDa(Cosa.Episodio(c.serie, p.st, p.ep).chiave, "$base · " + sigla(p.st, p.ep), if (locale == null) 0.0 else null) }
     }
 
@@ -560,7 +563,7 @@ internal fun Context.versioneApp(): String = runCatching { packageManager.getPac
 
 /** La lingua scelta in MyCinema vale anche nelle schermate native. */
 internal fun conLingua(base: Context): Context {
-    val lingua = base.getSharedPreferences(MainActivity.PREF, Context.MODE_PRIVATE).getString("lingua_interfaccia", "").orEmpty()
+    val lingua = base.getSharedPreferences(Preferenze.FILE, Context.MODE_PRIVATE).getString("lingua_interfaccia", "").orEmpty()
     if (lingua != "it" && lingua != "en") return base
     return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(lingua)) })
 }

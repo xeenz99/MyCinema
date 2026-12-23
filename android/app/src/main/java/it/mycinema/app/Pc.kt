@@ -59,11 +59,8 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     /** Prepara un video. [dispositivo] dice cosa sa leggere il telefono: il resto lo converte il PC. */
-    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?): Video = leggiVideo(chiedi(
-        "/api/video/info?" + when (cosa) {
-            is Cosa.Film -> "tipo=film&id=" + Uri.encode(cosa.id)
-            is Cosa.Episodio -> "tipo=serie&id=" + Uri.encode(cosa.serie) + "&st=${cosa.st}&ep=${cosa.ep}"
-        } + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "")))
+    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?, converti: Boolean): Video = leggiVideo(chiedi(
+        "/api/riproduci?" + chi(cosa) + (if (converti) "&converti=1" else "") + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "")))
 
     /** false: la sessione non c'è più (telefono rimasto fermo a lungo) e il video va riaperto. */
     suspend fun avanzamento(sessione: String, posizione: Double, pausa: Boolean, sequenza: Long): Boolean = try {
@@ -73,6 +70,21 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     /** Ritorna quando la posizione è arrivata a Jellyfin. */
     suspend fun chiudiVideo(sessione: String, posizione: Double?, sequenza: Long): Boolean =
         chiedi("/api/video/chiudi?sid=$sessione&attendi=1" + (posizione?.let { "&pos=${secondi(it)}&seq=$sequenza" } ?: ""), JSONObject()).optBoolean("terminata")
+
+    /** Sigla e titoli di coda: arrivano dopo, a video già partito. */
+    suspend fun segmenti(cosa: Cosa): List<Segmento> = leggiSegmenti(chiedi("/api/segmenti", corpo(cosa)))
+    suspend fun posizioni(corpo: JSONObject) = chiedi("/api/posizioni", corpo)
+    /** Le pagine secondarie, con gli stessi dati della web app. */
+    suspend fun pagina(nome: String, vararg q: Pair<String, String>) = chiedi("/api/pagina?nome=$nome" + q.joinToString("") { (k, v) -> "&$k=" + Uri.encode(v) })
+    suspend fun fai(azione: String, dati: JSONObject = JSONObject()) = chiedi("/api/fai", dati.put("azione", azione))
+    suspend fun extra(tipo: String, tmdb: Long) = chiedi("/api/extra?tipo=$tipo&id=$tmdb")
+    suspend fun dispositivi() = chiedi("/api/dispositivi").oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }
+    suspend fun guardaSu(sessione: String, cosa: Cosa) = chiedi("/api/guarda", corpo(cosa).put("sessione", sessione)).let { if (it.optBoolean("ok")) null else it.testo("errore") }
+
+    private fun corpo(cosa: Cosa) = when (cosa) {
+        is Cosa.Film -> JSONObject().put("film", cosa.id)
+        is Cosa.Episodio -> JSONObject().put("serie", cosa.serie).put("st", cosa.st).put("ep", cosa.ep)
+    }
 
     private fun secondi(v: Double) = String.format(java.util.Locale.ROOT, "%.1f", v.coerceAtLeast(0.0))
 
@@ -84,7 +96,9 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     /** Il file originale, riprendibile. */
-    fun scarico(cosa: Cosa): String = "$origine/api/scarica?" + when (cosa) {
+    fun scarico(cosa: Cosa): String = "$origine/api/scarica?" + chi(cosa)
+
+    private fun chi(cosa: Cosa) = when (cosa) {
         is Cosa.Film -> "film=" + Uri.encode(cosa.id)
         is Cosa.Episodio -> "serie=" + Uri.encode(cosa.serie) + "&st=${cosa.st}&ep=${cosa.ep}"
     }

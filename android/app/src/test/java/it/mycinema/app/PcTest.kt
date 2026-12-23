@@ -90,4 +90,18 @@ class PcTest {
         assertThrows(RispostaInattesa::class.java) { runBlocking { pc.film("a&b=c/è") } }
         assertEquals("/api/film?id=a%26b%3Dc%2F%C3%A8", ricevute[0]["percorso"])
     }
+
+    @Test fun videoEOrigine() = runBlocking {
+        sessione.valore = "mc=x"
+        risposta = Triple(200, """{"sessione":"","modalita":"diretta","flusso":"/api/scarica?film=x","durata_secondi":100,"posizione_secondi":7}""", emptyMap())
+        val v = pc.video(Cosa.Episodio("y", 1, 2), "h264,aac", 1920, null, null, false)
+        assertTrue(v.diretto); assertEquals(7.0, v.posizione, 0.0)
+        assertEquals("/api/riproduci?serie=y&st=1&ep=2&dispositivo=h264,aac&larghezza=1920", ricevute[0]["percorso"])
+        assertEquals("http://" + ricevute[0]["host"], ricevute[0]["origin"])   // il PC rifiuta i video senza origine
+        risposta = Triple(200, """{"flusso":"https://altro.test/video"}""", emptyMap())
+        assertThrows(RispostaInattesa::class.java) { runBlocking { pc.video(Cosa.Film("x"), "h264,aac", 1, null, null, false) } }
+        risposta = Triple(503, """{"errore":"Limite di riproduzioni contemporanee raggiunto"}""", emptyMap())
+        val e = assertThrows(RispostaInattesa::class.java) { runBlocking { pc.video(Cosa.Film("x"), "h264,aac", 1, null, null, false) } }
+        assertEquals(R.string.err_limit, Regole.errore(e.message!!))
+    }
 }

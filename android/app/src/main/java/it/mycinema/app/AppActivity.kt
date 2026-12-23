@@ -2,16 +2,19 @@ package it.mycinema.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,7 +43,9 @@ import coil.compose.LocalImageLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -64,26 +69,37 @@ fun <T> dopoErrore(prima: Lettura<T>, errore: Throwable): Lettura<T> = when {
     else -> Lettura.Errore(errore.message.orEmpty())
 }
 
-/** Schermate native di MyCinema. Le pagine non ancora rifatte e il player si aprono in MainActivity. */
+/** MyCinema per Android: tutte le schermate, tranne il video che sta in PlayerActivity. */
 class AppActivity : ComponentActivity() {
-    private val prefs by lazy { getSharedPreferences(MainActivity.PREF, MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences(Preferenze.FILE, MODE_PRIVATE) }
+    private val scarichi by lazy { Scarichi.di(this) }
+    private val visioni by lazy { Visioni.di(this) }
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var pc by mutableStateOf<Pc?>(null)
     private var chiediIndirizzo by mutableStateOf(false)
     private var home by mutableStateOf<Lettura<EsitoHome>>(Lettura.InCorso)
     private var scopri by mutableStateOf<Scopri?>(null)
-    /** Schede aperte una sopra l'altra: «film/<id>» o «serie/<id>». */
+    private var tab by mutableStateOf(Scheda.HOME)
+    /** Schermate aperte una sopra l'altra: «film/<id>», «serie/<id>», «calendario»… */
     private val pila = mutableStateListOf<String>()
-    private val schede = mutableStateMapOf<String, Lettura<Any>>()
+    private val pagine = mutableStateMapOf<String, Lettura<Any>>()
+    private val extra = mutableStateMapOf<String, Extra>()
     /** Segni messi qui e non ancora confermati dal PC. */
     private val segni = mutableStateMapOf<String, Boolean>()
-    private var menuAltro by mutableStateOf(false)
+    private var notificheNuove by mutableIntStateOf(0)
     private var sveglio by mutableStateOf(false)
     private var ritorni by mutableIntStateOf(0)
+    private var risultati by mutableStateOf<Ricerca?>(null)
+    private var ricercaInCorso by mutableStateOf(false)
+    private var ricerca: Job? = null
+    private var guardaSu by mutableStateOf<Cosa?>(null)
+    private var dispositivi by mutableStateOf<List<Dispositivo>?>(null)
+    private var preferenze by mutableIntStateOf(0)
     private val avvisi = SnackbarHostState()
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
+    private var visibile = false
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(conLingua(base))
 
@@ -91,6 +107,7 @@ class AppActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         savedInstanceState?.getStringArrayList("pila")?.let { pila.addAll(it) }
+        savedInstanceState?.getString("tab")?.let { t -> tab = Scheda.entries.firstOrNull { it.name == t } ?: Scheda.HOME }
         if (savedInstanceState == null) sveglia()
         setContent { Tema { App() } }
     }
@@ -98,33 +115,42 @@ class AppActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList("pila", ArrayList(pila))
+        outState.putString("tab", tab.name)
     }
 
     override fun onStart() {
         super.onStart()
-        val indirizzo = prefs.getString(MainActivity.CHIAVE_INDIRIZZO, null)
-        if (indirizzo != pc?.indirizzo) collega(indirizzo)
-        else if (pc != null) rileggi()
+        visibile = true
+        val indirizzo = prefs.getString(Preferenze.INDIRIZZO, null)
+        if (indirizzo != pc?.indirizzo) collega(indirizzo) else if (pc != null) rileggi()
         if (fermataDa > 0 && System.currentTimeMillis() - fermataDa > 5 * 60_000) sveglia()
         fermataDa = 0
         ritorni++
+        ambito.launch { while (visibile) { scarichi.aggiorna(); delay(1500) } }
     }
 
     override fun onStop() {
+        visibile = false
         inSospeso?.invoke()   // uscendo, ciò che è stato segnato vale
         fermataDa = System.currentTimeMillis()
         super.onStop()
     }
 
-    private fun sveglia() = Sveglia.invia(prefs.getString("mac", null), prefs.getString(MainActivity.CHIAVE_INDIRIZZO, "") ?: "")
+    override fun onDestroy() {
+        ambito.cancel()
+        super.onDestroy()
+    }
+
+    private fun sveglia() = Sveglia.invia(prefs.getString("mac", null), prefs.getString(Preferenze.INDIRIZZO, "") ?: "")
+    private fun avviso(testo: String) { ambito.launch { avvisi.currentSnackbarData?.dismiss(); avvisi.showSnackbar(testo) } }
 
     // ------------------------------------------------------------ letture
     private fun collega(indirizzo: String?) {
         pc = indirizzo?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
         home = Lettura.InCorso
         scopri = null
-        schede.clear()
-        segni.clear()
+        risultati = null
+        pagine.clear(); extra.clear(); segni.clear()
         if (pc != null) rileggi()
     }
 
@@ -133,11 +159,14 @@ class AppActivity : ComponentActivity() {
 
     private fun rileggi() {
         val p = pc ?: return
-        ambito.launch { leggiHomeDa(p) }
-        pila.lastOrNull()?.let { ambito.launch { leggiScheda(p, it) } }
+        ambito.launch {
+            visioni.sincronizza(p)   // prima i punti visti qui, così la Home torna già giusta
+            leggiHome(p)
+        }
+        pila.lastOrNull()?.let { ambito.launch { leggiPagina(p, it) } }
     }
 
-    private suspend fun leggiHomeDa(p: Pc) {
+    private suspend fun leggiHome(p: Pc) {
         while (true) {
             val esito = leggi(home) { p.home() }
             if (p !== pc) return
@@ -146,8 +175,10 @@ class AppActivity : ComponentActivity() {
             delay(2000)
         }
         if ((home as? Lettura.Pronto)?.vecchio != false) return
+        preparaEpisodi(p)
+        runCatching { p.pagina("notifiche").oggetti("voci").count { !it.optBoolean("letta") } }.getOrNull()?.let { notificheNuove = it }
         if (prefs.getString("mac", null) == null) runCatching { p.mac() }.getOrNull()?.let { prefs.edit().putString("mac", it).apply() }
-        // Le righe che dipendono da internet arrivano dopo, come nella web app.
+        // Le righe che dipendono da internet arrivano dopo.
         repeat(20) {
             val s = runCatching { p.scopri() }.getOrNull() ?: return
             if (p !== pc) return
@@ -157,32 +188,108 @@ class AppActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun leggiScheda(p: Pc, chiave: String) {
-        val id = chiave.substringAfter('/')
-        val esito = leggi(schede[chiave] ?: Lettura.InCorso) { if (chiave.startsWith("film/")) p.film(id) else p.serie(id) }
-        if (p === pc) schede[chiave] = esito
+    /** Le serie da tenere pronte: scarica i prossimi episodi e toglie quelli già visti che aveva scaricato l'app. */
+    private suspend fun preparaEpisodi(p: Pc) {
+        for ((id, quanti) in scarichi.seguite) {
+            val s = runCatching { p.serie(id) }.getOrNull() ?: continue
+            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, visioni.inAttesa().map { it.chiave }.toSet())
+            vecchi.forEach { scarichi.togli(it.chiave) }
+            for (e in nuovi) {
+                if (scarichi.spazioLibero() < RISERVA) return
+                scarichi.scarica(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true)
+            }
+        }
     }
 
-    private fun apri(chiave: String) {
+    private suspend fun leggiPagina(p: Pc, chiave: String) {
+        val tipo = chiave.substringBefore('/'); val id = chiave.substringAfter('/', "")
+        if (tipo in SENZA_LETTURA) return
+        val esito = leggi(pagine[chiave] ?: Lettura.InCorso) {
+            when (tipo) {
+                "film" -> p.film(id)
+                "serie" -> p.serie(id)
+                "titolo" -> leggiOnline(p.pagina("titolo", "id" to id), id)
+                "persona" -> leggiPersona(p.pagina("persona", "id" to id))
+                "calendario" -> leggiCalendario(p.pagina("uscite"))
+                "recuperare" -> Elenco(leggiDaRecuperare(p.pagina("da_recuperare")))
+                else -> p.pagina(tipo)
+            }
+        }
+        if (p !== pc) return
+        pagine[chiave] = esito
+        val dati = (esito as? Lettura.Pronto)?.dati
+        if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; runCatching { p.fai("notifiche_lette") } }
+        // Statistiche e consigli si calcolano in sottofondo: si riguarda finché sono pronti.
+        if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta"))) {
+            delay(if (tipo == "attivita") 2000 else 3000)
+            if (visibile && pila.lastOrNull() == chiave && p === pc) leggiPagina(p, chiave)
+            return
+        }
+        val base = when (dati) { is SchedaFilm -> dati.base; is SchedaSerie -> dati.base; is SchedaOnline -> dati.base; else -> null } ?: return
+        val tmdb = base.tmdb ?: return
+        if (chiave in extra) return
+        val genere = if (base.film) "movie" else "tv"
+        val cast = runCatching { leggiCast(p.pagina("cast", "tipo" to genere, "id" to tmdb.toString())) }.getOrDefault(emptyList())
+        val altro = runCatching { p.extra(genere, tmdb) }.getOrNull()
+        val dove = altro?.optJSONObject("dove")?.let { d -> listOf("abbonamento", "gratis").flatMap { k -> d.optJSONArray(k)?.let { a -> (0 until a.length()).map(a::optString) }.orEmpty() } }.orEmpty()
+        extra[chiave] = Extra(cast, altro?.testoONull("trailer")?.takeIf { it.startsWith("https://") }, dove.distinct().take(6))
+    }
+
+    // ------------------------------------------------------------ navigazione
+    private fun vai(chiave: String) {
+        if (chiave.startsWith("tab/")) { pila.clear(); tab = Scheda.entries.first { it.name.equals(chiave.substringAfter('/'), true) }; return }
         if (pila.lastOrNull() == chiave) return
+        if (chiave == "cerca") risultati = null
         pila.add(chiave)
-        pc?.let { p -> ambito.launch { leggiScheda(p, chiave) } }
+        pc?.let { p -> ambito.launch { leggiPagina(p, chiave) } }
     }
-
-    private fun apriWeb(percorso: String) {
-        menuAltro = false
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PERCORSO, percorso))
-    }
-
+    private fun indietro() { pila.removeLastOrNull() }
     private fun guarda(cosa: Cosa, nome: String) = startActivity(PlayerActivity.intento(this, cosa, nome))
+    private fun apriUrl(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 
     private val gesti = Gesti(
-        apri = { t -> if (t.online) t.percorsoOnline?.let(::apriWeb) else apri((if (t.film) "film/" else "serie/") + t.id) },
-        web = ::apriWeb,
+        apri = { t -> t.chiave?.let(::vai) }, vai = ::vai, indietro = ::indietro, url = ::apriUrl,
         guardaFilm = { id, nome -> guarda(Cosa.Film(id), nome) },
         guardaEpisodio = { serie, st, ep, nome -> guarda(Cosa.Episodio(serie, st, ep), nome + " · " + sigla(st, ep)) },
-        indietro = { pila.removeLastOrNull() },
+        scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") },
+        segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
+        guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
     )
+
+    private fun scarica(cosa: Cosa, titolo: String, sotto: String, poster: String?) {
+        val p = pc ?: return
+        if (scarichi.spazioLibero() < RISERVA) return avviso(getString(R.string.no_space))
+        scarichi.scarica(p, cosa, titolo, sotto, poster)
+        avviso(getString(R.string.download_started, "$titolo $sotto".trim()))
+    }
+
+    private fun cerca(testo: String) {
+        ricerca?.cancel()
+        val p = pc ?: return
+        if (testo.trim().length < 2) { risultati = null; ricercaInCorso = false; return }
+        ricercaInCorso = true
+        ricerca = ambito.launch {
+            delay(350)   // si cerca quando si smette di scrivere
+            val r = try { leggiRicerca(p.pagina("cerca", "q" to testo.trim())) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            risultati = r
+            ricercaInCorso = false
+        }
+    }
+
+    /** Un'azione sul PC, poi si rilegge la pagina aperta. */
+    private fun fai(azione: String, dati: JSONObject = JSONObject(), riuscita: String? = null) {
+        val p = pc ?: return
+        ambito.launch {
+            val r = try { p.fai(azione, dati) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (r == null) avviso(getString(R.string.not_saved)) else if (!r.optBoolean("ok", true)) avviso(r.testo("errore")) else riuscita?.let(::avviso)
+            pila.lastOrNull()?.let { leggiPagina(p, it) }
+        }
+    }
+
+    private fun lista(voce: JSONObject, aggiungi: Boolean, chiave: String) {
+        segni["lista/$chiave"] = aggiungi
+        fai(if (aggiungi) "lista_aggiungi" else "lista_togli", JSONObject().put("voci", JSONArray().put(voce)), if (aggiungi) getString(R.string.added) else null)
+    }
 
     // ------------------------------------------------------------ segna come visto
     /** Il PC lo sa dopo qualche secondo: così «Annulla» non tocca il punto di ripresa. */
@@ -197,8 +304,8 @@ class AppActivity : ComponentActivity() {
             inSospeso = null
             SCRITTURE.launch {
                 val ok = try { corpi.all { p.segna(it) } } catch (e: Exception) { false }
-                if (!ok) avvisi.showSnackbar(getString(R.string.not_saved))
-                if (p === pc) { leggiHomeDa(p); pila.lastOrNull()?.let { leggiScheda(p, it) } }
+                if (!ok) avviso(getString(R.string.not_saved))
+                if (p === pc) { leggiHome(p); pila.lastOrNull()?.let { leggiPagina(p, it) } }
                 chiavi.forEach { segni.remove(it) }
             }
             Unit
@@ -238,15 +345,28 @@ class AppActivity : ComponentActivity() {
                     home is Lettura.ServePin -> Pin(p)
                     else -> Contenuto(p)
                 }
-                SnackbarHost(avvisi, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (pila.isEmpty()) 66.dp else 8.dp))
+                SnackbarHost(avvisi, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 66.dp))
             }
-            if (menuAltro) ModalBottomSheet(onDismissRequest = { menuAltro = false }, containerColor = Colori.pannello) {
-                ElencoAltro(::apriWeb) { menuAltro = false; chiediIndirizzo = true }
+            guardaSu?.let { cosa ->
+                ModalBottomSheet(onDismissRequest = { guardaSu = null }, containerColor = Colori.pannello) {
+                    SceltaDispositivo(dispositivi) { d ->
+                        guardaSu = null
+                        ambito.launch { avviso(try { p?.guardaSu(d.sessione, cosa) } catch (e: CancellationException) { throw e } catch (e: Exception) { getString(R.string.err_jellyfin) } ?: getString(R.string.sent_to, d.nome)) }
+                    }
+                }
             }
         }
-        LaunchedEffect(ritorni) {
-            // Tornando dal player il PC aggiorna il punto di ripresa con qualche secondo di ritardo.
-            if (ritorni > 1) { delay(3500); rileggi() }
+        LaunchedEffect(ritorni) { if (ritorni > 1) { delay(2500); rileggi() } }   // l'ultimo punto del video arriva un attimo dopo la chiusura
+        LaunchedEffect(p) {
+            // Un altro dispositivo ha guardato o segnato qualcosa: la Home si aggiorna da sola.
+            var nota: String? = null
+            while (p != null) {
+                delay(30_000)
+                if (!visibile) continue
+                val r = runCatching { p.revisione() }.getOrNull() ?: continue
+                if (nota != null && nota != r) rileggi()
+                nota = r
+            }
         }
     }
 
@@ -255,8 +375,8 @@ class AppActivity : ComponentActivity() {
         if (p != null) BackHandler { chiediIndirizzo = false }
         SchermataModulo(getString(R.string.address_title), getString(R.string.address_help), "http://192.168.1.10:47672", getString(R.string.connect),
             iniziale = p?.indirizzo.orEmpty(), annulla = if (p == null) null else ({ chiediIndirizzo = false })) { testo ->
-            val nuovo = MainActivity.normalizza(testo) ?: return@SchermataModulo
-            prefs.edit().putString(MainActivity.CHIAVE_INDIRIZZO, nuovo).apply()
+            val nuovo = normalizzaIndirizzo(testo) ?: return@SchermataModulo
+            prefs.edit().putString(Preferenze.INDIRIZZO, nuovo).apply()
             chiediIndirizzo = false
             pila.clear()
             collega(nuovo)
@@ -278,51 +398,122 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    private fun libreria() = ((home as? Lettura.Pronto)?.dati as? EsitoHome.Pronta)?.home
+
     @Composable
     private fun Contenuto(p: Pc) {
         val conservate = rememberSaveableStateHolder()
         val chiave = pila.lastOrNull()
-        BackHandler(enabled = chiave != null) { pila.removeLastOrNull() }
-        if (chiave == null) conservate.SaveableStateProvider("home") {
-            val stato = rememberLazyListState()
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    Esito(p, home, { ambito.launch { leggiHomeDa(p) } }) { esito, vecchio ->
-                        when (esito) {
-                            is EsitoHome.Pronta -> SchermataHome(esito.home, scopri, gesti, vecchio, stato)
-                            is EsitoHome.InLettura -> Attesa(esito.messaggio.ifEmpty { getString(R.string.library_reading) })
-                            is EsitoHome.DaConfigurare -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.library_setup), getString(R.string.library_setup_help)) }
-                            is EsitoHome.Guasta -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.pc_error), esito.messaggio) }
-                        }
-                    }
-                    BarraAlta(stato, ::apriWeb)
-                }
-                MenuBasso(::apriWeb) { menuAltro = true }
+        BackHandler(enabled = chiave != null || tab != Scheda.HOME) { if (chiave != null) indietro() else tab = Scheda.HOME }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                conservate.SaveableStateProvider(chiave ?: tab.name) { if (chiave != null) Pagina(p, chiave) else Radice(p) }
             }
-        } else conservate.SaveableStateProvider(chiave) {
-            Esito(p, schede[chiave] ?: Lettura.InCorso, { ambito.launch { leggiScheda(p, chiave) } }) { dati, _ ->
-                val continua = ((home as? Lettura.Pronto)?.dati as? EsitoHome.Pronta)?.home?.continua.orEmpty()
-                when (dati) {
-                    is SchedaFilm -> {
-                        val id = dati.base.id
-                        SchermataFilm(dati, segni[chiave] ?: dati.base.visto, continua.firstOrNull { it.film == id }?.punto ?: 0, gesti) { visto ->
-                            segna(listOf(chiave), listOf(JSONObject().put("film", id).put("visto", visto)), dati.base.titolo, visto)
-                        }
+            MenuBasso(tab) { if (it == tab || pila.isNotEmpty()) pila.clear(); tab = it }
+        }
+    }
+
+    @Composable
+    private fun Radice(p: Pc) {
+        if (tab == Scheda.ALTRO) return SchermataAltro(::vai)
+        Esito(p, home, { ambito.launch { leggiHome(p) } }) { esito, vecchio ->
+            when (esito) {
+                is EsitoHome.Pronta -> when (tab) {
+                    Scheda.SERIE -> SchermataElenco(getString(R.string.series), esito.home.serie, apri = gesti.apri)
+                    Scheda.ANIME -> SchermataElenco(getString(R.string.anime), esito.home.anime, apri = gesti.apri)
+                    Scheda.FILM -> SchermataElenco(getString(R.string.movies), esito.home.film, apri = gesti.apri)
+                    else -> {
+                        val stato = rememberLazyListState()
+                        SchermataHome(esito.home, scopri, gesti, vecchio, stato)
+                        BarraAlta(stato, notificheNuove, ::vai)
                     }
-                    is SchedaSerie -> {
-                        val id = dati.base.id
-                        val segno = { e: Episodio -> "$chiave/${e.st}/${e.ep}" }
-                        SchermataSerie(dati, { st, ep -> continua.firstOrNull { it.serie == id && it.st == st && it.ep == ep }?.punto ?: 0 },
-                            { segni[segno(it)] ?: it.visto }, gesti) { episodi, visto ->
-                            val corpi = episodi.groupBy { it.st }.map { (st, eps) ->
-                                JSONObject().put("serie", id).put("st", st).put("episodi", JSONArray(eps.map { it.ep })).put("visto", visto)
+                }
+                is EsitoHome.InLettura -> Attesa(esito.messaggio.ifEmpty { getString(R.string.library_reading) })
+                is EsitoHome.DaConfigurare -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.library_setup), getString(R.string.library_setup_help)) }
+                is EsitoHome.Guasta -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.pc_error), esito.messaggio) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Pagina(p: Pc, chiave: String) {
+        when (chiave) {
+            "scaricati" -> return Scaricati(::indietro)
+            "cerca" -> return SchermataCerca(libreria(), risultati, ricercaInCorso, ::cerca, ::indietro, ::vai)
+            "impostazioni" -> return Impostazioni(p)
+        }
+        Esito(p, pagine[chiave] ?: Lettura.InCorso, { ambito.launch { leggiPagina(p, chiave) } }) { dati, _ ->
+            val continua = libreria()?.continua.orEmpty()
+            when (dati) {
+                is SchedaFilm -> {
+                    val id = dati.base.id
+                    SchermataFilm(dati, segni[chiave] ?: dati.base.visto, visioni.di(Cosa.Film(id))?.pos?.toInt() ?: continua.firstOrNull { it.film == id }?.punto ?: 0, gesti,
+                        extra[chiave] ?: Extra(), scarichi.elenco.firstOrNull { it.chiave == Cosa.Film(id).chiave }) { visto ->
+                        segna(listOf(chiave), listOf(JSONObject().put("film", id).put("visto", visto)), dati.base.titolo, visto)
+                    }
+                }
+                is SchedaSerie -> {
+                    val id = dati.base.id
+                    val segno = { e: Episodio -> "$chiave/${e.st}/${e.ep}" }
+                    SchermataSerie(dati, { st, ep -> continua.firstOrNull { it.serie == id && it.st == st && it.ep == ep }?.punto ?: 0 }, { segni[segno(it)] ?: it.visto }, gesti,
+                        extra[chiave] ?: Extra(), { e -> scarichi.elenco.firstOrNull { it.chiave == Cosa.Episodio(id, e.st, e.ep).chiave } }, scarichi.seguite[id] ?: 0,
+                        { assenti ->
+                            assenti.groupBy { it.st }.forEach { (st, eps) ->
+                                fai("lista_aggiungi", JSONObject().put("serie", id).put("st", st).put("episodi", JSONArray(eps.map { JSONObject().put("n", it.ep).put("titolo", it.titolo) })), getString(R.string.added))
                             }
-                            segna(episodi.map(segno), corpi, dati.base.titolo + if (episodi.size == 1) " " + sigla(episodi[0].st, episodi[0].ep) else "", visto)
-                        }
+                        }) { episodi, visto ->
+                        val corpi = episodi.groupBy { it.st }.map { (st, eps) -> JSONObject().put("serie", id).put("st", st).put("episodi", JSONArray(eps.map { it.ep })).put("visto", visto) }
+                        segna(episodi.map(segno), corpi, dati.base.titolo + if (episodi.size == 1) " " + sigla(episodi[0].st, episodi[0].ep) else "", visto)
                     }
+                }
+                is SchedaOnline -> {
+                    val x = extra[chiave] ?: Extra()
+                    SchermataOnline(dati, x.cast, x.trailer, x.dove, segni["lista/$chiave"] ?: dati.inLista, gesti, { dati.voce?.let { v -> lista(v, it, chiave) } }, ::apriUrl)
+                }
+                is SchedaPersona -> SchermataPersona(dati, ::indietro, ::vai)
+                is Calendario -> SchermataCalendario(dati, ::indietro, ::vai)
+                is Elenco -> SchermataDaRecuperare(dati.voci, ::indietro, ::vai) { v -> fai("lista_togli", JSONObject().put("ids", JSONArray(v.ids))) }
+                is JSONObject -> when (chiave) {
+                    "statistiche" -> SchermataStatistiche(dati, ::indietro) { fai("statistiche") }
+                    "raccolta" -> SchermataRaccolta(dati, ::indietro, { fai("raccogli") }, { gruppo ->
+                        val voci = gruppo.map { JSONObject().put("sorgente", it.testo("sorgente")).put("revisione", it.opt("revisione")) }
+                        if (voci.size > 1) fai("raccolta_conferma_gruppo", JSONObject().put("voci", JSONArray(voci))) else fai("raccolta_conferma", voci[0])
+                    }) { v -> fai("raccolta_ignora", JSONObject().put("sorgente", v.testo("sorgente")).put("revisione", v.opt("revisione"))) }
+                    "attivita" -> SchermataAttivita(dati, ::indietro)
+                    "notifiche" -> SchermataNotifiche(dati, ::indietro)
+                    "consigliati" -> SchermataConsigliati(dati, ::indietro, ::vai) { k -> fai("consigli_scarta", JSONObject().put("chiave", k)) }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
+        libreria()?.let { h -> (h.serie + h.anime).associate { it.id to it.titolo } }.orEmpty(), indietro,
+        { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarica(c, s.titolo, s.sotto, s.poster) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
+        { scarichi.togli(it.chiave) }, { gesti.segui(it, 0) })
+
+    @Composable
+    private fun Impostazioni(p: Pc) {
+        val chiave = "impostazioni"
+        val dati = (pagine[chiave] as? Lettura.Pronto)?.dati as? JSONObject
+        val lingua = resources.configuration.locales[0].language
+        preferenze   // rilegge gli interruttori dopo ogni cambio
+        SchermataImpostazioni(versioneApp(), p.indirizzo, scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
+            lingua = { l ->
+                prefs.edit().putString("lingua_interfaccia", l).apply()
+                SCRITTURE.launch { runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)) } }
+                recreate()
+            },
+            soloWifi = { scarichi.soloWifi = it; preferenze++ }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
+            indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
+            esci = {
+                CookieManager.getInstance().setCookie(p.indirizzo, "mc=; Max-Age=0; Path=/")
+                CookieManager.getInstance().flush()
+                pila.clear()
+                collega(p.indirizzo)
+            },
+            pc = { k, v -> dati?.put(k, v); preferenze++; fai("imposta", JSONObject().put("chiave", k).put("valore", v)) }))
     }
 
     @Composable
@@ -341,12 +532,18 @@ class AppActivity : ComponentActivity() {
                     repeat(80) { delay(attesa); riprova() }
                     sveglio = false
                 }
-                SchermataAssente(if (prefs.getString("mac", null) == null) null else ({ sveglia(); sveglio = true }), riprova, { chiediIndirizzo = true }, sveglio)
+                val pronti = scarichi.elenco.count { it.stato == Scaricato.Stato.PRONTO }
+                SchermataAssente(if (prefs.getString("mac", null) == null) null else ({ sveglia(); sveglio = true }), riprova, { chiediIndirizzo = true }, sveglio, if (pronti > 0) ({ vai("scaricati") }) else null)
             }
         }
     }
 
+    private class Elenco(val voci: List<DaRecuperare>)
+
     private companion object {
+        val SENZA_LETTURA = setOf("scaricati", "cerca")
+        /** Spazio da lasciare sempre libero sul telefono. */
+        const val RISERVA = 2_000_000_000L
         /** Sopravvive alla schermata: un segno messo un attimo prima di uscire deve arrivare al PC. */
         val SCRITTURE = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }

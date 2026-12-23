@@ -10,11 +10,11 @@ data class Azione(val st: Int, val ep: Int, val stVisuale: Int, val epVisuale: I
 data class Titolo(
     val id: String, val tipo: String, val titolo: String, val poster: String?, val sfondo: String?, val anno: String,
     val voto: String, val generi: List<String>, val trama: String, val visto: Boolean, val visti: Int, val totale: Int,
-    val pct: Int, val motivo: String, val online: Boolean, val tmdb: Long?, val azione: Azione?, val prossimo: Prossimo?,
+    val pct: Int, val motivo: String, val online: Boolean, val tmdb: Long?, val azione: Azione?, val prossimo: Prossimo?, val aggiunto: Double = 0.0, val voce: JSONObject? = null,
 ) {
     val film get() = tipo == "film"
-    /** Pagina web per i titoli che non sono sul PC. */
-    val percorsoOnline get() = tmdb?.let { "#/titolo/${if (film) "film" else "serie"}-$it" }
+    /** Con cosa si apre: la scheda della libreria o, se non è sul PC, quella online. */
+    val chiave: String? get() = if (!online) (if (film) "film/" else "serie/") + id else tmdb?.let { "titolo/${if (film) "film" else "serie"}-$it" }
 }
 
 data class Ripresa(
@@ -77,6 +77,7 @@ fun leggiTitolo(o: JSONObject): Titolo {
         trama = o.testo("trama"), visto = o.optBoolean("visto"), visti = o.intero("visti") ?: 0, totale = o.intero("totale") ?: 0,
         pct = o.percentuale("percentuale"), motivo = o.testo("motivo"), online = o.optBoolean("online") || o.testo("id").isEmpty(),
         tmdb = (o.opt("tmdb") as? Number)?.toLong(), azione = azione, prossimo = prossimo,
+        aggiunto = o.optDouble("aggiunto", 0.0), voce = o.optJSONObject("voce"),
     )
 }
 
@@ -156,14 +157,98 @@ data class Video(
 
 fun leggiVideo(o: JSONObject): Video {
     val flusso = o.testo("flusso")
-    if (!flusso.startsWith("/api/video/")) throw RispostaInattesa("flusso")
+    if (!flusso.startsWith("/api/video/") && !flusso.startsWith("/api/scarica?")) throw RispostaInattesa("flusso")
     fun tracce(k: String) = o.oggetti(k).map { Traccia(it.intero("indice") ?: -1, it.testo("nome"), it.testo("lingua"), it.testoONull("url")) }
     val p = o.optJSONObject("prossimo")
     return Video(
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = tracce("sottotitoli").filter { it.url != null },
-        segmenti = o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }.filter { it.fine > it.inizio },
+        segmenti = leggiSegmenti(o),
         prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it) } }, copertina = o.testoONull("copertina"),
     )
+}
+
+fun leggiSegmenti(o: JSONObject) = o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }.filter { it.fine > it.inizio }
+
+// ---------------------------------------------------------------- resto dell'app
+data class Dispositivo(val sessione: String, val nome: String, val app: String, val guarda: String)
+/** Un titolo in un elenco: se è sul PC [link] è «#/film/id» o «#/serie/id», altrimenti c'è [voce] per la lista. */
+data class Voce(val titolo: String, val anno: String, val tipo: String, val poster: String?, val sotto: String, val link: String?, val tmdb: Long?, val visto: Boolean, val inLista: Boolean, val voce: JSONObject?) {
+    val chiave get() = link?.let(::chiaveDaLink) ?: tmdb?.let { "titolo/${if (tipo == "film") "film" else "serie"}-$it" }
+}
+data class Persona(val id: Long, val nome: String, val sotto: String, val foto: String?)
+data class Saga(val nome: String, val hai: Int, val parti: List<Voce>)
+data class Ricerca(val persone: List<Persona>, val saghe: List<Saga>, val titoli: List<Voce>, val tmdb: Boolean)
+data class StagioneOnline(val n: Int, val nome: String, val episodi: Int, val anno: String)
+data class SchedaOnline(val base: Titolo, val riferimento: String, val durata: Int?, val link: String?, val visto: Boolean, val inLista: Boolean, val voce: JSONObject?, val stagioni: List<StagioneOnline>, val rete: String)
+data class SchedaPersona(val nome: String, val bio: String, val foto: String?, val nascita: String, val gruppi: List<Pair<String, List<Voce>>>)
+data class Uscita(val iso: String, val giorno: String, val quando: String, val serie: String, val id: String, val st: Int, val ep: Int, val titolo: String, val poster: String?)
+data class Calendario(val arrivo: List<Uscita>, val recenti: List<Uscita>, val prima: List<Triple<String, String, Int>>)
+data class DaRecuperare(val nome: String, val sotto: String, val poster: String?, val ids: List<String>, val episodi: String, val tipo: String, val tmdb: Long?)
+
+/** «#/film/a%20b» → «film/a b»: la chiave con cui l'app apre una scheda. */
+fun chiaveDaLink(link: String): String? = link.removePrefix("#/").let { l ->
+    val tipo = l.substringBefore('/'); val id = l.substringAfter('/', "")
+    if (tipo in listOf("film", "serie", "titolo") && id.isNotEmpty()) tipo + "/" + java.net.URLDecoder.decode(id.replace("+", "%2B"), "UTF-8") else null
+}
+
+fun leggiVoce(o: JSONObject): Voce {
+    val voce = o.optJSONObject("voce")
+    return Voce(o.testo("titolo"), o.testo("anno"), o.testo("tipo").ifEmpty { voce?.testo("tipo").orEmpty() }, o.testoONull("poster"), o.testo("ruolo"), o.testoONull("link"),
+        ((o.opt("tmdb") ?: voce?.opt("tmdb_id")) as? Number)?.toLong(), o.optBoolean("visto"), o.optBoolean("in_lista"), voce)
+}
+
+fun leggiRicerca(o: JSONObject) = Ricerca(
+    o.oggetti("persone").map { p -> Persona(p.optLong("id"), p.testo("nome"), p.testo("mestiere"), p.testoONull("foto")) },
+    o.oggetti("saghe").map { s -> Saga(s.testo("nome"), s.intero("hai") ?: 0, s.oggetti("parti").map(::leggiVoce)) }, o.oggetti("titoli").map(::leggiVoce), o.optBoolean("tmdb", true))
+
+fun leggiOnline(o: JSONObject, riferimento: String): SchedaOnline {
+    if (o.has("errore")) throw RispostaInattesa(o.testo("errore"))
+    return SchedaOnline(leggiTitolo(o), riferimento, o.intero("durata"), o.testoONull("link"), o.optBoolean("visto"), o.optBoolean("in_lista"), o.optJSONObject("voce"),
+        o.oggetti("stagioni").map { StagioneOnline(it.intero("n") ?: 0, it.testo("nome"), it.intero("episodi") ?: 0, it.testo("anno")) }, o.testo("rete"))
+}
+
+fun leggiPersona(o: JSONObject): SchedaPersona {
+    if (o.has("errore")) throw RispostaInattesa(o.testo("errore"))
+    return SchedaPersona(o.testo("nome"), o.testo("bio"), o.testoONull("foto"), listOf(o.testo("nascita"), o.testo("luogo")).filter { it.isNotEmpty() }.joinToString(" · "),
+        o.oggetti("gruppi").map { g -> g.testo("titolo") to g.oggetti("voci").map(::leggiVoce) })
+}
+
+fun leggiCast(o: JSONObject) = o.oggetti("cast").map { Persona(it.optLong("id"), it.testo("nome"), it.testo("ruolo"), it.testoONull("foto")) }
+
+fun leggiCalendario(o: JSONObject): Calendario {
+    fun uscite(k: String) = o.oggetti(k).map { Uscita(it.testo("iso"), it.testo("data"), it.testo("quando"), it.testo("serie"), it.testo("id"), it.intero("st") ?: 0, it.intero("ep") ?: 0, it.testo("titolo"), it.testoONull("poster")) }
+    return Calendario(uscite("arrivo"), uscite("recenti"), o.oggetti("mancanti_prima").map { Triple(it.testo("id"), it.testo("titolo"), it.intero("n") ?: 0) })
+}
+
+fun leggiDaRecuperare(o: JSONObject) = o.oggetti("voci").map { v ->
+    val ids = v.optJSONArray("ids"); val episodi = v.oggetti("episodi")
+    DaRecuperare(v.testo("nome"), v.testo("sotto"), v.testoONull("poster"), if (ids == null) emptyList() else (0 until ids.length()).map { ids.optString(it) },
+        episodi.joinToString(", ") { it.testo("testo") }, v.testo("tipo"), (v.opt("tmdb") as? Number)?.toLong())
+}
+
+/** Scelte di un elenco della libreria. */
+enum class Filtro { TUTTI, DA_INIZIARE, IN_VISIONE, VISTI }
+enum class Ordine { NOME, AGGIUNTI, VOTO, ANNO }
+
+fun filtra(titoli: List<Titolo>, filtro: Filtro, ordine: Ordine, genere: String?): List<Titolo> = titoli.filter { t ->
+    val finito = if (t.film) t.visto else t.totale > 0 && t.visti >= t.totale
+    val iniziato = !finito && (t.pct > 0 || t.visti > 0)
+    (genere == null || genere in t.generi) && when (filtro) { Filtro.TUTTI -> true; Filtro.VISTI -> finito; Filtro.IN_VISIONE -> iniziato; Filtro.DA_INIZIARE -> !finito && !iniziato }
+}.let { l -> when (ordine) {
+    Ordine.NOME -> l.sortedBy { semplice(it.titolo) }
+    Ordine.AGGIUNTI -> l.sortedByDescending { it.aggiunto }
+    Ordine.VOTO -> l.sortedByDescending { it.voto.toDoubleOrNull() ?: 0.0 }
+    Ordine.ANNO -> l.sortedByDescending { it.anno }
+} }
+
+/** Senza accenti e maiuscole: «Perché» si trova scrivendo «perche». */
+fun semplice(t: String): String = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(java.util.Locale.ROOT).trim()
+
+fun cercaNellaLibreria(home: Home, testo: String): List<Titolo> {
+    val parole = semplice(testo).split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (parole.isEmpty()) return emptyList()
+    return (home.serie + home.anime + home.film).filter { t -> semplice(t.titolo + " " + t.anno).let { x -> parole.all { it in x } } }
+        .sortedBy { !semplice(it.titolo).startsWith(parole[0]) }
 }

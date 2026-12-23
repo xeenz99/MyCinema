@@ -3643,30 +3643,6 @@ function esciSchermoIntero() {
     try { PLAYER.video.webkitExitFullscreen(); } catch (e) { /* Safari */ }
   }
 }
-// App Android: «Guarda» premuto in una schermata nativa apre #/guarda/film/<id>/<nome> oppure
-// #/guarda/serie/<id>/<stagione>/<episodio>/<nome>. Chiuso il video si torna alla schermata nativa.
-let SOLO_PLAYER = null;
-function videoDaApp(hash) {
-  const [tipo, id, ...resto] = hash.replace(/^#\/guarda\//, "").split("/").map(decodeURIComponent);
-  if (!id || tipo !== "film" && tipo !== "serie") return null;
-  const scheda = `#/${tipo}/${encodeURIComponent(id)}`;
-  if (tipo === "film") return { scheda, dati: { film: id }, nome: resto[0] || "" };
-  const [st, ep] = resto.map(Number);
-  return Number.isInteger(st) && Number.isInteger(ep) ? { scheda, dati: { serie: id, st, ep }, nome: resto[2] || "" } : null;
-}
-async function guardaDaApp() {
-  const v = videoDaApp(location.hash);
-  history.replaceState(null, "", v ? v.scheda : "#/home");
-  if (!v) return vai();
-  SOLO_PLAYER = v.scheda;
-  vai();
-  await apriPlayer(v.dati, v.nome);
-}
-function chiudiDaApp() {
-  const torna = SOLO_PLAYER && location.hash === SOLO_PLAYER;
-  SOLO_PLAYER = null;
-  if (torna) android("chiudi");
-}
 async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
   HOME_T = 0;
@@ -3679,7 +3655,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id
     && REVISIONE_ROTTA === rottaPrima && GENERAZIONE_PLAYER === playerPrima
     && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
-  const conferma = !SOLO_PLAYER && aggiornaScheda && (valida() || rotta().pagina === "home");   // la scheda nativa si rilegge da sola
+  const conferma = aggiornaScheda && (valida() || rotta().pagina === "home");
   stato.chiuso = true;
   android("playerAttivo", false);
   stato.sid = null;
@@ -3711,7 +3687,6 @@ async function chiudiPlayer(aggiornaScheda = true) {
   CHIUSURA_PLAYER = chiusura;
   const { terminata, aggiornata } = await chiusura.promessa;
   if (terminata && CHIUSURA_PLAYER === chiusura) CHIUSURA_PLAYER = null;
-  if (!PLAYER) chiudiDaApp();
   if (aggiornata && !PLAYER && valida()) {
     await paginaSerie(id, { silenziosa: true, valida: () => !PLAYER && valida() });
   } else if (aggiornata && !PLAYER && rotta().pagina === "home") {
@@ -3882,7 +3857,6 @@ function segnaMenu(voceAttiva) {
   });
 }
 async function vai({ ridisegna = false } = {}) {
-  if (location.hash.startsWith("#/guarda/")) return guardaDaApp();
   PAGINA_T = Date.now();
   clearInterval(timerHero);
   clearInterval(window.timerPagina);

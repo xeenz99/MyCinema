@@ -1,8 +1,6 @@
-"""Contract between the PC and the native Android app: same field names, same web route, same texts in both languages."""
+"""Contract between the PC and the native Android app: same field names, allowed actions, same texts in both languages."""
 import json
 import re
-import shutil
-import subprocess
 import sys
 import unittest
 import xml.etree.ElementTree as ET
@@ -14,7 +12,6 @@ sys.path.insert(0, str(ROOT))
 ANDROID = ROOT / "android" / "app" / "src"
 APP = ANDROID / "main" / "java" / "it" / "mycinema" / "app"
 ESEMPI = json.loads((ANDROID / "test" / "resources" / "pc.json").read_text(encoding="utf-8"))
-WEB = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
 SERVER = (ROOT / "core" / "ui_web.py").read_text(encoding="utf-8")
 PAGINE = (ROOT / "core" / "ui_web_pagine.py").read_text(encoding="utf-8")
 PLAYER = (ROOT / "core" / "player.py").read_text(encoding="utf-8")
@@ -69,36 +66,24 @@ class CampiDelPc(unittest.TestCase):
         self.assertEqual([k for k in sorted(letti) if f'"{k}"' not in SERVER + PAGINE + PLAYER and f"{k}=" not in SERVER + PAGINE + PLAYER], [])
 
 
-class PassaggioAlleWeb(unittest.TestCase):
-    def test_guarda_apre_il_video_giusto(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("Node.js non disponibile")
-        funzione = WEB[WEB.index("function videoDaApp("):WEB.index("async function guardaDaApp(")]
-        casi = ["#/guarda/film/ilfaro/Il%20faro%2F2", "#/guarda/serie/a%2Fb/1/13/Drago%20S01E13", "#/guarda/film/", "#/guarda/serie/x/uno/2", "#/guarda/altro/x"]
-        r = subprocess.run([node, "-e", funzione + f"console.log(JSON.stringify({json.dumps(casi)}.map(videoDaApp)))"],
-                           capture_output=True, text=True, encoding="utf-8", timeout=20)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), [
-            {"scheda": "#/film/ilfaro", "dati": {"film": "ilfaro"}, "nome": "Il faro/2"},
-            {"scheda": "#/serie/a%2Fb", "dati": {"serie": "a/b", "st": 1, "ep": 13}, "nome": "Drago S01E13"}, None, None, None])
-
-    def test_le_pagine_aperte_dall_app_esistono(self):
-        testo = "".join(f.read_text(encoding="utf-8") for f in APP.glob("*.kt"))
-        pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        nomi = set(re.findall(r'"#/(\w+)', testo))
-        self.assertIn("impostazioni", nomi)
-        interne = {"home", "film", "serie", "elenco", "cerca", "guarda"}
-        self.assertEqual([n for n in sorted(nomi - interne) if f"P.{n} = " not in pagine], [])
-
-    def test_la_posizione_si_salva_prima_di_chiudere(self):
-        corpo = WEB[WEB.index("async function chiudiPlayer("):]
-        self.assertLess(corpo.index("await chiusura.promessa"), corpo.index("chiudiDaApp()"))
-
-    def test_solo_la_schermata_nativa_si_apre_da_fuori(self):
+class AppTuttaNativa(unittest.TestCase):
+    def test_niente_pagine_web_e_solo_la_prima_schermata_aperta_da_fuori(self):
         ns = "{http://schemas.android.com/apk/res/android}"
         attivita = {a.get(ns + "name"): a for a in ET.parse(ANDROID / "main" / "AndroidManifest.xml").getroot().iter("activity")}
-        self.assertEqual({n: a.get(ns + "exported") for n, a in attivita.items()}, {".AppActivity": "true", ".MainActivity": "false", ".PlayerActivity": "false"})
+        self.assertEqual({n: a.get(ns + "exported") for n, a in attivita.items()}, {".AppActivity": "true", ".PlayerActivity": "false"})
+        codice = "".join(f.read_text(encoding="utf-8") for f in (*APP.glob("*.kt"), *APP.glob("*.java")))
+        self.assertNotIn("WebView(", codice)
+
+    def test_ogni_pagina_e_azione_esiste_sul_pc_ed_e_permessa_dal_telefono(self):
+        from core.ui_web_pagine import Pagine
+        codice = (APP / "AppActivity.kt").read_text(encoding="utf-8")
+        azioni = set(re.findall(r'(?:p\.fai|\bfai)\((?:if \(aggiungi\) )?"(\w+)"', codice)) | {"lista_togli"}
+        self.assertGreater(len(azioni), 7)
+        self.assertEqual([a for a in sorted(azioni) if a not in Pagine.DAL_TELEFONO or not hasattr(Pagine, "a_" + a)], [])
+        chiavi = set(re.findall(r'g\.pc\("(\w+)"', (APP / "Pagine.kt").read_text(encoding="utf-8")))
+        self.assertTrue(chiavi and chiavi <= Pagine.IMPOSTA_DAL_TELEFONO, chiavi)
+        pagine = set(re.findall(r'p\.pagina\("(\w+)"', codice)) | {"statistiche", "raccolta", "attivita", "notifiche", "consigliati", "impostazioni"}
+        self.assertEqual([p for p in sorted(pagine) if not hasattr(Pagine, "p_" + p)], [])
 
 
 class TestiNelleDueLingue(unittest.TestCase):

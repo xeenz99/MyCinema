@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,13 +77,22 @@ import androidx.compose.ui.unit.sp
 /** Cosa può chiedere una schermata. Le schermate non conoscono né la rete né la navigazione. */
 class Gesti(
     val apri: (Titolo) -> Unit = {},
-    /** Pagina ancora web, per esempio «#/uscite». */
-    val web: (String) -> Unit = {},
+    /** Un'altra schermata, con la sua chiave: «film/id», «titolo/serie-12», «persona/5», «calendario», «serie_tv»… */
+    val vai: (String) -> Unit = {},
     /** Il punto di ripresa lo decide il PC, che conosce anche gli altri dispositivi. */
     val guardaFilm: (id: String, nome: String) -> Unit = { _, _ -> },
     val guardaEpisodio: (serie: String, st: Int, ep: Int, nome: String) -> Unit = { _, _, _, _ -> },
     val indietro: () -> Unit = {},
+    val scarica: (Cosa, titolo: String, sotto: String, poster: String?) -> Unit = { _, _, _, _ -> },
+    val scaricati: () -> Unit = {},
+    /** Quanti episodi di una serie tenere pronti sul telefono; 0 per smettere. */
+    val segui: (serie: String, quanti: Int) -> Unit = { _, _ -> },
+    val guardaSu: (Cosa) -> Unit = {},
+    val url: (String) -> Unit = {},
 )
+
+/** Ciò che arriva dopo la scheda, da internet. */
+data class Extra(val cast: List<Persona> = emptyList(), val trailer: String? = null, val dove: List<String> = emptyList())
 
 private val bordoPagina = 16.dp
 
@@ -104,15 +112,15 @@ fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Bool
             }
         }
         scopri?.let { s ->
-            filaTitoli("consigliati", R.string.for_you, s.consigliati, gesti, "#/consigliati")
+            filaTitoli("consigliati", R.string.for_you, s.consigliati, gesti, "consigliati")
             filaTitoli("online", R.string.popular_online, s.online, gesti)
             filaTitoli("libreria", R.string.popular_library, s.libreria, gesti)
         }
-        filaTitoli("uscita", R.string.coming_soon, home.uscita, gesti, "#/uscite")
+        filaTitoli("uscita", R.string.coming_soon, home.uscita, gesti, "calendario")
         filaTitoli("nuovi", R.string.just_added, home.nuovi, gesti)
-        filaTitoli("serie", R.string.series, home.serie, gesti, "#/elenco/serie")
-        filaTitoli("anime", R.string.anime, home.anime, gesti, "#/elenco/anime")
-        filaTitoli("film", R.string.movies, home.film, gesti, "#/elenco/film")
+        filaTitoli("serie", R.string.series, home.serie, gesti, "tab/serie")
+        filaTitoli("anime", R.string.anime, home.anime, gesti, "tab/anime")
+        filaTitoli("film", R.string.movies, home.film, gesti, "tab/film")
         if (home.vuota) item(key = "vuota") { Messaggio(stringResource(R.string.library_empty), stringResource(R.string.library_setup_help)) }
     }
 }
@@ -120,7 +128,7 @@ fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Bool
 private fun androidx.compose.foundation.lazy.LazyListScope.filaTitoli(chiave: String, nome: Int, titoli: List<Titolo>, gesti: Gesti, tutti: String? = null) {
     if (titoli.isEmpty()) return
     item(key = chiave) {
-        Fila(stringResource(nome), tutti?.let { { gesti.web(it) } }) {
+        Fila(stringResource(nome), tutti?.let { { gesti.vai(it) } }) {
             items(titoli.take(30), contentType = { "titolo" }) { t -> SchedaTitolo(t, inUscita = chiave == "uscita") { gesti.apri(t) } }
         }
     }
@@ -227,8 +235,8 @@ private fun SchedaRipresa(r: Ripresa, gesti: Gesti) {
 }
 
 @Composable
-fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, premi: () -> Unit) {
-    Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = premi)) {
+fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, larga: Boolean = false, premi: () -> Unit) {
+    Column((if (larga) Modifier.fillMaxWidth() else Modifier.width(124.dp)).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = premi)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
             Copertina(t.poster, t.titolo, Modifier.fillMaxSize())
             if (t.visto || t.totale > 0 && t.visti >= t.totale) Etichetta(stringResource(R.string.watched), Colori.ok, Modifier.align(Alignment.TopStart).padding(6.dp), Color.Black)
@@ -244,7 +252,7 @@ fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, premi: () -> Unit) {
 
 // ---------------------------------------------------------------- schede
 @Composable
-private fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Composable () -> Unit) {
+fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Composable () -> Unit) {
     var estesa by rememberSaveable(t.id) { mutableStateOf(false) }
     Box {
         Copertina(t.sfondo ?: t.poster, t.titolo, Modifier.fillMaxWidth().height(320.dp), conTitolo = false)
@@ -267,23 +275,27 @@ private fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azi
 }
 
 @Composable
-fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, segna: (Boolean) -> Unit) {
+fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra: Extra = Extra(), scarico: Scaricato? = null, segna: (Boolean) -> Unit) {
+    val cosa = Cosa.Film(f.base.id)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             TestaScheda(f.base, stringResource(R.string.movies) + if (visto) " · " + stringResource(R.string.watched) else "", f.durata, gesti) {
                 Pulsante(if (punto > 0) stringResource(R.string.resume_at, orologio(punto)) else stringResource(R.string.watch), R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.guardaFilm(f.base.id, f.base.titolo) }
                 Riga {
                     Pulsante(stringResource(if (visto) R.string.watched else R.string.mark_watched), R.drawable.ic_spunta, modifier = Modifier.weight(1f)) { segna(!visto) }
-                    PulsanteAltro { gesti.web("#/film/" + android.net.Uri.encode(f.base.id)) }
+                    PulsanteScarica(scarico, gesti) { gesti.scarica(cosa, f.base.titolo, f.base.anno, f.base.poster) }
+                    TondoIcona(R.drawable.ic_serie, stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
                 }
+                extra.trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { gesti.url(it) } }
             }
         }
+        item { Dove(extra.dove) }
         if (f.parti.isNotEmpty()) item {
             Column {
                 Fila(f.saga.orEmpty()) {
                     items(f.parti) { p ->
                         Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).then(
-                            if (p.questo || p.tmdb == null) Modifier else Modifier.clickable(role = Role.Button) { gesti.web("#/titolo/film-${p.tmdb}") })) {
+                            if (p.questo || p.tmdb == null) Modifier else Modifier.clickable(role = Role.Button) { gesti.vai("titolo/film-${p.tmdb}") })) {
                             Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
                                 Copertina(p.poster, p.titolo, Modifier.fillMaxSize())
                                 val spento = !p.hai && !p.visto && !p.questo
@@ -301,20 +313,30 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, segna
                 Text(stringResource(R.string.saga_of, f.parti.count { it.hai || it.questo }, f.parti.size), Modifier.padding(horizontal = bordoPagina, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
             }
         }
+        if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item { FilaPersone(extra.cast, gesti.vai) } }
     }
 }
 
 @Composable
-private fun PulsanteAltro(premi: () -> Unit) {
-    val nome = stringResource(R.string.more_options) + ": " + stringResource(R.string.more_options_help)
+private fun TondoIcona(icona: Int, nome: String, colore: Color = Colori.testo, premi: () -> Unit) =
     Box(Modifier.size(48.dp).clip(CircleShape).background(Colori.vetro).border(1.dp, Colori.bordo, CircleShape)
         .clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }, Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_altro), null, Modifier.size(22.dp), tint = Colori.testo)
+        Icon(painterResource(icona), null, Modifier.size(22.dp), tint = colore)
+    }
+
+@Composable
+private fun PulsanteScarica(s: Scaricato?, gesti: Gesti, scarica: () -> Unit) = when (s?.stato) {
+    null, Scaricato.Stato.FALLITO -> TondoIcona(R.drawable.ic_scarica, stringResource(R.string.download), premi = scarica)
+    Scaricato.Stato.PRONTO -> TondoIcona(R.drawable.ic_scarica, stringResource(R.string.on_phone), Colori.ok, gesti.scaricati)
+    else -> Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.downloads), onClick = gesti.scaricati), Alignment.Center) {
+        CircularProgressIndicator({ (s.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.size(38.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 3.dp)
+        Text(s.percentuale.toString(), color = Colori.testo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Episodio) -> Boolean, gesti: Gesti, segna: (List<Episodio>, Boolean) -> Unit) {
+fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Episodio) -> Boolean, gesti: Gesti, extra: Extra = Extra(), scarico: (Episodio) -> Scaricato? = { null }, pronti: Int = 0,
+                   mancanti: ((List<Episodio>) -> Unit)? = null, segna: (List<Episodio>, Boolean) -> Unit) {
     val iniziale = s.daVedere?.st?.takeIf { st -> s.stagioni.any { it.n == st } } ?: s.stagioni.firstOrNull()?.n ?: 0
     var scelta by rememberSaveable(s.base.id) { mutableIntStateOf(iniziale) }
     val stagione = s.stagioni.firstOrNull { it.n == scelta } ?: s.stagioni.firstOrNull()
@@ -330,10 +352,16 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                 }
                 Riga {
                     if (!s.archiviata && usciti.isNotEmpty()) Pulsante(stringResource(if (tuttaVista) R.string.unmark_season else R.string.mark_season), R.drawable.ic_spunta, modifier = Modifier.weight(1f)) { segna(usciti, !tuttaVista) }
-                    PulsanteAltro { gesti.web("#/serie/" + android.net.Uri.encode(s.base.id)) }
+                    s.daVedere?.let { d -> TondoIcona(R.drawable.ic_serie, stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
+                }
+                extra.trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { gesti.url(it) } }
+                if (!s.archiviata && s.daVedere != null) Pulsante(if (pronti > 0) stringResource(R.string.keep_ready_on, pronti) else stringResource(R.string.keep_ready), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth()) {
+                    // Un tocco alla volta: 1, 3, 5 episodi, poi di nuovo spento.
+                    gesti.segui(s.base.id, when (pronti) { 0 -> 1; 1 -> 3; 3 -> 5; else -> 0 })
                 }
             }
         }
+        item(key = "dove") { Dove(extra.dove) }
         item(key = "stagioni") {
             LazyRow(Modifier.padding(top = 20.dp, bottom = 6.dp), contentPadding = PaddingValues(horizontal = bordoPagina), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(s.stagioni, key = { it.n }) { st ->
@@ -347,7 +375,10 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                 }
             }
         }
-        items(stagione?.episodi.orEmpty(), key = { "${it.st}x${it.ep}" }) { e -> RigaEpisodio(e, visto(e), s, gesti, segna) }
+        items(stagione?.episodi.orEmpty(), key = { "${it.st}x${it.ep}" }) { e -> RigaEpisodio(e, visto(e), s, gesti, scarico(e), segna) }
+        val assenti = usciti.filter { !it.hai && !visto(it) }
+        if (mancanti != null && assenti.isNotEmpty()) item(key = "mancanti") { Pulsante(stringResource(R.string.add_missing, assenti.size), modifier = Modifier.fillMaxWidth().padding(horizontal = bordoPagina, vertical = 10.dp)) { mancanti(assenti) } }
+        if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item(key = "cast") { FilaPersone(extra.cast, gesti.vai) } }
     }
 }
 
@@ -355,7 +386,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
 private fun nomeStagione(n: Int) = if (n == 0) stringResource(R.string.specials) else stringResource(R.string.season, n)
 
 @Composable
-private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Gesti, segna: (List<Episodio>, Boolean) -> Unit) {
+private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Gesti, scarico: Scaricato?, segna: (List<Episodio>, Boolean) -> Unit) {
     val nome = e.titolo.ifEmpty { stringResource(R.string.episode, e.n) }
     val giocabile = e.hai && !s.archiviata
     Row(Modifier.fillMaxWidth().then(if (giocabile) Modifier.clickable(role = Role.Button) { gesti.guardaEpisodio(s.base.id, e.st, e.ep, s.base.titolo) } else Modifier)
@@ -378,6 +409,16 @@ private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Ges
             }
             if (stato.isNotEmpty()) Text(stato, color = if (e.arrivo) Colori.stella else Colori.debole, fontSize = 13.sp)
             if (e.trama.isNotEmpty() && e.hai) Text(e.trama, color = Colori.debole, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (giocabile) when (scarico?.stato) {
+            null, Scaricato.Stato.FALLITO -> {
+                val azione = stringResource(R.string.download) + ", " + nome
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { gesti.scarica(Cosa.Episodio(s.base.id, e.st, e.ep), s.base.titolo, sigla(s.stagioni.firstOrNull { x -> e in x.episodi }?.n ?: e.st, e.n) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster) }.semantics { contentDescription = azione }, Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_scarica), null, Modifier.size(20.dp), tint = Colori.debole)
+                }
+            }
+            Scaricato.Stato.PRONTO -> Icon(painterResource(R.drawable.ic_scarica), stringResource(R.string.on_phone), Modifier.padding(10.dp).size(20.dp), tint = Colori.ok)
+            else -> CircularProgressIndicator({ (scarico.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.padding(8.dp).size(24.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 2.5.dp)
         }
         if (!s.archiviata && !e.arrivo) {
             val azione = stringResource(if (visto) R.string.mark_unwatched else R.string.mark_watched) + ", " + nome
@@ -406,7 +447,7 @@ fun Messaggio(titolo: String, testo: String, azioni: @Composable () -> Unit = {}
     }
 
 @Composable
-fun SchermataAssente(sveglia: (() -> Unit)?, riprova: () -> Unit, indirizzo: () -> Unit, attesa: Boolean = false) =
+fun SchermataAssente(sveglia: (() -> Unit)?, riprova: () -> Unit, indirizzo: () -> Unit, attesa: Boolean = false, scaricati: (() -> Unit)? = null) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.Center) {
         Messaggio(stringResource(R.string.offline_title), stringResource(R.string.offline_help)) {
             if (attesa) {
@@ -414,6 +455,7 @@ fun SchermataAssente(sveglia: (() -> Unit)?, riprova: () -> Unit, indirizzo: () 
                 Text(stringResource(R.string.waking), color = Colori.tenue, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
             if (sveglia != null && !attesa) Pulsante(stringResource(R.string.wake), principale = true, modifier = Modifier.fillMaxWidth(), premi = sveglia)
+            if (scaricati != null) { Text(stringResource(R.string.offline_home), color = Colori.tenue, fontSize = 14.sp, textAlign = TextAlign.Center); Pulsante(stringResource(R.string.downloads), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth(), premi = scaricati) }
             Pulsante(stringResource(R.string.retry), principale = sveglia == null, modifier = Modifier.fillMaxWidth(), premi = riprova)
             Pulsante(stringResource(R.string.change_address), modifier = Modifier.fillMaxWidth(), premi = indirizzo)
         }
@@ -448,43 +490,42 @@ fun SchermataModulo(titolo: String, testo: String, campo: String, pulsante: Stri
 
 // ---------------------------------------------------------------- menu
 @Composable
-fun BarraAlta(stato: LazyListState, web: (String) -> Unit) {
+fun BarraAlta(stato: LazyListState, notifiche: Int, vai: (String) -> Unit) {
     // Sopra la vetrina è trasparente; scorrendo diventa piena, così non si confonde con le copertine.
     val scorsa by remember(stato) { derivedStateOf { stato.firstVisibleItemIndex > 0 || stato.firstVisibleItemScrollOffset > 300 } }
     val fondo by animateColorAsState(Colori.fondo.copy(alpha = if (scorsa) .97f else 0f), label = "barra")
     Row(Modifier.fillMaxWidth().background(fondo).statusBarsPadding().padding(start = bordoPagina, end = 8.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-    Text("MyCinema", Modifier.weight(1f), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-    PulsanteIcona(R.drawable.ic_cerca, stringResource(R.string.search)) { web("#/cerca") }
-    }
-}
-
-@Composable
-fun MenuBasso(web: (String) -> Unit, altro: () -> Unit) = Row(Modifier.fillMaxWidth().background(Color(0xFF0E0E15)).navigationBarsPadding().padding(horizontal = 4.dp)) {
-    val voce: @Composable (Painter, Int, Boolean, () -> Unit) -> Unit = { icona, nome, attiva, premi ->
-        val colore = if (attiva) Colori.accento else Colori.debole
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab, onClick = premi).semantics { selected = attiva }.heightIn(min = 58.dp).padding(top = 9.dp, bottom = 7.dp),
-            Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
-            Icon(icona, null, Modifier.size(23.dp), tint = colore)
-            Text(stringResource(nome), color = colore, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("MyCinema", Modifier.weight(1f), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        PulsanteIcona(R.drawable.ic_cerca, stringResource(R.string.search)) { vai("cerca") }
+        Box {
+            PulsanteIcona(R.drawable.ic_campana, stringResource(R.string.notifications) + if (notifiche > 0) ", $notifiche" else "") { vai("notifiche") }
+            if (notifiche > 0) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(10.dp).clip(CircleShape).background(Colori.accento2))
         }
     }
-    voce(painterResource(R.drawable.ic_home), R.string.home, true) {}
-    voce(painterResource(R.drawable.ic_serie), R.string.series, false) { web("#/elenco/serie") }
-    voce(painterResource(R.drawable.ic_anime), R.string.anime, false) { web("#/elenco/anime") }
-    voce(painterResource(R.drawable.ic_film), R.string.movies, false) { web("#/elenco/film") }
-    voce(painterResource(R.drawable.ic_altro), R.string.more, false, altro)
 }
 
-/** Le voci del menu «Altro» della web app che servono sul telefono. */
-val VOCI_ALTRO = listOf(R.string.calendar to "#/uscite", R.string.catch_up to "#/da_recuperare", R.string.for_you to "#/consigliati",
-    R.string.streaming to "#/streaming", R.string.phone_copy to "#/telefono", R.string.collection to "#/raccolta",
-    R.string.statistics to "#/statistiche", R.string.activity to "#/attivita", R.string.settings to "#/impostazioni")
+enum class Scheda(val nome: Int, val icona: Int) {
+    HOME(R.string.home, R.drawable.ic_home), SERIE(R.string.series, R.drawable.ic_serie), ANIME(R.string.anime, R.drawable.ic_anime),
+    FILM(R.string.movies, R.drawable.ic_film), ALTRO(R.string.more, R.drawable.ic_altro)
+}
 
 @Composable
-fun ElencoAltro(web: (String) -> Unit, indirizzo: () -> Unit) = Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp).verticalScroll(rememberScrollState())) {
-    val riga: @Composable (Int, () -> Unit) -> Unit = { nome, premi ->
-        Text(stringResource(nome), Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = premi).padding(horizontal = 24.dp, vertical = 15.dp), color = Colori.testo, fontSize = 17.sp)
+fun MenuBasso(attiva: Scheda, scegli: (Scheda) -> Unit) = Row(Modifier.fillMaxWidth().background(Color(0xFF0E0E15)).navigationBarsPadding().padding(horizontal = 4.dp)) {
+    Scheda.entries.forEach { s ->
+        val colore = if (s == attiva) Colori.accento else Colori.debole
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { scegli(s) }.semantics { selected = s == attiva }.heightIn(min = 58.dp).padding(top = 9.dp, bottom = 7.dp),
+            Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
+            Icon(painterResource(s.icona), null, Modifier.size(23.dp), tint = colore)
+            Text(stringResource(s.nome), color = colore, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
-    VOCI_ALTRO.forEach { (nome, percorso) -> riga(nome) { web(percorso) } }
-    riga(R.string.change_address, indirizzo)
+}
+
+val VOCI_ALTRO = listOf(Triple(R.string.downloads, R.drawable.ic_scarica, "scaricati"), Triple(R.string.calendar, R.drawable.ic_calendario, "calendario"), Triple(R.string.catch_up, R.drawable.ic_lista, "recuperare"),
+    Triple(R.string.for_you, R.drawable.ic_stella, "consigliati"), Triple(R.string.statistics, R.drawable.ic_grafico, "statistiche"), Triple(R.string.collection, R.drawable.ic_raccolta, "raccolta"),
+    Triple(R.string.activity, R.drawable.ic_attivita, "attivita"), Triple(R.string.notifications, R.drawable.ic_campana, "notifiche"), Triple(R.string.settings, R.drawable.ic_ingranaggio, "impostazioni"))
+
+@Composable
+fun SchermataAltro(vai: (String) -> Unit) = PaginaElenco(stringResource(R.string.more), null) {
+    items(VOCI_ALTRO) { (nome, icona, chiave) -> RigaAzione(stringResource(nome), icona = icona) { vai(chiave) } }
 }

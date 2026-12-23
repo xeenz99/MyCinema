@@ -27,7 +27,7 @@ class DatiTest {
         assertEquals(2899, h.continua[0].punto)
         assertEquals(listOf(1, 13, 2, 1), h.continua[2].run { listOf(st, ep, stVisuale, epVisuale) })
         assertTrue(h.evidenza[2].online)
-        assertEquals("#/titolo/film-99", h.evidenza[2].percorsoOnline)
+        assertEquals("titolo/film-99", h.evidenza[2].chiave)
         assertEquals(2, h.uscita[0].prossimo!!.st)
     }
 
@@ -40,7 +40,7 @@ class DatiTest {
     @Test fun consigliatiSenzaIdSiApronoOnline() {
         val c = leggiScopri(Esempi.di("scopri")).consigliati.single()
         assertTrue(c.online); assertTrue(c.film)
-        assertEquals("#/titolo/film-7", c.percorsoOnline)
+        assertEquals("titolo/film-7", c.chiave)
     }
 
     @Test fun serieDivisaSiMostraInUnModoESiGuardaNellAltro() {
@@ -73,11 +73,28 @@ class DatiTest {
         assertEquals(1, Sveglia.destinazioni("https://pc.example.ts.net/").size)
     }
 
-    @Test fun indirizzoEPagineWeb() {
-        assertEquals("http://192.168.1.10:47672/", MainActivity.normalizza("192.168.1.10"))
-        fun p(v: String) = MainActivity.percorso(android.content.Intent().putExtra(MainActivity.EXTRA_PERCORSO, v))
-        assertEquals("#/uscite", p("#/uscite"))
-        for (v in listOf("https://altro.test/", "javascript:alert(1)", "//altro.test", "")) assertEquals("", p(v))
-        assertFalse(MainActivity.percorso(null).isNotEmpty())
+    @Test fun indirizzi() {
+        assertEquals("http://192.168.1.10:47672/", normalizzaIndirizzo(" 192.168.1.10 "))
+        assertEquals("http://192.168.1.10:9000/", normalizzaIndirizzo("http://192.168.1.10:9000///"))
+        assertEquals("https://pc.example.ts.net/", normalizzaIndirizzo("https://pc.example.ts.net"))
+        for (v in listOf("", "ftp://x", "http://", "http://a@b.test", "file:///x", "a b")) assertNull(v, normalizzaIndirizzo(v))
+    }
+
+    @Test fun chiavi() {
+        assertEquals("film/a b", chiaveDaLink("#/film/a%20b"))
+        assertEquals("titolo/serie-9", chiaveDaLink("#/titolo/serie-9"))
+        assertNull(chiaveDaLink("https://altro.test/"))
+        for (c in listOf(Cosa.Film("x"), Cosa.Episodio("y", 1, 13))) assertEquals(c, Cosa.da(c.chiave))
+        for (v in listOf(null, "", "film/", "serie/x/1", "serie/x/uno/2", "altro/x")) assertNull(v, Cosa.da(v))
+    }
+
+    @Test fun elenchiERicerca() {
+        val h = Esempi.home
+        val tutti = h.serie + h.anime + h.film
+        assertEquals(listOf("rotaie", "laserra"), filtra(tutti, Filtro.VISTI, Ordine.NOME, null).map { it.id }.sortedDescending())
+        assertEquals(listOf("drago", "nebbia"), filtra(tutti, Filtro.IN_VISIONE, Ordine.VOTO, null).map { it.id })
+        assertEquals(listOf("nebbia", "laserra"), filtra(tutti, Filtro.TUTTI, Ordine.ANNO, "Dramma").map { it.id })
+        assertEquals(listOf("nebbia"), cercaNellaLibreria(h, "CITTA neb").map { it.id })
+        assertEquals(emptyList<Titolo>(), cercaNellaLibreria(h, "  "))
     }
 }

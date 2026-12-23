@@ -513,6 +513,34 @@ class Conversione:
             self.piano["copia_video"] = False
         self.modi = self.modi[1:]
 
+    def elenco_completo(self, indirizzo):
+        """Per i lettori che sanno usare i sottotitoli dentro HLS: video e tracce di testo insieme."""
+        def pulito(testo):
+            return re.sub(r'["\r\n]', "", str(testo or ""))
+        righe = ["#EXTM3U", "#EXT-X-VERSION:3"]
+        for s in self.info.get("sottotitoli") or []:
+            if s["indice"] in self.piano["sottotitoli"]:
+                nome = pulito(s.get("titolo") or s.get("lingua") or f"Traccia {s['indice']}") + (" · Forzati" if s.get("forzati") else "")
+                lingua = f',LANGUAGE="{pulito(s["lingua"])}"' if s.get("lingua") else ""
+                righe.append(f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="{s["indice"]}: {nome}"{lingua},DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,URI="{indirizzo("t%d" % s["indice"])}"')
+        gruppo = ',SUBTITLES="s"' if len(righe) > 2 else ""
+        return "\n".join([*righe, f"#EXT-X-STREAM-INF:BANDWIDTH=40000000{gruppo}", indirizzo(None), ""])
+
+    def testo_del_pezzo(self, indice, n):
+        """Le battute di un pezzo, quando il video è arrivato fin lì. Non sposta mai FFmpeg: decide solo chi chiede il video."""
+        fine = time.monotonic() + ATTESA
+        while not self.chiusa and time.monotonic() < fine:
+            with self.blocco:
+                if self._finito(n):
+                    break
+            time.sleep(.1)
+        da, a = self.tagli[n], self.tagli[n + 1]
+        def secondi(t):
+            return sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.split(":"))))
+        blocchi = self.sottotitoli(indice).split("\n\n")[1:] if not self.chiusa else []
+        buoni = [b for b in blocchi if "-->" in b and secondi(b.split(" ")[0]) < a and secondi(b.split("--> ")[1].split()[0]) > da]
+        return f"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{int(SCARTO * 90000)},LOCAL:00:00:00.000\n\n" + "\n\n".join(buoni) + "\n"
+
     def sottotitoli(self, indice):
         """Le battute lette finora di una traccia: arrivano insieme al video, chi le mostra le richiede ogni tanto."""
         battute = {}

@@ -291,28 +291,23 @@ class Dati:
         pos = self._ripresa_di(voce)
         return str(pos) if pos or riprese.di(voce) else ""
 
-    def annota_punto(self, corpo, pos, durata):
+    def annota_punto(self, corpo, pos, durata, fine=False, fermo=False):
         """Dal player del PC e della web app, mentre si guarda e alla chiusura."""
         from core import riprese
         voce = self._voce_ripresa({k: int(v) if k in ("st", "ep") else v for k, v in corpo.items()})
-        if voce:
-            riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time())], "MyCinema")
+        if not voce:
+            return
+        if fermo:   # già annotato: vale solo se nel frattempo nessun altro è andato avanti
+            nota = riprese.di(voce)
+            accettate = [nota] if nota and nota.get("dispositivo") == "MyCinema" else []
+        else:
+            accettate = riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time())], "MyCinema")
+        if fine:
+            self._dopo_visione(accettate, True)
 
-    def posizioni(self, corpo):
-        """Avanzamenti da un'app nativa, anche vecchi di giorni se era senza rete. Risponde con lo stato aggiornato."""
+    def _dopo_visione(self, accettate, chiuso):
+        """Un titolo finito diventa visto; a video chiuso lo sa anche Jellyfin, se c'è."""
         from core import profili, riprese, visti
-        ora = time.time()
-        scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
-        dispositivo = str(corpo.get("dispositivo") or "app")[:60]
-        voci = []
-        for v in (corpo.get("voci") or [])[:200]:
-            if not isinstance(v, dict):
-                continue
-            quale, pos, durata, quando = self._voce_ripresa(v), _numero(v.get("pos")), _numero(v.get("durata")), _numero(v.get("quando"))
-            if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
-                voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True))
-        riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
-        accettate = riprese.registra(voci, dispositivo)
         contesto = profili.contesto_attivo()
 
         def aggiorna():
@@ -327,8 +322,25 @@ class Dati:
         if finiti:
             visti.rifletti(finiti, True)
             aggiorna()
-        if corpo.get("aperto") is not True:   # durante la visione basta il registro: Jellyfin si aggiorna alla fine
+        if chiuso:   # durante la visione basta il registro: Jellyfin si aggiorna alla fine
             riprese.rifletti_su_jellyfin(accettate)
+
+    def posizioni(self, corpo):
+        """Avanzamenti da un'app nativa, anche vecchi di giorni se era senza rete. Risponde con lo stato aggiornato."""
+        from core import riprese
+        ora = time.time()
+        scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
+        dispositivo = str(corpo.get("dispositivo") or "app")[:60]
+        voci = []
+        for v in (corpo.get("voci") or [])[:200]:
+            if not isinstance(v, dict):
+                continue
+            quale, pos, durata, quando = self._voce_ripresa(v), _numero(v.get("pos")), _numero(v.get("durata")), _numero(v.get("quando"))
+            if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
+                voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True))
+        riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
+        accettate = riprese.registra(voci, dispositivo)
+        self._dopo_visione(accettate, corpo.get("aperto") is not True)
         return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
 
     def riproduci(self, corpo, dispositivo):
@@ -1427,6 +1439,13 @@ class Server:
         except Exception:
             logging.debug("avviso per la TV", exc_info=True)
 
+    def motore_mycinema(self):
+        """Chi prepara i video: MyCinema se è stato scelto, o se Jellyfin non c'è o è spento."""
+        from core import controllo_file, streaming
+        if not controllo_file._strumento("ffmpeg"):
+            return False
+        return bool(impostazioni.carica().get("motore_mycinema")) or not streaming.token_disponibile() or not streaming.in_esecuzione()
+
     def _gestore_player(self):
         # La creazione è serializzata: due richieste simultanee non avviano due thread cleanup.
         with self._player_lock:
@@ -1481,10 +1500,12 @@ class Server:
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
                 if arg("taglio"):
-                    return self._ritagliato(corpo, dispositivo, arg)
+                    return self._con_mycinema(corpo, dispositivo, arg)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
                 if pronto:
                     return self._manda(200, pronto)
+                if server.motore_mycinema():
+                    return self._con_mycinema(corpo, dispositivo, arg)
                 tipo, ident = ("film", arg("film")) if arg("film") else ("serie", arg("serie"))
                 # Il punto di MyCinema può essere più recente di quello di Jellyfin.
                 posizione = arg("posizione") or server.dati.punto_avvio(corpo)
@@ -1497,8 +1518,8 @@ class Server:
                     return self._manda(exc.codice, {"errore": str(exc)})
                 return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident)))
 
-            def _ritagliato(self, corpo, dispositivo, arg):
-                """Il film senza le bande nere che ha dentro, o anche senza i bordi: solo se il video si può copiare com'è."""
+            def _con_mycinema(self, corpo, dispositivo, arg):
+                """Il video preparato da MyCinema: perché richiesto (senza bande nere), scelto nelle impostazioni o Jellyfin non c'è."""
                 from core import diretto
                 from core.player import ErrorePlayer
                 percorso = server.dati.percorso(corpo)
@@ -1514,6 +1535,8 @@ class Server:
                 except ErrorePlayer as exc:
                     return self._manda(exc.codice, {"errore": str(exc)})
                 tipo = "film" if corpo.get("film") else "serie"
+                if dispositivo is None:   # le app chiedono sigle e titoli di coda a parte
+                    pronto["segmenti"] = server._segmenti(corpo)
                 return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo])))
 
             def _bande(self, q, arg):
@@ -1853,9 +1876,12 @@ class Server:
                         suffix = self._suffisso()
                         if percorso == "/api/video/info":
                             posizione = arg("posizione")
+                            corpo = {"film": arg("id")} if arg("tipo") == "film" else {
+                                "serie": arg("id"), **{k: int(arg(k)) for k in ("st", "ep") if arg(k).isdigit()}}
+                            if server.motore_mycinema() and arg("id") and (arg("tipo") == "film" or len(corpo) == 3):
+                                return self._con_mycinema(corpo, leggi_dispositivo(arg("dispositivo")), arg)
                             if not posizione and arg("id"):
-                                posizione = server.dati.punto_avvio({"film": arg("id")} if arg("tipo") == "film" else {
-                                    "serie": arg("id"), **{k: int(arg(k)) for k in ("st", "ep") if arg(k).isdigit()}})
+                                posizione = server.dati.punto_avvio(corpo)
                             info = player.info(
                                 server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
                                 arg("bitrate"), audio=arg("audio"), posizione=posizione, larghezza=arg("larghezza"),

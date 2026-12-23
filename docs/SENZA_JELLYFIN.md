@@ -25,3 +25,7 @@ Owner request, 23 Dec 2026: nothing in MyCinema should need Jellyfin. Census of 
 
 ## Risks to check
 4K HDR conversion speed on the owner PC, seeking in copied video (cuts only on key frames), licences of the codecs in the FFmpeg build, installer size, updates from every version still supported.
+
+## Progress (ships with beta.29, owner decision 23 Dec)
+- 23 Dec: lot 1 in the installer workflow (`strumenti/scarica_ffmpeg.py`, one `ffmpeg` folder shared by all versions). Lot 2 engine `core/conversione.py`: pieces listed at once, made from the point watched, copy on the key frames of the MKV index or encoding (NVIDIA, Intel, AMD, CPU), HDR to SDR, subtitles read together with the video. Lot 3: PC and web player, phone and TV use it when Jellyfin is off or absent, or when chosen in TV and streaming > Comfort (off by default). `prove/prova_player_pc.py` plays, jumps, resumes and finishes a movie without Jellyfin.
+- To check on the owner PC: 4K HDR on the graphics card, DTS and TrueHD, long sessions, disk use, more devices together. Not done yet: pieces for MP4 and AVI are encoded even when they could be copied; bitmap subtitles; intro and credits without Jellyfin.

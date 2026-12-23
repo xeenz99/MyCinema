@@ -203,7 +203,7 @@ class Prova:
              ("-f", "lavfi", "-i", f"sine=880:d={DURATA}", "-i", str(testi)))
         for n in (4, 5):
             crea(serie / f"Dark - S01E{n:02d}.mkv", EPISODIO, h264)
-        crea(film / "Iron Man 3 (2013).mkv", 20, ["-c:v", "ffv1", "-c:a", "flac"])
+        crea(film / "Iron Man 3 (2013).mkv", 60, ["-c:v", "ffv1", "-c:a", "flac", "-c:s", "srt", "-map", "0:v", "-map", "1:a", "-map", "2:s", "-metadata:s:s:0", "language=eng"], ("-i", str(testi)))
 
     # ---------------------------------------------------------------- the steps
     @staticmethod
@@ -411,12 +411,15 @@ class Prova:
             adb("shell", "settings", "put", "system", "font_scale", "1.0")
 
     def non_leggibile(self):
-        """A file the phone cannot decode, without a converter: a clear message, never a crash or an endless wheel."""
+        """A file the phone cannot decode, Jellyfin absent: MyCinema prepares it and it plays."""
         t = self.t
         self.da_capo("movies", "Iron Man 3")
         t.tocca(TESTI["watch"], TESTI["resume_at"].split(" %")[0])
-        t.attendi(TESTI["retry"], secondi=60)
-        t.foto("non-leggibile")
+        t.in_riproduzione(3, secondi=90)
+        t.foto("preparato-da-mycinema")
+        t.tocca(TESTI["audio_subtitles"], esatto=True)
+        t.attendi("English")   # read together with the video
+        t.indietro()
         t.indietro()
         t.attendi("Iron Man 3")
 

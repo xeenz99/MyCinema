@@ -128,6 +128,24 @@ class Motore(unittest.TestCase):
         self.assertEqual(testo.count("-->"), 2)
         self.assertLess(testo.index("Uno"), testo.index("Due"))
 
+    def test_sottotitoli_dentro_al_flusso(self):
+        v = self.apri()
+        indice = v.piano["sottotitoli"][0]
+        elenco = v.elenco_completo(lambda r: r or "video.m3u8")
+        self.assertIn(f'URI="t{indice}"', elenco)
+        self.assertTrue(elenco.rstrip().endswith("video.m3u8"))
+        n = next(i for i, t in enumerate(v.tagli) if t > 41) - 1
+        v.pezzo(n)
+        testo = v.testo_del_pezzo(indice, n)
+        self.assertIn("<i>Due</i>", testo)
+        self.assertNotIn("Uno", testo)
+        self.assertIn(f"MPEGTS:{int(conversione.SCARTO * 90000)}", testo)
+        # The text of a far piece waits for the video, it never moves FFmpeg there.
+        with patch.object(conversione, "ATTESA", .3):
+            primo = v.primo
+            self.assertNotIn("-->", v.testo_del_pezzo(indice, 0))
+            self.assertEqual(v.primo, primo)
+
     def test_chiuso_non_lascia_niente(self):
         v = self.apri()
         v.pezzo(0)

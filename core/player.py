@@ -647,7 +647,7 @@ class GestorePlayer:
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
         try:
             self._registra_sessione(sid, {
-                "lavoro": lavoro, "token": "", "item": "", "url": "", "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
+                "lavoro": lavoro, "dal_pc": dispositivo is None, "token": "", "item": "", "url": "", "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
                 "avviata": False, "pos": None, "richiesta": inizio, "preparata": time.monotonic(), "last": time.monotonic(),
                 "in_visione": time.monotonic(), "resources": collections.OrderedDict(), "access_suffix": access_suffix})
         except ErrorePlayer:
@@ -659,6 +659,7 @@ class GestorePlayer:
         risorsa = "/api/video/risorsa?sid=" + sid + "&r="
         logging.info("player: MyCinema, %s, %d pezzi, preparazione %.1f s", lavoro.modalita, lavoro.pezzi, time.monotonic() - inizio)
         return {"sessione": sid, "modalita": "conversione", "motore": "mycinema", "flusso": "/api/video/flusso.m3u8?sid=" + sid + access_suffix,
+                "flusso_completo": risorsa + "m" + access_suffix,
                 "titolo": os.path.basename(percorso)[:250], "versione": "", "durata_secondi": round(lavoro.durata, 1), "durata_ticks": int(lavoro.durata * 1e7),
                 "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure),
                 "audio": [dict(traccia(a, n), attiva=a["indice"] == scelta) for a, n in zip(info["audio"], nomi["audio"])], "audio_selezionato": scelta,
@@ -673,9 +674,20 @@ class GestorePlayer:
         try:
             if resource is None:
                 return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: f"/api/video/risorsa?sid={sid}&r=p{n}{sessione['access_suffix']}"))
-            if m := re.fullmatch(r"s(\d{1,4})", resource):
-                if int(m[1]) not in lavoro.piano["sottotitoli"]:
+            def altra(r):
+                return f"/api/video/risorsa?sid={sid}&r={r}{sessione['access_suffix']}" if r else f"/api/video/flusso.m3u8?sid={sid}{sessione['access_suffix']}"
+            if resource == "m":
+                return testo("application/vnd.apple.mpegurl", lavoro.elenco_completo(altra))
+            m = re.fullmatch(r"[st](\d{1,4})(?:-(\d{1,6}))?", resource)
+            if m and int(m[1]) not in lavoro.piano["sottotitoli"]:
+                raise ErrorePlayer()
+            if m and resource[0] == "t":
+                if m[2] is None:
+                    return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: altra(f"t{m[1]}-{n}")))
+                if int(m[2]) >= lavoro.pezzi:
                     raise ErrorePlayer()
+                return testo("text/vtt; charset=utf-8", lavoro.testo_del_pezzo(m[1], int(m[2])))
+            if m and m[2] is None:
                 return testo("text/vtt; charset=utf-8", lavoro.sottotitoli(m[1]))
             if m := re.fullmatch(r"p(\d{1,6})", resource):
                 pezzo = open(lavoro.pezzo(int(m[1])), "rb")
@@ -926,16 +938,20 @@ class GestorePlayer:
         self._annota(sessione)
         return True
 
-    def _annota(self, sessione):
+    def _annota(self, sessione, fine=False):
         """Il punto va nel registro di MyCinema prima ancora che a Jellyfin: un altro dispositivo può aprire il titolo subito.
 
         Fermi sullo stesso punto non si annota di nuovo: chi è rimasto in pausa non deve coprire chi è andato avanti."""
         pos, prima = sessione.get("pos"), sessione.get("pos_annotata")
-        if not self.al_punto or pos is None or not sessione.get("titolo") or prima is not None and abs(pos - prima) < .5:
+        if not self.al_punto or pos is None or not sessione.get("titolo"):
+            return
+        # Senza Jellyfin è MyCinema a segnare come visto alla fine; l'app della TV e del telefono lo fanno da sé.
+        fine = fine and bool(sessione.get("lavoro")) and sessione.get("dal_pc", False)
+        if not fine and prima is not None and abs(pos - prima) < .5:
             return
         sessione["pos_annotata"] = pos
         try:
-            self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0)
+            self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0, *((True, prima is not None and abs(pos - prima) < .5) if fine else ()))
         except Exception:
             logging.exception("punto di ripresa non annotato")
 
@@ -956,7 +972,7 @@ class GestorePlayer:
                 sessione["chiusura_confermata"] = threading.Event()
             fine = self._termina(sessione, inizio=primo, sid=sid)
             fine = sessione.get("chiusura_confermata", fine)
-        self._annota(sessione)
+        self._annota(sessione, True)
         # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
         if attendi:
             return fine.wait(self.ATTESA_FINE) and sessione.get("fine_inviata", False)
@@ -1029,8 +1045,11 @@ class GestorePlayer:
                 sid for sid, sessione in self.sessions.items()
                 if ora - sessione.get("last", 0) > self.TTL_SESSIONE
             ]
-            for sid in scadute:
-                self._termina(self.sessions.pop(sid), sid=sid)
+            chiuse = [self.sessions.pop(sid) for sid in scadute]
+            for sid, sessione in zip(scadute, chiuse):
+                self._termina(sessione, sid=sid)
+        for sessione in chiuse:
+            self._annota(sessione, True)
         return len(scadute)
 
     def _cleanup(self):

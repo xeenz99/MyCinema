@@ -8,6 +8,7 @@
 - **Punto di ripresa di MyCinema:** passa da un dispositivo all'altro e vale l'ultimo che ha guardato. Quello che guardi senza PC arriva appena il telefono si ricollega.
 - **Guarda su un altro dispositivo** direttamente dalla scheda.
 - **App per TV Samsung (versione di prova):** Home, ricerca, schede e player col telecomando, senza l'app di Jellyfin. La TV trova il PC da sola e mostra un codice: lo confermi in Impostazioni › Telefono. Si installa con Tizen Studio e il tuo account Samsung; le istruzioni sono nello zip. Nel player puoi anche allungare l'immagine, un po' o a tutto schermo, per ridurre le bande nere: funziona anche quando le bande sono dentro il video, senza tagliare l'immagine.
+- **Video anche senza Jellyfin:** MyCinema ora prepara i video da solo. Se Jellyfin è spento o non c'è, i film partono lo stesso su PC, telefono e TV, anche quelli che il dispositivo non sa leggere. Puoi usarlo sempre da TV e streaming › Comodità › "Usa il motore di MyCinema" (in prova). L'installer contiene FFmpeg e quindi pesa di più.
 - **Ripresa immediata tra i dispositivi:** il punto raggiunto sul PC arriva subito a TV e telefono, senza aspettare Jellyfin. Un film lasciato in pausa su un dispositivo non copre più il punto fatto dopo su un altro.
 
 ## Correzioni
@@ -33,7 +34,7 @@
 
 - I video letti direttamente dall'app non entrano nelle statistiche di visione.
 - Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
-- Se il telefono o la TV non sanno leggere un file, serve ancora Jellyfin per convertirlo. Sulla TV vale per tutti i film con solo audio DTS.
+- Con il motore di MyCinema mancano ancora i sottotitoli fatti di immagini (Blu-ray) e, senza Jellyfin, i pulsanti "Salta sigla".
 - Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
 - L'app TV è stata provata solo con una TV simulata. Non mostra i sottotitoli in file separati dal video.
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.

@@ -20,7 +20,7 @@ from prova_telefono_android import Fallita, Prova   # noqa: E402
 TASTI = {"sinistra": 37, "su": 38, "destra": 39, "giu": 40, "ok": 13, "indietro": 10009, "playpausa": 10252, "stop": 413, "pausa": 19, "avanti": 417, "indietroveloce": 412}
 TV = r"""
 if (location.protocol === 'file:') {
-  const S = window.SIM = { ip: '127.0.0.9', stato: 'NONE', ms: 0, durata: 120000, velocita: 1, aperti: [], salti: [], tracce: [], uscita: 0, salvaschermo: [], rotto: false };
+  const S = window.SIM = { ip: '127.0.0.9', stato: 'NONE', ms: 0, durata: 120000, velocita: 1, aperti: [], salti: [], tracce: [], uscita: 0, salvaschermo: [], rotto: 0 };
   window.tizen = { application: { getAppInfo: () => ({ version: '1.8.29' }), getCurrentApplication: () => ({ exit: () => { S.uscita++; } }) }, tvinputdevice: { registerKey() {} } };
   let ascolta = {}, orologio;
   const serve = (...stati) => { if (!stati.includes(S.stato)) throw new Error('InvalidStateError in ' + S.stato); };
@@ -31,7 +31,7 @@ if (location.protocol === 'file:') {
       open(u) { serve('NONE'); S.url = u; S.aperti.push(u); S.stato = 'IDLE'; S.ms = 0; },
       close() { clearInterval(orologio); S.stato = 'NONE'; }, stop() { clearInterval(orologio); if (S.stato !== 'NONE') S.stato = 'IDLE'; },
       setDisplayRect(...r) { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); if (r.some((x) => x < 0) || r[2] > 1920 || r[3] > 1080) throw new Error('InvalidValuesError'); S.rect = r; }, setDisplayMethod(m) { S.modo = m; }, setListener(l) { ascolta = l; },
-      prepareAsync(ok, no) { serve('IDLE'); const x = new XMLHttpRequest(); x.open('GET', S.url); fetch(S.url, { headers: { Range: 'bytes=0-99' }, mode: 'no-cors' }).then(() => { if (S.rotto) { S.rotto = false; no('PLAYER_ERROR_NOT_SUPPORTED_FILE'); } else { S.stato = 'READY'; ok(); } }, no); },
+      prepareAsync(ok, no) { serve('IDLE'); const x = new XMLHttpRequest(); x.open('GET', S.url); fetch(S.url, { headers: { Range: 'bytes=0-99' }, mode: 'no-cors' }).then(() => { if (S.rotto) { S.rotto--; no('PLAYER_ERROR_NOT_SUPPORTED_FILE'); } else { S.stato = 'READY'; ok(); } }, no); },
       getDuration: () => S.durata,
       play() { serve('READY', 'PAUSED'); S.stato = 'PLAYING'; clearInterval(orologio); orologio = setInterval(() => { S.ms = Math.min(S.durata, S.ms + 200 * S.velocita); ascolta.oncurrentplaytime(S.ms); if (S.ms >= S.durata) { clearInterval(orologio); ascolta.onstreamcompleted(); } }, 200); },
       pause() { serve('PLAYING'); S.stato = 'PAUSED'; clearInterval(orologio); },
@@ -309,10 +309,15 @@ class App(Prova):
         self.attendi("!Player.aperto")
 
     def non_leggibile(self):
-        """The TV refuses the file it had declared: one conversion request, then a clear message."""
-        self.b.js("SIM.rotto=true")
+        """The TV refuses the file it had declared: MyCinema prepares it, without Jellyfin; if that fails too, a clear message."""
+        self.b.js("SIM.rotto=1")
         self.premi("ok")
-        self.testo("Jellyfin", "Retry")
+        self.attendi("SIM.stato==='PLAYING'&&SIM.url.includes('flusso.m3u8')", "prepared by MyCinema", 40)
+        self.premi("stop")
+        self.attendi("!Player.aperto")
+        self.b.js("SIM.rotto=2")
+        self.premi("ok")
+        self.testo("does not start", "Retry", secondi=40)
         self.foto("11-non-leggibile")
         self.premi("indietro")
         self.attendi("!Player.aperto")

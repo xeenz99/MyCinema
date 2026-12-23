@@ -156,14 +156,16 @@ data class Video(
 )
 
 fun leggiVideo(o: JSONObject): Video {
-    val flusso = o.testo("flusso")
+    // Il motore di MyCinema mette i sottotitoli dentro al flusso: arrivano insieme al video.
+    val completo = o.testo("flusso_completo")
+    val flusso = completo.ifEmpty { o.testo("flusso") }
     if (!flusso.startsWith("/api/video/") && !flusso.startsWith("/api/scarica?")) throw RispostaInattesa("flusso")
     fun tracce(k: String) = o.oggetti(k).map { Traccia(it.intero("indice") ?: -1, it.testo("nome"), it.testo("lingua"), it.testoONull("url")) }
     val p = o.optJSONObject("prossimo")
     return Video(
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
-        sottotitoli = tracce("sottotitoli").filter { it.url != null },
+        sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),
         segmenti = leggiSegmenti(o),
         prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it) } }, copertina = o.testoONull("copertina"),
     )

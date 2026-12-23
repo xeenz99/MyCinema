@@ -101,6 +101,8 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null
       - name: L'app della TV, dal codice al prossimo episodio
         run: python prove/prova_app_tv.py "$RUNNER_TEMP/schermate"
+      - name: Il player del PC senza Jellyfin
+        run: python prove/prova_player_pc.py "$RUNNER_TEMP/schermate"
       - name: Pacchetto per la TV
         run: python strumenti/pacchetto_tv.py uscita
       - uses: actions/upload-artifact@v6

@@ -946,6 +946,7 @@ class ProvePlayer(unittest.TestCase):
         server.chiave = "chiave-locale"
         server.app = server.dati = server.pagine = object()
         server.dati = SimpleNamespace(copertina=lambda tipo, ident: f"/img?u={tipo}-{ident}")
+        server.motore_mycinema = lambda: False
         server.httpd = server.httpd_tel = server._thread_server = None
         server.porta = server.finestra = None
         server._player = PlayerFinto()

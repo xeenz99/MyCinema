@@ -2213,6 +2213,12 @@ function nomeTraccia(t) {
     .filter((x) => x && !uguali.includes(x.toLowerCase()) && !/^(default|predefinito)$/i.test(x));
   return [lingua[0].toUpperCase() + lingua.slice(1), ...parti].join(" · ");
 }
+// Le battute di un file WebVTT: [inizio, fine, testo], in secondi.
+function battuteVtt(testo) {
+  const secondi = (t) => t.split(":").reduce((n, x) => n * 60 + parseFloat(x), 0);
+  return testo.replace(/\r/g, "").split(/\n\n+/).map((b) => /((?:\d+:)?\d+:\d+\.\d+)\s*-->\s*((?:\d+:)?\d+:\d+\.\d+)[^\n]*\n([\s\S]+)/.exec(b))
+    .filter(Boolean).map((m) => [secondi(m[1]), secondi(m[2]), m[3].trim()]);
+}
 function caricaHlsLocale() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (HLS_SCRIPT) return HLS_SCRIPT;
@@ -2665,6 +2671,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
     const url = sottotitoliSelect.value;
+    clearInterval(stato.rileggiSottotitoli);
     if (!url) return;
     const opzione = sottotitoliSelect.selectedOptions[0];
     const track = document.createElement("track");
@@ -2672,6 +2679,25 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     track.label = opzione.textContent;
     const metadati = (stato.info?.sottotitoli || []).find((voce) => voce.url === url);
     track.srclang = metadati?.lingua || "und";
+    if (stato.info?.motore === "mycinema") {
+      // Il motore di MyCinema li legge insieme al video: arrivano un po' alla volta.
+      const messe = new Set();
+      const leggi = async () => {
+        if (stato.chiuso || !track.isConnected) { clearInterval(stato.rileggiSottotitoli); return; }
+        try {
+          const r = await fetch(url);
+          if (r.ok) for (const [da, a, testo] of battuteVtt(await r.text())) {
+            const chiave = da + "|" + testo;
+            if (!messe.has(chiave)) { messe.add(chiave); track.track.addCue(new VTTCue(da, a, testo)); }
+          }
+        } catch (e) { /* al prossimo giro */ }
+      };
+      video.appendChild(track);
+      track.track.mode = "showing";
+      stato.rileggiSottotitoli = setInterval(leggi, 5000);
+      leggi();
+      return;
+    }
     track.src = url;
     track.addEventListener("load", () => {
       // I WebVTT arrivano con tempi assoluti: se il flusso parte più avanti, si spostano dello stesso scarto.

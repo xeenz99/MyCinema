@@ -6,7 +6,14 @@ plugins {
 }
 
 def versioneNome = (project.findProperty("versioneNome") ?: "0.0.0-locale").toString()
-def numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+// Dal nome della versione, così un APK più nuovo si installa sempre sopra uno più vecchio, da qualunque workflow arrivi:
+// 1.8.0-beta.29 → 10800029, 1.8.0-rc.1 → 10800501, 1.8.0 → 10800999.
+def numeroBuild = { ->
+    def m = versioneNome =~ /^(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?$/
+    if (!m) return 1
+    def fase = m[0][4] == null ? 999 : m[0][4].toString() == "rc" ? 500 + m[0][5].toInteger() : m[0][5].toInteger()
+    return m[0][1].toInteger() * 10000000 + m[0][2].toInteger() * 100000 + m[0][3].toInteger() * 1000 + fase
+}()
 
 android {
     namespace "it.mycinema.app"

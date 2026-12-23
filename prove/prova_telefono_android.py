@@ -1,14 +1,14 @@
 """The real app on an emulated Android phone, talking to the real PC server on a synthetic library.
 
-    python prove/prova_telefono_android.py app.apk [folder for the screenshots]
+    python prove/prova_telefono_android.py app.apk [folder for the screenshots] [APK of the previous version]
 
 Uses only adb: the APK under test is the one that gets published. The phone language is English, texts come from the app.
-It covers what tests on a computer cannot: system decoder, download manager, media session, process killed, PC absent.
+It covers what tests on a computer cannot: system decoder, download manager, media session, process killed, PC absent,
+update over the previous version, small window, large text.
 """
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,7 +24,7 @@ from esplora_app import Applicazione   # noqa: E402
 APP = "it.mycinema.app"
 TESTI = {s.get("name"): (s.text or "").replace("\\'", "'") for s in
          ET.parse(ROOT / "android/app/src/main/res/values-en/strings.xml").getroot().iter("string")}
-DURATA = 240
+DURATA, EPISODIO = 240, 25
 
 
 class Fallita(AssertionError):
@@ -72,7 +72,8 @@ class Telefono:
         visti = [n.get("text") or n.get("content-desc") for n in self.nodi()]
         raise Fallita(f"{testi} not shown; on screen: {[v for v in visti if v][:40]}")
 
-    def tocca(self, *testi, secondi=40, esatto=False, menu=False):
+    def tocca(self, *testi, secondi=40, esatto=False, menu=False, senza_maiuscole=False):
+        testi = testi + tuple(x.upper() for x in testi) if senza_maiuscole else testi   # old system dialogs write buttons in capitals
         n = self.attendi(*testi, secondi=secondi, esatto=esatto)
         if menu:   # the bottom menu comes last; the Home has titles with the same words
             n = [x for x in self.nodi() if testi[0] in (x.get("text"), x.get("content-desc"))][-1]
@@ -120,6 +121,19 @@ class Telefono:
             return None
         return (m[2] or m[4]) == "3", int(m[3] or m[5]) / 1000
 
+    def fermo(self, secondi=15):
+        fine = time.monotonic() + secondi
+        while time.monotonic() < fine:
+            v = self.video()
+            if v and not v[0]:
+                time.sleep(1)   # the session publishes the last position a moment later
+                return self.video()[1]
+            time.sleep(.3)
+        raise Fallita(f"still playing: {self.video()}")
+
+    def tasto(self, nome):
+        adb("shell", "input", "keyevent", nome)
+
     def in_riproduzione(self, almeno=0, secondi=45):
         fine, ultimo = time.monotonic() + secondi, None
         while time.monotonic() < fine:
@@ -132,8 +146,8 @@ class Telefono:
 
 
 class Prova:
-    def __init__(self, apk, cartella):
-        self.apk, self.t = apk, Telefono(cartella)
+    def __init__(self, apk, cartella, precedente=None):
+        self.apk, self.precedente, self.t = apk, precedente, Telefono(cartella)
         self.casa = tempfile.mkdtemp()
         self.pc = None
 
@@ -162,43 +176,73 @@ class Prova:
         raise Fallita(f"PC resume point of {titolo}: {voce}, expected at least {almeno}")
 
     def video_veri(self):
-        comune = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=640x360:r=24:d={DURATA}", "-f", "lavfi", "-i", f"sine=440:d={DURATA}", "-shortest"]
         film = Path(self.casa, "libreria", "Film")
         serie = Path(self.casa, "libreria", "Serie TV", "Dark", "Stagione 01")
         for c in (film, serie):
             c.mkdir(parents=True)
+        testi = Path(self.casa, "testi.srt")
+        testi.write_text("".join(f"{n}\n00:{n // 60:02d}:{n % 60:02d},000 --> 00:{n // 60:02d}:{n % 60:02d},900\nLINE {n}\n\n" for n in range(1, DURATA)))
         h264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac"]
-        subprocess.run([*comune, *h264, str(film / "Thor (2011).mkv")], check=True)
+
+        def crea(destinazione, secondi, codec, tracce=()):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=640x360:r=24:d={secondi}", "-f", "lavfi", "-i", f"sine=440:d={secondi}",
+                            *tracce, *codec, "-t", str(secondi), str(destinazione)], check=True)
+        crea(film / "Thor (2011).mkv", DURATA, [*h264, "-c:s", "srt", "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-metadata:s:a:0", "language=eng",
+                                                "-metadata:s:a:1", "language=ita", "-metadata:s:s:0", "language=eng"],
+             ("-f", "lavfi", "-i", f"sine=880:d={DURATA}", "-i", str(testi)))
         for n in (4, 5):
-            shutil.copy(film / "Thor (2011).mkv", serie / f"Dark - S01E{n:02d}.mkv")
-        subprocess.run([*comune, "-t", "20", "-c:v", "ffv1", "-c:a", "flac", str(film / "Iron Man 3 (2013).mkv")], check=True)
+            crea(serie / f"Dark - S01E{n:02d}.mkv", EPISODIO, h264)
+        crea(film / "Iron Man 3 (2013).mkv", 20, ["-c:v", "ffv1", "-c:a", "flac"])
 
     # ---------------------------------------------------------------- the steps
-    def accesso(self):
-        t = self.t
-        adb("shell", "cmd", "wifi", "set-wifi-enabled", "enabled")   # downloads wait for it
+    def wifi(self):
+        """Downloads wait for it."""
+        adb("shell", "svc", "wifi", "enable")
         for _ in range(40):
-            if "Wifi is connected" in adb("shell", "cmd", "wifi", "status"):
-                break
+            if "WIFI" in adb("shell", "dumpsys connectivity | grep -E 'NetworkAgentInfo.*CONNECTED/CONNECTED'"):
+                return
             adb("shell", "cmd", "wifi", "connect-network", "AndroidWifi", "open")
             time.sleep(2)
-        else:
-            raise Fallita("the emulator has no Wi-Fi: " + adb("shell", "cmd", "wifi", "status")[:300])
-        adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # the hint covers the first video
-        adb("install", "-r", "-g", self.apk, timeout=180)
+        raise Fallita("the emulator has no Wi-Fi")
+
+    def collega(self, sbagliato=False):
+        t = self.t
         t.avvia()
         t.attendi(TESTI["address_title"], secondi=60)
-        t.scrivi("10.0.2.2")
-        t.tocca(TESTI["connect"], esatto=True)
-        t.attendi(TESTI["pin_title"])
-        t.scrivi("111111")
-        t.tocca(TESTI["enter"], esatto=True)
-        t.attendi("PIN sbagliato", "Wrong PIN", "wrong")
+        t.scrivi("http://10.0.2.2:47672" if not sbagliato else "10.0.2.2")
+        t.tocca(TESTI["connect"], esatto=True, senza_maiuscole=True)
+        t.attendi("PIN", secondi=60)
+        if sbagliato:
+            t.scrivi("111111")
+            t.tocca(TESTI["enter"], esatto=True)
+            t.attendi("PIN sbagliato")
         t.scrivi("246810")
-        t.tocca(TESTI["enter"], esatto=True)
-        t.attendi("MyCinema", secondi=60, esatto=True)
-        t.attendi("Dark")
-        t.foto("home")
+        t.tasto("KEYCODE_ENTER")
+        t.attendi("Dark", secondi=60)
+
+    def aggiornamento(self):
+        """Over the published version: same signature, higher number, address and sign-in still there."""
+        if not self.precedente:
+            print("    no previous version given")
+            return
+        for apk in (self.precedente, self.apk):
+            esito = subprocess.run(["adb", "install", "-r", "-g", apk], capture_output=True, text=True, timeout=180)
+            if "Success" not in esito.stdout:
+                raise Fallita(f"{apk} not installed: {(esito.stdout + esito.stderr)[-400:]}")
+            if apk == self.precedente:
+                self.collega()
+                time.sleep(3)
+                adb("shell", "am", "force-stop", APP)
+        self.t.avvia()
+        self.t.attendi(TESTI["movies"], secondi=60, esatto=True)
+        self.t.attendi("Dark")
+        self.t.foto("aggiornata")
+
+    def accesso(self):
+        adb("uninstall", APP)
+        adb("install", "-g", self.apk, timeout=180)
+        self.collega(sbagliato=True)
+        self.t.foto("home")
 
     def da_capo(self, elenco, titolo):
         """Every step starts from a cold application, so one failure does not hide the next ones."""
@@ -227,17 +271,104 @@ class Prova:
         adb("shell", "input", "keyevent", "KEYCODE_HOME")   # the video becomes a small window or stops: the app must come back
         time.sleep(2)
         t.foto("fuori-dall-app")
+        if "pinned" not in adb("shell", "dumpsys", "activity", "activities"):
+            raise Fallita("no small window when leaving the app during a video")
         t.avvia()
         time.sleep(2)
 
+    def comandi(self):
+        """Pause, jumps, tracks, touch lock, system media controls."""
+        t = self.t
+        self.da_capo("movies", "Thor")
+        t.tocca(TESTI["resume_at"].split(" %")[0])
+        t.in_riproduzione(5)
+        t.tasto("KEYCODE_MEDIA_PAUSE")
+        prima = t.fermo()
+        t.tocca(TESTI["forward_10"], esatto=True)
+        time.sleep(1.5)
+        dopo = t.fermo()
+        if not 8 <= dopo - prima <= 12:
+            raise Fallita(f"forward 10 s went from {prima} to {dopo}")
+        t.tocca(TESTI["audio_subtitles"], esatto=True)
+        for voce in ("Italian", "English"):
+            t.attendi(voce)
+        t.foto("pannello")
+        t.tocca("Italian")
+        time.sleep(1)
+        if "true" not in {t.attendi("Italian").get(k) for k in ("selected", "checked")}:
+            raise Fallita(f"audio not changed: {t.attendi('Italian')}")
+        t.indietro()
+        t.tasto("KEYCODE_MEDIA_PLAY")
+        t.in_riproduzione(dopo + 1)
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        t.attendi("Thor")
+        t.foto("notifica")
+        adb("shell", "cmd", "statusbar", "collapse")
+        time.sleep(1)
+        t.tasto("KEYCODE_MEDIA_PAUSE")
+        t.fermo()
+        t.tocca(TESTI["lock"], esatto=True)
+        n = t.attendi(TESTI["unlock"])
+        if t.trova(TESTI["play"], esatto=True):
+            raise Fallita("commands still there with the touch locked")
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n["bounds"]))
+        x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
+        adb("shell", "input", "swipe", x, y, x, y, "1200")
+        t.attendi(TESTI["play"], esatto=True)
+        t.indietro()
+        t.attendi("Thor")
+
     def serie(self):
+        """An episode to its end: the next one starts by itself."""
         t = self.t
         self.da_capo("series", "Dark")
         t.tocca("S01E04")
         t.in_riproduzione(5)
+        fine = time.monotonic() + EPISODIO + 60
+        while "S01E05" not in adb("shell", "dumpsys", "media_session"):
+            if time.monotonic() > fine:
+                t.foto("prossimo-mancato")
+                raise Fallita("the next episode did not start")
+            time.sleep(1)
+        t.in_riproduzione(3)
         t.indietro()
-        t.attendi("S01E04")
+        t.attendi("4 of 10")   # the finished one is now watched
         t.foto("serie")
+
+    def segna(self):
+        t = self.t
+        adb("shell", "am", "force-stop", APP)
+        t.avvia()
+        t.tocca(TESTI["search"], esatto=True, secondi=60)
+        t.scrivi("hulk")
+        t.tasto("KEYCODE_BACK")   # keyboard away
+        t.foto("ricerca")
+        t.tocca("incredibile Hulk")
+        t.tocca(TESTI["mark_watched"], esatto=True)
+        t.tocca(TESTI["undo"], esatto=True)
+        t.attendi(TESTI["mark_watched"], esatto=True)
+        t.tocca(TESTI["mark_watched"], esatto=True)
+        t.attendi(TESTI["mark_unwatched"], esatto=True)
+        time.sleep(14)   # after the time to undo
+        self.da_capo("movies", "L'incredibile Hulk")
+        t.attendi(TESTI["mark_unwatched"], esatto=True)
+
+    def schermo(self):
+        """Large text and landscape: everything still reachable."""
+        t = self.t
+        try:
+            adb("shell", "settings", "put", "system", "font_scale", "1.5")
+            self.da_capo("movies", "Thor")
+            t.attendi(TESTI["mark_watched"], esatto=True)
+            t.foto("testo-grande")
+            adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+            adb("shell", "settings", "put", "system", "user_rotation", "1")
+            time.sleep(3)
+            t.attendi("Thor")
+            t.foto("orizzontale")
+        finally:
+            adb("shell", "settings", "put", "system", "user_rotation", "0")
+            adb("shell", "settings", "put", "system", "font_scale", "1.0")
 
     def non_leggibile(self):
         """A file the phone cannot decode, without a converter: a clear message, never a crash or an endless wheel."""
@@ -280,16 +411,19 @@ class Prova:
         self.accendi()
         adb("logcat", "-b", "crash", "-c")
         punto, fallite = 0, []
+        adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # the hint covers the first video
         try:
-            for nome, passo in (("connection and PIN", self.accesso), ("a movie played by the phone, point on the PC", self.film),
-                                ("resume and return to the app", lambda: self.ripresa(punto)), ("an episode", self.serie),
+            self.wifi()
+            for nome, passo in (("update over the previous version", self.aggiornamento), ("connection and PIN", self.accesso), ("a movie played by the phone, point on the PC", self.film),
+                                ("resume and return to the app", lambda: self.ripresa(punto)), ("player commands", self.comandi), ("an episode and the next one", self.serie),
+                                ("search, watched and undo", self.segna), ("large text and landscape", self.schermo),
                                 ("a file the phone cannot read", self.non_leggibile), ("download", self.scarica),
                                 ("PC off, then in sync again", self.senza_pc)):
                 inizio = time.monotonic()
                 try:
                     punto = passo() or punto
                     print(f"OK  {nome} ({time.monotonic() - inizio:.0f} s)", flush=True)
-                except (Fallita, StopIteration) as e:
+                except (Fallita, StopIteration, subprocess.TimeoutExpired) as e:
                     print(f"FALLITA {nome}: {e!r}", flush=True)
                     self.t.foto("fallita")
                     fallite.append(nome)
@@ -307,4 +441,4 @@ class Prova:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if Prova(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "schermate_telefono").esegui() else 1)
+    sys.exit(0 if Prova(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "schermate_telefono", *sys.argv[3:4]).esegui() else 1)

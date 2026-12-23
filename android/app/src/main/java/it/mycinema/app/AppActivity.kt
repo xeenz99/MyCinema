@@ -260,7 +260,7 @@ class AppActivity : ComponentActivity() {
         val p = pc ?: return
         if (scarichi.spazioLibero() < RISERVA) return avviso(getString(R.string.no_space))
         scarichi.scarica(p, cosa, titolo, sotto, poster)
-        avviso(getString(R.string.download_started, "$titolo $sotto".trim()))
+        avviso(if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
     }
 
     private fun cerca(testo: String) {
@@ -505,7 +505,12 @@ class AppActivity : ComponentActivity() {
                 SCRITTURE.launch { runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)) } }
                 recreate()
             },
-            soloWifi = { scarichi.soloWifi = it; preferenze++ }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
+            soloWifi = { solo ->
+                scarichi.soloWifi = solo
+                preferenze++
+                // Quelli fermi per la rete ripartono con la nuova regola.
+                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico) } }
+            }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
             indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
             esci = {
                 CookieManager.getInstance().setCookie(p.indirizzo, "mc=; Max-Age=0; Path=/")

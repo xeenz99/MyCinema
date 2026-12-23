@@ -72,8 +72,10 @@ class Telefono:
         visti = [n.get("text") or n.get("content-desc") for n in self.nodi()]
         raise Fallita(f"{testi} not shown; on screen: {[v for v in visti if v][:40]}")
 
-    def tocca(self, *testi, secondi=40, esatto=False):
+    def tocca(self, *testi, secondi=40, esatto=False, menu=False):
         n = self.attendi(*testi, secondi=secondi, esatto=esatto)
+        if menu:   # the bottom menu comes last; the Home has titles with the same words
+            n = [x for x in self.nodi() if testi[0] in (x.get("text"), x.get("content-desc"))][-1]
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", n["bounds"]))
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
@@ -174,6 +176,14 @@ class Prova:
     # ---------------------------------------------------------------- the steps
     def accesso(self):
         t = self.t
+        adb("shell", "cmd", "wifi", "set-wifi-enabled", "enabled")   # downloads wait for it
+        for _ in range(40):
+            if "Wifi is connected" in adb("shell", "cmd", "wifi", "status"):
+                break
+            adb("shell", "cmd", "wifi", "connect-network", "AndroidWifi", "open")
+            time.sleep(2)
+        else:
+            raise Fallita("the emulator has no Wi-Fi: " + adb("shell", "cmd", "wifi", "status")[:300])
         adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # the hint covers the first video
         adb("install", "-r", "-g", self.apk, timeout=180)
         t.avvia()
@@ -194,7 +204,8 @@ class Prova:
         """Every step starts from a cold application, so one failure does not hide the next ones."""
         adb("shell", "am", "force-stop", APP)
         self.t.avvia()
-        self.t.tocca(TESTI[elenco], esatto=True, secondi=60)
+        self.t.attendi(TESTI["home"], secondi=60, esatto=True)
+        self.t.tocca(TESTI[elenco], esatto=True, menu=True)
         self.t.tocca(titolo, esatto=True)
 
     def film(self):

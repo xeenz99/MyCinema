@@ -207,4 +207,5 @@
     <string name="no_space">Not enough space on the phone.</string>
     <string name="offline_home">Meanwhile you can watch the downloaded videos.</string>
     <string name="notifications">Notifications</string>
+    <string name="download_waits">%1$s downloads as soon as there is Wi-Fi.</string>
 </resources>

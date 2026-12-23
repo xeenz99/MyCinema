@@ -75,6 +75,10 @@ class Scarichi private constructor(private val contesto: Context) {
         get() = prefs.getBoolean("scarica_solo_wifi", true)
         set(v) { prefs.edit().putBoolean("scarica_solo_wifi", v).apply() }
 
+    /** La rete di adesso non va bene per scaricare: si aspetta il Wi-Fi. */
+    val aspettaWifi: Boolean
+        get() = soloWifi && contesto.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+
     fun di(cosa: Cosa) = elenco.firstOrNull { it.chiave == cosa.chiave }
     fun file(s: Scaricato) = File(cartella, s.file)
     /** Il video pronto e davvero presente. */
@@ -124,7 +128,7 @@ class Scarichi private constructor(private val contesto: Context) {
                     DownloadManager.STATUS_FAILED -> Scaricato.Stato.FALLITO
                     DownloadManager.STATUS_RUNNING -> Scaricato.Stato.IN_CORSO
                     DownloadManager.STATUS_PAUSED -> if (n(DownloadManager.COLUMN_REASON).toInt() == DownloadManager.PAUSED_QUEUED_FOR_WIFI) Scaricato.Stato.IN_ATTESA_WIFI else Scaricato.Stato.IN_CODA
-                    else -> Scaricato.Stato.IN_CODA
+                    else -> if (aspettaWifi) Scaricato.Stato.IN_ATTESA_WIFI else Scaricato.Stato.IN_CODA
                 }
                 nuovi[n(DownloadManager.COLUMN_ID)] = Triple(stato, n(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), n(DownloadManager.COLUMN_TOTAL_SIZE_BYTES).coerceAtLeast(0))
             }

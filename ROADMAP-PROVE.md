@@ -232,3 +232,5 @@ Owner-approved 22 Dec 2026. Start in beta.26 only, as session 0 before ordinary 
 - Q26.07: require explicit approval for changes to checks, thresholds, exclusions or removal of tests; no autonomous weakening, merge or release. Preserve mandatory gates and existing safety regressions.
 
 Acceptance: measured baseline and reproducible comparison, evidence of detected gaps and mutations, reviewed regression proposals, no loss of mandatory coverage. Schedule/cadence to be agreed during beta.26; no scheduled workflow enabled now.
+
+Initial audit done 23 Dec: [baseline, findings AP26.01–10 and proposed order](docs/AUDIT_PROVE_BETA26.md). Implementation not started; workflow and gate steps need owner approval.

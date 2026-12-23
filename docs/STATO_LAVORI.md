@@ -101,4 +101,4 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Owner PC accessed only through the installed app, at the owner request; local worktree not accessed.
 
 ## Next action
-Collect the owner's phone, iPhone, TV and cross-device results, fix confirmed defects, then plan beta.26 (manual backup during playback, load priorities, upscaling and picture formats, monetization feasibility, test-system rework).
+Beta.26 session 0 started: test audit done ([report](AUDIT_PROVE_BETA26.md)); awaiting owner decision on its steps 3–4. Collect the owner's phone, iPhone, TV and cross-device results, fix confirmed defects, then plan beta.26 (manual backup during playback, load priorities, upscaling and picture formats, monetization feasibility, test-system rework).

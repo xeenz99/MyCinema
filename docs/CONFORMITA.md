@@ -13,7 +13,7 @@ Do not enable ads or paid features yet. The blocking item is TMDB: free access c
 | Jellyfin software | GPL, commercial use not prevented; the project is openly anti-commercial ([policy](https://jellyfin.org/docs/general/community-standards/commercial-support)) | MyCinema talks to it over HTTP. Review whether installing it on the user's behalf counts as redistribution |
 | OpenSubtitles, ntfy, Tailscale | Not reviewed | Open |
 | Repository license | No LICENSE file: others have no explicit right to reuse the public code | Owner decision |
-| Python packages | Read from package metadata: Pillow MIT-CMU, numpy BSD and others, OpenCV Apache 2.0, psutil BSD, **pystray LGPLv3** | The installer now adds `LICENZE_TERZE_PARTI.txt` with the texts of Python, every bundled package (indirect ones too) and hls.js; the build stops if a license is missing (`strumenti/raccogli_licenze.py`). pystray inside a frozen build carries extra obligations. PyInstaller bootloader and Android library (androidx.webkit) notices still open |
+| Python packages | Read from package metadata: Pillow MIT-CMU, numpy BSD and others, OpenCV Apache 2.0, psutil BSD, **pystray LGPLv3** | The installer now adds `LICENZE_TERZE_PARTI.txt` with the texts of Python, every bundled package (indirect ones too) and hls.js; the build stops if a license is missing (`strumenti/raccogli_licenze.py`). pystray inside a frozen build carries extra obligations. PyInstaller bootloader and Android libraries (Compose, Media3, OkHttp, Coil, coroutines: Apache 2.0) notices still open |
 | hls.js | License file shipped in `ui_web/vendor` | Done |
 | Player sharpness | Own shader, no third-party code or model | Done |
 

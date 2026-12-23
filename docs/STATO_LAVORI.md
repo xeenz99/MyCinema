@@ -1,6 +1,12 @@
-# Active checkpoint — beta.28 in development, beta.27 published
+# Active checkpoint — beta.29 in development, beta.27 published
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
+
+## Beta.29 (started 23 Dec 2026, owner approved; includes beta.28, never published)
+- Native Android app complete ([state](APP_ANDROID.md)): all lots written together by owner request, then one single check on phone and PC with the same version. No merge, tag or release authorized.
+- PC: own resume registry (`core/riprese.py`), original files served without Jellyfin (`core/diretto.py`, `/api/riproduci`, `/api/scarica`).
+- The temporary web route to the player and the web container of the APK are gone.
+- Next: validation, owner check, then the Samsung TV app and the iPhone.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)
 - Branch `chatgpt/beta25-correzioni`, base main `cb36d0a`. The owner decided not to publish it now (23 Dec): the work continues and one tag is made on the final version. The owner PC already runs a candidate numbered beta.28, so the published version must be beta.29 or the updater would not see it as newer.

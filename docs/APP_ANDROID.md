@@ -1,7 +1,7 @@
-# Native Android app — assessment (23 Dec 2026)
-Status: lot A1 written (23 Dec), built and tested on GitHub, not yet tried on a real phone. Screens change the look of the phone app: the owner sees them before they are released.
+# Native Android app
+Status: complete (23 Dec 2026), no web screen left. Built and tested on GitHub, also on an emulated phone; the check on the owner phone is pending.
 
-## Today
+## Before (up to beta.28)
 The APK is a WebView container (about 1,070 lines of Java): every screen is the web app served by the PC. Native parts: address and Wake-on-LAN, brightness, volume, rotation, picture-in-picture, media notification. Without the PC there is no content, and there is no native download.
 
 ## Reusable on the PC
@@ -15,7 +15,7 @@ The APK is a WebView container (about 1,070 lines of Java): every screen is the 
 - API version, so that an old APK and a new PC (or the reverse) say what to update instead of failing.
 
 ## Choices
-Kotlin, Jetpack Compose, Media3 (ExoPlayer, MediaSession, downloads). Same package and signing key: it updates the installed app. The current web screens stay reachable inside the app until every screen has a native one.
+Kotlin, Jetpack Compose, Media3 (ExoPlayer, MediaSession, downloads). Same package and signing key: it updates the installed app.
 
 ## Lots
 | Lot | Content | Result |
@@ -32,6 +32,16 @@ Stay on the PC only: library folders, Collection moves, cleanup, backup restore,
 DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from home, battery, updating over the installed APK. CI builds the APK and can test logic; the picture needs the phone.
 
 ## How it works now
-- `AppActivity` (native) opens first; `MainActivity` shows the pages still on the web and the web player, and can only be opened by the app. `#/guarda/film/<id>/<name>` and `#/guarda/serie/<id>/<season>/<episode>/<name>` start a video and go back to the native page once the position is saved: they need a PC with the same version.
+- `AppActivity` holds every page (navigation keys such as `film/<id>`, `serie/<id>`, `titolo/film-<tmdb>`, `calendario`), `PlayerActivity` the video. Only `AppActivity` can be opened by other apps.
+- `Pc.kt` is the only place that talks to the PC; the session cookie is sent to the chosen address only and redirects are refused.
+- Video: the phone declares its decoders to `/api/riproduci`; original file from `/api/scarica` when possible, otherwise conversion by Jellyfin. After a decoding error it asks once for a conversion.
+- `Scarichi.kt`: system DownloadManager, private folder, resumable. "Next episodes ready" removes only what it downloaded by itself and only after the PC knows it was watched.
+- `Visioni.kt`: queue of views kept on the phone, sent to `/api/posizioni`; the newest view wins, times are compared with the clock difference.
 - "Mark as watched" reaches the PC after the undo time, or at once when leaving the app.
-- Tests: `android/app/src/test` (data, connection against a local server, real screens drawn without a phone) run in "App Android"; `immagini=true` writes the pictures in the log. `prove/prove_app_android.py` checks fields, routes and texts shared with the PC.
+
+## Tests
+- `android/app/src/test`: data, connection against a local server, offline queue, downloads, player rules, real screens drawn without a phone. Every job "App Android".
+- `prove/prova_telefono_android.py`: the APK that gets published, on an emulated Android 14 phone with the real PC server and synthetic videos: PIN, playback, resume, unreadable file, download, PC off, sync afterwards. A failure blocks the release, like any other job of the complete run.
+- `prove/prove_app_android.py`: fields, actions and texts shared with the PC.
+- `immagini=true` writes the pictures in the log.
+- Only the real phone can tell: DTS, Dolby Vision, HDR colours, 4K over Wi-Fi, battery, update over the installed APK, Wake-on-LAN.

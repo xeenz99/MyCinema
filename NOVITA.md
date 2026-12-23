@@ -1,22 +1,35 @@
-# Novità della versione 1.8.0-beta.28
+# Novità della versione 1.8.0-beta.29
+
+## Novità
+
+- **App Android nuova:** è un'app vera, senza più pagine web. Home, elenchi con filtri, schede, ricerca, calendario, Da recuperare, consigliati, statistiche, Raccolta e impostazioni. Si installa sopra quella di prima. PC e telefono devono avere la stessa versione.
+- **Player del telefono:** legge i file originali quando il telefono li supporta, senza conversione. Tocca due volte ai lati per spostarti di 10 secondi, scorri per luminosità e volume. Ha audio, sottotitoli, velocità, salta sigla, prossimo episodio, finestrella e blocco dello schermo.
+- **Scaricati:** la freccia nella scheda tiene il video sul telefono, e si guarda anche a PC spento. "Tieni pronti i prossimi episodi" ne tiene sempre 1, 3 o 5 e toglie da solo quelli già visti.
+- **Punto di ripresa di MyCinema:** passa da un dispositivo all'altro e vale l'ultimo che ha guardato. Quello che guardi senza PC arriva appena il telefono si ricollega.
+- **Guarda su un altro dispositivo** direttamente dalla scheda.
 
 ## Correzioni
 
 - **Comandi del player sul PC:** sparivano quando partiva il video e non tornavano muovendo il mouse. Ora restano disponibili. Attorno al video c'è un bordo nero di 3 punti, che aggira un difetto di WebView2 (il motore della finestra).
 - **Ripresa più veloce:** riprendendo un film a metà, Jellyfin avviava la conversione due volte. Ora parte una volta sola, dal punto giusto.
 - **Film 4K su schermi più piccoli:** quando un film va convertito, Jellyfin lo prepara alla misura dello schermo e non più in 4K. I file originali non cambiano.
-- Il registro del programma segna quanto passa prima dell'immagine, per capire dove si perde tempo.
 
 ## COSA PROVARE
 
-1. **PC**: riprendi un film a metà. Quando parte, muovi il mouse: i comandi devono comparire e sparire dopo 3 secondi.
-2. **PC**: ripeti a schermo intero e con la finestra più piccola.
-3. **PC**: riprendi un film 4K e guarda se parte prima.
-4. **Telefono**: riprendi lo stesso film e controlla che riparta dal punto giusto.
-5. **TV**: controlla che il punto di ripresa sia lo stesso.
+1. **Telefono**: installa l'APK sopra quello di prima e apri l'app. Indirizzo e accesso devono essere rimasti.
+2. **Telefono**: guarda un film 4K HDR, poi uno con audio DTS. Controlla immagine, colori e audio.
+3. **Telefono e PC**: ferma il film sul telefono e riprendilo sul PC, poi il contrario.
+4. **Telefono**: durante un video prova la finestrella, lo schermo bloccato e i comandi nella notifica.
+5. **Telefono**: scarica un episodio, metti la modalità aereo e guardane un pezzo. Togli la modalità aereo: sul PC il punto deve essere quello nuovo.
+6. **Telefono**: segna come visto un episodio, poi tocca Annulla.
+7. **Fuori casa**: apri l'app con Tailscale e fai partire un video.
+8. **TV**: dal telefono premi "Guarda su un altro dispositivo".
 
 ## Problemi noti
 
+- I video letti direttamente dall'app non entrano nelle statistiche di visione.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Se il telefono non sa leggere un file, serve ancora Jellyfin per convertirlo.
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.

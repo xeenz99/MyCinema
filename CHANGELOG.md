@@ -1,9 +1,11 @@
 # Registro delle modifiche
 
-## [1.8.0-beta.28](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.28)
+## [1.8.0-beta.29](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.29)
 
-- Sul PC i comandi del player non spariscono più quando parte il video.
-- I film da convertire riprendono con una conversione sola, alla misura dello schermo. [Cosa provare](NOVITA.md).
+- App Android rifatta: schermate, player e scaricati sono dell'app, senza più pagine web.
+- I punti di ripresa li tiene MyCinema e valgono per tutti i dispositivi, anche dopo aver guardato senza PC.
+- I file che il telefono sa leggere arrivano direttamente da MyCinema, senza passare da Jellyfin.
+- Dalla beta.28, mai pubblicata: comandi del player sempre visibili sul PC e ripresa più veloce. [Cosa provare](NOVITA.md).
 
 ## [1.8.0-beta.27](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.27)
 

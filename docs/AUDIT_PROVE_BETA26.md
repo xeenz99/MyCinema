@@ -36,7 +36,7 @@ Validated by [complete run 51212759102](https://github.com/xeenz99/MyCinema/acti
 
 | Measure | Before | After |
 |---|---|---|
-| Complete run, start to end | 6m40s–8m38s (five runs) | 4m59s (one run) |
+| Complete run, start to end | 6m40s–8m38s (five runs) | 4m59s and 6m01s (two runs) |
 | Unit tests | 996 | 1019 |
 | Page captures / responsive measures | 41 + 2 player / 60 | identical inventory, enforced by the merge |
 | Same 160 mutants detected | 107 (67%) | 114 (71%) |

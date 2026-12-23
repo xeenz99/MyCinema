@@ -19,7 +19,7 @@ const App = {
   nomeDi(e) { for (const k of ["vai", "guarda", "visto", "stagione", "menu"]) if (e.dataset[k] !== undefined) return k + "=" + (k === "visto" ? "" : e.dataset[k]); return ""; },
   trova(nome) { const i = nome.indexOf("="), k = nome.slice(0, i), v = nome.slice(i + 1); return i < 0 ? null : Array.from(document.querySelectorAll(`.f[data-${k}]`)).find((e) => k === "visto" || e.dataset[k] === v); },
   async disegna(stessa) {
-    const giro = ++this.giro, el = $("#schermo"), [rotta, ricordo] = this.pila[this.pila.length - 1].split("#"), i = rotta.indexOf("/");
+    const giro = ++this.giro, el = $("#foglio"), [rotta, ricordo] = this.pila[this.pila.length - 1].split("#"), i = rotta.indexOf("/");
     const nome = i < 0 ? rotta : rotta.slice(0, i), parametro = i < 0 ? undefined : rotta.slice(i + 1), a = Fuoco.attivo(), prima = stessa && a ? this.nomeDi(a) : ricordo;
     this.menu(nome === "elenco" ? parametro : nome);
     if (!stessa) el.innerHTML = '<div class="messaggio"><div class="ruota"></div></div>';
@@ -36,7 +36,7 @@ const App = {
     }
     if (giro !== this.giro) return;
     el.innerHTML = r.html;
-    if (!stessa) { el.scrollTop = 0; el.classList.remove("entra"); void el.offsetWidth; el.classList.add("entra"); }
+    if (!stessa) { Fuoco.scorri(null); el.classList.remove("entra"); void el.offsetWidth; el.classList.add("entra"); }
     if (!Player.aperto) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
   },
@@ -72,7 +72,7 @@ const App = {
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
   // ---------------------------------------------------------------- collegamento
-  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#schermo").innerHTML = `<div class="messaggio collega"><img src="icon.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
+  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#foglio").innerHTML = `<div class="messaggio collega"><img src="icon.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
   async collega(nota) {
     if (nota) this.avviso(nota);
     const giro = this.pagina(`<div class="ruota"></div><p>${tr("cerco_pc")}</p><div class="azioni">${pulsante(tr("scrivi_indirizzo"), 'data-fatto="scriviIndirizzo"')}</div>`);
@@ -105,7 +105,7 @@ const App = {
   },
   async entra() {
     this.pila = ["home"]; this.home = null;
-    $("#schermo").innerHTML = '<div class="messaggio"><div class="ruota"></div></div>';
+    $("#foglio").innerHTML = '<div class="messaggio"><div class="ruota"></div></div>';
     try { await Pc.apri(); } catch (e) { if (e.tipo === "scollegata") return this.collega(tr("scollegata")); }
     return this.disegna();
   },
@@ -138,7 +138,7 @@ document.addEventListener("keydown", (ev) => {
   if (["su", "giu", "sinistra", "destra"].includes(nome)) Fuoco.sposta(nome);
 });
 function invia(campo) { if (campo.id === "testo") { App.pila[App.pila.length - 1] = "cerca/" + campo.value.replace(/#/g, " "); App.disegna(true); } else App.conIndirizzo(); }
-document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { clearTimeout(App.fraCerca); App.fraCerca = setTimeout(async () => { const c = $("#testo"); if (!c) return; const r = await Schermate.cerca(c.value).catch(() => null), x = document.createElement("div"); if (!r || !$("#testo")) return; x.innerHTML = r.html; App.pila[App.pila.length - 1] = "cerca/" + c.value.replace(/#/g, " "); while (c.nextSibling) c.nextSibling.remove(); Array.from(x.children).slice(2).forEach((e) => $("#schermo").appendChild(e)); }, 400); } });
+document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { clearTimeout(App.fraCerca); App.fraCerca = setTimeout(async () => { const c = $("#testo"); if (!c) return; const r = await Schermate.cerca(c.value).catch(() => null), x = document.createElement("div"); if (!r || !$("#testo")) return; x.innerHTML = r.html; App.pila[App.pila.length - 1] = "cerca/" + c.value.replace(/#/g, " "); while (c.nextSibling) c.nextSibling.remove(); Array.from(x.children).slice(2).forEach((e) => $("#foglio").appendChild(e)); }, 400); } });
 document.addEventListener("click", (ev) => { const e = ev.target.closest(".f"); if (e && e.tagName !== "INPUT") App.premi(e); });   // il telecomando Samsung può anche puntare
 // App messa da parte (tasto Home della TV): il video si ferma e il punto è già salvo.
 document.addEventListener("visibilitychange", () => {

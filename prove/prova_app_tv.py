@@ -115,7 +115,7 @@ class App(Prova):
 
     def avvia(self):
         self.b.comando("Page.navigate", url=(ROOT / "tv" / "index.html").as_uri())
-        self.attendi("typeof App==='object'&&document.querySelector('#schermo').innerHTML")
+        self.attendi("typeof App==='object'&&document.querySelector('#foglio').innerHTML")
         self.b.js("document.querySelector('#av').style.display='none';document.documentElement.style.background='#345'")   # where the TV shows the video
 
     # ---------------------------------------------------------------- the steps
@@ -251,6 +251,13 @@ class App(Prova):
         self.attendi("document.querySelector('.griglia')")
         self.premi("ok")
         self.testo("S01E04", "Watched")
+        self.premi("giu", volte=8)   # a long page: every chosen row is on the screen, then back to the top
+        time.sleep(.5)
+        self.verifica(self.b.js("const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=1080&&document.querySelector('#schermo').scrollTop===0&&document.querySelector('#foglio').getBoundingClientRect().top<-500"), "the page follows the selection")
+        self.premi("su", volte=12)
+        time.sleep(.5)
+        self.verifica(self.b.js("return Math.round(document.querySelector('#foglio').getBoundingClientRect().top)") == 0, "back to the top")
+        self.arriva("Watch S01E04", "sinistra", 3)
         self.foto("9-serie")
         self.b.js("SIM.durata=20000")
         self.premi("ok")

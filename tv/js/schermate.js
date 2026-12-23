@@ -11,7 +11,7 @@ const DISEGNI = {
 const segno = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DISEGNI[n]}"/></svg>`;
 const icona = (n, nome) => `<button class="f tondo" data-p="${n}" aria-label="${esc(nome)}">${segno(n)}</button>`;
 const pulsante = (testo, attributi, classe) => `<button class="f pulsante ${classe || ""}" ${attributi || ""}>${testo}</button>`;
-const img = (percorso, classe, titolo) => `<span class="foto ${classe}"><b>${esc(titolo || "")}</b>${percorso ? `<img loading="lazy" alt="" src="${esc(Pc.media(percorso))}" onerror="this.remove()">` : ""}</span>`;
+const img = (percorso, classe, titolo) => `<span class="foto ${classe}"><b>${esc(titolo || "")}</b>${percorso ? `<img loading="lazy" decoding="async" alt="" src="${esc(Pc.media(percorso))}" onerror="this.remove()">` : ""}</span>`;
 const barra = (pct) => pct > 0 ? `<span class="avanzamento"><i style="width:${Math.min(100, pct)}%"></i></span>` : "";
 const rotta = (t) => t.tipo === "film" ? "film/" + t.id : "serie/" + t.id;
 const scheda = (t) => `<button class="f scheda" data-vai="${esc(rotta(t))}" aria-label="${esc(t.titolo)}">${img(t.poster, "locandina", t.titolo)}${t.visto || (t.totale && t.visti >= t.totale) ? `<em class="visto">${tr("visto")}</em>` : ""}${t.totale && t.visti && t.visti < t.totale ? barra(100 * t.visti / t.totale) : ""}<span class="t">${esc(t.titolo)}</span><span class="s">${esc(t.anno || "")}</span></button>`;

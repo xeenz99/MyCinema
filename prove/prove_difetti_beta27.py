@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import archivio, archivio_db, identificazioni, impostazioni, media, qualita, raccolta, tmdb, ui_web, visti  # noqa: E402
+from core import archivio, archivio_db, identificazioni, media, qualita, raccolta, tmdb, ui_web, visti  # noqa: E402
 from core.ui_web import Dati  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 
@@ -195,6 +195,14 @@ class ProvePagine(Base):
             d = self.pagine.p_inizio({})
             self.assertEqual((d["cartella_ok"], d["libreria"]["pronta"]), (True, False))
             self.assertEqual(self.pagine.p_inizio({"_remoto": ["1"]}), {"remoto": True})
+
+    def test_disco_del_backup_si_chiede_a_parte(self):
+        """Recognizing the disks can take seconds: reading Settings must not do it, and the phone must not know."""
+        from core import backup
+        with patch.object(backup, "indipendenza_fisica", return_value=False) as chiesto:
+            self.pagine.p_impostazioni({"sezione": ["backup"]})
+            self.assertEqual((self.pagine.p_disco_backup({"_remoto": ["1"]}), chiesto.call_count), ({}, 0))
+            self.assertEqual(self.pagine.p_disco_backup({}), {"indipendente": False})
 
     def test_nessun_modello_di_telefono_nei_testi(self):
         for f in (ROOT / "ui_web" / "traduzioni").glob("*.json"):

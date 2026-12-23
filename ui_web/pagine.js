@@ -1523,7 +1523,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     if (!riga || discoChiesto) return;
     discoChiesto = true;
     let x = null;
-    try { x = (await pagina("impostazioni", "&sezione=backup")).backup_indipendenza_fisica; } catch (e) { discoChiesto = false; }
+    try { x = (await pagina("disco_backup")).indipendente; } catch (e) { discoChiesto = false; }
     if (riga.isConnected) riga.textContent = testoDisco(x);
   };
   const scegliSezione = (id, aggiornaUrl = false) => {

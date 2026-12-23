@@ -158,6 +158,7 @@ class TelFinto:
 
 class ArchivioFinto:
     in_corso = False
+    errore = ""
 
     def __init__(self):
         self.analisi, self.film = media.analizza_libreria(cart)
@@ -632,7 +633,8 @@ def verifica_impostazioni_dom():
           try {
             pagina=async (...args)=>{
               const d=await paginaPrima(...args);
-              return args[0]==='impostazioni' ? {...d,backup_indipendenza_fisica:false,verifica_storico:{conflitto:true,revisione:17,contesto:['fixture',2]}} : d;
+              if(args[0]==='disco_backup') return {indipendente:false};
+              return args[0]==='impostazioni' ? {...d,verifica_storico:{conflitto:true,revisione:17,contesto:['fixture',2]}} : d;
             };
             fai=async (...args)=>{chiamate.push(args);return {ok:false};};
             conferma=async ()=>accetta;
@@ -643,7 +645,7 @@ def verifica_impostazioni_dom():
             const annullato=chiamate.length===0;
             accetta=true;
             await b.onclick();
-            for (let i=0;i<100 && !document.body.innerText.includes(tr('settings.backup_disk_same'));i++) await new Promise(r=>setTimeout(r,50));
+            for (let i=0;i<300 && !document.body.innerText.includes(tr('settings.backup_disk_same'));i++) await new Promise(r=>setTimeout(r,50));
             return {annullato,chiamate,riabilitato:!b.disabled, discoVisibile:document.querySelector('[data-pannello="backup"]')?.innerText.includes(tr('settings.backup_disk_same')) || document.body.innerText.includes(tr('settings.backup_disk_same'))};
           } finally {
             pagina=paginaPrima; fai=faiPrima; conferma=confermaPrima;

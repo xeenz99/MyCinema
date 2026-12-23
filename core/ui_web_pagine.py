@@ -1992,10 +1992,7 @@ class Pagine:
                       "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
         else:
-            from core import visti, profili, backup, android
-            if q.get("sezione") == ["backup"]:
-                d["backup_indipendenza_fisica"] = backup.indipendenza_fisica(
-                    android.cartella_dati(), backup.destinazione())
+            from core import visti, profili
             try:
                 contesto = profili.contesto_attivo()
                 storico = visti.carica(rigorosa=True)
@@ -2006,6 +2003,13 @@ class Pagine:
             except (OSError, ValueError, RuntimeError, TypeError):
                 d["verifica_storico"] = {"errore": True}
         return d
+
+    def p_disco_backup(self, q):
+        """Il backup è su un altro disco? A parte, perché riconoscere i dischi può richiedere secondi."""
+        from core import android, backup
+        if q.get("_remoto"):
+            return {}
+        return {"indipendente": backup.indipendenza_fisica(android.cartella_dati(), backup.destinazione())}
 
     def _impostazioni(self, q):
         from core import aggiornamenti, android, backup, notifiche_tel, sfondo, tmdb

@@ -218,10 +218,14 @@ class Prova:
             adb("shell", "pm", "disable-user", "--user", "0", pacchetto)
 
     def wifi(self):
-        """Downloads wait for it."""
+        """Downloads wait for a Wi-Fi that Android has verified. The Internet check of the emulated one sometimes never
+        answers and the download stayed at 0% for ever: here the check is off, so every connected Wi-Fi is a good one."""
+        adb("shell", "settings", "put", "global", "captive_portal_mode", "0")
+        adb("shell", "svc", "wifi", "disable")   # the setting is read when the network connects
+        time.sleep(3)
         adb("shell", "svc", "wifi", "enable")
         for _ in range(40):
-            if re.search(r"NetworkAgentInfo[^\n]*WIFI[^\n]*(?<!DIS)CONNECTED", adb("shell", "dumpsys", "connectivity")):
+            if re.search(r"NetworkAgentInfo[^\n]*WIFI[^\n]*Capabilities:[^\n]*\bVALIDATED\b", adb("shell", "dumpsys", "connectivity")):
                 return
             adb("shell", "cmd", "wifi", "connect-network", "AndroidWifi", "open")
             time.sleep(2)

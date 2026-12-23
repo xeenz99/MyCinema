@@ -33,6 +33,7 @@
 - I video letti direttamente dall'app non entrano nelle statistiche di visione.
 - Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
 - Se il telefono o la TV non sanno leggere un file, serve ancora Jellyfin per convertirlo. Sulla TV vale per tutti i film con solo audio DTS.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
 - L'app TV è stata provata solo con una TV simulata. Non mostra i sottotitoli in file separati dal video.
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).

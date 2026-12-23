@@ -24,6 +24,7 @@ AVANTI_BYTE = 1_500_000_000
 INDIETRO = 30          # pezzi già guardati che si tengono, per tornare indietro
 GIRO = 600             # pezzi per ogni avvio: Windows limita la lunghezza dei comandi
 ATTESA = 45
+SCARTO = .4            # uguale in ogni pezzo: senza, FFmpeg sposterebbe solo quelli del giro che parte da zero
 TIPO = "video/mp2t"
 WEB = {"video": ["h264"], "audio": ["aac"], "hdr": False}
 NEL_TS = {"h264", "hevc", "mpeg2video"}                      # i video che stanno in un pezzo MPEG-TS
@@ -324,7 +325,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
     for indice in p.get("sottotitoli", ()):   # si leggono insieme al video: cercarli dopo vorrebbe dire rileggere tutto il file
         sottotitoli += ["-map", f"0:{indice}", "-c:s", "webvtt", "-to", f"{tempi[-1]:.3f}", "-flush_packets", "1", "-f", "webvtt",
                         os.path.join(cartella, f"s{indice}_{primo}.vtt")]
-    return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
+    return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-output_ts_offset", f"{SCARTO:g}", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
                 "-f", "segment", "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
                 "-segment_start_number", str(primo), os.path.join(cartella, "%d.ts"), *sottotitoli]
 

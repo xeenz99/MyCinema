@@ -47,14 +47,14 @@ class Motore(unittest.TestCase):
     def tempi(self, file, quale="v"):
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", quale, "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file], capture_output=True, text=True, check=True)
         voci = sorted((float(x.split(",")[0]), x.split(",")[1][0]) for x in r.stdout.split())
-        return voci[0][0], voci[-1][0], voci[0][1]
+        return voci[0][0] - conversione.SCARTO, voci[-1][0] - conversione.SCARTO, voci[0][1]
 
     def pezzi_giusti(self, v, numeri):
         for n in numeri:
             f = v.pezzo(n)
             da, a, primo = self.tempi(f)
             self.assertEqual(primo, "K")
-            self.assertAlmostEqual(da, v.tagli[n], delta=.1)
+            self.assertAlmostEqual(da, v.tagli[n], delta=.045)   # one frame
             self.assertLess(a, v.tagli[n + 1])
             self.assertGreater(a, v.tagli[n + 1] - .1)
             self.assertAlmostEqual(self.tempi(f, "a")[0], v.tagli[n], delta=.2)

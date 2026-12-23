@@ -33,7 +33,7 @@ PASSI = 14
 # --------------------------------------------------------------------------- the application, with synthetic data
 def _servi(modo):
     """Child process: the real server on a small library shaped like the owner's one, without any network."""
-    casa = tempfile.mkdtemp()
+    casa = os.environ.get("MYCINEMA_PROVA_CASA") or tempfile.mkdtemp()   # kept between two starts by the phone test
     os.environ["LOCALAPPDATA"] = casa
     import datetime as dt
     import threading
@@ -47,10 +47,13 @@ def _servi(modo):
     archivio = SimpleNamespace(analisi=None, film=[], attivita=None, errore="", in_corso=False, fase="", iniziata=0,
                                ultimo_tentativo=0, revisione_visione=1, ascoltatori=[], quando=None)
     archivio.carica = archivio.dopo_segna = archivio.aggiorna_visti = lambda *_a, **_k: None
-    if modo == "libreria":
-        lib = tempfile.mkdtemp()
+    if modo in ("libreria", "telefono"):
+        lib = os.path.join(casa, "libreria") if modo == "telefono" else tempfile.mkdtemp()
+        os.makedirs(lib, exist_ok=True)
         impostazioni.imposta("cartella_media", lib)
-        impostazioni.imposta("backup_cartella", tempfile.mkdtemp())
+        copie = os.path.join(casa, "copie") if modo == "telefono" else tempfile.mkdtemp()
+        os.makedirs(copie, exist_ok=True)
+        impostazioni.imposta("backup_cartella", copie)
         # A long series with old gaps, a finished one, an anime; a movie owned twice under a bilingual name.
         file = [f"Serie TV/Dark/Stagione 01/Dark - S01E{n:02d}.mkv" for n in range(1, 11)]
         file += [f"Anime/Dragon Ball Super/Stagione 01/Dragon Ball Super - S01E{n:02d}.mkv" for n in range(1, 6)]
@@ -59,8 +62,9 @@ def _servi(modo):
         for rel in file:
             p = os.path.join(lib, *rel.split("/"))
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, "wb") as f:
-                f.write(rel[:6].encode() * 50)
+            if not os.path.exists(p):   # the phone test puts real videos here before starting
+                with open(p, "wb") as f:
+                    f.write(rel[:6].encode() * 50)
         media.scheda_serie = lambda *_a, **_k: None
         archivio.analisi, archivio.film = media.analizza_libreria(lib)
         hulk = {"id": 1724, "titolo": "L'incredibile Hulk", "generi": ["Azione"]}
@@ -77,6 +81,9 @@ def _servi(modo):
         for ep in range(1, 4):
             visti.segna("Dark", 1, ep, True)
         visti.segna_film("Iron Man 3", True, 2013)
+    if modo == "telefono":
+        impostazioni.imposta("web_pin", "246810")
+        impostazioni.imposta("web_telefono", True)
     app = SimpleNamespace(icona=None, guardando=False, osservatore_raccolta=None, archivio_media=archivio, sincronia=None,
                           _chiusura=threading.Event(), notifica=lambda *_a, **_k: None,
                           controlla_aggiornamenti=lambda *_a, **_k: None)
@@ -101,8 +108,8 @@ def _servi(modo):
 
 
 class Applicazione:
-    def __init__(self, modo):
-        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    def __init__(self, modo, **ambiente):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", **ambiente)
         self.registro = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
         self.p = subprocess.Popen([sys.executable, "-B", __file__, "--servi", modo], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=self.registro, text=True, encoding="utf-8", cwd=ROOT, env=env)

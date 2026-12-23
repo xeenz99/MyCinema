@@ -8,8 +8,24 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "android" / "app" / "build"
 
 
+def telefono(cartella):
+    """Emulated phone screenshots, halved: the log keeps them readable and light."""
+    import io
+    from PIL import Image
+    for f in sorted(Path(cartella).glob("*.png")):
+        try:
+            i = Image.open(f).convert("RGB")
+        except OSError:
+            continue
+        b = io.BytesIO()
+        i.resize((i.width // 2, i.height // 2)).save(b, "JPEG", quality=70)
+        print(f"IMMAGINE tel-{f.stem}.jpg {base64.b64encode(b.getvalue()).decode()}")
+
+
 def principale():
     sys.stdout.reconfigure(encoding="utf-8")
+    if len(sys.argv) > 1:
+        return telefono(sys.argv[1])
     fatte = 0
     for f in sorted((APP / "test-results" / "testDebugUnitTest").glob("*.xml")):
         for caso in ET.parse(f).getroot().iter("testcase"):

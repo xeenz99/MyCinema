@@ -12,9 +12,9 @@ private const val PORTA_PREDEFINITA = 47672
 
 /** «192.168.1.10» → «http://192.168.1.10:47672/»; null se non è un indirizzo http valido. */
 fun normalizzaIndirizzo(testo: String): String? {
-    var t = testo.trim().trimEnd('/')
-    if (t.isEmpty()) return null
+    var t = testo.trim()
     if (!t.contains("://")) t = "http://$t"
+    t = t.trimEnd('/')
     val u = runCatching { URI(t) }.getOrNull() ?: return null
     val schema = u.scheme?.lowercase()
     if (schema != "http" && schema != "https" || u.host.isNullOrEmpty() || u.rawUserInfo != null || u.port == 0 || u.port > 65535) return null

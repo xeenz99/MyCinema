@@ -16,7 +16,6 @@
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="next_episode">Next episode</string>
-    <string name="next_10">Forward 10 seconds</string>
     <string name="pin_title">Connect your phone</string>
     <string name="pin_help">Enter the PIN shown on your PC in MyCinema › Settings › Phone.</string>
     <string name="pin">PIN</string>

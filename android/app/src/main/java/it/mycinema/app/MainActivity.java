@@ -52,10 +52,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URL;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -80,8 +77,10 @@ import org.json.JSONObject;
  * schermo sempre acceso, schermo intero in orizzontale e riquadro PiP (anche automatico premendo Home).
  */
 public class MainActivity extends Activity {
-    private static final String PREF = "mycinema";
-    private static final String CHIAVE_INDIRIZZO = "indirizzo";
+    static final String PREF = "mycinema";
+    static final String CHIAVE_INDIRIZZO = "indirizzo";
+    /** Pagina web chiesta da AppActivity, per esempio «#/uscite». */
+    static final String EXTRA_PERCORSO = "percorso";
     private static final int PORTA_PREDEFINITA = 47672;
 
     private WebView web;
@@ -183,8 +182,23 @@ public class MainActivity extends Activity {
         } else if (indirizzo == null) {
             chiediIndirizzo(false);
         } else {
-            web.loadUrl(indirizzo);
+            web.loadUrl(indirizzo + percorso(getIntent()));
         }
+    }
+
+    /** Solo pagine di MyCinema: mai un indirizzo completo. */
+    static String percorso(Intent intento) {
+        String p = intento == null ? null : intento.getStringExtra(EXTRA_PERCORSO);
+        return p != null && p.length() <= 2048 && p.startsWith("#/") ? p : "";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intento) {
+        super.onNewIntent(intento);
+        String p = percorso(intento), indirizzo = prefs.getString(CHIAVE_INDIRIZZO, null);
+        if (p.isEmpty() || indirizzo == null) return;   // tocco sulla notifica: si torna al video così com'è
+        setIntent(intento);
+        web.loadUrl(indirizzo + p);
     }
 
     @Override
@@ -194,7 +208,7 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ indirizzo del PC
-    private static String normalizza(String testo) {
+    static String normalizza(String testo) {
         String t = testo == null ? "" : testo.trim();
         if (t.isEmpty()) return null;
         if (!t.startsWith("http://") && !t.startsWith("https://")) t = "http://" + t;
@@ -268,7 +282,6 @@ public class MainActivity extends Activity {
         b.show();
     }
 
-    /** Wake on LAN: «pacchetto magico» (6×FF + 16 volte il MAC) in broadcast sulla rete di casa, porte 9 e 7. */
     private void svegliaPc() { svegliaPc(false); }
 
     /** silenzioso: all'avvio dell'app, senza avvisi né ricaricamenti (se il PC è già acceso non succede niente). */
@@ -277,33 +290,7 @@ public class MainActivity extends Activity {
         final String casa = prefs.getString(CHIAVE_INDIRIZZO, "");
         if (mac == null) return;
         if (!silenzioso) Toast.makeText(this, testo(R.string.waking), Toast.LENGTH_LONG).show();
-        new Thread(() -> {
-            try {
-                byte[] m = new byte[6];
-                String[] parti = mac.split(":");
-                for (int i = 0; i < 6; i++) m[i] = (byte) Integer.parseInt(parti[i], 16);
-                byte[] dati = new byte[6 + 16 * 6];
-                for (int i = 0; i < 6; i++) dati[i] = (byte) 0xFF;
-                for (int i = 6; i < dati.length; i += 6) System.arraycopy(m, 0, dati, i, 6);
-                List<String> destinazioni = new ArrayList<>();
-                destinazioni.add("255.255.255.255");
-                String host = Uri.parse(casa).getHost();
-                if (host != null && host.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                    destinazioni.add(host.substring(0, host.lastIndexOf('.')) + ".255");
-                }
-                try (DatagramSocket s = new DatagramSocket()) {
-                    s.setBroadcast(true);
-                    for (int giro = 0; giro < 3; giro++) {
-                        for (String d : destinazioni) {
-                            InetAddress a = InetAddress.getByName(d);
-                            s.send(new DatagramPacket(dati, dati.length, a, 9));
-                            s.send(new DatagramPacket(dati, dati.length, a, 7));
-                        }
-                        Thread.sleep(300);
-                    }
-                }
-            } catch (Exception e) { /* niente: si riprova comunque */ }
-        }).start();
+        Sveglia.invia(mac, casa);
         if (!silenzioso) aspettaPc(casa);
     }
 
@@ -348,6 +335,13 @@ public class MainActivity extends Activity {
             videoInCorso = false;
             inRiproduzione = false;
             chiudiSessioneMedia();
+        }
+
+        // La Home è nativa: quando la pagina ci torna si chiude, ma mai con un video aperto.
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            super.doUpdateVisitedHistory(view, url, isReload);
+            if (url != null && url.endsWith("#/home") && !playerAttivo && !percorso(getIntent()).isEmpty()) finish();
         }
 
         @Override
@@ -747,6 +741,7 @@ public class MainActivity extends Activity {
                     case "sveglia": sveglia(); break;
                     case "pip": pip(); break;
                     case "cambiaIndirizzo": cambiaIndirizzo(); break;
+                    case "chiudi": runOnUiThread(MainActivity.this::finish); break;
                 }
             }
         }

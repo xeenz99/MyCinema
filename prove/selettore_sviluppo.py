@@ -89,6 +89,7 @@ _registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py",
     "prove/prove_ripresa_android.py")
+_registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
 _registra(STORICO,
     "prove/prove_pulizia_visti.py", "prove/prove_residui_serie.py",
     "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",
@@ -108,7 +109,8 @@ _registra(DATI | {"collection", "lifecycle"},
 _registra(LIBRERIA, "core/controllo_file.py")
 _registra(STORICO | GRAFICA | {"collection"}, "prove/prove_callback_errori.py")
 # Every open defect must stay visible in the runs that could fix it or hide it.
-_registra(LIBRERIA, "prove/difetti_noti.py", "prove/prove_difetti_beta26.py", "prove/prove_difetti_beta27.py")
+_registra(LIBRERIA, "prove/difetti_noti.py", "prove/prove_difetti_beta26.py", "prove/prove_difetti_beta27.py",
+    "prove/prove_difetti_beta28.py")
 _registra(GRAFICA | LIBRERIA, "prove/esplora_app.py", "prove/semi_esplorazione.json", "prove/prove_esplorazione_web.py")
 _registra(set(), "prove/prove_sintassi.py", "prove/prove_selettore_sviluppo.py",
     "prove/prove_servizi_simulati.py", "prove/prove_selettore_visuale.py", "prove/prove_confronta_foto_web.py",

@@ -22,7 +22,7 @@
   };
   for (const nome of ["linguaInterfaccia", "luminosita", "schermoAcceso", "schermoIntero",
     "videoInCorso", "playerAttivo", "rotazioneLibera", "azioniPip", "statoRiproduzione", "mediaInfo", "mediaTempo", "sveglia", "memorizzaSveglia",
-    "pip", "cambiaIndirizzo"]) {
+    "pip", "cambiaIndirizzo", "chiudi"]) {
     ponte[nome] = (...argomenti) => invia(nome, ...argomenti);
   }
   canale.onmessage = ({ data }) => {

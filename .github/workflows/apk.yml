@@ -7,6 +7,11 @@ on:
       ANDROID_KEYSTORE_PASSWORD:
         required: false
   workflow_dispatch:
+    inputs:
+      immagini:
+        description: "Scrive nel registro le schermate native disegnate dalle prove"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -53,6 +58,14 @@ jobs:
             echo "::warning::Chiave di firma temporanea: aggiungi ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD nei Secrets per aggiornamenti senza disinstallare."
           fi
           echo "KS_FILE=$KS" >> "$GITHUB_ENV"
+      - name: Prove dell'app nativa
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Esito e schermate delle prove
+        if: always()
+        env:
+          IMMAGINI: ${{ inputs.immagini }}
+        run: python strumenti/esito_prove_android.py
       - name: Compila l'APK
         working-directory: android
         # l'SDK Android è già sul runner (ANDROID_HOME)

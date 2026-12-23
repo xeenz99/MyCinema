@@ -226,7 +226,7 @@ const mostraRipresaSerie = () => {}, sxey = () => "S1E2";
         if not node:
             self.skipTest("Node.js non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
-        chiusura = app[app.index("async function chiudiPlayer("):app.index("// ---", app.index("async function chiudiPlayer("))]
+        chiusura = "let SOLO_PLAYER = null;\n" + app[app.index("function chiudiDaApp()"):app.index("async function chiudiPlayer(")] + app[app.index("async function chiudiPlayer("):app.index("// ---", app.index("async function chiudiPlayer("))]
         flusso = app[app.index("function prossimaSequenzaPlayer("):app.index("function destinazioneSeekPlayer(")]
         script = """
 const assert = require("node:assert/strict");

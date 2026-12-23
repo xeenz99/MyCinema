@@ -1,6 +1,10 @@
-// App Android di MyCinema: un contenitore (WebView) per la web app del PC, con accesso a luminosità, volume,
-// schermo acceso e PiP del telefono. Il ponte usa AndroidX WebKit.
-plugins { id "com.android.application" }
+// App Android di MyCinema. Le schermate native sono in Kotlin e Compose (docs/APP_ANDROID.md); quelle non ancora
+// rifatte e il player restano nella WebView di MainActivity, con il ponte AndroidX WebKit.
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+}
 
 def versioneNome = (project.findProperty("versioneNome") ?: "0.0.0-locale").toString()
 def numeroBuild = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
@@ -40,8 +44,36 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose true }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // Schermate disegnate senza telefono: finiscono in build/schermate.
+                systemProperty "robolectric.graphicsMode", "NATIVE"
+                systemProperty "roborazzi.test.record", "true"
+                maxHeapSize = "2g"
+            }
+        }
+    }
 }
 
 dependencies {
     implementation "androidx.webkit:webkit:1.10.0"
+    implementation platform("androidx.compose:compose-bom:2024.09.03")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.activity:activity-compose:1.9.2"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+    implementation "io.coil-kt:coil-compose:2.7.0"
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.13"
+    testImplementation platform("androidx.compose:compose-bom:2024.09.03")
+    testImplementation "androidx.compose.ui:ui-test-junit4"
+    testImplementation "io.github.takahirom.roborazzi:roborazzi:1.26.0"
+    testImplementation "io.github.takahirom.roborazzi:roborazzi-compose:1.26.0"
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
 }

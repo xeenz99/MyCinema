@@ -122,7 +122,7 @@ def prova_dati_pagina_telefono_esponono_https_solo_localmente():
     from types import SimpleNamespace
     from core.ui_web_pagine import Pagine
     p = object.__new__(Pagine)
-    p.app = SimpleNamespace(ui=SimpleNamespace(httpd_tel=object(),
+    p.app = SimpleNamespace(ui=SimpleNamespace(httpd_tel=object(), tv=SimpleNamespace(elenco=lambda: []),
                              tailscale_stato=lambda: {"attivo": True, "nome_https": "https://my-pc.example.ts.net", "errore": ""}))
     p._mac_pc = lambda: "AA:BB:CC:DD:EE:FF"
     p._indirizzi_telefono = lambda: [{"dove": "Indirizzo sicuro (HTTPS)", "url": "https://my-pc.example.ts.net"}]

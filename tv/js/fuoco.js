@@ -36,6 +36,8 @@ const Fuoco = {
       const peso = Math.max(0, avanti) + fuori * 4 + (orizzontale ? Math.abs(b.top - a.top) : Math.abs(b.left - a.left)) / 10;
       if (peso < minimo) { minimo = peso; scelto = e; }
     }
+    // Da qualsiasi altezza, in fondo a sinistra c'è il menu, sulla voce della pagina aperta.
+    if (!this.ambito && verso === "sinistra" && !da.closest("#menu") && (!scelto || scelto.closest("#menu"))) scelto = document.querySelector("#menu .si") || document.querySelector("#menu .f");
     return this.metti(scelto);
   },
 };

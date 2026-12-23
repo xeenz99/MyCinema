@@ -1,5 +1,6 @@
 """Schermate della nuova grafica (prova su GitHub): una libreria finta, il server interno e Edge senza finestra
 che fotografa ogni pagina. Uso: python prove/foto_web.py cartella_uscita"""
+import atexit
 import glob
 import hashlib
 import html
@@ -1906,6 +1907,9 @@ if MISURE:
     dimensioni_mobile = [(390, 844)] if MISURE_390 or RESP_GROUP else []
     if RESP_GROUP or PARTE == "412" or (PARTE == "tutto" and os.environ.get("MYCINEMA_MISURE_COMPLETE") == "1"):
         dimensioni_mobile.append((412, 915))
+    from prove.esplora_app import Browser
+    misuratore = Browser(edge)
+    atexit.register(misuratore.chiudi)
     for nome, hash_ in pagine:
         if RESP_GROUP and nome not in GRUPPI_RESPONSIVE[RESP_GROUP]:
             continue
@@ -1916,15 +1920,21 @@ if MISURE:
             sep = "&" if "?" in base_query else "?"
             # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
             url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
-            with tempfile.TemporaryDirectory(prefix="mycinema-misura-") as profilo:
-                cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
-                       "--hide-scrollbars", f"--user-data-dir={profilo}", f"--window-size=800,{altezza}",
-                       "--virtual-time-budget=20000", "--dump-dom", url]
-                r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
-            match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
-            if not match:
-                raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {(r.stderr or '')[-1000:]}")
-            dati = json.loads(html.unescape(match.group(1)))
+            # Tempo vero, non virtuale: quello virtuale correva mentre il server rispondeva e ogni tanto scadeva da solo.
+            misuratore.comando("Page.navigate", url="about:blank")
+            misuratore.comando("Storage.clearDataForOrigin", origin="/".join(base.split("/", 3)[:3]), storageTypes="all")
+            misuratore.comando("Emulation.setDeviceMetricsOverride", width=800, height=altezza, deviceScaleFactor=1, mobile=False)
+            misuratore.comando("Page.navigate", url=url)
+            testo, limite = "", time.monotonic() + 60
+            while not testo and time.monotonic() < limite:
+                time.sleep(.1)
+                try:
+                    testo = misuratore.js("return (document.getElementById('misura') || {}).textContent || ''")
+                except RuntimeError:
+                    pass   # la pagina sta cambiando
+            if not testo:
+                raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {misuratore.errori[-3:]}")
+            dati = json.loads(testo)
             chiave = f"{nome}@{larghezza}"
             if dati.get("errore"):
                 diagnostica = dati.get("diagnostica", {k: dati.get(k) for k in

@@ -12,6 +12,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Server hang found by the phone run of 23 Dec (51404996901) and fixed: resume points took their lock before the profile one, the opposite of the writes, so two requests together could stop the PC server until a restart. Only in the unreleased beta.28/29 code. `prove/prove_blocchi.py` records the order of every lock and asks from eight clients together. Installers built before this fix are not valid candidates.
 - Jellyfin can be left (`docs/SENZA_JELLYFIN.md`), end time in every player.
 - Merge to main and release as `v1.8.0-beta.29` authorized by the owner on 23 Dec 2026 (22:56), without a physical check of the last candidate; Jellyfin stays the default until he presses the switch. The owner pushes the tag.
+- Published 24 Dec 2026: tag `v1.8.0-beta.29` at `29dacec`; complete run [51456863727](https://github.com/xeenz99/MyCinema/actions/runs/51456863727) (Settings page job repeated once after a 6 s load timeout, same code), release run [51461414690](https://github.com/xeenz99/MyCinema/actions/runs/51461414690). Owner acceptance on PC, TV and phone pending.
 - Next, beta.30: remove Jellyfin completely (owner, 23 Dec), once the copy and the checks on his PC and TV are fine; then remote access without Tailscale.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)

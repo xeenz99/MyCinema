@@ -29,7 +29,7 @@ if (location.protocol === 'file:') {
     avplay: {
       open(u) { serve('NONE'); S.url = u; S.aperti.push(u); S.stato = 'IDLE'; S.ms = 0; },
       close() { clearInterval(orologio); S.stato = 'NONE'; }, stop() { clearInterval(orologio); if (S.stato !== 'NONE') S.stato = 'IDLE'; },
-      setDisplayRect() { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); }, setDisplayMethod() {}, setListener(l) { ascolta = l; },
+      setDisplayRect(...r) { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); if (r.some((x) => x < 0) || r[2] > 1920 || r[3] > 1080) throw new Error('InvalidValuesError'); S.rect = r; }, setDisplayMethod(m) { S.modo = m; }, setListener(l) { ascolta = l; },
       prepareAsync(ok, no) { serve('IDLE'); const x = new XMLHttpRequest(); x.open('GET', S.url); fetch(S.url, { headers: { Range: 'bytes=0-99' }, mode: 'no-cors' }).then(() => { if (S.rotto) { S.rotto = false; no('PLAYER_ERROR_NOT_SUPPORTED_FILE'); } else { S.stato = 'READY'; ok(); } }, no); },
       getDuration: () => S.durata,
       play() { serve('READY', 'PAUSED'); S.stato = 'PLAYING'; clearInterval(orologio); orologio = setInterval(() => { S.ms = Math.min(S.durata, S.ms + 200 * S.velocita); ascolta.oncurrentplaytime(S.ms); if (S.ms >= S.durata) { clearInterval(orologio); ascolta.onstreamcompleted(); } }, 200); },
@@ -207,6 +207,18 @@ class App(Prova):
         self.verifica(self.b.js("return document.querySelector('#p-sub').innerText") == "First line\nsecond", "clean subtitle")
         self.premi("indietro")
         self.foto("8-sottotitoli")
+        self.b.js("Player.video.tracce.video={larghezza:3840,altezza:1608}")   # a wide movie
+        self.arriva("Picture format", "destra")
+        self.premi("ok")
+        self.testo("Stretch a little")
+        self.premi("giu", "ok")
+        self.verifica(self.b.js("return SIM.rect.join()+SIM.modo") == "0,69,1920,942PLAYER_DISPLAY_MODE_FULL_SCREEN", "half of the bars gone")
+        self.foto("8b-formato")
+        self.premi("giu", "ok")
+        self.verifica(self.b.js("return SIM.rect.join()") == "0,0,1920,1080", "no bars")
+        self.premi("su", "su", "ok")
+        self.verifica("LETTER_BOX" in self.b.js("return SIM.modo"), "original again")
+        self.premi("indietro")
         self.premi("playpausa")
 
     def ripresa(self):

@@ -118,6 +118,7 @@ dt { color: var(--debole); }
 #p-offerta .pulsante:focus { background: #fff; }
 .p-pannello { position: absolute; right: 0; top: 0; bottom: 0; width: 620px; padding: 64px 32px; overflow: hidden; background: rgba(15, 15, 23, .97); }
 .p-pannello h3 { margin: 26px 24px 12px; color: var(--accento); font-size: 26px; }
+.p-pannello .nota { padding: 20px 24px; color: var(--tenue); font-size: 24px; }
 .scelta { display: block; width: 100%; padding: 16px 24px; border-radius: 16px; color: var(--tenue); }
 .scelta.si { color: #fff; font-weight: 700; }
 .scelta.si::after { content: "✓"; float: right; color: var(--accento); }

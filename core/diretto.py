@@ -55,4 +55,6 @@ def nomi(info):
     def voce(t):
         return {"lingua": t.get("lingua") or "", "titolo": t.get("titolo") or "", "canali": t.get("canali"), "forzati": bool(t.get("forzati")),
                 "immagine": t["codec"] in controllo_file.SUB_GRAFICI}
-    return {k: [voce(t) for t in info.get(k) or []] for k in ("audio", "sottotitoli")}
+    video = info.get("video") or {}
+    return dict({k: [voce(t) for t in info.get(k) or []] for k in ("audio", "sottotitoli")},
+                video={"larghezza": video.get("larghezza"), "altezza": video.get("altezza")})

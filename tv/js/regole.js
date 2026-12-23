@@ -42,5 +42,16 @@ const Regole = {
       return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine };
     }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
+  FORMATI: ["originale", "meta", "allunga"],
+  /** Dove la TV disegna il video (schermo da 1920×1080). Può solo adattare o allungare: tagliare i bordi non è permesso alle app. */
+  riquadro(formato, larghezza, altezza) {
+    if (!(larghezza > 0 && altezza > 0) || !this.FORMATI.includes(formato)) formato = "originale";
+    if (formato === "originale") return { modo: "PLAYER_DISPLAY_MODE_LETTER_BOX", rect: [0, 0, 1920, 1080] };
+    const s = Math.min(1920 / larghezza, 1080 / altezza), quanto = formato === "meta" ? .5 : 1;
+    const [l, a] = [[larghezza * s, 1920], [altezza * s, 1080]].map(([m, tutto]) => 2 * Math.round((m + (tutto - m) * quanto) / 2));
+    return { modo: "PLAYER_DISPLAY_MODE_FULL_SCREEN", rect: [(1920 - l) / 2, (1080 - a) / 2, l, a] };
+  },
+  /** Resta davvero dello spazio da riempire? Meno dell'1,5% non si vede. */
+  haBande: (larghezza, altezza) => !(larghezza > 0 && altezza > 0) || Math.abs(larghezza / altezza / (16 / 9) - 1) > .015,
   errore: (m) => /contemporanee/.test(m) ? "err_limite" : /raggiungibile|configurato|Jellyfin/.test(m) ? "err_jellyfin" : "err_video",
 };

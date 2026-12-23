@@ -11,6 +11,7 @@ const Fuoco = {
     e.focus({ preventScroll: true });
     const menu = e.closest("#menu");
     if (menu) menu.style.setProperty("--qui", e.offsetTop + "px");   // l'evidenziazione scorre da una voce all'altra
+    if (e.closest(".p-pannello")) e.scrollIntoView({ block: "nearest" });   // tante tracce: l'elenco scorre
     // Con le righe che scorrono, l'elemento scelto resta lontano dai bordi dello schermo.
     if (!e.closest("#player, #menu, .finestra")) e.scrollIntoView({ block: e.dataset.alto !== undefined ? "end" : "center", inline: "center", behavior: this.rapido ? "auto" : "smooth" });
     return true;

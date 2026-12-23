@@ -35,8 +35,7 @@ const Player = {
     this.ferma();
     try {
       webapis.avplay.open(Pc.media(v.flusso));
-      webapis.avplay.setDisplayRect(0, 0, 1920, 1080);
-      this.av("setDisplayMethod", "PLAYER_DISPLAY_MODE_LETTER_BOX");
+      this.formato();
       webapis.avplay.setListener({
         onbufferingstart: qui(() => { this.attesa = true; this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
         oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
@@ -48,13 +47,25 @@ const Player = {
         const durataFlusso = (this.av("getDuration") || 0) / 1000;
         this.scarto = Regole.scarto(v.diretto, this.pos, durataFlusso, v.durata_secondi || 0);
         if (!v.durata_secondi) v.durata_secondi = durataFlusso;
-        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.mostra(); this.salva(true); this.battito(giro); });
+        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.mostra(); this.salva(true); this.battito(giro); });
         const punto = Math.round((this.pos - this.scarto) * 1000);
         if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
       };
       webapis.avplay.prepareAsync(qui(partenza), qui(() => this.guasto()));
       this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
     } catch (e) { this.guasto(); }
+  },
+  misure() {
+    const v = (this.video && this.video.tracce && this.video.tracce.video) || {};
+    if (v.larghezza && v.altezza) return [v.larghezza, v.altezza];
+    try { const x = JSON.parse((this.av("getCurrentStreamInfo") || []).find((t) => t.type === "VIDEO").extra_info); return [Number(x.Width), Number(x.Height)]; } catch (e) { return [0, 0]; }
+  },
+  /** Applica il formato scelto; con [nuovo] lo ricorda per i prossimi video. */
+  formato(nuovo) {
+    if (nuovo) Memoria.scrivi("formato", nuovo);
+    const r = Regole.riquadro(Memoria.leggi("formato") || "originale", ...this.misure());
+    this.av("setDisplayMethod", r.modo);
+    this.av("setDisplayRect", ...r.rect);
   },
   av2(f) { try { f(); } catch (e) { /* funzione assente su questo modello */ } },
 
@@ -193,7 +204,7 @@ const Player = {
     const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;
     if (!this.aperto) return;
     // Uguale a prima: niente da rifare, così il fuoco e le animazioni non ripartono a ogni tasto.
-    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata()]);
+    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata(), Memoria.leggi("formato")]);
     if (com === this.disegnato) return this.aggiorna();
     const entrano = !/^\["",true,true/.test(this.disegnato);
     this.disegnato = com;
@@ -205,9 +216,9 @@ const Player = {
       el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
         ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><h2>${esc(this.nome)}</h2></div>
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
-          <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
+          <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
-        ${this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
+        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga") }[x]}</button>`; }).join("")}${Regole.haBande(...this.misure()) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
     }
     Fuoco.ambito = (this.pannello && $(".p-pannello", el)) || el;
     this.offertaMostrata = "";
@@ -244,7 +255,8 @@ const Player = {
     if (chiave === "barra") { if (this.cerca === null) return this.pausa(); clearTimeout(this.saltoFra); return this.vai(this.cerca); }
     if (chiave === "indietro") return this.passo(-10);
     if (chiave === "avanti") return this.passo(10);
-    if (chiave === "tracce") { this.pannello = true; return this.mostra(); }
+    if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; return this.mostra(); }
+    if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
     if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }

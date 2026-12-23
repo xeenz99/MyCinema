@@ -6,7 +6,7 @@ const corpo = (c) => c.film !== undefined ? { film: c.film } : { serie: c.serie,
 const DISEGNI = {
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", cerca: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm5 12l5 5", serie: "M4 7h16v11H4zM9 3l3 4 3-4", anime: "M4 5h16M5 9h14M8 5v15M16 5v15", film: "M4 5h16v14H4zM8 5v14M16 5v14M4 12h4M16 12h4",
   impostazioni: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
-  play: "M8 5l11 7-11 7z", pausa: "M8 5v14M16 5v14", indietro: "M11 6l-7 6 7 6zM20 6l-7 6 7 6z", avanti: "M13 6l7 6-7 6zM4 6l7 6-7 6z", tracce: "M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4", prossimo: "M6 5l9 7-9 7zM18 5v14", visto: "M5 12l5 5 9-10",
+  play: "M8 5l11 7-11 7z", pausa: "M8 5v14M16 5v14", indietro: "M11 6l-7 6 7 6zM20 6l-7 6 7 6z", avanti: "M13 6l7 6-7 6zM4 6l7 6-7 6z", tracce: "M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4", prossimo: "M6 5l9 7-9 7zM18 5v14", formato: "M3 5h18v14H3zM7 12h10M7 12l2.500-2.500M7 12l2.500 2.500M17 12l-2.500-2.500M17 12l-2.500 2.500", visto: "M5 12l5 5 9-10",
 };
 const segno = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DISEGNI[n]}"/></svg>`;
 const icona = (n, nome) => `<button class="f tondo" data-p="${n}" aria-label="${esc(nome)}">${segno(n)}</button>`;

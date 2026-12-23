@@ -208,6 +208,16 @@ class Sottotitoli(unittest.TestCase):
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng", immagine=True), file("fra")]), [(4, "Italiano"), (6, "Francese")])
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng"), file("fra"), file("ita", immagine=True)]), [(4, "Italiano"), (5, "Inglese"), (6, "Francese")])
 
+    def test_formato_immagine(self):
+        def r(*a):
+            testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(JSON.stringify([Regole.riquadro({','.join(map(json.dumps, a))}).rect,Regole.haBande({a[1]},{a[2]})]))"
+            return json.loads(subprocess.run(["node", "-e", testo], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(r("originale", 3840, 1608), [[0, 0, 1920, 1080], True])
+        self.assertEqual(r("meta", 1440, 1080), [[240 / 2, 0, 1680, 1080], True])
+        self.assertEqual(r("allunga", 3840, 2160), [[0, 0, 1920, 1080], False])
+        self.assertEqual(r("allunga", 0, 0), [[0, 0, 1920, 1080], True])
+        self.assertEqual(r("inventato", 3840, 1608), [[0, 0, 1920, 1080], True])
+
     def test_mai_un_nome_sbagliato(self):
         tv = [{"index": 3, "extra_info": '{"track_lang":""}'}, {"index": 4, "extra_info": '{"track_lang":"eng"}'}]
         una = [{"lingua": "ita", "titolo": "", "forzati": False, "immagine": False}]

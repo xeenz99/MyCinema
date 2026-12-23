@@ -83,6 +83,7 @@ for rel in file:
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "wb").close()
 impostazioni.imposta("cartella_media", cart)
+impostazioni.imposta("backup_cartella", tempfile.mkdtemp())   # the default would be the root of the real disk
 for ep in (1, 2, 3, 4):
     visti.segna("Breaking Bad", 1, ep, True)
 for ep in range(1, 11):

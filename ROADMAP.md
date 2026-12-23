@@ -24,10 +24,15 @@ Physical findings come before new features. Security, authentication, package in
 - CK27.05 A late answer replaces the page opened meanwhile. Seen as "menu Altro does nothing": the TV page opened, then a slow Settings reply covered it. The audit found the same missing check in To catch up, Recommended, Statistics, File check, Name preview, Person and Settings. Also: any background job that ends rebuilds Settings, and the title of a page that finishes loading takes the focus and closes the open menu.
 - CK27.06 Collection finishes an interrupted transfer before re-examining pending files: after an update the old reasons stay on screen for minutes without saying so.
 - CK27.07 Moving a movie to quarantine leaves its .nfo beside the library.
+- CK27.05-menu, CK27.05-percorsi: the same defect seen as a menu that closes by itself and as random walks ending on the wrong page.
+- CK27.08 Film, Series and Anime opened while the library is being read never leave the waiting message.
+- CK27.09 (test audit) Switching movie cleanup from "next day" to "immediately" does not reconsider movies already watched. Explains the owner report of 22 Dec: the first movie was removed only after finishing the second one.
+- CK27.10 (test audit) Automatic cleanup skipped because the library, an identification or a move is busy is not tried again by itself.
+- CK27.11 (test audit) A window command queued while the window is being replaced reaches the new window. Low impact.
 - Confirmed working: CK26.05 (Dan Da Dan S02E01–12 filed as S01E13–24, Solo Leveling 25 of 25, no pending files).
 
 ### B. First start
-- Without a library folder Home shows "Reading the library…" forever: guided setup instead (folder, TMDB key, Jellyfin, optional Collection, phone), usable without developer tools.
+- CK27.B1 Without a library folder Home shows "Reading the library…" forever: guided setup instead (folder, TMDB key, Jellyfin, optional Collection, phone), usable without developer tools.
 - Shipped text still names the owner's phone (`streaming.body.phone_backup`): make it generic, and audit defaults for owner-specific paths, addresses and devices.
 - Fresh-user acceptance on a clean Windows with a test Jellyfin and synthetic credentials: physical, recorded apart from CI.
 
@@ -41,6 +46,12 @@ Physical findings come before new features. Security, authentication, package in
 
 ### E. Already implemented, physical checks only
 P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07 (history, resume, unwatched marks, series identity, published episode count).
+
+### F. MyCinema for Samsung TV (owner request, 23 Dec)
+- CK27.TV A MyCinema app for Tizen, to use on the TV instead of the Jellyfin app. Assess first: installation route and certificate, remote-control navigation, native player formats of the owner TV, pairing with the PC, what still depends on the Jellyfin server.
+
+### G. Native Android app (owner request, 23 Dec)
+- CK27.APK Replace the web page shown inside the APK with native screens (Home, lists, title page, search, calendar, settings), native player and downloads. Assess first: size, order of the screens, what stays on the PC, keeping the current app usable until parity.
 
 ## Physical checks still open
 - **PC:** player picture formats, sharpness, audio names, colours of The Incredible Hulk after the opening; backup while watching; "mark as watched" with undo; quarantine restore; phone copy ("Sincronizza ora"); start with Windows; window snapped to half screen; detached picture-in-picture (P2.09); disk measurement during playback.

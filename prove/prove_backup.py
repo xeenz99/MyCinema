@@ -1014,8 +1014,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 occupato.execute("BEGIN EXCLUSIVE")
                 copia_originale = backup._copia_db
 
-                def copia_con_attesa_breve(da, a, stop=None):
-                    return copia_originale(da, a, attesa=0.1, stop=stop)
+                def copia_con_attesa_breve(da, a, *_, **opzioni):
+                    return copia_originale(da, a, **dict(opzioni, attesa=0.1))
 
                 try:
                     with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
@@ -1046,8 +1046,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 occupato.execute("BEGIN EXCLUSIVE")
                 copia_originale = backup._copia_db
 
-                def copia_con_attesa_breve(da, a, stop=None):
-                    return copia_originale(da, a, attesa=0.1, stop=stop)
+                def copia_con_attesa_breve(da, a, *_, **opzioni):
+                    return copia_originale(da, a, **dict(opzioni, attesa=0.1))
 
                 try:
                     with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \

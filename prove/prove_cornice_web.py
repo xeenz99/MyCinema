@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import cornice_web as nativa
 from core.cornice_web import ApiFinestra
+from prove.difetti_noti import difetto_noto
 
 
 class ProveCornice(unittest.TestCase):
@@ -67,8 +68,10 @@ class ProveCornice(unittest.TestCase):
         self.api.bordo_alto()
         cornice.trascina.assert_called_once_with(bordo_alto=True, punto=72)
 
-    def test_diagnostica_comandi_accodati_dopo_sostituzione_finestra(self):
-        """F25.14: expose stale commands without treating the existing defect as correct."""
+    @difetto_noto("CK27.11")
+    def test_comandi_accodati_ignorati_dopo_sostituzione_finestra(self):
+        """F25.14: a command queued for a closed window must not reach any window."""
+        sbagliati = []
         vecchia = Mock(_pieno=None)
         nuova = Mock(_pieno=None)
         vecchia._punto.return_value = 123
@@ -91,11 +94,12 @@ class ProveCornice(unittest.TestCase):
                 metodo = "schermo_intero" if nome == "schermo_intero" else "trascina"
                 chiamata_vecchia = getattr(vecchia, metodo).called
                 chiamata_nuova = getattr(nuova, metodo).called
-                print(f"F25.14 comando={nome} obsolete_ignored="
-                      f"{not (chiamata_vecchia or chiamata_nuova)}", flush=True)
+                if chiamata_vecchia or chiamata_nuova:
+                    sbagliati.append(nome)
                 # Regardless of the known stale-target defect, never dispatch twice.
                 self.assertLessEqual(getattr(vecchia, metodo).call_count
                                      + getattr(nuova, metodo).call_count, 1)
+        self.assertEqual(sbagliati, [])
 
     @unittest.skipUnless(nativa.WINDOWS, "Windows structures required")
     def test_schermo_intero_monitor_negativo_e_ripristino_posizione(self):

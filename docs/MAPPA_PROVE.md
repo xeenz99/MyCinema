@@ -19,6 +19,7 @@ Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRI
 | Updates/rollback | rollback, tecnico_beta3, versioni, limite_aggiornamenti, avviso_beta |
 | Diagnostics/resources | diagnostica (UTF-8 byte limit, oversized event truncation after redaction, rotation), monitor_risorse, analisi_spazio, centro_controllo |
 | CI selection | selettore_sviluppo, sintassi, windows; shadow conditional imports and binding ambiguity regressions (prove_selettore_sviluppo.py); prove_selettore_visuale.py (advisory union, real Git add/delete/rename and ancestry fallback, historical diff inventories; mandatory groups unchanged) |
+| Automatic exploration | esplorazione_web (every page, slow answers, menu, empty profile, repeatable random walks), esplora_app.py (explorer and general rules; `--semi N` for new walks), semi_esplorazione.json (walks that found a defect) |
 | Known defects and safety gaps | difetti_beta26 (checkup defects on real-shaped data, safety conditions found by mutation), difetti_noti.py (registry: a fixed defect fails until its entry is removed) |
 | Simulated services | servizi_simulati.py (local ntfy, TVmaze, rejected TMDB key), prove_servizi_simulati; real services only in servizi-esterni.yml (manual, non-blocking) |
 ## Execution

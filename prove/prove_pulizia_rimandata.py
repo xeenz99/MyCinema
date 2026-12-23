@@ -1,5 +1,6 @@
 """Mentre guardi la pulizia automatica aspetta: niente riletture di Jellyfin a ogni episodio."""
 import ast
+import contextlib
 import logging
 import sys
 import unittest
@@ -9,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 RADICE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RADICE))
+from prove.difetti_noti import difetto_noto  # noqa: E402
 
 
 def funzione(nome):
@@ -98,10 +100,6 @@ class ProvePuliziaRimandata(unittest.TestCase):
             self.pulizia.da_cancellare_in_automatico.assert_not_called()
             self.pulizia.cancella.assert_not_called()
             aggiorna.assert_not_called()
-            # Diagnostic of an ordinary defect candidate: no desired-state
-            # assertion until automatic scheduling is repaired and validated.
-            print("F25.01 pending after identification move:",
-                  bool(getattr(app, "_pulizia_in_attesa", False)))
         with patch.object(streaming, "aggiorna_librerie") as aggiorna:
             self.f(app)  # explicit retry, not a claim of automatic resumption
             self.pulizia.cancella.assert_called_once()
@@ -127,7 +125,6 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.f(app)
         self.pulizia.da_cancellare_in_automatico.assert_not_called()
         self.pulizia.cancella.assert_not_called()
-        print("F25.01 pending after archive busy:", bool(getattr(app, "_pulizia_in_attesa", False)))
         app.archivio_media.in_corso = False
         self.f(app)
         self.pulizia.da_cancellare_in_automatico.assert_called_once()
@@ -142,7 +139,6 @@ class ProvePuliziaRimandata(unittest.TestCase):
             self.pulizia.da_cancellare_in_automatico.assert_not_called()
             self.pulizia.cancella.assert_not_called()
             blocco.release.assert_not_called()
-            print("F25.01 pending after lock busy:", bool(getattr(app, "_pulizia_in_attesa", False)))
         self.f(app)
         self.pulizia.da_cancellare_in_automatico.assert_called_once()
 
@@ -181,6 +177,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
             exec(ciclo, contesto)
             self.pulizia.cancella.assert_called_once()
 
+    @difetto_noto("CK27.09")
     def test_f25_01_preferenza_web_rivalutazione_senza_nuova_visione(self):
         # Exercise the actual settings action in isolation. Detect whether
         # changing the setting alone arms the existing guardian retry.
@@ -212,14 +209,9 @@ class ProvePuliziaRimandata(unittest.TestCase):
         with patch.object(streaming, "aggiorna_librerie"):
             exec(ciclo, {"app": app, "modo": None, "stop": threading.Event(),
                          "logging": logging, "cancella_in_automatico": self.f})
-        # Ordinary defect evidence, not a passing assertion of automatic retry.
-        print("F25.01 preference change scheduling:",
-              {"pending": pending, "scheduled": app.after.called,
-               "reevaluated": self.pulizia.da_cancellare_in_automatico.call_count > 1,
-               "cleanup": self.pulizia.cancella.called})
-        if self.pulizia.cancella.called:
-            self.pulizia.cancella.assert_called_once()
-            self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+        self.assertTrue(self.pulizia.cancella.called, f"not reconsidered: pending={pending}, scheduled={app.after.called}")
+        self.pulizia.cancella.assert_called_once()
+        self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
 
     def test_f25_01_guardiano_dopo_trasferimenti(self):
         # A guardian cycle is driven by transfer completion, not a new title.
@@ -255,13 +247,24 @@ class ProvePuliziaRimandata(unittest.TestCase):
                     exec(ciclo, contesto)
                     self.assertLessEqual(self.pulizia.cancella.call_count, 1)
                     self.assertEqual(aggiorna.call_count, self.pulizia.cancella.call_count)
-                    if dopo:
-                        self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
-                    # Diagnostic until ordinary corrective work: never interpret
-                    # the current unsafe or missing scheduling as a passing gate.
-                    print("F25.01 transfer release:", {"worker": lavoro,
-                          "deleted_while_busy": durante, "pending_while_busy": pending,
-                          "resumed_after_release": dopo > durante})
+                    self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
+                    # Exactly one removal, during the transfer or right after it: never lost and never repeated.
+                    self.assertEqual((dopo, durante + (0 if durante else int(pending))), (1, 1))
+
+    @difetto_noto("CK27.10")
+    def test_pulizia_saltata_perche_occupata_si_riprova_da_sola(self):
+        from core import identificazioni, rinomina_identificazione
+        occupato = MagicMock()
+        occupato.acquire.return_value = False
+        casi = {"archive": (SimpleNamespace(guardando=False, archivio_media=SimpleNamespace(in_corso=True)), None),
+                "identification": (SimpleNamespace(guardando=False), patch.object(rinomina_identificazione, "BLOCCO", occupato)),
+                "move": (SimpleNamespace(guardando=False, after=MagicMock()),
+                         patch.object(identificazioni, "spostamento_in_corso", return_value={"fixture": True}))}
+        for app, condizione in casi.values():
+            with condizione or contextlib.nullcontext():
+                self.f(app)
+        self.pulizia.cancella.assert_not_called()
+        self.assertEqual([n for n, (app, _) in casi.items() if not getattr(app, "_pulizia_in_attesa", False)], [])
 
     def test_f25_01_disabilitazione_prima_del_giro_guardiano(self):
         import threading

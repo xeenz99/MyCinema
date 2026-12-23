@@ -1,4 +1,6 @@
 """Samsung TV app: pairing and access rules of the PC, same texts in both languages, package."""
+import subprocess
+import shutil
 import hashlib
 import http.client
 import io
@@ -186,6 +188,31 @@ class Accesso(unittest.TestCase):
         for percorso in ("/api/stato", "/api/scarica?film=x&b=" + self.srv.biglietto_tv(tok), "/api/tv"):
             self.assertEqual(self.chiedi("GET", percorso, porta=porta, **testa)[0], 403, percorso)
         self.assertEqual(self.chiedi("OPTIONS", "/api/home", porta=porta)[0], 404)
+
+
+@unittest.skipUnless(shutil.which("node"), "node missing")
+class Sottotitoli(unittest.TestCase):
+    def nomi(self, della_tv, del_file):
+        testo = ('const navigator={language:"it"};' + "".join((ROOT / "tv/js" / f).read_text(encoding="utf-8").replace('"use strict";', "") for f in ("testi.js", "regole.js"))
+                 + f"console.log(JSON.stringify(Regole.sottotitoli({json.dumps(della_tv)},{json.dumps(del_file)})))")
+        r = subprocess.run(["node", "-e", testo], capture_output=True, text=True, encoding="utf-8", check=True)
+        return [(x["id"], x["nome"]) for x in json.loads(r.stdout)]
+
+    def test_nomi_dal_file(self):
+        def file(lingua, titolo="", forzati=False, immagine=False):
+            return {"lingua": lingua, "titolo": titolo, "forzati": forzati, "immagine": immagine}
+        tv = [{"index": n, "extra_info": '{"track_lang":""}'} for n in (4, 5, 6)]
+        self.assertEqual(self.nomi(tv, [file("ita", forzati=True), file("eng"), file("ita")]), [(4, "Italiano · Forzati"), (5, "Inglese"), (6, "Italiano")])
+        self.assertEqual(self.nomi(tv, [file("ita", "Forced"), file("eng", "SDH"), file("eng", "Full")]), [(4, "Italiano · Forzati"), (5, "Inglese · SDH"), (6, "Inglese · Full")])
+        # Pictures (Blu-ray, DVD) never reach the app as text: not offered, whether the TV lists them or not.
+        self.assertEqual(self.nomi(tv, [file("ita"), file("eng", immagine=True), file("fra")]), [(4, "Italiano"), (6, "Francese")])
+        self.assertEqual(self.nomi(tv, [file("ita"), file("eng"), file("fra"), file("ita", immagine=True)]), [(4, "Italiano"), (5, "Inglese"), (6, "Francese")])
+
+    def test_mai_un_nome_sbagliato(self):
+        tv = [{"index": 3, "extra_info": '{"track_lang":""}'}, {"index": 4, "extra_info": '{"track_lang":"eng"}'}]
+        una = [{"lingua": "ita", "titolo": "", "forzati": False, "immagine": False}]
+        self.assertEqual(self.nomi(tv, una), [(3, "Traccia 1"), (4, "Inglese")])
+        self.assertEqual(self.nomi(tv, None), [(3, "Traccia 1"), (4, "Inglese")])
 
 
 class Pacchetto(unittest.TestCase):

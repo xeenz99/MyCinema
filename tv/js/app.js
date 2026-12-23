@@ -36,13 +36,13 @@ const App = {
     }
     if (giro !== this.giro) return;
     el.innerHTML = r.html;
-    if (!stessa) el.scrollTop = 0;
+    if (!stessa) { el.scrollTop = 0; el.classList.remove("entra"); void el.offsetWidth; el.classList.add("entra"); }
     if (!Player.aperto) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
   },
   menu(attivo) {
     const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["impostazioni", "impostazioni"]], el = $("#menu");
-    if (!el.innerHTML) el.innerHTML = voci.map(([n, r]) => `<button class="f" data-menu="${r}" data-n="${n}" aria-label="${tr(n)}">${segno(n)}<span>${tr(n)}</span></button>`).join("");
+    if (!el.innerHTML) el.innerHTML = "<i></i>" + voci.map(([n, r]) => `<button class="f" data-menu="${r}" data-n="${n}" aria-label="${tr(n)}">${segno(n)}<span>${tr(n)}</span></button>`).join("");
     el.hidden = false;
     el.querySelectorAll("button").forEach((b) => b.classList.toggle("si", b.dataset.n === attivo && this.pila.length === 1));
   },
@@ -120,6 +120,7 @@ let ripetizioni = 0;
 document.addEventListener("keydown", (ev) => {
   const nome = TASTI[ev.keyCode], a = Fuoco.attivo(), campo = a && a.tagName === "INPUT";
   ripetizioni = ev.repeat ? ripetizioni + 1 : 0;
+  Fuoco.rapido = ev.repeat;
   // La tastiera della TV: OK e «Fine» confermano, «Annulla» la chiude soltanto.
   if (campo && (ev.keyCode === 65376 || ev.keyCode === 65385)) { a.blur(); a.focus(); if (ev.keyCode === 65376) invia(a); return; }
   if (!nome || (campo && (nome === "sinistra" || nome === "destra") && a.value)) return;

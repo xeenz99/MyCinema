@@ -142,7 +142,9 @@ class GestorePlayer:
     TTL_SESSIONE = 120
     ATTESA_FINE = 20
 
-    def __init__(self, alla_fine=None):
+    def __init__(self, alla_fine=None, al_punto=None):
+        # al_punto(titolo, posizione, durata): il punto raggiunto, subito e senza passare da Jellyfin
+        self.al_punto = al_punto
         # chiamata dopo che la posizione finale è arrivata a Jellyfin (chiusura, app lasciata, sessione scaduta):
         # serve ad aggiornare «Continua a guardare» anche sugli altri dispositivi
         self.alla_fine = alla_fine
@@ -471,6 +473,8 @@ class GestorePlayer:
             "utente": uid,
             "token": token,
             "item": item,
+            "titolo": {"film": ident} if tipo == "film" else {"serie": ident, "st": st, "ep": ep},
+            "durata": durata / 1e7,
             "url": flusso,
             "base": flusso,
             "device": device,
@@ -867,7 +871,21 @@ class GestorePlayer:
                 avvia, _ = self._accoda(sessione, eventi)
         if avvia:
             self._in_sottofondo(self._invia_eventi, sessione)
+        self._annota(sessione)
         return True
+
+    def _annota(self, sessione):
+        """Il punto va nel registro di MyCinema prima ancora che a Jellyfin: un altro dispositivo può aprire il titolo subito.
+
+        Fermi sullo stesso punto non si annota di nuovo: chi è rimasto in pausa non deve coprire chi è andato avanti."""
+        pos, prima = sessione.get("pos"), sessione.get("pos_annotata")
+        if not self.al_punto or pos is None or not sessione.get("titolo") or prima is not None and abs(pos - prima) < .5:
+            return
+        sessione["pos_annotata"] = pos
+        try:
+            self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0)
+        except Exception:
+            logging.exception("punto di ripresa non annotato")
 
     def chiudi(self, sid, pos=None, attendi=False, conferma=None, sequenza=None):
         pos = self._posizione(pos)
@@ -886,6 +904,7 @@ class GestorePlayer:
                 sessione["chiusura_confermata"] = threading.Event()
             fine = self._termina(sessione, inizio=primo, sid=sid)
             fine = sessione.get("chiusura_confermata", fine)
+        self._annota(sessione)
         # Mai attendere sotto il lock: il worker deve poter svuotare la coda.
         if attendi:
             return fine.wait(self.ATTESA_FINE) and sessione.get("fine_inviata", False)

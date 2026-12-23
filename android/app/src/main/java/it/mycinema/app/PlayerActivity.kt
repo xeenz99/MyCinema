@@ -337,7 +337,11 @@ class PlayerActivity : ComponentActivity() {
     private fun manda(aperto: Boolean = true) {
         val c = cosa ?: return
         val pos = posizione()
-        visioni.annota(c, pos, durata())
+        // Fermi sullo stesso punto non è una visione nuova: chi intanto è andato avanti altrove ha ragione lui.
+        if (annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
+            visioni.annota(c, pos, durata())
+            annotato = c.chiave to pos
+        }
         val p = pc ?: return
         val inCorso = aperto && player.isPlaying
         (if (aperto) ambito else CHIUSURE).launch { visioni.sincronizza(p, inCorso, aperto) }
@@ -350,6 +354,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
     private var sessioneScaduta: Double? = null
+    private var annotato: Pair<String, Double>? = null
 
     /** Chiude il video in corso e poi continua. La posizione parte prima di toccare il player. */
     private fun lascia(tieni: Double? = null, poi: () -> Unit) {

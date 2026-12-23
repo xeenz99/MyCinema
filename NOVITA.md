@@ -8,6 +8,7 @@
 - **Punto di ripresa di MyCinema:** passa da un dispositivo all'altro e vale l'ultimo che ha guardato. Quello che guardi senza PC arriva appena il telefono si ricollega.
 - **Guarda su un altro dispositivo** direttamente dalla scheda.
 - **App per TV Samsung (versione di prova):** Home, ricerca, schede e player col telecomando, senza l'app di Jellyfin. La TV trova il PC da sola e mostra un codice: lo confermi in Impostazioni › Telefono. Si installa con Tizen Studio e il tuo account Samsung; le istruzioni sono nello zip.
+- **Ripresa immediata tra i dispositivi:** il punto raggiunto sul PC arriva subito a TV e telefono, senza aspettare Jellyfin. Un film lasciato in pausa su un dispositivo non copre più il punto fatto dopo su un altro.
 
 ## Correzioni
 

@@ -1,6 +1,7 @@
 "use strict";
 // Telecomando: il riquadro acceso si sposta verso l'elemento più vicino nella direzione premuta.
 const Fuoco = {
+  rapido: false,  // tasto tenuto premuto: niente scorrimento morbido, la selezione non deve restare indietro
   ambito: null,   // dentro una finestra o nel player il fuoco non esce
   attivo() { const a = document.activeElement; return a && a.classList.contains("f") && this.visibile(a) ? a : null; },
   visibile(e) { return e.isConnected && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; },
@@ -8,8 +9,10 @@ const Fuoco = {
   metti(e) {
     if (!e) return false;
     e.focus({ preventScroll: true });
+    const menu = e.closest("#menu");
+    if (menu) menu.style.setProperty("--qui", e.offsetTop + "px");   // l'evidenziazione scorre da una voce all'altra
     // Con le righe che scorrono, l'elemento scelto resta lontano dai bordi dello schermo.
-    if (!e.closest("#player, #menu, .finestra")) e.scrollIntoView({ block: e.dataset.alto !== undefined ? "end" : "center", inline: "center", behavior: "auto" });
+    if (!e.closest("#player, #menu, .finestra")) e.scrollIntoView({ block: e.dataset.alto !== undefined ? "end" : "center", inline: "center", behavior: this.rapido ? "auto" : "smooth" });
     return true;
   },
   primo(selettore) {

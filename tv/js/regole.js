@@ -18,14 +18,29 @@ const Regole = {
   nomeTraccia(info, numero) {
     let x = {};
     try { x = JSON.parse(info.extra_info || "{}"); } catch (e) { /* alcune TV non la scrivono */ }
-    const codice = String(x.language || x.track_lang || "").trim();
-    let nome = "";
-    if (codice && !/^(und|notset|unknown)$/i.test(codice)) {
-      try { nome = new Intl.DisplayNames([LINGUA], { type: "language" }).of(codice); } catch (e) { nome = codice; }
-      nome = nome.charAt(0).toUpperCase() + nome.slice(1);
-    }
+    const nome = this.lingua(String(x.language || x.track_lang || "").trim());
     const canali = { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[Number(x.channels)];
     return [nome || tr("traccia", numero), canali].filter(Boolean).join(" · ");
+  },
+  lingua(codice) {
+    if (!codice || /^(und|notset|unknown)$/i.test(codice)) return "";
+    let nome;
+    try { nome = new Intl.DisplayNames([LINGUA], { type: "language" }).of(codice); } catch (e) { nome = codice; }
+    return nome.charAt(0).toUpperCase() + nome.slice(1);
+  },
+  /** I sottotitoli che la TV elenca senza dirne la lingua, con i nomi letti dal PC nello stesso file. Quelli fatti di immagini la TV
+      non li passa all'app: non si offrono. Se i conti non tornano restano i nomi della TV, mai uno sbagliato. */
+  sottotitoli(dellaTv, delFile) {
+    const nomeTv = dellaTv.map((t, i) => ({ id: t.index, nome: this.nomeTraccia(t, i + 1) }));
+    if (!delFile || !delFile.length) return nomeTv;
+    const testo = delFile.filter((x) => !x.immagine);
+    const pari = dellaTv.length === delFile.length ? delFile : dellaTv.length === testo.length ? testo : null;
+    if (!pari) return nomeTv;
+    return dellaTv.map((t, i) => {
+      const x = pari[i], lingua = this.lingua(x.lingua), titolo = x.titolo.trim();
+      const forzati = x.forzati || /forced|forzat/i.test(titolo), nome = [lingua || titolo || tr("traccia", i + 1), forzati ? tr("forzati") : ""].filter(Boolean).join(" · ");
+      return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine };
+    }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
   errore: (m) => /contemporanee/.test(m) ? "err_limite" : /raggiungibile|configurato|Jellyfin/.test(m) ? "err_jellyfin" : "err_video",
 };

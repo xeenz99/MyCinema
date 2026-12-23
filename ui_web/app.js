@@ -3472,7 +3472,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   stato.pagehide = (e) => {
     if (!stato.sid) return;
     if (e && e.persisted) { pingaPosizione(true); return; }
-    chiudiSessionePlayer(stato.sid, true, posizioneFinalePlayer(stato), false, false, prossimaSequenzaPlayer(stato));
+    chiudiSessionePlayer(stato.sid, true, stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato), false, false, prossimaSequenzaPlayer(stato));
   };
   // Tornando nell'app: se intanto la sessione è scaduta (timer fermi in sottofondo) o il video si è perso,
   // riparte da solo dal punto in cui eri, invece dello schermo nero a 0:00.
@@ -3649,7 +3649,8 @@ async function chiudiPlayer(aggiornaScheda = true) {
   setTimeout(() => { if (!PLAYER && /^#?\/?(home)?$/.test((location.hash || "").replace(/^#\/?/, ""))) { HOME_T = 0; aggiornaHomeSilenziosa(); } }, 3500);
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
-  const posizione = posizioneFinalePlayer(stato), sid = stato.sid;
+  // Uscendo subito dopo un salto vale il punto scelto, anche se il video non ci è ancora arrivato.
+  const posizione = stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato), sid = stato.sid;
   const id = stato.dati?.serie, rottaPrima = REVISIONE_ROTTA;
   const vistiPrima = REVISIONE_VISTI, playerPrima = GENERAZIONE_PLAYER;
   const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id

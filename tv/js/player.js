@@ -7,7 +7,7 @@ const Player = {
     opzioni = opzioni || {};
     const giro = this.giro = (this.giro || 0) + 1;
     if (!this.aperto) this.ritorno = Fuoco.attivo();
-    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, cerca: null, sequenza: 0 });
+    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
     $("#player").hidden = false;
     Fuoco.ambito = $("#player");
@@ -103,12 +103,13 @@ const Player = {
   /** Le pressioni ravvicinate si sommano: la TV salta una volta sola, dove ci si ferma. */
   passo(secondi) {
     if (!this.pronto) return;
-    const da = this.cerca === null ? this.pos : this.cerca;
-    this.cerca = Math.max(0, Math.min(this.durata() - 5, da + secondi));
+    if (this.cerca === null) this.saltoDa = this.pos;
+    this.cerca = Math.max(0, Math.min(this.durata() - 5, (this.cerca === null ? this.pos : this.cerca) + secondi));
     this.mostra();
     clearTimeout(this.saltoFra);
-    this.saltoFra = setTimeout(() => this.vai(this.cerca), 500);
+    this.saltoFra = setTimeout(() => this.vai(this.cerca), 700);
   },
+  sullaBarra() { const a = Fuoco.attivo(); return Boolean(a && a.dataset.p === "barra"); },
   vai(s) {
     const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.cerca = null; this.tempo(s); this.salva(true); };
     this.conto = 0; this.finito = false; this.annullato = false;
@@ -124,7 +125,7 @@ const Player = {
     }
     const tutte = this.av("getTotalTrackInfo") || [], ora = this.av("getCurrentStreamInfo") || [];
     const di = (tipo) => tutte.filter((t) => t.type === tipo).map((t, i) => ({ id: t.index, nome: Regole.nomeTraccia(t, i + 1), attiva: ora.some((x) => x.type === tipo && x.index === t.index) }));
-    this.tracce = { audio: di("AUDIO"), sub: di("TEXT") };
+    this.tracce = { audio: di("AUDIO"), sub: Regole.sottotitoli(tutte.filter((t) => t.type === "TEXT"), (this.video.tracce || {}).sottotitoli) };
     this.av("setSilentSubtitle", true);
   },
   scegliAudio(t) {
@@ -154,8 +155,10 @@ const Player = {
     if (!this.video || !this.pronto || !this.durata()) return Promise.resolve();
     const v = this.video;
     if (v.sessione && aperto) Pc.chiedi("/api/video/ping?sid=" + v.sessione + "&pos=" + this.pos.toFixed(1) + "&pausa=" + (this.inPausa ? 1 : 0) + "&seq=" + (++this.sequenza), {}).catch(() => {});
+    // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
+    if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
     const ora = Date.now() / 1000;
-    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && !this.inPausa, aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: ora, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
+    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && !this.inPausa, aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
   },
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },
   ferma() { this.av("stop"); this.av("close"); },
@@ -189,14 +192,19 @@ const Player = {
   disegna() {
     const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;
     if (!this.aperto) return;
+    // Uguale a prima: niente da rifare, così il fuoco e le animazioni non ripartono a ogni tasto.
+    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata()]);
+    if (com === this.disegnato) return this.aggiorna();
+    const entrano = !/^\["",true,true/.test(this.disegnato);
+    this.disegnato = com;
     if (this.errore) el.innerHTML = `<div class="messaggio"><h2>${tr(this.errore)}</h2><div class="azioni">${pulsante(tr("riprova"), 'data-p="riprova"')}${pulsante(tr("chiudi"), 'data-p="chiudi"')}</div></div>`;
     else if (!this.pronto) el.innerHTML = `<div class="messaggio"><div class="ruota"></div><p>${tr("preparo")}</p><h2>${esc(this.nome)}</h2></div>`;
     else {
       const t = this.tracce || { audio: [], sub: [] };
       const scelte = (nome, voci, tipo, spento) => voci.length || spento ? `<h3>${nome}</h3>${spento || ""}${voci.map((x, i) => `<button class="f scelta ${(tipo === "sub" ? this.sub === x.id : x.attiva) ? "si" : ""}" aria-pressed="${tipo === "sub" ? this.sub === x.id : Boolean(x.attiva)}" data-p="${tipo}${i}">${esc(x.nome)}</button>`).join("")}` : "";
-      el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div>
-        ${this.comandi ? `<div class="p-alto"><h2>${esc(this.nome)}</h2></div>
-        <div class="p-basso"><div class="p-tempo"><span id="p-pos"></span><div class="barra"><i id="p-barra"></i></div><span>${orologio(this.durata())}</span></div>
+      el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
+        ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><h2>${esc(this.nome)}</h2></div>
+        <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
         ${this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
@@ -211,7 +219,9 @@ const Player = {
   aggiorna() {
     if (!this.pronto || this.errore) return;
     const pos = this.cerca === null ? this.pos : this.cerca, tempo = $("#p-pos"), sub = $("#p-sub"), attesa = $("#p-attesa"), offerta = $("#p-offerta");
-    if (tempo) { tempo.textContent = orologio(pos); $("#p-barra").style.width = (this.durata() ? 100 * pos / this.durata() : 0) + "%"; }
+    if (tempo) { tempo.textContent = orologio(pos); const parte = this.durata() ? pos / this.durata() : 0; $("#p-barra").style.transform = `scaleX(${parte})`; $("#p-pallino").style.left = 100 * parte + "%"; }
+    const salto = $("#p-salto"), scarto = this.cerca === null ? 0 : Math.round(this.cerca - this.saltoDa);
+    if (salto) { salto.hidden = this.cerca === null; if (this.cerca !== null) salto.innerHTML = `<b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span>`; }
     if (sub) { sub.textContent = this.testoSub; sub.classList.toggle("alto", Boolean(this.comandi)); }
     if (attesa) attesa.hidden = !this.attesa;
     if (!offerta) return;
@@ -231,6 +241,7 @@ const Player = {
     if (chiave === "riprova") return this.apri(this.cosa, this.nome, { da: this.pos || undefined });
     if (chiave === "chiudi") return this.chiudi();
     if (chiave === "pausa" || chiave === "play") return this.pausa();
+    if (chiave === "barra") { if (this.cerca === null) return this.pausa(); clearTimeout(this.saltoFra); return this.vai(this.cerca); }
     if (chiave === "indietro") return this.passo(-10);
     if (chiave === "avanti") return this.passo(10);
     if (chiave === "tracce") { this.pannello = true; return this.mostra(); }
@@ -253,12 +264,14 @@ const Player = {
     const offerta = this.offertaMostrata && Fuoco.attivo();
     if (!this.comandi && !this.pannello) {
       if (nome === "ok" && offerta) return false;
-      if (nome === "sinistra" || nome === "destra") { if (offerta) return false; this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+      if (nome === "sinistra" || nome === "destra") { if (offerta) return false; this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); Fuoco.metti($('[data-p="barra"]')); return true; }
       this.mostra();
       if (nome === "ok" && !offerta) this.pausa();
       return true;
     }
     if (!this.pannello) this.mostra();
+    if (this.sullaBarra() && (nome === "sinistra" || nome === "destra")) { this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+    if (this.sullaBarra() && nome === "giu") { Fuoco.primo('[data-p="pausa"], [data-p="play"]'); return true; }
     return false;
   },
 };

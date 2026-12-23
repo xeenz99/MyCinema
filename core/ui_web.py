@@ -282,6 +282,22 @@ class Dati:
                 return float(v.get("posizione_s") or 0)
         return 0.0
 
+    def punto_avvio(self, corpo):
+        """Da dove far partire il player; vuoto se MyCinema non ne sa niente e decide Jellyfin."""
+        from core import riprese
+        voce = self._voce_ripresa(corpo)
+        if not voce:
+            return ""
+        pos = self._ripresa_di(voce)
+        return str(pos) if pos or riprese.di(voce) else ""
+
+    def annota_punto(self, corpo, pos, durata):
+        """Dal player del PC e della web app, mentre si guarda e alla chiusura."""
+        from core import riprese
+        voce = self._voce_ripresa({k: int(v) if k in ("st", "ep") else v for k, v in corpo.items()})
+        if voce:
+            riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time())], "MyCinema")
+
     def posizioni(self, corpo):
         """Avanzamenti da un'app nativa, anche vecchi di giorni se era senza rete. Risponde con lo stato aggiornato."""
         from core import profili, riprese, visti
@@ -330,7 +346,7 @@ class Dati:
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
-                "audio": [], "sottotitoli": [], "segmenti": [], "copertina": self.copertina(tipo, ident),
+                "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
     def film_uniti(self):
@@ -1419,7 +1435,7 @@ class Server:
                 raise ErrorePlayer("Il player si sta chiudendo", 503)
             if self._player is None:
                 from core.player import GestorePlayer
-                self._player = GestorePlayer(alla_fine=self.rileggi_continua)
+                self._player = GestorePlayer(alla_fine=self.rileggi_continua, al_punto=lambda *punto: self.dati.annota_punto(*punto))
             return self._player
 
     def avvia(self):
@@ -1468,10 +1484,8 @@ class Server:
                 if pronto:
                     return self._manda(200, pronto)
                 tipo, ident = ("film", arg("film")) if arg("film") else ("serie", arg("serie"))
-                posizione = arg("posizione")
-                if not posizione:   # il punto di MyCinema può essere più recente di quello di Jellyfin
-                    voce = server.dati._voce_ripresa(corpo)
-                    posizione = str(server.dati._ripresa_di(voce)) if voce else ""
+                # Il punto di MyCinema può essere più recente di quello di Jellyfin.
+                posizione = arg("posizione") or server.dati.punto_avvio(corpo)
                 try:
                     info = server._gestore_player().info(
                         server.dati, ident, tipo, arg("st"), arg("ep"), None, audio=arg("audio"), posizione=posizione,
@@ -1804,9 +1818,13 @@ class Server:
                         player = server._gestore_player()
                         suffix = self._suffisso()
                         if percorso == "/api/video/info":
+                            posizione = arg("posizione")
+                            if not posizione and arg("id"):
+                                posizione = server.dati.punto_avvio({"film": arg("id")} if arg("tipo") == "film" else {
+                                    "serie": arg("id"), **{k: int(arg(k)) for k in ("st", "ep") if arg(k).isdigit()}})
                             info = player.info(
                                 server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
-                                arg("bitrate"), audio=arg("audio"), posizione=arg("posizione"), larghezza=arg("larghezza"),
+                                arg("bitrate"), audio=arg("audio"), posizione=posizione, larghezza=arg("larghezza"),
                                 dispositivo=leggi_dispositivo(arg("dispositivo")),
                                 access_suffix=suffix,
                             )

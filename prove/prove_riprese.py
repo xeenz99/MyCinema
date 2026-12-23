@@ -11,7 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import diretto, media, riprese, visti  # noqa: E402
-from core.player import leggi_dispositivo  # noqa: E402
+from core.player import GestorePlayer, leggi_dispositivo  # noqa: E402
 from core.ui_web import intervallo_file  # noqa: E402
 from prove.prove_difetti_beta27 import Base  # noqa: E402
 
@@ -103,6 +103,51 @@ class ProveRiprese(Preparazione):
             r = self.dati.riproduci({"film": self.id}, TELEFONO)
             self.assertEqual((r["modalita"], r["flusso"], r["durata_secondi"]), ("diretta", "/api/scarica?film=" + self.id, 6000))
             self.assertIsNone(self.dati.riproduci({"film": self.id}, leggi_dispositivo("h264,aac")))
+
+
+class ProvePuntoDalPc(Preparazione):
+    """Owner test, 23 Dec 2026: film moved and closed on the PC, opened at once on the TV, old point. Jellyfin was the only way in between."""
+    def setUp(self):
+        super().setUp()
+        self.applica(patch("core.player.urllib.request.urlopen", side_effect=OSError("Jellyfin is off")))
+        self.player = GestorePlayer(al_punto=self.dati.annota_punto)
+        self.addCleanup(self.player.chiudi_tutte)
+        # The TV has already watched it: its point is in the register.
+        self.dati.posizioni({"adesso": self.ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 1200, "durata": 6000, "quando": self.ora - 60}]})
+
+    def apri(self, sid):
+        self.player._registra_sessione(sid, {"token": "", "item": "x", "url": "", "base": "", "mode": "diretta", "last": time.monotonic(), "in_visione": 0,
+                                             "resources": {}, "titolo": {"film": self.id}, "durata": 6000, "server": "http://127.0.0.1:1"})
+
+    def tv(self):
+        return self.dati._ripresa_di(self.dati._voce_ripresa({"film": self.id}))
+
+    def test_subito_anche_indietro_e_senza_jellyfin(self):
+        for n, punto in enumerate((3000, 300, 4000)):
+            sid = f"{n}" * 32
+            self.apri(sid)
+            self.player.chiudi(sid, str(punto))
+            self.assertEqual(self.tv(), punto)
+        self.assertEqual(self.dati.punto_avvio({"film": self.id}), "4000.0")
+
+    def test_mentre_si_guarda(self):
+        self.apri("a" * 32)
+        self.player.ping("a" * 32, "2000", False, sequenza=1)
+        self.assertEqual(self.tv(), 2000)
+
+    def test_fermo_in_pausa_non_copre_chi_va_avanti(self):
+        self.apri("a" * 32)
+        self.player.ping("a" * 32, "2000", True, sequenza=1)
+        ora = time.time() + 1
+        self.dati.posizioni({"adesso": ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 2500, "durata": 6000, "quando": ora}]})
+        with patch.object(time, "time", lambda: ora + 30):
+            self.player.ping("a" * 32, "2000", True, sequenza=2)
+            self.player.chiudi("a" * 32, "2000", sequenza=3)
+        self.assertEqual(self.tv(), 2500)
+
+    def test_senza_un_punto_nostro_decide_jellyfin(self):
+        self.assertEqual(self.dati.punto_avvio({"serie": "dark", "st": 1, "ep": 1}), "")
+        self.assertEqual(self.dati.punto_avvio({"film": "sconosciuto"}), "")
 
 
 class ProveCompatibilita(unittest.TestCase):

@@ -16,7 +16,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "prove")]
 from esplora_app import Browser, trova_browser   # noqa: E402
 from prova_telefono_android import Fallita, Prova   # noqa: E402
 
-TASTI = {"sinistra": 37, "su": 38, "destra": 39, "giu": 40, "ok": 13, "indietro": 10009, "playpausa": 10252, "stop": 413, "avanti": 417, "indietroveloce": 412}
+TASTI = {"sinistra": 37, "su": 38, "destra": 39, "giu": 40, "ok": 13, "indietro": 10009, "playpausa": 10252, "stop": 413, "pausa": 19, "avanti": 417, "indietroveloce": 412}
 TV = r"""
 if (location.protocol === 'file:') {
   const S = window.SIM = { ip: '127.0.0.9', stato: 'NONE', ms: 0, durata: 120000, velocita: 1, aperti: [], salti: [], tracce: [], uscita: 0, salvaschermo: [], rotto: false };
@@ -35,7 +35,7 @@ if (location.protocol === 'file:') {
       play() { serve('READY', 'PAUSED'); S.stato = 'PLAYING'; clearInterval(orologio); orologio = setInterval(() => { S.ms = Math.min(S.durata, S.ms + 200 * S.velocita); ascolta.oncurrentplaytime(S.ms); if (S.ms >= S.durata) { clearInterval(orologio); ascolta.onstreamcompleted(); } }, 200); },
       pause() { serve('PLAYING'); S.stato = 'PAUSED'; clearInterval(orologio); },
       seekTo(ms, ok) { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); S.salti.push(ms); setTimeout(() => { S.ms = ms; ok(); }, 50); },
-      getTotalTrackInfo: () => [{ index: 0, type: 'VIDEO', extra_info: '{}' }, { index: 1, type: 'AUDIO', extra_info: '{"language":"eng","channels":"2"}' }, { index: 2, type: 'AUDIO', extra_info: '{"language":"ita","channels":"6"}' }, { index: 3, type: 'TEXT', extra_info: '{"track_lang":"eng"}' }],
+      getTotalTrackInfo: () => [{ index: 0, type: 'VIDEO', extra_info: '{}' }, { index: 1, type: 'AUDIO', extra_info: '{"language":"eng","channels":"2"}' }, { index: 2, type: 'AUDIO', extra_info: '{"language":"ita","channels":"6"}' }, { index: 3, type: 'TEXT', extra_info: '{"track_lang":""}' }],
       getCurrentStreamInfo: () => [{ index: 1, type: 'AUDIO' }], setSelectTrack(t, i) { serve('PLAYING', 'PAUSED'); S.tracce.push([t, i]); }, setSilentSubtitle(v) { S.muti = v; },
       suspend() { S.sospeso = true; }, restore() { S.sospeso = false; },
     } };
@@ -173,7 +173,26 @@ class App(Prova):
         self.premi("avanti", volte=4)
         self.attendi("SIM.salti.length===1", "four presses, one jump")
         self.verifica(39000 < self.b.js("return SIM.salti[0]") < 50000, "forty seconds forward")
-        self.premi("ok")   # pause, so that the commands stay
+        self.premi("indietro")   # commands away: from here the arrows move the point, and add up
+        self.attendi("!document.querySelector('.p-basso')")
+        prima, salti = self.b.js("return Player.pos"), self.b.js("return SIM.salti.length")
+        self.premi("destra", volte=3)
+        self.testo("+30 s")
+        self.verifica("Position" in self.fuoco(), "the arrows leave the focus on the bar")
+        self.foto("6b-salto")
+        self.attendi(f"SIM.salti.length==={salti + 1}", "three presses, one jump")
+        self.verifica(28 < self.b.js("return SIM.salti.at(-1)") / 1000 - prima < 33, "thirty seconds forward")
+        self.attendi("Player.cerca===null&&document.querySelector('#p-salto').hidden", "no more jump on screen")
+        self.premi("sinistra", volte=3)
+        self.testo("−30 s")
+        self.premi("ok")   # goes at once
+        self.attendi(f"SIM.salti.length==={salti + 2}")
+        self.attendi("Player.cerca===null")
+        self.premi("giu")
+        self.verifica("Pause" in self.fuoco(), "from the bar down to the buttons")
+        self.premi("su")
+        self.verifica("Position" in self.fuoco(), "from the buttons up to the bar")
+        self.premi("giu", "ok")   # pause, so that the commands stay
         self.arriva("Audio and subtitles", "destra")
         self.premi("ok")
         self.testo("Italian · 5.1", "English · Stereo")
@@ -191,9 +210,17 @@ class App(Prova):
         self.premi("playpausa")
 
     def ripresa(self):
+        # The film stays paused here for a while and goes on elsewhere: closing it must not cover the newer point.
+        self.premi("pausa")
+        vecchio = self.punto("Thor", 39)
+        ora = time.time()
+        self.sul_pc("/api/posizioni", {"adesso": ora, "dispositivo": "PC", "voci": [{"film": self.b.js("return Player.cosa.film"), "pos": 70, "durata": 240, "quando": ora}]})
+        time.sleep(11)   # one automatic save of the TV
         self.premi("stop")
         self.attendi("!Player.aperto&&SIM.stato==='NONE'")
-        self.punto("Thor", 39)
+        self.verifica(self.punto("Thor", vecchio) == 70, "the newer point of the PC stays")
+        self.testo("Resume 1:10")
+        self.b.js(f"await Pc.chiedi('/api/posizioni',{{adesso:Date.now()/1000,dispositivo:'PC',voci:[{{film:'thor2011',pos:{vecchio},durata:240,quando:Date.now()/1000}}]}});App.riletti()")
         self.testo("Resume 0:")
         self.verifica("Resume" in self.fuoco(), "focus back on the main button")
         salti = self.b.js("return SIM.salti.length")

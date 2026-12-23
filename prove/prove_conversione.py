@@ -54,8 +54,8 @@ class Motore(unittest.TestCase):
             f = v.pezzo(n)
             da, a, primo = self.tempi(f)
             self.assertEqual(primo, "K")
-            self.assertAlmostEqual(da, v.tagli[n], delta=.045)   # one frame
-            self.assertLess(a, v.tagli[n + 1])
+            self.assertAlmostEqual(da, v.tagli[n], delta=.09)   # encoding, newer FFmpeg may cut one frame later
+            self.assertLess(a, v.tagli[n + 1] + .05)
             self.assertGreater(a, v.tagli[n + 1] - .1)
             self.assertAlmostEqual(self.tempi(f, "a")[0], v.tagli[n], delta=.2)
 

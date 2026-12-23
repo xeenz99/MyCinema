@@ -77,15 +77,28 @@ class Telefono:
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", n["bounds"]))
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
-    def scrivi(self, testo):
+    def campo(self):
         campo = next((n for n in self.nodi() if n.get("class") == "android.widget.EditText"), None)
         if not campo:
             raise Fallita("no text field")
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", campo["bounds"]))
-        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-        time.sleep(.6)
-        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END", *["KEYCODE_DEL"] * 12)
-        adb("shell", "input", "text", testo)
+        return campo
+
+    def scrivi(self, testo):
+        for _ in range(4):   # keys sent by adb can overtake each other on a slow phone
+            campo = self.campo()
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", campo["bounds"]))
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(1)
+            if campo.get("text"):
+                adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+                time.sleep(.5)
+                adb("shell", "input", "keyevent", *["KEYCODE_DEL"] * (len(campo["text"]) + 2))
+                time.sleep(.5)
+            adb("shell", "input", "text", testo)
+            time.sleep(1)
+            if len(self.campo().get("text", "")) == len(testo):
+                return
+        raise Fallita(f"cannot write {testo}: {self.campo().get('text')!r}")
 
     def indietro(self):
         adb("shell", "input", "keyevent", "KEYCODE_BACK")

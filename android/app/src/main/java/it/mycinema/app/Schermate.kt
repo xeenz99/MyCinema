@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -467,6 +468,7 @@ fun SchermataModulo(titolo: String, testo: String, campo: String, pulsante: Stri
                     errore: String = "", inCorso: Boolean = false, annulla: (() -> Unit)? = null, conferma: (String) -> Unit) {
     var valore by rememberSaveable { mutableStateOf(iniziale) }
     val invia = { if (!inCorso && valore.isNotBlank()) conferma(valore.trim()) }
+    LaunchedEffect(inCorso) { if (pin && !inCorso && errore.isNotEmpty()) valore = "" }   // PIN sbagliato: si riscrive senza cancellare
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xFF3A1A14), .5f to Colori.fondo)).imePadding().navigationBarsPadding()
         .verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Box(Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).background(Colori.sfumatura), Alignment.Center) {

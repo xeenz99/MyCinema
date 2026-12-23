@@ -2,6 +2,7 @@
 
 package it.mycinema.app
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,9 +44,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,8 +90,8 @@ private val bordoPagina = 16.dp
 
 // ---------------------------------------------------------------- Home
 @Composable
-fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Boolean = false) {
-    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(bottom = 24.dp)) {
+fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Boolean = false, stato: LazyListState = rememberLazyListState()) {
+    LazyColumn(Modifier.fillMaxSize(), state = stato, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "evidenza") {
             if (home.evidenza.isEmpty()) Spacer(Modifier.height(96.dp)) else Vetrina(home.evidenza, home.continua, gesti)
         }
@@ -206,7 +210,7 @@ private fun SchedaRipresa(r: Ripresa, gesti: Gesti) {
     Column(Modifier.width(250.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClickLabel = descrizione, onClick = if (r.puoiGuardare) guarda else scheda)) {
-            Copertina(r.sfondo ?: r.poster, r.titolo, Modifier.fillMaxSize())
+            Copertina(r.sfondo ?: r.poster, r.titolo, Modifier.fillMaxSize(), conTitolo = false)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to Color.Black.copy(alpha = .8f))))
             if (r.puoiGuardare) Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).border(1.dp, Color.White.copy(alpha = .5f), CircleShape), Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_play), descrizione, Modifier.size(24.dp), tint = Color.White)
@@ -338,7 +342,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                     Column(Modifier.clip(forma).background(if (attiva) Colori.accento.copy(alpha = .18f) else Colori.vetro).border(1.dp, if (attiva) Colori.accento else Colori.bordo, forma)
                         .clickable(role = Role.Tab) { scelta = st.n }.semantics { selected = attiva }.padding(horizontal = 14.dp, vertical = 9.dp)) {
                         Text(nomeStagione(st.n), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.seen_of, st.episodi.count(visto), st.totale), color = Colori.debole, fontSize = 12.sp)
+                        Text(if (st.totale == 0) stringResource(R.string.coming_soon) else stringResource(R.string.seen_of, st.episodi.count(visto), st.totale), color = Colori.debole, fontSize = 12.sp)
                     }
                 }
             }
@@ -444,9 +448,14 @@ fun SchermataModulo(titolo: String, testo: String, campo: String, pulsante: Stri
 
 // ---------------------------------------------------------------- menu
 @Composable
-fun BarraAlta(web: (String) -> Unit) = Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = bordoPagina, end = 8.dp, top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+fun BarraAlta(stato: LazyListState, web: (String) -> Unit) {
+    // Sopra la vetrina è trasparente; scorrendo diventa piena, così non si confonde con le copertine.
+    val scorsa by remember(stato) { derivedStateOf { stato.firstVisibleItemIndex > 0 || stato.firstVisibleItemScrollOffset > 300 } }
+    val fondo by animateColorAsState(Colori.fondo.copy(alpha = if (scorsa) .97f else 0f), label = "barra")
+    Row(Modifier.fillMaxWidth().background(fondo).statusBarsPadding().padding(start = bordoPagina, end = 8.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Text("MyCinema", Modifier.weight(1f), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
     PulsanteIcona(R.drawable.ic_cerca, stringResource(R.string.search)) { web("#/cerca") }
+    }
 }
 
 @Composable

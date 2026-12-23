@@ -46,7 +46,8 @@ class SchermateTest {
         roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .75)))
 
     @Test fun home() {
-        mostra { Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti); BarraAlta(gesti.web) }; MenuBasso(gesti.web) { fatti += "altro" } } }
+        mostra { val stato = androidx.compose.foundation.lazy.rememberLazyListState()
+            Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti, stato = stato); BarraAlta(stato, gesti.web) }; MenuBasso(gesti.web) { fatti += "altro" } } }
         foto("1-home")
         pagina.onNodeWithText("Riprendi 48:19").performClick()
         pagina.onNodeWithContentDescription("Cerca").performClick()

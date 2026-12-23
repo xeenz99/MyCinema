@@ -5,12 +5,15 @@ import android.os.Build
 import android.webkit.CookieManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 
 /** Il PC non risponde: spento, a riposo o fuori rete. */
 class PcAssente(causa: Throwable) : IOException(causa)
@@ -62,47 +65,31 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         percorso?.takeIf { it.startsWith("/img?") }?.let { origine + it }
 
     private suspend fun chiedi(percorso: String, corpo: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
-        val c = URL(origine + percorso).openConnection() as HttpURLConnection
+        val richiesta = Request.Builder().url(origine + percorso).header("User-Agent", agente)
+        cookie()?.let { richiesta.header("Cookie", it) }
+        // Il PC accetta modifiche solo da pagine sue: l'app dichiara la stessa origine.
+        if (corpo != null) richiesta.header("Origin", origine).post(corpo.toString().toRequestBody("application/json".toMediaType()))
         try {
-            // Un rinvio porterebbe la sessione a un altro indirizzo.
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 5000
-            c.readTimeout = 30000
-            c.useCaches = false
-            c.setRequestProperty("User-Agent", agente)
-            cookie()?.let { c.setRequestProperty("Cookie", it) }
-            if (corpo != null) {
-                c.requestMethod = "POST"
-                c.doOutput = true
-                // Il PC accetta modifiche solo da pagine sue: l'app dichiara la stessa origine.
-                c.setRequestProperty("Origin", origine)
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(corpo.toString().toByteArray()) }
+            RETE.newCall(richiesta.build()).execute().use { r ->
+                if (r.code == 403) throw PinRichiesto()
+                if (r.code != 200) throw RispostaInattesa("HTTP ${r.code}")
+                val dati = r.body!!.source()
+                if (dati.request(LIMITE)) throw RispostaInattesa("risposta troppo grande")
+                val oggetto = JSONObject(dati.buffer.readUtf8())
+                r.headers("Set-Cookie").forEach { sessione.salva(indirizzo, it) }
+                oggetto
             }
-            val codice = c.responseCode
-            if (codice == 403) throw PinRichiesto()
-            if (codice != 200) throw RispostaInattesa("HTTP $codice")
-            c.headerFields.entries.firstOrNull { it.key.equals("Set-Cookie", true) }?.value?.forEach { sessione.salva(indirizzo, it) }
-            JSONObject(String(c.inputStream.use(::leggiTutto)))
         } catch (e: JSONException) {
             throw RispostaInattesa("JSON")
         } catch (e: IOException) {
             throw PcAssente(e)
-        } finally {
-            c.disconnect()
         }
     }
 
-    private fun leggiTutto(flusso: java.io.InputStream): ByteArray {
-        val uscita = ByteArrayOutputStream()
-        val blocco = ByteArray(32768)
-        while (true) {
-            val letti = flusso.read(blocco)
-            if (letti < 0) return uscita.toByteArray()
-            if (uscita.size() + letti > LIMITE) throw RispostaInattesa("risposta troppo grande")
-            uscita.write(blocco, 0, letti)
-        }
+    private companion object {
+        const val LIMITE = 32L * 1024 * 1024
+        /** Un rinvio porterebbe la sessione a un altro indirizzo: non si segue mai. */
+        val RETE: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .connectTimeout(5, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
-
-    private companion object { const val LIMITE = 32 * 1024 * 1024 }
 }

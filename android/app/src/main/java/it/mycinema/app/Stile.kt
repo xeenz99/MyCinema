@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,7 +67,8 @@ fun Tema(contenuto: @Composable () -> Unit) = MaterialTheme(
         primary = Colori.accento, onPrimary = Color.Black, background = Colori.fondo, onBackground = Colori.testo,
         surface = Colori.pannello, onSurface = Colori.testo, onSurfaceVariant = Colori.tenue, error = Color(0xFFFF8A8A),
     ),
-    content = contenuto,
+    // Ogni testo dice da sé misura e peso: niente spaziature aggiunte da Material.
+    content = { CompositionLocalProvider(LocalTextStyle provides TextStyle.Default, content = contenuto) },
 )
 
 /** Dal percorso dato dal PC all'indirizzo completo; null dove le immagini non servono (prove). */

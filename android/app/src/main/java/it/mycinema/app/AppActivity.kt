@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
@@ -290,17 +291,18 @@ class AppActivity : ComponentActivity() {
         val chiave = pila.lastOrNull()
         BackHandler(enabled = chiave != null) { pila.removeLastOrNull() }
         if (chiave == null) conservate.SaveableStateProvider("home") {
+            val stato = rememberLazyListState()
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     Esito(p, home, { ambito.launch { leggiHomeDa(p) } }) { esito, vecchio ->
                         when (esito) {
-                            is EsitoHome.Pronta -> SchermataHome(esito.home, scopri, gesti, vecchio)
+                            is EsitoHome.Pronta -> SchermataHome(esito.home, scopri, gesti, vecchio, stato)
                             is EsitoHome.InLettura -> Attesa(esito.messaggio.ifEmpty { getString(R.string.library_reading) })
                             is EsitoHome.DaConfigurare -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.library_setup), getString(R.string.library_setup_help)) }
                             is EsitoHome.Guasta -> Box(Modifier.fillMaxSize(), Alignment.Center) { Messaggio(getString(R.string.pc_error), esito.messaggio) }
                         }
                     }
-                    BarraAlta(::apriWeb)
+                    BarraAlta(stato, ::apriWeb)
                 }
                 MenuBasso(::apriWeb) { menuAltro = true }
             }

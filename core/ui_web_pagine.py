@@ -1827,30 +1827,6 @@ class Pagine:
                               "mandi sulla TV con Smart View."})
         # ---- Comodità
         com.append(self._passo_autonomia(imp, da_solo, pronto, b))
-        com.append({"n": "riposo", "titolo": "Riposo automatico", "stato": "consigliato", "colore": "info",
-                    "testo": "Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché "
-                             "stai guardando qualcosa sulla TV.",
-                    "opzioni": [
-                        {"tipo": "scelta", "chiave": "riposo_min", "testo": "Riposo dopo",
-                         "valori": ["15 min", "30 min", "60 min", "Mai"], "valore": imp.get("riposo_min", "30 min"),
-                         "personalizzabile": {"min": 1, "max": 720}},
-                        {"tipo": "si_no", "chiave": "sveglio_streaming", "testo": "Tienilo sveglio mentre guardo",
-                         "valore": imp.get("sveglio_streaming", True)},
-                        {"tipo": "si_no", "chiave": "torna_a_dormire",
-                         "testo": "Se si sveglia e nessuno lo usa, torna a dormire",
-                         "valore": imp.get("torna_a_dormire", True)},
-                        {"tipo": "scelta", "chiave": "torna_a_dormire_min", "testo": "Torna a dormire dopo",
-                         "valori": ["3 min", "5 min", "10 min"], "valore": imp.get("torna_a_dormire_min", "5 min")},
-                        {"tipo": "si_no", "chiave": "sonno_attivo",
-                         "testo": "«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto "
-                                  "metto in pausa e torno dov'eri", "valore": imp.get("sonno_attivo", True)},
-                        {"tipo": "si_no", "chiave": "sonno_film",
-                         "testo": "«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare",
-                         "valore": imp.get("sonno_film", True)},
-                        {"tipo": "si_no", "chiave": "sospendi_da_solo",
-                         "testo": "Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun "
-                                  "lavoro in corso, nessun gioco a schermo intero)",
-                         "valore": imp.get("sospendi_da_solo", True)}]})
         if info and streaming.token_disponibile():
             sigla = st.get("sigla")
             com.append({"n": "sigla", "titolo": "Salta la sigla", "stato": "attivo" if sigla else "consigliato",
@@ -2091,6 +2067,7 @@ class Pagine:
             for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
                       "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
                 d.pop(k, None)
+            d["riposo"] = {"sonno": d["riposo"]["sonno"]}   # quando dorme il PC si decide dal PC
         else:
             from core import visti, profili
             try:
@@ -2129,7 +2106,7 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
-                "mentre_guardi": imp.get("mentre_guardi", "basso"),
+                "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "riposo": self._riposo(imp),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "senza_jellyfin": bool(imp.get("senza_jellyfin")), "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
@@ -2139,6 +2116,25 @@ class Pagine:
                 "backup_tentativo": imp.get("backup_ultimo_tentativo") or "", "backup_esito": imp.get("backup_ultimo_esito") or "",
                 "backup_errore": imp.get("backup_ultimo_errore") or "",
                 "ritorno": self._ritorno(), "profili": self._profili()}
+
+    @staticmethod
+    def _riposo(imp):
+        """Quando il PC va a riposo, di giorno e di notte, e che cosa succede se ci si addormenta."""
+        from core.lingua import t
+        def scelta(chiave, voce, valori, predefinito, nomi=None, **altro):
+            return dict({"tipo": "scelta", "chiave": chiave, "testo": t("streaming.comfort." + voce), "valori": valori, "nomi": nomi or valori,
+                         "valore": imp.get(chiave, predefinito)}, **altro)
+        def si_no(chiave, voce):
+            return {"tipo": "si_no", "chiave": chiave, "testo": t("streaming.comfort." + voce), "valore": imp.get(chiave, True)}
+        minuti = {"personalizzabile": {"min": 1, "max": 720}}
+        ore = lambda da, a: [f"{h % 24:02d}:00" for h in range(da, a)]   # noqa: E731
+        return {"notte": [scelta("notte", "night", ["Sospendi", "Spegni", "Come di giorno"], "Sospendi", [t("streaming.comfort.night_" + v) for v in ("sleep", "off", "as_day")]),
+                          scelta("notte_min", "night_wait", ["10 min", "20 min", "30 min", "60 min"], "20 min", **minuti),
+                          scelta("notte_da", "night_from", ore(20, 27), "23:00", tendina=True), scelta("notte_a", "night_to", ore(4, 12), "07:00", tendina=True)],
+                "giorno": [si_no("sospendi_da_solo", "auto_sleep"), scelta("riposo_min", "sleep_after", ["15 min", "30 min", "60 min", "Mai"], "30 min", **minuti),
+                           si_no("sveglio_streaming", "keep_awake"), si_no("torna_a_dormire", "sleep_if_idle"),
+                           scelta("torna_a_dormire_min", "sleep_again_after", ["3 min", "5 min", "10 min"], "5 min")],
+                "sonno": [si_no("sonno_attivo", "awake_prompt"), si_no("sonno_film", "movie_prompt")]}
 
     @staticmethod
     def _profili():
@@ -2350,7 +2346,7 @@ class Pagine:
         "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
-    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
+    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sottotitoli_forzati", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
                             "riepilogo_settimana", "uscite_extra", "lingua"}
 
     def fai(self, corpo):
@@ -2377,11 +2373,11 @@ class Pagine:
     def a_imposta(self, c):
         """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
         permesse = {"raccolta_auto", "raccolta_migliora", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
-                    "sonno_film", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
+                    "sonno_film", "sottotitoli_forzati", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
-                    "riposo_min", "trame_tv"}
+                    "riposo_min", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
@@ -2397,6 +2393,12 @@ class Pagine:
             if minuti is None:
                 return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
             v = "Mai" if not minuti else f"{minuti} min"
+        if k == "notte_min":
+            if minuti_riposo(v) is None:
+                return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
+            v = f"{minuti_riposo(v)} min"
+        if k == "notte" and v not in ("Sospendi", "Spegni", "Come di giorno") or k in ("notte_da", "notte_a") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
+            return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "raccolta_migliora" and type(v) is not bool:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "trame_tv":

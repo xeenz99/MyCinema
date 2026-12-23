@@ -31,6 +31,11 @@ PREDEFINITE = {
     "pulizia_cestino": True,
     "sonno_attivo": True,
     "sonno_film": True,
+    "notte": "Sospendi",          # che cosa fa il PC di notte quando nessuno lo usa: "Sospendi", "Spegni" o "Come di giorno"
+    "notte_min": "20 min",
+    "notte_da": "23:00",
+    "notte_a": "07:00",
+    "sottotitoli_forzati": True,  # le scene in lingua straniera di un film in italiano: accesi da soli
     "sonno_attesa_s": 75,
     "tel_chiedi_visto": True,
     "recupera_nuovi": True,       # episodi nuovi delle serie seguite in «Da recuperare»

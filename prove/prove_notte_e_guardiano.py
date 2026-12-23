@@ -133,7 +133,35 @@ class Guardiano(Cartella):
         self.minuti()
         self.s.sospendi.assert_called_once_with()
 
+    def test_di_notte_bastano_venti_minuti(self):
+        """Asleep in front of the TV: the PC rests, or switches off if chosen; by day it still waits."""
+        impostazioni.imposta("riposo_min", "Mai")   # the night has its own rule
+        spegni = self.applica(patch.object(streaming, "spegni"))
+        ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=15, tm_min=0)))
+        self.s.secondi_inattivo.return_value = 21 * 60
+        self.minuti(12)
+        self.s.sospendi.assert_not_called()
+        ora.return_value.tm_hour = 2
+        self.minuti()
+        self.s.sospendi.assert_called_once_with()
+        impostazioni.imposta("notte", "Spegni")
+        self.minuti(25)
+        spegni.assert_called_once_with()
+        impostazioni.imposta("notte", "Come di giorno")
+        self.minuti(25)
+        self.assertEqual((self.s.sospendi.call_count, spegni.call_count), (1, 1))
+
+    def test_orario_della_notte(self):
+        def ora(h, m=0, **imp):
+            with patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=h, tm_min=m)):
+                return compiti.di_notte(imp, 0)
+        self.assertEqual([ora(h, m) for h, m in ((22, 59), (23, 0), (3, 0), (6, 59), (7, 0))], [None, ("Sospendi", 20), ("Sospendi", 20), ("Sospendi", 20), None])
+        self.assertEqual([ora(h, notte="Spegni", notte_da="01:00", notte_a="05:00", notte_min="45 min") for h in (0, 1, 4, 5)], [None, ("Spegni", 45), ("Spegni", 45), None])
+        self.assertEqual(ora(3, notte_da="x"), ("Sospendi", 20))
+        self.assertIsNone(ora(3, notte="Come di giorno"))
+
     def test_riposo_spento_o_mai(self):
+        impostazioni.imposta("notte", "Come di giorno")
         self.s.secondi_inattivo.return_value = 99999
         for chiave, valore in (("riposo_min", "Mai"), ("sospendi_da_solo", False)):
             impostazioni.imposta(chiave, valore)

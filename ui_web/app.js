@@ -2020,6 +2020,7 @@ const PIC = {
   pausa: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  regola: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9M13.2 7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0M6.2 17a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   ingranaggio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   schermo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -2447,12 +2448,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">
       <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
       <span data-player-tempo>${tr("player.loading", "Loading…")}</span>
-      <label class="player-volume">${tr("player.volume", "Volume")} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
-      <button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.ingranaggio}</button>
-      <button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">${PIC.lucchetto}</button>
-      <button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
-      <button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">${PIC.rotazioneBloccata}</button>
-      <button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+      <div class="player-strumenti">
+        <label class="player-volume"><span>${tr("player.volume", "Volume")}</span>${PIC.volume} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
+        <button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.regola}</button>
+        <button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">${PIC.lucchetto}</button>
+        <button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
+        <button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">${PIC.rotazioneBloccata}</button>
+        <button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+      </div>
       <button type="button" data-azione="successivo" hidden>${PIC.successivo}<span>${tr("player.next_episode", "Next episode")}</span></button>
     </div>
     <div class="player-pannello" hidden role="dialog" aria-label="${tr("player.settings", "Audio, subtitles and more")}">
@@ -2498,11 +2501,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const posizione = stato.inSeek && stato.seekInAttesa != null ? stato.seekInAttesa : stato.offset + video.currentTime;
     // finché il video non ha durata né il primo fotogramma: «Caricamento…» invece di 0:00 / 0:00
     const pronto = durata > 0 && video.readyState >= 2;
-    tempo.textContent = Date.now() < (stato.seekBloccatoFino || 0)
-      ? tr("player.seek_wait", "Wait for the video to load, then seek again.")
-      : pronto ? fmt(posizione) + " / " + fmt(durata) : "Caricamento…";
+    const fermo = Date.now() < (stato.seekBloccatoFino || 0), due = pronto && !fermo;
+    tempo.classList.toggle("due", due);   // sul PC le due ore stanno ai lati della barra
+    if (due) tempo.innerHTML = `<span>${fmt(posizione)}</span><i> / </i><span>${fmt(durata)}</span>`;
+    else tempo.textContent = fermo ? tr("player.seek_wait", "Wait for the video to load, then seek again.") : tr("player.loading", "Loading…");
     root.classList.toggle("in-caricamento", !pronto && !root.classList.contains("in-errore"));
     if (!stato.inSeek) barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
+    barra.style.setProperty("--p", Number(barra.value) / 1000);
     const pipBarra = $(".player-pip-barra i", root);
     if (pipBarra) pipBarra.style.width = (durata ? Math.min(100, posizione / durata * 100) : 0).toFixed(2) + "%";
     const pipTempo = $(".player-pip-tempo", root);
@@ -2689,6 +2694,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         if (t) stato.sottotitolo = String(t.indice);
       }
     }
+    // Mai scelti: quelli delle scene in lingua straniera partono da soli.
+    const forzato = !pref?.sottotitoli && !stato.tracceRicordate && stato.sottotitolo == null && (info.disegnato ?? null) === null && sottotitoli.find((x) => x.predefinito);
+    if (forzato && !forzato.disegna) stato.sottotitolo = String(forzato.indice);
+    else if (forzato) setTimeout(() => {
+      const opzione = !stato.chiuso && Array.from(sottotitoliSelect.options).find((o) => o.dataset.disegna && o.dataset.indice === String(forzato.indice));
+      if (opzione) { opzione.selected = true; sottotitoliSelect.dispatchEvent(new Event("change")); }
+    }, 0);
     const scelta = Array.from(sottotitoliSelect.options).find((o) => o.dataset.indice === stato.sottotitolo && !o.disabled);
     if (scelta) scelta.selected = true;
     if (info.disegnato !== undefined && info.disegnato !== null) {
@@ -2905,6 +2917,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const scelta = sottotitoliSelect.selectedOptions[0], disegna = scelta?.dataset.disegna ? scelta.dataset.indice : null;
     stato.sottotitolo = scelta?.dataset.indice || null;
     if (disegna || stato.disegna) {
+      if (!disegna && !scelta?.value) salvaTracce({ sottotitoli: "off" });   // spenti a mano: la prossima volta non ripartono
       stato.disegna = disegna;
       video.querySelectorAll("track").forEach((traccia) => traccia.remove());
       await riavviaFlusso(posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null, !video.paused || !stato.riproduzioneIniziata);
@@ -2995,6 +3008,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   window.addEventListener("blur", () => { puntatoriSeek.clear(); terminaSeek(); }, { signal: eventiSeek.signal });
   const cercaPosizione = () => puntatoriSeek.size > 0 || video.seeking || stato.riprovaInCorso || stato.cambioEpisodio;
   barra.addEventListener("input", () => {
+    barra.style.setProperty("--p", Number(barra.value) / 1000);
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     if (durata) vaiAlSecondo(durata * Number(barra.value) / 1000);
     if (stato.inSeek && stato.seekInAttesa != null) aggiornaTempo();

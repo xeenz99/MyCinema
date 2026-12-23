@@ -81,10 +81,11 @@ def leggi(percorso):
                                          if x.get("dv_profile") is not None), None))
             out["video"] = voce
         elif tipo == "audio":
-            voce.update(canali=s.get("channels"), commento=bool((s.get("disposition") or {}).get("comment")), profilo=(s.get("profile") or ""))
+            voce.update(canali=s.get("channels"), commento=bool((s.get("disposition") or {}).get("comment")), predefinito=bool((s.get("disposition") or {}).get("default")), profilo=(s.get("profile") or ""))
             out["audio"].append(voce)
         elif tipo == "subtitle":
-            voce.update(forzati=bool((s.get("disposition") or {}).get("forced")))
+            righe = next((v for k, v in tag.items() if k.startswith("number_of_frames")), "")
+            voce.update(forzati=bool((s.get("disposition") or {}).get("forced")), righe=int(righe) if str(righe).isdigit() else None)
             out["sottotitoli"].append(voce)
     contenitore = dati.get("format", {})
     out["titolo"] = next((v for k, v in (contenitore.get("tags") or {}).items() if k.lower() == "title"), "")

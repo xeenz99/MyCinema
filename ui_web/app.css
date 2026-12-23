@@ -2315,3 +2315,71 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .passi-inizio li { flex-wrap: wrap; }
   .passi-inizio .corpo { flex-basis: calc(100% - 60px); }
 }
+
+/* Il player del PC ha la stessa disposizione dell'app Android: strumenti in alto a destra, tre tasti al centro, in basso
+   solo la barra con le due ore ai lati. Sul telefono in verticale resta la disposizione di prima. */
+.player-strumenti { display: contents; }
+.player-volume svg { display: none; }
+.player-web.player-pc:not(.mini) {
+  --tondo: 46px; --bordo-player: 18px; --alto-player: 14px; --spazio-player: 9px;
+  --lato: calc(2 * var(--tondo) + var(--spazio-player));
+  .player-titolo { padding: 18px calc(var(--bordo-player) + 5 * var(--tondo) + 6 * var(--spazio-player) + 124px) 60px 22px; font-size: 19px; background: linear-gradient(rgba(0,0,0,.75), transparent); }
+  :is(.player-chiudi, .player-riduci), .player-strumenti button, .player-comandi [data-azione="successivo"] {
+    width: var(--tondo); height: var(--tondo); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+    display: grid; place-items: center; background: rgba(0,0,0,.5); backdrop-filter: none; }
+  :is(.player-chiudi, .player-riduci), .player-strumenti button, .player-comandi [data-azione="successivo"], .player-centro button { transition: background .15s, transform .1s, opacity .25s; }
+  :is(.player-chiudi, .player-riduci, .player-strumenti button, [data-azione="successivo"], .player-centro button):hover { background: rgba(60,60,70,.75); }
+  .player-strumenti { position: fixed; z-index: 3; top: var(--alto-player); right: calc(var(--bordo-player) + var(--lato) + var(--spazio-player)); display: flex; align-items: center; gap: var(--spazio-player); }
+  .player-volume { min-height: 0; height: var(--tondo); padding: 0 14px 0 11px; border-radius: 999px; background: rgba(0,0,0,.5); order: 0; }
+  .player-volume span { display: none; }
+  .player-volume svg { display: block; width: 21px; height: 21px; }
+  .player-volume input { width: 78px; min-width: 0; }
+  .player-centro { display: flex; gap: 38px; }
+  .player-centro button { width: 68px; height: 68px; border: 0; background: rgba(0,0,0,.5); box-shadow: none; }
+  .player-centro .player-centro-play { width: 92px; height: 92px; }
+  &.in-caricamento .player-centro { visibility: hidden; }
+  .player-comandi { flex-wrap: nowrap; gap: 14px; padding: 90px 22px 18px; background: linear-gradient(transparent, rgba(0,0,0,.75)); pointer-events: none; }
+  .player-comandi > * { pointer-events: auto; }
+  .player-comandi::after { content: none; }
+  .player-comandi > :is([data-azione="play"], [data-azione="indietro"], [data-azione="avanti"]) { display: none; }
+  .player-comandi [data-player-tempo] { order: 1; min-width: 0; min-height: 0; margin: 0; flex: none; font-size: 14px; opacity: 1; }
+  .player-comandi [data-player-tempo].due { display: contents; }
+  .player-comandi [data-player-tempo] i { display: none; }
+  .player-comandi [data-player-tempo] span { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .player-comandi [data-player-tempo] span:first-child { order: 0; }
+  .player-comandi [data-player-tempo] span:last-child { order: 3; color: var(--tenue); }
+  .player-comandi [data-azione="successivo"] { order: 4; flex: none; margin: 0; }
+  .player-comandi [data-azione="successivo"] span { display: none; }
+  .player-comandi [data-azione="successivo"] svg { width: 22px; height: 22px; }
+  /* La barra di Android: spessa, con il segno in verticale al centro esatto e un piccolo spazio ai lati. */
+  .player-comandi [data-azione="barra"] { order: 2; flex: 1 1 0; min-width: 0; height: 48px; margin: 0; appearance: none; background: none; --x: calc(2px + var(--p, 0) * (100% - 4px)); }
+  .player-comandi [data-azione="barra"]::-webkit-slider-runnable-track { height: 44px; background:
+    linear-gradient(to right, var(--accento) calc(var(--x) - 8px), transparent calc(var(--x) - 8px) calc(var(--x) + 8px), rgba(255,255,255,.3) calc(var(--x) + 8px)) center / 100% 16px no-repeat; clip-path: inset(0 round 6px); }
+  .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 44px; border: 0; border-radius: 2px; background: var(--accento); }
+  .player-comandi [data-azione="barra"]:focus-visible { outline: none; }
+  .player-comandi [data-azione="barra"]:is(:focus-visible, :hover)::-webkit-slider-thumb { background: #fff; }
+  .player-salta { left: 24px; border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
+  .player-salta:is(:hover, :focus-visible) { background: var(--accento); }
+  .player-prossimo { right: 24px; padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
+  .player-pannello { top: calc(var(--alto-player) + var(--tondo) + 10px); bottom: auto; right: var(--bordo-player); border-radius: 16px; background: rgba(21,21,30,.98); max-height: calc(100% - var(--altezza-comandi, 156px) - 74px); }
+}
+
+/* Impostazioni: un'icona per gruppo, il comando sempre a destra, una frase per voce. */
+.impostazioni-tab { display: flex; align-items: center; gap: 11px; min-height: 46px; border-color: transparent; background: none; font-size: 14px; font-weight: 600; color: var(--tenue); }
+.impostazioni-tab svg { width: 32px; height: 32px; padding: 7px; border-radius: 9px; flex: none; background: rgba(255,255,255,.07); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.impostazioni-tab:hover { background: rgba(255,255,255,.05); color: var(--testo); }
+.impostazioni-tab.attivo { border-color: transparent; background: rgba(255,255,255,.08); }
+.impostazioni-tab.attivo svg { background: linear-gradient(135deg, var(--accento), var(--accento-2)); color: #fff; }
+.impostazioni-menu { gap: 3px; }
+.impostazioni-pannello .opzione { align-items: center; }
+.impostazioni-pannello label.opzione > .interr { order: 2; }
+.impostazioni-pannello label.opzione > .testo-op { font-weight: 650; }
+.impostazioni-pannello .testo-op small { font-weight: 400; }
+.di-piu { padding: 2px 4px; border: 0; background: none; color: var(--accento); font: inherit; font-weight: 600; cursor: pointer; }
+.raccolta-ok { display: flex; align-items: center; gap: 9px; margin: 4px 0 16px; color: var(--ok); font-size: 14px; }
+.raccolta-ok svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) {
+  .impostazioni-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow: visible; padding: 0; }
+  .impostazioni-tab { flex-direction: column; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 4px; white-space: normal; text-align: center; font-size: 12px; line-height: 1.2; background: var(--vetro); }
+  .impostazioni-pannello .opzione:has(.segmenti, .scelta-minuti) { flex-wrap: wrap; }
+}

@@ -398,9 +398,11 @@ class GestorePlayer:
             if scelta_audio is None:
                 raise ErrorePlayer("Traccia audio non disponibile", 400)
         else:
+            from core import diretto, lingua
+            lingua_audio = diretto.CODICI[lingua.lingua_attiva()]
             scelta_audio = next((
                 voce for voce in flussi_audio
-                if str(voce.get("Language") or "").lower() in ("ita", "it", "italian")
+                if str(voce.get("Language") or "").lower() in lingua_audio
             ), None)
             if scelta_audio is None and flussi_audio:
                 scelta_audio = next((voce for voce in flussi_audio if voce.get("IsDefault")), flussi_audio[0])
@@ -653,7 +655,7 @@ class GestorePlayer:
         except ErrorePlayer:
             lavoro.chiudi()
             raise
-        nomi, scelta = diretto.nomi(info), (lavoro.piano["audio"] or {}).get("indice")
+        nomi, scelta = diretto.nomi(info, (lavoro.piano["audio"] or {}).get("lingua") or ""), (lavoro.piano["audio"] or {}).get("indice")
         def traccia(voce, nome):
             return {"nome": " · ".join(x for x in (nome["titolo"] or nome["lingua"],) if x) or f"Traccia {voce['indice']}", **nome}
         risorsa = "/api/video/risorsa?sid=" + sid + "&r="

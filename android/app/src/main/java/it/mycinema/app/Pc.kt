@@ -89,8 +89,8 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     /** Prepara un video. [dispositivo] dice cosa sa leggere il telefono: il resto lo converte il PC. */
-    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?, converti: Boolean): Video = leggiVideo(chiedi(
-        "/api/riproduci?" + chi(cosa) + (if (converti) "&converti=1" else "") + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "")))
+    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?, converti: Boolean, lingua: String? = null): Video = leggiVideo(chiedi(
+        "/api/riproduci?" + chi(cosa) + (if (converti) "&converti=1" else "") + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "") + (lingua?.takeIf { audio == null && it.matches(Regex("[a-z]{2,3}")) }?.let { "&lingua=$it" } ?: "")))
 
     /** false: la sessione non c'è più (telefono rimasto fermo a lungo) e il video va riaperto. */
     suspend fun avanzamento(sessione: String, posizione: Double, pausa: Boolean, sequenza: Long): Boolean = try {

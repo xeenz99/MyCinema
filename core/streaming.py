@@ -1045,6 +1045,15 @@ def sospendi():
         return False
 
 
+def spegni():
+    """Spegne il PC come da Start, senza forzare: un documento non salvato ferma lo spegnimento."""
+    try:
+        subprocess.Popen(["shutdown", "/s", "/t", "60", "/c", "MyCinema: nessuno usa il PC, buonanotte."], creationflags=NO_WINDOW)
+        return True
+    except Exception:
+        return False
+
+
 def _altro_programma_a_schermo_intero():
     """La finestra in primo piano è di un altro programma e copre tutto il monitor. Non contano MyCinema stesso,
     il desktop e le finestre trasparenti o che non si possono attivare (sovrimpressioni, controllo remoto)."""

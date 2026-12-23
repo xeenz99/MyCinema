@@ -39,8 +39,8 @@ const Regole = {
     return dellaTv.map((t, i) => {
       const x = pari[i], lingua = this.lingua(x.lingua), titolo = x.titolo.trim();
       const forzati = x.forzati || /forced|forzat/i.test(titolo), nome = [lingua || titolo || tr("traccia", i + 1), forzati ? tr("forzati") : ""].filter(Boolean).join(" · ");
-      return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine };
-    }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
+      return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine, predefinito: Boolean(x.predefinito) };
+    }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, predefinito: x.predefinito, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
   ora: (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
   FORMATI: ["originale", "meta", "allunga", "riempi"],

@@ -144,15 +144,15 @@ def tagli(durata, chiave=None):
 
 # --------------------------------------------------------------------------- cosa fare di ogni traccia
 def scegli_audio(info, richiesto=None):
-    """La traccia chiesta, o quella italiana, o la prima che non sia un commento."""
+    """La traccia chiesta, o quella nella lingua del programma."""
     voci = info.get("audio") or []
     if richiesto not in (None, ""):
         voce = next((a for a in voci if str(a["indice"]) == str(richiesto)), None)
         if voce is None:
             raise ErroreConversione("Traccia audio non disponibile")
         return voce
-    buone = [a for a in voci if not a.get("commento")] or voci
-    return next((a for a in buone if a.get("lingua") in controllo_file.LINGUA_ITA), buone[0] if buone else None)
+    from core import diretto
+    return diretto.scegli_audio(info)
 
 
 def piano(info, dispositivo=None, audio=None, larghezza=None):

@@ -565,6 +565,21 @@ def in_visione_ovunque(app):
     return bool(getattr(app, "guardando", False)) or _player_protegge_riposo(app)
 
 
+def di_notte(imp, adesso):
+    """Che cosa fare adesso se il PC resta fermo: ("Sospendi" o "Spegni", minuti), None se vale la regola del giorno."""
+    notte = str(imp.get("notte", "Sospendi"))
+    if notte not in ("Sospendi", "Spegni"):
+        return None
+    try:
+        da, a = (int(o) * 60 + int(m) for o, m in (str(imp.get(k) or v).split(":") for k, v in (("notte_da", "23:00"), ("notte_a", "07:00"))))
+        minuti = max(1, int(str(imp.get("notte_min", "20 min")).split()[0]))
+    except (ValueError, IndexError):
+        da, a, minuti = 23 * 60, 7 * 60, 20
+    qui = time.localtime(adesso)
+    ora = qui.tm_hour * 60 + qui.tm_min
+    return (notte, minuti) if (da <= ora < a if da < a else ora >= da or ora < a) else None
+
+
 def _player_protegge_riposo(app):
     """Check live player sessions, including PiP and the existing short-pause grace."""
     try:
@@ -577,7 +592,7 @@ def _player_protegge_riposo(app):
         return True  # Unknown player state must not authorize automatic sleep.
 
 
-def _programma_sospensione(app, stop):
+def _programma_sospensione(app, stop, spegni=False):
     from core import streaming
     if stop.is_set() or _player_protegge_riposo(app):
         return
@@ -585,7 +600,7 @@ def _programma_sospensione(app, stop):
     def sospendi():
         # Playback may have started since the worker queued this UI callback.
         if not stop.is_set() and not _player_protegge_riposo(app):
-            streaming.sospendi()
+            (streaming.spegni if spegni else streaming.sospendi)()
 
     app.after(0, sospendi)
 
@@ -713,9 +728,11 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         stato["giro_sosp"] = adesso
         imp = impostazioni.carica()
         scelta = str(imp.get("riposo_min", "30 min"))
-        if not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit():
+        stato.setdefault("avvio", adesso)
+        notte = di_notte(imp, adesso)   # vale anche se di giorno il PC non va mai a riposo
+        if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit()):
             return
-        minuti = int(scelta.split()[0])
+        fine, minuti = notte or ("Sospendi", int(scelta.split()[0]))
         # appena acceso o appena svegliato (dalla TV): do il tempo di aprire Jellyfin; dopo il risveglio decide
         # «torna a dormire»
         if adesso - stato.setdefault("avvio", adesso) < 10 * 60:
@@ -740,9 +757,9 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         if getattr(getattr(app, "sincronia", None), "in_corso", False):
             return
-        logging.info("PC fermo da %d minuti: lo sospendo", minuti)
-        stato["ultimo"] = time.time()
-        _programma_sospensione(app, stop)
+        logging.info("PC fermo da %d minuti: %s", minuti, "lo spengo" if fine == "Spegni" else "lo sospendo")
+        stato["ultimo"] = stato["svegliato"] = time.time()   # se lo spegnimento viene annullato non riparte al minuto dopo
+        _programma_sospensione(app, stop, spegni=fine == "Spegni")
 
     def controlla_jellyfin():
         """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo

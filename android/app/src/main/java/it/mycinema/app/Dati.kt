@@ -153,6 +153,8 @@ data class ProssimoVideo(val st: Int, val ep: Int)
 data class Video(
     val sessione: String, val flusso: String, val diretto: Boolean, val durata: Double, val posizione: Double, val audio: List<Traccia>,
     val audioScelto: Int?, val sottotitoli: List<Traccia>, val segmenti: List<Segmento>, val prossimo: ProssimoVideo?, val copertina: String?,
+    /** I sottotitoli delle sole scene in lingua straniera: quale, e quanti ce ne sono nel flusso. */
+    val forzato: Pair<Int, Int>? = null,
 )
 
 fun leggiVideo(o: JSONObject): Video {
@@ -162,7 +164,10 @@ fun leggiVideo(o: JSONObject): Video {
     if (!flusso.startsWith("/api/video/") && !flusso.startsWith("/api/scarica?")) throw RispostaInattesa("flusso")
     fun tracce(k: String) = o.oggetti(k).map { Traccia(it.intero("indice") ?: -1, it.testo("nome"), it.testo("lingua"), it.testoONull("url")) }
     val p = o.optJSONObject("prossimo")
+    val testi = o.optJSONObject("tracce")?.oggetti("sottotitoli") ?: o.oggetti("sottotitoli")
+    val forzato = testi.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to testi.size }
     return Video(
+        forzato = forzato,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),

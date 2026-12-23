@@ -426,14 +426,14 @@ class Dati:
         self._dopo_visione(accettate, corpo.get("aperto") is not True)
         return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
 
-    def riproduci(self, corpo, dispositivo):
+    def riproduci(self, corpo, dispositivo, lingua=""):
         """Video letto direttamente dal file; None se va convertito (allora serve Jellyfin)."""
         from core import diretto
         percorso = self.percorso(corpo)
         if not percorso or not os.path.isfile(percorso):
             return None
         info = diretto.tracce(percorso)
-        if info is None or not diretto.leggibile(info, dispositivo):
+        if info is None or not diretto.leggibile(info, dispositivo, lingua):
             return None
         voce = self._voce_ripresa(corpo)
         tipo, ident = ("film", corpo["film"]) if corpo.get("film") else ("serie", corpo["serie"])
@@ -441,7 +441,7 @@ class Dati:
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
-                "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info), "copertina": self.copertina(tipo, ident),
+                "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
     def film_uniti(self):
@@ -1576,7 +1576,7 @@ class Server:
             def _riproduci(self, q, arg):
                 """App native: il file com'è se il dispositivo lo legge, altrimenti la conversione di Jellyfin."""
                 from core.player import ErrorePlayer, leggi_dispositivo
-                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi"):
+                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "lingua", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi") or not re.fullmatch(r"[a-z]{0,3}", arg("lingua")):
                     return self._manda(400, {"errore": "parametri non validi"})
                 dispositivo = leggi_dispositivo(arg("dispositivo"))
                 numeri = [arg(k) for k in ("st", "ep")]
@@ -1586,7 +1586,7 @@ class Server:
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
                 if arg("taglio") or arg("sottotitolo") or arg("voci") == "1":
                     return self._con_mycinema(corpo, dispositivo, arg)
-                pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
+                pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"))
                 if pronto:
                     return self._manda(200, pronto)
                 if server.motore_mycinema():
@@ -1611,9 +1611,10 @@ class Server:
                 info = diretto.tracce(percorso) if percorso and os.path.isfile(percorso) else None
                 if info is None:
                     return self._manda(404, {"errore": "Video non disponibile"})
+                audio = arg("audio") or (diretto.scegli_audio(info, arg("lingua")) or {}).get("indice") if arg("lingua") else arg("audio")
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
-                    pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, arg("audio"), max(0, posizione),
+                    pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, audio, max(0, posizione),
                                                                    arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), arg("voci") == "1")
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
@@ -1915,7 +1916,9 @@ class Server:
                         return self._manda(200, server.comandi(corpo if isinstance(corpo, dict) else {}, self.remoto))
                     if self.remoto:
                         corpo["_remoto"] = True
-                        server.ultimo_telefono = time.monotonic()
+                        # Un film fermo in pausa sulla TV non è uso: chi si addormenta non deve trovare il PC acceso al mattino.
+                        if not (u.path == "/api/posizioni" and corpo.get("aperto") is True and corpo.get("in_corso") is False):
+                            server.ultimo_telefono = time.monotonic()
                     return self._manda(200, server.azione(u.path, corpo))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)

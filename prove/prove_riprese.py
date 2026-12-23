@@ -208,6 +208,38 @@ class ProveCompatibilita(unittest.TestCase):
         self.assertFalse(self.prova({"trasferimento": "smpte2084", "codec": "hevc"}, ("aac", "ita"), dispositivo=leggi_dispositivo("h264,hevc,aac")))
 
 
+class SceltaTracce(unittest.TestCase):
+    """Guardians of the Galaxy started in English, and foreign scenes had no subtitles."""
+    def info(self, *audio, sub=()):
+        return {"video": {"codec": "h264"}, "audio": [dict({"indice": i + 1, "codec": "ac3", "lingua": ""}, **a) for i, a in enumerate(audio)],
+                "sottotitoli": [dict({"indice": 20 + i, "codec": "subrip", "lingua": "ita"}, **s) for i, s in enumerate(sub)]}
+
+    def test_lingua_dell_audio(self):
+        inglese, italiano, giapponese = {"lingua": "eng", "predefinito": True}, {"lingua": "ita"}, {"lingua": "jpn"}
+        with patch("core.lingua.lingua_attiva", lambda: "it"):
+            for info, chiesta, atteso in ((self.info(inglese, italiano), "", 2), (self.info(inglese, italiano), "eng", 1), (self.info(giapponese, inglese), "", 2),
+                                          (self.info({"lingua": "eng"}, {"titolo": "Italiano 5.1"}), "", 2), (self.info({"lingua": "ita", "commento": True}, inglese), "", 2),
+                                          (self.info(giapponese, giapponese), "ita", 1)):
+                self.assertEqual(diretto.scegli_audio(info, chiesta)["indice"], atteso, (info, chiesta))
+            self.assertEqual([a["preferita"] for a in diretto.nomi(self.info(inglese, italiano))["audio"]], [False, True])
+        with patch("core.lingua.lingua_attiva", lambda: "en"):
+            self.assertEqual(diretto.scegli_audio(self.info(italiano, inglese))["indice"], 2)
+
+    def test_sottotitoli_delle_scene_straniere(self):
+        ita, eng = {"lingua": "ita"}, {"lingua": "eng"}
+        def quale(*sub, audio=ita, acceso=True):
+            with patch("core.lingua.lingua_attiva", lambda: "it"), patch("core.impostazioni.carica", lambda: {"sottotitoli_forzati": acceso}):
+                n = [s["predefinito"] for s in diretto.nomi(self.info(audio, sub=sub))["sottotitoli"]]
+            return n.index(True) if True in n else None
+        self.assertEqual(quale({"lingua": "eng", "forzati": True}, {}, {"forzati": True}), 2)
+        self.assertEqual(quale({}, {"titolo": "Forced"}), 1)
+        self.assertEqual(quale({"righe": 1400}, {"righe": 40}), 1)
+        self.assertIsNone(quale({"righe": 1400}, {"righe": 1500}))
+        self.assertIsNone(quale({"righe": 40}))                       # alone it could be a short episode
+        self.assertIsNone(quale({"forzati": True}, audio=eng))        # English audio: Italian forced ones are not for it
+        self.assertIsNone(quale({"forzati": True}, acceso=False))
+
+
 class ProveIntervalli(unittest.TestCase):
     def test_intervalli(self):
         for testo, atteso in ((None, None), ("bytes=0-", (0, 99)), ("bytes=10-19", (10, 19)), ("bytes=90-500", (90, 99)), ("bytes=-10", (90, 99)),

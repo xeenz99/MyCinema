@@ -3,6 +3,9 @@
 "use strict";
 
 const IC = {
+  cursori: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg>',
+  guarda: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9 5 3-5 3z"/></svg>',
+  telefono: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
   persona: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   aggiorna: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   cartella: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
@@ -48,8 +51,8 @@ function interr(chiave, valore, testo, sotto = "", attr = "data-imposta") {
   return `<label class="opzione"><span class="interr"><input type="checkbox" ${attr}="${esc(chiave)}" ${valore ? "checked" : ""}><i></i></span>
     <span class="testo-op">${esc(testo)}${sotto ? `<small>${sotto}</small>` : ""}</span></label>`;
 }
-function segmenti(chiave, valori, valore, attr = "data-segmento") {
-  return `<span class="segmenti" role="group">${valori.map((v) => `<button type="button" ${attr}="${esc(chiave)}" data-valore="${esc(v)}" class="${v === valore ? "attivo" : ""}">${esc(v)}</button>`).join("")}</span>`;
+function segmenti(chiave, valori, valore, attr = "data-segmento", nomi = valori) {
+  return `<span class="segmenti" role="group">${valori.map((v, i) => `<button type="button" ${attr}="${esc(chiave)}" data-valore="${esc(v)}" class="${v === valore ? "attivo" : ""}">${esc(nomi[i])}</button>`).join("")}</span>`;
 }
 // scelta con «Altro…»: un numero di minuti a piacere (es. riposo dopo 45 min)
 function sceltaMinuti(o) {
@@ -926,27 +929,31 @@ function gruppiPendenti(dubbi) {
   return [...gruppi.values()];
 }
 // ================================================================== Raccolta
+let SCHEDA_RACC = "arrivi", ARRIVI_VISTI = 6;   // aggiornando la pagina restano la scheda aperta e gli arrivi già mostrati
 P.raccolta = () => apri(async () => {
   if (!ancoraQui("raccolta")) return;
   const d = await pagina("raccolta");
   if (!ancoraQui("raccolta")) return;
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
       <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.gathering", "Collecting…")  : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
+  const schede = [["arrivi", tr("raccolta.tab_arrivals"), d.dubbi.length], ["cartelle", tr("raccolta.tab_folders"), d.cartelle.some((c) => !c.esiste) || d.destinazione && !d.dest_esiste ? "!" : 0],
+    ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
-    <div id="jellyfin-arrivo-live"></div>
-    <section class="riquadro" id="acquisizioni-pendenti"><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
+    <div class="schede" role="group" aria-label="${tr("raccolta.tabs")}">${schede.map(([id, nome, conto]) => `<button type="button" data-racc-scheda="${id}">${nome}${conto ? ` <span class="etic warn">${conto}</span>` : ""}</button>`).join("")}</div>
+    <div data-racc="arrivi"><div id="jellyfin-arrivo-live"></div>
+    ${d.dubbi.length ? "" : `<p class="raccolta-ok">${TICK}${tr("raccolta.nothing_pending")}</p>`}<section class="riquadro" id="acquisizioni-pendenti" ${d.dubbi.length ? "" : "hidden"}><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       ${d.da_ricontrollare ? `<p class="spiega" role="status" id="da-ricontrollare">${tr("raccolta.recheck_pending", "These notes come from the last check: they will be checked again shortly, as soon as the current transfer ends.")}</p>` : ""}
       <div class="righe">${gruppiPendenti(d.dubbi).map((g) => g.voci.length < 3 ? g.voci.map(rigaPendente).join("") : `<div class="riga gruppo-pendente" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(g.serie)} · ${tr("web.stagione", "Season")} ${g.stagione} <span class="etic dim">${esc(tr("raccolta.group_files", "{count} files").replace("{count}", g.voci.length))}</span></div><div class="s warn">${esc(g.motivo)}</div></div>
         <div class="fine">${g.confermabili.length ? bp(TICK + esc(tr("raccolta.group_accept", "Accept all ({count})").replace("{count}", g.confermabili.length)), `data-ok-gruppo="${g.confermabili.join(",")}"`, "primario piccolo") : ""}${bp(tr("raccolta.series_name", "Series name…"), `data-nome="${g.voci[0][1]}"`, "piccolo")}</div>
           <details><summary>${tr("raccolta.group_details", "Show files")}</summary><div class="righe">${g.voci.map(rigaPendente).join("")}</div></details></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
-    ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
-      <label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>
-      <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
-      ${d.doppioni ? `<div class="righe" id="elenco-doppioni" style="margin-top:12px">${d.doppioni.map((g, i) => `<div class="riga riga-gruppo" style="align-items:flex-start"><div class="corpo"><div class="t">${esc(g.titolo)} (${esc(g.anno)})</div>
-        ${g.copie.map((c, j) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px"><div style="flex:1 1 260px;min-width:0"><div class="s mono" style="overflow-wrap:anywhere">${esc(c.percorso)}</div><div class="s">${esc(c.descrizione)} · ${esc(c.peso)}</div>
-          ${c.superata ? `<div class="s acc">${tr("raccolta.duplicate_worse", "outclassed by the other copy")}</div>` : c.motivi.length ? `<div class="s warn">${esc(c.motivi.join("; "))}</div>` : ""}</div>${c.identita.length ? bp(tr("raccolta.duplicate_remove", "Move to quarantine"), `data-doppione="${i}" data-copia="${j}"`, "piccolo") : ""}</div>`).join("")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.duplicates_none", "No movie has more than one copy.")}</div>`}</div>` : ""}</section>`}
+    <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
+      <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o, n) => `<div class="riga" ${n < ARRIVI_VISTI ? "" : "hidden"}><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
+        <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
+        <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
+         : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div>${d.storico.length > ARRIVI_VISTI ? `<div class="azioni" style="margin-top:12px">${bp("", 'id="b-altri-arrivi"', "piccolo")}</div>` : ""}</section></div>
+    <div data-racc="cartelle" hidden>
     <section class="riquadro"><h3>${tr("raccolta.where_to", "Destination")}</h3>
       <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
       <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
@@ -963,12 +970,29 @@ P.raccolta = () => apri(async () => {
       <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
         ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
     </section>
-    <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
-      <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o) => `<div class="riga"><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
-        <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
-        <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
-         : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div></section>
+    </div>
+    <div data-racc="copie" hidden>
+    ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
+      <label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>
+      <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
+      ${d.doppioni ? `<div class="righe" id="elenco-doppioni" style="margin-top:12px">${d.doppioni.map((g, i) => `<div class="riga riga-gruppo" style="align-items:flex-start"><div class="corpo"><div class="t">${esc(g.titolo)} (${esc(g.anno)})</div>
+        ${g.copie.map((c, j) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px"><div style="flex:1 1 260px;min-width:0"><div class="s mono" style="overflow-wrap:anywhere">${esc(c.percorso)}</div><div class="s">${esc(c.descrizione)} · ${esc(c.peso)}</div>
+          ${c.superata ? `<div class="s acc">${tr("raccolta.duplicate_worse", "outclassed by the other copy")}</div>` : c.motivi.length ? `<div class="s warn">${esc(c.motivi.join("; "))}</div>` : ""}</div>${c.identita.length ? bp(tr("raccolta.duplicate_remove", "Move to quarantine"), `data-doppione="${i}" data-copia="${j}"`, "piccolo") : ""}</div>`).join("")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.duplicates_none", "No movie has more than one copy.")}</div>`}</div>` : ""}</section>`}
+    </div>
   </div>`;
+  const scegliScheda = (id) => {
+    SCHEDA_RACC = schede.some(([k]) => k === id) ? id : "arrivi";
+    $$("[data-racc]").forEach((x) => { x.hidden = x.dataset.racc !== SCHEDA_RACC; });
+    $$("[data-racc-scheda]").forEach((b) => { const si = b.dataset.raccScheda === SCHEDA_RACC; b.classList.toggle("attivo", si); b.setAttribute("aria-pressed", String(si)); });
+  };
+  $$("[data-racc-scheda]").forEach((b) => b.onclick = () => scegliScheda(b.dataset.raccScheda));
+  scegliScheda(SCHEDA_RACC);
+  const altri = $("#b-altri-arrivi");
+  if (altri) {
+    const nascosti = () => $$('[data-racc="arrivi"] .riga[hidden]'), conta = () => { const n = nascosti().length; altri.textContent = tr("raccolta.show_more").replace("{count}", Math.min(n, 10)); altri.hidden = !n; };
+    altri.onclick = () => { nascosti().slice(0, 10).forEach((x) => { x.hidden = false; ARRIVI_VISTI++; }); conta(); };
+    conta();
+  }
   const arrival = $("#jellyfin-arrivo-live");
   let previousArrival = "";
   const renderArrival = (v) => {
@@ -1434,6 +1458,18 @@ P.anteprima = () => apri(async () => {
   if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/telefono"; } };
 });
 
+// Le spiegazioni lunghe: si legge la prima frase, il resto a richiesta.
+function accorciaSpiegazioni(radice) {
+  for (const el of radice.querySelectorAll(".testo-op small")) {
+    const testo = el.textContent.trim(), fine = testo.search(/[.!](\s|$)|: /);
+    if (el.children.length || testo.length < 110 || fine < 20 || fine > 130 || testo.length - fine < 20) continue;
+    const resto = document.createElement("span"), b = document.createElement("button");
+    resto.hidden = true; resto.textContent = testo.slice(fine + 1);
+    b.type = "button"; b.className = "di-piu"; b.textContent = tr("impostazioni.di_piu", "More"); b.setAttribute("aria-expanded", "false");
+    b.onclick = (ev) => { ev.preventDefault(); resto.hidden = !resto.hidden; b.setAttribute("aria-expanded", String(!resto.hidden)); b.textContent = resto.hidden ? tr("impostazioni.di_piu", "More") : tr("impostazioni.di_meno", "Less"); };
+    el.replaceChildren(testo.slice(0, fine + 1).replace(/:$/, "."), resto, " ", b);
+  }
+}
 // ================================================================== Impostazioni
 let richiestaImpostazioni = 0;
 P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
@@ -1445,9 +1481,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const sez = (titolo, html, id = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}</h3><div style="margin-top:8px">${html}</div></section>`;
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;
+  const opzioni = (elenco) => (elenco || []).map((o) => o.tipo === "si_no" ? interr(o.chiave, o.valore, o.testo)
+    : o.tendina ? selettore(o.testo, "", o.chiave, o.valore, [...new Set([...o.valori, o.valore])].map((v) => [v, v]))
+    : `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(o.testo)}</b></span>${o.personalizzabile ? sceltaMinuti(o) : segmenti(o.chiave, o.valori, o.valore, "data-segmento", o.nomi)}</div>`);
+  const ICONE_GRUPPI = { generale: IC.cursori, visione: IC.guarda, riposo: IC.luna, pulizia: IC.scopa, notifiche: IC.campana, telefono: IC.telefono, profili: IC.persona, backup: IC.scudo, avanzate: IC.chiave };
   const gruppi = [
-    ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["pulizia",tr("impostazioni.pulizia","Pulizia e spazio")],
-    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e versioni")]
+    ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["riposo",tr("impostazioni.riposo","Riposo e notte")],["pulizia",tr("impostazioni.pulizia","Pulizia e spazio")],
+    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e versioni")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
   ];
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
   const linguaScelta = selettore(tr("lingua.titolo", "Lingua dell'app"), tr("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "it",
@@ -1470,6 +1510,11 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const visione = sez(tr("settings.durante_visione","Durante la visione"),
     (d.senza_jellyfin ? "" : interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")))
     + selettore(tr("settings.mentre_guardi","Mentre guardi qualcosa"), tr("settings.mentre_guardi_desc","A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa."), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso","Lavori a basso regime")],["pausa",tr("settings.lavori_pausa","Lavori in pausa")]]));
+  const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc")));
+  const notte = opzioni(d.riposo.notte);
+  const riposo = (notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
+      + sez(tr("settings.day"), opzioni(d.riposo.giorno).join("")) : "")
+    + sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}`);
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
@@ -1502,20 +1547,24 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
   const htmlSezioni = [
     sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${nuovi}${visione}${jellyfinTema}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${visione}${sottotitoli}${nuovi}`),
+    sezione("riposo", `<h2 class="impostazioni-titolo">${tr("impostazioni.riposo","Riposo e notte")}</h2>${riposo}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">${tr("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${backup}${verificaStorico}${aggiornamenti}${dati}${fonti}`)
+    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}`),
+    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${jellyfinTema}${verificaStorico}${dati}${fonti}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
       <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="${tr("impostazioni.cerca","Cerca un'impostazione")}" aria-label="${tr("impostazioni.cerca","Cerca un'impostazione")}"></label>
-      <nav class="impostazioni-menu" aria-label="${tr("settings.sezioni","Sezioni impostazioni")}">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${nome}</button>`).join("")}</nav>
+      <nav class="impostazioni-menu" aria-label="${tr("settings.sezioni","Sezioni impostazioni")}">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${ICONE_GRUPPI[id]}<span>${nome}</span></button>`).join("")}</nav>
     </div>
     <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>${tr("impostazioni.vuoto","Nessuna impostazione trovata")}</p></div></div>`;
   const menu = $(".impostazioni-menu");
+  accorciaSpiegazioni($(".impostazioni-contenuto"));
+  $$('[data-segmento="notte"]').forEach((b) => b.addEventListener("click", () => { $("#notte-dettagli").hidden = b.dataset.valore === "Come di giorno"; }));
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
   let discoChiesto = false;

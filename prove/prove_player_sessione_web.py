@@ -706,11 +706,13 @@ window.addEventListener("load", async () => {
   try {
     $('.player-comandi [data-azione="successivo"]', root).hidden = false;
     $('.player-comandi [data-azione="pip"]', root).hidden = false;
-    $("[data-player-tempo]", root).textContent = "1:02:03 / 2:04:05";
+    const t = $("[data-player-tempo]", root); t.classList.add("due"); t.innerHTML = "<span>1:02:03</span><i> / </i><span>2:04:05</span>";
+    root.classList.remove("in-caricamento");
     await assesta(); misuraComandi();
-    for (const n of ["play","indietro","barra","avanti","volume","ingranaggio","pip","schermo","successivo"])
+    for (const n of ["barra","volume","ingranaggio","pip","schermo","successivo"])
       raggiungibile($(`.player-comandi [data-azione="${n}"]`, root), n);
-    raggiungibile($("[data-player-tempo]", root), "tempo");
+    for (const n of ["play","indietro","avanti"]) raggiungibile($(`.player-centro [data-azione="${n}"]`, root), n);
+    for (const ora of $$("[data-player-tempo] span", root)) raggiungibile(ora, "tempo");
     raggiungibile($(".player-chiudi", root), "chiudi");
     raggiungibile($(".player-riduci", root), "riduci");
     const pannello = $(".player-pannello", root);
@@ -730,7 +732,7 @@ window.addEventListener("load", async () => {
     // Negative control: the same check must detect a covered control.
     const prima = errori.length;
     $(".player-video", root).style.cssText = "position:fixed;inset:0;z-index:99";
-    raggiungibile($('.player-comandi [data-azione="play"]', root), "controllo");
+    raggiungibile($('.player-centro [data-azione="play"]', root), "controllo");
     if (errori.length !== prima + 1) errori.push("controllo negativo inefficace"); else errori.pop();
   } catch (e) { errori.push(String(e)); }
   stato.osservatoreComandi?.disconnect();
@@ -1133,7 +1135,7 @@ assert.doesNotMatch(box.innerHTML, /data-(?:guarda|apri-pc)=/);
         script = """
 const assert = require("node:assert/strict");
 const eventi = {}, finestra = {};
-const barra = {addEventListener: (n,f) => eventi[n] = f};
+const barra = {style: {setProperty() {}}, addEventListener: (n,f) => eventi[n] = f};
 const window = {addEventListener: (n,f) => finestra[n] = f};
 const stato = {sid:"a", offset:100, info:{modalita:"conversione",durata_secondi:300}};
 let riprese = 0, pause = 0, ping = 0, riavvii = [], spostamenti = [], posizione = 50;

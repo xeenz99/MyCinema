@@ -5,6 +5,18 @@ const Memoria = {
   leggi(k) { try { return localStorage.getItem("mycinema." + k) || ""; } catch (e) { return ""; } },
   scrivi(k, v) { try { v ? localStorage.setItem("mycinema." + k, v) : localStorage.removeItem("mycinema." + k); } catch (e) { /* si ricomincia al prossimo avvio */ } },
 };
+/** Le tracce scelte a mano, per film o serie: la prossima volta valgono loro. */
+const Scelte = {
+  leggi(cosa) { try { return JSON.parse(Memoria.leggi("scelte") || "{}")[cosa.film || cosa.serie] || {}; } catch (e) { return {}; } },
+  scrivi(cosa, parte) {
+    let tutte = {};
+    try { tutte = JSON.parse(Memoria.leggi("scelte") || "{}"); } catch (e) { /* si ricomincia */ }
+    const id = cosa.film || cosa.serie, questa = Object.assign(tutte[id] || {}, parte);
+    delete tutte[id];   // in fondo: le più vecchie escono per prime
+    tutte[id] = questa;
+    Memoria.scrivi("scelte", JSON.stringify(Object.fromEntries(Object.entries(tutte).slice(-150))));
+  },
+};
 const Pc = {
   PORTA: 47672, indirizzo: Memoria.leggi("indirizzo"), sessione: Memoria.leggi("sessione"), biglietto: "",
   normalizza(testo) {

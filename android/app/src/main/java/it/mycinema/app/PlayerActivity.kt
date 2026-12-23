@@ -214,7 +214,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             if (motivo == Player.DISCONTINUITY_REASON_SEEK && iniziato) { conto = 0; manda() }
         }
         override fun onVideoSizeChanged(m: androidx.media3.common.VideoSize) = aggiornaRiquadro()
-        override fun onTracksChanged(t: androidx.media3.common.Tracks) = aggiornaTracce()
+        override fun onTracksChanged(t: androidx.media3.common.Tracks) { accendiForzati(); aggiornaTracce() }
         override fun onPlayerError(e: PlaybackException) {
             val qui = if (iniziato) posizione() else video?.posizione
             // Un colpo solo in automatico: rete caduta, sessione scaduta o file non leggibile come dichiarato.
@@ -255,7 +255,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         apertura = ambito.launch {
             try {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
-                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione)
+                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, prefs.getString(chiaveTracce("audio"), null))
                 video = v
                 if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
@@ -454,11 +454,21 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     // ------------------------------------------------------------ tracce
     private fun preferenzeTracce() = player.trackSelectionParameters.buildUpon().clearOverrides()
-        .setPreferredAudioLanguages(*(listOfNotNull(prefs.getString(chiaveTracce("audio"), null)) + listOf("it", "ita")).distinct().toTypedArray())
-        .setPreferredTextLanguage(prefs.getString(chiaveTracce("sottotitoli"), null))
-        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null) == null).build()
+        .setPreferredAudioLanguages(*(listOfNotNull(prefs.getString(chiaveTracce("audio"), null)) + resources.configuration.locales[0].language).distinct().toTypedArray())
+        .setPreferredTextLanguage(prefs.getString(chiaveTracce("sottotitoli"), null)?.ifEmpty { null })
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null).isNullOrEmpty()).build()
     /** Per le serie la lingua scelta vale per tutti gli episodi. */
     private fun chiaveTracce(tipo: String) = "tracce_${tipo}_" + ((cosa as? Cosa.Episodio)?.serie ?: cosa?.chiave)
+
+    /** Le scene in lingua straniera: accesi da soli, finché non si sceglie altro. Il PC dice quali sono, contando le tracce del file. */
+    private fun accendiForzati() {
+        val (quale, quanti) = video?.forzato ?: return
+        if (prefs.contains(chiaveTracce("sottotitoli"))) return
+        val testi = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val gruppo = testi.getOrNull(quale)?.takeIf { testi.size == quanti && it.isTrackSupported(0) && !it.isTrackSelected(0) } ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(gruppo.mediaTrackGroup, 0)).build()
+    }
 
     private fun aggiornaTracce() {
         val lingua = resources.configuration.locales[0]
@@ -479,7 +489,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val testi = nomi(C.TRACK_TYPE_TEXT) { g, i -> salvaTraccia("sottotitoli", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_TEXT, g, i) }
         val spenti = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || testi.none { it.attiva }
         stato = stato.copy(audio = if (audio.size > 1) audio else emptyList(), sottotitoli = if (testi.isEmpty()) testi else listOf(Scelta(getString(R.string.off), spenti) {
-            salvaTraccia("sottotitoli", null)
+            salvaTraccia("sottotitoli", "")   // spenti a mano: non ripartono da soli
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
             aggiornaTracce()
         }) + testi)

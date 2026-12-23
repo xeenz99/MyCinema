@@ -190,6 +190,7 @@ class AppActivity : ComponentActivity() {
 
     /** Le serie da tenere pronte: scarica i prossimi episodi e toglie quelli già visti che aveva scaricato l'app. */
     private suspend fun preparaEpisodi(p: Pc) {
+        val prima = scarichi.elenco.size
         for ((id, quanti) in scarichi.seguite) {
             val s = runCatching { p.serie(id) }.getOrNull() ?: continue
             val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, visioni.inAttesa().map { it.chiave }.toSet())
@@ -199,6 +200,7 @@ class AppActivity : ComponentActivity() {
                 scarichi.scarica(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true)
             }
         }
+        if (scarichi.elenco.size > prima) visioni.sincronizza(p)
     }
 
     private suspend fun leggiPagina(p: Pc, chiave: String) {
@@ -260,6 +262,7 @@ class AppActivity : ComponentActivity() {
         val p = pc ?: return
         if (scarichi.spazioLibero() < RISERVA) return avviso(getString(R.string.no_space))
         scarichi.scarica(p, cosa, titolo, sotto, poster)
+        ambito.launch { visioni.sincronizza(p) }   // la copia parte dal punto di adesso, anche se poi il PC si spegne
         avviso(if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
     }
 

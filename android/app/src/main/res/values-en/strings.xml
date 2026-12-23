@@ -215,4 +215,5 @@
     <string name="sleep_paused">I paused and kept the point you had reached.</string>
     <string name="sleep_yes">Yes, I am watching</string>
     <string name="sleep_continue">Continue</string>
+    <string name="ends_at">Ends at %1$s</string>
 </resources>

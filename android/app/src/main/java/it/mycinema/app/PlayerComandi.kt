@@ -69,7 +69,7 @@ data class StatoPlayer(
     val salta: String? = null, val prossimo: String? = null, val haProssimo: Boolean = false, val errore: String? = null, val diretto: Boolean? = null,
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
     val saltaDaSolo: Boolean = false, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Boolean = false,
-    val indicatore: Pair<Boolean, Float>? = null,
+    val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
 )
 
 class GestiPlayer(
@@ -110,7 +110,10 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(110.dp).background(Brush.verticalGradient(sopra)))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(sopra.reversed())))
                 Row(bordi.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                    Text(s.titolo, Modifier.weight(1f).semantics { heading() }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f)) {
+                        Text(s.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (s.finisce != null) Text(s.finisce, color = Color.White.copy(alpha = .75f), fontSize = 13.sp, maxLines = 1)
+                    }
                     PulsanteIcona(R.drawable.ic_lucchetto, stringResource(R.string.lock)) { g.blocca(true) }
                     PulsanteIcona(R.drawable.ic_ruota, stringResource(R.string.rotate), premi = g.ruota)
                     if (s.pip) PulsanteIcona(R.drawable.ic_pip, stringResource(R.string.pip), premi = g.pip)

@@ -330,6 +330,7 @@ class App(Prova):
             with urllib.request.urlopen(f"{base}/api/dispositivi?{chiave}", timeout=20) as f:
                 return [d for d in json.load(f)["dispositivi"] if d["sessione"].startswith("mc:tv-")]
         self.attendi("Ascolto.vivo", "the TV listens")
+        self.verifica(self.b.js("return Regole.ora(new Date(2026,11,23,0,5))") == "00:05", "end time")
         tv = dispositivi()
         self.verifica(len(tv) == 1 and tv[0]["nome"] == "TV Samsung UE50U8090F" and not tv[0]["sta_guardando"], f"TV in the list: {tv}")
         inizio = time.time()
@@ -340,6 +341,8 @@ class App(Prova):
         while (tv := dispositivi())[0]["sta_guardando"] != "Thor" and time.time() < fine:
             time.sleep(.2)
         self.verifica(tv[0]["sta_guardando"] == "Thor", f"the PC knows what the TV plays: {tv}")
+        self.attendi("/^Ends at \\d\\d:\\d\\d$/.test(document.querySelector('#p-fine')?.textContent||'')", "end time on the screen")
+        self.foto("14-finisce-alle")
         self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'chiedi',titolo:'x'})")
         self.testo("Are you awake?")
         self.foto("13-sonno")

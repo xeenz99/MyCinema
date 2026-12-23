@@ -256,6 +256,7 @@ if (!window.__esplora) {
   window.__esplora = { attesa: () => 0, aperte: 0 };
   const vero = window.fetch.bind(window);
   window.fetch = async (u, o) => {
+    if (String(u).includes('/api/comandi')) return vero(u, o);   // stays open on purpose, waiting for orders from other devices
     const e = window.__esplora, ms = o && o.method === "POST" ? 0 : e.attesa(String(u));
     e.aperte++;
     try { if (ms) await new Promise(r => setTimeout(r, ms)); return await vero(u, o); }

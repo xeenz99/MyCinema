@@ -98,6 +98,7 @@ dt { color: var(--debole); }
 .p-alto { position: absolute; left: 0; right: 0; top: 0; padding: 56px 80px 120px; background: linear-gradient(rgba(0, 0, 0, .8), transparent); }
 .p-alto h2 { font-size: 42px; }
 .p-basso { position: absolute; left: 0; right: 0; bottom: 0; padding: 140px 80px 56px; background: linear-gradient(transparent, rgba(0, 0, 0, .88)); }
+.p-alto p { margin-top: 10px; font-size: 28px; opacity: .8; }
 .p-tempo { display: flex; align-items: center; gap: 28px; }
 .barra-punto { position: relative; flex: 1; height: 44px; }
 #p-pallino { position: absolute; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #fff; transform: scale(0); transition: transform .14s ease-out; }

@@ -12,6 +12,7 @@
 - **Statistiche** da quello che guardi davvero su PC, TV e telefono, senza plugin. Dei film guardati con le app prima di questa versione ore e giorno sono approssimati.
 - **Profili** con solo il nome, senza un account Jellyfin.
 - **Guarda su un altro dispositivo, Sposta su e "Sei sveglio?"** funzionano tra le app MyCinema: basta averle aperte.
+- **"Finisce alle 23:45"** sotto il titolo, nel player di PC, TV e telefono.
 - **Sottotitoli dei Blu-ray**, fatti di immagini: su PC, web app e TV il PC li disegna sul video.
 - **Ripresa immediata tra i dispositivi:** il punto raggiunto sul PC arriva subito a TV e telefono, senza aspettare Jellyfin. Un film lasciato in pausa su un dispositivo non copre più il punto fatto dopo su un altro.
 
@@ -23,17 +24,16 @@
 
 ## COSA PROVARE
 
-1. **Telefono**: installa l'APK sopra quello di prima e apri l'app. Indirizzo e accesso devono essere rimasti.
-2. **Telefono**: guarda un film 4K HDR, poi uno con audio DTS. Controlla immagine, colori e audio.
-3. **Telefono e PC**: ferma il film sul telefono e riprendilo sul PC, poi il contrario.
-4. **Telefono**: durante un video prova la finestrella, lo schermo bloccato e i comandi nella notifica.
-5. **Telefono**: scarica un episodio, metti la modalità aereo e guardane un pezzo. Togli la modalità aereo: sul PC il punto deve essere quello nuovo.
-6. **Telefono**: segna come visto un episodio, poi tocca Annulla.
-7. **Fuori casa**: apri l'app con Tailscale e fai partire un video.
-8. **Senza Jellyfin**: in TV e streaming › Comodità premi "Prova i miei video", poi "Copia tutto e passa a MyCinema". Riprova PC, TV e telefono.
-   Con MyCinema aperto sulla TV, dal telefono premi "Guarda su un altro dispositivo".
-9. **TV Samsung**: installa l'app dallo zip, collegala e guarda un film 4K HDR e uno con audio Dolby. Prova salti, audio, sottotitoli e ripresa dal PC.
-10. **TV Samsung**: durante un film premi il tasto Home della TV, poi torna su MyCinema.
+1. **PC**: installa, apri TV e streaming › Comodità e premi "Prova i miei video". Se vanno tutti, premi "Copia tutto e passa a MyCinema".
+2. **PC**: guarda un film 4K HDR e uno con audio DTS. Controlla immagine, colori, audio e sottotitoli.
+3. **TV**: aggiorna l'app con lo zip di questa versione. Prova barra, salti, bande nere, sottotitoli e l'orario di fine.
+4. **TV**: riprendi un film cominciato sul PC, poi il contrario.
+5. **TV**: con MyCinema aperto sulla TV, dal telefono premi "Guarda su un altro dispositivo".
+6. **Telefono**: installa l'APK sopra quello di prima e apri l'app. Indirizzo e accesso devono essere rimasti.
+7. **Telefono**: durante un video prova la finestrella, lo schermo bloccato e i comandi nella notifica.
+8. **Telefono**: scarica un episodio, metti la modalità aereo e guardane un pezzo. Togli la modalità aereo: sul PC il punto deve essere quello nuovo.
+9. **Telefono**: fuori casa, apri l'app con Tailscale e fai partire un video.
+10. **PC**: dopo qualche ora controlla che negli episodi compaia "Salta sigla".
 
 ## Problemi noti
 
@@ -41,7 +41,7 @@
 - Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
 - Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
 - Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
-- L'app TV è stata provata solo con una TV simulata. Non mostra i sottotitoli in file separati dal video.
+- L'app TV non mostra i sottotitoli in file separati dal video.
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.

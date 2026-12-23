@@ -88,6 +88,9 @@ class Pc(Prova):
             info = self.b.js("return {motore:PLAYER.info.motore,audio:PLAYER.info.audio.map(nomeTraccia),scelta:PLAYER.info.audio_selezionato}")
             if info["motore"] != "mycinema" or len(info["audio"]) != 2:
                 raise Fallita(f"wrong engine or tracks: {info}")
+            self.attendi("/\\d\\d:\\d\\d/.test(document.querySelector('.player-titolo').dataset.fine||'')", "end time under the title")
+            self.b.js("PLAYER.root.classList.remove('comandi-nascosti')")
+            self.foto("finisce-alle")
             print("OK  a movie without Jellyfin", info["audio"])
             self.b.js("document.querySelector('.player-video').currentTime=150")
             self.attendi("document.querySelector('.player-video').currentTime>151&&document.querySelector('.player-video').readyState>=3", "a far jump goes on")

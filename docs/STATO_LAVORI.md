@@ -10,7 +10,9 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Defects found by the new tests and corrected: audio repair could overwrite another file and leave the original renamed; an unreadable file was reported as "without subtitles"; the resume point of a downloaded copy; the APK number depended on the workflow; the PIN session on old Android.
 - Samsung TV app added the same day (owner request, same release): `docs/APP_TV.md`. The publication job also attaches the TV zip, built from the tagged commit; gates unchanged.
 - Server hang found by the phone run of 23 Dec (51404996901) and fixed: resume points took their lock before the profile one, the opposite of the writes, so two requests together could stop the PC server until a restart. Only in the unreleased beta.28/29 code. `prove/prove_blocchi.py` records the order of every lock and asks from eight clients together. Installers built before this fix are not valid candidates.
-- Next: complete run, owner check and approval, tag `v1.8.0-beta.29`; then the iPhone.
+- Jellyfin can be left (`docs/SENZA_JELLYFIN.md`), end time in every player.
+- Merge to main and release as `v1.8.0-beta.29` authorized by the owner on 23 Dec 2026 (22:56), without a physical check of the last candidate; Jellyfin stays the default until he presses the switch. The owner pushes the tag.
+- Next, beta.30: remove Jellyfin completely (owner, 23 Dec), once the copy and the checks on his PC and TV are fine; then remote access without Tailscale.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)
 - Branch `chatgpt/beta25-correzioni`, base main `cb36d0a`. The owner decided not to publish it now (23 Dec): the work continues and one tag is made on the final version. The owner PC already runs a candidate numbered beta.28, so the published version must be beta.29 or the updater would not see it as newer.

@@ -1383,5 +1383,6 @@
   "web.profile_new_instruction": "Watched items, resume points, list and notifications of this person stay separate from yours.",
   "web.add_profile_button": "Add",
   "senza.conferma": "I copy watched marks, resume points, history and intros from Jellyfin, then MyCinema does everything on its own. Jellyfin stays installed and you can go back.",
-  "senza.conferma_senza_copia": "Jellyfin is not responding: I switch without copying anything from it. Watched marks and points already in MyCinema stay. To copy the rest, cancel and start Jellyfin first."
+  "senza.conferma_senza_copia": "Jellyfin is not responding: I switch without copying anything from it. Watched marks and points already in MyCinema stay. To copy the rest, cancel and start Jellyfin first.",
+  "player.ends_at": "Ends at {time}"
 }

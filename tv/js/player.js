@@ -307,7 +307,7 @@ const Player = {
       const t = this.tracce || { audio: [], sub: [] };
       const scelte = (nome, voci, tipo, spento) => voci.length || spento ? `<h3>${nome}</h3>${spento || ""}${voci.map((x, i) => `<button class="f scelta ${(tipo === "sub" ? this.sub === x.id : x.attiva) ? "si" : ""}" aria-pressed="${tipo === "sub" ? this.sub === x.id : Boolean(x.attiva)}" data-p="${tipo}${i}">${esc(x.nome)}</button>`).join("")}` : "";
       el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
-        ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><h2>${esc(this.nome)}</h2></div>
+        ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><h2>${esc(this.nome)}</h2><p id="p-fine"></p></div>
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
@@ -325,6 +325,8 @@ const Player = {
     if (!this.pronto || this.errore) return;
     const pos = this.cerca === null ? this.pos : this.cerca, tempo = $("#p-pos"), sub = $("#p-sub"), attesa = $("#p-attesa"), offerta = $("#p-offerta");
     if (tempo) { tempo.textContent = orologio(pos); const parte = this.durata() ? pos / this.durata() : 0; $("#p-barra").style.transform = `scaleX(${parte})`; $("#p-pallino").style.left = 100 * parte + "%"; }
+    const fine = $("#p-fine"), resta = this.durata() - pos;
+    if (fine) { const testo = resta > 0 ? tr("finisce_alle", Regole.ora(new Date(Date.now() + resta * 1000))) : ""; if (fine.textContent !== testo) fine.textContent = testo; }
     const salto = $("#p-salto"), scarto = this.cerca === null ? 0 : Math.round(this.cerca - this.saltoDa);
     if (salto) { salto.hidden = this.cerca === null; if (this.cerca !== null) salto.innerHTML = `<b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span>`; }
     if (sub) { sub.textContent = this.testoSub; sub.classList.toggle("alto", Boolean(this.comandi)); }

@@ -312,7 +312,14 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val attesa = player.playbackState == Player.STATE_BUFFERING || (!iniziato && stato.errore == null)
         stato = stato.copy(inPausa = !player.playWhenReady, caricamento = attesa, posizione = pos, durata = durata(),
             salta = salta?.let { getString(if (it.tipo == "sigla") R.string.skip_intro else R.string.skip_recap) },
-            haProssimo = prossimo() != null, diretto = if (locale != null) null else video?.diretto)
+            haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto)
+    }
+
+    /** A che ora finisce, contando pausa, salti e velocità. */
+    private fun finisce(pos: Double): String? {
+        val resta = (durata() - pos) / stato.velocita
+        if (!iniziato || resta <= 0) return null
+        return getString(R.string.ends_at, android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(System.currentTimeMillis() + (resta * 1000).toLong())))
     }
 
     private fun prossimo(): ProssimoVideo? = video?.prossimo ?: (cosa as? Cosa.Episodio)?.let { c ->

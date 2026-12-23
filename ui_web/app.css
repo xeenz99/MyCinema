@@ -1428,6 +1428,7 @@ body { font-size: 15.5px; }
 .player-comandi button { min-width: 42px; min-height: 42px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.09); color: white; cursor: pointer; }
 .player-comandi input[type="range"] { accent-color: var(--accento); min-width: 90px; }
 .player-comandi [data-azione="barra"] { flex: 1 1 180px; }
+.player-titolo[data-fine]:not([data-fine=""])::after { content: attr(data-fine); display: block; font-size: 12.5px; line-height: 1.5; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
 .player-comandi [data-player-tempo] { min-width: 90px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .player-volume { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .player-volume input { width: 86px; }

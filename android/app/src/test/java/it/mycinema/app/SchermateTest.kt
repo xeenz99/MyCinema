@@ -189,7 +189,7 @@ class ComandiPlayerTest {
     @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
     private val fatti = mutableListOf<String>()
     private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
-    private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true)
+    private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true, finisce = "Finisce alle 23:45")
     private fun mostra(s: StatoPlayer) = pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF24303A))) { ComandiPlayer(s, gesti) } } }
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
 

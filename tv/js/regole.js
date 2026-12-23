@@ -42,6 +42,7 @@ const Regole = {
       return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine };
     }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
+  ora: (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
   FORMATI: ["originale", "meta", "allunga", "riempi"],
   /** Cosa deve togliere il PC prima di mandare il video: niente, le bande nere che ha dentro, o anche i bordi. */
   taglio(formato, bande, larghezza, altezza) {

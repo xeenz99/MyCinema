@@ -2485,7 +2485,12 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const pipTempo = $(".player-pip-tempo", root);
     if (pipTempo) pipTempo.textContent = Date.now() < (stato.seekBloccatoFino || 0) ? tempo.textContent : pronto ? fmt(posizione) + " / " + fmt(durata) : "";
     aggiornaSessioneMedia(durata, posizione);
+    // A che ora finisce, contando pausa, salti e velocità.
+    const resta = pronto ? (durata - posizione) / (stato.velocita || 1) : 0;
+    const fine = resta > 0 ? tr("player.ends_at", "Ends at {time}").replace("{time}", new Date(Date.now() + resta * 1000).toLocaleTimeString(LINGUA_WEB === "en" ? "en-US" : "it-IT", { hour: "2-digit", minute: "2-digit" })) : "";
+    if (titoloPlayer.dataset.fine !== fine) titoloPlayer.dataset.fine = fine;
   };
+  const orologioFine = setInterval(() => { if (stato.chiuso) clearInterval(orologioFine); else if (video.paused) aggiornaTempo(); }, 10000);
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
   // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
   const saltaDi = (secondi) => vaiAlSecondo(stato.offset + video.currentTime + secondi);
